@@ -558,7 +558,7 @@ async def slash_status(interaction: discord.Interaction):
     else:
         embed = discord.Embed(
             title="❌ Not Verified",
-            description="You are not currently verified.\nUse `/verify <your_sc_handle>` to get verified.",
+            description="You are not currently verified.\nUse `/generate_code <your_sc_handle>` to start verification.",
             color=discord.Color.red()
         )
     
