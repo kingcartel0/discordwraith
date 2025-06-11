@@ -4,6 +4,8 @@ from discord import app_commands
 import asyncio
 import logging
 import os
+import random
+import string
 from dotenv import load_dotenv
 from config import Config
 from utils.sc_verifier import StarCitizenVerifier
@@ -845,7 +847,7 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
         
         embed.add_field(
             name="🔍 User Commands",
-            value="• `/verify <handle>` - Verify your organization membership\n• `/unverify` - Remove your verification\n• `/status` - Check your verification status\n• `/botinfo` - View bot information",
+            value="• `/generate_code <handle>` - Generate verification code\n• `/complete_verification` - Complete profile verification\n• `/check_code` - Check code status\n• `/verify <handle>` - Quick verify (legacy)\n• `/unverify` - Remove verification\n• `/status` - Check verification status\n• `/botinfo` - View bot information",
             inline=False
         )
         
@@ -857,8 +859,8 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
             )
         
         embed.add_field(
-            name="🚀 Quick Start",
-            value="1. Admin runs `/setup` to create roles\n2. Admin runs `/setorg <organization_name>`\n3. Users can verify with `/verify <sc_handle>`",
+            name="🚀 New Verification Process",
+            value="1. Admin runs `/setup` to create roles\n2. Admin runs `/setorg <organization_name>`\n3. Users run `/generate_code <sc_handle>` to get a verification code\n4. Users add the code to their Star Citizen profile biography\n5. Users run `/complete_verification` to finish",
             inline=False
         )
         
@@ -900,6 +902,262 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
                 description=f"No help available for command `{command_name}`.\nUse `/help` to see all available commands.",
                 color=discord.Color.red()
             )
+    
+    await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="generate_code", description="Generate a verification code to add to your Star Citizen profile")
+@app_commands.describe(sc_handle="Your Star Citizen handle")
+async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
+    """Generate a unique verification code for profile verification"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is already verified
+    existing_user = db.get_verified_user(interaction.user.id)
+    if existing_user:
+        embed = discord.Embed(
+            title="⚠️ Already Verified",
+            description=f"You are already verified with handle `{existing_user['sc_handle']}`.\nUse `/unverify` first if you want to change your handle.",
+            color=discord.Color.orange()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+
+    # Check if SC handle is already used by someone else
+    existing_handle = db.get_verified_user_by_handle(sc_handle)
+    if existing_handle:
+        embed = discord.Embed(
+            title="❌ Handle Already Used",
+            description=f"The handle `{sc_handle}` is already verified by another user.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+
+    # Generate a unique 10-digit verification code
+    verification_code = ''.join(random.choices(string.digits, k=10))
+    
+    # Store the verification code in database
+    success = db.create_verification_code(interaction.user.id, sc_handle, verification_code)
+    
+    if not success:
+        embed = discord.Embed(
+            title="❌ Error",
+            description="Failed to generate verification code. Please try again.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+
+    # Get the profile URL
+    profile_url = await verifier.get_citizen_profile_url(sc_handle)
+    
+    embed = discord.Embed(
+        title="🔢 Verification Code Generated",
+        description=f"Your unique verification code for handle `{sc_handle}` is:",
+        color=discord.Color.blue()
+    )
+    
+    embed.add_field(
+        name="📋 Your Verification Code",
+        value=f"```{verification_code}```",
+        inline=False
+    )
+    
+    embed.add_field(
+        name="📝 Instructions",
+        value=f"1. Go to your Star Citizen profile: [Click Here]({profile_url})\n"
+              f"2. Edit your profile and add the code `{verification_code}` to your biography\n"
+              f"3. Save your profile changes\n"
+              f"4. Return here and use `/complete_verification` to finish",
+        inline=False
+    )
+    
+    embed.add_field(
+        name="⏰ Important",
+        value="• This code expires in 24 hours\n• The code must be visible in your public biography\n• You can place it anywhere in your bio text",
+        inline=False
+    )
+    
+    embed.set_footer(text="Keep this code private - only share it in your SC profile bio")
+    
+    await interaction.followup.send(embed=embed, ephemeral=True)
+    
+    logger.info(f"Generated verification code for {interaction.user} ({interaction.user.id}) with SC handle {sc_handle}")
+
+@bot.tree.command(name="complete_verification", description="Complete verification after adding code to your Star Citizen profile")
+async def slash_complete_verification(interaction: discord.Interaction):
+    """Complete the verification process by checking the profile biography"""
+    await interaction.response.defer()
+    
+    # Check if user has a pending verification code
+    code_data = db.get_verification_code(interaction.user.id)
+    if not code_data:
+        embed = discord.Embed(
+            title="❌ No Pending Verification",
+            description="You don't have a pending verification code.\nUse `/generate_code <sc_handle>` first to create one.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+
+    sc_handle = code_data['sc_handle']
+    verification_code = code_data['verification_code']
+    
+    # Create processing message
+    processing_embed = discord.Embed(
+        title="🔍 Checking Profile...",
+        description=f"Verifying that `{verification_code}` is in your Star Citizen profile biography...",
+        color=discord.Color.blue()
+    )
+    message = await interaction.followup.send(embed=processing_embed)
+
+    try:
+        # Check if verification code is in the profile biography
+        profile_has_code = await verifier.check_profile_biography(sc_handle, verification_code)
+        
+        if not profile_has_code:
+            fail_embed = discord.Embed(
+                title="❌ Code Not Found in Profile",
+                description=f"The verification code `{verification_code}` was not found in your Star Citizen profile biography.",
+                color=discord.Color.red()
+            )
+            
+            profile_url = await verifier.get_citizen_profile_url(sc_handle)
+            fail_embed.add_field(
+                name="📝 Next Steps",
+                value=f"1. Go to [your profile]({profile_url})\n"
+                      f"2. Edit your biography and add: `{verification_code}`\n"
+                      f"3. Save changes and try again\n"
+                      f"4. Make sure the code is visible in your public bio",
+                inline=False
+            )
+            
+            await message.edit(embed=fail_embed)
+            return
+
+        # Check organization membership
+        processing_embed.title = "🔍 Checking Organization Membership..."
+        processing_embed.description = f"Verifying that `{sc_handle}` is a member of {config.SC_ORGANIZATION}..."
+        await message.edit(embed=processing_embed)
+        
+        is_member = await verifier.verify_membership(sc_handle, config.SC_ORGANIZATION)
+        
+        if not is_member:
+            fail_embed = discord.Embed(
+                title="❌ Organization Verification Failed",
+                description=f"Handle `{sc_handle}` was not found in the {config.SC_ORGANIZATION} organization.\n\nPlease check:\n• Your organization membership status\n• Organization name is correct",
+                color=discord.Color.red()
+            )
+            await message.edit(embed=fail_embed)
+            return
+
+        # Both checks passed - complete verification
+        processing_embed.title = "✅ Completing Verification..."
+        processing_embed.description = "Adding you to verified users and assigning role..."
+        await message.edit(embed=processing_embed)
+        
+        # Mark verification code as used
+        db.mark_verification_code_used(interaction.user.id)
+        
+        # Store verification in database
+        db.add_verified_user(interaction.user.id, sc_handle, config.SC_ORGANIZATION)
+        
+        # Try to add verified role
+        role = discord.utils.get(interaction.guild.roles, name=config.VERIFIED_ROLE_NAME)
+        if role:
+            try:
+                await interaction.user.add_roles(role)
+                success_embed = discord.Embed(
+                    title="✅ Verification Complete!",
+                    description=f"Welcome, {sc_handle}! You have been successfully verified as a member of {config.SC_ORGANIZATION}.",
+                    color=discord.Color.green()
+                )
+                success_embed.add_field(name="Role Assigned", value=f"@{config.VERIFIED_ROLE_NAME}", inline=False)
+                success_embed.add_field(name="✨ Profile Verified", value="Your Star Citizen profile ownership has been confirmed", inline=False)
+                logger.info(f"Successfully verified {interaction.user} ({interaction.user.id}) with SC handle {sc_handle}")
+            except discord.Forbidden:
+                success_embed = discord.Embed(
+                    title="⚠️ Verification Complete (Role Assignment Failed)",
+                    description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ I don't have permission to assign the `{config.VERIFIED_ROLE_NAME}` role. Please contact an administrator.",
+                    color=discord.Color.orange()
+                )
+                success_embed.add_field(name="Required Permission", value="The bot needs 'Manage Roles' permission to assign roles automatically.", inline=False)
+                success_embed.add_field(name="✨ Profile Verified", value="Your Star Citizen profile ownership has been confirmed", inline=False)
+                logger.warning(f"Missing permission to assign role to {interaction.user} ({interaction.user.id})")
+            except Exception as e:
+                success_embed = discord.Embed(
+                    title="⚠️ Verification Complete (Role Assignment Error)",
+                    description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ An error occurred while assigning the role.",
+                    color=discord.Color.orange()
+                )
+                success_embed.add_field(name="✨ Profile Verified", value="Your Star Citizen profile ownership has been confirmed", inline=False)
+                logger.error(f"Error assigning role to {interaction.user} ({interaction.user.id}): {str(e)}")
+        else:
+            success_embed = discord.Embed(
+                title="⚠️ Verification Complete (Role Not Found)",
+                description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ The role `{config.VERIFIED_ROLE_NAME}` doesn't exist on this server.",
+                color=discord.Color.orange()
+            )
+            success_embed.add_field(name="Setup Required", value="Run `/setup` to create the verified role.", inline=False)
+            success_embed.add_field(name="✨ Profile Verified", value="Your Star Citizen profile ownership has been confirmed", inline=False)
+            logger.warning(f"Verified role '{config.VERIFIED_ROLE_NAME}' not found in guild {interaction.guild.id}")
+
+        await message.edit(embed=success_embed)
+
+    except Exception as e:
+        error_embed = discord.Embed(
+            title="🚫 Verification Error",
+            description="An error occurred during verification. Please try again later or contact an administrator.",
+            color=discord.Color.red()
+        )
+        error_embed.add_field(name="Error Details", value=f"```{str(e)[:1000]}```", inline=False)
+        
+        logger.error(f"Verification error for {interaction.user} ({interaction.user.id}): {str(e)}")
+        await message.edit(embed=error_embed)
+
+@bot.tree.command(name="check_code", description="Check your current verification code status")
+async def slash_check_code(interaction: discord.Interaction):
+    """Check the user's current verification code status"""
+    await interaction.response.defer(ephemeral=True)
+    
+    code_data = db.get_verification_code(interaction.user.id)
+    
+    if not code_data:
+        embed = discord.Embed(
+            title="❌ No Active Verification Code",
+            description="You don't have an active verification code.\nUse `/generate_code <sc_handle>` to create one.",
+            color=discord.Color.red()
+        )
+    else:
+        from datetime import datetime
+        
+        created_at = datetime.fromisoformat(code_data['created_at'].replace('Z', '+00:00'))
+        expires_at = datetime.fromisoformat(code_data['expires_at'].replace('Z', '+00:00'))
+        
+        embed = discord.Embed(
+            title="🔢 Active Verification Code",
+            description=f"You have an active verification code for handle `{code_data['sc_handle']}`",
+            color=discord.Color.blue()
+        )
+        
+        embed.add_field(
+            name="📋 Your Code",
+            value=f"```{code_data['verification_code']}```",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="⏰ Status",
+            value=f"Created: <t:{int(created_at.timestamp())}:R>\nExpires: <t:{int(expires_at.timestamp())}:R>",
+            inline=False
+        )
+        
+        profile_url = await verifier.get_citizen_profile_url(code_data['sc_handle'])
+        embed.add_field(
+            name="📝 Next Steps",
+            value=f"1. Add the code to your [Star Citizen profile]({profile_url}) biography\n2. Use `/complete_verification` to finish",
+            inline=False
+        )
     
     await interaction.followup.send(embed=embed, ephemeral=True)
 
