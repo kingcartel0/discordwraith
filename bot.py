@@ -35,7 +35,7 @@ async def on_ready():
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
 
 @bot.command(name='verify')
-async def verify_user(ctx, sc_handle: str = None):
+async def verify_user(ctx, sc_handle: str):
     """
     Verify Star Citizen organization membership
     Usage: !verify <your_sc_handle>
@@ -62,28 +62,43 @@ async def verify_user(ctx, sc_handle: str = None):
         is_member = await verifier.verify_membership(sc_handle, config.SC_ORGANIZATION)
         
         if is_member:
-            # Add verified role
+            # Store verification in database first
+            db.add_verified_user(ctx.author.id, sc_handle, config.SC_ORGANIZATION)
+            
+            # Try to add verified role
             role = discord.utils.get(ctx.guild.roles, name=config.VERIFIED_ROLE_NAME)
             if role:
-                await ctx.author.add_roles(role)
-                
-                # Store verification in database
-                db.add_verified_user(ctx.author.id, sc_handle, config.SC_ORGANIZATION)
-                
-                success_embed = discord.Embed(
-                    title="✅ Verification Successful",
-                    description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.",
-                    color=discord.Color.green()
-                )
-                success_embed.add_field(name="Role Assigned", value=f"@{config.VERIFIED_ROLE_NAME}", inline=False)
-                
-                logger.info(f"Successfully verified {ctx.author} ({ctx.author.id}) with SC handle {sc_handle}")
+                try:
+                    await ctx.author.add_roles(role)
+                    success_embed = discord.Embed(
+                        title="✅ Verification Successful",
+                        description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.",
+                        color=discord.Color.green()
+                    )
+                    success_embed.add_field(name="Role Assigned", value=f"@{config.VERIFIED_ROLE_NAME}", inline=False)
+                    logger.info(f"Successfully verified {ctx.author} ({ctx.author.id}) with SC handle {sc_handle}")
+                except discord.Forbidden:
+                    success_embed = discord.Embed(
+                        title="⚠️ Verification Complete (Role Assignment Failed)",
+                        description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ I don't have permission to assign the `{config.VERIFIED_ROLE_NAME}` role. Please contact an administrator.",
+                        color=discord.Color.orange()
+                    )
+                    success_embed.add_field(name="Required Permission", value="The bot needs 'Manage Roles' permission to assign roles automatically.", inline=False)
+                    logger.warning(f"Missing permission to assign role to {ctx.author} ({ctx.author.id})")
+                except Exception as e:
+                    success_embed = discord.Embed(
+                        title="⚠️ Verification Complete (Role Assignment Error)",
+                        description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ An error occurred while assigning the role.",
+                        color=discord.Color.orange()
+                    )
+                    logger.error(f"Error assigning role to {ctx.author} ({ctx.author.id}): {str(e)}")
             else:
                 success_embed = discord.Embed(
-                    title="⚠️ Role Not Found",
-                    description=f"You are verified as a member of {config.SC_ORGANIZATION}, but the role `{config.VERIFIED_ROLE_NAME}` doesn't exist on this server.",
+                    title="⚠️ Verification Complete (Role Not Found)",
+                    description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ The role `{config.VERIFIED_ROLE_NAME}` doesn't exist on this server.",
                     color=discord.Color.orange()
                 )
+                success_embed.add_field(name="Setup Required", value="Run `!setup` to create the verified role.", inline=False)
                 logger.warning(f"Verified role '{config.VERIFIED_ROLE_NAME}' not found in guild {ctx.guild.id}")
         else:
             fail_embed = discord.Embed(
@@ -264,26 +279,87 @@ async def list_verified_users(ctx):
 
     await ctx.send(embed=embed)
 
+@bot.command(name='setup')
+@commands.has_permissions(administrator=True)
+async def setup_server(ctx):
+    """
+    Admin command to setup the server with required roles
+    Usage: !setup
+    """
+    try:
+        # Check if verified role exists
+        role = discord.utils.get(ctx.guild.roles, name=config.VERIFIED_ROLE_NAME)
+        
+        if role:
+            embed = discord.Embed(
+                title="✅ Setup Complete",
+                description=f"The '{config.VERIFIED_ROLE_NAME}' role already exists.",
+                color=discord.Color.green()
+            )
+        else:
+            # Create the verified role
+            role = await ctx.guild.create_role(
+                name=config.VERIFIED_ROLE_NAME,
+                color=discord.Color.green(),
+                reason="Created by Star Citizen verification bot"
+            )
+            embed = discord.Embed(
+                title="✅ Setup Complete",
+                description=f"Created the '{config.VERIFIED_ROLE_NAME}' role successfully.",
+                color=discord.Color.green()
+            )
+        
+        embed.add_field(
+            name="Next Steps",
+            value="1. Set your organization with `!setorg <org_name>`\n2. Users can now verify with `!verify <sc_handle>`",
+            inline=False
+        )
+        
+    except discord.Forbidden:
+        embed = discord.Embed(
+            title="❌ Permission Error",
+            description="I don't have permission to create roles. Please ensure I have 'Manage Roles' permission.",
+            color=discord.Color.red()
+        )
+    except Exception as e:
+        embed = discord.Embed(
+            title="❌ Setup Error",
+            description=f"An error occurred during setup: {str(e)}",
+            color=discord.Color.red()
+        )
+    
+    await ctx.send(embed=embed)
+
 @bot.command(name='botinfo')
 async def bot_info(ctx):
     """
     Display bot information and configuration
     Usage: !botinfo
     """
+    # Check if verified role exists
+    role_exists = discord.utils.get(ctx.guild.roles, name=config.VERIFIED_ROLE_NAME) is not None
+    
     embed = discord.Embed(
         title="🤖 Star Citizen Verification Bot",
         description="Bot for verifying Star Citizen organization membership",
         color=discord.Color.blue()
     )
     embed.add_field(name="Organization", value=f"`{config.SC_ORGANIZATION}`", inline=True)
-    embed.add_field(name="Verified Role", value=f"`{config.VERIFIED_ROLE_NAME}`", inline=True)
+    embed.add_field(name="Verified Role", value=f"`{config.VERIFIED_ROLE_NAME}` {'✅' if role_exists else '❌'}", inline=True)
     embed.add_field(name="Total Verified", value=f"`{len(db.get_all_verified_users())}`", inline=True)
     
     embed.add_field(
         name="Commands",
-        value="• `!verify <handle>` - Verify organization membership\n• `!unverify` - Remove verification\n• `!status` - Check verification status\n• `!botinfo` - Show this information",
+        value="• `!verify <handle>` - Verify organization membership\n• `!unverify` - Remove verification\n• `!status` - Check verification status\n• `!setup` - Setup server (Admin)\n• `!setorg <name>` - Set organization (Admin)\n• `!setrole <name>` - Set verified role (Admin)",
         inline=False
     )
+    
+    if not role_exists:
+        embed.add_field(
+            name="⚠️ Setup Required",
+            value="Run `!setup` to create the verified role.",
+            inline=False
+        )
     
     if ctx.author.guild_permissions.administrator:
         embed.add_field(
