@@ -847,7 +847,7 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
         
         embed.add_field(
             name="🔍 User Commands",
-            value="• `/generate_code <handle>` - Generate verification code\n• `/complete_verification` - Complete profile verification\n• `/check_code` - Check code status\n• `/verify <handle>` - Quick verify (legacy)\n• `/unverify` - Remove verification\n• `/status` - Check verification status\n• `/botinfo` - View bot information",
+            value="• `/generate_code <handle>` - Generate verification code\n• `/complete_verification <handle>` - Complete profile verification\n• `/check_code` - Check code status\n• `/verify <handle>` - Quick verify (legacy)\n• `/unverify` - Remove verification\n• `/status` - Check verification status\n• `/botinfo` - View bot information",
             inline=False
         )
         
@@ -860,7 +860,7 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
         
         embed.add_field(
             name="🚀 New Verification Process",
-            value="1. Admin runs `/setup` to create roles\n2. Admin runs `/setorg <organization_name>`\n3. Users run `/generate_code <sc_handle>` to get a verification code\n4. Users add the code to their Star Citizen profile biography\n5. Users run `/complete_verification` to finish",
+            value="1. Admin runs `/setup` to create roles\n2. Admin runs `/setorg <organization_name>`\n3. Users run `/generate_code <sc_handle>` to get a verification code\n4. Users add the code to their Star Citizen profile biography\n5. Users run `/complete_verification <sc_handle>` to finish",
             inline=False
         )
         
@@ -968,7 +968,7 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
         value=f"1. Go to your Star Citizen profile: [Click Here]({profile_url})\n"
               f"2. Edit your profile and add the code `{verification_code}` to your biography\n"
               f"3. Save your profile changes\n"
-              f"4. Return here and use `/complete_verification` to finish",
+              f"4. Return here and use `/complete_verification {sc_handle}` to finish",
         inline=False
     )
     
@@ -985,7 +985,8 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
     logger.info(f"Generated verification code for {interaction.user} ({interaction.user.id}) with SC handle {sc_handle}")
 
 @bot.tree.command(name="complete_verification", description="Complete verification after adding code to your Star Citizen profile")
-async def slash_complete_verification(interaction: discord.Interaction):
+@app_commands.describe(sc_handle="Your Star Citizen handle (must match the one used when generating the code)")
+async def slash_complete_verification(interaction: discord.Interaction, sc_handle: str):
     """Complete the verification process by checking the profile biography"""
     await interaction.response.defer()
     
@@ -1000,7 +1001,17 @@ async def slash_complete_verification(interaction: discord.Interaction):
         await interaction.followup.send(embed=embed, ephemeral=True)
         return
 
-    sc_handle = code_data['sc_handle']
+    # Validate that the provided handle matches the one used to generate the code
+    stored_handle = code_data['sc_handle']
+    if sc_handle.lower() != stored_handle.lower():
+        embed = discord.Embed(
+            title="❌ Handle Mismatch",
+            description=f"The handle `{sc_handle}` doesn't match the handle used to generate your verification code (`{stored_handle}`).\n\nPlease use the same handle or generate a new code with `/generate_code {sc_handle}`",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+
     verification_code = code_data['verification_code']
     
     # Create processing message
@@ -1155,7 +1166,7 @@ async def slash_check_code(interaction: discord.Interaction):
         profile_url = await verifier.get_citizen_profile_url(code_data['sc_handle'])
         embed.add_field(
             name="📝 Next Steps",
-            value=f"1. Add the code to your [Star Citizen profile]({profile_url}) biography\n2. Use `/complete_verification` to finish",
+            value=f"1. Add the code to your [Star Citizen profile]({profile_url}) biography\n2. Use `/complete_verification {code_data['sc_handle']}` to finish",
             inline=False
         )
     
