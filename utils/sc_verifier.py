@@ -257,40 +257,90 @@ class StarCitizenVerifier:
 
     async def check_profile_biography(self, sc_handle: str, verification_code: str) -> bool:
         """
-        Check if a Star Citizen profile biography contains the verification code
+        Check if a Star Citizen profile biography/signature contains the verification code
         
         Args:
             sc_handle: Star Citizen handle to check
             verification_code: The verification code to look for
             
         Returns:
-            bool: True if code is found in biography, False otherwise
+            bool: True if code is found in biography/signature, False otherwise
         """
         try:
             # Construct profile URL
             profile_url = f"{self.config.RSI_BASE_URL}/citizens/{sc_handle}"
             
-            logger.info(f"Checking profile biography for {sc_handle} at {profile_url}")
+            logger.info(f"Checking profile biography/signature for {sc_handle} at {profile_url}")
             
-            # Fetch the profile page
-            downloaded = trafilatura.fetch_url(profile_url)
-            if not downloaded:
-                logger.warning(f"Could not fetch profile page for {sc_handle}")
+            # Fetch the profile page using requests for more control
+            response = await asyncio.get_event_loop().run_in_executor(
+                None,
+                lambda: self.session.get(profile_url, timeout=self.config.REQUEST_TIMEOUT)
+            )
+            
+            if response.status_code != 200:
+                logger.warning(f"Could not fetch profile page for {sc_handle}: HTTP {response.status_code}")
                 return False
             
-            # Extract text content from the profile page
-            text_content = trafilatura.extract(downloaded)
-            if not text_content:
-                logger.warning(f"Could not extract content from profile page for {sc_handle}")
-                return False
+            # Parse the HTML content
+            soup = BeautifulSoup(response.content, 'html.parser')
             
-            # Check if verification code is present in the biography
-            if verification_code in text_content:
-                logger.info(f"Verification code {verification_code} found in {sc_handle}'s profile")
-                return True
-            else:
-                logger.info(f"Verification code {verification_code} not found in {sc_handle}'s profile")
-                return False
+            # Look for bio/signature sections specifically
+            bio_found = False
+            bio_sections = []
+            
+            # Common selectors for bio/signature sections on RSI profiles
+            bio_selectors = [
+                '.bio',
+                '.biography', 
+                '.user-bio',
+                '.profile-bio',
+                '.signature',
+                '.user-signature',
+                '.profile-signature',
+                '[class*="bio"]',
+                '[class*="signature"]',
+                '.profile-content .text',
+                '.citizen-bio',
+                '.citizen-signature'
+            ]
+            
+            # Search for bio content in various possible locations
+            for selector in bio_selectors:
+                elements = soup.select(selector)
+                for element in elements:
+                    if element and element.get_text(strip=True):
+                        bio_text = element.get_text(strip=True)
+                        bio_sections.append(bio_text)
+                        logger.info(f"Found bio section: {bio_text[:100]}...")
+            
+            # Also check for any text areas that might contain bio information
+            text_areas = soup.find_all(['div', 'p', 'span'], class_=lambda x: x and any(
+                bio_term in str(x).lower() for bio_term in ['bio', 'signature', 'about', 'description']
+            ))
+            
+            for area in text_areas:
+                if area and area.get_text(strip=True):
+                    bio_text = area.get_text(strip=True)
+                    bio_sections.append(bio_text)
+                    logger.info(f"Found potential bio area: {bio_text[:100]}...")
+            
+            # Check if verification code is in any of the bio sections
+            for bio_text in bio_sections:
+                if verification_code in bio_text:
+                    logger.info(f"Verification code {verification_code} found in {sc_handle}'s profile bio/signature")
+                    return True
+            
+            # If no specific bio sections found, fall back to general content extraction
+            if not bio_sections:
+                logger.info(f"No specific bio sections found, checking general profile content")
+                text_content = trafilatura.extract(response.text)
+                if text_content and verification_code in text_content:
+                    logger.info(f"Verification code {verification_code} found in {sc_handle}'s general profile content")
+                    return True
+            
+            logger.info(f"Verification code {verification_code} not found in {sc_handle}'s profile bio/signature")
+            return False
                 
         except Exception as e:
             logger.error(f"Error checking profile biography for {sc_handle}: {str(e)}")

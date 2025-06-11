@@ -966,7 +966,7 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
     embed.add_field(
         name="📝 Instructions",
         value=f"1. Go to your Star Citizen profile: [Click Here]({profile_url})\n"
-              f"2. Edit your profile and add the code `{verification_code}` to your biography\n"
+              f"2. Edit your profile and add the code `{verification_code}` to your **short bio** or **signature**\n"
               f"3. Save your profile changes\n"
               f"4. Return here and use `/complete_verification {sc_handle}` to finish",
         inline=False
@@ -974,7 +974,7 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
     
     embed.add_field(
         name="⏰ Important",
-        value="• This code expires in 24 hours\n• The code must be visible in your public biography\n• You can place it anywhere in your bio text",
+        value="• This code expires in 24 hours\n• Add the code to your short bio or signature section\n• The code must be visible in your public profile",
         inline=False
     )
     
@@ -1029,7 +1029,7 @@ async def slash_complete_verification(interaction: discord.Interaction, sc_handl
         if not profile_has_code:
             fail_embed = discord.Embed(
                 title="❌ Code Not Found in Profile",
-                description=f"The verification code `{verification_code}` was not found in your Star Citizen profile biography.",
+                description=f"The verification code `{verification_code}` was not found in your Star Citizen profile short bio or signature.",
                 color=discord.Color.red()
             )
             
@@ -1037,9 +1037,9 @@ async def slash_complete_verification(interaction: discord.Interaction, sc_handl
             fail_embed.add_field(
                 name="📝 Next Steps",
                 value=f"1. Go to [your profile]({profile_url})\n"
-                      f"2. Edit your biography and add: `{verification_code}`\n"
+                      f"2. Edit your profile and add `{verification_code}` to your **short bio** or **signature**\n"
                       f"3. Save changes and try again\n"
-                      f"4. Make sure the code is visible in your public bio",
+                      f"4. Make sure the code is visible in your public profile",
                 inline=False
             )
             
@@ -1166,7 +1166,7 @@ async def slash_check_code(interaction: discord.Interaction):
         profile_url = await verifier.get_citizen_profile_url(code_data['sc_handle'])
         embed.add_field(
             name="📝 Next Steps",
-            value=f"1. Add the code to your [Star Citizen profile]({profile_url}) biography\n2. Use `/complete_verification {code_data['sc_handle']}` to finish",
+            value=f"1. Add the code to your [Star Citizen profile]({profile_url}) **short bio** or **signature**\n2. Use `/complete_verification {code_data['sc_handle']}` to finish",
             inline=False
         )
     
