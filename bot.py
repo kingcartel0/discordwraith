@@ -370,6 +370,79 @@ async def bot_info(ctx):
 
     await ctx.send(embed=embed)
 
+@bot.command(name='help')
+async def help_command(ctx, command_name: str = ""):
+    """
+    Display help information for commands
+    Usage: !help [command_name]
+    """
+    if not command_name:
+        embed = discord.Embed(
+            title="🤖 Star Citizen Verification Bot - Help",
+            description="Use `!help <command>` for detailed information about a command.",
+            color=discord.Color.blue()
+        )
+        
+        embed.add_field(
+            name="🔍 User Commands",
+            value="• `!verify <handle>` - Verify your organization membership\n• `!unverify` - Remove your verification\n• `!status` - Check your verification status\n• `!botinfo` - View bot information",
+            inline=False
+        )
+        
+        if ctx.author.guild_permissions.administrator:
+            embed.add_field(
+                name="⚙️ Admin Commands",
+                value="• `!setup` - Setup server roles\n• `!setorg <name>` - Set organization\n• `!setrole <name>` - Set verified role\n• `!listverified` - List verified users",
+                inline=False
+            )
+        
+        embed.add_field(
+            name="🚀 Quick Start",
+            value="1. Admin runs `!setup` to create roles\n2. Admin runs `!setorg <organization_name>`\n3. Users can verify with `!verify <sc_handle>`",
+            inline=False
+        )
+        
+    else:
+        # Detailed help for specific commands
+        command_help = {
+            "verify": {
+                "title": "Verify Command",
+                "usage": "`!verify <your_sc_handle>`",
+                "description": "Verifies that your Star Citizen handle is a member of the configured organization.",
+                "example": "`!verify JohnDoe123`"
+            },
+            "setup": {
+                "title": "Setup Command (Admin Only)",
+                "usage": "`!setup`",
+                "description": "Creates the verified role on the server. Required before users can be verified.",
+                "example": "`!setup`"
+            },
+            "setorg": {
+                "title": "Set Organization Command (Admin Only)",
+                "usage": "`!setorg <organization_name>`",
+                "description": "Sets the Star Citizen organization to verify against.",
+                "example": "`!setorg Test Squadron`"
+            }
+        }
+        
+        if command_name.lower() in command_help:
+            help_info = command_help[command_name.lower()]
+            embed = discord.Embed(
+                title=f"📖 {help_info['title']}",
+                description=help_info['description'],
+                color=discord.Color.blue()
+            )
+            embed.add_field(name="Usage", value=help_info['usage'], inline=False)
+            embed.add_field(name="Example", value=help_info['example'], inline=False)
+        else:
+            embed = discord.Embed(
+                title="❌ Command Not Found",
+                description=f"No help available for command `{command_name}`.\nUse `!help` to see all available commands.",
+                color=discord.Color.red()
+            )
+    
+    await ctx.send(embed=embed)
+
 @bot.event
 async def on_command_error(ctx, error):
     """Handle command errors"""
