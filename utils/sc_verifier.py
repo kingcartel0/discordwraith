@@ -254,3 +254,56 @@ class StarCitizenVerifier:
         except Exception as e:
             logger.error(f"Error getting organization info for {org_name}: {str(e)}")
             return None
+
+    async def check_profile_biography(self, sc_handle: str, verification_code: str) -> bool:
+        """
+        Check if a Star Citizen profile biography contains the verification code
+        
+        Args:
+            sc_handle: Star Citizen handle to check
+            verification_code: The verification code to look for
+            
+        Returns:
+            bool: True if code is found in biography, False otherwise
+        """
+        try:
+            # Construct profile URL
+            profile_url = f"{self.config.RSI_BASE_URL}/citizens/{sc_handle}"
+            
+            logger.info(f"Checking profile biography for {sc_handle} at {profile_url}")
+            
+            # Fetch the profile page
+            downloaded = trafilatura.fetch_url(profile_url)
+            if not downloaded:
+                logger.warning(f"Could not fetch profile page for {sc_handle}")
+                return False
+            
+            # Extract text content from the profile page
+            text_content = trafilatura.extract(downloaded)
+            if not text_content:
+                logger.warning(f"Could not extract content from profile page for {sc_handle}")
+                return False
+            
+            # Check if verification code is present in the biography
+            if verification_code in text_content:
+                logger.info(f"Verification code {verification_code} found in {sc_handle}'s profile")
+                return True
+            else:
+                logger.info(f"Verification code {verification_code} not found in {sc_handle}'s profile")
+                return False
+                
+        except Exception as e:
+            logger.error(f"Error checking profile biography for {sc_handle}: {str(e)}")
+            return False
+
+    async def get_citizen_profile_url(self, sc_handle: str) -> str:
+        """
+        Get the direct URL to a Star Citizen citizen profile
+        
+        Args:
+            sc_handle: Star Citizen handle
+            
+        Returns:
+            str: Profile URL
+        """
+        return f"{self.config.RSI_BASE_URL}/citizens/{sc_handle}"

@@ -30,6 +30,19 @@ class UserDatabase:
                     )
                 ''')
                 
+                # Create verification codes table
+                conn.execute('''
+                    CREATE TABLE IF NOT EXISTS verification_codes (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        discord_id INTEGER UNIQUE NOT NULL,
+                        sc_handle TEXT NOT NULL,
+                        verification_code TEXT NOT NULL,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        expires_at TIMESTAMP NOT NULL,
+                        is_used BOOLEAN DEFAULT FALSE
+                    )
+                ''')
+                
                 # Create index for faster lookups
                 conn.execute('''
                     CREATE INDEX IF NOT EXISTS idx_sc_handle 
@@ -312,4 +325,134 @@ class UserDatabase:
                     
         except Exception as e:
             logger.error(f"Error cleaning up old verifications: {str(e)}")
+            return 0
+    
+    def create_verification_code(self, discord_id: int, sc_handle: str, verification_code: str, expires_in_hours: int = 24) -> bool:
+        """
+        Create a new verification code for a user
+        
+        Args:
+            discord_id: Discord user ID
+            sc_handle: Star Citizen handle
+            verification_code: The generated verification code
+            expires_in_hours: Hours until code expires (default 24)
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            from datetime import datetime, timedelta
+            
+            with sqlite3.connect(self.db_file) as conn:
+                # Remove any existing codes for this user
+                conn.execute(
+                    "DELETE FROM verification_codes WHERE discord_id = ?",
+                    (discord_id,)
+                )
+                
+                expires_at = datetime.utcnow() + timedelta(hours=expires_in_hours)
+                
+                conn.execute('''
+                    INSERT INTO verification_codes (discord_id, sc_handle, verification_code, expires_at)
+                    VALUES (?, ?, ?, ?)
+                ''', (discord_id, sc_handle, verification_code, expires_at))
+                
+                conn.commit()
+                logger.info(f"Created verification code for Discord ID {discord_id}")
+                return True
+                
+        except Exception as e:
+            logger.error(f"Error creating verification code: {str(e)}")
+            return False
+    
+    def get_verification_code(self, discord_id: int) -> Optional[Dict]:
+        """
+        Get verification code for a user
+        
+        Args:
+            discord_id: Discord user ID
+            
+        Returns:
+            Optional[Dict]: Verification code data if found and valid, None otherwise
+        """
+        try:
+            from datetime import datetime
+            
+            with sqlite3.connect(self.db_file) as conn:
+                conn.row_factory = sqlite3.Row
+                cursor = conn.execute('''
+                    SELECT * FROM verification_codes 
+                    WHERE discord_id = ? AND is_used = FALSE
+                    ORDER BY created_at DESC LIMIT 1
+                ''', (discord_id,))
+                
+                row = cursor.fetchone()
+                if not row:
+                    return None
+                
+                # Check if expired
+                expires_at = datetime.fromisoformat(row['expires_at'].replace('Z', '+00:00'))
+                if datetime.utcnow() > expires_at:
+                    # Mark as expired and remove
+                    conn.execute(
+                        "DELETE FROM verification_codes WHERE id = ?",
+                        (row['id'],)
+                    )
+                    conn.commit()
+                    return None
+                
+                return dict(row)
+                
+        except Exception as e:
+            logger.error(f"Error getting verification code: {str(e)}")
+            return None
+    
+    def mark_verification_code_used(self, discord_id: int) -> bool:
+        """
+        Mark a verification code as used
+        
+        Args:
+            discord_id: Discord user ID
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            with sqlite3.connect(self.db_file) as conn:
+                conn.execute(
+                    "UPDATE verification_codes SET is_used = TRUE WHERE discord_id = ?",
+                    (discord_id,)
+                )
+                conn.commit()
+                return True
+                
+        except Exception as e:
+            logger.error(f"Error marking verification code as used: {str(e)}")
+            return False
+    
+    def cleanup_expired_codes(self) -> int:
+        """
+        Clean up expired verification codes
+        
+        Returns:
+            int: Number of codes cleaned up
+        """
+        try:
+            from datetime import datetime
+            
+            with sqlite3.connect(self.db_file) as conn:
+                cursor = conn.execute(
+                    "DELETE FROM verification_codes WHERE expires_at < ? OR is_used = TRUE",
+                    (datetime.utcnow(),)
+                )
+                deleted_count = cursor.rowcount
+                conn.commit()
+                
+                if deleted_count > 0:
+                    logger.info(f"Cleaned up {deleted_count} expired/used verification codes")
+                
+                return deleted_count
+                
+        except Exception as e:
+            logger.error(f"Error cleaning up expired codes: {str(e)}")
             return 0
