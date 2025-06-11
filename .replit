@@ -15,10 +15,6 @@ author = "agent"
 task = "workflow.run"
 args = "Discord Bot"
 
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "discord_bot_workflow"
-
 [[workflows.workflow]]
 name = "Discord Bot"
 author = "agent"
@@ -26,14 +22,6 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "uv add discord.py python-dotenv beautifulsoup4 requests && cp .env.example .env && python bot.py"
-
-[[workflows.workflow]]
-name = "discord_bot_workflow"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "uv add discord.py python-dotenv requests beautifulsoup4 sqlite3"
 
 [deployment]
 run = ["sh", "-c", "uv add discord.py python-dotenv beautifulsoup4 requests && cp .env.example .env && python bot.py"]
