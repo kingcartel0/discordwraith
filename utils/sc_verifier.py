@@ -1,0 +1,256 @@
+import requests
+import asyncio
+import logging
+import re
+from bs4 import BeautifulSoup
+from typing import Optional, Dict, List
+import trafilatura
+from config import Config
+
+logger = logging.getLogger(__name__)
+
+class StarCitizenVerifier:
+    """Handles Star Citizen organization membership verification"""
+    
+    def __init__(self):
+        self.config = Config()
+        self.session = requests.Session()
+        self.session.headers.update(self.config.HEADERS)
+        
+        # Cache for organization SIDs
+        self._org_sid_cache = {}
+    
+    async def verify_membership(self, sc_handle: str, org_name: str) -> bool:
+        """
+        Verify if a Star Citizen handle is a member of the specified organization
+        
+        Args:
+            sc_handle: Star Citizen handle to verify
+            org_name: Organization name to check membership against
+            
+        Returns:
+            bool: True if user is a member, False otherwise
+        """
+        try:
+            # First, get the organization SID
+            org_sid = await self._get_organization_sid(org_name)
+            if not org_sid:
+                logger.error(f"Could not find organization SID for: {org_name}")
+                return False
+            
+            # Check membership in the organization
+            is_member = await self._check_membership_in_org(sc_handle, org_sid)
+            return is_member
+            
+        except Exception as e:
+            logger.error(f"Error verifying membership for {sc_handle} in {org_name}: {str(e)}")
+            return False
+    
+    async def _get_organization_sid(self, org_name: str) -> Optional[str]:
+        """
+        Get the organization SID (internal identifier) from the organization name
+        
+        Args:
+            org_name: Organization name
+            
+        Returns:
+            Optional[str]: Organization SID if found, None otherwise
+        """
+        # Check cache first
+        if org_name in self._org_sid_cache:
+            return self._org_sid_cache[org_name]
+        
+        try:
+            # Search for the organization
+            search_url = self.config.get_org_search_url(org_name)
+            
+            response = await asyncio.get_event_loop().run_in_executor(
+                None, 
+                lambda: self.session.get(search_url, timeout=self.config.REQUEST_TIMEOUT)
+            )
+            
+            if response.status_code != 200:
+                logger.error(f"Failed to search for organization {org_name}: HTTP {response.status_code}")
+                return None
+            
+            soup = BeautifulSoup(response.content, 'html.parser')
+            
+            # Look for organization links in search results
+            org_links = soup.find_all('a', href=re.compile(r'/orgs/[A-Z0-9]+'))
+            
+            for link in org_links:
+                # Check if this is the organization we're looking for
+                org_name_element = link.find(class_='name') or link.find(class_='title')
+                if org_name_element and org_name.lower() in org_name_element.get_text().lower():
+                    # Extract SID from href
+                    href = link.get('href')
+                    sid_match = re.search(r'/orgs/([A-Z0-9]+)', href)
+                    if sid_match:
+                        org_sid = sid_match.group(1)
+                        self._org_sid_cache[org_name] = org_sid
+                        logger.info(f"Found organization SID for {org_name}: {org_sid}")
+                        return org_sid
+            
+            # If not found in search results, try direct access with org name as SID
+            # Some organizations use their name as SID
+            potential_sid = org_name.upper().replace(' ', '')
+            if await self._validate_org_sid(potential_sid):
+                self._org_sid_cache[org_name] = potential_sid
+                return potential_sid
+            
+            logger.warning(f"Could not find organization SID for: {org_name}")
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error getting organization SID for {org_name}: {str(e)}")
+            return None
+    
+    async def _validate_org_sid(self, org_sid: str) -> bool:
+        """
+        Validate if an organization SID exists by trying to access its page
+        
+        Args:
+            org_sid: Organization SID to validate
+            
+        Returns:
+            bool: True if SID is valid, False otherwise
+        """
+        try:
+            org_url = f"{self.config.RSI_BASE_URL}/orgs/{org_sid}"
+            
+            response = await asyncio.get_event_loop().run_in_executor(
+                None,
+                lambda: self.session.head(org_url, timeout=self.config.REQUEST_TIMEOUT)
+            )
+            
+            return response.status_code == 200
+            
+        except Exception:
+            return False
+    
+    async def _check_membership_in_org(self, sc_handle: str, org_sid: str) -> bool:
+        """
+        Check if a Star Citizen handle is a member of the organization
+        
+        Args:
+            sc_handle: Star Citizen handle to check
+            org_sid: Organization SID
+            
+        Returns:
+            bool: True if user is a member, False otherwise
+        """
+        try:
+            # Get organization members page
+            members_url = self.config.get_org_members_url(org_sid)
+            
+            # Try multiple pages as organizations can have many members
+            page = 1
+            max_pages = 10  # Reasonable limit to prevent infinite loops
+            
+            while page <= max_pages:
+                page_url = f"{members_url}?page={page}"
+                
+                response = await asyncio.get_event_loop().run_in_executor(
+                    None,
+                    lambda: self.session.get(page_url, timeout=self.config.REQUEST_TIMEOUT)
+                )
+                
+                if response.status_code != 200:
+                    logger.error(f"Failed to get members page {page} for org {org_sid}: HTTP {response.status_code}")
+                    break
+                
+                # Parse the page content
+                soup = BeautifulSoup(response.content, 'html.parser')
+                
+                # Look for member handles in various possible locations
+                member_elements = (
+                    soup.find_all(class_='nick') + 
+                    soup.find_all(class_='handle') + 
+                    soup.find_all('a', href=re.compile(r'/citizens/[^/]+')) +
+                    soup.find_all(attrs={'data-handle': True})
+                )
+                
+                # Check if our handle is in this page
+                for element in member_elements:
+                    # Get handle from different possible sources
+                    handle = None
+                    if element.get('data-handle'):
+                        handle = element.get('data-handle')
+                    elif element.get_text():
+                        handle = element.get_text().strip()
+                    elif element.get('href'):
+                        # Extract handle from URL
+                        href = element.get('href')
+                        handle_match = re.search(r'/citizens/([^/]+)', href)
+                        if handle_match:
+                            handle = handle_match.group(1)
+                    
+                    if handle and handle.lower() == sc_handle.lower():
+                        logger.info(f"Found {sc_handle} as member of organization {org_sid}")
+                        return True
+                
+                # Check if there are more pages
+                next_page_link = soup.find('a', string='Next') or soup.find('a', class_='next')
+                if not next_page_link:
+                    break
+                
+                page += 1
+            
+            # If we reach here, handle was not found
+            logger.info(f"Handle {sc_handle} not found in organization {org_sid}")
+            return False
+            
+        except Exception as e:
+            logger.error(f"Error checking membership for {sc_handle} in org {org_sid}: {str(e)}")
+            return False
+    
+    async def get_organization_info(self, org_name: str) -> Optional[Dict]:
+        """
+        Get information about an organization
+        
+        Args:
+            org_name: Organization name
+            
+        Returns:
+            Optional[Dict]: Organization information if found, None otherwise
+        """
+        try:
+            org_sid = await self._get_organization_sid(org_name)
+            if not org_sid:
+                return None
+            
+            org_url = f"{self.config.RSI_BASE_URL}/orgs/{org_sid}"
+            
+            response = await asyncio.get_event_loop().run_in_executor(
+                None,
+                lambda: self.session.get(org_url, timeout=self.config.REQUEST_TIMEOUT)
+            )
+            
+            if response.status_code != 200:
+                return None
+            
+            # Extract text content using trafilatura
+            text_content = trafilatura.extract(response.content)
+            
+            soup = BeautifulSoup(response.content, 'html.parser')
+            
+            # Try to extract basic organization info
+            org_info = {
+                'sid': org_sid,
+                'name': org_name,
+                'url': org_url,
+                'text_content': text_content
+            }
+            
+            # Try to find member count
+            member_count_element = soup.find(string=re.compile(r'\d+\s+members?', re.IGNORECASE))
+            if member_count_element:
+                count_match = re.search(r'(\d+)', member_count_element)
+                if count_match:
+                    org_info['member_count'] = int(count_match.group(1))
+            
+            return org_info
+            
+        except Exception as e:
+            logger.error(f"Error getting organization info for {org_name}: {str(e)}")
+            return None

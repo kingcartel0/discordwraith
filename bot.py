@@ -1,0 +1,343 @@
+import discord
+from discord.ext import commands
+import asyncio
+import logging
+import os
+from dotenv import load_dotenv
+from config import Config
+from utils.sc_verifier import StarCitizenVerifier
+from utils.database import UserDatabase
+
+# Load environment variables
+load_dotenv()
+
+# Set up logging
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
+
+# Bot setup
+intents = discord.Intents.default()
+intents.message_content = True
+intents.guilds = True
+intents.members = True
+
+bot = commands.Bot(command_prefix='!', intents=intents)
+
+# Initialize components
+config = Config()
+verifier = StarCitizenVerifier()
+db = UserDatabase()
+
+@bot.event
+async def on_ready():
+    """Event triggered when bot is ready"""
+    logger.info(f'{bot.user} has connected to Discord!')
+    logger.info(f'Bot is in {len(bot.guilds)} guilds')
+
+@bot.command(name='verify')
+async def verify_user(ctx, sc_handle: str = None):
+    """
+    Verify Star Citizen organization membership
+    Usage: !verify <your_sc_handle>
+    """
+    if not sc_handle:
+        embed = discord.Embed(
+            title="❌ Error",
+            description="Please provide your Star Citizen handle.\nUsage: `!verify <your_sc_handle>`",
+            color=discord.Color.red()
+        )
+        await ctx.send(embed=embed)
+        return
+
+    # Send initial processing message
+    processing_embed = discord.Embed(
+        title="🔄 Verifying...",
+        description=f"Checking organization membership for handle: `{sc_handle}`\nThis may take a few moments...",
+        color=discord.Color.blue()
+    )
+    message = await ctx.send(embed=processing_embed)
+
+    try:
+        # Verify organization membership
+        is_member = await verifier.verify_membership(sc_handle, config.SC_ORGANIZATION)
+        
+        if is_member:
+            # Add verified role
+            role = discord.utils.get(ctx.guild.roles, name=config.VERIFIED_ROLE_NAME)
+            if role:
+                await ctx.author.add_roles(role)
+                
+                # Store verification in database
+                db.add_verified_user(ctx.author.id, sc_handle, config.SC_ORGANIZATION)
+                
+                success_embed = discord.Embed(
+                    title="✅ Verification Successful",
+                    description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.",
+                    color=discord.Color.green()
+                )
+                success_embed.add_field(name="Role Assigned", value=f"@{config.VERIFIED_ROLE_NAME}", inline=False)
+                
+                logger.info(f"Successfully verified {ctx.author} ({ctx.author.id}) with SC handle {sc_handle}")
+            else:
+                success_embed = discord.Embed(
+                    title="⚠️ Role Not Found",
+                    description=f"You are verified as a member of {config.SC_ORGANIZATION}, but the role `{config.VERIFIED_ROLE_NAME}` doesn't exist on this server.",
+                    color=discord.Color.orange()
+                )
+                logger.warning(f"Verified role '{config.VERIFIED_ROLE_NAME}' not found in guild {ctx.guild.id}")
+        else:
+            fail_embed = discord.Embed(
+                title="❌ Verification Failed",
+                description=f"Handle `{sc_handle}` was not found in the {config.SC_ORGANIZATION} organization.\n\nPlease check:\n• Your handle spelling\n• Your organization membership status",
+                color=discord.Color.red()
+            )
+            logger.info(f"Failed verification for {ctx.author} ({ctx.author.id}) with SC handle {sc_handle}")
+            await message.edit(embed=fail_embed)
+            return
+
+        await message.edit(embed=success_embed)
+
+    except Exception as e:
+        error_embed = discord.Embed(
+            title="🚫 Verification Error",
+            description="An error occurred during verification. Please try again later or contact an administrator.",
+            color=discord.Color.red()
+        )
+        error_embed.add_field(name="Error Details", value=f"```{str(e)[:1000]}```", inline=False)
+        
+        logger.error(f"Verification error for {ctx.author} ({ctx.author.id}): {str(e)}")
+        await message.edit(embed=error_embed)
+
+@bot.command(name='unverify')
+async def unverify_user(ctx):
+    """
+    Remove verification and associated role
+    Usage: !unverify
+    """
+    user_data = db.get_verified_user(ctx.author.id)
+    
+    if not user_data:
+        embed = discord.Embed(
+            title="❌ Not Verified",
+            description="You are not currently verified.",
+            color=discord.Color.red()
+        )
+        await ctx.send(embed=embed)
+        return
+
+    try:
+        # Remove verified role
+        role = discord.utils.get(ctx.guild.roles, name=config.VERIFIED_ROLE_NAME)
+        if role and role in ctx.author.roles:
+            await ctx.author.remove_roles(role)
+
+        # Remove from database
+        db.remove_verified_user(ctx.author.id)
+
+        embed = discord.Embed(
+            title="✅ Unverified",
+            description="Your verification has been removed and associated roles have been revoked.",
+            color=discord.Color.green()
+        )
+        await ctx.send(embed=embed)
+        
+        logger.info(f"Unverified {ctx.author} ({ctx.author.id})")
+
+    except Exception as e:
+        error_embed = discord.Embed(
+            title="🚫 Error",
+            description="An error occurred while removing verification.",
+            color=discord.Color.red()
+        )
+        logger.error(f"Unverify error for {ctx.author} ({ctx.author.id}): {str(e)}")
+        await ctx.send(embed=error_embed)
+
+@bot.command(name='status')
+async def check_status(ctx):
+    """
+    Check your current verification status
+    Usage: !status
+    """
+    user_data = db.get_verified_user(ctx.author.id)
+    
+    if user_data:
+        embed = discord.Embed(
+            title="✅ Verification Status",
+            description="You are currently verified!",
+            color=discord.Color.green()
+        )
+        embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
+        embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
+        embed.add_field(name="Verified Since", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
+    else:
+        embed = discord.Embed(
+            title="❌ Verification Status",
+            description="You are not currently verified.\nUse `!verify <your_sc_handle>` to get verified.",
+            color=discord.Color.red()
+        )
+    
+    await ctx.send(embed=embed)
+
+# Admin commands
+@bot.command(name='setorg')
+@commands.has_permissions(administrator=True)
+async def set_organization(ctx, *, org_name: str):
+    """
+    Admin command to set the Star Citizen organization
+    Usage: !setorg <organization_name>
+    """
+    config.SC_ORGANIZATION = org_name
+    
+    embed = discord.Embed(
+        title="✅ Configuration Updated",
+        description=f"Star Citizen organization set to: `{org_name}`",
+        color=discord.Color.green()
+    )
+    await ctx.send(embed=embed)
+    logger.info(f"Organization set to {org_name} by {ctx.author}")
+
+@bot.command(name='setrole')
+@commands.has_permissions(administrator=True)
+async def set_verified_role(ctx, *, role_name: str):
+    """
+    Admin command to set the verified role name
+    Usage: !setrole <role_name>
+    """
+    role = discord.utils.get(ctx.guild.roles, name=role_name)
+    if not role:
+        embed = discord.Embed(
+            title="❌ Role Not Found",
+            description=f"Role `{role_name}` doesn't exist on this server.",
+            color=discord.Color.red()
+        )
+        await ctx.send(embed=embed)
+        return
+
+    config.VERIFIED_ROLE_NAME = role_name
+    
+    embed = discord.Embed(
+        title="✅ Configuration Updated",
+        description=f"Verified role set to: `{role_name}`",
+        color=discord.Color.green()
+    )
+    await ctx.send(embed=embed)
+    logger.info(f"Verified role set to {role_name} by {ctx.author}")
+
+@bot.command(name='listverified')
+@commands.has_permissions(administrator=True)
+async def list_verified_users(ctx):
+    """
+    Admin command to list all verified users
+    Usage: !listverified
+    """
+    verified_users = db.get_all_verified_users()
+    
+    if not verified_users:
+        embed = discord.Embed(
+            title="📋 Verified Users",
+            description="No verified users found.",
+            color=discord.Color.blue()
+        )
+        await ctx.send(embed=embed)
+        return
+
+    embed = discord.Embed(
+        title="📋 Verified Users",
+        description=f"Total verified users: {len(verified_users)}",
+        color=discord.Color.blue()
+    )
+
+    for i, user_data in enumerate(verified_users[:10]):  # Limit to first 10 users
+        try:
+            discord_user = bot.get_user(user_data['discord_id'])
+            username = discord_user.display_name if discord_user else f"User ID: {user_data['discord_id']}"
+            embed.add_field(
+                name=f"{i+1}. {username}",
+                value=f"SC Handle: `{user_data['sc_handle']}`\nVerified: <t:{int(user_data['verified_at'].timestamp())}:R>",
+                inline=False
+            )
+        except Exception:
+            continue
+
+    if len(verified_users) > 10:
+        embed.set_footer(text=f"Showing first 10 of {len(verified_users)} verified users")
+
+    await ctx.send(embed=embed)
+
+@bot.command(name='botinfo')
+async def bot_info(ctx):
+    """
+    Display bot information and configuration
+    Usage: !botinfo
+    """
+    embed = discord.Embed(
+        title="🤖 Star Citizen Verification Bot",
+        description="Bot for verifying Star Citizen organization membership",
+        color=discord.Color.blue()
+    )
+    embed.add_field(name="Organization", value=f"`{config.SC_ORGANIZATION}`", inline=True)
+    embed.add_field(name="Verified Role", value=f"`{config.VERIFIED_ROLE_NAME}`", inline=True)
+    embed.add_field(name="Total Verified", value=f"`{len(db.get_all_verified_users())}`", inline=True)
+    
+    embed.add_field(
+        name="Commands",
+        value="• `!verify <handle>` - Verify organization membership\n• `!unverify` - Remove verification\n• `!status` - Check verification status\n• `!botinfo` - Show this information",
+        inline=False
+    )
+    
+    if ctx.author.guild_permissions.administrator:
+        embed.add_field(
+            name="Admin Commands",
+            value="• `!setorg <org>` - Set organization\n• `!setrole <role>` - Set verified role\n• `!listverified` - List verified users",
+            inline=False
+        )
+
+    await ctx.send(embed=embed)
+
+@bot.event
+async def on_command_error(ctx, error):
+    """Handle command errors"""
+    if isinstance(error, commands.CommandNotFound):
+        return  # Ignore unknown commands
+    
+    if isinstance(error, commands.MissingPermissions):
+        embed = discord.Embed(
+            title="❌ Permission Denied",
+            description="You don't have permission to use this command.",
+            color=discord.Color.red()
+        )
+        await ctx.send(embed=embed)
+        return
+
+    if isinstance(error, commands.MissingRequiredArgument):
+        embed = discord.Embed(
+            title="❌ Missing Argument",
+            description=f"Missing required argument: `{error.param.name}`\nUse `!help {ctx.command}` for usage information.",
+            color=discord.Color.red()
+        )
+        await ctx.send(embed=embed)
+        return
+
+    # Log unexpected errors
+    logger.error(f"Unexpected error in command {ctx.command}: {str(error)}")
+    
+    embed = discord.Embed(
+        title="🚫 Unexpected Error",
+        description="An unexpected error occurred. Please try again later.",
+        color=discord.Color.red()
+    )
+    await ctx.send(embed=embed)
+
+if __name__ == "__main__":
+    # Get bot token from environment
+    token = os.getenv("DISCORD_BOT_TOKEN")
+    if not token:
+        logger.error("DISCORD_BOT_TOKEN environment variable not set!")
+        exit(1)
+    
+    try:
+        bot.run(token)
+    except discord.LoginFailure:
+        logger.error("Invalid bot token provided!")
+    except Exception as e:
+        logger.error(f"Failed to start bot: {str(e)}")
