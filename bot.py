@@ -395,7 +395,7 @@ async def help_command(ctx, command_name: str = ""):
         
         embed.add_field(
             name="🔍 User Commands",
-            value="• `!verify <handle>` - Verify your organization membership\n• `!unverify` - Remove your verification\n• `!status` - Check your verification status\n• `!botinfo` - View bot information",
+            value="• `/generate_code <handle>` - Generate verification code\n• `/complete_verification <handle>` - Complete verification\n• `/unverify` - Remove your verification\n• `/status` - Check your verification status\n• `/botinfo` - View bot information",
             inline=False
         )
         
@@ -408,19 +408,13 @@ async def help_command(ctx, command_name: str = ""):
         
         embed.add_field(
             name="🚀 Quick Start",
-            value="1. Admin runs `!setup` to create roles\n2. Admin runs `!setorg <organization_name>`\n3. Users can verify with `!verify <sc_handle>`",
+            value="1. Admin runs `!setup` to create roles\n2. Admin runs `!setorg <organization_name>`\n3. Users verify with `/generate_code <handle>` then `/complete_verification <handle>`",
             inline=False
         )
         
     else:
         # Detailed help for specific commands
         command_help = {
-            "verify": {
-                "title": "Verify Command",
-                "usage": "`!verify <your_sc_handle>`",
-                "description": "Verifies that your Star Citizen handle is a member of the configured organization.",
-                "example": "`!verify JohnDoe123`"
-            },
             "setup": {
                 "title": "Setup Command (Admin Only)",
                 "usage": "`!setup`",
@@ -490,107 +484,7 @@ async def on_command_error(ctx, error):
 # SLASH COMMANDS
 # These provide the same functionality as prefix commands but using Discord's slash command interface
 
-@bot.tree.command(name="verify", description="Verify your Star Citizen organization membership")
-@app_commands.describe(sc_handle="Your Star Citizen handle")
-async def slash_verify(interaction: discord.Interaction, sc_handle: str):
-    """Slash command version of verify"""
-    await interaction.response.defer()
-    
-    # Check if user is already verified
-    existing_user = db.get_verified_user(interaction.user.id)
-    if existing_user:
-        embed = discord.Embed(
-            title="⚠️ Already Verified",
-            description=f"You are already verified with handle `{existing_user['sc_handle']}`.\nUse `/unverify` to remove your current verification first.",
-            color=discord.Color.orange()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        return
 
-    # Check if SC handle is already used
-    existing_handle = db.get_verified_user_by_handle(sc_handle)
-    if existing_handle:
-        embed = discord.Embed(
-            title="❌ Handle Already Used",
-            description=f"The handle `{sc_handle}` is already verified by another user.",
-            color=discord.Color.red()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        return
-
-    # Create processing message
-    processing_embed = discord.Embed(
-        title="🔍 Verifying...",
-        description=f"Checking if `{sc_handle}` is a member of {config.SC_ORGANIZATION}...",
-        color=discord.Color.blue()
-    )
-    message = await interaction.followup.send(embed=processing_embed)
-
-    try:
-        # Verify organization membership
-        is_member = await verifier.verify_membership(sc_handle, config.SC_ORGANIZATION)
-        
-        if is_member:
-            # Store verification in database first
-            db.add_verified_user(interaction.user.id, sc_handle, config.SC_ORGANIZATION)
-            
-            # Try to add verified role
-            role = discord.utils.get(interaction.guild.roles, name=config.VERIFIED_ROLE_NAME)
-            if role:
-                try:
-                    await interaction.user.add_roles(role)
-                    success_embed = discord.Embed(
-                        title="✅ Verification Successful",
-                        description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.",
-                        color=discord.Color.green()
-                    )
-                    success_embed.add_field(name="Role Assigned", value=f"@{config.VERIFIED_ROLE_NAME}", inline=False)
-                    logger.info(f"Successfully verified {interaction.user} ({interaction.user.id}) with SC handle {sc_handle}")
-                except discord.Forbidden:
-                    success_embed = discord.Embed(
-                        title="⚠️ Verification Complete (Role Assignment Failed)",
-                        description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ I don't have permission to assign the `{config.VERIFIED_ROLE_NAME}` role. Please contact an administrator.",
-                        color=discord.Color.orange()
-                    )
-                    success_embed.add_field(name="Required Permission", value="The bot needs 'Manage Roles' permission to assign roles automatically.", inline=False)
-                    logger.warning(f"Missing permission to assign role to {interaction.user} ({interaction.user.id})")
-                except Exception as e:
-                    success_embed = discord.Embed(
-                        title="⚠️ Verification Complete (Role Assignment Error)",
-                        description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ An error occurred while assigning the role.",
-                        color=discord.Color.orange()
-                    )
-                    logger.error(f"Error assigning role to {interaction.user} ({interaction.user.id}): {str(e)}")
-            else:
-                success_embed = discord.Embed(
-                    title="⚠️ Verification Complete (Role Not Found)",
-                    description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ The role `{config.VERIFIED_ROLE_NAME}` doesn't exist on this server.",
-                    color=discord.Color.orange()
-                )
-                success_embed.add_field(name="Setup Required", value="Run `/setup` to create the verified role.", inline=False)
-                logger.warning(f"Verified role '{config.VERIFIED_ROLE_NAME}' not found in guild {interaction.guild.id}")
-        else:
-            fail_embed = discord.Embed(
-                title="❌ Verification Failed",
-                description=f"Handle `{sc_handle}` was not found in the {config.SC_ORGANIZATION} organization.\n\nPlease check:\n• Your handle spelling\n• Your organization membership status",
-                color=discord.Color.red()
-            )
-            logger.info(f"Failed verification for {interaction.user} ({interaction.user.id}) with SC handle {sc_handle}")
-            await message.edit(embed=fail_embed)
-            return
-
-        await message.edit(embed=success_embed)
-
-    except Exception as e:
-        error_embed = discord.Embed(
-            title="🚫 Verification Error",
-            description="An error occurred during verification. Please try again later or contact an administrator.",
-            color=discord.Color.red()
-        )
-        error_embed.add_field(name="Error Details", value=f"```{str(e)[:1000]}```", inline=False)
-        
-        logger.error(f"Verification error for {interaction.user} ({interaction.user.id}): {str(e)}")
-        await message.edit(embed=error_embed)
 
 @bot.tree.command(name="unverify", description="Remove your verification and associated role")
 async def slash_unverify(interaction: discord.Interaction):
