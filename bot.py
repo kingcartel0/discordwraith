@@ -197,7 +197,7 @@ async def check_status(ctx):
     else:
         embed = discord.Embed(
             title="❌ Verification Status",
-            description="You are not currently verified.\nUse `!verify <your_sc_handle>` to get verified.",
+            description="You are not currently verified.\nUse `/generate_code <your_sc_handle>` to start verification.",
             color=discord.Color.red()
         )
     
@@ -217,6 +217,11 @@ async def set_organization(ctx, *, org_name: str):
         title="✅ Configuration Updated",
         description=f"Star Citizen organization set to: `{org_name}`",
         color=discord.Color.green()
+    )
+    embed.add_field(
+        name="Next Steps",
+        value="Users can now verify their membership using:\n1. `/generate_code <sc_handle>` to get a verification code\n2. Add the code to their SC profile bio/signature\n3. `/complete_verification <sc_handle>` to finish verification",
+        inline=False
     )
     await ctx.send(embed=embed)
     logger.info(f"Organization set to {org_name} by {ctx.author}")
@@ -321,7 +326,7 @@ async def setup_server(ctx):
         
         embed.add_field(
             name="Next Steps",
-            value="1. Set your organization with `!setorg <org_name>`\n2. Users can now verify with `!verify <sc_handle>`",
+            value="1. Set your organization with `!setorg <org_name>`\n2. Users can now verify with `/generate_code <sc_handle>` then `/complete_verification <sc_handle>`",
             inline=False
         )
         
@@ -623,7 +628,11 @@ async def slash_setorg(interaction: discord.Interaction, org_name: str):
         description=f"Star Citizen organization has been set to: `{config.SC_ORGANIZATION}`",
         color=discord.Color.green()
     )
-    embed.add_field(name="Next Step", value="Users can now verify their membership with `/verify <sc_handle>`", inline=False)
+    embed.add_field(
+        name="Next Steps",
+        value="Users can now verify their membership using:\n1. `/generate_code <sc_handle>` to get a verification code\n2. Add the code to their SC profile bio/signature\n3. `/complete_verification <sc_handle>` to finish verification",
+        inline=False
+    )
     
     logger.info(f"Organization set to {config.SC_ORGANIZATION} by {interaction.user}")
     await interaction.followup.send(embed=embed)
