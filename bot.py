@@ -1742,7 +1742,10 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
         inline=False
     )
     
-    embed.set_footer(text="Keep this code private - only share it in your SC profile bio")
+    # Set RSI symbol as thumbnail and verification banner as image
+    embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
+    embed.set_image(url="https://i.imgur.com/8YzL4xG.png")  # Verification code banner
+    embed.set_footer(text="Keep this code private - only share it in your SC profile bio", icon_url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
     
     # Add complete verification button
     view = CompleteVerificationView(sc_handle)
@@ -1850,6 +1853,11 @@ async def slash_check_code(interaction: discord.Interaction):
             value=f"1. Add the code above to your [Star Citizen profile]({profile_url}) **short bio** or **signature**\n2. Click the button below to complete verification",
             inline=False
         )
+        
+        # Set visual elements for better appearance
+        embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
+        embed.set_image(url="https://i.imgur.com/8YzL4xG.png")  # Verification code banner
+        embed.set_footer(text=f"Code expires in 24 hours • {guild_org} verification", icon_url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
         
         # Add complete verification button
         view = CompleteVerificationView(code_data['sc_handle'])
@@ -2199,11 +2207,17 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
                 inline=False
             )
             
-            # Set profile picture as thumbnail if available
-            if profile_info['profile_picture']:
+            # Set profile picture as thumbnail if found
+            if profile_info.get('profile_picture'):
                 confirm_embed.set_thumbnail(url=profile_info['profile_picture'])
+            else:
+                # Use default RSI symbol as thumbnail
+                confirm_embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
             
-            confirm_embed.set_footer(text="Make sure this information matches your account")
+            # Set Star Citizen banner as image
+            confirm_embed.set_image(url="https://i.imgur.com/6jFz9pE.png")  # Star Citizen profile verification banner
+            
+            confirm_embed.set_footer(text=f"Profile verification for {guild_org} membership", icon_url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
             
             # Create confirmation view
             view = ProfileConfirmationView(sc_handle, interaction.user.id)
@@ -2952,7 +2966,7 @@ async def slash_verification_panel(interaction: discord.Interaction):
     
     embed.add_field(
         name="📋 How It Works",
-        value="1. Click the **Start Verification** button\n2. Enter your Star Citizen handle\n3. Add the generated code to your SC profile bio/signature\n4. Use `/check_code` or with the complete verification button",
+        value="1. Click the **Start Verification** button\n2. Enter your Star Citizen handle\n3. Add the generated code to your SC profile bio/signature\n4. Use `/check_code` or click the complete verification button",
         inline=False
     )
     
@@ -2968,20 +2982,22 @@ async def slash_verification_panel(interaction: discord.Interaction):
         inline=False
     )
     
+    # Set both thumbnail and main image for better visual appeal
     embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
-    embed.set_footer(text=f"Verifying for: {guild_org}")
+    embed.set_image(url="https://i.imgur.com/vDJZ9kI.png")  # Star Citizen verification banner
+    embed.set_footer(text=f"Verifying for: {guild_org} • Persistent verification system", icon_url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
     
     try:
-        # Create persistent verification view and send directly to channel anonymously
+        # Create persistent verification view and send as bot message
         view = PersistentVerificationView()
         
-        # Send the embed directly to the channel without showing who triggered it
-        await interaction.channel.send(embed=embed, view=view)
+        # Send the embed as bot message (not showing interaction author)
+        bot_message = await interaction.followup.send(embed=embed, view=view, ephemeral=False)
         
         # Send ephemeral confirmation to admin only
         confirmation_embed = discord.Embed(
             title="✅ Verification Panel Created",
-            description="The verification panel has been posted anonymously to this channel.",
+            description="The verification panel has been posted to this channel.",
             color=discord.Color.green()
         )
         confirmation_embed.add_field(
@@ -2990,8 +3006,8 @@ async def slash_verification_panel(interaction: discord.Interaction):
             inline=False
         )
         confirmation_embed.add_field(
-            name="⚠️ Persistent Buttons",
-            value="All verification buttons will remain active permanently, even after bot restarts.",
+            name="⚠️ Persistent System",
+            value="• Buttons never timeout\n• Works after bot restarts\n• Handles multiple users simultaneously",
             inline=False
         )
         await interaction.followup.send(embed=confirmation_embed, ephemeral=True)
