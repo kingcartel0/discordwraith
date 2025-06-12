@@ -1742,10 +1742,7 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
         inline=False
     )
     
-    # Set RSI symbol as thumbnail and verification banner as image
-    embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
-    embed.set_image(url="https://i.imgur.com/8YzL4xG.png")  # Verification code banner
-    embed.set_footer(text="Keep this code private - only share it in your SC profile bio", icon_url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
+    embed.set_footer(text="Keep this code private - only share it in your SC profile bio")
     
     # Add complete verification button
     view = CompleteVerificationView(sc_handle)
@@ -1854,10 +1851,7 @@ async def slash_check_code(interaction: discord.Interaction):
             inline=False
         )
         
-        # Set visual elements for better appearance
-        embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
-        embed.set_image(url="https://i.imgur.com/8YzL4xG.png")  # Verification code banner
-        embed.set_footer(text=f"Code expires in 24 hours • {guild_org} verification", icon_url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
+        embed.set_footer(text=f"Code expires in 24 hours • {guild_org} verification")
         
         # Add complete verification button
         view = CompleteVerificationView(code_data['sc_handle'])
@@ -2207,17 +2201,7 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
                 inline=False
             )
             
-            # Set profile picture as thumbnail if found
-            if profile_info.get('profile_picture'):
-                confirm_embed.set_thumbnail(url=profile_info['profile_picture'])
-            else:
-                # Use default RSI symbol as thumbnail
-                confirm_embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
-            
-            # Set Star Citizen banner as image
-            confirm_embed.set_image(url="https://i.imgur.com/6jFz9pE.png")  # Star Citizen profile verification banner
-            
-            confirm_embed.set_footer(text=f"Profile verification for {guild_org} membership", icon_url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
+            confirm_embed.set_footer(text=f"Profile verification for {guild_org} membership")
             
             # Create confirmation view
             view = ProfileConfirmationView(sc_handle, interaction.user.id)
@@ -2982,17 +2966,14 @@ async def slash_verification_panel(interaction: discord.Interaction):
         inline=False
     )
     
-    # Set both thumbnail and main image for better visual appeal
-    embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
-    embed.set_image(url="https://i.imgur.com/vDJZ9kI.png")  # Star Citizen verification banner
-    embed.set_footer(text=f"Verifying for: {guild_org} • Persistent verification system", icon_url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
+    embed.set_footer(text=f"Verifying for: {guild_org} • Persistent verification system")
     
     try:
-        # Create persistent verification view and send as bot message
+        # Create persistent verification view and send directly to channel as bot
         view = PersistentVerificationView()
         
-        # Send the embed as bot message (not showing interaction author)
-        bot_message = await interaction.followup.send(embed=embed, view=view, ephemeral=False)
+        # Send the embed directly to the channel without showing who triggered it
+        await interaction.channel.send(embed=embed, view=view)
         
         # Send ephemeral confirmation to admin only
         confirmation_embed = discord.Embed(
