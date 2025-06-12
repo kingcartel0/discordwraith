@@ -595,7 +595,7 @@ async def slash_setup(interaction: discord.Interaction):
         
         embed.add_field(
             name="Next Steps",
-            value="1. Set your organization with `/setorg <org_name>`\n2. Users can now verify with `/verify <sc_handle>`",
+            value="1. Set your organization with `/setorg <org_name>`\n2. Users can now verify with `/generate_code <sc_handle>` then `/complete_verification <sc_handle>`",
             inline=False
         )
         
