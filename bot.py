@@ -5132,23 +5132,142 @@ async def slash_bot_status(interaction: discord.Interaction):
             inline=True
         )
         
-        # Monitoring & Services
+        # Comprehensive Monitoring Status
+        monitor_details = []
         if status_monitor:
-            monitor_status = "🟢 Active"
+            monitor_details.append("🟢 Status Monitor: Active")
+            monitor_details.append("⏱️ Check Interval: 60s")
+            
+            # Get monitoring statistics
+            try:
+                last_check = getattr(status_monitor, 'last_check_time', None)
+                check_count = getattr(status_monitor, 'check_count', 0)
+                success_count = getattr(status_monitor, 'success_count', 0)
+                error_count = getattr(status_monitor, 'error_count', 0)
+                monitoring_stats = getattr(status_monitor, 'monitoring_stats', {})
+                
+                if last_check:
+                    monitor_details.append(f"🔄 Last Check: <t:{int(last_check)}:R>")
+                else:
+                    monitor_details.append("🔄 Last Check: Starting...")
+                
+                # Success rate calculation
+                if check_count > 0:
+                    success_rate = (success_count / check_count) * 100
+                    monitor_details.append(f"📈 Success Rate: {success_rate:.1f}%")
+                    monitor_details.append(f"✅ Total Checks: {check_count}")
+                    
+                    if error_count > 0:
+                        monitor_details.append(f"❌ Errors: {error_count}")
+                
+                # API usage statistics
+                if monitoring_stats:
+                    rsi_attempts = monitoring_stats.get('rsi_api_attempts', 0)
+                    rsi_success = monitoring_stats.get('rsi_api_success', 0)
+                    sc_attempts = monitoring_stats.get('sc_api_attempts', 0)
+                    sc_success = monitoring_stats.get('sc_api_success', 0)
+                    fallback_usage = monitoring_stats.get('fallback_usage', 0)
+                    
+                    if rsi_attempts > 0:
+                        rsi_rate = (rsi_success / rsi_attempts) * 100
+                        monitor_details.append(f"🌐 RSI API: {rsi_rate:.0f}% ({rsi_success}/{rsi_attempts})")
+                    
+                    if sc_attempts > 0:
+                        sc_rate = (sc_success / sc_attempts) * 100
+                        monitor_details.append(f"🚀 SC API: {sc_rate:.0f}% ({sc_success}/{sc_attempts})")
+                    
+                    if fallback_usage > 0:
+                        monitor_details.append(f"🔄 Fallbacks: {fallback_usage}")
+                        
+            except Exception as stats_error:
+                monitor_details.append("📊 Stats: Unavailable")
         else:
-            monitor_status = "🔴 Offline"
+            monitor_details.append("🔴 Status Monitor: Offline")
+            monitor_details.append("⚠️ Real-time monitoring disabled")
             
         embed.add_field(
-            name="📊 Monitor",
-            value=f"```\n{monitor_status}```",
-            inline=True
+            name="📊 Monitoring System",
+            value="\n".join(monitor_details),
+            inline=False
         )
         
-        # API Integration
-        api_key_available = "🟢 Available" if os.getenv('STARCITIZEN_API_KEY') else "🟡 Not Set"
+        # API Integration Status with Live Testing
+        api_details = []
+        sc_api_key = os.getenv('STARCITIZEN_API_KEY')
+        
+        if sc_api_key:
+            api_details.append("🔑 StarCitizen API: Available")
+            # Test StarCitizen API connectivity
+            try:
+                from utils.status_monitor import SCStatusMonitor
+                temp_monitor = SCStatusMonitor(bot, guild_config_db)
+                # Quick API test
+                sc_data = await temp_monitor.fetch_sc_api_data()
+                if sc_data:
+                    api_details.append("🟢 SC API Test: Success")
+                else:
+                    api_details.append("🔴 SC API Test: Failed")
+            except Exception as api_error:
+                api_details.append(f"🔴 SC API Test: Error")
+        else:
+            api_details.append("🟡 StarCitizen API: Not Set")
+        
+        # Test RSI Status API
+        try:
+            import aiohttp
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+            }
+            timeout = aiohttp.ClientTimeout(total=5)
+            
+            if not hasattr(bot, '_test_session') or bot._test_session.closed:
+                bot._test_session = aiohttp.ClientSession()
+            
+            async with bot._test_session.get(
+                'https://status.robertsspaceindustries.com/api/v2/status.json',
+                headers=headers,
+                timeout=timeout
+            ) as response:
+                if response.status == 200:
+                    api_details.append("🟢 RSI API Test: Success")
+                elif response.status == 403:
+                    api_details.append("🟡 RSI API Test: 403 (Fallback)")
+                else:
+                    api_details.append(f"🔴 RSI API Test: {response.status}")
+        except Exception:
+            api_details.append("🔴 RSI API Test: Failed")
+        
         embed.add_field(
-            name="🔑 API",
-            value=f"```\n{api_key_available}```",
+            name="🔗 API Status",
+            value="\n".join(api_details),
+            inline=False
+        )
+        
+        # Guild Configuration Statistics
+        configured_guilds = 0
+        updates_channels = 0
+        log_channels = 0
+        
+        try:
+            all_configs = guild_config_db.get_all_guild_configs()
+            for config in all_configs:
+                configured_guilds += 1
+                if config.get('updates_channel_id'):
+                    updates_channels += 1
+                if config.get('log_channel_id'):
+                    log_channels += 1
+        except Exception:
+            pass
+        
+        guild_stats = []
+        guild_stats.append(f"📊 Total Guilds: {guild_count}")
+        guild_stats.append(f"⚙️ Configured: {configured_guilds}")
+        guild_stats.append(f"📢 Updates Channels: {updates_channels}")
+        guild_stats.append(f"📝 Log Channels: {log_channels}")
+        
+        embed.add_field(
+            name="🏰 Guild Statistics",
+            value="\n".join(guild_stats),
             inline=True
         )
         
@@ -5162,9 +5281,14 @@ async def slash_bot_status(interaction: discord.Interaction):
         else:
             perf_indicator = "🔴 Poor"
             
+        perf_details = []
+        perf_details.append(f"📊 Overall: {perf_indicator}")
+        perf_details.append(f"📡 Discord: {latency_ms}ms")
+        perf_details.append(f"💾 Database: {database_ping}")
+        
         embed.add_field(
             name="⚡ Performance",
-            value=f"```\n{perf_indicator}```",
+            value="\n".join(perf_details),
             inline=True
         )
         
