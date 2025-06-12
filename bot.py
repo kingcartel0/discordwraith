@@ -2667,7 +2667,7 @@ async def slash_verification_panel(interaction: discord.Interaction):
     embed = discord.Embed(
         title="🌟 Star Citizen Organization Verification",
         description=f"Welcome to **{guild_org}** verification!\n\nClick the button below to start the verification process and prove your membership in our organization.",
-        color=discord.Color.blue()
+        color=0xfbca01
     )
     
     embed.add_field(
