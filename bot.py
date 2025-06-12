@@ -992,6 +992,67 @@ async def log_verification_to_channel(user: discord.User, sc_handle: str, organi
     except Exception as e:
         logger.error(f"Failed to log verification to channel: {str(e)}")
 
+async def log_unverify_to_channel(user: discord.User, sc_handle: str, organization: str, guild_id: int = None):
+    """Log unverification to the specified channel"""
+    try:
+        # Get the guild-specific logging channel ID
+        if guild_id:
+            log_channel_id = get_guild_log_channel_id(guild_id)
+        else:
+            log_channel_id = None
+            
+        if not log_channel_id:
+            logger.info(f"No log channel configured for guild {guild_id}, skipping unverify log")
+            return
+            
+        log_channel = bot.get_channel(log_channel_id)
+        
+        if not log_channel:
+            logger.warning(f"Could not find logging channel {log_channel_id} for guild {guild_id}")
+            return
+        
+        # Get current timestamp
+        from datetime import datetime
+        current_time = datetime.utcnow()
+        
+        # Create log embed
+        log_embed = discord.Embed(
+            title="🔓 Verification Removed",
+            description=f"**{user.display_name}** has removed their verification",
+            color=discord.Color.orange()
+        )
+        
+        log_embed.add_field(
+            name="👤 User Information",
+            value=f"**Discord:** {user.mention}\n**SC Handle:** {sc_handle}",
+            inline=False
+        )
+        
+        log_embed.add_field(
+            name="🏢 Organization",
+            value=organization,
+            inline=True
+        )
+        
+        log_embed.add_field(
+            name="🔗 Profile Link",
+            value=f"[View SC Profile](https://robertsspaceindustries.com/citizens/{sc_handle})",
+            inline=True
+        )
+        
+        # Set user's Discord avatar as author icon
+        log_embed.set_author(name=f"{user.display_name} ({user.name})", icon_url=user.display_avatar.url)
+        
+        # Set timestamp in footer
+        log_embed.set_footer(text=f"Unverified on {current_time.strftime('%B %d, %Y at %I:%M %p UTC')}")
+        log_embed.timestamp = current_time
+        
+        await log_channel.send(embed=log_embed)
+        logger.info(f"Logged unverification for {user} ({user.id}) to channel {log_channel_id}")
+        
+    except Exception as e:
+        logger.error(f"Failed to log unverification to channel: {str(e)}")
+
 async def fetch_sc_profile_info(sc_handle: str) -> dict:
     """Fetch Star Citizen profile information for logging"""
     profile_info = {
@@ -1378,6 +1439,9 @@ async def slash_unverify(interaction: discord.Interaction):
             )
             
             logger.info(f"Successfully unverified {interaction.user} ({user_id}) - SC Handle: {sc_handle}, Role removed: {role_removed}")
+            
+            # Log to the verification log channel
+            await log_unverify_to_channel(interaction.user, sc_handle, organization, interaction.guild.id)
         else:
             embed = discord.Embed(
                 title="❌ Database Error",
