@@ -3313,46 +3313,74 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                 if profile_data['enlisted'] != "Not found":
                     break
             
-            # Extract rank information with improved selectors
-            rank_selectors = [
-                '.rank', '.title', '.citizen-rank',
-                '[class*="rank"]', '[class*="title"]',
-                'span[title*="rank"]', 'div[title*="rank"]'
-            ]
+            # Extract rank from Star Citizen profile - multiple approaches
+            # Method 1: Look for rank in profile sections
+            profile_sections = soup.find_all(['div', 'section'], class_=re.compile(r'profile|info|details'))
+            for section in profile_sections:
+                section_text = section.get_text()
+                # Look for "Rank:" or similar patterns
+                rank_patterns = [
+                    r'rank[:\s]+([a-zA-Z\s]+)',
+                    r'citizen\s+rank[:\s]+([a-zA-Z\s]+)',
+                    r'title[:\s]+([a-zA-Z\s]+)'
+                ]
+                for pattern in rank_patterns:
+                    match = re.search(pattern, section_text, re.IGNORECASE)
+                    if match:
+                        rank_value = match.group(1).strip()
+                        if len(rank_value) > 1 and len(rank_value) < 30:
+                            profile_data['rank'] = rank_value
+                            break
+                if profile_data['rank'] != "Not found":
+                    break
             
-            for selector in rank_selectors:
-                rank_elem = soup.select_one(selector)
-                if rank_elem:
-                    rank_text = rank_elem.get_text(strip=True)
-                    if rank_text and len(rank_text) > 1 and rank_text.lower() not in ['rank', 'title']:
-                        profile_data['rank'] = rank_text
+            # Method 2: Check for specific Star Citizen rank elements
+            if profile_data['rank'] == "Not found":
+                rank_elements = soup.find_all(['span', 'div', 'p'], string=re.compile(r'\b(citizen|recruit|private|corporal|sergeant|lieutenant|captain|major|colonel|general|admiral|wing commander)\b', re.IGNORECASE))
+                for element in rank_elements:
+                    rank_text = element.get_text(strip=True)
+                    # Validate it's actually a rank context
+                    parent_text = element.parent.get_text() if element.parent else ""
+                    if any(keyword in parent_text.lower() for keyword in ['rank', 'title', 'citizen']):
+                        profile_data['rank'] = rank_text.title()
                         break
             
-            # Alternative method: look for rank keywords in text
+            # Method 3: Look in data attributes and meta tags
             if profile_data['rank'] == "Not found":
-                rank_keywords = ['rank:', 'title:', 'citizen rank:', 'level:']
-                page_text = soup.get_text()
-                for keyword in rank_keywords:
-                    if keyword in page_text.lower():
-                        start_idx = page_text.lower().find(keyword)
-                        if start_idx != -1:
-                            end_idx = page_text.find('\n', start_idx + len(keyword))
-                            if end_idx == -1:
-                                end_idx = start_idx + len(keyword) + 50
-                            rank_text = page_text[start_idx + len(keyword):end_idx].strip()
-                            if rank_text and len(rank_text) < 50:
-                                profile_data['rank'] = rank_text
+                # Check data attributes
+                elements_with_data = soup.find_all(attrs={'data-rank': True})
+                for elem in elements_with_data:
+                    rank_value = elem.get('data-rank', '').strip()
+                    if rank_value:
+                        profile_data['rank'] = rank_value
+                        break
+                
+                # Check meta tags
+                if profile_data['rank'] == "Not found":
+                    meta_rank = soup.find('meta', attrs={'name': re.compile(r'rank|title', re.IGNORECASE)})
+                    if meta_rank:
+                        content = meta_rank.get('content', '').strip()
+                        if content and len(content) < 30:
+                            profile_data['rank'] = content
+            
+            # Method 4: Text-based extraction with better context
+            if profile_data['rank'] == "Not found":
+                full_text = soup.get_text()
+                lines = [line.strip() for line in full_text.split('\n') if line.strip()]
+                
+                for i, line in enumerate(lines):
+                    line_lower = line.lower()
+                    if 'rank' in line_lower or 'citizen' in line_lower:
+                        # Check current line and next few lines for rank value
+                        for j in range(i, min(i + 3, len(lines))):
+                            potential_rank = lines[j].strip()
+                            # Filter for valid rank-like strings
+                            if (len(potential_rank) > 1 and len(potential_rank) < 30 and 
+                                not any(skip in potential_rank.lower() for skip in ['rank', 'citizen', ':', 'profile', 'member'])):
+                                profile_data['rank'] = potential_rank
                                 break
-            
-            # Look for common Star Citizen ranks
-            if profile_data['rank'] == "Not found":
-                sc_ranks = ['citizen', 'recruit', 'private', 'corporal', 'sergeant', 'lieutenant', 
-                           'captain', 'major', 'colonel', 'general', 'admiral', 'wing commander']
-                page_text = soup.get_text().lower()
-                for rank in sc_ranks:
-                    if rank in page_text:
-                        profile_data['rank'] = rank.title()
-                        break
+                        if profile_data['rank'] != "Not found":
+                            break
             
             # Extract organization
             org_element = soup.find('div', class_='org-visibility')
