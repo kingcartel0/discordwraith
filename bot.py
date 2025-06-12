@@ -3313,29 +3313,45 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                 if profile_data['enlisted'] != "Not found":
                     break
             
-            # Extract rank information
-            rank_keywords = ['rank', 'title', 'level']
-            for keyword in rank_keywords:
-                rank_elements = soup.find_all(['span', 'div', 'p'], string=re.compile(keyword, re.IGNORECASE))
-                for element in rank_elements:
-                    parent = element.parent
-                    if parent:
-                        rank_text = parent.get_text(strip=True)
-                        # Clean up rank text
-                        rank_parts = rank_text.split()
-                        if len(rank_parts) > 1:
-                            profile_data['rank'] = ' '.join(rank_parts[1:])
-                            break
-                if profile_data['rank'] != "Not found":
-                    break
+            # Extract rank information with improved selectors
+            rank_selectors = [
+                '.rank', '.title', '.citizen-rank',
+                '[class*="rank"]', '[class*="title"]',
+                'span[title*="rank"]', 'div[title*="rank"]'
+            ]
             
-            # Look for rank in meta tags or specific elements
+            for selector in rank_selectors:
+                rank_elem = soup.select_one(selector)
+                if rank_elem:
+                    rank_text = rank_elem.get_text(strip=True)
+                    if rank_text and len(rank_text) > 1 and rank_text.lower() not in ['rank', 'title']:
+                        profile_data['rank'] = rank_text
+                        break
+            
+            # Alternative method: look for rank keywords in text
             if profile_data['rank'] == "Not found":
-                meta_elements = soup.find_all('meta')
-                for meta in meta_elements:
-                    content = meta.get('content', '')
-                    if 'rank' in content.lower() or 'citizen' in content.lower():
-                        profile_data['rank'] = content
+                rank_keywords = ['rank:', 'title:', 'citizen rank:', 'level:']
+                page_text = soup.get_text()
+                for keyword in rank_keywords:
+                    if keyword in page_text.lower():
+                        start_idx = page_text.lower().find(keyword)
+                        if start_idx != -1:
+                            end_idx = page_text.find('\n', start_idx + len(keyword))
+                            if end_idx == -1:
+                                end_idx = start_idx + len(keyword) + 50
+                            rank_text = page_text[start_idx + len(keyword):end_idx].strip()
+                            if rank_text and len(rank_text) < 50:
+                                profile_data['rank'] = rank_text
+                                break
+            
+            # Look for common Star Citizen ranks
+            if profile_data['rank'] == "Not found":
+                sc_ranks = ['citizen', 'recruit', 'private', 'corporal', 'sergeant', 'lieutenant', 
+                           'captain', 'major', 'colonel', 'general', 'admiral', 'wing commander']
+                page_text = soup.get_text().lower()
+                for rank in sc_ranks:
+                    if rank in page_text:
+                        profile_data['rank'] = rank.title()
                         break
             
             # Extract organization
