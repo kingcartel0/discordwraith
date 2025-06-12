@@ -1793,3 +1793,47 @@ class SCStatusMonitor:
             formatted.append(f"{emoji} {name}")
         
         return "\n".join(formatted) if formatted else "No services found"
+    
+    async def get_api_status_info(self) -> str:
+        """Get current API status information for setup messages"""
+        try:
+            api_info = []
+            
+            # Check RSI API status
+            try:
+                headers = {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+                }
+                timeout = aiohttp.ClientTimeout(total=10)
+                async with self.session.get(self.api_url, headers=headers, timeout=timeout) as response:
+                    if response.status == 200:
+                        api_info.append("🟢 RSI Status API")
+                    elif response.status == 403:
+                        api_info.append("🟡 RSI Status API (403)")
+                    else:
+                        api_info.append(f"🔴 RSI Status API ({response.status})")
+            except Exception:
+                api_info.append("🔴 RSI Status API (Error)")
+            
+            # Check StarCitizen API if key available
+            if self.sc_api_key:
+                try:
+                    sc_headers = {
+                        'Authorization': f'Bearer {self.sc_api_key}',
+                        'User-Agent': 'Discord Bot Status Monitor'
+                    }
+                    async with self.session.get('https://api.starcitizen-api.com/live', headers=sc_headers, timeout=timeout) as response:
+                        if response.status == 200:
+                            api_info.append("🟢 StarCitizen-API")
+                        else:
+                            api_info.append(f"🟡 StarCitizen-API ({response.status})")
+                except Exception:
+                    api_info.append("🔴 StarCitizen-API (Error)")
+            else:
+                api_info.append("⚪ StarCitizen-API (No Key)")
+            
+            return "\n".join(api_info) if api_info else "❓ API Status Unknown"
+            
+        except Exception as e:
+            logger.error(f"Error getting API status info: {e}")
+            return "❓ API Status Check Failed"

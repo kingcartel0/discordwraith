@@ -2261,7 +2261,7 @@ async def slash_setupdateschannel(interaction: discord.Interaction, channel: dis
                 status_data = await temp_monitor.fetch_status_data()
                 if status_data:
                     # Send comprehensive initial status report with enhanced data
-                    embed = await temp_monitor.create_enhanced_status_embed(interaction.guild.id, status_data)
+                    embed = await temp_monitor.create_comprehensive_status_embed(interaction.guild.id, status_data)
                     if embed:
                         # Set outage image for status reports
                         embed.set_image(url="https://i.ibb.co/4nBr27ML/BCIch-L0-jpg.webp")
@@ -2891,7 +2891,13 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
                     description=f"Could not find a Star Citizen profile for handle `{sc_handle}`.\n\nPlease check your handle spelling and try again.",
                     color=discord.Color.red()
                 )
-                await loading_message.edit(embed=error_embed)
+                try:
+                    await loading_message.edit(embed=error_embed)
+                except discord.NotFound:
+                    await interaction.followup.send(embed=error_embed, ephemeral=True)
+                except Exception as edit_error:
+                    logger.error(f"Failed to edit loading message: {edit_error}")
+                    await interaction.followup.send(embed=error_embed, ephemeral=True)
                 return
             
             # Parse profile information
@@ -3130,7 +3136,13 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
                 description=f"Could not retrieve profile information for `{sc_handle}`.\n\nThis might be due to:\n• Profile privacy settings\n• Temporary connection issues\n• Invalid handle\n\nPlease verify your handle and try again.",
                 color=discord.Color.red()
             )
-            await loading_message.edit(embed=error_embed)
+            try:
+                await loading_message.edit(embed=error_embed)
+            except discord.NotFound:
+                await interaction.followup.send(embed=error_embed, ephemeral=True)
+            except Exception as edit_error:
+                logger.error(f"Failed to edit loading message: {edit_error}")
+                await interaction.followup.send(embed=error_embed, ephemeral=True)
 
 # View for profile confirmation with Yes/No buttons
 class ProfileConfirmationView(discord.ui.View):
@@ -5045,12 +5057,14 @@ async def slash_bot_status(interaction: discord.Interaction):
         # Test database connection
         try:
             # Quick database test
-            db.get_verification_count()
+            start_time = time.time()
+            verification_count = db.get_verification_count()
+            db_ping = round((time.time() - start_time) * 1000, 2)
             database_status = "🟢 Online"
-            database_ping = "< 5ms"
+            database_ping = f"{db_ping}ms"
         except Exception as db_error:
             database_status = "🔴 Error"
-            database_ping = f"Error: {str(db_error)[:50]}"
+            database_ping = f"Error: {str(db_error)[:30]}..."
         
         # Get guild count
         guild_count = len(bot.guilds)
@@ -5167,12 +5181,20 @@ async def slash_bot_status(interaction: discord.Interaction):
         
     except Exception as e:
         logger.error(f"Error in bot status command: {e}")
-        error_embed = discord.Embed(
-            title="❌ Status Check Failed",
-            description="Unable to retrieve bot status information.",
-            color=discord.Color.red()
-        )
-        await interaction.followup.send(embed=error_embed, ephemeral=True)
+        
+        # Check if interaction has been responded to
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.defer(ephemeral=True)
+            
+            error_embed = discord.Embed(
+                title="❌ Status Check Failed",
+                description=f"Unable to retrieve bot status information.\nError: {str(e)[:100]}",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=error_embed, ephemeral=True)
+        except Exception as followup_error:
+            logger.error(f"Failed to send error response: {followup_error}")
 
 # Bot Manager System - Uses database for persistence
 BOT_OWNER_ID = 272659147974148096  # Hardcoded bot owner ID
