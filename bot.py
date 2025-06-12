@@ -2186,9 +2186,24 @@ async def slash_botinfo(interaction: discord.Interaction):
     embed.add_field(name="Verified Role", value=f"`{guild_role}` {'✅' if role_exists else '❌'}", inline=True)
     embed.add_field(name="Total Verified", value=f"`{len(db.get_all_verified_users())}`", inline=True)
     
+    # User Commands
     embed.add_field(
-        name="Slash Commands",
-        value="• `/verify <handle>` - Verify organization membership\n• `/unverify` - Remove verification\n• `/status` - Check verification status\n• `/setup` - Setup server (Admin)\n• `/setorg <name>` - Set organization (Admin)\n• `/setrole <name>` - Set verified role (Admin)",
+        name="👤 User Commands",
+        value="• `/verify <handle>` - Quick verify (legacy method)\n• `/generate_code <handle>` - Generate verification code\n• `/check_code` - Complete profile verification\n• `/unverify` - Remove verification\n• `/status` - Check verification status\n• `/profile <handle>` - View Star Citizen profile\n• `/help` - Show detailed help information",
+        inline=False
+    )
+    
+    # Admin Commands (shown to all for transparency)
+    embed.add_field(
+        name="⚙️ Admin Commands",
+        value="• `/setup` - Setup server with required roles\n• `/setorg <organization>` - Set Star Citizen organization\n• `/setrole <role>` - Set verified role name\n• `/setlogchannel <channel>` - Set verification logs channel\n• `/setupdateschannel <channel>` - Set SC status updates channel\n• `/listverified` - List all verified users\n• `/verification_panel` - Send verification panel with button\n• `/wipe_verifications` - Wipe all verifications (DANGER)\n• `/botinfo` - Display this information\n• `/botstatus` - Show bot system status\n• `/scstatus` - Send current Star Citizen status",
+        inline=False
+    )
+    
+    # Current Process Information
+    embed.add_field(
+        name="🔄 Verification Process",
+        value="1. Use `/generate_code <handle>` to get a verification code\n2. Add the code to your SC profile biography\n3. Use `/check_code` to complete verification\n4. Receive the verified role automatically",
         inline=False
     )
     
@@ -2196,13 +2211,6 @@ async def slash_botinfo(interaction: discord.Interaction):
         embed.add_field(
             name="⚠️ Setup Required",
             value="Run `/setup` to create the verified role.",
-            inline=False
-        )
-    
-    if interaction.user.guild_permissions.administrator:
-        embed.add_field(
-            name="Admin Commands",
-            value="• `/setorg <org>` - Set organization\n• `/setrole <role>` - Set verified role\n• `/setlogchannel <channel>` - Set verification log channel\n• `/listverified` - List verified users",
             inline=False
         )
 
