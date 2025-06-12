@@ -3062,6 +3062,9 @@ async def slash_verification_panel(interaction: discord.Interaction):
         color=0xfbca01
     )
     
+    # Set the specified image
+    embed.set_image(url="https://i.ibb.co/FkPSB2xv/cartelking.jpg")
+    
     # Set guild icon as thumbnail if available
     if interaction.guild.icon:
         embed.set_thumbnail(url=interaction.guild.icon.url)
