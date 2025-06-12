@@ -59,7 +59,7 @@ async def send_startup_notification():
         
         embed = discord.Embed(
             title="🚀 Bot Started Successfully",
-            description="**System Status:** 🟢 Online\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+            description="**System Status:** 🟢 Online",
             color=discord.Color.green(),
             timestamp=discord.utils.utcnow()
         )
@@ -115,7 +115,7 @@ async def send_shutdown_notification():
         
         embed = discord.Embed(
             title="🔴 Bot Shutting Down",
-            description="**System Status:** 🔴 Offline\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+            description="**System Status:** 🔴 Offline",
             color=discord.Color.red(),
             timestamp=discord.utils.utcnow()
         )
@@ -2202,7 +2202,7 @@ async def slash_botinfo(interaction: discord.Interaction):
     
     # Current Process Information
     embed.add_field(
-        name="🔄 Verification Process",
+        name="🔄 Process",
         value="1. Use `/generate_code <handle>` to get a verification code\n2. Add the code to your SC profile biography\n3. Use `/check_code` to complete verification\n4. Receive the verified role automatically",
         inline=False
     )
@@ -4669,90 +4669,83 @@ async def slash_bot_status(interaction: discord.Interaction):
         
         embed = discord.Embed(
             title="🤖 Bot System Status",
-            description=f"**Overall Status:** {overall_status}\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+            description=f"**Overall Status:** {overall_status}",
             color=status_color,
             timestamp=discord.utils.utcnow()
         )
         
         # System Core Information
         embed.add_field(
-            name="⏱️ System Uptime",
-            value=f"```yaml\n{uptime_display}```",
+            name="⏱️ Uptime",
+            value=f"```\n{uptime_display}```",
             inline=True
         )
         
         embed.add_field(
-            name="📡 Network Latency",
-            value=f"```yaml\n{latency_ms}ms```",
+            name="📡 Latency",
+            value=f"```\n{latency_ms}ms```",
             inline=True
         )
         
         embed.add_field(
-            name="🔄 Last Restart",
+            name="🔄 Restart",
             value=f"<t:{int(bot_start_time)}:R>",
             inline=True
         )
         
         # Database & Storage
         embed.add_field(
-            name="💾 Database Status",
-            value=f"```yaml\nStatus: {database_status}\nResponse: {database_ping}```",
+            name="💾 Database",
+            value=f"```\n{database_status}\n{database_ping}```",
             inline=True
         )
         
         # Server & User Statistics
         embed.add_field(
-            name="🌐 Connected Servers",
-            value=f"```yaml\n{guild_count} guilds```",
+            name="🌐 Servers",
+            value=f"```\n{guild_count} guilds```",
             inline=True
         )
         
         embed.add_field(
-            name="✅ Verified Users",
-            value=f"```yaml\n{verified_count} total```",
+            name="✅ Users",
+            value=f"```\n{verified_count} verified```",
             inline=True
         )
         
         # Monitoring & Services
         if status_monitor:
             monitor_status = "🟢 Active"
-            monitor_detail = "Running every 60s"
         else:
             monitor_status = "🔴 Offline"
-            monitor_detail = "Service down"
             
         embed.add_field(
-            name="📊 SC Status Monitor",
-            value=f"```yaml\nStatus: {monitor_status}\nInterval: {monitor_detail}```",
+            name="📊 Monitor",
+            value=f"```\n{monitor_status}```",
             inline=True
         )
         
         # API Integration
         api_key_available = "🟢 Available" if os.getenv('STARCITIZEN_API_KEY') else "🟡 Not Set"
-        fallback_status = "🟢 Enabled" if os.getenv('STARCITIZEN_API_KEY') else "🔴 Disabled"
         embed.add_field(
-            name="🔑 API Integration",
-            value=f"```yaml\nKey Status: {api_key_available}\nFallback: {fallback_status}```",
+            name="🔑 API",
+            value=f"```\n{api_key_available}```",
             inline=True
         )
         
         # Performance Metrics
         if latency_ms < 100:
             perf_indicator = "🟢 Excellent"
-            perf_desc = "Optimal performance"
         elif latency_ms < 200:
             perf_indicator = "🟡 Good"
-            perf_desc = "Normal performance"
         elif latency_ms < 500:
             perf_indicator = "🟠 Fair"
-            perf_desc = "Degraded performance"
         else:
             perf_indicator = "🔴 Poor"
-            perf_desc = "Critical performance"
             
         embed.add_field(
-            name="⚡ Performance Rating",
-            value=f"```yaml\nRating: {perf_indicator}\nStatus: {perf_desc}```",
+            name="⚡ Performance",
+            value=f"```\n{perf_indicator}```",
             inline=True
         )
         
