@@ -1246,24 +1246,41 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
                         profile_info['profile_picture'] = self._normalize_rsi_url(src)
                         break
             
-            # Try to find enlisted date - look for text containing "enlisted"
-            enlisted_element = None
-            for element in soup.find_all(['p', 'div', 'span']):
-                text = element.get_text(strip=True).lower()
-                if 'enlisted' in text:
-                    enlisted_element = element
+            # Try to find enlisted date with improved extraction
+            profile_info['enlisted'] = "Date not found"
+            
+            # Look for enlisted date in various formats and locations
+            enlisted_patterns = [
+                r'enlisted[:\s]+(\w+\s+\d{1,2},?\s+\d{4})',  # "Enlisted: Apr 15, 2023"
+                r'joined[:\s]+(\w+\s+\d{1,2},?\s+\d{4})',    # "Joined: Apr 15, 2023"
+                r'member since[:\s]+(\w+\s+\d{1,2},?\s+\d{4})', # "Member since: Apr 15, 2023"
+                r'(\w+\s+\d{1,2},?\s+\d{4})',                # Just the date format
+            ]
+            
+            # Search in all text content
+            page_text = soup.get_text().lower()
+            for pattern in enlisted_patterns:
+                matches = re.finditer(pattern, page_text, re.IGNORECASE)
+                for match in matches:
+                    date_str = match.group(1)
+                    # Validate it looks like a reasonable date
+                    if any(month in date_str.lower() for month in ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 
+                                                                   'jul', 'aug', 'sep', 'oct', 'nov', 'dec']):
+                        profile_info['enlisted'] = date_str.strip()
+                        break
+                if profile_info['enlisted'] != "Date not found":
                     break
             
-            if enlisted_element:
-                enlisted_text = enlisted_element.get_text(strip=True)
-                # Extract date from text like "Enlisted: Apr 15, 2023"
-                date_match = re.search(r'(\w+\s+\d{1,2},\s+\d{4})', enlisted_text)
-                if date_match:
-                    profile_info['enlisted'] = date_match.group(1)
-                else:
-                    profile_info['enlisted'] = "Date not found"
-            else:
-                profile_info['enlisted'] = "Date not found"
+            # Alternative: Look for specific date-related elements
+            if profile_info['enlisted'] == "Date not found":
+                date_elements = soup.find_all(['time', 'span', 'div'], {'class': re.compile(r'date|time|enlisted', re.I)})
+                for element in date_elements:
+                    text = element.get_text(strip=True)
+                    date_match = re.search(r'(\w+\s+\d{1,2},?\s+\d{4})', text)
+                    if date_match and any(month in text.lower() for month in ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 
+                                                                               'jul', 'aug', 'sep', 'oct', 'nov', 'dec']):
+                        profile_info['enlisted'] = date_match.group(1)
+                        break
             
             # Try to find organization info
             org_element = soup.find('div', class_='org-visibility')
@@ -1298,9 +1315,7 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
                 inline=False
             )
             
-            # Set profile picture as thumbnail if available
-            if profile_info['profile_picture']:
-                confirm_embed.set_thumbnail(url=profile_info['profile_picture'])
+
             
             confirm_embed.set_footer(text="Make sure this information matches your account")
             
