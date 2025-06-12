@@ -5201,133 +5201,87 @@ async def set_lifecycle_channel(interaction: discord.Interaction, channel: disco
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
-@bot.tree.command(name="global_service_notification", description="Send service notification to configured channels (Bot Manager only)")
-@app_commands.describe(
-    channel="Channel to send notification to",
-    title="Notification title",
-    description="Notification description", 
-    status="Service status (operational, degraded, outage)",
-    details="Additional details"
-)
-async def global_service_notification(interaction: discord.Interaction, channel: discord.TextChannel, title: str, description: str, status: str, details: str = ""):
-    """Send a service notification to specified channel"""
+@bot.tree.command(name="debug_lifecycle", description="Debug lifecycle notification system (Bot Manager only)")
+@app_commands.describe(channel="Channel to test lifecycle notifications")
+async def debug_lifecycle(interaction: discord.Interaction, channel: discord.TextChannel):
+    """Debug and test lifecycle notification system"""
     await interaction.response.defer(ephemeral=True)
     
     # Check if user is a bot manager
     if not is_bot_manager(interaction.user.id):
         embed = discord.Embed(
             title="❌ Access Denied",
-            description="Only bot managers can send global notifications.",
+            description="Only bot managers can debug lifecycle notifications.",
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
         return
     
     try:
-        # Get all guilds with updates channels
-        if not hasattr(bot, 'status_monitor') or not bot.status_monitor:
-            embed = discord.Embed(
-                title="❌ Status Monitor Unavailable",
-                description="Status monitoring system is not running.",
-                color=discord.Color.red()
-            )
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            return
+        # Set this channel as lifecycle channel for current guild
+        guild_config_db.set_lifecycle_channel(interaction.guild.id, channel.id)
+        logger.info(f"Lifecycle channel set to {channel.name} ({channel.id}) by {interaction.user}")
         
-        guilds_with_updates = await bot.status_monitor.get_guilds_with_updates_channels()
+        # Get current lifecycle channels for debugging
+        lifecycle_channels = guild_config_db.get_all_lifecycle_channels()
+        logger.info(f"Total lifecycle channels configured: {len(lifecycle_channels)}")
         
-        if not guilds_with_updates:
-            embed = discord.Embed(
-                title="❌ No Configured Servers",
-                description="No servers have updates channels configured.",
-                color=discord.Color.red()
-            )
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            return
-        
-        # Determine color based on status
-        status_colors = {
-            'operational': discord.Color.green(),
-            'degraded': discord.Color.orange(),
-            'outage': discord.Color.red()
-        }
-        
-        status_icons = {
-            'operational': '🟢',
-            'degraded': '🟡',
-            'outage': '🔴'
-        }
-        
-        color = status_colors.get(status.lower(), discord.Color.blue())
-        icon = status_icons.get(status.lower(), '🔵')
-        
-        # Create notification embed
-        from datetime import datetime, timezone
-        
-        notification_embed = discord.Embed(
-            title=f"{icon} {title}",
-            description=description,
-            color=color,
-            timestamp=datetime.now(timezone.utc)
-        )
-        
-        notification_embed.add_field(
-            name="📍 Status",
-            value=f"{icon} {status.title()}",
-            inline=True
-        )
-        
-        notification_embed.add_field(
-            name="⏱️ Posted",
-            value=f"<t:{int(datetime.now(timezone.utc).timestamp())}:R>",
-            inline=True
-        )
-        
-        notification_embed.add_field(
-            name="👤 Manager",
-            value=interaction.user.display_name,
-            inline=True
-        )
-        
-        if details:
-            notification_embed.add_field(
-                name="📋 Details",
-                value=details,
-                inline=False
-            )
-        
-        notification_embed.set_footer(text="Global service notification • Sent to all configured servers")
-        
-        # Send to all configured channels
-        sent_count = 0
-        failed_count = 0
-        
-        for guild_info in guilds_with_updates:
-            try:
-                await guild_info['channel'].send(embed=notification_embed)
-                sent_count += 1
-            except Exception as e:
-                logger.error(f"Failed to send notification to {guild_info['guild'].name}: {e}")
-                failed_count += 1
-        
-        # Confirm to manager
+        # Create debug test notification
         embed = discord.Embed(
-            title="✅ Global Notification Sent",
-            description=f"Service notification sent successfully.",
-            color=discord.Color.green()
+            title="🔧 Lifecycle System Debug Test",
+            description="**System Status:** 🟡 Testing",
+            color=discord.Color.orange(),
+            timestamp=discord.utils.utcnow()
         )
+        
         embed.add_field(
-            name="📊 Results",
-            value=f"• Sent to: {sent_count} server(s)\n• Failed: {failed_count} server(s)",
+            name="🧪 Test Parameters",
+            value=f"Channel: {channel.name}\nGuild: {interaction.guild.name}\nInitiator: {interaction.user.display_name}",
             inline=False
         )
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+        embed.add_field(
+            name="📊 Lifecycle System",
+            value=f"Configured Channels: {len(lifecycle_channels)}\nCurrent Guild: Configured\nEvents: startup, shutdown, restart",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🔄 Bot Status",
+            value="Bot: 🟢 Online\nDatabase: 🟢 Connected\nNotifications: 🟡 Testing",
+            inline=True
+        )
+        
+        if bot.user and bot.user.avatar:
+            embed.set_thumbnail(url=bot.user.avatar.url)
+        
+        embed.set_footer(
+            text="Debug test completed - Channel configured for lifecycle notifications",
+            icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
+        )
+        
+        # Send test notification to the channel
+        await channel.send(embed=embed)
+        logger.info(f"Debug lifecycle notification sent to {channel.name}")
+        
+        # Confirm to manager
+        response_embed = discord.Embed(
+            title="✅ Lifecycle Debug Complete",
+            description=f"Channel {channel.mention} is now configured for lifecycle notifications.\nBot will send startup, shutdown, and restart notifications to this channel.",
+            color=discord.Color.green()
+        )
+        response_embed.add_field(
+            name="📋 Events Configured",
+            value="• Bot startup notifications\n• Bot shutdown notifications\n• Bot restart notifications",
+            inline=False
+        )
+        await interaction.followup.send(embed=response_embed, ephemeral=True)
         
     except Exception as e:
-        logger.error(f"Error in global_service_notification command: {e}")
+        logger.error(f"Error in lifecycle debug: {e}")
         embed = discord.Embed(
-            title="❌ Error",
-            description=f"An error occurred: {str(e)}",
+            title="❌ Debug Error",
+            description=f"Failed to configure lifecycle system: {str(e)[:100]}",
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
