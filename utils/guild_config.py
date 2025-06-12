@@ -333,18 +333,25 @@ class GuildConfigDatabase:
         Get all guilds with lifecycle channels configured
         
         Returns:
-            list: List of (guild_id, channel_id) tuples
+            list: List of dictionaries with guild_id and lifecycle_channel_id keys
         """
         try:
             with psycopg2.connect(self.database_url) as conn:
-                with conn.cursor() as cursor:
+                with conn.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
                     cursor.execute('''
                         SELECT guild_id, lifecycle_channel_id
                         FROM guild_config
                         WHERE lifecycle_channel_id IS NOT NULL
                     ''')
                     
-                    return cursor.fetchall()
+                    rows = cursor.fetchall()
+                    return [
+                        {
+                            'guild_id': row['guild_id'],
+                            'lifecycle_channel_id': row['lifecycle_channel_id']
+                        }
+                        for row in rows
+                    ]
                     
         except psycopg2.Error as e:
             logger.error(f"Error getting lifecycle channels: {e}")
