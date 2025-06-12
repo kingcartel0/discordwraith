@@ -61,9 +61,14 @@ class SCStatusMonitor:
     
     async def stop_monitoring(self):
         """Stop the monitoring and close session"""
+        self.running = False
         if self.session and not self.session.closed:
-            await self.session.close()
-            self.session = None
+            try:
+                await self.session.close()
+            except Exception as e:
+                logger.error(f"Error closing session: {e}")
+            finally:
+                self.session = None
     
     async def check_status_updates(self):
         """Check for status updates and send to configured channels"""
