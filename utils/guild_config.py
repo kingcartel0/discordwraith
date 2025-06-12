@@ -44,6 +44,12 @@ class GuildConfigDatabase:
                         ADD COLUMN IF NOT EXISTS updates_channel_id BIGINT
                     ''')
                     
+                    # Add lifecycle_channel_id column if it doesn't exist
+                    cursor.execute('''
+                        ALTER TABLE guild_config 
+                        ADD COLUMN IF NOT EXISTS lifecycle_channel_id BIGINT
+                    ''')
+                    
                     # Create trigger function to update the updated_at timestamp
                     cursor.execute('''
                         CREATE OR REPLACE FUNCTION update_guild_config_timestamp()
@@ -279,6 +285,70 @@ class GuildConfigDatabase:
         config = self.get_guild_config(guild_id)
         return config['updates_channel_id'] if config else None
     
+    def set_lifecycle_channel(self, guild_id: int, channel_id: int) -> bool:
+        """
+        Set the lifecycle channel for a guild
+        
+        Args:
+            guild_id: Discord guild ID
+            channel_id: Discord channel ID
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        INSERT INTO guild_config (guild_id, lifecycle_channel_id)
+                        VALUES (%s, %s)
+                        ON CONFLICT (guild_id)
+                        DO UPDATE SET lifecycle_channel_id = %s
+                    ''', (guild_id, channel_id, channel_id))
+                    
+                    conn.commit()
+                    logger.info(f"Set lifecycle channel {channel_id} for guild {guild_id}")
+                    return True
+                    
+        except psycopg2.Error as e:
+            logger.error(f"Error setting lifecycle channel for guild {guild_id}: {e}")
+            return False
+    
+    def get_lifecycle_channel_id(self, guild_id: int) -> Optional[int]:
+        """
+        Get lifecycle channel ID for a guild
+        
+        Args:
+            guild_id: Discord guild ID
+            
+        Returns:
+            Optional[int]: Lifecycle channel ID if found, None otherwise
+        """
+        config = self.get_guild_config(guild_id)
+        return config['lifecycle_channel_id'] if config and 'lifecycle_channel_id' in config else None
+    
+    def get_all_lifecycle_channels(self) -> list:
+        """
+        Get all guilds with lifecycle channels configured
+        
+        Returns:
+            list: List of (guild_id, channel_id) tuples
+        """
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        SELECT guild_id, lifecycle_channel_id
+                        FROM guild_config
+                        WHERE lifecycle_channel_id IS NOT NULL
+                    ''')
+                    
+                    return cursor.fetchall()
+                    
+        except psycopg2.Error as e:
+            logger.error(f"Error getting lifecycle channels: {e}")
+            return []
+    
     def get_all_guild_configs(self) -> list:
         """
         Get all guild configurations
@@ -290,7 +360,7 @@ class GuildConfigDatabase:
             with psycopg2.connect(self.database_url) as conn:
                 with conn.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
                     cursor.execute('''
-                        SELECT guild_id, organization, verified_role_name, log_channel_id, created_at, updated_at
+                        SELECT guild_id, organization, verified_role_name, log_channel_id, updates_channel_id, lifecycle_channel_id, created_at, updated_at
                         FROM guild_config
                         ORDER BY updated_at DESC
                     ''')
@@ -302,6 +372,8 @@ class GuildConfigDatabase:
                             'organization': row['organization'],
                             'verified_role_name': row['verified_role_name'],
                             'log_channel_id': row['log_channel_id'],
+                            'updates_channel_id': row['updates_channel_id'],
+                            'lifecycle_channel_id': row['lifecycle_channel_id'],
                             'created_at': row['created_at'],
                             'updated_at': row['updated_at']
                         }
