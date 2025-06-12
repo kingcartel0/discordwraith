@@ -234,29 +234,45 @@ async def check_status(ctx):
     Check your current verification status
     Usage: !status
     """
-    user_data = db.get_verified_user(ctx.author.id)
-    guild_org = get_guild_organization(ctx.guild.id)
-    guild_role = get_guild_verified_role(ctx.guild.id)
-    
-    if user_data:
-        embed = discord.Embed(
-            title="✅ Verification Status",
-            description="You are currently verified!",
-            color=discord.Color.green()
-        )
-        embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
-        embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
-        embed.add_field(name="Verified Since", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
+    try:
+        # Get guild settings first
+        guild_org = get_guild_organization(ctx.guild.id)
+        guild_role = get_guild_verified_role(ctx.guild.id)
         
-        # Check if user has the verified role
-        role = discord.utils.get(ctx.guild.roles, name=guild_role)
-        has_role = role and role in ctx.author.roles
-        embed.add_field(name="Role Status", value=f"{'✅' if has_role else '❌'} {guild_role}", inline=True)
-    else:
-        # Check if user has a pending verification code
+        # Check current verification status in database
+        user_data = db.get_verified_user(ctx.author.id)
+        
+        # Check if user has pending verification code
         code_data = db.get_verification_code(ctx.author.id)
         
-        if code_data:
+        # Check if user actually has the verified role
+        role = discord.utils.get(ctx.guild.roles, name=guild_role)
+        has_role = role and role in ctx.author.roles
+        
+        if user_data:
+            # User is in database as verified
+            embed = discord.Embed(
+                title="✅ Verification Status",
+                description="You are currently verified!",
+                color=discord.Color.green()
+            )
+            embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
+            embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
+            embed.add_field(name="Verified Since", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
+            
+            # Check role consistency
+            if has_role:
+                embed.add_field(name="Role Status", value=f"✅ {guild_role}", inline=True)
+            else:
+                embed.add_field(name="Role Status", value=f"⚠️ Missing role: {guild_role}", inline=True)
+                embed.add_field(
+                    name="Role Issue",
+                    value="Your verification is valid but you're missing the role. Contact an administrator.",
+                    inline=False
+                )
+                
+        elif code_data:
+            # User has pending verification code
             from datetime import datetime
             created_at = datetime.fromisoformat(code_data['created_at'].replace('Z', '+00:00'))
             expires_at = datetime.fromisoformat(code_data['expires_at'].replace('Z', '+00:00'))
@@ -269,12 +285,23 @@ async def check_status(ctx):
             embed.add_field(name="SC Handle", value=f"`{code_data['sc_handle']}`", inline=True)
             embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
             embed.add_field(name="Code Status", value=f"Generated: <t:{int(created_at.timestamp())}:R>\nExpires: <t:{int(expires_at.timestamp())}:R>", inline=False)
+            
+            # Check if user mistakenly has role without being verified
+            if has_role:
+                embed.add_field(
+                    name="⚠️ Role Issue",
+                    value=f"You have the {guild_role} role but aren't verified. Complete verification or contact admin.",
+                    inline=False
+                )
+            
             embed.add_field(
                 name="Next Steps",
                 value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/complete_verification {code_data['sc_handle']}` to finish\n3. Or use `/check_code` to see your code again",
                 inline=False
             )
+            
         else:
+            # User is not verified and has no pending code
             embed = discord.Embed(
                 title="❌ Not Verified",
                 description=f"You are not verified for **{guild_org}**",
@@ -282,13 +309,33 @@ async def check_status(ctx):
             )
             embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
             embed.add_field(name="Target Role", value=f"`{guild_role}`", inline=True)
+            
+            # Check if user mistakenly has role without being verified
+            if has_role:
+                embed.add_field(
+                    name="⚠️ Role Issue",
+                    value=f"You have the {guild_role} role but aren't verified. This will be corrected - please verify properly.",
+                    inline=False
+                )
+                embed.color = discord.Color.orange()
+                embed.title = "⚠️ Unverified (Role Inconsistency)"
+            
             embed.add_field(
                 name="How to Verify",
                 value="1. Use `/generate_code <your_sc_handle>` to start\n2. Add the code to your SC profile bio/signature\n3. Use `/complete_verification <your_sc_handle>` to finish",
                 inline=False
             )
-    
-    await ctx.send(embed=embed)
+        
+        await ctx.send(embed=embed)
+        
+    except Exception as e:
+        logger.error(f"Error in status command for {ctx.author}: {str(e)}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="An error occurred while checking your status. Please try again.",
+            color=discord.Color.red()
+        )
+        await ctx.send(embed=embed)
 
 # Admin commands
 @bot.command(name='setorg')
@@ -788,77 +835,170 @@ def format_enlisted_date(date_str: str) -> str:
 @bot.tree.command(name="unverify", description="Remove your verification and associated role")
 async def slash_unverify(interaction: discord.Interaction):
     """Slash command version of unverify"""
-    await interaction.response.defer(ephemeral=True)
-    
-    user_data = db.get_verified_user(interaction.user.id)
-    
-    if not user_data:
-        embed = discord.Embed(
-            title="❌ Not Verified",
-            description="You are not currently verified.",
-            color=discord.Color.red()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        return
-
     try:
-        # Get guild-specific role name
+        await interaction.response.defer(ephemeral=True)
+        
+        # Check current verification status
+        user_data = db.get_verified_user(interaction.user.id)
+        guild_org = get_guild_organization(interaction.guild.id)
         guild_role = get_guild_verified_role(interaction.guild.id)
         
-        # Remove verified role
-        role = discord.utils.get(interaction.guild.roles, name=guild_role)
-        if role and role in interaction.user.roles:
-            await interaction.user.remove_roles(role)
+        if not user_data:
+            # Check if user has pending verification code
+            code_data = db.get_verification_code(interaction.user.id)
+            
+            if code_data:
+                embed = discord.Embed(
+                    title="🔄 Verification In Progress",
+                    description=f"You have a pending verification for **{guild_org}** but are not yet verified.",
+                    color=discord.Color.orange()
+                )
+                embed.add_field(
+                    name="Current Status",
+                    value=f"• SC Handle: `{code_data['sc_handle']}`\n• Organization: `{guild_org}`\n• Status: Pending verification code",
+                    inline=False
+                )
+                embed.add_field(
+                    name="Options",
+                    value="• Complete verification with `/complete_verification`\n• Or cancel by generating a new code",
+                    inline=False
+                )
+            else:
+                embed = discord.Embed(
+                    title="❌ Not Verified",
+                    description=f"You are not currently verified for **{guild_org}**.",
+                    color=discord.Color.red()
+                )
+                embed.add_field(
+                    name="Current Status",
+                    value=f"• Organization: `{guild_org}`\n• Target Role: `{guild_role}`\n• Status: Not verified",
+                    inline=False
+                )
+                embed.add_field(
+                    name="How to Verify",
+                    value="Use `/generate_code <sc_handle>` to start verification",
+                    inline=False
+                )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
 
-        # Remove from database
-        db.remove_verified_user(interaction.user.id)
+        # User is verified, proceed with unverification
+        try:
+            # Get guild-specific role name
+            role = discord.utils.get(interaction.guild.roles, name=guild_role)
+            role_removed = False
+            
+            # Remove verified role if user has it
+            if role and role in interaction.user.roles:
+                await interaction.user.remove_roles(role)
+                role_removed = True
+
+            # Remove from database
+            success = db.remove_verified_user(interaction.user.id)
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Unverified Successfully",
+                    description=f"Your verification as `{user_data['sc_handle']}` has been removed.",
+                    color=discord.Color.green()
+                )
+                embed.add_field(
+                    name="Changes Made",
+                    value=f"• Removed from database\n• {'Role removed' if role_removed else 'No role to remove'}\n• Organization: `{user_data['organization']}`",
+                    inline=False
+                )
+                embed.add_field(
+                    name="Re-verification",
+                    value="You can verify again anytime using `/generate_code <sc_handle>`",
+                    inline=False
+                )
+                
+                logger.info(f"Successfully unverified {interaction.user} ({interaction.user.id}) - SC Handle: {user_data['sc_handle']}")
+            else:
+                embed = discord.Embed(
+                    title="⚠️ Partial Success",
+                    description="Role was removed but there was an issue updating the database.",
+                    color=discord.Color.orange()
+                )
+                
+        except discord.Forbidden:
+            embed = discord.Embed(
+                title="❌ Permission Error",
+                description="I don't have permission to remove your role. Contact an administrator.",
+                color=discord.Color.red()
+            )
+            logger.error(f"No permission to remove role from {interaction.user} ({interaction.user.id})")
+            
+        except Exception as e:
+            embed = discord.Embed(
+                title="❌ Error",
+                description="An error occurred while removing your verification. Please contact an administrator.",
+                color=discord.Color.red()
+            )
+            logger.error(f"Error unverifying {interaction.user} ({interaction.user.id}): {str(e)}")
         
-        embed = discord.Embed(
-            title="✅ Unverified Successfully",
-            description=f"Your verification as `{user_data['sc_handle']}` has been removed.",
-            color=discord.Color.green()
-        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
         
-        logger.info(f"Successfully unverified {interaction.user} ({interaction.user.id})")
-        
+    except discord.NotFound:
+        # Interaction expired or was deleted
+        logger.warning(f"Interaction expired for unverify command from {interaction.user}")
     except Exception as e:
-        embed = discord.Embed(
-            title="❌ Error",
-            description="An error occurred while removing your verification. Please contact an administrator.",
-            color=discord.Color.red()
-        )
-        logger.error(f"Error unverifying {interaction.user} ({interaction.user.id}): {str(e)}")
-    
-    await interaction.followup.send(embed=embed, ephemeral=True)
+        logger.error(f"Unexpected error in unverify command: {str(e)}")
+        try:
+            embed = discord.Embed(
+                title="❌ Unexpected Error",
+                description="An unexpected error occurred. Please try again.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        except:
+            pass
 
 @bot.tree.command(name="status", description="Check your current verification status")
 async def slash_status(interaction: discord.Interaction):
     """Slash command version of status"""
-    await interaction.response.defer(ephemeral=True)
-    
-    user_data = db.get_verified_user(interaction.user.id)
-    guild_org = get_guild_organization(interaction.guild.id)
-    guild_role = get_guild_verified_role(interaction.guild.id)
-    
-    if user_data:
-        embed = discord.Embed(
-            title="✅ Verification Status",
-            description="You are currently verified!",
-            color=discord.Color.green()
-        )
-        embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
-        embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
-        embed.add_field(name="Verified Since", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
+    try:
+        await interaction.response.defer(ephemeral=True)
         
-        # Check if user has the verified role
-        role = discord.utils.get(interaction.guild.roles, name=guild_role)
-        has_role = role and role in interaction.user.roles
-        embed.add_field(name="Role Status", value=f"{'✅' if has_role else '❌'} {guild_role}", inline=True)
-    else:
-        # Check if user has a pending verification code
+        # Get guild settings first
+        guild_org = get_guild_organization(interaction.guild.id)
+        guild_role = get_guild_verified_role(interaction.guild.id)
+        
+        # Check current verification status in database
+        user_data = db.get_verified_user(interaction.user.id)
+        
+        # Check if user has pending verification code
         code_data = db.get_verification_code(interaction.user.id)
         
-        if code_data:
+        # Check if user actually has the verified role
+        role = discord.utils.get(interaction.guild.roles, name=guild_role)
+        has_role = role and role in interaction.user.roles
+        
+        if user_data:
+            # User is in database as verified
+            embed = discord.Embed(
+                title="✅ Verification Status",
+                description="You are currently verified!",
+                color=discord.Color.green()
+            )
+            embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
+            embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
+            embed.add_field(name="Verified Since", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
+            
+            # Check role consistency
+            if has_role:
+                embed.add_field(name="Role Status", value=f"✅ {guild_role}", inline=True)
+            else:
+                embed.add_field(name="Role Status", value=f"⚠️ Missing role: {guild_role}", inline=True)
+                embed.add_field(
+                    name="Role Issue",
+                    value="Your verification is valid but you're missing the role. Contact an administrator.",
+                    inline=False
+                )
+                
+        elif code_data:
+            # User has pending verification code
             from datetime import datetime
             created_at = datetime.fromisoformat(code_data['created_at'].replace('Z', '+00:00'))
             expires_at = datetime.fromisoformat(code_data['expires_at'].replace('Z', '+00:00'))
@@ -871,12 +1011,23 @@ async def slash_status(interaction: discord.Interaction):
             embed.add_field(name="SC Handle", value=f"`{code_data['sc_handle']}`", inline=True)
             embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
             embed.add_field(name="Code Status", value=f"Generated: <t:{int(created_at.timestamp())}:R>\nExpires: <t:{int(expires_at.timestamp())}:R>", inline=False)
+            
+            # Check if user mistakenly has role without being verified
+            if has_role:
+                embed.add_field(
+                    name="⚠️ Role Issue",
+                    value=f"You have the {guild_role} role but aren't verified. Complete verification or contact admin.",
+                    inline=False
+                )
+            
             embed.add_field(
                 name="Next Steps",
                 value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/complete_verification {code_data['sc_handle']}` to finish\n3. Or use `/check_code` to see your code again",
                 inline=False
             )
+            
         else:
+            # User is not verified and has no pending code
             embed = discord.Embed(
                 title="❌ Not Verified",
                 description=f"You are not verified for **{guild_org}**",
@@ -884,13 +1035,38 @@ async def slash_status(interaction: discord.Interaction):
             )
             embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
             embed.add_field(name="Target Role", value=f"`{guild_role}`", inline=True)
+            
+            # Check if user mistakenly has role without being verified
+            if has_role:
+                embed.add_field(
+                    name="⚠️ Role Issue",
+                    value=f"You have the {guild_role} role but aren't verified. This will be corrected - please verify properly.",
+                    inline=False
+                )
+                embed.color = discord.Color.orange()
+                embed.title = "⚠️ Unverified (Role Inconsistency)"
+            
             embed.add_field(
                 name="How to Verify",
                 value="1. Use `/generate_code <your_sc_handle>` to start\n2. Add the code to your SC profile bio/signature\n3. Use `/complete_verification <your_sc_handle>` to finish",
                 inline=False
             )
-    
-    await interaction.followup.send(embed=embed, ephemeral=True)
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except discord.NotFound:
+        logger.warning(f"Interaction expired for status command from {interaction.user}")
+    except Exception as e:
+        logger.error(f"Error in status command for {interaction.user}: {str(e)}")
+        try:
+            embed = discord.Embed(
+                title="❌ Error",
+                description="An error occurred while checking your status. Please try again.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        except:
+            pass
 
 @bot.tree.command(name="setup", description="Setup the server with required roles (Admin only)")
 @app_commands.default_permissions(administrator=True)
