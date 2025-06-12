@@ -1877,17 +1877,6 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
         
-        # Check if user is already verified
-        existing_user = db.get_verified_user(interaction.user.id)
-        if existing_user:
-            embed = discord.Embed(
-                title="⚠️ Already Verified",
-                description=f"You are already verified with handle `{existing_user['sc_handle']}`.\nUse `/unverify` first if you want to change your handle.",
-                color=discord.Color.orange()
-            )
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            return
-
         # Check if SC handle is already used by someone else
         existing_handle = db.get_verified_user_by_handle(self.sc_handle.value)
         if existing_handle:
