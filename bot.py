@@ -1853,9 +1853,19 @@ async def slash_setlogchannel(interaction: discord.Interaction, channel: discord
 @app_commands.default_permissions(administrator=True)
 async def slash_setupdateschannel(interaction: discord.Interaction, channel: discord.TextChannel):
     """Slash command to set the updates channel using channel selector"""
-    await interaction.response.defer()
-    
     try:
+        await interaction.response.defer()
+        
+        # Validate channel permissions
+        if not channel.permissions_for(interaction.guild.me).send_messages:
+            embed = discord.Embed(
+                title="❌ Permission Error",
+                description=f"I don't have permission to send messages in {channel.mention}",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed)
+            return
+        
         # Save to guild configuration database
         success = guild_config_db.set_updates_channel(interaction.guild.id, channel.id)
         
@@ -1879,18 +1889,23 @@ async def slash_setupdateschannel(interaction: discord.Interaction, channel: dis
             logger.info(f"Updates channel set to {channel.name} ({channel.id}) by {interaction.user}")
             await interaction.followup.send(embed=embed)
             
-            # Send initial status update to the new channel
+            # Send initial status update to the new channel with validation
             if status_monitor:
                 try:
-                    guilds_with_updates = [{
-                        'guild': interaction.guild,
-                        'channel': channel,
-                        'config': guild_config_db.get_guild_config(interaction.guild.id)
-                    }]
-                    await status_monitor.send_status_summary(guilds_with_updates)
-                    logger.info(f"Sent initial status update to newly configured channel in {interaction.guild.name}")
+                    # Fetch current status data to validate it works
+                    status_data = await status_monitor.fetch_status_data()
+                    if status_data:
+                        guilds_with_updates = [{
+                            'guild': interaction.guild,
+                            'channel': channel,
+                            'config': guild_config_db.get_guild_config(interaction.guild.id)
+                        }]
+                        await status_monitor.send_status_summary(guilds_with_updates)
+                        logger.info(f"Sent initial status update to newly configured channel in {interaction.guild.name}")
+                    else:
+                        logger.warning("Could not fetch status data for initial update")
                 except Exception as e:
-                    logger.error(f"Failed to send initial status update: {e}")
+                    logger.error(f"Failed to send initial status update: {type(e).__name__}: {e}")
         else:
             embed = discord.Embed(
                 title="❌ Error",
@@ -1898,6 +1913,16 @@ async def slash_setupdateschannel(interaction: discord.Interaction, channel: dis
                 color=discord.Color.red()
             )
             await interaction.followup.send(embed=embed)
+            
+    except Exception as e:
+        logger.error(f"Error in setupdateschannel command: {type(e).__name__}: {e}")
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.send_message("❌ An error occurred while setting up the updates channel.", ephemeral=True)
+            else:
+                await interaction.followup.send("❌ An error occurred while setting up the updates channel.", ephemeral=True)
+        except Exception as response_error:
+            logger.error(f"Failed to send error response: {response_error}")
             
     except Exception as e:
         logger.error(f"Error setting updates channel: {e}")
