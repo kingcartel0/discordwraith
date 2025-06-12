@@ -777,16 +777,20 @@ async def slash_botinfo(interaction: discord.Interaction):
     """Slash command version of botinfo"""
     await interaction.response.defer()
     
+    # Get guild-specific settings
+    guild_org = get_guild_organization(interaction.guild.id)
+    guild_role = get_guild_verified_role(interaction.guild.id)
+    
     # Check if verified role exists
-    role_exists = discord.utils.get(interaction.guild.roles, name=config.VERIFIED_ROLE_NAME) is not None
+    role_exists = discord.utils.get(interaction.guild.roles, name=guild_role) is not None
     
     embed = discord.Embed(
         title="🤖 Star Citizen Verification Bot",
         description="Bot for verifying Star Citizen organization membership",
         color=discord.Color.blue()
     )
-    embed.add_field(name="Organization", value=f"`{config.SC_ORGANIZATION}`", inline=True)
-    embed.add_field(name="Verified Role", value=f"`{config.VERIFIED_ROLE_NAME}` {'✅' if role_exists else '❌'}", inline=True)
+    embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
+    embed.add_field(name="Verified Role", value=f"`{guild_role}` {'✅' if role_exists else '❌'}", inline=True)
     embed.add_field(name="Total Verified", value=f"`{len(db.get_all_verified_users())}`", inline=True)
     
     embed.add_field(
@@ -1070,7 +1074,7 @@ async def slash_complete_verification(interaction: discord.Interaction, sc_handl
             except discord.Forbidden:
                 success_embed = discord.Embed(
                     title="⚠️ Verification Complete (Role Assignment Failed)",
-                    description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ I don't have permission to assign the `{config.VERIFIED_ROLE_NAME}` role. Please contact an administrator.",
+                    description=f"Welcome, {sc_handle}! You have been verified as a member of {guild_org}.\n\n⚠️ I don't have permission to assign the `{guild_role}` role. Please contact an administrator.",
                     color=discord.Color.orange()
                 )
                 success_embed.add_field(name="Required Permission", value="The bot needs 'Manage Roles' permission to assign roles automatically.", inline=False)
@@ -1079,7 +1083,7 @@ async def slash_complete_verification(interaction: discord.Interaction, sc_handl
             except Exception as e:
                 success_embed = discord.Embed(
                     title="⚠️ Verification Complete (Role Assignment Error)",
-                    description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ An error occurred while assigning the role.",
+                    description=f"Welcome, {sc_handle}! You have been verified as a member of {guild_org}.\n\n⚠️ An error occurred while assigning the role.",
                     color=discord.Color.orange()
                 )
                 success_embed.add_field(name="✨ Profile Verified", value="Your Star Citizen profile ownership has been confirmed", inline=False)
@@ -1087,12 +1091,12 @@ async def slash_complete_verification(interaction: discord.Interaction, sc_handl
         else:
             success_embed = discord.Embed(
                 title="⚠️ Verification Complete (Role Not Found)",
-                description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ The role `{config.VERIFIED_ROLE_NAME}` doesn't exist on this server.",
+                description=f"Welcome, {sc_handle}! You have been verified as a member of {guild_org}.\n\n⚠️ The role `{guild_role}` doesn't exist on this server.",
                 color=discord.Color.orange()
             )
             success_embed.add_field(name="Setup Required", value="Run `/setup` to create the verified role.", inline=False)
             success_embed.add_field(name="✨ Profile Verified", value="Your Star Citizen profile ownership has been confirmed", inline=False)
-            logger.warning(f"Verified role '{config.VERIFIED_ROLE_NAME}' not found in guild {interaction.guild.id}")
+            logger.warning(f"Verified role '{guild_role}' not found in guild {interaction.guild.id}")
 
         await message.edit(embed=success_embed)
 
@@ -1646,13 +1650,16 @@ class CompleteVerificationView(discord.ui.View):
             await message.edit(embed=fail_embed)
             return
         
+        # Get guild-specific organization
+        guild_org = get_guild_organization(interaction.guild.id)
+        
         # Check organization membership
-        is_member = await verifier.verify_membership(self.sc_handle, config.SC_ORGANIZATION)
+        is_member = await verifier.verify_membership(self.sc_handle, guild_org)
         
         if not is_member:
             fail_embed = discord.Embed(
                 title="❌ Organization Verification Failed",
-                description=f"Handle `{self.sc_handle}` was not found in the **{config.SC_ORGANIZATION}** organization.",
+                description=f"Handle `{self.sc_handle}` was not found in the **{guild_org}** organization.",
                 color=discord.Color.red()
             )
             fail_embed.add_field(
@@ -1664,7 +1671,7 @@ class CompleteVerificationView(discord.ui.View):
             return
         
         # Add user to database
-        success = db.add_verified_user(interaction.user.id, self.sc_handle, config.SC_ORGANIZATION)
+        success = db.add_verified_user(interaction.user.id, self.sc_handle, guild_org)
         if not success:
             error_embed = discord.Embed(
                 title="❌ Database Error",
@@ -1678,7 +1685,8 @@ class CompleteVerificationView(discord.ui.View):
         db.mark_verification_code_used(interaction.user.id)
         
         # Try to assign verified role
-        role = discord.utils.get(interaction.guild.roles, name=config.VERIFIED_ROLE_NAME)
+        guild_role = get_guild_verified_role(interaction.guild.id)
+        role = discord.utils.get(interaction.guild.roles, name=guild_role)
         role_assigned = False
         
         if role:
@@ -1693,26 +1701,26 @@ class CompleteVerificationView(discord.ui.View):
         # Create success embed
         success_embed = discord.Embed(
             title="🎉 Verification Complete!",
-            description=f"Successfully verified **{self.sc_handle}** as a member of **{config.SC_ORGANIZATION}**!",
+            description=f"Successfully verified **{self.sc_handle}** as a member of **{guild_org}**!",
             color=discord.Color.green()
         )
         
         if role_assigned:
             success_embed.add_field(
                 name="✅ Role Assigned",
-                value=f"You have been given the **{config.VERIFIED_ROLE_NAME}** role.",
+                value=f"You have been given the **{guild_role}** role.",
                 inline=False
             )
         elif role:
             success_embed.add_field(
                 name="⚠️ Role Assignment Failed",
-                value=f"Verification complete, but I couldn't assign the **{config.VERIFIED_ROLE_NAME}** role. Please contact an administrator.",
+                value=f"Verification complete, but I couldn't assign the **{guild_role}** role. Please contact an administrator.",
                 inline=False
             )
         else:
             success_embed.add_field(
                 name="⚠️ Role Not Found",
-                value=f"Verification complete, but the **{config.VERIFIED_ROLE_NAME}** role doesn't exist. Please contact an administrator.",
+                value=f"Verification complete, but the **{guild_role}** role doesn't exist. Please contact an administrator.",
                 inline=False
             )
         
