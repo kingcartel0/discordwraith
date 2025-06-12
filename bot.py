@@ -1578,21 +1578,21 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
     if existing_code:
         logger.info(f"User {user_id} has existing code for handle {existing_code['sc_handle']}, will replace with new code for {sc_handle}")
     
-    for attempt in range(max_attempts):
+    for retry in range(max_attempts):
         candidate_code = ''.join(random.choices(string.digits, k=10))
         success = db.create_verification_code(user_id, sc_handle, candidate_code)
         
         if success:
             verification_code = candidate_code
-            logger.info(f"Generated unique verification code {candidate_code} for user {user_id} on attempt {attempt + 1}")
+            logger.info(f"Generated unique verification code {candidate_code} for user {user_id}")
             break
         else:
-            logger.warning(f"Code generation attempt {attempt + 1} failed for user {user_id} - code {candidate_code} already exists")
+            logger.warning(f"Code generation failed for user {user_id} - code {candidate_code} already exists")
     
     if not verification_code:
         embed = discord.Embed(
             title="❌ Error",
-            description="Failed to generate unique verification code after multiple attempts. Please try again in a moment.",
+            description="Failed to generate unique verification code. Please try again in a moment.",
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
@@ -2327,11 +2327,8 @@ class ProfileConfirmationView(discord.ui.View):
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
         
-        # Update verification state to track this attempt
+        # Update verification state
         db.update_verification_state(self.discord_user_id, 'code_generated', self.sc_handle, verification_code)
-        
-        # Record this attempt
-        db.record_verification_attempt(self.discord_user_id, self.sc_handle, 'code_generation', success=True)
 
         # Get guild-specific settings
         guild_org = get_guild_organization(interaction.guild.id)
@@ -2486,9 +2483,6 @@ class CompleteVerificationView(discord.ui.View):
         
         # Update verification state to complete
         db.update_verification_state(interaction.user.id, 'verification_complete', self.sc_handle)
-        
-        # Record successful verification attempt
-        db.record_verification_attempt(interaction.user.id, self.sc_handle, 'verification_complete', success=True)
         
         # Mark verification code as used
         db.mark_verification_code_used(interaction.user.id)
