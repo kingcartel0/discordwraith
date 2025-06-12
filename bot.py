@@ -437,32 +437,92 @@ def extract_profile_confirmation_data(message: discord.Message) -> tuple:
     return None, None
 
 async def load_guild_configurations():
-    """Load guild-specific configurations from database"""
+    """Load guild-specific configurations from database and validate across all guilds"""
     try:
         all_configs = guild_config_db.get_all_guild_configs()
-        logger.info(f"Loading {len(all_configs)} guild configurations")
+        current_guilds = {guild.id: guild for guild in bot.guilds}
         
+        logger.info(f"Bot is active in {len(current_guilds)} guilds")
+        logger.info(f"Found {len(all_configs)} stored guild configurations")
+        
+        valid_configs = 0
+        invalid_configs = 0
+        unconfigured_guilds = []
+        
+        # Process existing configurations
         for guild_config in all_configs:
             guild_id = guild_config['guild_id']
             org = guild_config['organization']
             role = guild_config['verified_role_name']
+            log_channel_id = guild_config.get('log_channel_id')
+            updates_channel_id = guild_config.get('updates_channel_id')
             
-            # For now, we'll just log the loaded configs
-            # In a multi-guild bot, you'd want to store these per-guild
-            if org:
-                logger.info(f"Guild {guild_id}: Organization = {org}")
-            if role:
-                logger.info(f"Guild {guild_id}: Verified role = {role}")
+            if guild_id in current_guilds:
+                guild = current_guilds[guild_id]
+                logger.info(f"✓ '{guild.name}' ({guild_id}): org={org}, role={role}")
                 
-        # If there's at least one configuration, use the most recent one as default
+                # Validate channels exist
+                if log_channel_id:
+                    log_channel = guild.get_channel(log_channel_id)
+                    if log_channel:
+                        logger.info(f"  - Log channel: #{log_channel.name}")
+                    else:
+                        logger.warning(f"  - Invalid log channel ID: {log_channel_id}")
+                
+                if updates_channel_id:
+                    updates_channel = guild.get_channel(updates_channel_id)
+                    if updates_channel:
+                        logger.info(f"  - Updates channel: #{updates_channel.name}")
+                    else:
+                        logger.warning(f"  - Invalid updates channel ID: {updates_channel_id}")
+                
+                valid_configs += 1
+            else:
+                logger.warning(f"⚠ Configuration exists for guild {guild_id} but bot is no longer in that server")
+                invalid_configs += 1
+        
+        # Find unconfigured guilds
+        configured_guild_ids = {cfg['guild_id'] for cfg in all_configs}
+        for guild_id, guild in current_guilds.items():
+            if guild_id not in configured_guild_ids:
+                unconfigured_guilds.append(guild)
+        
+        # Set default configuration from most active configured guild
         if all_configs:
-            latest_config = all_configs[0]  # Already ordered by updated_at DESC
-            if latest_config['organization']:
-                config.SC_ORGANIZATION = latest_config['organization']
-                logger.info(f"Set default organization to: {config.SC_ORGANIZATION}")
-            if latest_config['verified_role_name']:
-                config.VERIFIED_ROLE_NAME = latest_config['verified_role_name']
-                logger.info(f"Set default verified role to: {config.VERIFIED_ROLE_NAME}")
+            # Use the configuration from the largest configured guild
+            largest_guild_config = None
+            largest_member_count = 0
+            
+            for guild_config in all_configs:
+                guild_id = guild_config['guild_id']
+                if guild_id in current_guilds:
+                    guild = current_guilds[guild_id]
+                    if guild.member_count > largest_member_count:
+                        largest_member_count = guild.member_count
+                        largest_guild_config = guild_config
+            
+            if largest_guild_config:
+                if largest_guild_config['organization']:
+                    config.SC_ORGANIZATION = largest_guild_config['organization']
+                    logger.info(f"Set default organization to: {config.SC_ORGANIZATION}")
+                if largest_guild_config['verified_role_name']:
+                    config.VERIFIED_ROLE_NAME = largest_guild_config['verified_role_name']
+                    logger.info(f"Set default verified role to: {config.VERIFIED_ROLE_NAME}")
+        
+        # Log summary
+        logger.info(f"Configuration summary:")
+        logger.info(f"  - Valid configurations: {valid_configs}")
+        logger.info(f"  - Invalid configurations: {invalid_configs}")
+        logger.info(f"  - Unconfigured guilds: {len(unconfigured_guilds)}")
+        
+        if unconfigured_guilds:
+            logger.info("Unconfigured guilds (using defaults):")
+            # Sort by member count for better visibility
+            unconfigured_guilds.sort(key=lambda g: g.member_count, reverse=True)
+            for guild in unconfigured_guilds[:10]:  # Show top 10 largest
+                logger.info(f"  - '{guild.name}' ({guild.id}) - {guild.member_count} members")
+            if len(unconfigured_guilds) > 10:
+                logger.info(f"  ... and {len(unconfigured_guilds) - 10} more guilds")
                 
     except Exception as e:
         logger.error(f"Error loading guild configurations: {e}")
