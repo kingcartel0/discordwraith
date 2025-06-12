@@ -850,7 +850,8 @@ async def fetch_sc_profile_info(sc_handle: str) -> dict:
     """Fetch Star Citizen profile information for logging"""
     profile_info = {
         'enlisted': 'Date not found',
-        'profile_picture': None
+        'profile_picture': None,
+        'display_name': sc_handle  # Default to handle if display name not found
     }
     
     try:
@@ -868,6 +869,13 @@ async def fetch_sc_profile_info(sc_handle: str) -> dict:
         # Parse profile information
         from bs4 import BeautifulSoup
         soup = BeautifulSoup(response.content, 'html.parser')
+        
+        # Try to find display name/moniker
+        username_element = soup.find('div', class_='entry') or soup.find('h1') or soup.find('span', class_='entry')
+        if username_element:
+            profile_info['display_name'] = username_element.get_text(strip=True)
+        else:
+            profile_info['display_name'] = sc_handle
         
         # Try to find RSI avatar - multiple approaches for better detection (same as main profile function)
         avatar_selectors = [
@@ -2540,11 +2548,13 @@ class CompleteVerificationView(discord.ui.View):
                     await member.add_roles(role)
                     role_assigned = True
                     
-                    # Set nickname to Star Citizen handle
+                    # Fetch display name from Star Citizen profile and set nickname
                     try:
-                        await member.edit(nick=self.sc_handle)
+                        profile_info = await fetch_sc_profile_info(self.sc_handle)
+                        display_name = profile_info.get('display_name', self.sc_handle)
+                        await member.edit(nick=display_name)
                         nickname_set = True
-                        logger.info(f"Set nickname to '{self.sc_handle}' for {interaction.user}")
+                        logger.info(f"Set nickname to '{display_name}' for {interaction.user}")
                     except discord.Forbidden:
                         logger.warning(f"Cannot set nickname for {interaction.user} - insufficient permissions")
                     except discord.HTTPException as e:
@@ -2570,7 +2580,7 @@ class CompleteVerificationView(discord.ui.View):
             if nickname_set:
                 success_embed.add_field(
                     name="🏷️ Nickname Updated",
-                    value=f"Your server nickname has been set to: `{self.sc_handle}`",
+                    value=f"Your server nickname has been set to your Star Citizen display name",
                     inline=False
                 )
         elif role:
@@ -2797,10 +2807,12 @@ class PersistentCompleteVerificationView(discord.ui.View):
                                 await member.add_roles(role)
                                 logger.info(f"Added {guild_role} role to {interaction.user}")
                             
-                            # Set nickname to Star Citizen handle
+                            # Fetch display name from Star Citizen profile and set nickname
                             try:
-                                await member.edit(nick=code_data['sc_handle'])
-                                logger.info(f"Set nickname to '{code_data['sc_handle']}' for {interaction.user}")
+                                profile_info = await fetch_sc_profile_info(code_data['sc_handle'])
+                                display_name = profile_info.get('display_name', code_data['sc_handle'])
+                                await member.edit(nick=display_name)
+                                logger.info(f"Set nickname to '{display_name}' for {interaction.user}")
                             except discord.Forbidden:
                                 logger.warning(f"Cannot set nickname for {interaction.user} - insufficient permissions")
                             except discord.HTTPException as e:
@@ -2822,7 +2834,7 @@ class PersistentCompleteVerificationView(discord.ui.View):
                     embed.add_field(name="Role Assigned", value=f"`{guild_role}`", inline=True)
                     embed.add_field(
                         name="🏷️ Nickname Updated",
-                        value=f"Your server nickname has been set to: `{code_data['sc_handle']}`",
+                        value=f"Your server nickname has been set to your Star Citizen display name",
                         inline=False
                     )
                     
