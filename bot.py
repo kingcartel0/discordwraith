@@ -1160,8 +1160,160 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
         
         embed.set_footer(text="Keep this code private - only share it in your SC profile bio")
         
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        # Create view with complete verification button
+        view = CompleteVerificationView(self.sc_handle.value)
+        
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
         logger.info(f"Generated verification code for {interaction.user} ({interaction.user.id}) with SC handle {self.sc_handle.value}")
+
+# View for complete verification button
+class CompleteVerificationView(discord.ui.View):
+    def __init__(self, sc_handle: str):
+        super().__init__(timeout=3600)  # 1 hour timeout
+        self.sc_handle = sc_handle
+
+    @discord.ui.button(label='✅ Complete Verification', style=discord.ButtonStyle.success, custom_id='complete_verification_button')
+    async def complete_verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer(ephemeral=True)
+        
+        # Get verification code data
+        code_data = db.get_verification_code(interaction.user.id)
+        
+        if not code_data:
+            embed = discord.Embed(
+                title="❌ No Verification Code",
+                description="You don't have an active verification code. Please generate one first.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Check if handles match
+        if code_data['sc_handle'].lower() != self.sc_handle.lower():
+            embed = discord.Embed(
+                title="❌ Handle Mismatch",
+                description=f"Your verification code was generated for `{code_data['sc_handle']}`, but you're trying to verify `{self.sc_handle}`.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        verification_code = code_data['verification_code']
+        
+        # Create processing message
+        processing_embed = discord.Embed(
+            title="🔍 Checking Profile...",
+            description=f"Scanning your Star Citizen profile for verification code `{verification_code}`...",
+            color=discord.Color.blue()
+        )
+        message = await interaction.followup.send(embed=processing_embed, ephemeral=True)
+        
+        # Check if verification code is in the profile biography
+        profile_has_code = await verifier.check_profile_biography(self.sc_handle, verification_code)
+        
+        if not profile_has_code:
+            fail_embed = discord.Embed(
+                title="❌ Code Not Found in Profile",
+                description=f"The verification code `{verification_code}` was not found in your Star Citizen profile short bio or signature.",
+                color=discord.Color.red()
+            )
+            
+            profile_url = await verifier.get_citizen_profile_url(self.sc_handle)
+            fail_embed.add_field(
+                name="📝 Next Steps",
+                value=f"1. Go to [your profile]({profile_url})\n"
+                      f"2. Edit your profile and add `{verification_code}` to your **short bio** or **signature**\n"
+                      f"3. Save changes and try again\n"
+                      f"4. Make sure the code is visible in your public profile",
+                inline=False
+            )
+            
+            await message.edit(embed=fail_embed)
+            return
+        
+        # Check organization membership
+        is_member = await verifier.verify_membership(self.sc_handle, config.SC_ORGANIZATION)
+        
+        if not is_member:
+            fail_embed = discord.Embed(
+                title="❌ Organization Verification Failed",
+                description=f"Handle `{self.sc_handle}` was not found in the **{config.SC_ORGANIZATION}** organization.",
+                color=discord.Color.red()
+            )
+            fail_embed.add_field(
+                name="Please check:",
+                value="• Your handle spelling\n• Your organization membership status\n• Organization visibility settings",
+                inline=False
+            )
+            await message.edit(embed=fail_embed)
+            return
+        
+        # Add user to database
+        success = db.add_verified_user(interaction.user.id, self.sc_handle, config.SC_ORGANIZATION)
+        if not success:
+            error_embed = discord.Embed(
+                title="❌ Database Error",
+                description="Failed to save verification. Please try again or contact an administrator.",
+                color=discord.Color.red()
+            )
+            await message.edit(embed=error_embed)
+            return
+        
+        # Mark verification code as used
+        db.mark_verification_code_used(interaction.user.id)
+        
+        # Try to assign verified role
+        role = discord.utils.get(interaction.guild.roles, name=config.VERIFIED_ROLE_NAME)
+        role_assigned = False
+        
+        if role:
+            try:
+                await interaction.user.add_roles(role)
+                role_assigned = True
+            except discord.Forbidden:
+                pass
+            except Exception:
+                pass
+        
+        # Create success embed
+        success_embed = discord.Embed(
+            title="🎉 Verification Complete!",
+            description=f"Successfully verified **{self.sc_handle}** as a member of **{config.SC_ORGANIZATION}**!",
+            color=discord.Color.green()
+        )
+        
+        if role_assigned:
+            success_embed.add_field(
+                name="✅ Role Assigned",
+                value=f"You have been given the **{config.VERIFIED_ROLE_NAME}** role.",
+                inline=False
+            )
+        elif role:
+            success_embed.add_field(
+                name="⚠️ Role Assignment Failed",
+                value=f"Verification complete, but I couldn't assign the **{config.VERIFIED_ROLE_NAME}** role. Please contact an administrator.",
+                inline=False
+            )
+        else:
+            success_embed.add_field(
+                name="⚠️ Role Not Found",
+                value=f"Verification complete, but the **{config.VERIFIED_ROLE_NAME}** role doesn't exist. Please contact an administrator.",
+                inline=False
+            )
+        
+        success_embed.add_field(
+            name="🎯 What's Next?",
+            value="You now have full access to the server! Welcome aboard!",
+            inline=False
+        )
+        
+        await message.edit(embed=success_embed)
+        logger.info(f"Successfully verified {interaction.user} ({interaction.user.id}) with SC handle {self.sc_handle}")
+        
+        # Disable the button after successful verification
+        for item in self.children:
+            item.disabled = True
+        await message.edit(view=self)
 
 # View for verification panel with button
 class VerificationView(discord.ui.View):
