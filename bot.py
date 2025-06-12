@@ -1088,6 +1088,9 @@ async def slash_status(interaction: discord.Interaction):
         # Check if user has pending verification code
         code_data = db.get_verification_code(interaction.user.id)
         
+        # Get comprehensive verification state
+        verification_state = db.get_user_verification_state(interaction.user.id)
+        
         # Check if user actually has the verified role
         role = discord.utils.get(interaction.guild.roles, name=guild_role)
         has_role = role and role in interaction.user.roles
@@ -1753,14 +1756,58 @@ async def slash_check_code(interaction: discord.Interaction):
     """Check the user's current verification code status"""
     await interaction.response.defer(ephemeral=True)
     
+    # Get both verification code and state information
     code_data = db.get_verification_code(interaction.user.id)
+    verification_state = db.get_user_verification_state(interaction.user.id)
+    
+    # Get guild settings for context
+    guild_org = get_guild_organization(interaction.guild.id)
+    guild_role = get_guild_verified_role(interaction.guild.id)
     
     if not code_data:
         embed = discord.Embed(
             title="❌ No Active Verification Code",
-            description="You don't have an active verification code.\nUse `/generate_code <sc_handle>` to create one.",
+            description="You don't have an active verification code.",
             color=discord.Color.red()
         )
+        
+        # Show verification state if available
+        if verification_state:
+            current_step = verification_state.get('current_step', 'not_started')
+            attempts_count = verification_state.get('attempts_count', 0)
+            max_attempts = verification_state.get('max_attempts', 3)
+            remaining_attempts = max(0, max_attempts - attempts_count)
+            
+            step_display = {
+                'not_started': '📋 Not Started',
+                'code_generated': '🔑 Code Generated',
+                'code_placed': '📝 Code Placed in Profile',
+                'verification_complete': '✅ Complete'
+            }.get(current_step, f'❓ {current_step}')
+            
+            embed.add_field(name="Current Status", value=step_display, inline=True)
+            embed.add_field(name="Attempts Used", value=f"{attempts_count}/{max_attempts}", inline=True)
+            embed.add_field(name="Remaining", value=f"{remaining_attempts} attempts", inline=True)
+            
+            if remaining_attempts > 0:
+                embed.add_field(
+                    name="Next Steps",
+                    value=f"Use the verification panel or `/generate_code <sc_handle>` to start verification for **{guild_org}**",
+                    inline=False
+                )
+            else:
+                embed.add_field(
+                    name="Maximum Attempts Reached",
+                    value="Contact an administrator for assistance.",
+                    inline=False
+                )
+        else:
+            embed.add_field(
+                name="Getting Started",
+                value=f"Use the verification panel or `/generate_code <sc_handle>` to start verification for **{guild_org}**",
+                inline=False
+            )
+            
     else:
         from datetime import datetime
         
@@ -1774,21 +1821,50 @@ async def slash_check_code(interaction: discord.Interaction):
         )
         
         embed.add_field(
-            name="📋 Your Code",
+            name="📋 Your Latest Code",
             value=f"```{code_data['verification_code']}```",
             inline=False
         )
         
         embed.add_field(
-            name="⏰ Status",
+            name="🎯 Target Organization",
+            value=f"`{guild_org}`",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🎭 Role Reward",
+            value=f"`{guild_role}`",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="⏰ Timing",
             value=f"Created: <t:{int(created_at.timestamp())}:R>\nExpires: <t:{int(expires_at.timestamp())}:R>",
             inline=False
         )
         
+        # Add verification state information
+        if verification_state:
+            current_step = verification_state.get('current_step', 'unknown')
+            attempts_count = verification_state.get('attempts_count', 0)
+            max_attempts = verification_state.get('max_attempts', 3)
+            remaining_attempts = max(0, max_attempts - attempts_count)
+            
+            step_display = {
+                'not_started': '📋 Not Started',
+                'code_generated': '🔑 Code Generated',
+                'code_placed': '📝 Code Placed in Profile', 
+                'verification_complete': '✅ Complete'
+            }.get(current_step, f'❓ {current_step}')
+            
+            embed.add_field(name="Progress", value=step_display, inline=True)
+            embed.add_field(name="Attempts", value=f"{attempts_count}/{max_attempts}", inline=True)
+        
         profile_url = await verifier.get_citizen_profile_url(code_data['sc_handle'])
         embed.add_field(
             name="📝 Next Steps",
-            value=f"1. Add the code to your [Star Citizen profile]({profile_url}) **short bio** or **signature**\n2. Use `/complete_verification {code_data['sc_handle']}` to finish",
+            value=f"1. Add the code above to your [Star Citizen profile]({profile_url}) **short bio** or **signature**\n2. Use `/complete_verification {code_data['sc_handle']}` to finish verification",
             inline=False
         )
     
@@ -2184,6 +2260,37 @@ class ProfileConfirmationView(discord.ui.View):
         await interaction.followup.send(embed=retry_embed, ephemeral=True)
 
     async def generate_verification_code(self, interaction: discord.Interaction):
+        # Check verification attempt limits and state
+        can_generate, reason = db.can_generate_new_code(self.discord_user_id)
+        if not can_generate:
+            embed = discord.Embed(
+                title="❌ Cannot Generate Code",
+                description=reason,
+                color=discord.Color.red()
+            )
+            
+            # Get current state for detailed feedback
+            verification_state = db.get_user_verification_state(self.discord_user_id)
+            if verification_state:
+                attempts_count = verification_state.get('attempts_count', 0)
+                max_attempts = verification_state.get('max_attempts', 3)
+                
+                if attempts_count >= max_attempts:
+                    embed.add_field(
+                        name="Maximum Attempts Reached",
+                        value=f"You have used all {max_attempts} verification attempts. Contact an administrator for assistance.",
+                        inline=False
+                    )
+                elif verification_state['current_step'] in ['code_generated', 'code_placed']:
+                    embed.add_field(
+                        name="Active Verification",
+                        value="You have an active verification in progress. Complete it or use `/check_code` to see your current code.",
+                        inline=False
+                    )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
         # Generate a unique 10-digit verification code
         verification_code = ''.join(random.choices(string.digits, k=10))
         
@@ -2198,6 +2305,12 @@ class ProfileConfirmationView(discord.ui.View):
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
+        
+        # Update verification state to track this attempt
+        db.update_verification_state(self.discord_user_id, 'code_generated', self.sc_handle, verification_code)
+        
+        # Record this attempt
+        db.record_verification_attempt(self.discord_user_id, self.sc_handle, 'code_generation', success=True)
 
         # Get guild-specific settings
         guild_org = get_guild_organization(interaction.guild.id)
@@ -2349,6 +2462,12 @@ class CompleteVerificationView(discord.ui.View):
             )
             await message.edit(embed=error_embed)
             return
+        
+        # Update verification state to complete
+        db.update_verification_state(interaction.user.id, 'verification_complete', self.sc_handle)
+        
+        # Record successful verification attempt
+        db.record_verification_attempt(interaction.user.id, self.sc_handle, 'verification_complete', success=True)
         
         # Mark verification code as used
         db.mark_verification_code_used(interaction.user.id)
