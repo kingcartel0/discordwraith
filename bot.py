@@ -963,6 +963,9 @@ async def log_verification_to_channel(user: discord.User, sc_handle: str, organi
         # Set user's Discord avatar as author icon
         log_embed.set_author(name=f"{user.display_name} ({user.name})", icon_url=user.display_avatar.url)
         
+        # Set embed image
+        log_embed.set_image(url="https://i.ibb.co/Zz96jJH8/Untitled-2-2.jpg")
+        
         # Set timestamp in footer
         log_embed.set_footer(text=f"Verified on {current_time.strftime('%B %d, %Y at %I:%M %p UTC')}")
         log_embed.timestamp = current_time
