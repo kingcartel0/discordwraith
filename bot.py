@@ -20,8 +20,7 @@ import signal
 import atexit
 import time
 
-# Hardcoded notification channel ID
-NOTIFICATION_CHANNEL_ID = 1328948377810894858
+
 
 # Load environment variables
 load_dotenv()
@@ -50,11 +49,25 @@ import time
 bot_start_time = time.time()
 
 async def send_startup_notification():
-    """Send startup notification to hardcoded channel and all configured lifecycle channels"""
+    """Send startup notification to all configured lifecycle channels"""
     try:
-        # Send to hardcoded notification channel
-        channel = bot.get_channel(NOTIFICATION_CHANNEL_ID)
-        if channel:
+        # Send to all configured lifecycle channels
+        await send_lifecycle_notification("startup")
+        
+    except Exception as e:
+        logger.error(f"Failed to send startup notification: {e}")
+
+async def send_lifecycle_notification(event_type: str, initiator_name: str = None):
+    """Send lifecycle notifications to all configured channels"""
+    try:
+        lifecycle_channels = guild_config_db.get_all_lifecycle_channels()
+        
+        if not lifecycle_channels:
+            logger.info("No lifecycle channels configured")
+            return
+        
+        # Create embed based on event type
+        if event_type == "startup":
             embed = discord.Embed(
                 title="🚀 Bot Started Successfully",
                 description="**System Status:** 🟢 Online",
@@ -62,7 +75,6 @@ async def send_startup_notification():
                 timestamp=discord.utils.utcnow()
             )
             
-            # System information
             embed.add_field(
                 name="⏱️ Startup Time",
                 value=f"<t:{int(bot_start_time)}:F>",
@@ -90,87 +102,7 @@ async def send_startup_notification():
                 icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
             )
             
-            await channel.send(embed=embed)
-            logger.info(f"Sent startup notification to hardcoded channel {NOTIFICATION_CHANNEL_ID}")
-        
-        # Send to all configured lifecycle channels
-        await send_lifecycle_notification("startup")
-        
-    except Exception as e:
-        logger.error(f"Failed to send startup notification: {e}")
-
-async def send_lifecycle_notification(event_type: str, initiator_name: str = None):
-    """Send lifecycle notifications to all configured channels"""
-    try:
-        lifecycle_channels = guild_config_db.get_all_lifecycle_channels()
-        
-        if not lifecycle_channels:
-            logger.info("No lifecycle channels configured")
-            return
-        
-        # Create embed based on event type
-        if event_type == "startup":
-            embed = discord.Embed(
-                title="🟢 Bot Started",
-                description="Verification bot is now online and operational",
-                color=discord.Color.green(),
-                timestamp=discord.utils.utcnow()
-            )
-            embed.add_field(name="Status", value="✅ Online", inline=True)
-            embed.add_field(name="Servers", value=f"{len(bot.guilds)}", inline=True)
-            embed.add_field(name="Started", value=f"<t:{int(time.time())}:R>", inline=True)
-            
         elif event_type == "shutdown":
-            embed = discord.Embed(
-                title="🔴 Bot Shutting Down",
-                description="Verification bot is going offline",
-                color=discord.Color.red(),
-                timestamp=discord.utils.utcnow()
-            )
-            embed.add_field(name="Status", value="🔴 Offline", inline=True)
-            if initiator_name:
-                embed.add_field(name="Initiated by", value=initiator_name, inline=True)
-            
-        elif event_type == "restart":
-            embed = discord.Embed(
-                title="🔄 Bot Restarting",
-                description="Verification bot is restarting",
-                color=discord.Color.orange(),
-                timestamp=discord.utils.utcnow()
-            )
-            embed.add_field(name="Status", value="🔄 Restarting", inline=True)
-            if initiator_name:
-                embed.add_field(name="Initiated by", value=initiator_name, inline=True)
-        
-        # Send to all configured lifecycle channels
-        sent_count = 0
-        for guild_id, channel_id in lifecycle_channels:
-            try:
-                guild = bot.get_guild(guild_id)
-                if guild:
-                    channel = guild.get_channel(channel_id)
-                    if channel:
-                        await channel.send(embed=embed)
-                        sent_count += 1
-                        logger.info(f"Sent {event_type} notification to {guild.name} #{channel.name}")
-                    else:
-                        logger.warning(f"Lifecycle channel {channel_id} not found in guild {guild.name}")
-                else:
-                    logger.warning(f"Guild {guild_id} not found for lifecycle notification")
-            except Exception as e:
-                logger.error(f"Failed to send {event_type} notification to guild {guild_id}: {e}")
-        
-        logger.info(f"Sent {event_type} notifications to {sent_count}/{len(lifecycle_channels)} configured channels")
-        
-    except Exception as e:
-        logger.error(f"Error in send_lifecycle_notification: {e}")
-
-async def send_shutdown_notification(initiator_name: str = None):
-    """Send shutdown notification to hardcoded channel and all configured lifecycle channels"""
-    try:
-        # Send to hardcoded notification channel
-        channel = bot.get_channel(NOTIFICATION_CHANNEL_ID)
-        if channel:
             # Calculate uptime
             current_time = time.time()
             uptime_seconds = current_time - bot_start_time
@@ -185,7 +117,6 @@ async def send_shutdown_notification(initiator_name: str = None):
                 timestamp=discord.utils.utcnow()
             )
             
-            # System information
             embed.add_field(
                 name="⏱️ Total Uptime",
                 value=f"```yaml\n{uptime_display}```",
@@ -220,9 +151,68 @@ async def send_shutdown_notification(initiator_name: str = None):
                 icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
             )
             
-            await channel.send(embed=embed)
-            logger.info(f"Sent shutdown notification to hardcoded channel {NOTIFICATION_CHANNEL_ID}")
+        elif event_type == "restart":
+            embed = discord.Embed(
+                title="🔄 Bot Restarting",
+                description="**System Status:** 🔄 Restarting",
+                color=discord.Color.orange(),
+                timestamp=discord.utils.utcnow()
+            )
+            
+            embed.add_field(
+                name="📊 Restart Details",
+                value="```yaml\nReason: Manual restart\nDatabase: 🟡 Closing\nConnections: 🔄 Restarting```",
+                inline=False
+            )
+            
+            if initiator_name:
+                embed.add_field(
+                    name="👤 Initiated by",
+                    value=f"```yaml\n{initiator_name}```",
+                    inline=True
+                )
+            
+            embed.add_field(
+                name="⏱️ Expected Downtime",
+                value="```yaml\n< 30 seconds```",
+                inline=True
+            )
+            
+            # Set bot avatar as thumbnail
+            if bot.user and bot.user.avatar:
+                embed.set_thumbnail(url=bot.user.avatar.url)
+            
+            embed.set_footer(
+                text="Bot will be back online shortly",
+                icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
+            )
         
+        # Send to all configured lifecycle channels
+        sent_count = 0
+        for guild_id, channel_id in lifecycle_channels:
+            try:
+                guild = bot.get_guild(guild_id)
+                if guild:
+                    channel = guild.get_channel(channel_id)
+                    if channel:
+                        await channel.send(embed=embed)
+                        sent_count += 1
+                        logger.info(f"Sent {event_type} notification to {guild.name} #{channel.name}")
+                    else:
+                        logger.warning(f"Lifecycle channel {channel_id} not found in guild {guild.name}")
+                else:
+                    logger.warning(f"Guild {guild_id} not found for lifecycle notification")
+            except Exception as e:
+                logger.error(f"Failed to send {event_type} notification to guild {guild_id}: {e}")
+        
+        logger.info(f"Sent {event_type} notifications to {sent_count}/{len(lifecycle_channels)} configured channels")
+        
+    except Exception as e:
+        logger.error(f"Error in send_lifecycle_notification: {e}")
+
+async def send_shutdown_notification(initiator_name: str = None):
+    """Send shutdown notification to all configured lifecycle channels"""
+    try:
         # Send to all configured lifecycle channels
         await send_lifecycle_notification("shutdown", initiator_name)
         
@@ -346,6 +336,27 @@ async def on_ready():
     
     # Register persistent views
     register_persistent_views()
+    
+    # Force sync all slash commands to all guilds on startup
+    try:
+        logger.info("Starting force sync of all slash commands...")
+        synced_commands = await bot.tree.sync()
+        logger.info(f"Successfully synced {len(synced_commands)} slash commands globally")
+        
+        # Also sync to each guild individually to ensure coverage
+        guild_sync_count = 0
+        for guild in bot.guilds:
+            try:
+                synced_guild_commands = await bot.tree.sync(guild=guild)
+                guild_sync_count += 1
+                logger.info(f"Synced {len(synced_guild_commands)} commands to guild {guild.name} ({guild.id})")
+            except Exception as e:
+                logger.error(f"Failed to sync commands to guild {guild.name} ({guild.id}): {e}")
+        
+        logger.info(f"Command sync complete: Global sync + {guild_sync_count} guild syncs")
+        
+    except Exception as e:
+        logger.error(f"Failed to force sync slash commands on startup: {e}")
     
     # Start background cleanup task
     cleanup_expired_codes.start()
@@ -2366,7 +2377,7 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
         
         embed.add_field(
             name="🔍 User Commands",
-            value="• `/generate_code <handle>` - Generate verification code\n• `/check_code` or with the complete verification button - Complete profile verification\n• `/check_code` - Check code status\n• `/verify <handle>` - Quick verify (legacy)\n• `/unverify` - Remove verification\n• `/status` - Check verification status\n• `/profile <handle>` - View Star Citizen profile\n• `/botinfo` - View bot information",
+            value="• `/generate_code <handle>` - Generate verification code\n• `/check_code` - Complete profile verification\n• `/unverify` - Remove verification\n• `/status` - Check verification status\n• `/profile <handle>` - View Star Citizen profile\n• `/botinfo` - View bot information",
             inline=False
         )
         
