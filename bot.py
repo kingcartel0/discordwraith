@@ -3811,12 +3811,22 @@ class ClearNoteButton(discord.ui.Button):
             success = db.delete_admin_note(self.sc_handle, self.guild_id)
             
             if success:
+                # Disable all buttons in the view
+                for item in self.view.children:
+                    item.disabled = True
+                
                 embed = discord.Embed(
                     title="✅ Note Cleared",
                     description=f"Admin note for `{self.sc_handle}` has been removed.",
                     color=discord.Color.green()
                 )
                 await interaction.response.send_message(embed=embed, ephemeral=True)
+                
+                # Update the original message to disable buttons
+                try:
+                    await interaction.edit_original_response(view=self.view)
+                except:
+                    pass
             else:
                 embed = discord.Embed(
                     title="❌ Error",
