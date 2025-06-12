@@ -3730,7 +3730,7 @@ async def slash_verification_panel(interaction: discord.Interaction):
     )
     
     # Set the specified image
-    embed.set_image(url="https://i.ibb.co/FkPSB2xv/cartelking.jpg")
+    embed.set_image(url="https://i.ibb.co/Zz96jJH8/Untitled-2-2.jpg")
     
     # Set guild icon as thumbnail if available
     if interaction.guild.icon:
