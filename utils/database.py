@@ -398,7 +398,7 @@ class UserDatabase:
     
     def create_verification_code(self, discord_id: int, sc_handle: str, verification_code: str, expires_in_hours: int = 24) -> bool:
         """
-        Create a new verification code for a user
+        Create a new verification code for a user (removes any existing codes for this user first)
         
         Args:
             discord_id: Discord user ID
@@ -413,22 +413,22 @@ class UserDatabase:
             from datetime import datetime, timedelta
             
             with sqlite3.connect(self.db_file) as conn:
-                # Check if this verification code already exists for any user
-                cursor = conn.execute(
-                    "SELECT discord_id FROM verification_codes WHERE verification_code = ? AND is_used = FALSE",
-                    (verification_code,)
-                )
-                existing = cursor.fetchone()
-                
-                if existing:
-                    logger.warning(f"Verification code {verification_code} already exists for user {existing[0]}")
-                    return False
-                
-                # Remove any existing codes for this user
+                # Always remove any existing codes for this user first to ensure one code per user per process
                 conn.execute(
                     "DELETE FROM verification_codes WHERE discord_id = ?",
                     (discord_id,)
                 )
+                
+                # Check if this verification code already exists for any OTHER user
+                cursor = conn.execute(
+                    "SELECT discord_id FROM verification_codes WHERE verification_code = ? AND is_used = FALSE AND discord_id != ?",
+                    (verification_code, discord_id)
+                )
+                existing = cursor.fetchone()
+                
+                if existing:
+                    logger.warning(f"Verification code {verification_code} already exists for another user {existing[0]}")
+                    return False
                 
                 expires_at = datetime.utcnow() + timedelta(hours=expires_in_hours)
                 
@@ -438,7 +438,7 @@ class UserDatabase:
                 ''', (discord_id, sc_handle, verification_code, expires_at))
                 
                 conn.commit()
-                logger.info(f"Created verification code for Discord ID {discord_id}")
+                logger.info(f"Created unique verification code for Discord ID {discord_id} with handle {sc_handle}")
                 return True
                 
         except Exception as e:
