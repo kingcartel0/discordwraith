@@ -295,7 +295,13 @@ def register_persistent_views():
             VerificationView(),
             CompleteVerificationView(""),
             WipeConfirmationView(),
-            ProfileConfirmationView("", 0)
+            ProfileConfirmationView("", 0),
+            # Add profile admin views for persistence
+            ProfileAdminView("persistent_handle", 0, False),
+            # Add guild management views
+            GuildManagementView(0, "Persistent Guild"),
+            RestartConfirmationView(),
+            RemoveBotConfirmationView(0, "Persistent Guild")
         ]
         
         for view in views_to_register:
@@ -501,89 +507,189 @@ async def send_guild_join_notification(guild: discord.Guild):
         logger.error(f"Error sending guild join notification: {e}")
 
 async def send_guild_remove_notification(guild: discord.Guild):
-    """Send notification when bot is removed from a server"""
+    """Send notification when bot is removed from a server with redundancy"""
     try:
         import datetime
-        # Get all configured lifecycle channels
-        conn = psycopg2.connect(DATABASE_URL)
-        cursor = conn.cursor()
         
-        cursor.execute("""
-            SELECT guild_id, lifecycle_channel_id 
-            FROM guild_config 
-            WHERE lifecycle_channel_id IS NOT NULL
-        """)
+        # Multiple methods to get lifecycle channels with redundancy
+        lifecycle_configs = []
         
-        results = cursor.fetchall()
-        lifecycle_configs = [{'guild_id': row[0], 'lifecycle_channel_id': row[1]} for row in results]
-        cursor.close()
-        conn.close()
+        # Method 1: PostgreSQL database
+        try:
+            conn = psycopg2.connect(DATABASE_URL)
+            cursor = conn.cursor()
+            
+            cursor.execute("""
+                SELECT guild_id, lifecycle_channel_id 
+                FROM guild_config 
+                WHERE lifecycle_channel_id IS NOT NULL
+            """)
+            
+            results = cursor.fetchall()
+            lifecycle_configs = [{'guild_id': row[0], 'lifecycle_channel_id': row[1]} for row in results]
+            cursor.close()
+            conn.close()
+            logger.info(f"Retrieved {len(lifecycle_configs)} lifecycle configs from PostgreSQL")
+            
+        except Exception as e:
+            logger.error(f"Failed to retrieve from PostgreSQL: {e}")
+            
+            # Method 2: Fallback to guild_config utility
+            try:
+                from utils.guild_config import GuildConfigDatabase
+                guild_config_db = GuildConfigDatabase()
+                all_configs = guild_config_db.get_all_guild_configs()
+                lifecycle_configs = [
+                    {'guild_id': config['guild_id'], 'lifecycle_channel_id': config['lifecycle_channel_id']}
+                    for config in all_configs 
+                    if config.get('lifecycle_channel_id')
+                ]
+                logger.info(f"Retrieved {len(lifecycle_configs)} lifecycle configs from fallback method")
+            except Exception as e2:
+                logger.error(f"Fallback method also failed: {e2}")
         
         if not lifecycle_configs:
-            logger.info("No lifecycle channels configured for guild remove notification")
+            logger.warning("No lifecycle channels configured for guild remove notification")
             return
         
-        # Create embed with server info
+        # Create comprehensive embed with server info
         embed = discord.Embed(
             title="🔴 Bot Removed from Server",
             color=0xFF0000,
             timestamp=datetime.datetime.now()
         )
         
-        # Add server icon as thumbnail
+        # Add server icon as thumbnail with fallback
         if guild.icon:
             embed.set_thumbnail(url=guild.icon.url)
+        else:
+            # Use default Discord server icon
+            embed.set_thumbnail(url="https://cdn.discordapp.com/embed/avatars/0.png")
+        
+        # Enhanced server details with safe attribute access
+        owner_info = "Unknown"
+        if guild.owner:
+            owner_info = f"{guild.owner.display_name} (`{guild.owner.id}`)"
         
         embed.add_field(
             name="📋 Server Details",
             value=f"**Name:** {guild.name}\n"
                   f"**ID:** `{guild.id}`\n"
                   f"**Members:** {guild.member_count:,}\n"
-                  f"**Owner:** {guild.owner.mention if guild.owner else 'Unknown'}\n"
+                  f"**Owner:** {owner_info}\n"
                   f"**Created:** <t:{int(guild.created_at.timestamp())}:F>",
             inline=False
         )
         
+        # Safe channel and role counting
+        text_channels = len([c for c in guild.channels if hasattr(c, 'send')])
+        voice_channels = len([c for c in guild.channels if hasattr(c, 'connect')])
+        
         embed.add_field(
             name="📊 Server Stats",
-            value=f"**Text Channels:** {len(guild.text_channels)}\n"
-                  f"**Voice Channels:** {len(guild.voice_channels)}\n"
+            value=f"**Text Channels:** {text_channels}\n"
+                  f"**Voice Channels:** {voice_channels}\n"
                   f"**Roles:** {len(guild.roles)}\n"
                   f"**Boost Level:** {guild.premium_tier}",
             inline=True
         )
         
+        # Current bot statistics
+        total_members = sum(g.member_count or 0 for g in bot.guilds if g.member_count)
         embed.add_field(
             name="🤖 Bot Status",
             value=f"**Total Servers:** {len(bot.guilds):,}\n"
-                  f"**Total Members:** {sum(g.member_count or 0 for g in bot.guilds):,}",
+                  f"**Total Members:** {total_members:,}",
             inline=True
         )
         
+        # Reason for leaving (if available)
+        embed.add_field(
+            name="❓ Removal Reason",
+            value="Server admin removed bot or server was deleted",
+            inline=False
+        )
+        
         embed.set_footer(
-            text="Star Citizen Verification Bot",
+            text="Star Citizen Verification Bot • Server Removed",
             icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
         )
         
-        # Send to all configured lifecycle channels
+        # Send to all configured lifecycle channels with enhanced error handling
         sent_count = 0
+        failed_channels = []
+        
         for config in lifecycle_configs:
             try:
-                notification_guild = bot.get_guild(config['guild_id'])
+                # Get notification guild with multiple attempts
+                notification_guild = None
+                for attempt in range(3):  # 3 attempts
+                    notification_guild = bot.get_guild(config['guild_id'])
+                    if notification_guild:
+                        break
+                    await asyncio.sleep(0.5)  # Brief delay between attempts
+                
                 if not notification_guild:
+                    failed_channels.append(f"Guild {config['guild_id']} not found")
                     continue
                 
-                channel = notification_guild.get_channel(config['lifecycle_channel_id'])
+                # Get channel with multiple attempts
+                channel = None
+                for attempt in range(3):  # 3 attempts
+                    channel = notification_guild.get_channel(config['lifecycle_channel_id'])
+                    if channel:
+                        break
+                    # Try fetching channel if get_channel fails
+                    try:
+                        channel = await notification_guild.fetch_channel(config['lifecycle_channel_id'])
+                        if channel:
+                            break
+                    except:
+                        pass
+                    await asyncio.sleep(0.5)
+                
                 if not channel:
+                    failed_channels.append(f"Channel {config['lifecycle_channel_id']} in {notification_guild.name}")
                     continue
                 
-                await channel.send(embed=embed)
-                sent_count += 1
+                # Send notification with retry logic
+                success = False
+                for attempt in range(2):  # 2 attempts
+                    try:
+                        await channel.send(embed=embed)
+                        sent_count += 1
+                        success = True
+                        logger.info(f"Sent guild remove notification to {notification_guild.name} #{channel.name}")
+                        break
+                    except discord.HTTPException as e:
+                        if attempt == 0:  # First attempt failed, try once more
+                            await asyncio.sleep(1)
+                            continue
+                        else:
+                            failed_channels.append(f"{notification_guild.name} #{channel.name}: {e}")
+                    except Exception as e:
+                        failed_channels.append(f"{notification_guild.name} #{channel.name}: {e}")
+                        break
                 
             except Exception as e:
+                failed_channels.append(f"Config {config}: {e}")
                 logger.error(f"Failed to send guild remove notification to {config['guild_id']}: {e}")
         
-        logger.info(f"Sent guild remove notifications to {sent_count}/{len(lifecycle_configs)} channels")
+        # Log results
+        if sent_count > 0:
+            logger.info(f"Successfully sent guild remove notifications to {sent_count}/{len(lifecycle_configs)} channels")
+        
+        if failed_channels:
+            logger.warning(f"Failed to send to {len(failed_channels)} channels: {failed_channels}")
+        
+        # Clean up guild-specific data if removal was successful
+        try:
+            from utils.guild_config import GuildConfigDatabase
+            guild_config_db = GuildConfigDatabase()
+            if guild_config_db.delete_guild_config(guild.id):
+                logger.info(f"Cleaned up configuration data for removed guild {guild.id}")
+        except Exception as e:
+            logger.error(f"Failed to clean up guild config for {guild.id}: {e}")
         
     except Exception as e:
         logger.error(f"Error sending guild remove notification: {e}")
@@ -3956,7 +4062,25 @@ class VerificationView(discord.ui.View):
 @app_commands.describe(sc_handle="Star Citizen handle to look up")
 async def slash_profile(interaction: discord.Interaction, sc_handle: str):
     """Fetch and display Star Citizen profile information"""
-    await interaction.response.defer(ephemeral=True)
+    try:
+        # Check if interaction is already expired
+        if interaction.is_expired():
+            logger.warning(f"Profile command interaction expired for user {interaction.user}")
+            return
+        
+        await interaction.response.defer(ephemeral=True)
+    except discord.NotFound:
+        logger.warning(f"Unknown interaction for profile command from {interaction.user}")
+        return
+    except discord.HTTPException as e:
+        if e.status == 404:
+            logger.warning(f"Unknown interaction (404) for profile command from {interaction.user}")
+            return
+        logger.error(f"HTTP error during profile defer: {e}")
+        return
+    except Exception as e:
+        logger.error(f"Error deferring profile interaction: {e}")
+        return
     
     try:
         # Create loading embed
@@ -4599,12 +4723,21 @@ class EditNoteButton(discord.ui.Button):
 
 class ClearNoteButton(discord.ui.Button):
     def __init__(self, sc_handle: str, guild_id: int):
-        super().__init__(label='Clear Note', style=discord.ButtonStyle.danger)
+        super().__init__(
+            label='Clear Note', 
+            style=discord.ButtonStyle.danger,
+            custom_id=f'clear_note_{sc_handle}_{guild_id}'
+        )
         self.sc_handle = sc_handle
         self.guild_id = guild_id
     
     async def callback(self, interaction: discord.Interaction):
         try:
+            # Check if interaction is expired
+            if interaction.is_expired():
+                logger.warning(f"Interaction expired for clear note button from {interaction.user}")
+                return
+            
             # Check if note has been cleared
             if hasattr(self.view, 'note_cleared') and self.view.note_cleared:
                 embed = discord.Embed(
@@ -4655,18 +4788,34 @@ class ClearNoteButton(discord.ui.Button):
                 )
                 await interaction.response.send_message(embed=embed, ephemeral=True)
             
+        except discord.InteractionResponded:
+            logger.warning(f"Interaction already responded for clear note from {interaction.user}")
+            return
+        except discord.NotFound:
+            logger.warning(f"Interaction not found (expired/unknown) for clear note from {interaction.user}")
+            return
+        except discord.HTTPException as e:
+            if e.status == 404:
+                logger.warning(f"Unknown interaction for clear note from {interaction.user}")
+                return
+            logger.error(f"HTTP error in clear note button: {e}")
+            await self._send_error_response(interaction, "Network error occurred. Please try again.")
         except Exception as e:
             logger.error(f"Error in clear note button: {e}")
-            try:
-                if not interaction.response.is_done():
-                    embed = discord.Embed(
-                        title="❌ Error",
-                        description="An error occurred. Please try again.",
-                        color=discord.Color.red()
-                    )
-                    await interaction.response.send_message(embed=embed, ephemeral=True)
-            except:
-                pass
+            await self._send_error_response(interaction, "An error occurred. Please try again.")
+    
+    async def _send_error_response(self, interaction: discord.Interaction, message: str):
+        """Send error response safely"""
+        try:
+            if not interaction.response.is_done():
+                embed = discord.Embed(
+                    title="❌ Error",
+                    description=message,
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+        except Exception as e:
+            logger.error(f"Failed to send error response: {e}")
 
 class AdminNoteModal(discord.ui.Modal, title='Admin Note'):
     def __init__(self, sc_handle: str, guild_id: int, existing_content: str = "", is_edit: bool = False):
