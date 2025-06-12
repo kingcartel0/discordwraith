@@ -312,8 +312,8 @@ class UserDatabase:
                 with sqlite3.connect(self.db_file) as conn:
                     cursor = conn.execute('''
                         DELETE FROM verified_users
-                        WHERE verified_at < datetime('now', '-{} days')
-                    '''.format(days))
+                        WHERE verified_at < datetime('now', '-' || ? || ' days')
+                    ''', (days,))
                     
                     conn.commit()
                     cleaned_count = cursor.rowcount
