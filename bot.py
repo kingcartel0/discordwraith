@@ -2243,6 +2243,9 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
                 color=discord.Color.blue()
             )
             
+            # Set the specified image
+            confirm_embed.set_image(url="https://i.imgur.com/BCIchL0.jpg")
+            
             # Set profile picture as thumbnail if available
             if profile_info.get('profile_picture'):
                 confirm_embed.set_thumbnail(url=profile_info['profile_picture'])
