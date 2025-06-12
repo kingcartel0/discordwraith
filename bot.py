@@ -322,7 +322,7 @@ async def check_status(ctx):
             
             embed.add_field(
                 name="Next Steps",
-                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/check_code` to complete verification with the button\n3. Or use `/check_code` to see your code again",
+                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/check_code` to complete verification with the button\n3. Use `/generate_code` to get a new code if needed",
                 inline=False
             )
             
@@ -1170,7 +1170,7 @@ async def slash_status(interaction: discord.Interaction):
             
             embed.add_field(
                 name="Next Steps",
-                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/check_code` to complete verification with the button\n3. Or use `/check_code` to see your code again",
+                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/check_code` to complete verification with the button\n3. Use `/generate_code` to get a new code if needed",
                 inline=False
             )
             
