@@ -626,6 +626,31 @@ async def log_verification_to_channel(user, sc_handle: str, organization: str, g
         if hasattr(log_channel, 'send'):
             await log_channel.send(embed=log_embed)
             logger.info(f"Logged verification for {user} ({user.id}) to guild safety alerts channel")
+            
+            # Send public confirmation message
+            confirmation_embed = discord.Embed(
+                title="🎉 New Member Verified!",
+                description=f"Welcome {user.mention}! Your Star Citizen profile has been successfully verified.",
+                color=discord.Color.green()
+            )
+            
+            confirmation_embed.add_field(
+                name="📋 Verification Details",
+                value=f"**SC Handle:** {sc_handle}\n**Organization:** {organization}",
+                inline=False
+            )
+            
+            confirmation_embed.add_field(
+                name="✅ What's Next",
+                value="You now have access to all verified member features and channels!",
+                inline=False
+            )
+            
+            confirmation_embed.set_footer(text="Star Citizen Profile Verification System")
+            confirmation_embed.timestamp = current_time
+            
+            await log_channel.send(embed=confirmation_embed)
+            logger.info(f"Sent confirmation message for {user} ({user.id}) to safety alerts channel")
         else:
             logger.error(f"Safety alerts channel is not a text channel or doesn't support sending messages")
         
