@@ -1548,16 +1548,22 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
         await interaction.followup.send(embed=embed, ephemeral=True)
         return
 
-    # Generate a unique 10-digit verification code
-    verification_code = ''.join(random.choices(string.digits, k=10))
+    # Generate a globally unique verification code with retry logic
+    verification_code = None
+    max_attempts = 10
     
-    # Store the verification code in database
-    success = db.create_verification_code(interaction.user.id, sc_handle, verification_code)
+    for attempt in range(max_attempts):
+        candidate_code = ''.join(random.choices(string.digits, k=10))
+        success = db.create_verification_code(interaction.user.id, sc_handle, candidate_code)
+        
+        if success:
+            verification_code = candidate_code
+            break
     
-    if not success:
+    if not verification_code:
         embed = discord.Embed(
             title="❌ Error",
-            description="Failed to generate verification code. Please try again.",
+            description="Failed to generate unique verification code after multiple attempts. Please try again.",
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
@@ -1605,8 +1611,9 @@ async def slash_complete_verification(interaction: discord.Interaction, sc_handl
     """Complete the verification process by checking the profile biography"""
     await interaction.response.defer()
     
-    # Check if user has a pending verification code
-    code_data = db.get_verification_code(interaction.user.id)
+    # Check if user has their specific pending verification code
+    user_id = interaction.user.id
+    code_data = db.get_verification_code(user_id)
     if not code_data:
         embed = discord.Embed(
             title="❌ No Pending Verification",
@@ -1627,6 +1634,7 @@ async def slash_complete_verification(interaction: discord.Interaction, sc_handl
         await interaction.followup.send(embed=embed, ephemeral=True)
         return
 
+    # Get the user's specific verification code
     verification_code = code_data['verification_code']
     
     # Create processing message
