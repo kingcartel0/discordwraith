@@ -322,7 +322,7 @@ async def check_status(ctx):
             
             embed.add_field(
                 name="Next Steps",
-                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/complete_verification {code_data['sc_handle']}` to finish\n3. Or use `/check_code` to see your code again",
+                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/check_code` to complete verification with the button\n3. Or use `/check_code` to see your code again",
                 inline=False
             )
             
@@ -348,7 +348,7 @@ async def check_status(ctx):
             
             embed.add_field(
                 name="How to Verify",
-                value="1. Use `/generate_code <your_sc_handle>` to start\n2. Add the code to your SC profile bio/signature\n3. Use `/complete_verification <your_sc_handle>` to finish",
+                value="1. Use `/generate_code <your_sc_handle>` to start\n2. Add the code to your SC profile bio/signature\n3. Use `/check_code` to complete verification with the button",
                 inline=False
             )
         
@@ -382,7 +382,7 @@ async def set_organization(ctx, *, org_name: str):
         )
         embed.add_field(
             name="Next Steps",
-            value="Users can now verify their membership using:\n1. `/generate_code <sc_handle>` to get a verification code\n2. Add the code to their SC profile bio/signature\n3. `/complete_verification <sc_handle>` to finish verification",
+            value="Users can now verify their membership using:\n1. `/generate_code <sc_handle>` to get a verification code\n2. Add the code to their SC profile bio/signature\n3. `/check_code` with the complete verification button to finish verification",
             inline=False
         )
         logger.info(f"Organization set to {org_name} for guild {ctx.guild.id} by {ctx.author}")
@@ -507,7 +507,7 @@ async def setup_server(ctx):
         
         embed.add_field(
             name="Next Steps",
-            value="1. Set your organization with `!setorg <org_name>`\n2. Users can now verify with `/generate_code <sc_handle>` then `/complete_verification <sc_handle>`",
+            value="1. Set your organization with `!setorg <org_name>`\n2. Users can now verify with `/generate_code <sc_handle>` then `/check_code` with the complete verification button",
             inline=False
         )
         
@@ -585,7 +585,7 @@ async def help_command(ctx, command_name: str = ""):
         
         embed.add_field(
             name="🔍 User Commands",
-            value="• `/generate_code <handle>` - Generate verification code\n• `/complete_verification <handle>` - Complete verification\n• `/unverify` - Remove your verification\n• `/status` - Check your verification status\n• `/botinfo` - View bot information",
+            value="• `/generate_code <handle>` - Generate verification code\n• `/check_code` with the complete verification button - Complete verification\n• `/unverify` - Remove your verification\n• `/status` - Check your verification status\n• `/botinfo` - View bot information",
             inline=False
         )
         
@@ -598,7 +598,7 @@ async def help_command(ctx, command_name: str = ""):
         
         embed.add_field(
             name="🚀 Quick Start",
-            value="1. Admin runs `!setup` to create roles\n2. Admin runs `!setorg <organization_name>`\n3. Users verify with `/generate_code <handle>` then `/complete_verification <handle>`",
+            value="1. Admin runs `!setup` to create roles\n2. Admin runs `!setorg <organization_name>`\n3. Users verify with `/generate_code <handle>` then `/check_code` with the complete verification button",
             inline=False
         )
         
@@ -1170,7 +1170,7 @@ async def slash_status(interaction: discord.Interaction):
             
             embed.add_field(
                 name="Next Steps",
-                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/complete_verification {code_data['sc_handle']}` to finish\n3. Or use `/check_code` to see your code again",
+                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/check_code` to complete verification with the button\n3. Or use `/check_code` to see your code again",
                 inline=False
             )
             
@@ -1196,7 +1196,7 @@ async def slash_status(interaction: discord.Interaction):
             
             embed.add_field(
                 name="How to Verify",
-                value="1. Use `/generate_code <your_sc_handle>` to start\n2. Add the code to your SC profile bio/signature\n3. Use `/complete_verification <your_sc_handle>` to finish",
+                value="1. Use `/generate_code <your_sc_handle>` to start\n2. Add the code to your SC profile bio/signature\n3. Use `/check_code` to complete verification with the button",
                 inline=False
             )
         
@@ -1250,7 +1250,7 @@ async def slash_setup(interaction: discord.Interaction):
         
         embed.add_field(
             name="Next Steps",
-            value="1. Set your organization with `/setorg <org_name>`\n2. Users can now verify with `/generate_code <sc_handle>` then `/complete_verification <sc_handle>`",
+            value="1. Set your organization with `/setorg <org_name>`\n2. Users can now verify with `/generate_code <sc_handle>` then `/check_code` with the complete verification button",
             inline=False
         )
         
@@ -1292,7 +1292,7 @@ async def slash_setorg(interaction: discord.Interaction, org_name: str):
         )
         embed.add_field(
             name="Next Steps",
-            value="Users can now verify their membership using:\n1. `/generate_code <sc_handle>` to get a verification code\n2. Add the code to their SC profile bio/signature\n3. `/complete_verification <sc_handle>` to finish verification",
+            value="Users can now verify their membership using:\n1. `/generate_code <sc_handle>` to get a verification code\n2. Add the code to their SC profile bio/signature\n3. `/check_code` with the complete verification button to finish verification",
             inline=False
         )
         
@@ -1481,7 +1481,7 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
         
         embed.add_field(
             name="🔍 User Commands",
-            value="• `/generate_code <handle>` - Generate verification code\n• `/complete_verification <handle>` - Complete profile verification\n• `/check_code` - Check code status\n• `/verify <handle>` - Quick verify (legacy)\n• `/unverify` - Remove verification\n• `/status` - Check verification status\n• `/botinfo` - View bot information",
+            value="• `/generate_code <handle>` - Generate verification code\n• `/check_code` with the complete verification button - Complete profile verification\n• `/check_code` - Check code status\n• `/verify <handle>` - Quick verify (legacy)\n• `/unverify` - Remove verification\n• `/status` - Check verification status\n• `/botinfo` - View bot information",
             inline=False
         )
         
@@ -1494,7 +1494,7 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
         
         embed.add_field(
             name="🚀 New Verification Process",
-            value="1. Admin runs `/setup` to create roles\n2. Admin runs `/setorg <organization_name>`\n3. Users run `/generate_code <sc_handle>` to get a verification code\n4. Users add the code to their Star Citizen profile biography\n5. Users run `/complete_verification <sc_handle>` to finish",
+            value="1. Admin runs `/setup` to create roles\n2. Admin runs `/setorg <organization_name>`\n3. Users run `/generate_code <sc_handle>` to get a verification code\n4. Users add the code to their Star Citizen profile biography\n5. Users run `/check_code` with the complete verification button to finish",
             inline=False
         )
         
@@ -2537,7 +2537,7 @@ async def slash_verification_panel(interaction: discord.Interaction):
     
     embed.add_field(
         name="📋 How It Works",
-        value="1. Click the **Start Verification** button\n2. Enter your Star Citizen handle\n3. Add the generated code to your SC profile bio/signature\n4. Complete verification with `/complete_verification`",
+        value="1. Click the **Start Verification** button\n2. Enter your Star Citizen handle\n3. Add the generated code to your SC profile bio/signature\n4. Use `/check_code` with the complete verification button",
         inline=False
     )
     
