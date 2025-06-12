@@ -5218,6 +5218,16 @@ async def debug_lifecycle(interaction: discord.Interaction, channel: discord.Tex
         return
     
     try:
+        # Validate required objects
+        if not interaction.guild:
+            embed = discord.Embed(
+                title="❌ Guild Required",
+                description="This command must be used in a server.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
         # Set this channel as lifecycle channel for current guild
         guild_config_db.set_lifecycle_channel(interaction.guild.id, channel.id)
         logger.info(f"Lifecycle channel set to {channel.name} ({channel.id}) by {interaction.user}")
@@ -5234,9 +5244,12 @@ async def debug_lifecycle(interaction: discord.Interaction, channel: discord.Tex
             timestamp=discord.utils.utcnow()
         )
         
+        guild_name = interaction.guild.name if interaction.guild else "Unknown Guild"
+        user_name = interaction.user.display_name if hasattr(interaction.user, 'display_name') else str(interaction.user)
+        
         embed.add_field(
             name="🧪 Test Parameters",
-            value=f"Channel: {channel.name}\nGuild: {interaction.guild.name}\nInitiator: {interaction.user.display_name}",
+            value=f"Channel: {channel.name}\nGuild: {guild_name}\nInitiator: {user_name}",
             inline=False
         )
         
@@ -5252,12 +5265,16 @@ async def debug_lifecycle(interaction: discord.Interaction, channel: discord.Tex
             inline=True
         )
         
-        if bot.user and bot.user.avatar:
+        if bot.user and hasattr(bot.user, 'avatar') and bot.user.avatar:
             embed.set_thumbnail(url=bot.user.avatar.url)
+        
+        footer_icon = None
+        if bot.user and hasattr(bot.user, 'avatar') and bot.user.avatar:
+            footer_icon = bot.user.avatar.url
         
         embed.set_footer(
             text="Debug test completed - Channel configured for lifecycle notifications",
-            icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
+            icon_url=footer_icon
         )
         
         # Send test notification to the channel
@@ -5342,9 +5359,13 @@ class RestartConfirmationView(discord.ui.View):
         # Give a moment for the message to send, then restart
         await asyncio.sleep(2)
         
-        # Restart the bot
+        # Restart the bot gracefully
         await bot.close()
-        exit(0)  # Exit with code 0 to trigger restart in production environments
+        import sys
+        import os
+        
+        # Use os._exit to avoid SystemExit exception issues
+        os._exit(0)
     
     @discord.ui.button(label='Cancel', style=discord.ButtonStyle.secondary, emoji='❌')
     async def cancel_restart(self, interaction: discord.Interaction, button: discord.ui.Button):
