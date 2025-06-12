@@ -83,6 +83,15 @@ class UserDatabase:
                     )
                 ''')
                 
+                # Create bot managers table
+                conn.execute('''
+                    CREATE TABLE IF NOT EXISTS bot_managers (
+                        user_id INTEGER PRIMARY KEY,
+                        added_by INTEGER NOT NULL,
+                        added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    )
+                ''')
+                
                 conn.commit()
                 logger.info("Database initialized successfully")
                 
@@ -878,3 +887,113 @@ class UserDatabase:
         except Exception as e:
             logger.error(f"Error deleting admin note for {sc_handle}: {str(e)}")
             return False
+    
+    def add_bot_manager(self, user_id: int, added_by: int) -> bool:
+        """
+        Add a bot manager to the database
+        
+        Args:
+            user_id: Discord user ID to add as manager
+            added_by: Discord user ID of who added them
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            with self._lock:
+                with sqlite3.connect(self.db_file) as conn:
+                    conn.execute('''
+                        INSERT OR REPLACE INTO bot_managers (user_id, added_by)
+                        VALUES (?, ?)
+                    ''', (user_id, added_by))
+                    
+                    conn.commit()
+                    logger.info(f"Added bot manager: {user_id} (added by {added_by})")
+                    return True
+                    
+        except Exception as e:
+            logger.error(f"Error adding bot manager {user_id}: {e}")
+            return False
+    
+    def remove_bot_manager(self, user_id: int) -> bool:
+        """
+        Remove a bot manager from the database
+        
+        Args:
+            user_id: Discord user ID to remove as manager
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            with self._lock:
+                with sqlite3.connect(self.db_file) as conn:
+                    cursor = conn.execute('''
+                        DELETE FROM bot_managers WHERE user_id = ?
+                    ''', (user_id,))
+                    
+                    conn.commit()
+                    
+                    if cursor.rowcount > 0:
+                        logger.info(f"Removed bot manager: {user_id}")
+                        return True
+                    else:
+                        return False
+                    
+        except Exception as e:
+            logger.error(f"Error removing bot manager {user_id}: {e}")
+            return False
+    
+    def is_bot_manager(self, user_id: int) -> bool:
+        """
+        Check if a user is a bot manager
+        
+        Args:
+            user_id: Discord user ID to check
+            
+        Returns:
+            bool: True if user is a bot manager, False otherwise
+        """
+        try:
+            with self._lock:
+                with sqlite3.connect(self.db_file) as conn:
+                    cursor = conn.execute('''
+                        SELECT 1 FROM bot_managers WHERE user_id = ?
+                    ''', (user_id,))
+                    
+                    result = cursor.fetchone()
+                    return result is not None
+                    
+        except Exception as e:
+            logger.error(f"Error checking bot manager status for {user_id}: {e}")
+            return False
+    
+    def get_all_bot_managers(self) -> List[Dict]:
+        """
+        Get all bot managers
+        
+        Returns:
+            List[Dict]: List of bot manager information
+        """
+        try:
+            with self._lock:
+                with sqlite3.connect(self.db_file) as conn:
+                    cursor = conn.execute('''
+                        SELECT user_id, added_by, added_at 
+                        FROM bot_managers 
+                        ORDER BY added_at DESC
+                    ''')
+                    
+                    managers = []
+                    for row in cursor.fetchall():
+                        managers.append({
+                            'user_id': row[0],
+                            'added_by': row[1],
+                            'added_at': row[2]
+                        })
+                    
+                    return managers
+                    
+        except Exception as e:
+            logger.error(f"Error getting bot managers: {e}")
+            return []
