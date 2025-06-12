@@ -750,21 +750,50 @@ class SCStatusMonitor:
             
             if active_maintenances:
                 maintenance_info = []
-                for maintenance in active_maintenances[:1]:  # Show max 1
+                for maintenance in active_maintenances[:2]:  # Show max 2 for clean display
                     name = maintenance.get('name', 'Scheduled Maintenance')
-                    status = maintenance.get('status', 'scheduled')
+                    status = maintenance.get('status', 'unknown')
+                    scheduled_for = maintenance.get('scheduled_for')
+                    scheduled_until = maintenance.get('scheduled_until')
                     
                     status_display = status.replace('_', ' ').title()
-                    maintenance_info.append(f"🔧 **{name}**\n`{status_display}`")
+                    
+                    maintenance_line = f"🔧 **{name}**\n`{status_display}`"
+                    
+                    # Add timing information if available
+                    if scheduled_for:
+                        start_time = self.parse_timestamp(scheduled_for)
+                        if start_time:
+                            maintenance_line += f"\n*Starts: <t:{int(start_time.timestamp())}:R>*"
+                    
+                    maintenance_info.append(maintenance_line)
                 
                 embed.add_field(
                     name="Scheduled Maintenance",
-                    value="\n".join(maintenance_info),
+                    value="\n\n".join(maintenance_info),
                     inline=False
                 )
             
-            # Footer with last updated info
-            embed.set_footer(text="Star Citizen Status Monitor • Updated")
+            # Overall system status summary
+            page_status = status_data.get('page', {}).get('indicator', 'unknown')
+            if page_status == 'none':
+                status_summary = "All systems operational"
+            elif page_status == 'minor':
+                status_summary = "Minor service disruptions"
+            elif page_status == 'major':
+                status_summary = "Major service disruptions"
+            elif page_status == 'critical':
+                status_summary = "Critical system issues"
+            else:
+                status_summary = "System status unknown"
+            
+            embed.add_field(
+                name="Overall Status",
+                value=f"📊 {status_summary.title()}",
+                inline=False
+            )
+            
+            embed.set_footer(text="Star Citizen Status Monitor • Updates every minute")
             embed.timestamp = datetime.now(timezone.utc)
             
             # Send to all configured channels
@@ -774,6 +803,37 @@ class SCStatusMonitor:
                     logger.info(f"Sent status summary to {guild_data['guild'].name}")
                 except Exception as e:
                     logger.error(f"Failed to send status summary to {guild_data['guild'].name}: {e}")
-                    
+        
         except Exception as e:
-            logger.error(f"Error creating status summary: {e}")
+            logger.error(f"Error sending status summary: {e}")
+            
+            # Send fallback message when API is unavailable
+            fallback_embed = discord.Embed(
+                title="⚠️ Star Citizen Status",
+                description="Unable to retrieve current status information",
+                color=discord.Color.orange(),
+                url=self.status_url
+            )
+            
+            fallback_embed.add_field(
+                name="Status Check Failed",
+                value="The Star Citizen status API is currently unavailable.\nPlease check the status page manually for the latest information.",
+                inline=False
+            )
+            
+            fallback_embed.add_field(
+                name="Direct Link",
+                value=f"[View Status Page]({self.status_url})",
+                inline=False
+            )
+            
+            fallback_embed.set_footer(text="Star Citizen Status Monitor")
+            fallback_embed.timestamp = datetime.now(timezone.utc)
+            
+            # Send fallback to all configured channels
+            for guild_data in guilds:
+                try:
+                    await guild_data['channel'].send(embed=fallback_embed)
+                    logger.info(f"Sent fallback status message to {guild_data['guild'].name}")
+                except Exception as e:
+                    logger.error(f"Failed to send fallback message to {guild_data['guild'].name}: {e}")
