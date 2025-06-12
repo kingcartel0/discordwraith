@@ -50,14 +50,7 @@ async def cleanup_expired_codes():
 def register_persistent_views():
     """Register all persistent view classes for handling interactions after bot restart"""
     try:
-        # Register all persistent view classes with the bot
-        # This allows Discord.py to handle interactions for these custom_ids even after restart
-        bot.add_view(VerificationView())
-        bot.add_view(CompleteVerificationView(""))  # Empty handle for registration
-        bot.add_view(ProfileConfirmationView("", 0))  # Empty values for registration
-        bot.add_view(WipeConfirmationView())
-        
-        # Register persistent view classes
+        # Register only the main persistent view classes that have timeout=None and proper custom_ids
         bot.add_view(PersistentVerificationView())
         bot.add_view(PersistentCompleteVerificationView(""))
         bot.add_view(PersistentProfileConfirmationView("", 0))
@@ -2229,18 +2222,18 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
 # View for profile confirmation with Yes/No buttons
 class ProfileConfirmationView(discord.ui.View):
     def __init__(self, sc_handle: str, discord_user_id: int):
-        super().__init__(timeout=300)  # 5 minute timeout
+        super().__init__(timeout=None)  # No timeout for persistent buttons
         self.sc_handle = sc_handle
         self.discord_user_id = discord_user_id
 
-    @discord.ui.button(label='✅ Yes, this is my profile', style=discord.ButtonStyle.success, custom_id='confirm_yes')
+    @discord.ui.button(label='✅ Yes, this is my profile', style=discord.ButtonStyle.success, custom_id='temp_confirm_yes')
     async def confirm_yes(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.defer(ephemeral=True)
         
         # Generate verification code and proceed
         await self.generate_verification_code(interaction)
 
-    @discord.ui.button(label='❌ No, this is not correct', style=discord.ButtonStyle.danger, custom_id='confirm_no')
+    @discord.ui.button(label='❌ No, this is not correct', style=discord.ButtonStyle.danger, custom_id='temp_confirm_no')
     async def confirm_no(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.defer(ephemeral=True)
         
@@ -2515,10 +2508,10 @@ class CompleteVerificationView(discord.ui.View):
 # View for wipe confirmation with safety buttons
 class WipeConfirmationView(discord.ui.View):
     def __init__(self):
-        super().__init__(timeout=300)  # 5 minute timeout
+        super().__init__(timeout=None)  # No timeout for admin operations
         self.confirmed = False
 
-    @discord.ui.button(label='🗑️ YES - WIPE ALL DATA', style=discord.ButtonStyle.danger, custom_id='confirm_wipe')
+    @discord.ui.button(label='🗑️ YES - WIPE ALL DATA', style=discord.ButtonStyle.danger, custom_id='temp_confirm_wipe')
     async def confirm_wipe(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.defer()
         
@@ -2608,7 +2601,7 @@ class WipeConfirmationView(discord.ui.View):
             await interaction.edit_original_response(embed=error_embed, view=None)
             logger.error(f"Error during database wipe by {interaction.user}: {str(e)}")
 
-    @discord.ui.button(label='✅ Cancel - Keep Data Safe', style=discord.ButtonStyle.success, custom_id='cancel_wipe')
+    @discord.ui.button(label='✅ Cancel - Keep Data Safe', style=discord.ButtonStyle.success, custom_id='temp_cancel_wipe')
     async def cancel_wipe(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.defer()
         
@@ -2945,7 +2938,7 @@ class VerificationView(discord.ui.View):
 @app_commands.default_permissions(administrator=True)
 async def slash_verification_panel(interaction: discord.Interaction):
     """Send an embedded verification panel with button to the current channel"""
-    await interaction.response.defer()
+    await interaction.response.defer(ephemeral=True)
     
     # Get guild-specific settings
     guild_org = get_guild_organization(interaction.guild.id)
@@ -2978,16 +2971,37 @@ async def slash_verification_panel(interaction: discord.Interaction):
     embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
     embed.set_footer(text=f"Verifying for: {guild_org}")
     
-    view = PersistentVerificationView()
-    await interaction.followup.send(embed=embed, view=view)
-    
-    # Send confirmation to admin
-    confirmation_embed = discord.Embed(
-        title="✅ Verification Panel Sent",
-        description="The verification panel has been posted to this channel.",
-        color=discord.Color.green()
-    )
-    await interaction.channel.send(embed=confirmation_embed, delete_after=5)
+    try:
+        # Create persistent verification view and send directly to channel
+        view = PersistentVerificationView()
+        await interaction.channel.send(embed=embed, view=view)
+        
+        # Send confirmation to admin only
+        confirmation_embed = discord.Embed(
+            title="✅ Verification Panel Created",
+            description="The verification panel has been successfully posted to this channel with persistent buttons.",
+            color=discord.Color.green()
+        )
+        confirmation_embed.add_field(
+            name="Configuration",
+            value=f"**Organization:** {guild_org}\n**Verified Role:** {guild_role}",
+            inline=False
+        )
+        confirmation_embed.add_field(
+            name="⚠️ Important",
+            value="The verification buttons will remain active even after bot restarts. Users can interact with them at any time.",
+            inline=False
+        )
+        await interaction.followup.send(embed=confirmation_embed, ephemeral=True)
+        
+    except Exception as e:
+        error_embed = discord.Embed(
+            title="❌ Error Creating Panel",
+            description="Failed to create the verification panel. Please check bot permissions.",
+            color=discord.Color.red()
+        )
+        error_embed.add_field(name="Error", value=f"```{str(e)[:500]}```", inline=False)
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
 
 if __name__ == "__main__":
     # Get bot token from environment
