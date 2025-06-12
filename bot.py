@@ -1117,6 +1117,22 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
         # Fetch Star Citizen profile information for confirmation
         await self.fetch_and_confirm_profile(interaction, self.sc_handle.value)
 
+    def _normalize_rsi_url(self, url: str) -> str:
+        """Normalize RSI URLs to ensure they're absolute and properly formatted"""
+        if not url:
+            return None
+        
+        # Handle protocol-relative URLs
+        if url.startswith('//'):
+            return f"https:{url}"
+        
+        # Handle relative URLs
+        if url.startswith('/'):
+            return f"https://robertsspaceindustries.com{url}"
+        
+        # Return absolute URLs as-is
+        return url
+
     async def fetch_and_confirm_profile(self, interaction: discord.Interaction, sc_handle: str):
         # Create loading message
         loading_embed = discord.Embed(
@@ -1158,37 +1174,77 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
             else:
                 profile_info['username'] = sc_handle
             
-            # Try to find profile picture
-            profile_pic_element = soup.find('img', class_='thumb') or soup.find('img', {'alt': 'avatar'}) or soup.find('div', class_='thumb')
-            if profile_pic_element:
-                if profile_pic_element.name == 'img':
-                    pic_src = profile_pic_element.get('src')
-                    if pic_src:
-                        # Ensure absolute URL
-                        if pic_src.startswith('//'):
-                            profile_info['profile_picture'] = f"https:{pic_src}"
-                        elif pic_src.startswith('/'):
-                            profile_info['profile_picture'] = f"https://robertsspaceindustries.com{pic_src}"
-                        else:
-                            profile_info['profile_picture'] = pic_src
+            # Try to find RSI avatar - multiple approaches for better detection
+            profile_info['profile_picture'] = None
+            
+            # Method 1: Look for avatar-specific classes and IDs
+            avatar_selectors = [
+                'img.thumb',
+                'img[alt*="avatar"]',
+                'img[alt*="Avatar"]',
+                '.avatar img',
+                '.profile-avatar img',
+                '.citizen-avatar img',
+                '#avatar img',
+                '.thumb img',
+                'img[src*="avatar"]',
+                'img[src*="citizen"]'
+            ]
+            
+            for selector in avatar_selectors:
+                try:
+                    if '.' in selector or '#' in selector:
+                        # CSS selector
+                        element = soup.select_one(selector)
                     else:
-                        profile_info['profile_picture'] = None
-                else:
-                    # If it's a div with background image
-                    style = profile_pic_element.get('style', '')
-                    pic_match = re.search(r'background-image:\s*url\(["\']?([^"\']+)["\']?\)', style)
-                    if pic_match:
-                        pic_src = pic_match.group(1)
-                        if pic_src.startswith('//'):
-                            profile_info['profile_picture'] = f"https:{pic_src}"
-                        elif pic_src.startswith('/'):
-                            profile_info['profile_picture'] = f"https://robertsspaceindustries.com{pic_src}"
-                        else:
-                            profile_info['profile_picture'] = pic_src
-                    else:
-                        profile_info['profile_picture'] = None
-            else:
-                profile_info['profile_picture'] = None
+                        # Simple tag search
+                        element = soup.find('img', class_=selector.replace('img.', ''))
+                    
+                    if element and element.get('src'):
+                        pic_src = element.get('src')
+                        if pic_src and 'avatar' in pic_src.lower() or 'citizen' in pic_src.lower():
+                            profile_info['profile_picture'] = self._normalize_rsi_url(pic_src)
+                            break
+                except:
+                    continue
+            
+            # Method 2: Look for background image avatars in divs
+            if not profile_info['profile_picture']:
+                div_selectors = [
+                    '.thumb',
+                    '.avatar',
+                    '.profile-avatar',
+                    '.citizen-avatar'
+                ]
+                
+                for selector in div_selectors:
+                    elements = soup.find_all('div', class_=selector) if selector.startswith('.') else soup.find_all('div', id=selector.replace('#', ''))
+                    for element in elements:
+                        style = element.get('style', '')
+                        if style:
+                            pic_match = re.search(r'background-image:\s*url\(["\']?([^"\']+)["\']?\)', style)
+                            if pic_match:
+                                pic_src = pic_match.group(1)
+                                if 'avatar' in pic_src.lower() or 'citizen' in pic_src.lower():
+                                    profile_info['profile_picture'] = self._normalize_rsi_url(pic_src)
+                                    break
+                    if profile_info['profile_picture']:
+                        break
+            
+            # Method 3: Fallback to any profile-related image
+            if not profile_info['profile_picture']:
+                all_images = soup.find_all('img')
+                for img in all_images:
+                    src = img.get('src', '')
+                    alt = img.get('alt', '').lower()
+                    
+                    # Check if this looks like a profile image
+                    if any(keyword in src.lower() for keyword in ['avatar', 'citizen', 'profile', 'thumb']):
+                        profile_info['profile_picture'] = self._normalize_rsi_url(src)
+                        break
+                    elif any(keyword in alt for keyword in ['avatar', 'citizen', 'profile']):
+                        profile_info['profile_picture'] = self._normalize_rsi_url(src)
+                        break
             
             # Try to find enlisted date - look for text containing "enlisted"
             enlisted_element = None
