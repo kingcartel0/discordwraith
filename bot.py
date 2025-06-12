@@ -118,10 +118,16 @@ async def on_ready():
     # Load guild configurations
     await load_guild_configurations()
     
-    # Set bot status to DND after configurations are loaded
+    # Set bot status to DND (red) after configurations are loaded
     try:
-        await bot.change_presence(status=discord.Status.dnd, activity=discord.Game(name="Star Citizen Verification"))
-        logger.info("Bot status set to DND with activity: Star Citizen Verification")
+        await bot.change_presence(
+            status=discord.Status.dnd,
+            activity=discord.Activity(
+                type=discord.ActivityType.watching,
+                name="Star Citizen Status"
+            )
+        )
+        logger.info("Bot status set to DND (red) with watching activity: Star Citizen Status")
     except Exception as e:
         logger.error(f"Failed to set bot status: {e}")
     
@@ -141,10 +147,25 @@ async def on_ready():
     
     # Sync slash commands
     try:
+        # Sync commands globally first
         synced = await bot.tree.sync()
-        logger.info(f"Synced {len(synced)} slash commands")
+        logger.info(f"Synced {len(synced)} slash commands globally")
+        
+        # Also sync to the main guild for immediate availability
+        if len(bot.guilds) > 0:
+            main_guild = bot.guilds[0]
+            guild_synced = await bot.tree.sync(guild=main_guild)
+            logger.info(f"Synced {len(guild_synced)} slash commands to guild {main_guild.name}")
     except Exception as e:
         logger.error(f"Failed to sync slash commands: {e}")
+        # Try alternative sync method
+        try:
+            for guild in bot.guilds:
+                guild_synced = await bot.tree.sync(guild=guild)
+                logger.info(f"Fallback synced {len(guild_synced)} commands to {guild.name}")
+                break  # Only sync to first guild as fallback
+        except Exception as fallback_error:
+            logger.error(f"Fallback sync also failed: {fallback_error}")
 
 async def restore_persistent_views():
     """Restore all persistent views after bot restart"""
