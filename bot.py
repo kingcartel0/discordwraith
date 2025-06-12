@@ -2281,16 +2281,22 @@ class ProfileConfirmationView(discord.ui.View):
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
         
-        # Generate a unique 10-digit verification code
-        verification_code = ''.join(random.choices(string.digits, k=10))
+        # Generate a unique 10-digit verification code with retry logic
+        verification_code = None
+        max_attempts = 10  # Prevent infinite loop
         
-        # Store the verification code in database
-        success = db.create_verification_code(self.discord_user_id, self.sc_handle, verification_code)
+        for attempt in range(max_attempts):
+            candidate_code = ''.join(random.choices(string.digits, k=10))
+            success = db.create_verification_code(self.discord_user_id, self.sc_handle, candidate_code)
+            
+            if success:
+                verification_code = candidate_code
+                break
         
-        if not success:
+        if not verification_code:
             embed = discord.Embed(
                 title="❌ Error",
-                description="Failed to generate verification code. Please try again.",
+                description="Failed to generate unique verification code after multiple attempts. Please try again later.",
                 color=discord.Color.red()
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
@@ -2559,21 +2565,18 @@ class WipeConfirmationView(discord.ui.View):
                             pass  # Skip any other errors
             
             # Wipe database tables
-            # Clear verified users and reset their verification states
+            # Use complete user removal for each verified user to ensure consistency
             for user in verified_users:
-                db.remove_verified_user(user['discord_id'])
-                db.reset_user_verification_state(user['discord_id'])
+                db.complete_user_removal(user['discord_id'])
             
-            # Clear verification codes
-            db.cleanup_expired_codes()  # This will clear all codes
-            
-            # Also manually clear any remaining codes and verification states
+            # Also ensure all remaining data is cleared with direct database cleanup
             import sqlite3
-            conn = sqlite3.connect(db.db_path)
+            conn = sqlite3.connect(db.db_file)
             cursor = conn.cursor()
             cursor.execute("DELETE FROM verification_codes")
             cursor.execute("DELETE FROM verification_states")
             cursor.execute("DELETE FROM verification_attempts")
+            cursor.execute("DELETE FROM verified_users")
             conn.commit()
             conn.close()
             
