@@ -240,6 +240,16 @@ async def graceful_shutdown(initiator_name: str = None):
     """Handle graceful shutdown with notification"""
     try:
         await send_shutdown_notification(initiator_name)
+        
+        # Stop status monitoring and close sessions
+        global status_monitor
+        if status_monitor:
+            await status_monitor.stop_monitoring()
+        
+        # Close any test sessions from botstatus command
+        if hasattr(bot, '_test_session') and bot._test_session and not bot._test_session.closed:
+            await bot._test_session.close()
+        
         await asyncio.sleep(1)  # Give time for message to send
         await bot.close()
     except Exception as e:
@@ -5220,20 +5230,17 @@ async def slash_bot_status(interaction: discord.Interaction):
             }
             timeout = aiohttp.ClientTimeout(total=5)
             
-            if not hasattr(bot, '_test_session') or bot._test_session.closed:
-                bot._test_session = aiohttp.ClientSession()
-            
-            async with bot._test_session.get(
-                'https://status.robertsspaceindustries.com/api/v2/status.json',
-                headers=headers,
-                timeout=timeout
-            ) as response:
-                if response.status == 200:
-                    api_details.append("🟢 RSI API Test: Success")
-                elif response.status == 403:
-                    api_details.append("🟡 RSI API Test: 403 (Fallback)")
-                else:
-                    api_details.append(f"🔴 RSI API Test: {response.status}")
+            async with aiohttp.ClientSession(timeout=timeout) as test_session:
+                async with test_session.get(
+                    'https://status.robertsspaceindustries.com/api/v2/status.json',
+                    headers=headers
+                ) as response:
+                    if response.status == 200:
+                        api_details.append("🟢 RSI API Test: Success")
+                    elif response.status == 403:
+                        api_details.append("🟡 RSI API Test: 403 (Fallback)")
+                    else:
+                        api_details.append(f"🔴 RSI API Test: {response.status}")
         except Exception:
             api_details.append("🔴 RSI API Test: Failed")
         

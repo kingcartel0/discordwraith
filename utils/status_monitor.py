@@ -61,8 +61,9 @@ class SCStatusMonitor:
     
     async def stop_monitoring(self):
         """Stop the monitoring and close session"""
-        if self.session:
+        if self.session and not self.session.closed:
             await self.session.close()
+            self.session = None
     
     async def check_status_updates(self):
         """Check for status updates and send to configured channels"""
@@ -115,8 +116,8 @@ class SCStatusMonitor:
         # Track API usage statistics
         self.monitoring_stats['rsi_api_attempts'] += 1
         
-        # Ensure session exists
-        if not self.session:
+        # Ensure session exists and is not closed
+        if not self.session or self.session.closed:
             try:
                 timeout = aiohttp.ClientTimeout(total=30)
                 self.session = aiohttp.ClientSession(timeout=timeout)
