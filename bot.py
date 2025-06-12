@@ -2875,7 +2875,7 @@ class PersistentVerificationPanelView(discord.ui.View):
             emoji='<:rsi_icon:1175183152105390080>'
         ))
 
-    @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='persistent_panel_verification_button')
+    @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.secondary, custom_id='persistent_panel_verification_button')
     async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             modal = VerificationModal()
