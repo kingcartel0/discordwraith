@@ -2866,6 +2866,13 @@ class PersistentVerificationView(discord.ui.View):
 class PersistentVerificationPanelView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
+        
+        # Add link button to Cartel PMC organization page
+        self.add_item(discord.ui.Button(
+            label='🌐 Visit Cartel PMC',
+            style=discord.ButtonStyle.link,
+            url='https://robertsspaceindustries.com/en/orgs/CARTELPMC'
+        ))
 
     @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='persistent_panel_verification_button')
     async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -2891,10 +2898,7 @@ class PersistentVerificationPanelView(discord.ui.View):
             except:
                 pass
 
-    @discord.ui.button(label='🌐 Visit Cartel PMC', style=discord.ButtonStyle.link, url='https://robertsspaceindustries.com/orgs/CARTELPMC')
-    async def organization_link(self, interaction: discord.Interaction, button: discord.ui.Button):
-        # Link buttons don't require callback implementation
-        pass
+
 
 class PersistentCompleteVerificationView(discord.ui.View):
     def __init__(self, sc_handle: str):
