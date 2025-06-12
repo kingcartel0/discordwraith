@@ -413,6 +413,17 @@ class UserDatabase:
             from datetime import datetime, timedelta
             
             with sqlite3.connect(self.db_file) as conn:
+                # Check if this verification code already exists for any user
+                cursor = conn.execute(
+                    "SELECT discord_id FROM verification_codes WHERE verification_code = ? AND is_used = FALSE",
+                    (verification_code,)
+                )
+                existing = cursor.fetchone()
+                
+                if existing:
+                    logger.warning(f"Verification code {verification_code} already exists for user {existing[0]}")
+                    return False
+                
                 # Remove any existing codes for this user
                 conn.execute(
                     "DELETE FROM verification_codes WHERE discord_id = ?",
