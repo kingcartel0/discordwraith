@@ -1838,11 +1838,13 @@ async def slash_check_code(interaction: discord.Interaction):
     profile_url = await verifier.get_citizen_profile_url(code_data['sc_handle'])
     embed.add_field(
         name="📝 Next Steps",
-        value=f"1. Add the code above to your [Star Citizen profile]({profile_url}) **short bio** or **signature**\n2. Use `/complete_verification {code_data['sc_handle']}` to finish verification",
+        value=f"1. Add the code above to your [Star Citizen profile]({profile_url}) **short bio** or **signature**\n2. Click the button below to complete verification",
         inline=False
     )
     
-    await interaction.followup.send(embed=embed, ephemeral=True)
+    # Add complete verification button
+    view = CompleteVerificationView(code_data['sc_handle'])
+    await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
 # Modal for verification panel
 class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
