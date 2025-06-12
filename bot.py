@@ -4373,6 +4373,72 @@ class AdminNoteModal(discord.ui.Modal, title='Admin Note'):
             except:
                 pass
 
+@bot.tree.command(name="scstatus", description="Send current Star Citizen service status to updates channel")
+@app_commands.default_permissions(administrator=True)
+async def slash_sc_status(interaction: discord.Interaction):
+    """Admin command to manually send current Star Citizen status"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        guild_id = interaction.guild.id
+        
+        # Check if guild has updates channel configured
+        guild_config = guild_config_db.get_guild_config(guild_id)
+        updates_channel_id = guild_config.get('updates_channel_id') if guild_config else None
+        
+        if not updates_channel_id:
+            embed = discord.Embed(
+                title="❌ No Updates Channel",
+                description="This server doesn't have an updates channel configured.\n\nUse `/setupdateschannel` to set one first.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Get the updates channel
+        updates_channel = interaction.guild.get_channel(updates_channel_id)
+        if not updates_channel:
+            embed = discord.Embed(
+                title="❌ Channel Not Found",
+                description="The configured updates channel no longer exists.\n\nUse `/setupdateschannel` to configure a new one.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Send status update manually
+        if status_monitor:
+            guilds_with_updates = [{
+                'guild': interaction.guild,
+                'channel': updates_channel,
+                'config': guild_config
+            }]
+            
+            await status_monitor.send_status_summary(guilds_with_updates)
+            
+            embed = discord.Embed(
+                title="✅ Status Update Sent",
+                description=f"Current Star Citizen status has been sent to {updates_channel.mention}",
+                color=discord.Color.green()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        else:
+            embed = discord.Embed(
+                title="❌ Status Monitor Unavailable",
+                description="The status monitoring system is not currently running.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+    except Exception as e:
+        logger.error(f"Error in slash_sc_status: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="An error occurred while sending the status update. Please try again.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
 if __name__ == "__main__":
     # Get bot token from environment
     token = os.getenv("DISCORD_BOT_TOKEN")
