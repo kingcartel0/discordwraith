@@ -3708,9 +3708,11 @@ class ProfileAdminView(discord.ui.View):
         self.guild_id = guild_id
         self.has_existing_note = has_existing_note
         
-        # Add both buttons - they will handle their own logic
-        self.add_item(AddNoteButton(sc_handle, guild_id, has_existing_note))
-        self.add_item(EditNoteButton(sc_handle, guild_id, has_existing_note))
+        # Add appropriate button based on whether note exists
+        if has_existing_note:
+            self.add_item(EditNoteButton(sc_handle, guild_id, has_existing_note))
+        else:
+            self.add_item(AddNoteButton(sc_handle, guild_id, has_existing_note))
 
 class AddNoteButton(discord.ui.Button):
     def __init__(self, sc_handle: str, guild_id: int, has_existing_note: bool = False):
