@@ -1749,102 +1749,127 @@ async def slash_complete_verification(interaction: discord.Interaction, sc_handl
 @bot.tree.command(name="check_code", description="Check your current verification code status")
 async def slash_check_code(interaction: discord.Interaction):
     """Check the user's current verification code status"""
-    await interaction.response.defer(ephemeral=True)
+    user_id = interaction.user.id
     
-    # Check if user has a verification code first
-    code_data = db.get_verification_code(interaction.user.id)
-    
-    if not code_data:
-        # No code exists - guide user to verification panel
+    try:
+        await interaction.response.defer(ephemeral=True)
+        
+        # Check if user has a verification code first
+        code_data = db.get_verification_code(user_id)
+        
+        if not code_data:
+            # No code exists - guide user to verification panel
+            guild_org = get_guild_organization(interaction.guild.id)
+            
+            embed = discord.Embed(
+                title="❌ No Verification Code Found",
+                description="You haven't generated a verification code yet.",
+                color=discord.Color.red()
+            )
+            
+            embed.add_field(
+                name="🎯 Target Organization",
+                value=f"`{guild_org}`",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="🚀 Get Started",
+                value="Use the verification panel below to begin your verification process.",
+                inline=False
+            )
+            
+            # Add verification panel
+            view = VerificationView()
+            try:
+                await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+            except:
+                pass
+            return
+        
+        # Code exists - get additional state information
+        verification_state = db.get_user_verification_state(user_id)
         guild_org = get_guild_organization(interaction.guild.id)
+        guild_role = get_guild_verified_role(interaction.guild.id)
+        
+        from datetime import datetime
+        created_at = datetime.fromisoformat(code_data['created_at'].replace('Z', '+00:00'))
+        expires_at = datetime.fromisoformat(code_data['expires_at'].replace('Z', '+00:00'))
         
         embed = discord.Embed(
-            title="❌ No Verification Code Found",
-            description="You haven't generated a verification code yet.",
-            color=discord.Color.red()
+            title="🔢 Active Verification Code",
+            description=f"You have an active verification code for handle `{code_data['sc_handle']}`",
+            color=discord.Color.blue()
+        )
+        
+        embed.add_field(
+            name="📋 Your Latest Code",
+            value=f"```{code_data['verification_code']}```",
+            inline=False
         )
         
         embed.add_field(
             name="🎯 Target Organization",
             value=f"`{guild_org}`",
-            inline=False
+            inline=True
         )
         
         embed.add_field(
-            name="🚀 Get Started",
-            value="Use the verification panel below to begin your verification process.",
+            name="🎭 Role Reward", 
+            value=f"`{guild_role}`",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="⏰ Timing",
+            value=f"Created: <t:{int(created_at.timestamp())}:R>\nExpires: <t:{int(expires_at.timestamp())}:R>",
             inline=False
         )
         
-        # Add verification panel
-        view = VerificationView()
-        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
-        return
-    
-    # Code exists - get additional state information
-    verification_state = db.get_user_verification_state(interaction.user.id)
-    guild_org = get_guild_organization(interaction.guild.id)
-    guild_role = get_guild_verified_role(interaction.guild.id)
-    
-    from datetime import datetime
-    created_at = datetime.fromisoformat(code_data['created_at'].replace('Z', '+00:00'))
-    expires_at = datetime.fromisoformat(code_data['expires_at'].replace('Z', '+00:00'))
-    
-    embed = discord.Embed(
-        title="🔢 Active Verification Code",
-        description=f"You have an active verification code for handle `{code_data['sc_handle']}`",
-        color=discord.Color.blue()
-    )
-    
-    embed.add_field(
-        name="📋 Your Latest Code",
-        value=f"```{code_data['verification_code']}```",
-        inline=False
-    )
-    
-    embed.add_field(
-        name="🎯 Target Organization",
-        value=f"`{guild_org}`",
-        inline=True
-    )
-    
-    embed.add_field(
-        name="🎭 Role Reward", 
-        value=f"`{guild_role}`",
-        inline=True
-    )
-    
-    embed.add_field(
-        name="⏰ Timing",
-        value=f"Created: <t:{int(created_at.timestamp())}:R>\nExpires: <t:{int(expires_at.timestamp())}:R>",
-        inline=False
-    )
-    
-    if verification_state:
-        current_step = verification_state.get('current_step', 'unknown')
-        attempts_count = verification_state.get('attempts_count', 0)
-        max_attempts = verification_state.get('max_attempts', 3)
+        if verification_state:
+            current_step = verification_state.get('current_step', 'unknown')
+            attempts_count = verification_state.get('attempts_count', 0)
+            max_attempts = verification_state.get('max_attempts', 3)
+            
+            step_display = {
+                'not_started': '📋 Not Started',
+                'code_generated': '🔑 Code Generated',
+                'code_placed': '📝 Code Placed in Profile',
+                'verification_complete': '✅ Complete'
+            }.get(current_step, f'❓ {current_step}')
+            
+            embed.add_field(name="Progress", value=step_display, inline=True)
+            embed.add_field(name="Attempts", value=f"{attempts_count}/{max_attempts}", inline=True)
         
-        step_display = {
-            'not_started': '📋 Not Started',
-            'code_generated': '🔑 Code Generated',
-            'code_placed': '📝 Code Placed in Profile',
-            'verification_complete': '✅ Complete'
-        }.get(current_step, f'❓ {current_step}')
+        profile_url = await verifier.get_citizen_profile_url(code_data['sc_handle'])
+        embed.add_field(
+            name="📝 Next Steps",
+            value=f"1. Add the code above to your [Star Citizen profile]({profile_url}) **short bio** or **signature**\n2. Click the button below to complete verification",
+            inline=False
+        )
         
-        embed.add_field(name="Progress", value=step_display, inline=True)
-        embed.add_field(name="Attempts", value=f"{attempts_count}/{max_attempts}", inline=True)
-    
-    profile_url = await verifier.get_citizen_profile_url(code_data['sc_handle'])
-    embed.add_field(
-        name="📝 Next Steps",
-        value=f"1. Add the code above to your [Star Citizen profile]({profile_url}) **short bio** or **signature**\n2. Click the button below to complete verification",
-        inline=False
-    )
-    
-    # Add complete verification button
-    view = CompleteVerificationView(code_data['sc_handle'])
-    await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        # Add complete verification button
+        view = CompleteVerificationView(code_data['sc_handle'])
+        try:
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        except discord.NotFound:
+            logger.warning(f"Interaction expired for check_code command from {interaction.user}")
+        except Exception as send_error:
+            logger.warning(f"Could not send response for check_code command from {interaction.user}: {send_error}")
+        
+    except discord.NotFound:
+        logger.warning(f"Interaction expired for check_code command from {interaction.user}")
+    except Exception as e:
+        logger.error(f"Unexpected error in check_code command for user {user_id}: {str(e)}")
+        try:
+            embed = discord.Embed(
+                title="❌ Unexpected Error",
+                description="An error occurred while checking your verification code status.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        except:
+            pass
 
 # Modal for verification panel
 class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
