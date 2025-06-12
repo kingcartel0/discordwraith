@@ -93,18 +93,8 @@ class SCStatusMonitor:
             logger.error(f"Error checking status updates: {e}")
     
     async def fetch_status_data(self) -> Optional[Dict]:
-        """Fetch status data from the API"""
-        # Try StarCitizen API with authentication first
-        if self.sc_api_key:
-            try:
-                sc_data = await self.fetch_sc_api_data()
-                if sc_data:
-                    logger.info("Successfully fetched status from StarCitizen API")
-                    return sc_data
-            except Exception as e:
-                logger.error(f"StarCitizen API failed: {e}")
-        
-        # Try original RSI API
+        """Fetch status data with RSI API primary and StarCitizen API fallback on 403"""
+        # Try original RSI API first
         try:
             headers = {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -127,12 +117,35 @@ class SCStatusMonitor:
                     data = await response.json()
                     logger.info("Successfully fetched status from RSI API")
                     return data
+                elif response.status == 403:
+                    logger.warning("RSI API returned 403 - trying StarCitizen API fallback")
+                    # Immediately try StarCitizen API on 403
+                    if self.sc_api_key:
+                        sc_data = await self.fetch_sc_api_data()
+                        if sc_data:
+                            logger.info("Successfully fetched status from StarCitizen API after 403")
+                            return sc_data
+                    else:
+                        logger.error("No StarCitizen API key available for 403 fallback")
                 else:
-                    logger.warning(f"RSI Status API returned {response.status}: {await response.text()}")
+                    logger.warning(f"RSI Status API returned {response.status}")
+                    
         except Exception as e:
             logger.error(f"Error fetching RSI status data: {type(e).__name__}: {e}")
         
-        # Try page scraping as fallback
+        # Try StarCitizen API as general fallback if RSI API failed
+        if self.sc_api_key:
+            try:
+                sc_data = await self.fetch_sc_api_data()
+                if sc_data:
+                    logger.info("Successfully fetched status from StarCitizen API fallback")
+                    return sc_data
+            except Exception as e:
+                logger.error(f"StarCitizen API fallback failed: {e}")
+        else:
+            logger.warning("No StarCitizen API key available for general fallback")
+        
+        # Try page scraping as last resort
         try:
             page_data = await self.fetch_status_from_page()
             if page_data:
@@ -141,7 +154,7 @@ class SCStatusMonitor:
         except Exception as e:
             logger.error(f"Error scraping status page: {type(e).__name__}: {e}")
         
-        # Return None if all methods fail - don't use fallback data
+        # Return None if all methods fail
         logger.error("All status data sources failed - returning None")
         return None
     
