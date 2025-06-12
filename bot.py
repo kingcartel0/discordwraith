@@ -50,106 +50,181 @@ import time
 bot_start_time = time.time()
 
 async def send_startup_notification():
-    """Send a pretty startup notification embed to the hardcoded channel"""
+    """Send startup notification to hardcoded channel and all configured lifecycle channels"""
     try:
+        # Send to hardcoded notification channel
         channel = bot.get_channel(NOTIFICATION_CHANNEL_ID)
-        if not channel:
-            logger.warning(f"Could not find notification channel {NOTIFICATION_CHANNEL_ID}")
-            return
+        if channel:
+            embed = discord.Embed(
+                title="🚀 Bot Started Successfully",
+                description="**System Status:** 🟢 Online",
+                color=discord.Color.green(),
+                timestamp=discord.utils.utcnow()
+            )
+            
+            # System information
+            embed.add_field(
+                name="⏱️ Startup Time",
+                value=f"<t:{int(bot_start_time)}:F>",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🌐 Connected Servers",
+                value=f"```yaml\n{len(bot.guilds)} guilds```",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="📊 Systems Status",
+                value="```yaml\nDatabase: 🟢 Online\nMonitoring: 🟢 Active\nCommands: 🟢 Synced```",
+                inline=True
+            )
+            
+            # Set bot avatar as thumbnail
+            if bot.user and bot.user.avatar:
+                embed.set_thumbnail(url=bot.user.avatar.url)
+            
+            embed.set_footer(
+                text=f"Bot ID: {bot.user.id} • Version: Production",
+                icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
+            )
+            
+            await channel.send(embed=embed)
+            logger.info(f"Sent startup notification to hardcoded channel {NOTIFICATION_CHANNEL_ID}")
         
-        embed = discord.Embed(
-            title="🚀 Bot Started Successfully",
-            description="**System Status:** 🟢 Online",
-            color=discord.Color.green(),
-            timestamp=discord.utils.utcnow()
-        )
-        
-        # System information
-        embed.add_field(
-            name="⏱️ Startup Time",
-            value=f"<t:{int(bot_start_time)}:F>",
-            inline=True
-        )
-        
-        embed.add_field(
-            name="🌐 Connected Servers",
-            value=f"```yaml\n{len(bot.guilds)} guilds```",
-            inline=True
-        )
-        
-        embed.add_field(
-            name="📊 Systems Status",
-            value="```yaml\nDatabase: 🟢 Online\nMonitoring: 🟢 Active\nCommands: 🟢 Synced```",
-            inline=True
-        )
-        
-        # Set bot avatar as thumbnail
-        if bot.user and bot.user.avatar:
-            embed.set_thumbnail(url=bot.user.avatar.url)
-        
-        embed.set_footer(
-            text=f"Bot ID: {bot.user.id} • Version: Production",
-            icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
-        )
-        
-        await channel.send(embed=embed)
-        logger.info(f"Sent startup notification to channel {NOTIFICATION_CHANNEL_ID}")
+        # Send to all configured lifecycle channels
+        await send_lifecycle_notification("startup")
         
     except Exception as e:
         logger.error(f"Failed to send startup notification: {e}")
 
-async def send_shutdown_notification():
-    """Send a pretty shutdown notification embed to the hardcoded channel"""
+async def send_lifecycle_notification(event_type: str, initiator_name: str = None):
+    """Send lifecycle notifications to all configured channels"""
     try:
-        channel = bot.get_channel(NOTIFICATION_CHANNEL_ID)
-        if not channel:
-            logger.warning(f"Could not find notification channel {NOTIFICATION_CHANNEL_ID}")
+        lifecycle_channels = guild_config_db.get_all_lifecycle_channels()
+        
+        if not lifecycle_channels:
+            logger.info("No lifecycle channels configured")
             return
         
-        # Calculate uptime
-        current_time = time.time()
-        uptime_seconds = current_time - bot_start_time
-        uptime_hours = int(uptime_seconds // 3600)
-        uptime_minutes = int((uptime_seconds % 3600) // 60)
-        uptime_display = f"{uptime_hours}h {uptime_minutes}m"
+        # Create embed based on event type
+        if event_type == "startup":
+            embed = discord.Embed(
+                title="🟢 Bot Started",
+                description="Verification bot is now online and operational",
+                color=discord.Color.green(),
+                timestamp=discord.utils.utcnow()
+            )
+            embed.add_field(name="Status", value="✅ Online", inline=True)
+            embed.add_field(name="Servers", value=f"{len(bot.guilds)}", inline=True)
+            embed.add_field(name="Started", value=f"<t:{int(time.time())}:R>", inline=True)
+            
+        elif event_type == "shutdown":
+            embed = discord.Embed(
+                title="🔴 Bot Shutting Down",
+                description="Verification bot is going offline",
+                color=discord.Color.red(),
+                timestamp=discord.utils.utcnow()
+            )
+            embed.add_field(name="Status", value="🔴 Offline", inline=True)
+            if initiator_name:
+                embed.add_field(name="Initiated by", value=initiator_name, inline=True)
+            
+        elif event_type == "restart":
+            embed = discord.Embed(
+                title="🔄 Bot Restarting",
+                description="Verification bot is restarting",
+                color=discord.Color.orange(),
+                timestamp=discord.utils.utcnow()
+            )
+            embed.add_field(name="Status", value="🔄 Restarting", inline=True)
+            if initiator_name:
+                embed.add_field(name="Initiated by", value=initiator_name, inline=True)
         
-        embed = discord.Embed(
-            title="🔴 Bot Shutting Down",
-            description="**System Status:** 🔴 Offline",
-            color=discord.Color.red(),
-            timestamp=discord.utils.utcnow()
-        )
+        # Send to all configured lifecycle channels
+        sent_count = 0
+        for guild_id, channel_id in lifecycle_channels:
+            try:
+                guild = bot.get_guild(guild_id)
+                if guild:
+                    channel = guild.get_channel(channel_id)
+                    if channel:
+                        await channel.send(embed=embed)
+                        sent_count += 1
+                        logger.info(f"Sent {event_type} notification to {guild.name} #{channel.name}")
+                    else:
+                        logger.warning(f"Lifecycle channel {channel_id} not found in guild {guild.name}")
+                else:
+                    logger.warning(f"Guild {guild_id} not found for lifecycle notification")
+            except Exception as e:
+                logger.error(f"Failed to send {event_type} notification to guild {guild_id}: {e}")
         
-        # System information
-        embed.add_field(
-            name="⏱️ Total Uptime",
-            value=f"```yaml\n{uptime_display}```",
-            inline=True
-        )
+        logger.info(f"Sent {event_type} notifications to {sent_count}/{len(lifecycle_channels)} configured channels")
         
-        embed.add_field(
-            name="🔄 Shutdown Time",
-            value=f"<t:{int(current_time)}:F>",
-            inline=True
-        )
+    except Exception as e:
+        logger.error(f"Error in send_lifecycle_notification: {e}")
+
+async def send_shutdown_notification(initiator_name: str = None):
+    """Send shutdown notification to hardcoded channel and all configured lifecycle channels"""
+    try:
+        # Send to hardcoded notification channel
+        channel = bot.get_channel(NOTIFICATION_CHANNEL_ID)
+        if channel:
+            # Calculate uptime
+            current_time = time.time()
+            uptime_seconds = current_time - bot_start_time
+            uptime_hours = int(uptime_seconds // 3600)
+            uptime_minutes = int((uptime_seconds % 3600) // 60)
+            uptime_display = f"{uptime_hours}h {uptime_minutes}m"
+            
+            embed = discord.Embed(
+                title="🔴 Bot Shutting Down",
+                description="**System Status:** 🔴 Offline",
+                color=discord.Color.red(),
+                timestamp=discord.utils.utcnow()
+            )
+            
+            # System information
+            embed.add_field(
+                name="⏱️ Total Uptime",
+                value=f"```yaml\n{uptime_display}```",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🔄 Shutdown Time",
+                value=f"<t:{int(current_time)}:F>",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="📊 Final Status",
+                value="```yaml\nDatabase: 🟡 Closing\nMonitoring: 🟡 Stopping\nConnections: 🔴 Closed```",
+                inline=True
+            )
+            
+            if initiator_name:
+                embed.add_field(
+                    name="👤 Initiated by",
+                    value=f"```yaml\n{initiator_name}```",
+                    inline=True
+                )
+            
+            # Set bot avatar as thumbnail
+            if bot.user and bot.user.avatar:
+                embed.set_thumbnail(url=bot.user.avatar.url)
+            
+            embed.set_footer(
+                text=f"Bot ID: {bot.user.id} • Graceful shutdown",
+                icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
+            )
+            
+            await channel.send(embed=embed)
+            logger.info(f"Sent shutdown notification to hardcoded channel {NOTIFICATION_CHANNEL_ID}")
         
-        embed.add_field(
-            name="📊 Final Status",
-            value="```yaml\nDatabase: 🟡 Closing\nMonitoring: 🟡 Stopping\nConnections: 🔴 Closed```",
-            inline=True
-        )
-        
-        # Set bot avatar as thumbnail
-        if bot.user and bot.user.avatar:
-            embed.set_thumbnail(url=bot.user.avatar.url)
-        
-        embed.set_footer(
-            text=f"Bot ID: {bot.user.id} • Graceful shutdown",
-            icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
-        )
-        
-        await channel.send(embed=embed)
-        logger.info(f"Sent shutdown notification to channel {NOTIFICATION_CHANNEL_ID}")
+        # Send to all configured lifecycle channels
+        await send_lifecycle_notification("shutdown", initiator_name)
         
     except Exception as e:
         logger.error(f"Failed to send shutdown notification: {e}")
@@ -163,10 +238,10 @@ def setup_shutdown_handler():
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)
 
-async def graceful_shutdown():
+async def graceful_shutdown(initiator_name: str = None):
     """Handle graceful shutdown with notification"""
     try:
-        await send_shutdown_notification()
+        await send_shutdown_notification(initiator_name)
         await asyncio.sleep(1)  # Give time for message to send
         await bot.close()
     except Exception as e:
@@ -5105,15 +5180,65 @@ async def test_degraded_notification(interaction: discord.Interaction):
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
-@bot.tree.command(name="global_service_notification", description="Send service notification to all servers (Bot Manager only)")
+@bot.tree.command(name="set_lifecycle_channel", description="Set channel for bot lifecycle notifications (Bot Manager only)")
+@app_commands.describe(channel="Channel to receive bot startup/shutdown notifications")
+async def set_lifecycle_channel(interaction: discord.Interaction, channel: discord.TextChannel):
+    """Set channel for bot lifecycle notifications"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can set lifecycle channels.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    try:
+        # Store the lifecycle channel in guild config
+        success = guild_config_db.set_lifecycle_channel(interaction.guild.id, channel.id)
+        
+        if success:
+            embed = discord.Embed(
+                title="✅ Lifecycle Channel Set",
+                description=f"Bot lifecycle notifications will be sent to {channel.mention}",
+                color=discord.Color.green()
+            )
+            embed.add_field(
+                name="Notifications Include",
+                value="• Bot startup\n• Bot shutdown\n• Bot restart\n• Service status updates",
+                inline=False
+            )
+        else:
+            embed = discord.Embed(
+                title="❌ Database Error",
+                description="Failed to save lifecycle channel configuration.",
+                color=discord.Color.red()
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error setting lifecycle channel: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description=f"Failed to set lifecycle channel: {str(e)}",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="global_service_notification", description="Send service notification to configured channels (Bot Manager only)")
 @app_commands.describe(
+    channel="Channel to send notification to",
     title="Notification title",
     description="Notification description", 
     status="Service status (operational, degraded, outage)",
     details="Additional details"
 )
-async def global_service_notification(interaction: discord.Interaction, title: str, description: str, status: str, details: str = ""):
-    """Send a service notification to all configured servers"""
+async def global_service_notification(interaction: discord.Interaction, channel: discord.TextChannel, title: str, description: str, status: str, details: str = ""):
+    """Send a service notification to specified channel"""
     await interaction.response.defer(ephemeral=True)
     
     # Check if user is a bot manager
