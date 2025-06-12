@@ -64,9 +64,7 @@ class UserDatabase:
                         sc_handle TEXT,
                         verification_code TEXT,
                         step_timestamps TEXT, -- JSON string of step completion times
-                        last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                        attempts_count INTEGER DEFAULT 0,
-                        max_attempts INTEGER DEFAULT 3
+                        last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                     )
                 ''')
                 
@@ -624,20 +622,16 @@ class UserDatabase:
 
     def can_user_attempt_verification(self, discord_id: int) -> tuple[bool, int]:
         """
-        Check if a user can attempt verification (has attempts remaining)
+        Check if a user can attempt verification (unlimited attempts allowed)
         
         Args:
             discord_id: Discord user ID
             
         Returns:
-            tuple[bool, int]: (can_attempt, remaining_attempts)
+            tuple[bool, int]: (can_attempt, remaining_attempts) - always returns (True, 999)
         """
-        max_attempts = 3
-        current_attempts = self.get_verification_attempts_count(discord_id)
-        remaining = max(0, max_attempts - current_attempts)
-        can_attempt = remaining > 0
-        
-        return can_attempt, remaining
+        # No longer limiting verification attempts - users can attempt unlimited times
+        return True, 999
 
     def get_user_verification_state(self, discord_id: int) -> Optional[Dict]:
         """
@@ -695,7 +689,7 @@ class UserDatabase:
                 with sqlite3.connect(self.db_file) as conn:
                     # Get current state
                     cursor = conn.execute('''
-                        SELECT step_timestamps, attempts_count FROM verification_states 
+                        SELECT step_timestamps FROM verification_states 
                         WHERE discord_id = ?
                     ''', (discord_id,))
                     
@@ -704,34 +698,27 @@ class UserDatabase:
                     if result:
                         # Update existing state
                         timestamps = json.loads(result[0]) if result[0] else {}
-                        current_attempts = result[1] if result[1] else 0
-                        
-                        # Increment attempts if generating new code
-                        if step == 'code_generated':
-                            current_attempts += 1
-                        
                         timestamps[step] = datetime.now().isoformat()
                         
                         conn.execute('''
                             UPDATE verification_states 
                             SET current_step = ?, sc_handle = COALESCE(?, sc_handle), 
                                 verification_code = COALESCE(?, verification_code),
-                                step_timestamps = ?, last_updated = ?, attempts_count = ?
+                                step_timestamps = ?, last_updated = ?
                             WHERE discord_id = ?
                         ''', (step, sc_handle, verification_code, json.dumps(timestamps), 
-                              datetime.now(), current_attempts, discord_id))
+                              datetime.now(), discord_id))
                     else:
                         # Create new state
                         timestamps = {step: datetime.now().isoformat()}
-                        initial_attempts = 1 if step == 'code_generated' else 0
                         
                         conn.execute('''
                             INSERT INTO verification_states 
                             (discord_id, current_step, sc_handle, verification_code, 
-                             step_timestamps, attempts_count)
-                            VALUES (?, ?, ?, ?, ?, ?)
+                             step_timestamps)
+                            VALUES (?, ?, ?, ?, ?)
                         ''', (discord_id, step, sc_handle, verification_code, 
-                              json.dumps(timestamps), initial_attempts))
+                              json.dumps(timestamps)))
                     
                     conn.commit()
                     logger.info(f"Updated verification state for Discord ID {discord_id}: {step}")
