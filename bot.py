@@ -5136,7 +5136,7 @@ async def slash_bot_status(interaction: discord.Interaction):
         monitor_details = []
         if status_monitor:
             monitor_details.append("🟢 Status Monitor: Active")
-            monitor_details.append("⏱️ Check Interval: 60s")
+            monitor_details.append("⏱️ Check Interval: 5min")
             
             # Get monitoring statistics
             try:
