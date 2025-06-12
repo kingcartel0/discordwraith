@@ -69,6 +69,20 @@ class UserDatabase:
                     ON verified_users(organization)
                 ''')
                 
+                # Create admin notes table
+                conn.execute('''
+                    CREATE TABLE IF NOT EXISTS admin_notes (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        sc_handle TEXT NOT NULL,
+                        guild_id INTEGER NOT NULL,
+                        admin_id INTEGER NOT NULL,
+                        note_content TEXT NOT NULL,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        UNIQUE(sc_handle, guild_id)
+                    )
+                ''')
+                
                 conn.commit()
                 logger.info("Database initialized successfully")
                 
@@ -756,4 +770,94 @@ class UserDatabase:
                 
         except Exception as e:
             logger.error(f"Error validating user verification code: {str(e)}")
+            return False
+    
+    def add_admin_note(self, sc_handle: str, guild_id: int, admin_id: int, note_content: str) -> bool:
+        """
+        Add or update an admin note for a Star Citizen handle in a specific guild
+        
+        Args:
+            sc_handle: Star Citizen handle
+            guild_id: Discord guild ID
+            admin_id: Discord admin user ID
+            note_content: Content of the note
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            with sqlite3.connect(self.db_file) as conn:
+                conn.execute('''
+                    INSERT OR REPLACE INTO admin_notes 
+                    (sc_handle, guild_id, admin_id, note_content, updated_at)
+                    VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ''', (sc_handle.lower(), guild_id, admin_id, note_content))
+                
+                conn.commit()
+                logger.info(f"Added/updated admin note for {sc_handle} in guild {guild_id} by admin {admin_id}")
+                return True
+                
+        except Exception as e:
+            logger.error(f"Error adding admin note for {sc_handle}: {str(e)}")
+            return False
+    
+    def get_admin_note(self, sc_handle: str, guild_id: int) -> Optional[Dict]:
+        """
+        Get admin note for a Star Citizen handle in a specific guild
+        
+        Args:
+            sc_handle: Star Citizen handle
+            guild_id: Discord guild ID
+            
+        Returns:
+            Optional[Dict]: Note information if found, None otherwise
+        """
+        try:
+            with sqlite3.connect(self.db_file) as conn:
+                cursor = conn.execute('''
+                    SELECT note_content, admin_id, created_at, updated_at
+                    FROM admin_notes
+                    WHERE sc_handle = ? AND guild_id = ?
+                ''', (sc_handle.lower(), guild_id))
+                
+                result = cursor.fetchone()
+                if result:
+                    return {
+                        'note_content': result[0],
+                        'admin_id': result[1],
+                        'created_at': result[2],
+                        'updated_at': result[3]
+                    }
+                return None
+                
+        except Exception as e:
+            logger.error(f"Error getting admin note for {sc_handle}: {str(e)}")
+            return None
+    
+    def delete_admin_note(self, sc_handle: str, guild_id: int) -> bool:
+        """
+        Delete admin note for a Star Citizen handle in a specific guild
+        
+        Args:
+            sc_handle: Star Citizen handle
+            guild_id: Discord guild ID
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            with sqlite3.connect(self.db_file) as conn:
+                cursor = conn.execute('''
+                    DELETE FROM admin_notes
+                    WHERE sc_handle = ? AND guild_id = ?
+                ''', (sc_handle.lower(), guild_id))
+                
+                conn.commit()
+                if cursor.rowcount > 0:
+                    logger.info(f"Deleted admin note for {sc_handle} in guild {guild_id}")
+                    return True
+                return False
+                
+        except Exception as e:
+            logger.error(f"Error deleting admin note for {sc_handle}: {str(e)}")
             return False
