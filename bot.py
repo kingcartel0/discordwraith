@@ -259,20 +259,29 @@ async def set_organization(ctx, *, org_name: str):
     Admin command to set the Star Citizen organization
     Usage: !setorg <organization_name>
     """
-    config.SC_ORGANIZATION = org_name
+    # Save to guild-specific database
+    success = guild_config_db.set_organization(ctx.guild.id, org_name)
     
-    embed = discord.Embed(
-        title="✅ Configuration Updated",
-        description=f"Star Citizen organization set to: `{org_name}`",
-        color=discord.Color.green()
-    )
-    embed.add_field(
-        name="Next Steps",
-        value="Users can now verify their membership using:\n1. `/generate_code <sc_handle>` to get a verification code\n2. Add the code to their SC profile bio/signature\n3. `/complete_verification <sc_handle>` to finish verification",
-        inline=False
-    )
+    if success:
+        embed = discord.Embed(
+            title="✅ Configuration Updated",
+            description=f"Star Citizen organization set to: `{org_name}`",
+            color=discord.Color.green()
+        )
+        embed.add_field(
+            name="Next Steps",
+            value="Users can now verify their membership using:\n1. `/generate_code <sc_handle>` to get a verification code\n2. Add the code to their SC profile bio/signature\n3. `/complete_verification <sc_handle>` to finish verification",
+            inline=False
+        )
+        logger.info(f"Organization set to {org_name} for guild {ctx.guild.id} by {ctx.author}")
+    else:
+        embed = discord.Embed(
+            title="❌ Configuration Error",
+            description="Failed to save organization setting. Please try again.",
+            color=discord.Color.red()
+        )
+    
     await ctx.send(embed=embed)
-    logger.info(f"Organization set to {org_name} by {ctx.author}")
 
 @bot.command(name='setrole')
 @commands.has_permissions(administrator=True)
@@ -291,15 +300,24 @@ async def set_verified_role(ctx, *, role_name: str):
         await ctx.send(embed=embed)
         return
 
-    config.VERIFIED_ROLE_NAME = role_name
+    # Save to guild-specific database
+    success = guild_config_db.set_verified_role(ctx.guild.id, role_name)
     
-    embed = discord.Embed(
-        title="✅ Configuration Updated",
-        description=f"Verified role set to: `{role_name}`",
-        color=discord.Color.green()
-    )
+    if success:
+        embed = discord.Embed(
+            title="✅ Configuration Updated",
+            description=f"Verified role set to: `{role_name}`",
+            color=discord.Color.green()
+        )
+        logger.info(f"Verified role set to {role_name} for guild {ctx.guild.id} by {ctx.author}")
+    else:
+        embed = discord.Embed(
+            title="❌ Configuration Error",
+            description="Failed to save role setting. Please try again.",
+            color=discord.Color.red()
+        )
+    
     await ctx.send(embed=embed)
-    logger.info(f"Verified role set to {role_name} by {ctx.author}")
 
 @bot.command(name='listverified')
 @commands.has_permissions(administrator=True)
@@ -350,25 +368,28 @@ async def setup_server(ctx):
     Usage: !setup
     """
     try:
+        # Get guild-specific role name
+        guild_role = get_guild_verified_role(ctx.guild.id)
+        
         # Check if verified role exists
-        role = discord.utils.get(ctx.guild.roles, name=config.VERIFIED_ROLE_NAME)
+        role = discord.utils.get(ctx.guild.roles, name=guild_role)
         
         if role:
             embed = discord.Embed(
                 title="✅ Setup Complete",
-                description=f"The '{config.VERIFIED_ROLE_NAME}' role already exists.",
+                description=f"The '{guild_role}' role already exists.",
                 color=discord.Color.green()
             )
         else:
             # Create the verified role
             role = await ctx.guild.create_role(
-                name=config.VERIFIED_ROLE_NAME,
+                name=guild_role,
                 color=discord.Color.green(),
                 reason="Created by Star Citizen verification bot"
             )
             embed = discord.Embed(
                 title="✅ Setup Complete",
-                description=f"Created the '{config.VERIFIED_ROLE_NAME}' role successfully.",
+                description=f"Created the '{guild_role}' role successfully.",
                 color=discord.Color.green()
             )
         
@@ -600,7 +621,8 @@ async def slash_status(interaction: discord.Interaction):
         embed.add_field(name="Verified At", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
         
         # Check if user has the verified role
-        role = discord.utils.get(interaction.guild.roles, name=config.VERIFIED_ROLE_NAME)
+        guild_role = get_guild_verified_role(interaction.guild.id)
+        role = discord.utils.get(interaction.guild.roles, name=guild_role)
         has_role = role and role in interaction.user.roles
         embed.add_field(name="Role Status", value="✅ Has verified role" if has_role else "❌ Missing verified role", inline=False)
     else:
@@ -619,25 +641,28 @@ async def slash_setup(interaction: discord.Interaction):
     await interaction.response.defer()
     
     try:
+        # Get guild-specific role name
+        guild_role = get_guild_verified_role(interaction.guild.id)
+        
         # Check if verified role exists
-        role = discord.utils.get(interaction.guild.roles, name=config.VERIFIED_ROLE_NAME)
+        role = discord.utils.get(interaction.guild.roles, name=guild_role)
         
         if role:
             embed = discord.Embed(
                 title="✅ Setup Complete",
-                description=f"The '{config.VERIFIED_ROLE_NAME}' role already exists.",
+                description=f"The '{guild_role}' role already exists.",
                 color=discord.Color.green()
             )
         else:
             # Create the verified role
             role = await interaction.guild.create_role(
-                name=config.VERIFIED_ROLE_NAME,
+                name=guild_role,
                 color=discord.Color.green(),
                 reason="Created by Star Citizen verification bot"
             )
             embed = discord.Embed(
                 title="✅ Setup Complete",
-                description=f"Created the '{config.VERIFIED_ROLE_NAME}' role successfully.",
+                description=f"Created the '{guild_role}' role successfully.",
                 color=discord.Color.green()
             )
         
