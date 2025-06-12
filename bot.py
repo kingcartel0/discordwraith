@@ -1010,7 +1010,7 @@ async def slash_unverify(interaction: discord.Interaction):
             )
             embed.add_field(
                 name="Changes Made",
-                value=f"• Removed from verified users database\n• {'Role removed' if role_removed else 'Role removal failed (check permissions)'}\n• Organization: `{organization}`\n• All verification data cleared",
+                value=f"• Removed from verified users database\n• {'Role removed' if role_removed else 'Role removal failed (check permissions)'}\n• Organization: `{organization}`\n• All verification codes cleared\n• All verification data cleared",
                 inline=False
             )
             embed.add_field(
