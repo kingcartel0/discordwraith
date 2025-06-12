@@ -5407,11 +5407,11 @@ class RestartConfirmationView(discord.ui.View):
         # Log the restart
         logger.info(f"Bot restart initiated by {interaction.user} ({interaction.user.id})")
         
-        # Send shutdown notification to the hardcoded channel
+        # Send restart notification to lifecycle channels
         try:
-            await send_shutdown_notification(manual_restart=True, initiator=interaction.user)
+            await send_lifecycle_notification("restart", interaction.user.display_name)
         except Exception as e:
-            logger.error(f"Failed to send shutdown notification: {e}")
+            logger.error(f"Failed to send restart notification: {e}")
         
         # Give a moment for the message to send, then restart
         await asyncio.sleep(2)
@@ -5442,6 +5442,54 @@ class RestartConfirmationView(discord.ui.View):
             )
             # Note: We can't edit the message here as we don't have access to it
             # The timeout will be handled by disabling the view
+
+@bot.tree.command(name="force_sync", description="Force sync all slash commands (Bot Manager only)")
+async def force_sync_command(interaction: discord.Interaction):
+    """Force sync all slash commands globally"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can force sync slash commands.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed)
+        return
+    
+    try:
+        # Force sync all commands globally
+        synced = await bot.tree.sync()
+        
+        embed = discord.Embed(
+            title="✅ Commands Synced Successfully",
+            description=f"Successfully synced {len(synced)} slash commands globally.",
+            color=discord.Color.green(),
+            timestamp=discord.utils.utcnow()
+        )
+        
+        embed.add_field(
+            name="📊 Sync Details",
+            value=f"```yaml\nCommands: {len(synced)}\nScope: Global\nInitiated by: {interaction.user.display_name}```",
+            inline=False
+        )
+        
+        # Log sync details
+        logger.info(f"Force sync initiated by {interaction.user} ({interaction.user.id})")
+        for i, command in enumerate(synced, 1):
+            logger.info(f"Synced command {i}: {command.name} (ID: {command.id})")
+        
+        await interaction.followup.send(embed=embed)
+        
+    except Exception as e:
+        logger.error(f"Failed to force sync commands: {e}")
+        embed = discord.Embed(
+            title="❌ Sync Failed",
+            description=f"Failed to sync commands: {str(e)}",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed)
 
 @bot.tree.command(name="restart_bot", description="Restart the bot (Bot Manager only)")
 async def restart_bot_command(interaction: discord.Interaction):
