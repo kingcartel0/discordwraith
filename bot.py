@@ -413,7 +413,7 @@ async def send_guild_join_notification(guild: discord.Guild):
         import datetime
         # Get all configured lifecycle channels
         conn = psycopg2.connect(DATABASE_URL)
-        cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cursor = conn.cursor()
         
         cursor.execute("""
             SELECT guild_id, lifecycle_channel_id 
@@ -421,7 +421,8 @@ async def send_guild_join_notification(guild: discord.Guild):
             WHERE lifecycle_channel_id IS NOT NULL
         """)
         
-        lifecycle_configs = cursor.fetchall()
+        results = cursor.fetchall()
+        lifecycle_configs = [{'guild_id': row[0], 'lifecycle_channel_id': row[1]} for row in results]
         cursor.close()
         conn.close()
         
@@ -462,13 +463,13 @@ async def send_guild_join_notification(guild: discord.Guild):
         embed.add_field(
             name="🤖 Bot Status",
             value=f"**Total Servers:** {len(bot.guilds):,}\n"
-                  f"**Total Members:** {sum(g.member_count for g in bot.guilds):,}",
+                  f"**Total Members:** {sum(g.member_count or 0 for g in bot.guilds):,}",
             inline=True
         )
         
         embed.set_footer(
             text="Star Citizen Verification Bot",
-            icon_url=bot.user.avatar.url if bot.user.avatar else None
+            icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
         )
         
         # Send to all configured lifecycle channels
@@ -502,7 +503,7 @@ async def send_guild_remove_notification(guild: discord.Guild):
         import datetime
         # Get all configured lifecycle channels
         conn = psycopg2.connect(DATABASE_URL)
-        cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cursor = conn.cursor()
         
         cursor.execute("""
             SELECT guild_id, lifecycle_channel_id 
@@ -510,7 +511,8 @@ async def send_guild_remove_notification(guild: discord.Guild):
             WHERE lifecycle_channel_id IS NOT NULL
         """)
         
-        lifecycle_configs = cursor.fetchall()
+        results = cursor.fetchall()
+        lifecycle_configs = [{'guild_id': row[0], 'lifecycle_channel_id': row[1]} for row in results]
         cursor.close()
         conn.close()
         
@@ -551,13 +553,13 @@ async def send_guild_remove_notification(guild: discord.Guild):
         embed.add_field(
             name="🤖 Bot Status",
             value=f"**Total Servers:** {len(bot.guilds):,}\n"
-                  f"**Total Members:** {sum(g.member_count for g in bot.guilds):,}",
+                  f"**Total Members:** {sum(g.member_count or 0 for g in bot.guilds):,}",
             inline=True
         )
         
         embed.set_footer(
             text="Star Citizen Verification Bot",
-            icon_url=bot.user.avatar.url if bot.user.avatar else None
+            icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
         )
         
         # Send to all configured lifecycle channels
