@@ -1548,17 +1548,16 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
         await interaction.followup.send(embed=embed, ephemeral=True)
         return
 
-    # Check if user has an existing verification code and offer to replace it
-    user_id = interaction.user.id
-    existing_code = db.get_verification_code(user_id)
-    if existing_code:
-        # User has an existing code - we'll replace it with a new one
-        logger.info(f"User {user_id} has existing code for handle {existing_code['sc_handle']}, generating new code for {sc_handle}")
-    
     # Generate a globally unique verification code with retry logic for this specific user
+    # The database will automatically remove any existing codes for this user
     verification_code = None
     max_attempts = 10
     user_id = interaction.user.id
+    
+    # Log if user has existing code that will be replaced
+    existing_code = db.get_verification_code(user_id)
+    if existing_code:
+        logger.info(f"User {user_id} has existing code for handle {existing_code['sc_handle']}, will replace with new code for {sc_handle}")
     
     for attempt in range(max_attempts):
         candidate_code = ''.join(random.choices(string.digits, k=10))
