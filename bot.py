@@ -3026,7 +3026,14 @@ class PersistentWipeConfirmationView(discord.ui.View):
 
     @discord.ui.button(label='🗑️ Yes, Wipe All', style=discord.ButtonStyle.danger, custom_id='persistent_confirm_wipe')
     async def confirm_wipe(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.defer(ephemeral=True)
+        try:
+            await interaction.response.defer(ephemeral=True)
+        except discord.NotFound:
+            logger.warning(f"Interaction expired for confirm wipe from {interaction.user}")
+            return
+        except Exception as e:
+            logger.error(f"Error deferring confirm wipe interaction: {e}")
+            return
         
         if not interaction.user.guild_permissions.administrator:
             embed = discord.Embed(
@@ -3076,7 +3083,14 @@ class PersistentWipeConfirmationView(discord.ui.View):
 
     @discord.ui.button(label='❌ Cancel', style=discord.ButtonStyle.secondary, custom_id='persistent_cancel_wipe')
     async def cancel_wipe(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.defer(ephemeral=True)
+        try:
+            await interaction.response.defer(ephemeral=True)
+        except discord.NotFound:
+            logger.warning(f"Interaction expired for cancel wipe from {interaction.user}")
+            return
+        except Exception as e:
+            logger.error(f"Error deferring cancel wipe interaction: {e}")
+            return
         
         embed = discord.Embed(
             title="✅ Operation Cancelled",
@@ -3097,8 +3111,15 @@ class VerificationView(discord.ui.View):
 
     @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='persistent_verification_start')
     async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        modal = VerificationModal()
-        await interaction.response.send_modal(modal)
+        try:
+            modal = VerificationModal()
+            await interaction.response.send_modal(modal)
+        except discord.NotFound:
+            logger.warning(f"Interaction expired for verification button from {interaction.user}")
+            return
+        except Exception as e:
+            logger.error(f"Error sending verification modal: {e}")
+            return
 
 @bot.tree.command(name="verification_panel", description="Send a verification panel to the current channel (Admin only)")
 @app_commands.default_permissions(administrator=True)
