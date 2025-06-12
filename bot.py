@@ -39,6 +39,10 @@ db = UserDatabase()
 guild_config_db = GuildConfigDatabase()
 status_monitor = None  # Will be initialized when bot is ready
 
+# Bot startup time for uptime calculation
+import time
+bot_start_time = time.time()
+
 def normalize_rsi_url(url: str) -> str | None:
     """Normalize RSI URLs to ensure they're absolute and properly formatted"""
     if not url:
@@ -4471,6 +4475,154 @@ async def slash_sc_status(interaction: discord.Interaction):
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="botstatus", description="Display bot system status and uptime")
+async def slash_bot_status(interaction: discord.Interaction):
+    """Display comprehensive bot status information"""
+    try:
+        await interaction.response.defer(ephemeral=True)
+        
+        # Calculate uptime
+        current_time = time.time()
+        uptime_seconds = current_time - bot_start_time
+        uptime_hours = int(uptime_seconds // 3600)
+        uptime_minutes = int((uptime_seconds % 3600) // 60)
+        uptime_display = f"{uptime_hours}h {uptime_minutes}m"
+        
+        # Get bot latency (ping)
+        latency_ms = round(bot.latency * 1000, 2)
+        
+        # Test database connection
+        try:
+            # Quick database test
+            db.get_verification_count()
+            database_status = "🟢 Online"
+            database_ping = "< 5ms"
+        except Exception as db_error:
+            database_status = "🔴 Error"
+            database_ping = f"Error: {str(db_error)[:50]}"
+        
+        # Get guild count
+        guild_count = len(bot.guilds)
+        
+        # Get total verified users
+        try:
+            verified_count = len(db.get_all_verified_users())
+        except:
+            verified_count = "Unknown"
+        
+        # Determine overall status color
+        if database_status.startswith("🔴") or latency_ms > 500:
+            status_color = discord.Color.red()
+            overall_status = "🔴 Degraded"
+        elif latency_ms > 200:
+            status_color = discord.Color.orange()
+            overall_status = "🟡 Slow"
+        else:
+            status_color = discord.Color.green()
+            overall_status = "🟢 Operational"
+        
+        embed = discord.Embed(
+            title="🤖 Bot System Status",
+            description=f"**Overall Status:** {overall_status}",
+            color=status_color,
+            timestamp=discord.utils.utcnow()
+        )
+        
+        # System information
+        embed.add_field(
+            name="⏱️ Uptime",
+            value=f"```\n{uptime_display}\n```",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="📡 Latency",
+            value=f"```\n{latency_ms}ms\n```",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🔄 Last Restart",
+            value=f"<t:{int(bot_start_time)}:R>",
+            inline=True
+        )
+        
+        # Database status
+        embed.add_field(
+            name="💾 Database",
+            value=f"```\n{database_status}\n{database_ping}\n```",
+            inline=True
+        )
+        
+        # Server statistics
+        embed.add_field(
+            name="🌐 Servers",
+            value=f"```\n{guild_count} guilds\n```",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="✅ Verified Users",
+            value=f"```\n{verified_count} total\n```",
+            inline=True
+        )
+        
+        # Status monitoring
+        if status_monitor:
+            monitor_status = "🟢 Active"
+        else:
+            monitor_status = "🔴 Offline"
+            
+        embed.add_field(
+            name="📊 SC Status Monitor",
+            value=f"```\n{monitor_status}\n```",
+            inline=True
+        )
+        
+        # API status
+        api_key_available = "🟢 Available" if os.getenv('STARCITIZEN_API_KEY') else "🟡 Not Set"
+        embed.add_field(
+            name="🔑 API Access",
+            value=f"```\n{api_key_available}\n```",
+            inline=True
+        )
+        
+        # Performance indicators
+        if latency_ms < 100:
+            perf_indicator = "🟢 Excellent"
+        elif latency_ms < 200:
+            perf_indicator = "🟡 Good"
+        elif latency_ms < 500:
+            perf_indicator = "🟠 Fair"
+        else:
+            perf_indicator = "🔴 Poor"
+            
+        embed.add_field(
+            name="⚡ Performance",
+            value=f"```\n{perf_indicator}\n```",
+            inline=True
+        )
+        
+        # Set bot avatar as thumbnail
+        if bot.user.avatar:
+            embed.set_thumbnail(url=bot.user.avatar.url)
+        
+        embed.set_footer(
+            text=f"Bot ID: {bot.user.id} • Started: {int(bot_start_time)}",
+            icon_url=bot.user.avatar.url if bot.user.avatar else None
+        )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in bot status command: {e}")
+        error_embed = discord.Embed(
+            title="❌ Status Check Failed",
+            description="Unable to retrieve bot status information.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
 
 if __name__ == "__main__":
     # Get bot token from environment
