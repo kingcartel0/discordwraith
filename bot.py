@@ -1858,6 +1858,19 @@ async def slash_setupdateschannel(interaction: discord.Interaction, channel_id: 
             
             logger.info(f"Updates channel set to {channel.name} ({channel_id}) by {interaction.user}")
             await interaction.followup.send(embed=embed)
+            
+            # Send initial status update to the new channel
+            if status_monitor:
+                try:
+                    guilds_with_updates = [{
+                        'guild': interaction.guild,
+                        'channel': channel,
+                        'config': guild_config_db.get_guild_config(interaction.guild.id)
+                    }]
+                    await status_monitor.send_status_summary(guilds_with_updates)
+                    logger.info(f"Sent initial status update to newly configured channel in {interaction.guild.name}")
+                except Exception as e:
+                    logger.error(f"Failed to send initial status update: {e}")
         else:
             embed = discord.Embed(
                 title="❌ Error",
