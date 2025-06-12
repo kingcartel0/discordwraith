@@ -3230,10 +3230,11 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
         profile_url = await verifier.get_citizen_profile_url(sc_handle)
         
         try:
-            response = await verifier.session.get(profile_url, timeout=10)
+            response = verifier.session.get(profile_url, timeout=10)
             response.raise_for_status()
             
             from bs4 import BeautifulSoup
+            import re
             soup = BeautifulSoup(response.text, 'html.parser')
             
             # Initialize profile data
@@ -3281,8 +3282,7 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                 elements_with_style = soup.find_all(['div', 'span'], style=True)
                 for element in elements_with_style:
                     style = element.get('style', '')
-                    if 'background-image' in style:
-                        import re
+                    if style and 'background-image' in style:
                         pic_match = re.search(r'background-image:\s*url\(["\']?([^"\']+)["\']?\)', style)
                         if pic_match:
                             pic_src = pic_match.group(1)
@@ -3373,33 +3373,35 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
             if profile_data['profile_picture']:
                 embed.set_thumbnail(url=profile_data['profile_picture'])
             
-            # Add profile fields
+            # Add profile fields - only include non-empty values
             embed.add_field(
                 name="👤 Handle",
                 value=f"`{profile_data['handle']}`",
                 inline=True
             )
             
-            embed.add_field(
-                name="📅 Enlisted",
-                value=profile_data['enlisted'],
-                inline=True
-            )
+            if profile_data['enlisted'] and profile_data['enlisted'] != "Not found":
+                embed.add_field(
+                    name="📅 Enlisted",
+                    value=profile_data['enlisted'],
+                    inline=True
+                )
             
-            embed.add_field(
-                name="🎖️ Rank",
-                value=profile_data['rank'],
-                inline=True
-            )
+            if profile_data['rank'] and profile_data['rank'] != "Not found":
+                embed.add_field(
+                    name="🎖️ Rank",
+                    value=profile_data['rank'],
+                    inline=True
+                )
             
-            if profile_data['organization'] != "Not visible":
+            if profile_data['organization'] and profile_data['organization'] not in ["Not visible", "Not found", ""]:
                 embed.add_field(
                     name="🏢 Organization",
                     value=profile_data['organization'],
                     inline=True
                 )
             
-            if profile_data['bio'] != "Not available":
+            if profile_data['bio'] and profile_data['bio'] not in ["Not available", "Not found", ""]:
                 embed.add_field(
                     name="📝 Bio",
                     value=profile_data['bio'],
