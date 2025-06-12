@@ -7,6 +7,7 @@ import os
 import random
 import string
 import re
+from typing import Optional
 from dotenv import load_dotenv
 from bs4 import BeautifulSoup
 from config import Config
@@ -1225,7 +1226,7 @@ async def slash_verify(interaction: discord.Interaction, sc_handle: str):
                     )
                     
                     # Log verification to channel
-                    await log_verification_to_channel(interaction.user, sc_handle, guild_org)
+                    await log_verification_to_channel(interaction.user, sc_handle, guild_org, interaction.guild.id)
                     
                     logger.info(f"Successfully verified {interaction.user} ({interaction.user.id}) as {sc_handle}")
                     
@@ -1804,7 +1805,7 @@ async def slash_botinfo(interaction: discord.Interaction):
     if interaction.user.guild_permissions.administrator:
         embed.add_field(
             name="Admin Commands",
-            value="• `/setorg <org>` - Set organization\n• `/setrole <role>` - Set verified role\n• `/listverified` - List verified users",
+            value="• `/setorg <org>` - Set organization\n• `/setrole <role>` - Set verified role\n• `/setlogchannel <channel>` - Set verification log channel\n• `/listverified` - List verified users",
             inline=False
         )
 
@@ -1832,7 +1833,7 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
         if interaction.user.guild_permissions.administrator:
             embed.add_field(
                 name="⚙️ Admin Commands",
-                value="• `/setup` - Setup server roles\n• `/setorg <name>` - Set organization\n• `/setrole <name>` - Set verified role\n• `/listverified` - List verified users",
+                value="• `/setup` - Setup server roles\n• `/setorg <name>` - Set organization\n• `/setrole <name>` - Set verified role\n• `/setlogchannel <channel>` - Set verification log channel\n• `/listverified` - List verified users",
                 inline=False
             )
         
@@ -3034,7 +3035,7 @@ class PersistentCompleteVerificationView(discord.ui.View):
                         logger.error(f"Error adding role or setting nickname: {role_error}")
                     
                     # Log verification to channel
-                    await log_verification_to_channel(interaction.user, code_data['sc_handle'], guild_org)
+                    await log_verification_to_channel(interaction.user, code_data['sc_handle'], guild_org, interaction.guild.id)
                     
                     embed = discord.Embed(
                         title="✅ Verification Complete!",
