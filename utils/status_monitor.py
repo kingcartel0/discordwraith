@@ -1594,3 +1594,202 @@ class SCStatusMonitor:
         except Exception as e:
             logger.error(f"Error getting system health summary: {e}")
             return "❓ System health unknown"
+    
+    async def create_comprehensive_status_embed(self, guild_id: int, status_data: Dict) -> Optional['discord.Embed']:
+        """Create comprehensive status embed with Platform, PU, Arena Commander details"""
+        try:
+            import discord
+            
+            # Parse component status
+            components = status_data.get('components', [])
+            component_status = self.parse_component_status(components)
+            
+            # Categorize key Star Citizen services
+            platform_services = []
+            pu_services = []
+            ac_services = []
+            general_services = []
+            
+            operational_count = 0
+            degraded_count = 0
+            down_count = 0
+            maintenance_count = 0
+            
+            for service_name, service_data in component_status.items():
+                status = service_data.get('status', 'unknown')
+                service_lower = service_name.lower()
+                
+                # Count by status
+                if status == 'operational':
+                    operational_count += 1
+                elif status in ['degraded_performance', 'partial_outage']:
+                    degraded_count += 1
+                elif status in ['major_outage']:
+                    down_count += 1
+                elif status == 'under_maintenance':
+                    maintenance_count += 1
+                
+                # Categorize by service type
+                if any(keyword in service_lower for keyword in ['platform', 'login', 'authentication', 'account']):
+                    platform_services.append({'name': service_name, 'status': status})
+                elif any(keyword in service_lower for keyword in ['universe', 'pu', 'persistent', 'game server']):
+                    pu_services.append({'name': service_name, 'status': status})
+                elif any(keyword in service_lower for keyword in ['arena', 'commander', 'ac', 'simulation']):
+                    ac_services.append({'name': service_name, 'status': status})
+                else:
+                    general_services.append({'name': service_name, 'status': status})
+            
+            # Determine overall health
+            total_services = len(component_status)
+            if down_count > 0:
+                color = 0xFF3B30
+                status_indicator = "🔴"
+                main_title = "SERVICE OUTAGE"
+                description = f"**{down_count}** service{'s' if down_count != 1 else ''} offline"
+            elif degraded_count > 0:
+                color = 0xFF9500
+                status_indicator = "🟡"
+                main_title = "PERFORMANCE ISSUES"
+                description = f"**{degraded_count}** service{'s' if degraded_count != 1 else ''} degraded"
+            elif maintenance_count > 0:
+                color = 0x007AFF
+                status_indicator = "🔧"
+                main_title = "MAINTENANCE ACTIVE"
+                description = f"**{maintenance_count}** service{'s' if maintenance_count != 1 else ''} in maintenance"
+            else:
+                color = 0x34C759
+                status_indicator = "🟢"
+                main_title = "ALL SYSTEMS OPERATIONAL"
+                description = f"All **{operational_count}** services online"
+            
+            embed = discord.Embed(
+                title=f"{status_indicator} Star Citizen Status",
+                description=f"**{main_title}**\n{description}",
+                color=color,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            embed.set_thumbnail(url="https://robertsspaceindustries.com/rsi/static/images/SC_logo_clear_bg.png")
+            
+            # Platform Services Status
+            if platform_services:
+                platform_status = self._format_service_list(platform_services[:3])
+                embed.add_field(
+                    name="🌐 Platform & Authentication",
+                    value=platform_status,
+                    inline=True
+                )
+            
+            # Persistent Universe Status
+            if pu_services:
+                pu_status = self._format_service_list(pu_services[:3])
+                embed.add_field(
+                    name="🚀 Persistent Universe",
+                    value=pu_status,
+                    inline=True
+                )
+            
+            # Arena Commander Status
+            if ac_services:
+                ac_status = self._format_service_list(ac_services[:3])
+                embed.add_field(
+                    name="⚔️ Arena Commander",
+                    value=ac_status,
+                    inline=True
+                )
+            
+            # Latest Incident with severity and timeline
+            incidents = status_data.get('incidents', [])
+            if incidents:
+                latest_incident = incidents[0]
+                name = latest_incident.get('name', 'Unknown Incident')
+                status = latest_incident.get('status', 'investigating')
+                impact = latest_incident.get('impact', 'minor')
+                created_at = latest_incident.get('created_at')
+                
+                # Get latest update
+                updates = latest_incident.get('incident_updates', [])
+                latest_update = updates[0] if updates else {}
+                update_time = latest_update.get('created_at')
+                update_body = latest_update.get('body', '')
+                
+                # Format impact severity
+                severity_colors = {
+                    'critical': '🔴 **CRITICAL**',
+                    'major': '🟠 **MAJOR**',
+                    'minor': '🟡 **MINOR**',
+                    'none': '🔵 **MINIMAL**'
+                }
+                severity_text = severity_colors.get(impact.lower(), '⚪ **UNKNOWN**')
+                
+                # Format status
+                status_text = status.replace('_', ' ').title()
+                
+                incident_info = f"{severity_text}\n**{name}**\n`{status_text}`"
+                
+                # Add timeline
+                if created_at:
+                    start_time = self.parse_timestamp(created_at)
+                    if start_time:
+                        incident_info += f"\n*Started: <t:{int(start_time.timestamp())}:R>*"
+                
+                if update_time and update_time != created_at:
+                    last_update_time = self.parse_timestamp(update_time)
+                    if last_update_time:
+                        incident_info += f"\n*Updated: <t:{int(last_update_time.timestamp())}:R>*"
+                
+                # Add brief update if available
+                if update_body and len(update_body) <= 100:
+                    clean_body = update_body.replace('\n', ' ').strip()
+                    incident_info += f"\n*{clean_body}*"
+                
+                embed.add_field(
+                    name="📢 Latest Incident",
+                    value=incident_info,
+                    inline=False
+                )
+            
+            # System Overview
+            overview_lines = []
+            if operational_count > 0:
+                overview_lines.append(f"🟢 **{operational_count}** operational")
+            if degraded_count > 0:
+                overview_lines.append(f"🟡 **{degraded_count}** degraded")
+            if down_count > 0:
+                overview_lines.append(f"🔴 **{down_count}** offline")
+            if maintenance_count > 0:
+                overview_lines.append(f"🔧 **{maintenance_count}** maintenance")
+            
+            if overview_lines:
+                embed.add_field(
+                    name="📊 System Overview",
+                    value=" • ".join(overview_lines),
+                    inline=False
+                )
+            
+            embed.set_footer(text="Star Citizen Status • Real-time monitoring")
+            
+            return embed
+            
+        except Exception as e:
+            logger.error(f"Error creating comprehensive status embed: {e}")
+            return None
+    
+    def _format_service_list(self, services: List[Dict]) -> str:
+        """Format service list with status indicators"""
+        status_emojis = {
+            'operational': '🟢',
+            'degraded_performance': '🟡',
+            'partial_outage': '🟡',
+            'major_outage': '🔴',
+            'under_maintenance': '🔧'
+        }
+        
+        formatted = []
+        for service in services:
+            name = service['name']
+            status = service['status']
+            emoji = status_emojis.get(status, '⚪')
+            formatted.append(f"{emoji} {name}")
+        
+        return "\n".join(formatted) if formatted else "No services found"
