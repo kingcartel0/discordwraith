@@ -2444,7 +2444,7 @@ class CompleteVerificationView(discord.ui.View):
             await message.edit(embed=fail_embed)
             return
         
-        # Add user to database
+        # All verification steps completed successfully - now add to database
         success = db.add_verified_user(interaction.user.id, self.sc_handle, guild_org)
         if not success:
             error_embed = discord.Embed(
