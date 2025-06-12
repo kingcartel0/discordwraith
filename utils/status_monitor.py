@@ -41,7 +41,7 @@ class SCStatusMonitor:
     async def start_monitoring(self):
         """Start the status monitoring loop"""
         self.session = aiohttp.ClientSession()
-        logger.info("Starting Star Citizen status monitoring (every 1 minute)")
+        logger.info("Starting Star Citizen status monitoring (every 5 minutes)")
         
         while True:
             try:
@@ -49,8 +49,8 @@ class SCStatusMonitor:
             except Exception as e:
                 logger.error(f"Error in status monitoring: {e}")
             
-            # Wait 1 minute before next check
-            await asyncio.sleep(60)
+            # Wait 5 minutes before next check
+            await asyncio.sleep(300)
     
     async def stop_monitoring(self):
         """Stop the monitoring and close session"""
