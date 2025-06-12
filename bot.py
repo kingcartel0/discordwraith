@@ -938,9 +938,13 @@ async def log_verification_to_channel(user: discord.User, sc_handle: str, organi
             color=discord.Color.green()
         )
         
+        # Format the enlisted date for better readability
+        enlisted_date = profile_info.get('enlisted', 'Date not found')
+        formatted_enlisted = format_enlisted_date(enlisted_date) if enlisted_date else 'Date not available'
+        
         log_embed.add_field(
             name="👤 Profile Information",
-            value=f"**Discord:** {user.mention}\n**SC Handle:** {sc_handle}\n**Enlisted:** {profile_info.get('enlisted', 'Date not found')}",
+            value=f"**Discord:** {user.mention}\n**SC Handle:** {sc_handle}\n**Enlisted:** {formatted_enlisted}",
             inline=False
         )
         
@@ -1136,8 +1140,14 @@ async def fetch_sc_profile_info(sc_handle: str) -> dict:
     return profile_info
 
 def format_enlisted_date(date_str: str) -> str:
-    """Format enlisted date to a consistent format"""
+    """Format enlisted date to a consistent, readable format"""
     try:
+        if not date_str or date_str.lower() in ['date not found', 'not found', '']:
+            return "Date not available"
+            
+        # Clean the input string
+        date_str = date_str.strip()
+        
         # Common month abbreviations mapping
         month_mapping = {
             'jan': 'January', 'feb': 'February', 'mar': 'March', 'apr': 'April',
