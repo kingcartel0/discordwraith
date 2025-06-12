@@ -1133,6 +1133,45 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
         # Return absolute URLs as-is
         return url
 
+    def _format_enlisted_date(self, date_str: str) -> str:
+        """Format enlisted date to a consistent format"""
+        try:
+            from datetime import datetime
+            
+            # Common month abbreviations mapping
+            month_mapping = {
+                'jan': 'January', 'feb': 'February', 'mar': 'March', 'apr': 'April',
+                'may': 'May', 'jun': 'June', 'jul': 'July', 'aug': 'August',
+                'sep': 'September', 'oct': 'October', 'nov': 'November', 'dec': 'December'
+            }
+            
+            # Clean the date string
+            date_str = date_str.strip().replace(',', '')
+            
+            # Try to parse and reformat
+            for abbrev, full_name in month_mapping.items():
+                if abbrev in date_str.lower():
+                    # Replace abbreviated month with full name
+                    formatted = re.sub(abbrev, full_name, date_str, flags=re.IGNORECASE)
+                    # Ensure proper format: Month Day, Year
+                    parts = formatted.split()
+                    if len(parts) >= 3:
+                        month = parts[0]
+                        day = parts[1].replace(',', '')
+                        year = parts[2]
+                        return f"{month} {day}, {year}"
+                    break
+            
+            # If no abbreviation found, return as-is but ensure comma format
+            if ',' not in date_str and len(date_str.split()) == 3:
+                parts = date_str.split()
+                return f"{parts[0]} {parts[1]}, {parts[2]}"
+            
+            return date_str
+            
+        except Exception:
+            return date_str
+
     async def fetch_and_confirm_profile(self, interaction: discord.Interaction, sc_handle: str):
         # Create loading message
         loading_embed = discord.Embed(
@@ -1266,7 +1305,9 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
                     # Validate it looks like a reasonable date
                     if any(month in date_str.lower() for month in ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 
                                                                    'jul', 'aug', 'sep', 'oct', 'nov', 'dec']):
-                        profile_info['enlisted'] = date_str.strip()
+                        # Format the date more consistently
+                        formatted_date = self._format_enlisted_date(date_str.strip())
+                        profile_info['enlisted'] = formatted_date
                         break
                 if profile_info['enlisted'] != "Date not found":
                     break
@@ -1279,7 +1320,8 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
                     date_match = re.search(r'(\w+\s+\d{1,2},?\s+\d{4})', text)
                     if date_match and any(month in text.lower() for month in ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 
                                                                                'jul', 'aug', 'sep', 'oct', 'nov', 'dec']):
-                        profile_info['enlisted'] = date_match.group(1)
+                        formatted_date = self._format_enlisted_date(date_match.group(1))
+                        profile_info['enlisted'] = formatted_date
                         break
             
             # Try to find organization info
@@ -1315,7 +1357,9 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
                 inline=False
             )
             
-
+            # Set profile picture as thumbnail if available
+            if profile_info['profile_picture']:
+                confirm_embed.set_thumbnail(url=profile_info['profile_picture'])
             
             confirm_embed.set_footer(text="Make sure this information matches your account")
             
