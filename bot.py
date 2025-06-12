@@ -3255,14 +3255,21 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                 if name_element:
                     profile_data['display_name'] = name_element.get_text(strip=True)
             
-            # Extract profile picture with multiple methods
+            # Extract profile picture with comprehensive methods
             # Method 1: Look for profile image in common selectors
             img_selectors = [
                 '.profile .thumb img',
                 '.citizen-profile .thumb img', 
                 '.profile-avatar img',
                 '.avatar img',
-                '.citizen-avatar img'
+                '.citizen-avatar img',
+                '.profile img[src*="avatar"]',
+                '.profile img[src*="citizen"]',
+                '.profile img[src*="profile"]',
+                'img[alt*="avatar"]',
+                'img[alt*="profile"]',
+                'img[class*="avatar"]',
+                'img[class*="profile"]'
             ]
             
             for selector in img_selectors:
@@ -3270,10 +3277,12 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                     img_element = soup.select_one(selector)
                     if img_element and img_element.get('src'):
                         src = img_element.get('src')
-                        normalized_url = verifier.normalize_rsi_url(src)
-                        if normalized_url:
-                            profile_data['profile_picture'] = normalized_url
-                            break
+                        # Filter for actual profile images
+                        if any(indicator in src.lower() for indicator in ['avatar', 'citizen', 'profile', 'portrait']):
+                            normalized_url = verifier.normalize_rsi_url(src)
+                            if normalized_url:
+                                profile_data['profile_picture'] = normalized_url
+                                break
                 except:
                     continue
             
@@ -3286,11 +3295,27 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                         pic_match = re.search(r'background-image:\s*url\(["\']?([^"\']+)["\']?\)', style)
                         if pic_match:
                             pic_src = pic_match.group(1)
-                            if any(indicator in pic_src.lower() for indicator in ['avatar', 'citizen', 'profile']):
+                            if any(indicator in pic_src.lower() for indicator in ['avatar', 'citizen', 'profile', 'portrait']):
                                 normalized_url = verifier.normalize_rsi_url(pic_src)
                                 if normalized_url:
                                     profile_data['profile_picture'] = normalized_url
                                     break
+            
+            # Method 3: Search for any profile-related images
+            if not profile_data['profile_picture']:
+                all_images = soup.find_all('img')
+                for img in all_images:
+                    src = img.get('src', '')
+                    alt = img.get('alt', '')
+                    class_attr = ' '.join(img.get('class', []))
+                    
+                    # Check if this looks like a profile image
+                    profile_indicators = ['avatar', 'citizen', 'profile', 'portrait', 'headshot']
+                    if any(indicator in (src + alt + class_attr).lower() for indicator in profile_indicators):
+                        normalized_url = verifier.normalize_rsi_url(src)
+                        if normalized_url:
+                            profile_data['profile_picture'] = normalized_url
+                            break
             
             # Extract enlisted date
             enlisted_patterns = [
