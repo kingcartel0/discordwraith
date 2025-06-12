@@ -300,8 +300,8 @@ def check_user_verification_status(user_id: int, guild_id: int, guild_roles: lis
     has_role = bool(role)
     
     return {
-        'user_data': validate_user_verification_data(user_data),
-        'code_data': validate_code_data(code_data),
+        'user_data': validate_user_verification_data(user_data) if user_data else {},
+        'code_data': validate_code_data(code_data) if code_data else {},
         'guild_org': guild_org,
         'guild_role': guild_role,
         'is_verified_in_db': bool(user_data),
@@ -1360,99 +1360,66 @@ async def slash_status(interaction: discord.Interaction):
             await interaction.followup.send("This command can only be used in a server.", ephemeral=True)
             return
             
-        # Get and validate database information
-        user_data = db.get_verified_user(interaction.user.id)
-        guild_org = get_guild_organization(interaction.guild.id)
-        guild_role = get_guild_verified_role(interaction.guild.id)
+        # Get comprehensive verification status with validated data
+        status_data = check_user_verification_status(
+            interaction.user.id, 
+            interaction.guild.id, 
+            list(interaction.guild.roles)
+        )
         
-        # Validate guild configuration
-        if not guild_org or guild_org.strip() == "":
-            guild_org = "Unknown Organization"
-        if not guild_role or guild_role.strip() == "":
-            guild_role = "Unknown Role"
-            
-        role = discord.utils.get(interaction.guild.roles, name=guild_role)
+        user_data = status_data['user_data']
+        code_data = status_data['code_data']
+        guild_org = status_data['guild_org']
+        guild_role = status_data['guild_role']
+        is_verified = status_data['is_verified_in_db']
+        has_pending_code = status_data['has_pending_code']
+        role = status_data['role_object']
         has_role = role and role in interaction.user.roles
         
         # If user is fully verified, show their status
         if user_data and has_role:
-            # Validate user data before displaying
-            sc_handle = user_data.get('sc_handle', 'Unknown Handle')
-            organization = user_data.get('organization', 'Unknown Organization')
-            verified_at = user_data.get('verified_at')
-            
-            # Ensure strings are not empty
-            if not sc_handle or sc_handle.strip() == "":
-                sc_handle = "Unknown Handle"
-            if not organization or organization.strip() == "":
-                organization = "Unknown Organization"
-            
             embed = discord.Embed(
                 title="✅ Verification Status",
                 description="You are currently verified!",
                 color=discord.Color.green()
             )
-            embed.add_field(name="Star Citizen Handle", value=f"`{sc_handle}`", inline=True)
-            embed.add_field(name="Organization", value=f"`{organization}`", inline=True)
-            
-            # Validate timestamp before displaying
-            if verified_at:
-                try:
-                    timestamp_value = f"<t:{int(verified_at.timestamp())}:F>"
-                except (AttributeError, ValueError):
-                    timestamp_value = "Unknown Date"
-            else:
-                timestamp_value = "Unknown Date"
-                
-            embed.add_field(name="Verified Since", value=timestamp_value, inline=False)
+            embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
+            embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
+            embed.add_field(name="Verified Since", value=user_data['verified_at_timestamp'], inline=False)
             embed.add_field(name="Role Status", value=f"✅ {guild_role}", inline=True)
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
         
-        # Check for verification code without loading other data first
-        code_data = db.get_verification_code(interaction.user.id)
-        
-        if not code_data and not user_data:
-            # No verification code and not verified - guide to verification panel
+        # Check for pending verification code
+        elif code_data:
             embed = discord.Embed(
-                title="❌ Not Verified",
-                description=f"You are not verified for **{guild_org}**",
-                color=discord.Color.red()
+                title="🔄 Verification In Progress",
+                description=f"You have a pending verification for **{guild_org}**",
+                color=discord.Color.orange()
             )
+            embed.add_field(name="SC Handle", value=f"`{code_data['sc_handle']}`", inline=True)
             embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
-            embed.add_field(name="Target Role", value=f"`{guild_role}`", inline=True)
+            embed.add_field(name="Code Status", value=f"Generated: {code_data['created_timestamp']}\nExpires: {code_data['expires_timestamp']}", inline=False)
+            
+            # Check if user mistakenly has role without being verified
+            if has_role:
+                embed.add_field(
+                    name="⚠️ Role Issue",
+                    value=f"You have the {guild_role} role but aren't verified. Complete verification or contact an admin.",
+                    inline=False
+                )
+            
             embed.add_field(
-                name="🚀 Get Started",
-                value="Use the verification panel below to begin your verification process.",
+                name="Next Steps",
+                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use the complete verification button\n3. Use `/generate_code` to get a new code if needed",
                 inline=False
             )
-            
-            # Add verification panel
-            view = VerificationView()
-            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
             return
         
         # Handle remaining cases after early returns
-        if user_data and not has_role:
-            # User is in database but missing role - validate data first
-            sc_handle = user_data.get('sc_handle', 'Unknown Handle')
-            organization = user_data.get('organization', 'Unknown Organization')
-            verified_at = user_data.get('verified_at')
-            
-            # Ensure strings are not empty
-            if not sc_handle or sc_handle.strip() == "":
-                sc_handle = "Unknown Handle"
-            if not organization or organization.strip() == "":
-                organization = "Unknown Organization"
-            
-            # Validate timestamp
-            if verified_at:
-                try:
-                    timestamp_value = f"<t:{int(verified_at.timestamp())}:F>"
-                except (AttributeError, ValueError):
-                    timestamp_value = "Unknown Date"
-            else:
-                timestamp_value = "Unknown Date"
+        elif user_data and not has_role:
+            # User is in database but missing role
             
             embed = discord.Embed(
                 title="⚠️ Verification Issue",
