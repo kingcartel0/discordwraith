@@ -3706,7 +3706,7 @@ class ProfileAdminView(discord.ui.View):
         self.sc_handle = sc_handle
         self.guild_id = guild_id
         
-    @discord.ui.button(label='Add/Edit Note', style=discord.ButtonStyle.secondary, emoji='📝')
+    @discord.ui.button(label='Add/Edit Note', style=discord.ButtonStyle.secondary)
     async def add_note_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Handle admin note button press"""
         try:
