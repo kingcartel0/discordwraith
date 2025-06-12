@@ -225,6 +225,91 @@ def get_guild_verified_role(guild_id: int) -> str:
     guild_role = guild_config_db.get_verified_role_name(guild_id)
     return guild_role if guild_role else config.VERIFIED_ROLE_NAME
 
+def validate_user_verification_data(user_data: dict) -> dict:
+    """Validate and sanitize user verification data before display"""
+    if not user_data:
+        return {}
+    
+    validated = {}
+    validated['sc_handle'] = user_data.get('sc_handle', 'Unknown Handle')
+    validated['organization'] = user_data.get('organization', 'Unknown Organization')
+    validated['verified_at'] = user_data.get('verified_at')
+    
+    # Ensure strings are not empty
+    if not validated['sc_handle'] or validated['sc_handle'].strip() == "":
+        validated['sc_handle'] = "Unknown Handle"
+    if not validated['organization'] or validated['organization'].strip() == "":
+        validated['organization'] = "Unknown Organization"
+    
+    # Validate timestamp
+    if validated['verified_at']:
+        try:
+            validated['verified_at_timestamp'] = f"<t:{int(validated['verified_at'].timestamp())}:F>"
+        except (AttributeError, ValueError):
+            validated['verified_at_timestamp'] = "Unknown Date"
+    else:
+        validated['verified_at_timestamp'] = "Unknown Date"
+    
+    return validated
+
+def validate_code_data(code_data: dict) -> dict:
+    """Validate and sanitize verification code data before display"""
+    if not code_data:
+        return {}
+    
+    from datetime import datetime
+    validated = {}
+    validated['sc_handle'] = code_data.get('sc_handle', 'Unknown Handle')
+    validated['created_at'] = code_data.get('created_at', '')
+    validated['expires_at'] = code_data.get('expires_at', '')
+    
+    if not validated['sc_handle'] or validated['sc_handle'].strip() == "":
+        validated['sc_handle'] = "Unknown Handle"
+    
+    # Safely parse timestamps
+    try:
+        created_at = datetime.fromisoformat(validated['created_at'].replace('Z', '+00:00'))
+        validated['created_timestamp'] = f"<t:{int(created_at.timestamp())}:R>"
+    except (ValueError, AttributeError):
+        validated['created_timestamp'] = "Unknown Date"
+        
+    try:
+        expires_at = datetime.fromisoformat(validated['expires_at'].replace('Z', '+00:00'))
+        validated['expires_timestamp'] = f"<t:{int(expires_at.timestamp())}:R>"
+    except (ValueError, AttributeError):
+        validated['expires_timestamp'] = "Unknown Date"
+    
+    return validated
+
+def check_user_verification_status(user_id: int, guild_id: int, guild_roles: list) -> dict:
+    """Comprehensive verification status check with validated data"""
+    # Get and validate database information
+    user_data = db.get_verified_user(user_id)
+    code_data = db.get_verification_code(user_id)
+    guild_org = get_guild_organization(guild_id)
+    guild_role = get_guild_verified_role(guild_id)
+    
+    # Validate guild configuration
+    if not guild_org or guild_org.strip() == "":
+        guild_org = "Unknown Organization"
+    if not guild_role or guild_role.strip() == "":
+        guild_role = "Unknown Role"
+    
+    # Check if user has the verified role
+    role = discord.utils.get(guild_roles, name=guild_role)
+    has_role = bool(role)
+    
+    return {
+        'user_data': validate_user_verification_data(user_data),
+        'code_data': validate_code_data(code_data),
+        'guild_org': guild_org,
+        'guild_role': guild_role,
+        'is_verified_in_db': bool(user_data),
+        'has_pending_code': bool(code_data),
+        'has_role': has_role,
+        'role_object': role
+    }
+
 @bot.command(name='verify')
 async def verify_user(ctx, sc_handle: str):
     """
@@ -1270,23 +1355,56 @@ async def slash_status(interaction: discord.Interaction):
     try:
         await interaction.response.defer(ephemeral=True)
         
-        # Check if user is already verified first
+        # Validate guild and user context
+        if not interaction.guild:
+            await interaction.followup.send("This command can only be used in a server.", ephemeral=True)
+            return
+            
+        # Get and validate database information
         user_data = db.get_verified_user(interaction.user.id)
         guild_org = get_guild_organization(interaction.guild.id)
         guild_role = get_guild_verified_role(interaction.guild.id)
+        
+        # Validate guild configuration
+        if not guild_org or guild_org.strip() == "":
+            guild_org = "Unknown Organization"
+        if not guild_role or guild_role.strip() == "":
+            guild_role = "Unknown Role"
+            
         role = discord.utils.get(interaction.guild.roles, name=guild_role)
         has_role = role and role in interaction.user.roles
         
         # If user is fully verified, show their status
         if user_data and has_role:
+            # Validate user data before displaying
+            sc_handle = user_data.get('sc_handle', 'Unknown Handle')
+            organization = user_data.get('organization', 'Unknown Organization')
+            verified_at = user_data.get('verified_at')
+            
+            # Ensure strings are not empty
+            if not sc_handle or sc_handle.strip() == "":
+                sc_handle = "Unknown Handle"
+            if not organization or organization.strip() == "":
+                organization = "Unknown Organization"
+            
             embed = discord.Embed(
                 title="✅ Verification Status",
                 description="You are currently verified!",
                 color=discord.Color.green()
             )
-            embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
-            embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
-            embed.add_field(name="Verified Since", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
+            embed.add_field(name="Star Citizen Handle", value=f"`{sc_handle}`", inline=True)
+            embed.add_field(name="Organization", value=f"`{organization}`", inline=True)
+            
+            # Validate timestamp before displaying
+            if verified_at:
+                try:
+                    timestamp_value = f"<t:{int(verified_at.timestamp())}:F>"
+                except (AttributeError, ValueError):
+                    timestamp_value = "Unknown Date"
+            else:
+                timestamp_value = "Unknown Date"
+                
+            embed.add_field(name="Verified Since", value=timestamp_value, inline=False)
             embed.add_field(name="Role Status", value=f"✅ {guild_role}", inline=True)
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
@@ -1316,15 +1434,34 @@ async def slash_status(interaction: discord.Interaction):
         
         # Handle remaining cases after early returns
         if user_data and not has_role:
-            # User is in database but missing role
+            # User is in database but missing role - validate data first
+            sc_handle = user_data.get('sc_handle', 'Unknown Handle')
+            organization = user_data.get('organization', 'Unknown Organization')
+            verified_at = user_data.get('verified_at')
+            
+            # Ensure strings are not empty
+            if not sc_handle or sc_handle.strip() == "":
+                sc_handle = "Unknown Handle"
+            if not organization or organization.strip() == "":
+                organization = "Unknown Organization"
+            
+            # Validate timestamp
+            if verified_at:
+                try:
+                    timestamp_value = f"<t:{int(verified_at.timestamp())}:F>"
+                except (AttributeError, ValueError):
+                    timestamp_value = "Unknown Date"
+            else:
+                timestamp_value = "Unknown Date"
+            
             embed = discord.Embed(
                 title="⚠️ Verification Issue",
                 description="You are verified in the database but missing the required role.",
                 color=discord.Color.orange()
             )
-            embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
-            embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
-            embed.add_field(name="Verified Since", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
+            embed.add_field(name="Star Citizen Handle", value=f"`{sc_handle}`", inline=True)
+            embed.add_field(name="Organization", value=f"`{organization}`", inline=True)
+            embed.add_field(name="Verified Since", value=timestamp_value, inline=False)
             embed.add_field(name="Role Status", value=f"⚠️ Missing role: {guild_role}", inline=True)
             embed.add_field(
                 name="Action Required",
