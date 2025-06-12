@@ -1070,41 +1070,95 @@ class SCStatusMonitor:
                     inline=False
                 )
             
-            # Active incidents with ZephyrBot styling
+            # Latest incidents and announcements - comprehensive information
             incidents = status_data.get('incidents', [])
-            active_incidents = [i for i in incidents if i.get('status') not in ['resolved', 'postmortem']]
             
-            if active_incidents:
+            # Show both active and recent resolved incidents (last 24 hours)
+            from datetime import timedelta
+            now = datetime.now(timezone.utc)
+            recent_cutoff = now - timedelta(hours=24)
+            
+            # Get latest incidents (active + recent resolved)
+            latest_incidents = []
+            for incident in incidents[:3]:  # Show up to 3 latest
+                created_at = incident.get('created_at')
+                resolved_at = incident.get('resolved_at')
+                status = incident.get('status', 'investigating')
+                
+                # Include if active OR resolved within last 24 hours
+                is_active = status not in ['resolved', 'postmortem']
+                is_recent_resolved = False
+                
+                if resolved_at:
+                    resolved_time = self.parse_timestamp(resolved_at)
+                    if resolved_time and resolved_time >= recent_cutoff:
+                        is_recent_resolved = True
+                
+                if is_active or is_recent_resolved:
+                    latest_incidents.append(incident)
+            
+            if latest_incidents:
                 incident_list = []
-                for incident in active_incidents[:2]:
+                for incident in latest_incidents:
                     name = incident.get('name', 'Unknown Incident')
                     status = incident.get('status', 'investigating')
                     impact = incident.get('impact', 'minor')
                     created_at = incident.get('created_at')
+                    resolved_at = incident.get('resolved_at')
+                    
+                    # Get latest update for more context
+                    incident_updates = incident.get('incident_updates', [])
+                    latest_update = incident_updates[0] if incident_updates else {}
+                    update_body = latest_update.get('body', '')
                     
                     # Impact emoji and formatting
                     impact_indicators = {
-                        'critical': '🔴 **CRITICAL**',
-                        'major': '🟠 **MAJOR**', 
-                        'minor': '🟡 **MINOR**',
-                        'none': '🔵 **NOTICE**'
+                        'critical': '🔴',
+                        'major': '🟠', 
+                        'minor': '🟡',
+                        'none': '🔵'
                     }
-                    impact_text = impact_indicators.get(impact.lower(), '⚪ **UNKNOWN**')
+                    impact_emoji = impact_indicators.get(impact.lower(), '⚪')
                     
-                    # Status formatting
-                    status_text = status.replace('_', ' ').upper()
+                    # Status with resolution indicator
+                    if status == 'resolved':
+                        status_display = f"✅ **RESOLVED**"
+                    elif status == 'monitoring':
+                        status_display = f"👀 **MONITORING**"
+                    elif status == 'identified':
+                        status_display = f"🔍 **IDENTIFIED**"
+                    elif status == 'investigating':
+                        status_display = f"🔎 **INVESTIGATING**"
+                    else:
+                        status_display = f"📋 **{status.replace('_', ' ').upper()}**"
                     
-                    # Time formatting
-                    time_text = ""
+                    # Time information
+                    time_info = ""
                     if created_at:
                         timestamp = self.parse_timestamp(created_at)
                         if timestamp:
-                            time_text = f"\n*Started <t:{int(timestamp.timestamp())}:R>*"
+                            if resolved_at:
+                                resolved_timestamp = self.parse_timestamp(resolved_at)
+                                if resolved_timestamp:
+                                    time_info = f"*Resolved <t:{int(resolved_timestamp.timestamp())}:R>*"
+                            else:
+                                time_info = f"*Started <t:{int(timestamp.timestamp())}:R>*"
                     
-                    incident_list.append(f"{impact_text}\n```\n{name}\n```\n**Status:** {status_text}{time_text}")
+                    # Compact incident summary with title
+                    incident_summary = f"{impact_emoji} **{name}**\n{status_display}"
+                    if time_info:
+                        incident_summary += f"\n{time_info}"
+                    
+                    # Add brief description if available and not too long
+                    if update_body and len(update_body) <= 150:
+                        clean_body = update_body.replace('\n', ' ').strip()
+                        if clean_body:
+                            incident_summary += f"\n*{clean_body}*"
+                    
+                    incident_list.append(incident_summary)
                 
                 embed.add_field(
-                    name="⚠️ **ACTIVE INCIDENTS**",
+                    name="📢 Latest Incidents & Updates",
                     value="\n\n".join(incident_list),
                     inline=False
                 )
@@ -1142,6 +1196,12 @@ class SCStatusMonitor:
                     value="\n\n".join(maintenance_list),
                     inline=False
                 )
+            
+            # Add footer with branding and status page link
+            embed.set_footer(
+                text="Star Citizen Status Monitor • status.robertsspaceindustries.com",
+                icon_url="https://robertsspaceindustries.com/favicon.ico"
+            )
             
             # Send to all configured channels
             for guild_data in guilds:
@@ -1213,30 +1273,48 @@ class SCStatusMonitor:
                 main_title = "ALL SYSTEMS OPERATIONAL"
                 description = f"**{len(operational_services)}** services running normally"
             
-            # Create the embed
-            embed = discord.Embed(color=color, url=self.status_url)
+            # Create enhanced embed with Star Citizen branding
+            embed = discord.Embed(
+                title=f"{status_indicator} Star Citizen Status",
+                color=color,
+                timestamp=datetime.now(timezone.utc)
+            )
             
-            # Main status header
+            # Add Star Citizen logo as thumbnail
+            embed.set_thumbnail(url="https://robertsspaceindustries.com/rsi/static/images/SC_logo_clear_bg.png")
+            
+            # Compact main status display
+            if down_services or degraded_services or maintenance_services:
+                status_summary = f"**{main_title}**\n{description}"
+            else:
+                # Fix the "0 services running normally" issue
+                total_services = len(operational_services)
+                status_summary = f"**{main_title}**\nAll {total_services} services operational"
+            
             embed.add_field(
-                name=f"{status_indicator} **STAR CITIZEN STATUS**",
-                value=f"```\n{main_title}\n```\n{description}",
+                name="🌐 System Status",
+                value=status_summary,
                 inline=False
             )
             
-            # Service breakdown
-            status_lines = []
-            if down_services:
-                status_lines.append(f"🔴 **OFFLINE:** {', '.join(down_services)}")
-            if degraded_services:
-                status_lines.append(f"🟡 **DEGRADED:** {', '.join(degraded_services)}")
-            if maintenance_services:
-                status_lines.append(f"🔧 **MAINTENANCE:** {', '.join(maintenance_services)}")
-            if operational_services and (down_services or degraded_services or maintenance_services):
-                status_lines.append(f"🟢 **ONLINE:** {len(operational_services)} services")
-            
-            if status_lines:
+            # Compact service breakdown - only show if there are issues
+            if down_services or degraded_services or maintenance_services:
+                status_lines = []
+                
+                if down_services:
+                    status_lines.append(f"🔴 **Offline:** {', '.join(down_services)}")
+                
+                if degraded_services:
+                    status_lines.append(f"🟡 **Degraded:** {', '.join(degraded_services)}")
+                
+                if maintenance_services:
+                    status_lines.append(f"🔧 **Maintenance:** {', '.join(maintenance_services)}")
+                
+                if operational_services:
+                    status_lines.append(f"🟢 **Online:** {len(operational_services)} services")
+                
                 embed.add_field(
-                    name="📊 **SERVICE BREAKDOWN**",
+                    name="📊 Service Details",
                     value="\n".join(status_lines),
                     inline=False
                 )
