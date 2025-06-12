@@ -3576,6 +3576,16 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                     inline=False
                 )
             
+            # Check for admin notes
+            if interaction.guild:
+                admin_note = db.get_admin_note(sc_handle, interaction.guild.id)
+                if admin_note:
+                    embed.add_field(
+                        name="📋 Admin Note",
+                        value=admin_note['note_content'],
+                        inline=False
+                    )
+            
             embed.add_field(
                 name="🔗 Profile Link",
                 value=f"[View on RSI]({profile_url})",
@@ -3584,7 +3594,12 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
             
             embed.set_footer(text=f"RSI Profile • Requested by {interaction.user.display_name}")
             
-            await loading_message.edit(embed=embed)
+            # Create view with admin button if user has permissions
+            view = None
+            if interaction.guild and interaction.user.guild_permissions.administrator:
+                view = ProfileAdminView(sc_handle, interaction.guild.id)
+            
+            await loading_message.edit(embed=embed, view=view)
             
         except Exception as e:
             logger.error(f"Error fetching profile for {sc_handle}: {str(e)}")
@@ -3684,6 +3699,116 @@ async def slash_verification_panel(interaction: discord.Interaction):
         )
         error_embed.add_field(name="Error", value=f"```{str(e)[:500]}```", inline=False)
         await interaction.followup.send(embed=error_embed, ephemeral=True)
+
+class ProfileAdminView(discord.ui.View):
+    def __init__(self, sc_handle: str, guild_id: int):
+        super().__init__(timeout=300)
+        self.sc_handle = sc_handle
+        self.guild_id = guild_id
+        
+    @discord.ui.button(label='Add/Edit Note', style=discord.ButtonStyle.secondary, emoji='📝')
+    async def add_note_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Handle admin note button press"""
+        try:
+            # Check if user has administrator permissions
+            if not interaction.user.guild_permissions.administrator:
+                embed = discord.Embed(
+                    title="❌ Access Denied",
+                    description="Only server administrators can add or edit notes.",
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+                return
+            
+            # Get existing note if any
+            existing_note = db.get_admin_note(self.sc_handle, self.guild_id)
+            existing_content = existing_note['note_content'] if existing_note else ""
+            
+            modal = AdminNoteModal(self.sc_handle, self.guild_id, existing_content)
+            await interaction.response.send_modal(modal)
+            
+        except Exception as e:
+            logger.error(f"Error in admin note button: {e}")
+            try:
+                if not interaction.response.is_done():
+                    embed = discord.Embed(
+                        title="❌ Error",
+                        description="An error occurred. Please try again.",
+                        color=discord.Color.red()
+                    )
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
+            except:
+                pass
+
+class AdminNoteModal(discord.ui.Modal, title='Admin Note'):
+    def __init__(self, sc_handle: str, guild_id: int, existing_content: str = ""):
+        super().__init__()
+        self.sc_handle = sc_handle
+        self.guild_id = guild_id
+        
+        # Set up the text input with existing content if available
+        self.note_input.default = existing_content
+        if existing_content:
+            self.title = f'Edit Note for {sc_handle}'
+        else:
+            self.title = f'Add Note for {sc_handle}'
+    
+    note_input = discord.ui.TextInput(
+        label='Admin Note',
+        placeholder='Enter admin note for this user profile...',
+        style=discord.TextStyle.paragraph,
+        required=True,
+        max_length=1000
+    )
+    
+    async def on_submit(self, interaction: discord.Interaction):
+        try:
+            note_content = self.note_input.value.strip()
+            
+            if not note_content:
+                embed = discord.Embed(
+                    title="❌ Invalid Note",
+                    description="Note cannot be empty.",
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+                return
+            
+            # Save the note to database
+            success = db.add_admin_note(self.sc_handle, self.guild_id, interaction.user.id, note_content)
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Note Saved",
+                    description=f"Admin note has been saved for **{self.sc_handle}**.",
+                    color=discord.Color.green()
+                )
+                embed.add_field(
+                    name="Note Content",
+                    value=note_content,
+                    inline=False
+                )
+                logger.info(f"Admin note saved for {self.sc_handle} by {interaction.user.id}")
+            else:
+                embed = discord.Embed(
+                    title="❌ Error",
+                    description="Failed to save admin note. Please try again.",
+                    color=discord.Color.red()
+                )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error in admin note modal submit: {e}")
+            try:
+                embed = discord.Embed(
+                    title="❌ Error",
+                    description="An error occurred while saving the note.",
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+            except:
+                pass
 
 if __name__ == "__main__":
     # Get bot token from environment
