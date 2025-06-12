@@ -199,8 +199,11 @@ async def unverify_user(ctx):
         return
 
     try:
+        # Get guild-specific role name
+        guild_role = get_guild_verified_role(ctx.guild.id)
+        
         # Remove verified role
-        role = discord.utils.get(ctx.guild.roles, name=config.VERIFIED_ROLE_NAME)
+        role = discord.utils.get(ctx.guild.roles, name=guild_role)
         if role and role in ctx.author.roles:
             await ctx.author.remove_roles(role)
 
@@ -420,16 +423,20 @@ async def bot_info(ctx):
     Display bot information and configuration
     Usage: !botinfo
     """
+    # Get guild-specific settings
+    guild_org = get_guild_organization(ctx.guild.id)
+    guild_role = get_guild_verified_role(ctx.guild.id)
+    
     # Check if verified role exists
-    role_exists = discord.utils.get(ctx.guild.roles, name=config.VERIFIED_ROLE_NAME) is not None
+    role_exists = discord.utils.get(ctx.guild.roles, name=guild_role) is not None
     
     embed = discord.Embed(
         title="🤖 Star Citizen Verification Bot",
         description="Bot for verifying Star Citizen organization membership",
         color=discord.Color.blue()
     )
-    embed.add_field(name="Organization", value=f"`{config.SC_ORGANIZATION}`", inline=True)
-    embed.add_field(name="Verified Role", value=f"`{config.VERIFIED_ROLE_NAME}` {'✅' if role_exists else '❌'}", inline=True)
+    embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
+    embed.add_field(name="Verified Role", value=f"`{guild_role}` {'✅' if role_exists else '❌'}", inline=True)
     embed.add_field(name="Total Verified", value=f"`{len(db.get_all_verified_users())}`", inline=True)
     
     embed.add_field(
@@ -759,8 +766,11 @@ async def slash_unverify(interaction: discord.Interaction):
         return
 
     try:
+        # Get guild-specific role name
+        guild_role = get_guild_verified_role(interaction.guild.id)
+        
         # Remove verified role
-        role = discord.utils.get(interaction.guild.roles, name=config.VERIFIED_ROLE_NAME)
+        role = discord.utils.get(interaction.guild.roles, name=guild_role)
         if role and role in interaction.user.roles:
             await interaction.user.remove_roles(role)
 
