@@ -1494,7 +1494,7 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
         
         embed.add_field(
             name="🚀 New Verification Process",
-            value="1. Admin runs `/setup` to create roles\n2. Admin runs `/setorg <organization_name>`\n3. Users run `/generate_code <sc_handle>` to get a verification code\n4. Users add the code to their Star Citizen profile biography\n5. Users run `/check_code` with the complete verification button to finish",
+            value="1. Admin runs `/setup` to create roles\n2. Admin runs `/setorg <organization_name>`\n3. Users run `/generate_code <sc_handle>` to get a verification code\n4. Users add the code to their Star Citizen profile biography\n5. Users run `/check_code` or with the complete verification button to finish",
             inline=False
         )
         
