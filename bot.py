@@ -556,12 +556,16 @@ async def on_command_error(ctx, error):
     await ctx.send(embed=embed)
 
 # LOGGING FUNCTIONS
-async def log_verification_to_channel(user: discord.User, sc_handle: str, organization: str):
+async def log_verification_to_channel(user, sc_handle: str, organization: str):
     """Log verification to the specified channel with profile information"""
     try:
         # Get the logging channel
         log_channel_id = 1372689943775936714
         log_channel = bot.get_channel(log_channel_id)
+        
+        logger.info(f"Attempting to log verification to channel {log_channel_id}")
+        logger.info(f"Channel object: {log_channel}")
+        logger.info(f"Channel type: {type(log_channel)}")
         
         if not log_channel:
             logger.warning(f"Could not find logging channel {log_channel_id}")
@@ -610,11 +614,17 @@ async def log_verification_to_channel(user: discord.User, sc_handle: str, organi
         log_embed.set_footer(text=f"Verified on {current_time.strftime('%B %d, %Y at %I:%M %p UTC')}")
         log_embed.timestamp = current_time
         
-        await log_channel.send(embed=log_embed)
-        logger.info(f"Logged verification for {user} ({user.id}) to channel {log_channel_id}")
+        # Check if channel is a text channel that supports sending messages
+        if hasattr(log_channel, 'send'):
+            await log_channel.send(embed=log_embed)
+            logger.info(f"Logged verification for {user} ({user.id}) to channel {log_channel_id}")
+        else:
+            logger.error(f"Channel {log_channel_id} is not a text channel or doesn't support sending messages")
         
     except Exception as e:
         logger.error(f"Failed to log verification to channel: {str(e)}")
+        import traceback
+        logger.error(f"Full traceback: {traceback.format_exc()}")
 
 async def fetch_sc_profile_info(sc_handle: str) -> dict:
     """Fetch Star Citizen profile information for logging"""
@@ -1308,7 +1318,10 @@ async def slash_complete_verification(interaction: discord.Interaction, sc_handl
         await message.edit(embed=success_embed)
         
         # Log verification to the specified channel
-        await log_verification_to_channel(interaction.user, sc_handle, guild_org)
+        try:
+            await log_verification_to_channel(interaction.user, sc_handle, guild_org)
+        except Exception as log_error:
+            logger.error(f"Failed to log verification to channel: {str(log_error)}")
 
     except Exception as e:
         error_embed = discord.Embed(
@@ -1957,6 +1970,31 @@ class VerificationView(discord.ui.View):
     async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         modal = VerificationModal()
         await interaction.response.send_modal(modal)
+
+@bot.tree.command(name="test_log", description="Test logging to verification channel (Admin only)")
+@app_commands.default_permissions(administrator=True)
+async def test_log(interaction: discord.Interaction):
+    """Test the logging functionality"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        # Test logging with current user
+        await log_verification_to_channel(interaction.user, "TestHandle", "TestOrg")
+        
+        embed = discord.Embed(
+            title="✅ Test Complete",
+            description="Check the logs and the verification channel for results.",
+            color=discord.Color.green()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        embed = discord.Embed(
+            title="❌ Test Failed",
+            description=f"Error: {str(e)}",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
 
 @bot.tree.command(name="verification_panel", description="Send a verification panel to the current channel (Admin only)")
 @app_commands.default_permissions(administrator=True)
