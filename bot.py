@@ -13,6 +13,7 @@ from config import Config
 from utils.sc_verifier import StarCitizenVerifier
 from utils.database import UserDatabase
 from utils.guild_config import GuildConfigDatabase
+from utils.persistent_views import persistent_view_manager
 
 # Load environment variables
 load_dotenv()
@@ -60,6 +61,9 @@ async def on_ready():
     # Load guild configurations
     await load_guild_configurations()
     
+    # Restore persistent views
+    await restore_persistent_views()
+    
     # Start background cleanup task
     cleanup_expired_codes.start()
     
@@ -69,6 +73,102 @@ async def on_ready():
         logger.info(f"Synced {len(synced)} slash commands")
     except Exception as e:
         logger.error(f"Failed to sync slash commands: {e}")
+
+async def restore_persistent_views():
+    """Restore all persistent views after bot restart"""
+    try:
+        persistent_messages = persistent_view_manager.get_persistent_messages()
+        restored_count = 0
+        
+        for message_data in persistent_messages:
+            try:
+                view_type = message_data['view_type']
+                message_id = message_data['message_id']
+                channel_id = message_data['channel_id']
+                
+                # Get the channel
+                channel = bot.get_channel(channel_id)
+                if not channel:
+                    logger.warning(f"Could not find channel {channel_id} for persistent message {message_id}")
+                    persistent_view_manager.remove_persistent_message(message_id)
+                    continue
+                
+                # Try to get the message
+                try:
+                    message = await channel.fetch_message(message_id)
+                except discord.NotFound:
+                    logger.warning(f"Message {message_id} not found, removing from persistent storage")
+                    persistent_view_manager.remove_persistent_message(message_id)
+                    continue
+                
+                # Create and attach the appropriate view
+                view = None
+                if view_type == 'verification_panel':
+                    view = PersistentVerificationView()
+                elif view_type == 'complete_verification':
+                    # Extract SC handle from embed or database
+                    sc_handle = extract_sc_handle_from_message(message)
+                    if sc_handle:
+                        view = PersistentCompleteVerificationView(sc_handle)
+                elif view_type == 'profile_confirmation':
+                    # Extract data from embed
+                    sc_handle, discord_user_id = extract_profile_confirmation_data(message)
+                    if sc_handle and discord_user_id:
+                        view = PersistentProfileConfirmationView(sc_handle, discord_user_id)
+                elif view_type == 'wipe_confirmation':
+                    view = PersistentWipeConfirmationView()
+                
+                if view:
+                    bot.add_view(view, message_id=message_id)
+                    restored_count += 1
+                    logger.debug(f"Restored {view_type} view for message {message_id}")
+                
+            except Exception as e:
+                logger.error(f"Error restoring persistent view for message {message_data['message_id']}: {e}")
+        
+        logger.info(f"Successfully restored {restored_count} persistent views")
+        
+    except Exception as e:
+        logger.error(f"Error restoring persistent views: {e}")
+
+def extract_sc_handle_from_message(message: discord.Message) -> str:
+    """Extract SC handle from message embed or content"""
+    try:
+        if message.embeds:
+            embed = message.embeds[0]
+            # Look for SC handle in embed fields
+            for field in embed.fields:
+                if 'handle' in field.name.lower() or 'sc handle' in field.name.lower():
+                    # Extract handle from field value (remove backticks and formatting)
+                    return field.value.strip('`').strip()
+                # Check if the field value contains a handle pattern
+                if field.value and '`' in field.value:
+                    potential_handle = field.value.strip('`').strip()
+                    if potential_handle and not potential_handle.startswith('/'):
+                        return potential_handle
+    except Exception as e:
+        logger.error(f"Error extracting SC handle from message: {e}")
+    return None
+
+def extract_profile_confirmation_data(message: discord.Message) -> tuple:
+    """Extract SC handle and discord user ID from profile confirmation message"""
+    try:
+        if message.embeds:
+            embed = message.embeds[0]
+            sc_handle = None
+            
+            # Extract handle from embed description or fields
+            for field in embed.fields:
+                if 'handle' in field.name.lower():
+                    sc_handle = field.value.split('**')[1] if '**' in field.value else field.value.strip()
+                    break
+            
+            # The discord user ID would need to be stored or extracted from interaction context
+            # For now, we'll return None for user ID as it's harder to extract reliably
+            return sc_handle, None
+    except Exception as e:
+        logger.error(f"Error extracting profile confirmation data: {e}")
+    return None, None
 
 async def load_guild_configurations():
     """Load guild-specific configurations from database"""
@@ -2241,7 +2341,7 @@ class CompleteVerificationView(discord.ui.View):
         super().__init__(timeout=3600)  # 1 hour timeout
         self.sc_handle = sc_handle
 
-    @discord.ui.button(label='✅ Complete Verification', style=discord.ButtonStyle.success, custom_id='complete_verification_button')
+    @discord.ui.button(label='✅ Complete Verification', style=discord.ButtonStyle.success, custom_id='persistent_complete_verification')
     async def complete_verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.defer(ephemeral=True)
         
@@ -2509,12 +2609,313 @@ class WipeConfirmationView(discord.ui.View):
         
         await interaction.edit_original_response(embed=embed, view=self)
 
-# View for verification panel with button
+# Persistent view classes
+class PersistentVerificationView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='persistent_verification_button')
+    async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        modal = VerificationModal()
+        await interaction.response.send_modal(modal)
+
+class PersistentCompleteVerificationView(discord.ui.View):
+    def __init__(self, sc_handle: str):
+        super().__init__(timeout=None)
+        self.sc_handle = sc_handle
+
+    @discord.ui.button(label='✅ Complete Verification', style=discord.ButtonStyle.success, custom_id='persistent_complete_verification_button')
+    async def complete_verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer(ephemeral=True)
+        
+        # Get verification code data
+        code_data = db.get_verification_code(interaction.user.id)
+        
+        if not code_data:
+            embed = discord.Embed(
+                title="❌ No Verification Code",
+                description="You don't have an active verification code. Please generate one first.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Check if handles match
+        if code_data['sc_handle'].lower() != self.sc_handle.lower():
+            embed = discord.Embed(
+                title="❌ Handle Mismatch",
+                description=f"This verification button is for handle `{self.sc_handle}` but your code is for `{code_data['sc_handle']}`.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Process the verification using the existing logic
+        from datetime import datetime
+        
+        # Get guild-specific settings
+        guild_org = get_guild_organization(interaction.guild.id)
+        guild_role = get_guild_verified_role(interaction.guild.id)
+        
+        try:
+            # Verify the user using the existing verification logic
+            is_verified, message = await verifier.verify_user_with_code(
+                code_data['sc_handle'], 
+                code_data['verification_code'], 
+                guild_org
+            )
+            
+            if is_verified:
+                # Add user to verified database
+                success = db.add_verified_user(
+                    interaction.user.id, 
+                    code_data['sc_handle'], 
+                    guild_org
+                )
+                
+                if success:
+                    # Mark verification code as used
+                    db.mark_verification_code_used(interaction.user.id)
+                    
+                    # Add role to user
+                    try:
+                        role = discord.utils.get(interaction.guild.roles, name=guild_role)
+                        if role:
+                            member = interaction.guild.get_member(interaction.user.id)
+                            if member and role not in member.roles:
+                                await member.add_roles(role)
+                                logger.info(f"Added {guild_role} role to {interaction.user}")
+                    except Exception as role_error:
+                        logger.error(f"Error adding role: {role_error}")
+                    
+                    # Log verification to channel
+                    await log_verification_to_channel(interaction.user, code_data['sc_handle'], guild_org)
+                    
+                    embed = discord.Embed(
+                        title="✅ Verification Complete!",
+                        description=f"You have been successfully verified as a member of **{guild_org}**!",
+                        color=discord.Color.green()
+                    )
+                    embed.add_field(name="Star Citizen Handle", value=f"`{code_data['sc_handle']}`", inline=True)
+                    embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
+                    embed.add_field(name="Role Assigned", value=f"`{guild_role}`", inline=True)
+                    
+                    # Disable the button
+                    for item in self.children:
+                        item.disabled = True
+                    
+                    await interaction.edit_original_response(embed=embed, view=self)
+                    
+                else:
+                    embed = discord.Embed(
+                        title="❌ Database Error",
+                        description="Verification successful but failed to save to database. Please contact an admin.",
+                        color=discord.Color.red()
+                    )
+                    await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                embed = discord.Embed(
+                    title="❌ Verification Failed",
+                    description=f"Could not verify your membership: {message}",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                
+        except Exception as e:
+            logger.error(f"Error in complete verification: {e}")
+            embed = discord.Embed(
+                title="❌ Verification Error",
+                description="An error occurred during verification. Please try again later.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+
+class PersistentProfileConfirmationView(discord.ui.View):
+    def __init__(self, sc_handle: str, discord_user_id: int):
+        super().__init__(timeout=None)
+        self.sc_handle = sc_handle
+        self.discord_user_id = discord_user_id
+
+    @discord.ui.button(label='✅ Yes, this is my profile', style=discord.ButtonStyle.success, custom_id='persistent_confirm_yes')
+    async def confirm_yes(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.generate_verification_code(interaction)
+
+    @discord.ui.button(label='❌ No, try again', style=discord.ButtonStyle.danger, custom_id='persistent_confirm_no')
+    async def confirm_no(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer(ephemeral=True)
+        
+        embed = discord.Embed(
+            title="🔄 Try Again",
+            description="Please use the verification panel again with the correct Star Citizen handle.",
+            color=discord.Color.orange()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+    async def generate_verification_code(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
+        
+        # Generate unique verification code
+        verification_code = f"CARTEL-{random.randint(1000000000, 9999999999)}"
+        
+        # Store in database
+        success = db.create_verification_code(self.discord_user_id, self.sc_handle, verification_code)
+        
+        if not success:
+            embed = discord.Embed(
+                title="❌ Code Generation Failed",
+                description="Failed to generate verification code after multiple attempts. Please try again later.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Update verification state
+        db.update_verification_state(self.discord_user_id, 'code_generated', self.sc_handle, verification_code)
+
+        # Get guild-specific settings
+        guild_org = get_guild_organization(interaction.guild.id)
+        guild_role = get_guild_verified_role(interaction.guild.id)
+
+        # Get the profile URL
+        profile_url = await verifier.get_citizen_profile_url(self.sc_handle)
+        
+        # Create success embed with guild-specific information
+        embed = discord.Embed(
+            title="✅ Verification Code Generated",
+            description=f"A verification code has been generated for **{self.sc_handle}** to join **{guild_org}**",
+            color=discord.Color.green()
+        )
+        
+        embed.add_field(
+            name="🔢 Your Verification Code",
+            value=f"```{verification_code}```",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="📝 Instructions",
+            value=f"1. Go to your Star Citizen profile: [Click Here]({profile_url})\n"
+                  f"2. Edit your profile and add the code `{verification_code}` to your **short bio** or **signature**\n"
+                  f"3. Save your profile changes\n"
+                  f"4. Click the **Complete Verification** button below",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="🎯 Organization", 
+            value=f"`{guild_org}`",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🎭 Role Reward", 
+            value=f"`{guild_role}`",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="⏰ Code Expiry",
+            value="24 hours",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="⚠️ Important",
+            value="Make sure the code is visible in your **public profile**",
+            inline=False
+        )
+        
+        embed.set_footer(text="Keep this code private - only share it in your SC profile bio")
+        
+        # Add complete verification button
+        view = PersistentCompleteVerificationView(self.sc_handle)
+        message = await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        
+        # Store this message as persistent
+        if message:
+            persistent_view_manager.store_persistent_message(
+                message.id, message.channel.id, interaction.guild.id, 
+                'complete_verification', {'sc_handle': self.sc_handle}
+            )
+        
+        logger.info(f"Generated verification code for user {self.discord_user_id} with SC handle {self.sc_handle}")
+
+class PersistentWipeConfirmationView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label='🗑️ Yes, Wipe All', style=discord.ButtonStyle.danger, custom_id='persistent_confirm_wipe')
+    async def confirm_wipe(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer(ephemeral=True)
+        
+        if not interaction.user.guild_permissions.administrator:
+            embed = discord.Embed(
+                title="❌ Permission Denied",
+                description="Only administrators can perform this action.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Get all verified users and remove their roles
+        verified_users = db.get_all_verified_users()
+        removed_roles = 0
+        
+        guild_role = get_guild_verified_role(interaction.guild.id)
+        role = discord.utils.get(interaction.guild.roles, name=guild_role)
+        
+        if role:
+            for user_data in verified_users:
+                try:
+                    member = interaction.guild.get_member(user_data['discord_id'])
+                    if member and role in member.roles:
+                        await member.remove_roles(role)
+                        removed_roles += 1
+                except Exception as e:
+                    logger.error(f"Error removing role from {user_data['discord_id']}: {e}")
+        
+        # Wipe database
+        total_removed = 0
+        for user_data in verified_users:
+            if db.complete_user_removal(user_data['discord_id']):
+                total_removed += 1
+        
+        embed = discord.Embed(
+            title="✅ Verification Data Wiped",
+            description=f"Successfully removed all verification data.",
+            color=discord.Color.green()
+        )
+        embed.add_field(name="Users Removed", value=str(total_removed), inline=True)
+        embed.add_field(name="Roles Removed", value=str(removed_roles), inline=True)
+        
+        # Disable all buttons
+        for item in self.children:
+            item.disabled = True
+        
+        await interaction.edit_original_response(embed=embed, view=self)
+
+    @discord.ui.button(label='❌ Cancel', style=discord.ButtonStyle.secondary, custom_id='persistent_cancel_wipe')
+    async def cancel_wipe(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer(ephemeral=True)
+        
+        embed = discord.Embed(
+            title="✅ Operation Cancelled",
+            description="No verification data was removed.",
+            color=discord.Color.green()
+        )
+        
+        # Disable all buttons
+        for item in self.children:
+            item.disabled = True
+        
+        await interaction.edit_original_response(embed=embed, view=self)
+
+# Legacy view classes for backward compatibility
 class VerificationView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
 
-    @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='verification_button')
+    @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='persistent_verification_start')
     async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         modal = VerificationModal()
         await interaction.response.send_modal(modal)
