@@ -801,6 +801,121 @@ class SCStatusMonitor:
             logger.error(f"Error parsing timestamp {timestamp_str}: {e}")
             return None
     
+    async def get_recent_announcements_and_incidents(self, status_data: Dict) -> Optional[str]:
+        """Get the most recent announcement and incident information"""
+        try:
+            recent_updates = []
+            
+            # Get most recent incident
+            incidents = status_data.get('incidents', [])
+            if incidents:
+                # Sort by created_at timestamp to get most recent
+                sorted_incidents = sorted(incidents, 
+                    key=lambda x: x.get('created_at', ''), reverse=True)
+                
+                recent_incident = sorted_incidents[0]
+                incident_name = recent_incident.get('name', 'Unknown Incident')
+                incident_status = recent_incident.get('status', 'unknown')
+                incident_impact = recent_incident.get('impact', 'unknown')
+                created_at = recent_incident.get('created_at')
+                
+                # Format status and impact
+                status_display = incident_status.replace('_', ' ').title()
+                impact_display = incident_impact.title() if incident_impact != 'unknown' else 'Unspecified'
+                
+                # Determine emoji based on impact
+                impact_emoji = {
+                    'critical': '🔴',
+                    'major': '🟠', 
+                    'minor': '🟡',
+                    'none': '🔵'
+                }.get(incident_impact.lower(), '⚪')
+                
+                incident_line = f"{impact_emoji} **Latest Incident:** {incident_name}"
+                incident_line += f"\n`{status_display} • {impact_display} Impact`"
+                
+                # Add timestamp if available
+                if created_at:
+                    timestamp = self.parse_timestamp(created_at)
+                    if timestamp:
+                        incident_line += f"\n*<t:{int(timestamp.timestamp())}:R>*"
+                
+                recent_updates.append(incident_line)
+            
+            # Get recent announcements from RSS or status page
+            announcement_info = await self.fetch_recent_announcement()
+            if announcement_info:
+                recent_updates.append(announcement_info)
+            
+            # If we have updates, return them
+            if recent_updates:
+                return "\n\n".join(recent_updates)
+            
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error getting recent announcements and incidents: {e}")
+            return None
+    
+    async def fetch_recent_announcement(self) -> Optional[str]:
+        """Fetch the most recent announcement from Star Citizen"""
+        try:
+            announce_url = "https://robertsspaceindustries.com/api/hub/getCommlinkItems"
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+                'Accept': 'application/json, text/plain, */*',
+                'Referer': 'https://robertsspaceindustries.com/',
+                'Origin': 'https://robertsspaceindustries.com'
+            }
+            
+            # Request recent comm-link items
+            params = {
+                'channel_id': '1',  # General announcements
+                'series_id': '',
+                'type_id': '',
+                'text': '',
+                'sort': 'publish_new',
+                'page': '1',
+                'limit': '1'
+            }
+            
+            timeout = aiohttp.ClientTimeout(total=10)
+            async with self.session.get(announce_url, headers=headers, params=params, timeout=timeout) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    if data.get('success') and data.get('data', {}).get('html'):
+                        # Parse the HTML response to extract announcement info
+                        html_content = data['data']['html']
+                        
+                        # Use BeautifulSoup to parse the HTML
+                        from bs4 import BeautifulSoup
+                        soup = BeautifulSoup(html_content, 'html.parser')
+                        
+                        # Find the first article/announcement
+                        article = soup.find('div', class_='hub-item')
+                        if article:
+                            title_elem = article.find('h3') or article.find('h2') or article.find('a')
+                            if title_elem:
+                                title = title_elem.get_text(strip=True)
+                                
+                                # Try to find publish date
+                                date_elem = article.find('time') or article.find(class_='date')
+                                date_text = ""
+                                if date_elem:
+                                    date_text = date_elem.get_text(strip=True)
+                                
+                                announcement_line = f"📢 **Latest Announcement:** {title}"
+                                if date_text:
+                                    announcement_line += f"\n*{date_text}*"
+                                
+                                return announcement_line
+                
+        except Exception as e:
+            logger.error(f"Error fetching recent announcement: {e}")
+        
+        return None
+    
     async def send_status_summary(self, guilds: List[Dict]):
         """Send current status summary to channels"""
         import discord
@@ -929,6 +1044,15 @@ class SCStatusMonitor:
                 embed.add_field(
                     name="Scheduled Maintenance",
                     value="\n\n".join(maintenance_info),
+                    inline=False
+                )
+            
+            # Recent announcements and incidents
+            recent_info = await self.get_recent_announcements_and_incidents(status_data)
+            if recent_info:
+                embed.add_field(
+                    name="Recent Updates",
+                    value=recent_info,
                     inline=False
                 )
             
