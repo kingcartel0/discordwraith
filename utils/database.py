@@ -297,6 +297,23 @@ class UserDatabase:
             logger.error(f"Error getting all verified users: {str(e)}")
             return []
     
+    def get_verification_count(self) -> int:
+        """
+        Get total count of verified users
+        
+        Returns:
+            int: Total number of verified users
+        """
+        try:
+            with sqlite3.connect(self.db_file) as conn:
+                cursor = conn.execute('SELECT COUNT(*) FROM verified_users')
+                count = cursor.fetchone()[0]
+                return count
+                
+        except Exception as e:
+            logger.error(f"Error getting verification count: {str(e)}")
+            return 0
+    
     def get_users_by_organization(self, organization: str) -> List[Dict]:
         """
         Get all verified users for a specific organization
