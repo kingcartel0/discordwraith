@@ -2527,15 +2527,28 @@ class CompleteVerificationView(discord.ui.View):
         # Mark verification code as used
         db.mark_verification_code_used(interaction.user.id)
         
-        # Try to assign verified role
+        # Try to assign verified role and set nickname
         guild_role = get_guild_verified_role(interaction.guild.id)
         role = discord.utils.get(interaction.guild.roles, name=guild_role)
         role_assigned = False
+        nickname_set = False
         
         if role:
             try:
-                await interaction.user.add_roles(role)
-                role_assigned = True
+                member = interaction.guild.get_member(interaction.user.id)
+                if member:
+                    await member.add_roles(role)
+                    role_assigned = True
+                    
+                    # Set nickname to Star Citizen handle
+                    try:
+                        await member.edit(nick=self.sc_handle)
+                        nickname_set = True
+                        logger.info(f"Set nickname to '{self.sc_handle}' for {interaction.user}")
+                    except discord.Forbidden:
+                        logger.warning(f"Cannot set nickname for {interaction.user} - insufficient permissions")
+                    except discord.HTTPException as e:
+                        logger.warning(f"Failed to set nickname for {interaction.user}: {e}")
             except discord.Forbidden:
                 pass
             except Exception:
@@ -2554,6 +2567,12 @@ class CompleteVerificationView(discord.ui.View):
                 value=f"You have been given the **{guild_role}** role.",
                 inline=False
             )
+            if nickname_set:
+                success_embed.add_field(
+                    name="🏷️ Nickname Updated",
+                    value=f"Your server nickname has been set to: `{self.sc_handle}`",
+                    inline=False
+                )
         elif role:
             success_embed.add_field(
                 name="⚠️ Role Assignment Failed",
@@ -2767,16 +2786,28 @@ class PersistentCompleteVerificationView(discord.ui.View):
                     # Mark verification code as used
                     db.mark_verification_code_used(interaction.user.id)
                     
-                    # Add role to user
+                    # Add role to user and set nickname
                     try:
                         role = discord.utils.get(interaction.guild.roles, name=guild_role)
-                        if role:
-                            member = interaction.guild.get_member(interaction.user.id)
-                            if member and role not in member.roles:
+                        member = interaction.guild.get_member(interaction.user.id)
+                        
+                        if role and member:
+                            # Add role if not already assigned
+                            if role not in member.roles:
                                 await member.add_roles(role)
                                 logger.info(f"Added {guild_role} role to {interaction.user}")
+                            
+                            # Set nickname to Star Citizen handle
+                            try:
+                                await member.edit(nick=code_data['sc_handle'])
+                                logger.info(f"Set nickname to '{code_data['sc_handle']}' for {interaction.user}")
+                            except discord.Forbidden:
+                                logger.warning(f"Cannot set nickname for {interaction.user} - insufficient permissions")
+                            except discord.HTTPException as e:
+                                logger.warning(f"Failed to set nickname for {interaction.user}: {e}")
+                                
                     except Exception as role_error:
-                        logger.error(f"Error adding role: {role_error}")
+                        logger.error(f"Error adding role or setting nickname: {role_error}")
                     
                     # Log verification to channel
                     await log_verification_to_channel(interaction.user, code_data['sc_handle'], guild_org)
@@ -2789,6 +2820,11 @@ class PersistentCompleteVerificationView(discord.ui.View):
                     embed.add_field(name="Star Citizen Handle", value=f"`{code_data['sc_handle']}`", inline=True)
                     embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
                     embed.add_field(name="Role Assigned", value=f"`{guild_role}`", inline=True)
+                    embed.add_field(
+                        name="🏷️ Nickname Updated",
+                        value=f"Your server nickname has been set to: `{code_data['sc_handle']}`",
+                        inline=False
+                    )
                     
                     # Disable the button
                     for item in self.children:
