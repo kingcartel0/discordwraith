@@ -2251,23 +2251,78 @@ async def slash_setupdateschannel(interaction: discord.Interaction, channel: dis
             logger.info(f"Updates channel set to {channel.name} ({channel.id}) by {interaction.user}")
             await interaction.followup.send(embed=embed)
             
-            # Send initial status update to the new channel with validation
-            if status_monitor:
-                try:
-                    # Fetch current status data to validate it works
-                    status_data = await status_monitor.fetch_status_data()
-                    if status_data:
-                        guilds_with_updates = [{
-                            'guild': interaction.guild,
-                            'channel': channel,
-                            'config': guild_config_db.get_guild_config(interaction.guild.id)
-                        }]
-                        await status_monitor.send_status_summary(guilds_with_updates)
-                        logger.info(f"Sent initial status update to newly configured channel in {interaction.guild.name}")
+            # Send initial status update to the new channel with comprehensive monitoring
+            try:
+                # Create new status monitor instance if needed
+                from utils.status_monitor import SCStatusMonitor
+                temp_monitor = SCStatusMonitor(bot, guild_config_db)
+                
+                # Fetch current status data to validate it works
+                status_data = await temp_monitor.fetch_status_data()
+                if status_data:
+                    # Send comprehensive initial status report with enhanced data
+                    embed = await temp_monitor.create_enhanced_status_embed(interaction.guild.id, status_data)
+                    if embed:
+                        # Set outage image for status reports
+                        embed.set_image(url="https://i.ibb.co/4nBr27ML/BCIch-L0-jpg.webp")
+                        await channel.send(embed=embed)
+                        logger.info(f"Sent comprehensive initial status report to {channel.name} in {interaction.guild.name}")
+                        
+                        # Also send a setup confirmation message with API information
+                        setup_embed = discord.Embed(
+                            title="🚀 Star Citizen Status Monitoring Active",
+                            description="Real-time monitoring of Star Citizen services and infrastructure.",
+                            color=0x00ff00
+                        )
+                        
+                        # Add current API status information
+                        api_info = await temp_monitor.get_api_status_info()
+                        if api_info:
+                            setup_embed.add_field(
+                                name="📡 Data Sources",
+                                value=api_info,
+                                inline=True
+                            )
+                        
+                        setup_embed.add_field(
+                            name="📊 Monitored Services",
+                            value="• RSI Website & Authentication\n• Game Services & Servers\n• Platform & Account System\n• Electronic Access & Store\n• Spectrum Community Platform",
+                            inline=True
+                        )
+                        setup_embed.add_field(
+                            name="🔄 Monitoring Details",
+                            value="• Checks every 60 seconds\n• Instant incident alerts\n• Service degradation warnings\n• Maintenance notifications\n• Performance metrics",
+                            inline=False
+                        )
+                        
+                        # Add current system health summary
+                        health_summary = await temp_monitor.get_system_health_summary(status_data)
+                        if health_summary:
+                            setup_embed.add_field(
+                                name="🎯 Current System Health",
+                                value=health_summary,
+                                inline=False
+                            )
+                        
+                        setup_embed.set_footer(text="Powered by RSI Status API and StarCitizen-API.com")
+                        await channel.send(embed=setup_embed)
                     else:
-                        logger.warning("Could not fetch status data for initial update")
-                except Exception as e:
-                    logger.error(f"Failed to send initial status update: {type(e).__name__}: {e}")
+                        # Send basic status if embed creation fails
+                        await channel.send("✅ **Star Citizen Status Monitoring Activated**\n\nThis channel will receive real-time updates about Star Citizen service status, incidents, and announcements.")
+                        
+                    logger.info(f"Sent initial status monitoring setup to {channel.name} in {interaction.guild.name}")
+                else:
+                    logger.warning("Could not fetch status data for initial update - API may be unavailable")
+                    # Send notification about monitoring setup even if initial fetch fails
+                    await channel.send("⚠️ **Status Monitoring Setup Complete**\n\nMonitoring is active but initial status fetch failed. Updates will be posted here when services are available.")
+                    
+            except Exception as e:
+                logger.error(f"Failed to send initial status update: {type(e).__name__}: {e}")
+                # Send basic confirmation even if status fetch fails
+                try:
+                    await channel.send("✅ **Updates Channel Configured**\n\nStar Citizen status updates will be posted here. Monitoring is active.")
+                except Exception as fallback_error:
+                    logger.error(f"Failed to send fallback message: {fallback_error}")
         else:
             embed = discord.Embed(
                 title="❌ Error",
