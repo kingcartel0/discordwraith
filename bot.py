@@ -2268,33 +2268,19 @@ class ProfileConfirmationView(discord.ui.View):
         await interaction.followup.send(embed=retry_embed, ephemeral=True)
 
     async def generate_verification_code(self, interaction: discord.Interaction):
-        # Check verification attempt limits and state
+        # Check if user is already verified
         can_generate, reason = db.can_generate_new_code(self.discord_user_id)
         if not can_generate:
             embed = discord.Embed(
-                title="❌ Cannot Generate Code",
+                title="❌ Already Verified",
                 description=reason,
-                color=discord.Color.red()
+                color=discord.Color.orange()
             )
-            
-            # Get current state for detailed feedback
-            verification_state = db.get_user_verification_state(self.discord_user_id)
-            if verification_state:
-                attempts_count = verification_state.get('attempts_count', 0)
-                max_attempts = verification_state.get('max_attempts', 3)
-                
-                if attempts_count >= max_attempts:
-                    embed.add_field(
-                        name="Maximum Attempts Reached",
-                        value=f"You have used all {max_attempts} verification attempts. Contact an administrator for assistance.",
-                        inline=False
-                    )
-                elif verification_state['current_step'] in ['code_generated', 'code_placed']:
-                    embed.add_field(
-                        name="Active Verification",
-                        value="You have an active verification in progress. Complete it or use `/check_code` to see your current code.",
-                        inline=False
-                    )
+            embed.add_field(
+                name="ℹ️ Information",
+                value="You are already verified. Use `/unverify` first if you want to change your Star Citizen handle.",
+                inline=False
+            )
             
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
