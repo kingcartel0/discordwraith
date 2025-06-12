@@ -83,7 +83,7 @@ async def test_lifecycle_system():
             test_channel_id = channels[0]['lifecycle_channel_id']
             
             # Test getting specific channel
-            retrieved_channel = guild_db.get_lifecycle_channel(test_guild_id)
+            retrieved_channel = guild_db.get_lifecycle_channel_id(test_guild_id)
             if retrieved_channel == test_channel_id:
                 print(f"✅ Lifecycle channel retrieval working for guild {test_guild_id}")
             else:

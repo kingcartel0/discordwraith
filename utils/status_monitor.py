@@ -1024,35 +1024,48 @@ class SCStatusMonitor:
                 main_title = "ALL SYSTEMS OPERATIONAL"
                 description = f"**{len(operational_services)}** services running normally"
             
-            # Create ZephyrBot-style embed
-            embed = discord.Embed(color=color)
+            # Create enhanced embed with Star Citizen branding
+            embed = discord.Embed(
+                title=f"{status_indicator} Star Citizen Status",
+                color=color,
+                timestamp=datetime.now(timezone.utc)
+            )
             
-            # Main status header with clean formatting
+            # Add Star Citizen logo as thumbnail
+            embed.set_thumbnail(url="https://robertsspaceindustries.com/rsi/static/images/SC_logo_clear_bg.png")
+            
+            # Compact main status display
+            if down_services or degraded_services or maintenance_services:
+                status_summary = f"**{main_title}**\n{description}"
+            else:
+                # Fix the "0 services running normally" issue
+                total_services = len(operational_services)
+                status_summary = f"**{main_title}**\nAll {total_services} services operational"
+            
             embed.add_field(
-                name=f"{status_indicator} **STAR CITIZEN STATUS**",
-                value=f"```\n{main_title}\n```\n{description}",
+                name="🌐 System Status",
+                value=status_summary,
                 inline=False
             )
             
-            # Service status breakdown - compact and clean
-            status_lines = []
-            
-            if down_services:
-                status_lines.append(f"🔴 **OFFLINE:** {', '.join(down_services)}")
-            
-            if degraded_services:
-                status_lines.append(f"🟡 **DEGRADED:** {', '.join(degraded_services)}")
-            
-            if maintenance_services:
-                status_lines.append(f"🔧 **MAINTENANCE:** {', '.join(maintenance_services)}")
-            
-            if operational_services and (down_services or degraded_services or maintenance_services):
-                # Only show operational count if there are issues
-                status_lines.append(f"🟢 **ONLINE:** {len(operational_services)} services")
-            
-            if status_lines:
+            # Compact service breakdown - only show if there are issues
+            if down_services or degraded_services or maintenance_services:
+                status_lines = []
+                
+                if down_services:
+                    status_lines.append(f"🔴 **Offline:** {', '.join(down_services)}")
+                
+                if degraded_services:
+                    status_lines.append(f"🟡 **Degraded:** {', '.join(degraded_services)}")
+                
+                if maintenance_services:
+                    status_lines.append(f"🔧 **Maintenance:** {', '.join(maintenance_services)}")
+                
+                if operational_services:
+                    status_lines.append(f"🟢 **Online:** {len(operational_services)} services")
+                
                 embed.add_field(
-                    name="📊 **SERVICE BREAKDOWN**",
+                    name="📊 Service Details",
                     value="\n".join(status_lines),
                     inline=False
                 )
