@@ -1,5 +1,5 @@
 import discord
-from discord.ext import commands
+from discord.ext import commands, tasks
 from discord import app_commands
 import asyncio
 import logging
@@ -35,6 +35,22 @@ verifier = StarCitizenVerifier()
 db = UserDatabase()
 guild_config_db = GuildConfigDatabase()
 
+# Background task to clean up expired verification codes
+@tasks.loop(hours=1)
+async def cleanup_expired_codes():
+    """Clean up expired verification codes every hour"""
+    try:
+        cleaned_count = db.cleanup_expired_codes()
+        if cleaned_count > 0:
+            logger.info(f"Background cleanup: Removed {cleaned_count} expired verification codes")
+    except Exception as e:
+        logger.error(f"Error in background cleanup task: {e}")
+
+@cleanup_expired_codes.before_loop
+async def before_cleanup():
+    """Wait until bot is ready before starting cleanup"""
+    await bot.wait_until_ready()
+
 @bot.event
 async def on_ready():
     """Event triggered when bot is ready"""
@@ -43,6 +59,9 @@ async def on_ready():
     
     # Load guild configurations
     await load_guild_configurations()
+    
+    # Start background cleanup task
+    cleanup_expired_codes.start()
     
     # Sync slash commands
     try:
