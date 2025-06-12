@@ -1,6 +1,6 @@
 [deployment]
 run = ["sh", "-c", "uv add discord.py python-dotenv beautifulsoup4 requests && cp .env.example .env && python bot.py"]
-deploymentTarget = "cloudrun"
+deploymentTarget = "gce"
 productionReplitDbUrl = true
 
 [deployment.env]
