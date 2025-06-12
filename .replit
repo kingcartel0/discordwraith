@@ -21,9 +21,9 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "uv add discord.py python-dotenv beautifulsoup4 requests && cp .env.example .env && python bot.py"
+args = "python bot.py"
 
 [deployment]
-run = ["sh", "-c", "uv add discord.py python-dotenv beautifulsoup4 requests && cp .env.example .env && python bot.py"]
+run = ["sh", "-c", "python bot.py"]
 deploymentTarget = "gce"
 ignorePorts = true
