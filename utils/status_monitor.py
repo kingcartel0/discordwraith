@@ -45,9 +45,16 @@ class SCStatusMonitor:
         
         while True:
             try:
+                import time
+                self.last_check_time = time.time()
+                self.check_count += 1
+                
                 await self.check_status_updates()
+                self.success_count += 1
+                
             except Exception as e:
                 logger.error(f"Error in status monitoring: {e}")
+                self.error_count += 1
             
             # Wait 5 minutes before next check
             await asyncio.sleep(300)
@@ -105,6 +112,9 @@ class SCStatusMonitor:
     
     async def fetch_status_data(self) -> Optional[Dict]:
         """Fetch status data with RSI API primary and StarCitizen API fallback on 403"""
+        # Track API usage statistics
+        self.monitoring_stats['rsi_api_attempts'] += 1
+        
         # Ensure session exists
         if not self.session:
             try:
@@ -138,6 +148,7 @@ class SCStatusMonitor:
                     try:
                         data = await response.json()
                         if data and isinstance(data, dict):
+                            self.monitoring_stats['rsi_api_success'] += 1
                             logger.info("Successfully fetched status from RSI API")
                             return data
                         else:
@@ -146,6 +157,7 @@ class SCStatusMonitor:
                         logger.error(f"Failed to parse RSI API JSON response: {json_error}")
                 elif response.status == 403:
                     logger.warning("RSI API returned 403 - trying StarCitizen API fallback")
+                    self.monitoring_stats['fallback_usage'] += 1
                     # Immediately try StarCitizen API on 403
                     if self.sc_api_key:
                         sc_data = await self.fetch_sc_api_data()
@@ -192,6 +204,8 @@ class SCStatusMonitor:
     
     async def fetch_sc_api_data(self) -> Optional[Dict]:
         """Fetch status data from StarCitizen API"""
+        self.monitoring_stats['sc_api_attempts'] += 1
+        
         try:
             headers = {
                 'User-Agent': 'Discord Bot - Star Citizen Status Monitor',
@@ -217,6 +231,7 @@ class SCStatusMonitor:
                         if response.status == 200:
                             data = await response.json()
                             if data and 'data' in data:
+                                self.monitoring_stats['sc_api_success'] += 1
                                 logger.info(f"Successfully fetched from StarCitizen API endpoint: {endpoint}")
                                 return self.convert_sc_api_to_status_format(data)
                         else:
