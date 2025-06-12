@@ -1002,6 +1002,10 @@ async def slash_unverify(interaction: discord.Interaction):
 
         # User is verified, proceed with unverification
         try:
+            # Store user data before removal
+            sc_handle = user_data['sc_handle']
+            organization = user_data['organization']
+            
             # Get guild-specific role name
             role = discord.utils.get(interaction.guild.roles, name=guild_role)
             role_removed = False
@@ -1011,21 +1015,18 @@ async def slash_unverify(interaction: discord.Interaction):
                 await interaction.user.remove_roles(role)
                 role_removed = True
 
-            # Remove from database
-            success = db.remove_verified_user(interaction.user.id)
-            
-            # Reset verification state
-            db.reset_user_verification_state(interaction.user.id)
+            # Perform complete database cleanup using the comprehensive removal method
+            success = db.complete_user_removal(interaction.user.id)
             
             if success:
                 embed = discord.Embed(
                     title="✅ Unverified Successfully",
-                    description=f"Your verification as `{user_data['sc_handle']}` has been removed.",
+                    description=f"Your verification as `{sc_handle}` has been removed.",
                     color=discord.Color.green()
                 )
                 embed.add_field(
                     name="Changes Made",
-                    value=f"• Removed from database\n• {'Role removed' if role_removed else 'No role to remove'}\n• Organization: `{user_data['organization']}`",
+                    value=f"• Removed from database\n• {'Role removed' if role_removed else 'No role to remove'}\n• Organization: `{organization}`\n• All verification data cleared",
                     inline=False
                 )
                 embed.add_field(

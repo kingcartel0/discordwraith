@@ -218,6 +218,48 @@ class UserDatabase:
         except Exception as e:
             logger.error(f"Error removing verified user {discord_id}: {str(e)}")
             return False
+
+    def complete_user_removal(self, discord_id: int) -> bool:
+        """
+        Completely remove all user data from all tables
+        
+        Args:
+            discord_id: Discord user ID
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            with self._lock:
+                with sqlite3.connect(self.db_file) as conn:
+                    # Remove from all tables
+                    tables_to_clean = [
+                        'verified_users',
+                        'verification_codes', 
+                        'verification_states',
+                        'verification_attempts'
+                    ]
+                    
+                    total_removed = 0
+                    for table in tables_to_clean:
+                        cursor = conn.execute(f'''
+                            DELETE FROM {table}
+                            WHERE discord_id = ?
+                        ''', (discord_id,))
+                        total_removed += cursor.rowcount
+                    
+                    conn.commit()
+                    
+                    if total_removed > 0:
+                        logger.info(f"Completely removed user data: Discord ID {discord_id} - {total_removed} records deleted")
+                        return True
+                    else:
+                        logger.warning(f"No user data found to remove: Discord ID {discord_id}")
+                        return False
+                    
+        except Exception as e:
+            logger.error(f"Error during complete user removal {discord_id}: {str(e)}")
+            return False
     
     def get_all_verified_users(self) -> List[Dict]:
         """
