@@ -163,38 +163,31 @@ async def on_app_command_error(interaction: discord.Interaction, error):
 @bot.event 
 async def on_interaction(interaction):
     """Handle all interactions including unknown button presses"""
-    # Handle component interactions (buttons) that might be from before restart
-    if interaction.type == discord.InteractionType.component:
-        custom_id = interaction.data.get('custom_id', '')
+    try:
+        # Let discord.py handle the interaction normally first
+        await bot.process_application_commands(interaction)
+    except discord.NotFound:
+        # This is an unknown interaction (button from before restart)
+        logger.warning(f"Unknown interaction {interaction.type} from {interaction.user} - likely from before restart")
         
-        # List of known persistent custom_ids that should work after restart
-        known_custom_ids = [
-            'persistent_verification_button',
-            'persistent_verification_panel_button', 
-            'persistent_complete_verification',
-            'persistent_profile_confirm_yes',
-            'persistent_profile_confirm_no',
-            'persistent_profile_generate_code',
-            'persistent_confirm_wipe',
-            'persistent_cancel_wipe',
-            'verification_panel_start',
-            'temp_confirm_wipe',
-            'temp_cancel_wipe'
-        ]
-        
-        # If this custom_id is not in our known list, it's likely from before restart
-        if custom_id and not any(known_id in custom_id for known_id in known_custom_ids):
-            logger.warning(f"Unknown component interaction {custom_id} from {interaction.user} - likely from before restart")
-            try:
+        # Try to respond gracefully if possible
+        try:
+            if interaction.type == discord.InteractionType.component:
                 if not interaction.response.is_done():
                     await interaction.response.send_message(
                         "This button is no longer active. Please use a current verification panel or slash commands.",
                         ephemeral=True
                     )
-                    return
-            except Exception as e:
-                logger.debug(f"Could not respond to unknown interaction from {interaction.user}: {e}")
-                return
+        except:
+            # If we can't respond, just log and continue
+            logger.debug(f"Could not respond to unknown interaction from {interaction.user}")
+    except discord.HTTPException as e:
+        if e.status == 404:
+            logger.warning(f"HTTP 404 for interaction from {interaction.user} - unknown interaction")
+        else:
+            logger.error(f"HTTP error processing interaction: {e}")
+    except Exception as e:
+        logger.error(f"Error processing interaction: {e}")
 
 @bot.event
 async def on_disconnect():
