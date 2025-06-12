@@ -3238,7 +3238,7 @@ class VerificationView(discord.ui.View):
 @app_commands.describe(sc_handle="Star Citizen handle to look up")
 async def slash_profile(interaction: discord.Interaction, sc_handle: str):
     """Fetch and display Star Citizen profile information"""
-    await interaction.response.defer()
+    await interaction.response.defer(ephemeral=True)
     
     try:
         # Create loading embed
