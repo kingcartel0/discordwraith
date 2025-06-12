@@ -3707,6 +3707,7 @@ class ProfileAdminView(discord.ui.View):
         self.sc_handle = sc_handle
         self.guild_id = guild_id
         self.has_existing_note = has_existing_note
+        self.note_cleared = False  # Track if note has been cleared
         
         # Add appropriate buttons based on whether note exists
         if has_existing_note:
@@ -3759,6 +3760,16 @@ class EditNoteButton(discord.ui.Button):
     
     async def callback(self, interaction: discord.Interaction):
         try:
+            # Check if note has been cleared
+            if hasattr(self.view, 'note_cleared') and self.view.note_cleared:
+                embed = discord.Embed(
+                    title="❌ Action Not Available",
+                    description="This note has been cleared and can no longer be edited.",
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+                return
+            
             # Check if user has administrator permissions
             if not interaction.user.guild_permissions.administrator:
                 embed = discord.Embed(
@@ -3797,6 +3808,16 @@ class ClearNoteButton(discord.ui.Button):
     
     async def callback(self, interaction: discord.Interaction):
         try:
+            # Check if note has been cleared
+            if hasattr(self.view, 'note_cleared') and self.view.note_cleared:
+                embed = discord.Embed(
+                    title="❌ Action Not Available",
+                    description="This note has already been cleared.",
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+                return
+            
             # Check if user has administrator permissions
             if not interaction.user.guild_permissions.administrator:
                 embed = discord.Embed(
@@ -3811,6 +3832,9 @@ class ClearNoteButton(discord.ui.Button):
             success = db.delete_admin_note(self.sc_handle, self.guild_id)
             
             if success:
+                # Set the note_cleared flag
+                self.view.note_cleared = True
+                
                 # Disable all buttons in the view
                 for item in self.view.children:
                     item.disabled = True
