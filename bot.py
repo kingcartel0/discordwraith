@@ -555,10 +555,192 @@ async def on_command_error(ctx, error):
     )
     await ctx.send(embed=embed)
 
+# LOGGING FUNCTIONS
+async def log_verification_to_channel(user: discord.User, sc_handle: str, organization: str):
+    """Log verification to the specified channel with profile information"""
+    try:
+        # Get the logging channel
+        log_channel_id = 1372689943775936714
+        log_channel = bot.get_channel(log_channel_id)
+        
+        if not log_channel:
+            logger.warning(f"Could not find logging channel {log_channel_id}")
+            return
+        
+        # Get current timestamp
+        from datetime import datetime
+        current_time = datetime.utcnow()
+        
+        # Fetch Star Citizen profile information for the log
+        profile_info = await fetch_sc_profile_info(sc_handle)
+        
+        # Create log embed
+        log_embed = discord.Embed(
+            title="✅ New Verification Complete",
+            description=f"**{user.display_name}** has been successfully verified!",
+            color=discord.Color.green()
+        )
+        
+        log_embed.add_field(
+            name="👤 Profile Information",
+            value=f"**Discord:** {user.mention}\n**SC Handle:** {sc_handle}\n**Enlisted:** {profile_info.get('enlisted', 'Date not found')}",
+            inline=False
+        )
+        
+        log_embed.add_field(
+            name="🏢 Organization",
+            value=organization,
+            inline=True
+        )
+        
+        log_embed.add_field(
+            name="🔗 Profile Link",
+            value=f"[View SC Profile](https://robertsspaceindustries.com/citizens/{sc_handle})",
+            inline=True
+        )
+        
+        # Set profile picture as thumbnail if available
+        if profile_info.get('profile_picture'):
+            log_embed.set_thumbnail(url=profile_info['profile_picture'])
+        
+        # Set user's Discord avatar as author icon
+        log_embed.set_author(name=f"{user.display_name} ({user.name})", icon_url=user.display_avatar.url)
+        
+        # Set timestamp in footer
+        log_embed.set_footer(text=f"Verified on {current_time.strftime('%B %d, %Y at %I:%M %p UTC')}")
+        log_embed.timestamp = current_time
+        
+        await log_channel.send(embed=log_embed)
+        logger.info(f"Logged verification for {user} ({user.id}) to channel {log_channel_id}")
+        
+    except Exception as e:
+        logger.error(f"Failed to log verification to channel: {str(e)}")
+
+async def fetch_sc_profile_info(sc_handle: str) -> dict:
+    """Fetch Star Citizen profile information for logging"""
+    profile_info = {
+        'enlisted': 'Date not found',
+        'profile_picture': None
+    }
+    
+    try:
+        # Get profile URL and fetch page content
+        profile_url = f"https://robertsspaceindustries.com/citizens/{sc_handle}"
+        
+        response = await asyncio.get_event_loop().run_in_executor(
+            None,
+            lambda: verifier.session.get(profile_url, timeout=10)
+        )
+        
+        if response.status_code != 200:
+            return profile_info
+        
+        # Parse profile information
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(response.content, 'html.parser')
+        
+        # Try to find RSI avatar - multiple approaches for better detection
+        avatar_selectors = [
+            '.profile .thumb img',  # Main profile thumbnail
+            '.profile-content .thumb img',  # Profile content area
+            '.citizen-record .thumb img',  # Citizen record section
+            '.profile-card img',  # Profile card image
+            'img.thumb',  # General thumbnail class
+            '.avatar img',  # Avatar container
+            'img[alt*="avatar"]',  # Alt text containing avatar
+            'img[alt*="profile"]',  # Alt text containing profile
+            'img[src*="rsi/static/images/avatars"]',  # RSI avatar path
+            'img[src*="/avatars/"]',  # Avatar directory
+            'img[src*="citizen"]',  # Citizen in URL
+            'img[src*="thumb"]',  # Thumbnail in URL
+        ]
+        
+        for selector in avatar_selectors:
+            try:
+                element = soup.select_one(selector)
+                if element and element.get('src'):
+                    pic_src = element.get('src')
+                    if pic_src:
+                        # Normalize URL
+                        if pic_src.startswith('//'):
+                            normalized_url = f"https:{pic_src}"
+                        elif pic_src.startswith('/'):
+                            normalized_url = f"https://robertsspaceindustries.com{pic_src}"
+                        else:
+                            normalized_url = pic_src
+                        
+                        profile_info['profile_picture'] = normalized_url
+                        break
+            except Exception:
+                continue
+        
+        # Try to find enlisted date
+        enlisted_patterns = [
+            r'enlisted[:\s]+(\w+\s+\d{1,2},?\s+\d{4})',  # "Enlisted: Apr 15, 2023"
+            r'joined[:\s]+(\w+\s+\d{1,2},?\s+\d{4})',    # "Joined: Apr 15, 2023"
+            r'member since[:\s]+(\w+\s+\d{1,2},?\s+\d{4})', # "Member since: Apr 15, 2023"
+            r'(\w+\s+\d{1,2},?\s+\d{4})',                # Just the date format
+        ]
+        
+        # Search in all text content
+        page_text = soup.get_text().lower()
+        for pattern in enlisted_patterns:
+            matches = re.finditer(pattern, page_text, re.IGNORECASE)
+            for match in matches:
+                date_str = match.group(1)
+                # Validate it looks like a reasonable date
+                if any(month in date_str.lower() for month in ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 
+                                                               'jul', 'aug', 'sep', 'oct', 'nov', 'dec']):
+                    # Format the date more consistently
+                    profile_info['enlisted'] = format_enlisted_date(date_str.strip())
+                    break
+            if profile_info['enlisted'] != "Date not found":
+                break
+                
+    except Exception as e:
+        logger.error(f"Error fetching profile info for {sc_handle}: {str(e)}")
+    
+    return profile_info
+
+def format_enlisted_date(date_str: str) -> str:
+    """Format enlisted date to a consistent format"""
+    try:
+        # Common month abbreviations mapping
+        month_mapping = {
+            'jan': 'January', 'feb': 'February', 'mar': 'March', 'apr': 'April',
+            'may': 'May', 'jun': 'June', 'jul': 'July', 'aug': 'August',
+            'sep': 'September', 'oct': 'October', 'nov': 'November', 'dec': 'December'
+        }
+        
+        # Clean the date string
+        date_str = date_str.strip().replace(',', '')
+        
+        # Try to parse and reformat
+        for abbrev, full_name in month_mapping.items():
+            if abbrev in date_str.lower():
+                # Replace abbreviated month with full name
+                formatted = re.sub(abbrev, full_name, date_str, flags=re.IGNORECASE)
+                # Ensure proper format: Month Day, Year
+                parts = formatted.split()
+                if len(parts) >= 3:
+                    month = parts[0]
+                    day = parts[1].replace(',', '')
+                    year = parts[2]
+                    return f"{month} {day}, {year}"
+                break
+        
+        # If no abbreviation found, return as-is but ensure comma format
+        if ',' not in date_str and len(date_str.split()) == 3:
+            parts = date_str.split()
+            return f"{parts[0]} {parts[1]}, {parts[2]}"
+        
+        return date_str
+        
+    except Exception:
+        return date_str
+
 # SLASH COMMANDS
 # These provide the same functionality as prefix commands but using Discord's slash command interface
-
-
 
 @bot.tree.command(name="unverify", description="Remove your verification and associated role")
 async def slash_unverify(interaction: discord.Interaction):
@@ -1124,6 +1306,9 @@ async def slash_complete_verification(interaction: discord.Interaction, sc_handl
             logger.warning(f"Verified role '{guild_role}' not found in guild {interaction.guild.id}")
 
         await message.edit(embed=success_embed)
+        
+        # Log verification to the specified channel
+        await log_verification_to_channel(interaction.user, sc_handle, guild_org)
 
     except Exception as e:
         error_embed = discord.Embed(
@@ -1779,9 +1964,13 @@ async def slash_verification_panel(interaction: discord.Interaction):
     """Send an embedded verification panel with button to the current channel"""
     await interaction.response.defer()
     
+    # Get guild-specific settings
+    guild_org = get_guild_organization(interaction.guild.id)
+    guild_role = get_guild_verified_role(interaction.guild.id)
+    
     embed = discord.Embed(
         title="🌟 Star Citizen Organization Verification",
-        description=f"Welcome to **{config.SC_ORGANIZATION}** verification!\n\nClick the button below to start the verification process and prove your membership in our organization.",
+        description=f"Welcome to **{guild_org}** verification!\n\nClick the button below to start the verification process and prove your membership in our organization.",
         color=discord.Color.blue()
     )
     
@@ -1793,7 +1982,7 @@ async def slash_verification_panel(interaction: discord.Interaction):
     
     embed.add_field(
         name="✨ Benefits",
-        value=f"• Access to exclusive {config.VERIFIED_ROLE_NAME} role\n• Verified member status\n• Full server access",
+        value=f"• Access to exclusive {guild_role} role\n• Verified member status\n• Full server access",
         inline=False
     )
     
