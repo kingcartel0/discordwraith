@@ -556,19 +556,27 @@ async def on_command_error(ctx, error):
     await ctx.send(embed=embed)
 
 # LOGGING FUNCTIONS
-async def log_verification_to_channel(user, sc_handle: str, organization: str):
-    """Log verification to the specified channel with profile information"""
+async def log_verification_to_channel(user, sc_handle: str, organization: str, guild=None):
+    """Log verification to the guild's safety notifications channel"""
     try:
-        # Get the logging channel
-        log_channel_id = 1372689943775936714
-        log_channel = bot.get_channel(log_channel_id)
+        # Get the guild's safety alerts channel (community updates channel)
+        if not guild:
+            # Try to get guild from user if they're a member
+            if hasattr(user, 'guild'):
+                guild = user.guild
+            else:
+                logger.warning("No guild provided for verification logging")
+                return
         
-        logger.info(f"Attempting to log verification to channel {log_channel_id}")
-        logger.info(f"Channel object: {log_channel}")
+        log_channel = guild.safety_alerts_channel
+        
+        logger.info(f"Attempting to log verification to safety alerts channel")
+        logger.info(f"Guild: {guild.name} ({guild.id})")
+        logger.info(f"Safety alerts channel: {log_channel}")
         logger.info(f"Channel type: {type(log_channel)}")
         
         if not log_channel:
-            logger.warning(f"Could not find logging channel {log_channel_id}")
+            logger.warning(f"Guild {guild.name} does not have a safety alerts channel configured")
             return
         
         # Get current timestamp
@@ -617,9 +625,9 @@ async def log_verification_to_channel(user, sc_handle: str, organization: str):
         # Check if channel is a text channel that supports sending messages
         if hasattr(log_channel, 'send'):
             await log_channel.send(embed=log_embed)
-            logger.info(f"Logged verification for {user} ({user.id}) to channel {log_channel_id}")
+            logger.info(f"Logged verification for {user} ({user.id}) to guild safety alerts channel")
         else:
-            logger.error(f"Channel {log_channel_id} is not a text channel or doesn't support sending messages")
+            logger.error(f"Safety alerts channel is not a text channel or doesn't support sending messages")
         
     except Exception as e:
         logger.error(f"Failed to log verification to channel: {str(e)}")
@@ -1319,7 +1327,7 @@ async def slash_complete_verification(interaction: discord.Interaction, sc_handl
         
         # Log verification to the specified channel
         try:
-            await log_verification_to_channel(interaction.user, sc_handle, guild_org)
+            await log_verification_to_channel(interaction.user, sc_handle, guild_org, interaction.guild)
         except Exception as log_error:
             logger.error(f"Failed to log verification to channel: {str(log_error)}")
 
@@ -1979,7 +1987,7 @@ async def test_log(interaction: discord.Interaction):
     
     try:
         # Test logging with current user
-        await log_verification_to_channel(interaction.user, "TestHandle", "TestOrg")
+        await log_verification_to_channel(interaction.user, "TestHandle", "TestOrg", interaction.guild)
         
         embed = discord.Embed(
             title="✅ Test Complete",
