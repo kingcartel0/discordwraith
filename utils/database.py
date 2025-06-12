@@ -44,17 +44,7 @@ class UserDatabase:
                     )
                 ''')
                 
-                # Create verification attempts table
-                conn.execute('''
-                    CREATE TABLE IF NOT EXISTS verification_attempts (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        discord_id INTEGER NOT NULL,
-                        sc_handle TEXT NOT NULL,
-                        attempt_type TEXT NOT NULL, -- 'code_generation' or 'verification_complete'
-                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                        success BOOLEAN DEFAULT FALSE
-                    )
-                ''')
+
                 
                 # Create verification states table to track user progress
                 conn.execute('''
@@ -514,7 +504,7 @@ class UserDatabase:
     
     def cleanup_expired_codes(self) -> int:
         """
-        Clean up expired verification codes
+        Clean up expired verification codes and associated user data
         
         Returns:
             int: Number of codes cleaned up
@@ -523,6 +513,30 @@ class UserDatabase:
             from datetime import datetime
             
             with sqlite3.connect(self.db_file) as conn:
+                # First, get expired codes to clean up associated data
+                cursor = conn.execute('''
+                    SELECT discord_id FROM verification_codes 
+                    WHERE expires_at < ? AND is_used = FALSE
+                ''', (datetime.utcnow(),))
+                
+                expired_users = [row[0] for row in cursor.fetchall()]
+                
+                # Clean up verification states for expired codes
+                if expired_users:
+                    placeholders = ','.join('?' * len(expired_users))
+                    conn.execute(f'''
+                        DELETE FROM verification_states 
+                        WHERE discord_id IN ({placeholders}) 
+                        AND current_step IN ('code_generated', 'code_placed')
+                    ''', expired_users)
+                    
+                    # Clean up verification attempts for expired codes
+                    conn.execute(f'''
+                        DELETE FROM verification_attempts 
+                        WHERE discord_id IN ({placeholders})
+                    ''', expired_users)
+                
+                # Delete expired and used verification codes
                 cursor = conn.execute(
                     "DELETE FROM verification_codes WHERE expires_at < ? OR is_used = TRUE",
                     (datetime.utcnow(),)
@@ -531,7 +545,7 @@ class UserDatabase:
                 conn.commit()
                 
                 if deleted_count > 0:
-                    logger.info(f"Cleaned up {deleted_count} expired/used verification codes")
+                    logger.info(f"Cleaned up {deleted_count} expired/used verification codes and associated data for {len(expired_users)} users")
                 
                 return deleted_count
                 
