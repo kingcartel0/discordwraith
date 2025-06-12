@@ -780,20 +780,13 @@ class UserDatabase:
         Returns:
             tuple[bool, str]: (can_generate, reason)
         """
-        state = self.get_user_verification_state(discord_id)
-        
-        if not state:
-            return True, "New user"
-        
-        if state['attempts_count'] >= state['max_attempts']:
-            return False, f"Maximum attempts ({state['max_attempts']}) reached"
-        
-        if state['current_step'] in ['code_generated', 'code_placed']:
-            return False, "Active verification code already exists"
-        
-        if state['current_step'] == 'verification_complete':
+        # Check if user is already verified
+        verified_user = self.get_verified_user(discord_id)
+        if verified_user:
             return False, "User already verified"
         
+        # Users can always generate new codes (replacing existing ones)
+        # This allows users to restart verification process at any time
         return True, "Can generate new code"
 
     def has_active_verification_code(self, discord_id: int) -> bool:
