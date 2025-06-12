@@ -36,6 +36,29 @@ verifier = StarCitizenVerifier()
 db = UserDatabase()
 guild_config_db = GuildConfigDatabase()
 
+def normalize_rsi_url(url: str) -> str | None:
+    """Normalize RSI URLs to ensure they're absolute and properly formatted"""
+    if not url:
+        return None
+    
+    # Clean up the URL
+    url = url.strip()
+    
+    # If it's already a full URL, return it
+    if url.startswith('http'):
+        return url
+    
+    # If it starts with //, add https:
+    if url.startswith('//'):
+        return f'https:{url}'
+    
+    # If it starts with /, it's a relative URL
+    if url.startswith('/'):
+        return f'https://robertsspaceindustries.com{url}'
+    
+    # Otherwise, assume it's a relative path
+    return f'https://robertsspaceindustries.com/{url}'
+
 # Background task to clean up expired verification codes
 @tasks.loop(hours=1)
 async def cleanup_expired_codes():
