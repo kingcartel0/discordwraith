@@ -1599,7 +1599,7 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
         value=f"1. Go to your Star Citizen profile: [Click Here]({profile_url})\n"
               f"2. Edit your profile and add the code `{verification_code}` to your **short bio** or **signature**\n"
               f"3. Save your profile changes\n"
-              f"4. Return here and use `/complete_verification {sc_handle}` to finish",
+              f"4. Click the button below to complete verification",
         inline=False
     )
     
@@ -1611,7 +1611,9 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
     
     embed.set_footer(text="Keep this code private - only share it in your SC profile bio")
     
-    await interaction.followup.send(embed=embed, ephemeral=True)
+    # Add complete verification button
+    view = CompleteVerificationView(sc_handle)
+    await interaction.followup.send(embed=embed, view=view, ephemeral=True)
     
     logger.info(f"Generated verification code for {interaction.user} ({interaction.user.id}) with SC handle {sc_handle}")
 
