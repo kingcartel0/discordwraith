@@ -1055,6 +1055,50 @@ async def slash_listverified(interaction: discord.Interaction):
 
     await interaction.followup.send(embed=embed)
 
+@bot.tree.command(name="wipe_verifications", description="Wipe all verifications from database (Admin only - DANGER)")
+@app_commands.default_permissions(administrator=True)
+async def slash_wipe_verifications(interaction: discord.Interaction):
+    """Admin command to wipe all verifications with confirmation"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Get current verification count
+    all_users = db.get_all_verified_users()
+    verification_count = len(all_users)
+    
+    if verification_count == 0:
+        embed = discord.Embed(
+            title="🗑️ No Verifications Found",
+            description="There are no verifications in the database to wipe.",
+            color=discord.Color.orange()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    # Create warning embed
+    embed = discord.Embed(
+        title="⚠️ DANGER: Wipe All Verifications",
+        description=f"**This action will permanently delete ALL {verification_count} verifications from the database.**",
+        color=discord.Color.red()
+    )
+    
+    embed.add_field(
+        name="⚠️ Warning",
+        value="• This action is **IRREVERSIBLE**\n• All verified users will lose their status\n• All verification codes will be deleted\n• Users will need to re-verify from scratch",
+        inline=False
+    )
+    
+    embed.add_field(
+        name="📊 Current Data",
+        value=f"• **{verification_count}** verified users\n• All verification codes\n• All verification history",
+        inline=False
+    )
+    
+    embed.set_footer(text="Only proceed if you are absolutely certain you want to delete all data")
+    
+    # Create confirmation view
+    view = WipeConfirmationView()
+    await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+
 @bot.tree.command(name="botinfo", description="Display bot information and configuration")
 async def slash_botinfo(interaction: discord.Interaction):
     """Slash command version of botinfo"""
@@ -2055,6 +2099,124 @@ class CompleteVerificationView(discord.ui.View):
         for item in self.children:
             item.disabled = True
         await message.edit(view=self)
+
+# View for wipe confirmation with safety buttons
+class WipeConfirmationView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=300)  # 5 minute timeout
+        self.confirmed = False
+
+    @discord.ui.button(label='🗑️ YES - WIPE ALL DATA', style=discord.ButtonStyle.danger, custom_id='confirm_wipe')
+    async def confirm_wipe(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer()
+        
+        # Double check permissions
+        if not interaction.user.guild_permissions.administrator:
+            embed = discord.Embed(
+                title="❌ Permission Denied",
+                description="You must be an administrator to perform this action.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Get counts before wiping
+        verified_users = db.get_all_verified_users()
+        verification_count = len(verified_users)
+        
+        try:
+            # Remove all verified roles from users
+            guild = interaction.guild
+            guild_role = get_guild_verified_role(guild.id)
+            role = discord.utils.get(guild.roles, name=guild_role)
+            
+            roles_removed = 0
+            if role:
+                for member in guild.members:
+                    if role in member.roles:
+                        try:
+                            await member.remove_roles(role)
+                            roles_removed += 1
+                        except discord.Forbidden:
+                            pass  # Skip if we can't remove role from this user
+                        except Exception:
+                            pass  # Skip any other errors
+            
+            # Wipe database tables
+            # Clear verified users
+            for user in verified_users:
+                db.remove_verified_user(user['discord_id'])
+            
+            # Clear verification codes
+            db.cleanup_expired_codes()  # This will clear all codes
+            
+            # Also manually clear any remaining codes
+            import sqlite3
+            conn = sqlite3.connect(db.db_path)
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM verification_codes")
+            conn.commit()
+            conn.close()
+            
+            # Create success embed
+            embed = discord.Embed(
+                title="✅ Database Wiped Successfully",
+                description="All verification data has been permanently deleted.",
+                color=discord.Color.green()
+            )
+            
+            embed.add_field(
+                name="📊 Data Removed",
+                value=f"• **{verification_count}** verified users\n• **{roles_removed}** roles removed\n• All verification codes\n• All verification history",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="🔄 Next Steps",
+                value="• Users can now start fresh verification\n• Use `/verification_panel` to set up verification again\n• Make sure organization and role settings are configured",
+                inline=False
+            )
+            
+            embed.set_footer(text=f"Wipe completed by {interaction.user.display_name}")
+            
+            # Disable all buttons
+            for item in self.children:
+                item.disabled = True
+            
+            await interaction.edit_original_response(embed=embed, view=self)
+            
+            logger.warning(f"Database wiped by {interaction.user} ({interaction.user.id}) - {verification_count} verifications removed")
+            
+        except Exception as e:
+            error_embed = discord.Embed(
+                title="❌ Error During Wipe",
+                description=f"An error occurred while wiping the database: {str(e)}",
+                color=discord.Color.red()
+            )
+            await interaction.edit_original_response(embed=error_embed, view=None)
+            logger.error(f"Error during database wipe by {interaction.user}: {str(e)}")
+
+    @discord.ui.button(label='✅ Cancel - Keep Data Safe', style=discord.ButtonStyle.success, custom_id='cancel_wipe')
+    async def cancel_wipe(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer()
+        
+        embed = discord.Embed(
+            title="✅ Wipe Cancelled",
+            description="Database wipe has been cancelled. All verification data remains safe.",
+            color=discord.Color.green()
+        )
+        
+        embed.add_field(
+            name="📊 Data Status",
+            value="• All verified users remain verified\n• All verification codes are still active\n• No data was deleted",
+            inline=False
+        )
+        
+        # Disable all buttons
+        for item in self.children:
+            item.disabled = True
+        
+        await interaction.edit_original_response(embed=embed, view=self)
 
 # View for verification panel with button
 class VerificationView(discord.ui.View):
