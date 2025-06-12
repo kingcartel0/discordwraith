@@ -3649,9 +3649,11 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
             )
             
             if profile_data['enlisted'] and profile_data['enlisted'] != "Not found":
+                # Format the enlisted date for better readability
+                formatted_enlisted = format_enlisted_date(profile_data['enlisted'])
                 embed.add_field(
                     name="📅 Enlisted",
-                    value=profile_data['enlisted'],
+                    value=formatted_enlisted,
                     inline=True
                 )
             
