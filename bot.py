@@ -75,6 +75,7 @@ def register_persistent_views():
     try:
         # Register all persistent view classes that have timeout=None and proper custom_ids
         bot.add_view(PersistentVerificationView())
+        bot.add_view(PersistentVerificationPanelView())
         bot.add_view(PersistentCompleteVerificationView(""))
         bot.add_view(PersistentProfileConfirmationView("", 0))
         bot.add_view(PersistentWipeConfirmationView())
@@ -2862,6 +2863,39 @@ class PersistentVerificationView(discord.ui.View):
             except:
                 pass
 
+class PersistentVerificationPanelView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='persistent_panel_verification_button')
+    async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        try:
+            modal = VerificationModal()
+            await interaction.response.send_modal(modal)
+        except discord.InteractionResponded:
+            logger.warning(f"Interaction already responded for verification button from {interaction.user}")
+            return
+        except discord.NotFound:
+            logger.warning(f"Interaction expired for verification button from {interaction.user}")
+            return
+        except Exception as e:
+            logger.error(f"Error in verification button: {e}")
+            try:
+                if not interaction.response.is_done():
+                    embed = discord.Embed(
+                        title="❌ Error",
+                        description="An error occurred. Please try again.",
+                        color=discord.Color.red()
+                    )
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
+            except:
+                pass
+
+    @discord.ui.button(label='🌐 Visit Cartel PMC', style=discord.ButtonStyle.link, url='https://robertsspaceindustries.com/orgs/CARTELPMC')
+    async def organization_link(self, interaction: discord.Interaction, button: discord.ui.Button):
+        # Link buttons don't require callback implementation
+        pass
+
 class PersistentCompleteVerificationView(discord.ui.View):
     def __init__(self, sc_handle: str):
         super().__init__(timeout=None)
@@ -3671,8 +3705,8 @@ async def slash_verification_panel(interaction: discord.Interaction):
     embed.set_footer(text=f"Verifying for: {guild_org} • Persistent verification system")
     
     try:
-        # Create persistent verification view and send directly to channel as bot
-        view = PersistentVerificationView()
+        # Create persistent verification view with organization link and send directly to channel as bot
+        view = PersistentVerificationPanelView()
         
         # Send the embed directly to the channel without showing who triggered it
         await interaction.channel.send(embed=embed, view=view)
