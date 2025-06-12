@@ -357,3 +357,39 @@ class StarCitizenVerifier:
             str: Profile URL
         """
         return f"{self.config.RSI_BASE_URL}/citizens/{sc_handle}"
+
+    async def verify_user_with_code(self, sc_handle: str, verification_code: str, org_name: str) -> tuple[bool, str]:
+        """
+        Verify a user by checking both their profile biography for the verification code
+        and their organization membership
+        
+        Args:
+            sc_handle: Star Citizen handle to verify
+            verification_code: The verification code to look for in their profile
+            org_name: Organization name to check membership against
+            
+        Returns:
+            tuple[bool, str]: (is_verified, message)
+        """
+        try:
+            # Step 1: Check if verification code is in their profile biography
+            logger.info(f"Checking verification code {verification_code} in {sc_handle}'s profile")
+            code_in_bio = await self.check_profile_biography(sc_handle, verification_code)
+            
+            if not code_in_bio:
+                return False, f"Verification code '{verification_code}' not found in your Star Citizen profile biography or signature. Please add it to your profile and try again."
+            
+            logger.info(f"Verification code found in {sc_handle}'s profile, checking organization membership")
+            
+            # Step 2: Check organization membership
+            is_member = await self.verify_membership(sc_handle, org_name)
+            
+            if not is_member:
+                return False, f"Handle '{sc_handle}' is not a member of organization '{org_name}'. Please join the organization first."
+            
+            logger.info(f"Successfully verified {sc_handle} for organization {org_name}")
+            return True, f"Successfully verified membership in {org_name}"
+            
+        except Exception as e:
+            logger.error(f"Error in verify_user_with_code for {sc_handle}: {str(e)}")
+            return False, f"An error occurred during verification: {str(e)}"
