@@ -3537,6 +3537,9 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                 url=profile_url
             )
             
+            # Set embed image
+            embed.set_image(url="https://i.imgur.com/BCIchL0.jpg")
+            
             # Set profile picture as thumbnail if available
             if profile_data['profile_picture']:
                 embed.set_thumbnail(url=profile_data['profile_picture'])
