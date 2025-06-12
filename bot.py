@@ -478,7 +478,9 @@ async def send_guild_join_notification(guild: discord.Guild):
                 if not channel:
                     continue
                 
-                await channel.send(embed=embed)
+                # Create view with remove bot button
+                view = GuildManagementView(guild.id, guild.name)
+                await channel.send(embed=embed, view=view)
                 sent_count += 1
                 
             except Exception as e:
