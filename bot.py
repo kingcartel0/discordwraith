@@ -3597,7 +3597,8 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
             # Create view with admin button if user has permissions
             view = None
             if interaction.guild and interaction.user.guild_permissions.administrator:
-                view = ProfileAdminView(sc_handle, interaction.guild.id)
+                existing_note = db.get_admin_note(sc_handle, interaction.guild.id)
+                view = ProfileAdminView(sc_handle, interaction.guild.id, existing_note is not None)
             
             await loading_message.edit(embed=embed, view=view)
             
@@ -3701,34 +3702,79 @@ async def slash_verification_panel(interaction: discord.Interaction):
         await interaction.followup.send(embed=error_embed, ephemeral=True)
 
 class ProfileAdminView(discord.ui.View):
-    def __init__(self, sc_handle: str, guild_id: int):
+    def __init__(self, sc_handle: str, guild_id: int, has_existing_note: bool = False):
         super().__init__(timeout=300)
         self.sc_handle = sc_handle
         self.guild_id = guild_id
+        self.has_existing_note = has_existing_note
         
-    @discord.ui.button(label='Add/Edit Note', style=discord.ButtonStyle.secondary)
-    async def add_note_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        """Handle admin note button press"""
+        # Add the appropriate button based on whether note exists
+        if has_existing_note:
+            self.add_item(EditNoteButton(sc_handle, guild_id))
+        else:
+            self.add_item(AddNoteButton(sc_handle, guild_id))
+
+class AddNoteButton(discord.ui.Button):
+    def __init__(self, sc_handle: str, guild_id: int):
+        super().__init__(label='Add Note', style=discord.ButtonStyle.secondary)
+        self.sc_handle = sc_handle
+        self.guild_id = guild_id
+    
+    async def callback(self, interaction: discord.Interaction):
         try:
             # Check if user has administrator permissions
             if not interaction.user.guild_permissions.administrator:
                 embed = discord.Embed(
                     title="❌ Access Denied",
-                    description="Only server administrators can add or edit notes.",
+                    description="Only server administrators can add notes.",
                     color=discord.Color.red()
                 )
                 await interaction.response.send_message(embed=embed, ephemeral=True)
                 return
             
-            # Get existing note if any
-            existing_note = db.get_admin_note(self.sc_handle, self.guild_id)
-            existing_content = existing_note['note_content'] if existing_note else ""
-            
-            modal = AdminNoteModal(self.sc_handle, self.guild_id, existing_content)
+            modal = AdminNoteModal(self.sc_handle, self.guild_id, "", is_edit=False)
             await interaction.response.send_modal(modal)
             
         except Exception as e:
-            logger.error(f"Error in admin note button: {e}")
+            logger.error(f"Error in add note button: {e}")
+            try:
+                if not interaction.response.is_done():
+                    embed = discord.Embed(
+                        title="❌ Error",
+                        description="An error occurred. Please try again.",
+                        color=discord.Color.red()
+                    )
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
+            except:
+                pass
+
+class EditNoteButton(discord.ui.Button):
+    def __init__(self, sc_handle: str, guild_id: int):
+        super().__init__(label='Edit Note', style=discord.ButtonStyle.secondary)
+        self.sc_handle = sc_handle
+        self.guild_id = guild_id
+    
+    async def callback(self, interaction: discord.Interaction):
+        try:
+            # Check if user has administrator permissions
+            if not interaction.user.guild_permissions.administrator:
+                embed = discord.Embed(
+                    title="❌ Access Denied",
+                    description="Only server administrators can edit notes.",
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+                return
+            
+            # Get existing note content
+            existing_note = db.get_admin_note(self.sc_handle, self.guild_id)
+            existing_content = existing_note['note_content'] if existing_note else ""
+            
+            modal = AdminNoteModal(self.sc_handle, self.guild_id, existing_content, is_edit=True)
+            await interaction.response.send_modal(modal)
+            
+        except Exception as e:
+            logger.error(f"Error in edit note button: {e}")
             try:
                 if not interaction.response.is_done():
                     embed = discord.Embed(
@@ -3741,14 +3787,15 @@ class ProfileAdminView(discord.ui.View):
                 pass
 
 class AdminNoteModal(discord.ui.Modal, title='Admin Note'):
-    def __init__(self, sc_handle: str, guild_id: int, existing_content: str = ""):
+    def __init__(self, sc_handle: str, guild_id: int, existing_content: str = "", is_edit: bool = False):
         super().__init__()
         self.sc_handle = sc_handle
         self.guild_id = guild_id
+        self.is_edit = is_edit
         
         # Set up the text input with existing content if available
         self.note_input.default = existing_content
-        if existing_content:
+        if is_edit:
             self.title = f'Edit Note for {sc_handle}'
         else:
             self.title = f'Add Note for {sc_handle}'
