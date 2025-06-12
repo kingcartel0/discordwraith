@@ -3708,17 +3708,16 @@ class ProfileAdminView(discord.ui.View):
         self.guild_id = guild_id
         self.has_existing_note = has_existing_note
         
-        # Add the appropriate button based on whether note exists
-        if has_existing_note:
-            self.add_item(EditNoteButton(sc_handle, guild_id))
-        else:
-            self.add_item(AddNoteButton(sc_handle, guild_id))
+        # Add both buttons - they will handle their own logic
+        self.add_item(AddNoteButton(sc_handle, guild_id, has_existing_note))
+        self.add_item(EditNoteButton(sc_handle, guild_id, has_existing_note))
 
 class AddNoteButton(discord.ui.Button):
-    def __init__(self, sc_handle: str, guild_id: int):
+    def __init__(self, sc_handle: str, guild_id: int, has_existing_note: bool = False):
         super().__init__(label='Add Note', style=discord.ButtonStyle.secondary)
         self.sc_handle = sc_handle
         self.guild_id = guild_id
+        self.has_existing_note = has_existing_note
     
     async def callback(self, interaction: discord.Interaction):
         try:
@@ -3749,10 +3748,11 @@ class AddNoteButton(discord.ui.Button):
                 pass
 
 class EditNoteButton(discord.ui.Button):
-    def __init__(self, sc_handle: str, guild_id: int):
+    def __init__(self, sc_handle: str, guild_id: int, has_existing_note: bool = False):
         super().__init__(label='Edit Note', style=discord.ButtonStyle.secondary)
         self.sc_handle = sc_handle
         self.guild_id = guild_id
+        self.has_existing_note = has_existing_note
     
     async def callback(self, interaction: discord.Interaction):
         try:
