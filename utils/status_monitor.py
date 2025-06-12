@@ -2,6 +2,7 @@ import asyncio
 import aiohttp
 import json
 import logging
+import os
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Any
 from bs4 import BeautifulSoup
@@ -17,6 +18,10 @@ class SCStatusMonitor:
         self.guild_config_db = guild_config_db
         self.status_url = "https://status.robertsspaceindustries.com"
         self.api_url = "https://status.robertsspaceindustries.com/api/v2/status.json"
+        # Alternative API using starcitizen-api.com
+        self.sc_api_key = os.getenv('STARCITIZEN_API_KEY')
+        self.sc_api_base = "https://api.starcitizen-api.com"
+        self.sc_live_endpoint = f"{self.sc_api_base}/live"
         self.last_incident_id = None
         self.last_announcement_id = None
         self.last_status_check = {}
@@ -89,6 +94,16 @@ class SCStatusMonitor:
     
     async def fetch_status_data(self) -> Optional[Dict]:
         """Fetch status data from the API"""
+        # Try StarCitizen API first if API key is available
+        if self.sc_api_key:
+            try:
+                sc_data = await self.fetch_sc_api_data()
+                if sc_data:
+                    return sc_data
+            except Exception as e:
+                logger.error(f"Error fetching from StarCitizen API: {e}")
+        
+        # Fallback to original RSI API
         try:
             headers = {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
@@ -109,6 +124,106 @@ class SCStatusMonitor:
             logger.error(f"Error fetching status data from API: {e}")
             # Try alternative approach if API fails
             return await self.fetch_status_from_page()
+    
+    async def fetch_sc_api_data(self) -> Optional[Dict]:
+        """Fetch status data from StarCitizen API"""
+        try:
+            headers = {
+                'User-Agent': 'Discord Bot - Star Citizen Status Monitor',
+                'Accept': 'application/json',
+                'Authorization': f'Bearer {self.sc_api_key}' if self.sc_api_key else None
+            }
+            
+            # Remove None values from headers
+            headers = {k: v for k, v in headers.items() if v is not None}
+            
+            timeout = aiohttp.ClientTimeout(total=15)
+            async with self.session.get(self.sc_live_endpoint, headers=headers, timeout=timeout) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    return self.convert_sc_api_to_status_format(data)
+                else:
+                    logger.warning(f"StarCitizen API returned {response.status}")
+                    return None
+        except Exception as e:
+            logger.error(f"Error fetching from StarCitizen API: {e}")
+            return None
+    
+    def convert_sc_api_to_status_format(self, sc_data: Dict) -> Dict:
+        """Convert StarCitizen API data to status page format"""
+        try:
+            # Extract service status from StarCitizen API
+            status_data = {
+                'page': {
+                    'id': 'starcitizen',
+                    'name': 'Star Citizen',
+                    'url': 'https://status.robertsspaceindustries.com',
+                    'time_zone': 'UTC',
+                    'updated_at': datetime.now(timezone.utc).isoformat()
+                },
+                'components': [],
+                'incidents': [],
+                'scheduled_maintenances': []
+            }
+            
+            # Check if we have live data
+            if 'data' in sc_data and isinstance(sc_data['data'], dict):
+                live_data = sc_data['data']
+                
+                # Map common Star Citizen services
+                services = [
+                    {'key': 'platform', 'name': 'Platform'},
+                    {'key': 'persistent-universe', 'name': 'Persistent Universe'},
+                    {'key': 'arena-commander', 'name': 'Arena Commander'},
+                    {'key': 'star-marine', 'name': 'Star Marine'},
+                    {'key': 'electronic-access', 'name': 'Electronic Access'}
+                ]
+                
+                overall_status = 'operational'
+                
+                for service in services:
+                    service_key = service['key']
+                    service_name = service['name']
+                    
+                    # Check service status in live data
+                    service_status = 'operational'
+                    if service_key in live_data:
+                        service_info = live_data[service_key]
+                        if isinstance(service_info, dict):
+                            if service_info.get('status') == 'down' or service_info.get('online') == False:
+                                service_status = 'major_outage'
+                                overall_status = 'major'
+                            elif service_info.get('status') == 'degraded':
+                                service_status = 'degraded_performance'
+                                if overall_status == 'operational':
+                                    overall_status = 'minor'
+                    
+                    component = {
+                        'id': service_key,
+                        'name': service_name,
+                        'status': service_status,
+                        'created_at': datetime.now(timezone.utc).isoformat(),
+                        'updated_at': datetime.now(timezone.utc).isoformat(),
+                        'position': len(status_data['components']) + 1,
+                        'description': None,
+                        'showcase': False,
+                        'start_date': None,
+                        'group_id': None,
+                        'page_id': 'starcitizen',
+                        'group': False,
+                        'only_show_if_degraded': False
+                    }
+                    
+                    status_data['components'].append(component)
+                
+                # Set overall page indicator
+                status_data['page']['indicator'] = overall_status
+            
+            return status_data
+            
+        except Exception as e:
+            logger.error(f"Error converting StarCitizen API data: {e}")
+            return None
     
     async def fetch_status_from_page(self) -> Optional[Dict]:
         """Fallback method to scrape status from the main page"""
