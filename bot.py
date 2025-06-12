@@ -249,8 +249,8 @@ async def check_status(ctx):
         role = discord.utils.get(ctx.guild.roles, name=guild_role)
         has_role = role and role in ctx.author.roles
         
-        if user_data:
-            # User is in database as verified
+        if user_data and has_role:
+            # User is fully verified (database + role)
             embed = discord.Embed(
                 title="✅ Verification Status",
                 description="You are currently verified!",
@@ -259,17 +259,24 @@ async def check_status(ctx):
             embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
             embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
             embed.add_field(name="Verified Since", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
-            
-            # Check role consistency
-            if has_role:
-                embed.add_field(name="Role Status", value=f"✅ {guild_role}", inline=True)
-            else:
-                embed.add_field(name="Role Status", value=f"⚠️ Missing role: {guild_role}", inline=True)
-                embed.add_field(
-                    name="Role Issue",
-                    value="Your verification is valid but you're missing the role. Contact an administrator.",
-                    inline=False
-                )
+            embed.add_field(name="Role Status", value=f"✅ {guild_role}", inline=True)
+                
+        elif user_data and not has_role:
+            # User is in database but missing role
+            embed = discord.Embed(
+                title="⚠️ Verification Issue",
+                description="You are verified in the database but missing the required role.",
+                color=discord.Color.orange()
+            )
+            embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
+            embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
+            embed.add_field(name="Verified Since", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
+            embed.add_field(name="Role Status", value=f"⚠️ Missing role: {guild_role}", inline=True)
+            embed.add_field(
+                name="Action Required",
+                value="Contact an administrator to get the verified role assigned.",
+                inline=False
+            )
                 
         elif code_data:
             # User has pending verification code
@@ -1085,8 +1092,15 @@ async def slash_status(interaction: discord.Interaction):
         role = discord.utils.get(interaction.guild.roles, name=guild_role)
         has_role = role and role in interaction.user.roles
         
-        if user_data:
-            # User is in database as verified
+        # PRIORITY ORDER: Show most accurate status
+        # 1. If user has both verified data AND role, they are fully verified
+        # 2. If user has verified data but no role, there's a role issue
+        # 3. If user has pending code, they are in progress
+        # 4. If user has role but no verification, there's an inconsistency
+        # 5. If user has nothing, they are not verified
+        
+        if user_data and has_role:
+            # User is fully verified (database + role)
             embed = discord.Embed(
                 title="✅ Verification Status",
                 description="You are currently verified!",
@@ -1095,17 +1109,24 @@ async def slash_status(interaction: discord.Interaction):
             embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
             embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
             embed.add_field(name="Verified Since", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
-            
-            # Check role consistency
-            if has_role:
-                embed.add_field(name="Role Status", value=f"✅ {guild_role}", inline=True)
-            else:
-                embed.add_field(name="Role Status", value=f"⚠️ Missing role: {guild_role}", inline=True)
-                embed.add_field(
-                    name="Role Issue",
-                    value="Your verification is valid but you're missing the role. Contact an administrator.",
-                    inline=False
-                )
+            embed.add_field(name="Role Status", value=f"✅ {guild_role}", inline=True)
+                
+        elif user_data and not has_role:
+            # User is in database but missing role
+            embed = discord.Embed(
+                title="⚠️ Verification Issue",
+                description="You are verified in the database but missing the required role.",
+                color=discord.Color.orange()
+            )
+            embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
+            embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
+            embed.add_field(name="Verified Since", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
+            embed.add_field(name="Role Status", value=f"⚠️ Missing role: {guild_role}", inline=True)
+            embed.add_field(
+                name="Action Required",
+                value="Contact an administrator to get the verified role assigned.",
+                inline=False
+            )
                 
         elif code_data:
             # User has pending verification code
