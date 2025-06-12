@@ -1717,14 +1717,14 @@ async def slash_setorg(interaction: discord.Interaction, org_name: str):
         )
         await interaction.followup.send(embed=embed)
 
-@bot.tree.command(name="setrole", description="Set the verified role name (Admin only)")
-@app_commands.describe(role_name="Name of the role to assign to verified users")
+@bot.tree.command(name="setrole", description="Set the verified role (Admin only)")
+@app_commands.describe(role="Role to assign to verified users")
 @app_commands.default_permissions(administrator=True)
-async def slash_setrole(interaction: discord.Interaction, role_name: str):
+async def slash_setrole(interaction: discord.Interaction, role: discord.Role):
     """Slash command version of setrole"""
     await interaction.response.defer()
     
-    role_name = role_name.strip()
+    role_name = role.name
     
     # Save to guild configuration database
     success = guild_config_db.set_verified_role(interaction.guild.id, role_name)
@@ -1735,10 +1735,19 @@ async def slash_setrole(interaction: discord.Interaction, role_name: str):
         
         embed = discord.Embed(
             title="✅ Verified Role Set",
-            description=f"Verified role has been set to: `{role_name}`\n\n💾 This setting will persist across bot restarts.",
+            description=f"Verified role has been set to: {role.mention}\n\n💾 This setting will persist across bot restarts.",
             color=discord.Color.green()
         )
-        embed.add_field(name="Note", value="Make sure this role exists on your server or run `/setup` to create it.", inline=False)
+        embed.add_field(
+            name="Role Details",
+            value=f"**Name:** {role.name}\n**ID:** `{role.id}`\n**Color:** {role.color}\n**Position:** {role.position}",
+            inline=False
+        )
+        embed.add_field(
+            name="What happens next?",
+            value="• Users who verify will automatically receive this role\n• Existing verified users can re-verify to get the new role\n• Use `/setup` if you need to adjust role permissions",
+            inline=False
+        )
         
         logger.info(f"Verified role set to {role_name} by {interaction.user}")
         await interaction.followup.send(embed=embed)
