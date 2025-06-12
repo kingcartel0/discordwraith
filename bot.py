@@ -137,35 +137,64 @@ async def on_ready():
     # Start background cleanup task
     cleanup_expired_codes.start()
     
-    # Initialize and start status monitor
+    # Initialize and start status monitor with debugging
     try:
         status_monitor = SCStatusMonitor(bot, guild_config_db)
         asyncio.create_task(status_monitor.start_monitoring())
         logger.info("Star Citizen status monitoring started")
-    except Exception as e:
-        logger.error(f"Failed to start status monitor: {e}")
-    
-    # Sync slash commands
-    try:
-        # Sync commands globally first
-        synced = await bot.tree.sync()
-        logger.info(f"Synced {len(synced)} slash commands globally")
         
-        # Also sync to the main guild for immediate availability
-        if len(bot.guilds) > 0:
-            main_guild = bot.guilds[0]
-            guild_synced = await bot.tree.sync(guild=main_guild)
-            logger.info(f"Synced {len(guild_synced)} slash commands to guild {main_guild.name}")
-    except Exception as e:
-        logger.error(f"Failed to sync slash commands: {e}")
-        # Try alternative sync method
+        # Test status API immediately to debug 403 error
         try:
-            for guild in bot.guilds:
-                guild_synced = await bot.tree.sync(guild=guild)
-                logger.info(f"Fallback synced {len(guild_synced)} commands to {guild.name}")
-                break  # Only sync to first guild as fallback
+            import aiohttp
+            async with aiohttp.ClientSession() as session:
+                async with session.get('https://status.robertsspaceindustries.com/api/v2/status.json') as response:
+                    if response.status == 200:
+                        logger.info("Status API test successful - 200 OK")
+                    else:
+                        logger.warning(f"Status API returned {response.status}")
+        except Exception as api_error:
+            logger.error(f"Status API test failed: {type(api_error).__name__}: {api_error}")
+            
+    except Exception as e:
+        logger.error(f"Failed to start status monitor: {type(e).__name__}: {e}")
+    
+    # Sync slash commands with comprehensive debugging
+    try:
+        # Log all registered commands before syncing
+        commands = bot.tree.get_commands()
+        logger.info(f"Found {len(commands)} commands registered in tree before sync")
+        for cmd in commands:
+            cmd_desc = getattr(cmd, 'description', 'No description') if hasattr(cmd, 'description') else 'Context menu'
+            logger.info(f"Command: {cmd.name} - {cmd_desc}")
+        
+        # Force sync commands globally
+        synced = await bot.tree.sync()
+        logger.info(f"Successfully synced {len(synced)} slash commands globally")
+        
+        # Log synced command details safely
+        for cmd in synced:
+            cmd_name = cmd.get('name', 'Unknown') if isinstance(cmd, dict) else getattr(cmd, 'name', 'Unknown')
+            cmd_id = cmd.get('id', 'Unknown') if isinstance(cmd, dict) else getattr(cmd, 'id', 'Unknown')
+            logger.info(f"Synced command: {cmd_name} (ID: {cmd_id})")
+        
+        # Verify commands are available
+        app_info = await bot.application_info()
+        logger.info(f"Application ready: {app_info.name}")
+        
+    except discord.HTTPException as http_err:
+        logger.error(f"HTTP error during command sync: {http_err.status} - {http_err.text}")
+    except Exception as e:
+        logger.error(f"Unexpected error during command sync: {type(e).__name__}: {e}")
+        
+        # Debug fallback - try guild-specific sync
+        try:
+            if len(bot.guilds) > 0:
+                main_guild = bot.guilds[0]
+                logger.info(f"Attempting fallback guild sync to {main_guild.name}")
+                guild_synced = await bot.tree.sync(guild=main_guild)
+                logger.info(f"Fallback synced {len(guild_synced)} commands to guild {main_guild.name}")
         except Exception as fallback_error:
-            logger.error(f"Fallback sync also failed: {fallback_error}")
+            logger.error(f"Fallback guild sync failed: {type(fallback_error).__name__}: {fallback_error}")
 
 async def restore_persistent_views():
     """Restore all persistent views after bot restart"""
