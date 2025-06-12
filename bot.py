@@ -1661,10 +1661,14 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
             else:
                 profile_info['organization'] = "Not visible"
             
-            # Create confirmation embed
+            # Get guild-specific settings for display
+            guild_org = get_guild_organization(interaction.guild.id)
+            guild_role = get_guild_verified_role(interaction.guild.id)
+
+            # Create confirmation embed with guild-specific information
             confirm_embed = discord.Embed(
                 title="🎯 Confirm Your Star Citizen Profile",
-                description=f"Please confirm this is your Star Citizen profile:",
+                description=f"Please confirm this is your Star Citizen profile for **{guild_org}** verification:",
                 color=discord.Color.blue()
             )
             
@@ -1676,10 +1680,22 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
             
             if profile_info['organization'] != "Not visible":
                 confirm_embed.add_field(
-                    name="🏢 Organization",
+                    name="🏢 Current Organization",
                     value=profile_info['organization'],
-                    inline=False
+                    inline=True
                 )
+            
+            confirm_embed.add_field(
+                name="🎯 Verifying For",
+                value=f"**{guild_org}**",
+                inline=True
+            )
+            
+            confirm_embed.add_field(
+                name="🎭 Role Reward",
+                value=f"**{guild_role}**",
+                inline=True
+            )
             
             confirm_embed.add_field(
                 name="🔗 Profile Link",
@@ -1756,13 +1772,17 @@ class ProfileConfirmationView(discord.ui.View):
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
 
+        # Get guild-specific settings
+        guild_org = get_guild_organization(interaction.guild.id)
+        guild_role = get_guild_verified_role(interaction.guild.id)
+
         # Get the profile URL
         profile_url = await verifier.get_citizen_profile_url(self.sc_handle)
         
-        # Create success embed
+        # Create success embed with guild-specific information
         embed = discord.Embed(
             title="✅ Verification Code Generated",
-            description=f"A verification code has been generated for **{self.sc_handle}**",
+            description=f"A verification code has been generated for **{self.sc_handle}** to join **{guild_org}**",
             color=discord.Color.green()
         )
         
@@ -1779,6 +1799,18 @@ class ProfileConfirmationView(discord.ui.View):
                   f"3. Save your profile changes\n"
                   f"4. Click the **Complete Verification** button below when ready",
             inline=False
+        )
+        
+        embed.add_field(
+            name="🎯 Organization",
+            value=f"You're verifying for: **{guild_org}**",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🎭 Role Reward",
+            value=f"You'll receive: **{guild_role}**",
+            inline=True
         )
         
         embed.add_field(
