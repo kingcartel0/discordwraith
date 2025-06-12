@@ -94,56 +94,97 @@ class SCStatusMonitor:
     
     async def fetch_status_data(self) -> Optional[Dict]:
         """Fetch status data from the API"""
-        # Try original RSI API first
+        # Try StarCitizen API with authentication first
+        if self.sc_api_key:
+            try:
+                sc_data = await self.fetch_sc_api_data()
+                if sc_data:
+                    logger.info("Successfully fetched status from StarCitizen API")
+                    return sc_data
+            except Exception as e:
+                logger.error(f"StarCitizen API failed: {e}")
+        
+        # Try original RSI API
         try:
             headers = {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
                 'Accept': 'application/json, text/plain, */*',
                 'Accept-Language': 'en-US,en;q=0.9',
-                'Referer': 'https://status.robertsspaceindustries.com/',
-                'Origin': 'https://status.robertsspaceindustries.com'
+                'Accept-Encoding': 'gzip, deflate, br',
+                'DNT': '1',
+                'Connection': 'keep-alive',
+                'Upgrade-Insecure-Requests': '1',
+                'Sec-Fetch-Dest': 'empty',
+                'Sec-Fetch-Mode': 'cors',
+                'Sec-Fetch-Site': 'same-origin',
+                'Cache-Control': 'no-cache',
+                'Pragma': 'no-cache'
             }
             
             timeout = aiohttp.ClientTimeout(total=15)
             async with self.session.get(self.api_url, headers=headers, timeout=timeout) as response:
                 if response.status == 200:
-                    return await response.json()
+                    data = await response.json()
+                    logger.info("Successfully fetched status from RSI API")
+                    return data
                 else:
-                    logger.warning(f"Status API returned {response.status}")
+                    logger.warning(f"RSI Status API returned {response.status}: {await response.text()}")
         except Exception as e:
-            logger.error(f"Error fetching status data from API: {e}")
+            logger.error(f"Error fetching RSI status data: {type(e).__name__}: {e}")
         
         # Try page scraping as fallback
         try:
-            return await self.fetch_status_from_page()
+            page_data = await self.fetch_status_from_page()
+            if page_data:
+                logger.info("Successfully scraped status from page")
+                return page_data
         except Exception as e:
-            logger.error(f"Error fetching status from page: {e}")
+            logger.error(f"Error scraping status page: {type(e).__name__}: {e}")
         
-        # If all else fails, return a basic status structure indicating unavailability
-        return self.create_fallback_status_data()
+        # Return None if all methods fail - don't use fallback data
+        logger.error("All status data sources failed - returning None")
+        return None
     
     async def fetch_sc_api_data(self) -> Optional[Dict]:
         """Fetch status data from StarCitizen API"""
         try:
             headers = {
                 'User-Agent': 'Discord Bot - Star Citizen Status Monitor',
-                'Accept': 'application/json',
-                'Authorization': f'Bearer {self.sc_api_key}' if self.sc_api_key else None
+                'Accept': 'application/json'
             }
             
-            # Remove None values from headers
-            headers = {k: v for k, v in headers.items() if v is not None}
+            # Add API key if available
+            if self.sc_api_key:
+                headers['Authorization'] = f'Bearer {self.sc_api_key}'
             
             timeout = aiohttp.ClientTimeout(total=15)
-            async with self.session.get(self.sc_live_endpoint, headers=headers, timeout=timeout) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    return self.convert_sc_api_to_status_format(data)
-                else:
-                    logger.warning(f"StarCitizen API returned {response.status}")
-                    return None
+            
+            # Try multiple endpoints for better data coverage
+            endpoints = [
+                f"{self.sc_api_base}/live",
+                f"{self.sc_api_base}/v1/live",
+                f"{self.sc_api_base}/stats/live"
+            ]
+            
+            for endpoint in endpoints:
+                try:
+                    async with self.session.get(endpoint, headers=headers, timeout=timeout) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            if data and 'data' in data:
+                                logger.info(f"Successfully fetched from StarCitizen API endpoint: {endpoint}")
+                                return self.convert_sc_api_to_status_format(data)
+                        else:
+                            logger.debug(f"StarCitizen API endpoint {endpoint} returned {response.status}")
+                except Exception as endpoint_error:
+                    logger.debug(f"Failed to fetch from {endpoint}: {endpoint_error}")
+                    continue
+            
+            logger.warning("All StarCitizen API endpoints failed")
+            return None
+            
         except Exception as e:
-            logger.error(f"Error fetching from StarCitizen API: {e}")
+            logger.error(f"Error fetching from StarCitizen API: {type(e).__name__}: {e}")
             return None
     
     def convert_sc_api_to_status_format(self, sc_data: Dict) -> Dict:
@@ -917,150 +958,278 @@ class SCStatusMonitor:
         return None
     
     async def send_status_summary(self, guilds: List[Dict]):
-        """Send current status summary to channels"""
+        """Send ZephyrBot-style status summary to channels"""
         import discord
         
         try:
             status_data = await self.fetch_status_data()
             if not status_data:
+                logger.warning("No status data available for summary")
                 return
             
             components = status_data.get('components', [])
             component_status = self.parse_component_status(components)
             
-            # Determine overall system health for color
-            all_operational = all(data.get('is_operational', False) for data in component_status.values())
-            has_critical = any(data.get('is_down', False) for data in component_status.values())
-            has_degraded = any(data.get('is_degraded', False) for data in component_status.values())
+            # Categorize services by status
+            operational_services = []
+            degraded_services = []
+            down_services = []
+            maintenance_services = []
             
-            if all_operational:
-                color = discord.Color.green()
-                title_emoji = "✅"
-                health_status = "All Systems Operational"
-            elif has_critical:
-                color = discord.Color.red()
-                title_emoji = "🔴"
-                health_status = "System Issues Detected"
-            elif has_degraded:
-                color = discord.Color.orange()
-                title_emoji = "⚠️"
-                health_status = "Performance Issues"
+            for key, data in component_status.items():
+                service_name = data['name']
+                status = data.get('status', 'unknown')
+                
+                if status == 'operational':
+                    operational_services.append(service_name)
+                elif status == 'degraded_performance':
+                    degraded_services.append(service_name)
+                elif status in ['major_outage', 'partial_outage']:
+                    down_services.append(service_name)
+                elif status == 'under_maintenance':
+                    maintenance_services.append(service_name)
+            
+            # Determine overall health and appearance
+            if down_services:
+                color = 0xFF3B30  # Red
+                status_indicator = "🔴"
+                main_title = "SERVICE OUTAGE"
+                description = f"**{len(down_services)}** service{'s' if len(down_services) != 1 else ''} experiencing issues"
+            elif degraded_services:
+                color = 0xFF9500  # Orange
+                status_indicator = "🟡"
+                main_title = "DEGRADED PERFORMANCE"
+                description = f"**{len(degraded_services)}** service{'s' if len(degraded_services) != 1 else ''} running slowly"
+            elif maintenance_services:
+                color = 0x007AFF  # Blue
+                status_indicator = "🔧"
+                main_title = "MAINTENANCE MODE"
+                description = f"**{len(maintenance_services)}** service{'s' if len(maintenance_services) != 1 else ''} under maintenance"
             else:
-                color = discord.Color.blue()
-                title_emoji = "📊"
-                health_status = "Mixed Status"
+                color = 0x34C759  # Green
+                status_indicator = "🟢"
+                main_title = "ALL SYSTEMS OPERATIONAL"
+                description = f"**{len(operational_services)}** services running normally"
             
-            embed = discord.Embed(
-                title=f"{title_emoji} Star Citizen Status",
-                description=health_status,
-                color=color,
-                url=self.status_url
+            # Create ZephyrBot-style embed
+            embed = discord.Embed(color=color)
+            
+            # Main status header with clean formatting
+            embed.add_field(
+                name=f"{status_indicator} **STAR CITIZEN STATUS**",
+                value=f"```\n{main_title}\n```\n{description}",
+                inline=False
             )
             
-            # Clean service status display
-            if component_status:
-                status_blocks = []
-                for key, data in component_status.items():
-                    component_name = data['name']
-                    is_operational = data.get('is_operational', False)
-                    is_degraded = data.get('is_degraded', False)
-                    is_down = data.get('is_down', False)
-                    
-                    if is_operational:
-                        status_blocks.append(f"✅ **{component_name}**\n`Operational`")
-                    elif is_down:
-                        status_blocks.append(f"🔴 **{component_name}**\n`Down`")
-                    elif is_degraded:
-                        status_blocks.append(f"⚠️ **{component_name}**\n`Degraded Performance`")
-                    else:
-                        status_blocks.append(f"❓ **{component_name}**\n`Status Unknown`")
-                
+            # Service status breakdown - compact and clean
+            status_lines = []
+            
+            if down_services:
+                status_lines.append(f"🔴 **OFFLINE:** {', '.join(down_services)}")
+            
+            if degraded_services:
+                status_lines.append(f"🟡 **DEGRADED:** {', '.join(degraded_services)}")
+            
+            if maintenance_services:
+                status_lines.append(f"🔧 **MAINTENANCE:** {', '.join(maintenance_services)}")
+            
+            if operational_services and (down_services or degraded_services or maintenance_services):
+                # Only show operational count if there are issues
+                status_lines.append(f"🟢 **ONLINE:** {len(operational_services)} services")
+            
+            if status_lines:
                 embed.add_field(
-                    name="Service Status",
-                    value="\n\n".join(status_blocks),
-                    inline=False
-                )
-            else:
-                embed.add_field(
-                    name="Service Status",
-                    value="⚠️ Unable to retrieve status information",
+                    name="📊 **SERVICE BREAKDOWN**",
+                    value="\n".join(status_lines),
                     inline=False
                 )
             
-            # Active incidents section
+            # Active incidents with ZephyrBot styling
             incidents = status_data.get('incidents', [])
             active_incidents = [i for i in incidents if i.get('status') not in ['resolved', 'postmortem']]
             
             if active_incidents:
-                incident_info = []
-                for incident in active_incidents[:2]:  # Show max 2 for clean display
+                incident_list = []
+                for incident in active_incidents[:2]:
                     name = incident.get('name', 'Unknown Incident')
-                    status = incident.get('status', 'unknown')
-                    impact = incident.get('impact', 'unknown')
+                    status = incident.get('status', 'investigating')
+                    impact = incident.get('impact', 'minor')
+                    created_at = incident.get('created_at')
                     
-                    # Clean status display
-                    status_display = status.replace('_', ' ').title()
-                    impact_display = impact.title() if impact != 'unknown' else 'Unspecified'
+                    # Impact emoji and formatting
+                    impact_indicators = {
+                        'critical': '🔴 **CRITICAL**',
+                        'major': '🟠 **MAJOR**', 
+                        'minor': '🟡 **MINOR**',
+                        'none': '🔵 **NOTICE**'
+                    }
+                    impact_text = impact_indicators.get(impact.lower(), '⚪ **UNKNOWN**')
                     
-                    severity_emoji = {
-                        'critical': '🔴',
-                        'major': '🟠', 
-                        'minor': '🟡',
-                        'none': '🔵'
-                    }.get(impact, '⚪')
+                    # Status formatting
+                    status_text = status.replace('_', ' ').upper()
                     
-                    incident_info.append(f"{severity_emoji} **{name}**\n`{status_display} • {impact_display} Impact`")
+                    # Time formatting
+                    time_text = ""
+                    if created_at:
+                        timestamp = self.parse_timestamp(created_at)
+                        if timestamp:
+                            time_text = f"\n*Started <t:{int(timestamp.timestamp())}:R>*"
+                    
+                    incident_list.append(f"{impact_text}\n```\n{name}\n```\n**Status:** {status_text}{time_text}")
                 
                 embed.add_field(
-                    name="Active Incidents",
-                    value="\n\n".join(incident_info),
+                    name="⚠️ **ACTIVE INCIDENTS**",
+                    value="\n\n".join(incident_list),
                     inline=False
                 )
             
-            # Maintenance announcements
+            # Scheduled maintenance with clean formatting
             maintenances = status_data.get('scheduled_maintenances', [])
-            active_maintenances = [m for m in maintenances if m.get('status') not in ['completed']]
+            upcoming_maintenances = [m for m in maintenances if m.get('status') in ['scheduled', 'in_progress']]
             
-            if active_maintenances:
-                maintenance_info = []
-                for maintenance in active_maintenances[:2]:  # Show max 2 for clean display
+            if upcoming_maintenances:
+                maintenance_list = []
+                for maintenance in upcoming_maintenances[:2]:
                     name = maintenance.get('name', 'Scheduled Maintenance')
-                    status = maintenance.get('status', 'unknown')
+                    status = maintenance.get('status', 'scheduled')
                     scheduled_for = maintenance.get('scheduled_for')
                     scheduled_until = maintenance.get('scheduled_until')
                     
-                    status_display = status.replace('_', ' ').title()
+                    status_indicators = {
+                        'scheduled': '📅 **SCHEDULED**',
+                        'in_progress': '🔧 **IN PROGRESS**',
+                        'verifying': '✅ **VERIFYING**'
+                    }
+                    status_text = status_indicators.get(status, '📋 **PLANNED**')
                     
-                    maintenance_line = f"🔧 **{name}**\n`{status_display}`"
-                    
-                    # Add timing information if available
+                    # Time information
+                    time_info = ""
                     if scheduled_for:
                         start_time = self.parse_timestamp(scheduled_for)
                         if start_time:
-                            maintenance_line += f"\n*Starts: <t:{int(start_time.timestamp())}:R>*"
+                            time_info = f"\n*<t:{int(start_time.timestamp())}:F>*"
                     
-                    maintenance_info.append(maintenance_line)
+                    maintenance_list.append(f"{status_text}\n```\n{name}\n```{time_info}")
                 
                 embed.add_field(
-                    name="Scheduled Maintenance",
-                    value="\n\n".join(maintenance_info),
+                    name="🔧 **MAINTENANCE SCHEDULE**",
+                    value="\n\n".join(maintenance_list),
                     inline=False
                 )
             
-            # Recent announcements and incidents
-            recent_info = await self.get_recent_announcements_and_incidents(status_data)
-            if recent_info:
+            # Send to all configured channels
+            for guild_data in guilds:
+                try:
+                    await guild_data['channel'].send(embed=embed)
+                    logger.info(f"Sent status summary to {guild_data['guild'].name}")
+                except Exception as e:
+                    logger.error(f"Failed to send status summary to {guild_data['guild'].name}: {e}")
+                    
+        except Exception as e:
+            logger.error(f"Error creating status summary: {type(e).__name__}: {e}")
+    
+    async def create_status_embed(self, guild_id: int = None) -> Optional['discord.Embed']:
+        """Create ZephyrBot-style status embed for manual requests"""
+        try:
+            import discord
+            
+            # Get verified status data
+            status_data = await self.fetch_status_data()
+            if not status_data:
+                logger.warning("No valid status data available for embed")
+                return None
+            
+            components = status_data.get('components', [])
+            if not components:
+                logger.warning("No components found in status data")
+                return None
+                
+            component_status = self.parse_component_status(components)
+            
+            # Categorize services for ZephyrBot-style display
+            operational_services = []
+            degraded_services = []
+            down_services = []
+            maintenance_services = []
+            
+            for key, data in component_status.items():
+                service_name = data['name']
+                status = data.get('status', 'unknown')
+                
+                if status == 'operational':
+                    operational_services.append(service_name)
+                elif status == 'degraded_performance':
+                    degraded_services.append(service_name)
+                elif status in ['major_outage', 'partial_outage']:
+                    down_services.append(service_name)
+                elif status == 'under_maintenance':
+                    maintenance_services.append(service_name)
+            
+            # Determine overall status and styling
+            if down_services:
+                color = 0xFF3B30
+                status_indicator = "🔴"
+                main_title = "SERVICE OUTAGE"
+                description = f"**{len(down_services)}** service{'s' if len(down_services) != 1 else ''} experiencing issues"
+            elif degraded_services:
+                color = 0xFF9500
+                status_indicator = "🟡"
+                main_title = "DEGRADED PERFORMANCE"
+                description = f"**{len(degraded_services)}** service{'s' if len(degraded_services) != 1 else ''} running slowly"
+            elif maintenance_services:
+                color = 0x007AFF
+                status_indicator = "🔧"
+                main_title = "MAINTENANCE MODE"
+                description = f"**{len(maintenance_services)}** service{'s' if len(maintenance_services) != 1 else ''} under maintenance"
+            else:
+                color = 0x34C759
+                status_indicator = "🟢"
+                main_title = "ALL SYSTEMS OPERATIONAL"
+                description = f"**{len(operational_services)}** services running normally"
+            
+            # Create the embed
+            embed = discord.Embed(color=color, url=self.status_url)
+            
+            # Main status header
+            embed.add_field(
+                name=f"{status_indicator} **STAR CITIZEN STATUS**",
+                value=f"```\n{main_title}\n```\n{description}",
+                inline=False
+            )
+            
+            # Service breakdown
+            status_lines = []
+            if down_services:
+                status_lines.append(f"🔴 **OFFLINE:** {', '.join(down_services)}")
+            if degraded_services:
+                status_lines.append(f"🟡 **DEGRADED:** {', '.join(degraded_services)}")
+            if maintenance_services:
+                status_lines.append(f"🔧 **MAINTENANCE:** {', '.join(maintenance_services)}")
+            if operational_services and (down_services or degraded_services or maintenance_services):
+                status_lines.append(f"🟢 **ONLINE:** {len(operational_services)} services")
+            
+            if status_lines:
                 embed.add_field(
-                    name="Recent Updates",
-                    value=recent_info,
+                    name="📊 **SERVICE BREAKDOWN**",
+                    value="\n".join(status_lines),
                     inline=False
                 )
             
-            # Overall system status summary
-            page_status = status_data.get('page', {}).get('indicator', 'unknown')
-            if page_status == 'none':
-                status_summary = "All systems operational"
-            elif page_status == 'minor':
+            # Add footer and timestamp
+            embed.timestamp = datetime.now(timezone.utc)
+            footer_text = "Star Citizen Status Monitor"
+            if guild_id:
+                guild_config = self.guild_config_db.get_guild_config(guild_id)
+                if guild_config and guild_config.get('organization'):
+                    org_name = guild_config['organization'].upper()
+                    footer_text = f"Star Citizen Status • {org_name}"
+            
+            embed.set_footer(text=footer_text)
+            return embed
+            
+        except Exception as e:
+            logger.error(f"Error creating status embed: {type(e).__name__}: {e}")
+            return None
                 status_summary = "Minor service disruptions"
             elif page_status == 'major':
                 status_summary = "Major service disruptions"
