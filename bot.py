@@ -4524,21 +4524,21 @@ async def slash_bot_status(interaction: discord.Interaction):
         
         embed = discord.Embed(
             title="🤖 Bot System Status",
-            description=f"**Overall Status:** {overall_status}",
+            description=f"**Overall Status:** {overall_status}\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
             color=status_color,
             timestamp=discord.utils.utcnow()
         )
         
-        # System information
+        # System Core Information
         embed.add_field(
-            name="⏱️ Uptime",
-            value=f"```\n{uptime_display}\n```",
+            name="⏱️ System Uptime",
+            value=f"```yaml\n{uptime_display}```",
             inline=True
         )
         
         embed.add_field(
-            name="📡 Latency",
-            value=f"```\n{latency_ms}ms\n```",
+            name="📡 Network Latency",
+            value=f"```yaml\n{latency_ms}ms```",
             inline=True
         )
         
@@ -4548,59 +4548,66 @@ async def slash_bot_status(interaction: discord.Interaction):
             inline=True
         )
         
-        # Database status
+        # Database & Storage
         embed.add_field(
-            name="💾 Database",
-            value=f"```\n{database_status}\n{database_ping}\n```",
+            name="💾 Database Status",
+            value=f"```yaml\nStatus: {database_status}\nResponse: {database_ping}```",
             inline=True
         )
         
-        # Server statistics
+        # Server & User Statistics
         embed.add_field(
-            name="🌐 Servers",
-            value=f"```\n{guild_count} guilds\n```",
+            name="🌐 Connected Servers",
+            value=f"```yaml\n{guild_count} guilds```",
             inline=True
         )
         
         embed.add_field(
             name="✅ Verified Users",
-            value=f"```\n{verified_count} total\n```",
+            value=f"```yaml\n{verified_count} total```",
             inline=True
         )
         
-        # Status monitoring
+        # Monitoring & Services
         if status_monitor:
             monitor_status = "🟢 Active"
+            monitor_detail = "Running every 60s"
         else:
             monitor_status = "🔴 Offline"
+            monitor_detail = "Service down"
             
         embed.add_field(
             name="📊 SC Status Monitor",
-            value=f"```\n{monitor_status}\n```",
+            value=f"```yaml\nStatus: {monitor_status}\nInterval: {monitor_detail}```",
             inline=True
         )
         
-        # API status
+        # API Integration
         api_key_available = "🟢 Available" if os.getenv('STARCITIZEN_API_KEY') else "🟡 Not Set"
+        fallback_status = "🟢 Enabled" if os.getenv('STARCITIZEN_API_KEY') else "🔴 Disabled"
         embed.add_field(
-            name="🔑 API Access",
-            value=f"```\n{api_key_available}\n```",
+            name="🔑 API Integration",
+            value=f"```yaml\nKey Status: {api_key_available}\nFallback: {fallback_status}```",
             inline=True
         )
         
-        # Performance indicators
+        # Performance Metrics
         if latency_ms < 100:
             perf_indicator = "🟢 Excellent"
+            perf_desc = "Optimal performance"
         elif latency_ms < 200:
             perf_indicator = "🟡 Good"
+            perf_desc = "Normal performance"
         elif latency_ms < 500:
             perf_indicator = "🟠 Fair"
+            perf_desc = "Degraded performance"
         else:
             perf_indicator = "🔴 Poor"
+            perf_desc = "Critical performance"
             
         embed.add_field(
-            name="⚡ Performance",
-            value=f"```\n{perf_indicator}\n```",
+            name="⚡ Performance Rating",
+            value=f"```yaml\nRating: {perf_indicator}\nStatus: {perf_desc}```",
             inline=True
         )
         
