@@ -3838,9 +3838,8 @@ class ClearNoteButton(discord.ui.Button):
                 # Set the note_cleared flag
                 self.view.note_cleared = True
                 
-                # Disable all buttons in the view
-                for item in self.view.children:
-                    item.disabled = True
+                # Remove all buttons from the view
+                self.view.clear_items()
                 
                 embed = discord.Embed(
                     title="✅ Note Cleared",
@@ -3849,7 +3848,7 @@ class ClearNoteButton(discord.ui.Button):
                 )
                 await interaction.response.send_message(embed=embed, ephemeral=True)
                 
-                # Update the original message to disable buttons
+                # Update the original message to remove buttons completely
                 try:
                     await interaction.edit_original_response(view=self.view)
                 except:
