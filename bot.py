@@ -337,23 +337,22 @@ async def on_ready():
     # Register persistent views
     register_persistent_views()
     
-    # Force sync all slash commands to all guilds on startup
+    # Force sync all slash commands globally on startup
     try:
         logger.info("Starting force sync of all slash commands...")
+        
+        # Get all registered commands for debugging
+        commands = bot.tree.get_commands()
+        logger.info(f"Found {len(commands)} commands registered in tree")
+        
+        # Sync globally only (avoid rate limits from per-guild sync)
         synced_commands = await bot.tree.sync()
         logger.info(f"Successfully synced {len(synced_commands)} slash commands globally")
         
-        # Also sync to each guild individually to ensure coverage
-        guild_sync_count = 0
-        for guild in bot.guilds:
-            try:
-                synced_guild_commands = await bot.tree.sync(guild=guild)
-                guild_sync_count += 1
-                logger.info(f"Synced {len(synced_guild_commands)} commands to guild {guild.name} ({guild.id})")
-            except Exception as e:
-                logger.error(f"Failed to sync commands to guild {guild.name} ({guild.id}): {e}")
-        
-        logger.info(f"Command sync complete: Global sync + {guild_sync_count} guild syncs")
+        # Log synced commands
+        for cmd in synced_commands:
+            cmd_name = cmd.get('name', 'Unknown') if isinstance(cmd, dict) else getattr(cmd, 'name', 'Unknown')
+            logger.info(f"Synced: /{cmd_name}")
         
     except Exception as e:
         logger.error(f"Failed to force sync slash commands on startup: {e}")
@@ -382,46 +381,8 @@ async def on_ready():
     except Exception as e:
         logger.error(f"Failed to start status monitor: {type(e).__name__}: {e}")
     
-    # Sync slash commands with comprehensive debugging
-    try:
-        # Log all registered commands before syncing
-        commands = bot.tree.get_commands()
-        logger.info(f"Found {len(commands)} commands registered in tree before sync")
-        for cmd in commands:
-            cmd_desc = getattr(cmd, 'description', 'No description') if hasattr(cmd, 'description') else 'Context menu'
-            logger.info(f"Command: {cmd.name} - {cmd_desc}")
-        
-        # Force sync commands globally
-        synced = await bot.tree.sync()
-        logger.info(f"Successfully synced {len(synced)} slash commands globally")
-        
-        # Log synced command details safely
-        for cmd in synced:
-            cmd_name = cmd.get('name', 'Unknown') if isinstance(cmd, dict) else getattr(cmd, 'name', 'Unknown')
-            cmd_id = cmd.get('id', 'Unknown') if isinstance(cmd, dict) else getattr(cmd, 'id', 'Unknown')
-            logger.info(f"Synced command: {cmd_name} (ID: {cmd_id})")
-        
-        # Verify commands are available
-        app_info = await bot.application_info()
-        logger.info(f"Application ready: {app_info.name}")
-        
-        # Send startup notification to hardcoded channel
-        await send_startup_notification()
-        
-    except discord.HTTPException as http_err:
-        logger.error(f"HTTP error during command sync: {http_err.status} - {http_err.text}")
-    except Exception as e:
-        logger.error(f"Unexpected error during command sync: {type(e).__name__}: {e}")
-        
-        # Debug fallback - try guild-specific sync
-        try:
-            if len(bot.guilds) > 0:
-                main_guild = bot.guilds[0]
-                logger.info(f"Attempting fallback guild sync to {main_guild.name}")
-                guild_synced = await bot.tree.sync(guild=main_guild)
-                logger.info(f"Fallback synced {len(guild_synced)} commands to guild {main_guild.name}")
-        except Exception as fallback_error:
-            logger.error(f"Fallback guild sync failed: {type(fallback_error).__name__}: {fallback_error}")
+    # Send startup notification
+    await send_startup_notification()
 
 async def restore_persistent_views():
     """Restore all persistent views after bot restart"""
