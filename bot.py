@@ -3708,9 +3708,10 @@ class ProfileAdminView(discord.ui.View):
         self.guild_id = guild_id
         self.has_existing_note = has_existing_note
         
-        # Add appropriate button based on whether note exists
+        # Add appropriate buttons based on whether note exists
         if has_existing_note:
             self.add_item(EditNoteButton(sc_handle, guild_id, has_existing_note))
+            self.add_item(ClearNoteButton(sc_handle, guild_id))
         else:
             self.add_item(AddNoteButton(sc_handle, guild_id, has_existing_note))
 
@@ -3777,6 +3778,55 @@ class EditNoteButton(discord.ui.Button):
             
         except Exception as e:
             logger.error(f"Error in edit note button: {e}")
+            try:
+                if not interaction.response.is_done():
+                    embed = discord.Embed(
+                        title="❌ Error",
+                        description="An error occurred. Please try again.",
+                        color=discord.Color.red()
+                    )
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
+            except:
+                pass
+
+class ClearNoteButton(discord.ui.Button):
+    def __init__(self, sc_handle: str, guild_id: int):
+        super().__init__(label='Clear Note', style=discord.ButtonStyle.danger)
+        self.sc_handle = sc_handle
+        self.guild_id = guild_id
+    
+    async def callback(self, interaction: discord.Interaction):
+        try:
+            # Check if user has administrator permissions
+            if not interaction.user.guild_permissions.administrator:
+                embed = discord.Embed(
+                    title="❌ Access Denied",
+                    description="Only server administrators can clear notes.",
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+                return
+            
+            # Remove the note from database
+            success = db.delete_admin_note(self.sc_handle, self.guild_id)
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Note Cleared",
+                    description=f"Admin note for `{self.sc_handle}` has been removed.",
+                    color=discord.Color.green()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+            else:
+                embed = discord.Embed(
+                    title="❌ Error",
+                    description="Failed to clear the note. It may not exist.",
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error in clear note button: {e}")
             try:
                 if not interaction.response.is_done():
                     embed = discord.Embed(
