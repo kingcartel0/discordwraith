@@ -16,6 +16,12 @@ from utils.database import UserDatabase
 from utils.guild_config import GuildConfigDatabase
 from utils.persistent_views import persistent_view_manager
 from utils.status_monitor import SCStatusMonitor
+import signal
+import atexit
+import time
+
+# Hardcoded notification channel ID
+NOTIFICATION_CHANNEL_ID = 1328948377810894858
 
 # Load environment variables
 load_dotenv()
@@ -42,6 +48,131 @@ status_monitor = None  # Will be initialized when bot is ready
 # Bot startup time for uptime calculation
 import time
 bot_start_time = time.time()
+
+async def send_startup_notification():
+    """Send a pretty startup notification embed to the hardcoded channel"""
+    try:
+        channel = bot.get_channel(NOTIFICATION_CHANNEL_ID)
+        if not channel:
+            logger.warning(f"Could not find notification channel {NOTIFICATION_CHANNEL_ID}")
+            return
+        
+        embed = discord.Embed(
+            title="🚀 Bot Started Successfully",
+            description="**System Status:** 🟢 Online\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+            color=discord.Color.green(),
+            timestamp=discord.utils.utcnow()
+        )
+        
+        # System information
+        embed.add_field(
+            name="⏱️ Startup Time",
+            value=f"<t:{int(bot_start_time)}:F>",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🌐 Connected Servers",
+            value=f"```yaml\n{len(bot.guilds)} guilds```",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="📊 Systems Status",
+            value="```yaml\nDatabase: 🟢 Online\nMonitoring: 🟢 Active\nCommands: 🟢 Synced```",
+            inline=True
+        )
+        
+        # Set bot avatar as thumbnail
+        if bot.user and bot.user.avatar:
+            embed.set_thumbnail(url=bot.user.avatar.url)
+        
+        embed.set_footer(
+            text=f"Bot ID: {bot.user.id} • Version: Production",
+            icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
+        )
+        
+        await channel.send(embed=embed)
+        logger.info(f"Sent startup notification to channel {NOTIFICATION_CHANNEL_ID}")
+        
+    except Exception as e:
+        logger.error(f"Failed to send startup notification: {e}")
+
+async def send_shutdown_notification():
+    """Send a pretty shutdown notification embed to the hardcoded channel"""
+    try:
+        channel = bot.get_channel(NOTIFICATION_CHANNEL_ID)
+        if not channel:
+            logger.warning(f"Could not find notification channel {NOTIFICATION_CHANNEL_ID}")
+            return
+        
+        # Calculate uptime
+        current_time = time.time()
+        uptime_seconds = current_time - bot_start_time
+        uptime_hours = int(uptime_seconds // 3600)
+        uptime_minutes = int((uptime_seconds % 3600) // 60)
+        uptime_display = f"{uptime_hours}h {uptime_minutes}m"
+        
+        embed = discord.Embed(
+            title="🔴 Bot Shutting Down",
+            description="**System Status:** 🔴 Offline\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━",
+            color=discord.Color.red(),
+            timestamp=discord.utils.utcnow()
+        )
+        
+        # System information
+        embed.add_field(
+            name="⏱️ Total Uptime",
+            value=f"```yaml\n{uptime_display}```",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🔄 Shutdown Time",
+            value=f"<t:{int(current_time)}:F>",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="📊 Final Status",
+            value="```yaml\nDatabase: 🟡 Closing\nMonitoring: 🟡 Stopping\nConnections: 🔴 Closed```",
+            inline=True
+        )
+        
+        # Set bot avatar as thumbnail
+        if bot.user and bot.user.avatar:
+            embed.set_thumbnail(url=bot.user.avatar.url)
+        
+        embed.set_footer(
+            text=f"Bot ID: {bot.user.id} • Graceful shutdown",
+            icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
+        )
+        
+        await channel.send(embed=embed)
+        logger.info(f"Sent shutdown notification to channel {NOTIFICATION_CHANNEL_ID}")
+        
+    except Exception as e:
+        logger.error(f"Failed to send shutdown notification: {e}")
+
+def setup_shutdown_handler():
+    """Set up signal handlers for graceful shutdown"""
+    def signal_handler(signum, frame):
+        logger.info(f"Received signal {signum}, initiating graceful shutdown...")
+        asyncio.create_task(graceful_shutdown())
+    
+    signal.signal(signal.SIGINT, signal_handler)
+    signal.signal(signal.SIGTERM, signal_handler)
+
+async def graceful_shutdown():
+    """Handle graceful shutdown with notification"""
+    try:
+        await send_shutdown_notification()
+        await asyncio.sleep(1)  # Give time for message to send
+        await bot.close()
+    except Exception as e:
+        logger.error(f"Error during graceful shutdown: {e}")
+    finally:
+        os._exit(0)
 
 def normalize_rsi_url(url: str) -> str | None:
     """Normalize RSI URLs to ensure they're absolute and properly formatted"""
@@ -135,6 +266,9 @@ async def on_ready():
     except Exception as e:
         logger.error(f"Failed to set bot status: {e}")
     
+    # Setup shutdown handlers
+    setup_shutdown_handler()
+    
     # Register persistent views
     register_persistent_views()
     
@@ -184,6 +318,9 @@ async def on_ready():
         # Verify commands are available
         app_info = await bot.application_info()
         logger.info(f"Application ready: {app_info.name}")
+        
+        # Send startup notification to hardcoded channel
+        await send_startup_notification()
         
     except discord.HTTPException as http_err:
         logger.error(f"HTTP error during command sync: {http_err.status} - {http_err.text}")
