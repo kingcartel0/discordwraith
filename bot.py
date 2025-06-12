@@ -2537,7 +2537,7 @@ async def slash_verification_panel(interaction: discord.Interaction):
     
     embed.add_field(
         name="📋 How It Works",
-        value="1. Click the **Start Verification** button\n2. Enter your Star Citizen handle\n3. Add the generated code to your SC profile bio/signature\n4. Use `/check_code` or use the complete verification button",
+        value="1. Click the **Start Verification** button\n2. Enter your Star Citizen handle\n3. Add the generated code to your SC profile bio/signature\n4. Use `/check_code` or with the complete verification button",
         inline=False
     )
     
