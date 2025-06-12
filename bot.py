@@ -1579,7 +1579,7 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
         logger.info(f"User {user_id} has existing code for handle {existing_code['sc_handle']}, will replace with new code for {sc_handle}")
     
     for retry in range(max_attempts):
-        candidate_code = ''.join(random.choices(string.digits, k=10))
+        candidate_code = f"CARTEL-{''.join(random.choices(string.digits, k=10))}"
         success = db.create_verification_code(user_id, sc_handle, candidate_code)
         
         if success:
@@ -1867,8 +1867,6 @@ async def slash_check_code(interaction: discord.Interaction):
         
         if verification_state:
             current_step = verification_state.get('current_step', 'unknown')
-            attempts_count = verification_state.get('attempts_count', 0)
-            max_attempts = verification_state.get('max_attempts', 3)
             
             step_display = {
                 'not_started': '📋 Not Started',
@@ -1878,7 +1876,6 @@ async def slash_check_code(interaction: discord.Interaction):
             }.get(current_step, f'❓ {current_step}')
             
             embed.add_field(name="Progress", value=step_display, inline=True)
-            embed.add_field(name="Attempts", value=f"{attempts_count}/{max_attempts}", inline=True)
         
         profile_url = await verifier.get_citizen_profile_url(code_data['sc_handle'])
         embed.add_field(
@@ -2311,7 +2308,7 @@ class ProfileConfirmationView(discord.ui.View):
         max_attempts = 10  # Prevent infinite loop
         
         for attempt in range(max_attempts):
-            candidate_code = ''.join(random.choices(string.digits, k=10))
+            candidate_code = f"CARTEL-{''.join(random.choices(string.digits, k=10))}"
             success = db.create_verification_code(self.discord_user_id, self.sc_handle, candidate_code)
             
             if success:
