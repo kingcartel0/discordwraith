@@ -3373,10 +3373,10 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
             if profile_data['profile_picture']:
                 embed.set_thumbnail(url=profile_data['profile_picture'])
             
-            # Add profile fields - only include non-empty values
+            # Add profile fields - only show actual values
             embed.add_field(
                 name="👤 Handle",
-                value=f"`{profile_data['handle']}`",
+                value=profile_data['handle'],
                 inline=True
             )
             
