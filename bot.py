@@ -1757,7 +1757,7 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
         
         embed.add_field(
             name="🔍 User Commands",
-            value="• `/generate_code <handle>` - Generate verification code\n• `/check_code` or with the complete verification button - Complete profile verification\n• `/check_code` - Check code status\n• `/verify <handle>` - Quick verify (legacy)\n• `/unverify` - Remove verification\n• `/status` - Check verification status\n• `/botinfo` - View bot information",
+            value="• `/generate_code <handle>` - Generate verification code\n• `/check_code` or with the complete verification button - Complete profile verification\n• `/check_code` - Check code status\n• `/verify <handle>` - Quick verify (legacy)\n• `/unverify` - Remove verification\n• `/status` - Check verification status\n• `/profile <handle>` - View Star Citizen profile\n• `/botinfo` - View bot information",
             inline=False
         )
         
@@ -3210,6 +3210,232 @@ class VerificationView(discord.ui.View):
                     await interaction.response.send_message(embed=embed, ephemeral=True)
             except:
                 pass
+
+@bot.tree.command(name="profile", description="View a Star Citizen profile")
+@app_commands.describe(sc_handle="Star Citizen handle to look up")
+async def slash_profile(interaction: discord.Interaction, sc_handle: str):
+    """Fetch and display Star Citizen profile information"""
+    await interaction.response.defer()
+    
+    try:
+        # Create loading embed
+        loading_embed = discord.Embed(
+            title="🔍 Fetching Profile",
+            description=f"Retrieving profile information for `{sc_handle}`...",
+            color=discord.Color.blue()
+        )
+        loading_message = await interaction.followup.send(embed=loading_embed)
+        
+        # Get profile URL and fetch profile data
+        profile_url = await verifier.get_citizen_profile_url(sc_handle)
+        
+        try:
+            response = await verifier.session.get(profile_url, timeout=10)
+            response.raise_for_status()
+            
+            from bs4 import BeautifulSoup
+            soup = BeautifulSoup(response.text, 'html.parser')
+            
+            # Initialize profile data
+            profile_data = {
+                'handle': sc_handle,
+                'display_name': sc_handle,
+                'enlisted': "Not found",
+                'profile_picture': None,
+                'rank': "Not found",
+                'organization': "Not visible",
+                'bio': "Not available"
+            }
+            
+            # Extract display name
+            display_name_element = soup.find('div', class_='profile')
+            if display_name_element:
+                name_element = display_name_element.find('p', class_='entry')
+                if name_element:
+                    profile_data['display_name'] = name_element.get_text(strip=True)
+            
+            # Extract profile picture with multiple methods
+            # Method 1: Look for profile image in common selectors
+            img_selectors = [
+                '.profile .thumb img',
+                '.citizen-profile .thumb img', 
+                '.profile-avatar img',
+                '.avatar img',
+                '.citizen-avatar img'
+            ]
+            
+            for selector in img_selectors:
+                try:
+                    img_element = soup.select_one(selector)
+                    if img_element and img_element.get('src'):
+                        src = img_element.get('src')
+                        normalized_url = verifier.normalize_rsi_url(src)
+                        if normalized_url:
+                            profile_data['profile_picture'] = normalized_url
+                            break
+                except:
+                    continue
+            
+            # Method 2: Look for background images in style attributes
+            if not profile_data['profile_picture']:
+                elements_with_style = soup.find_all(['div', 'span'], style=True)
+                for element in elements_with_style:
+                    style = element.get('style', '')
+                    if 'background-image' in style:
+                        import re
+                        pic_match = re.search(r'background-image:\s*url\(["\']?([^"\']+)["\']?\)', style)
+                        if pic_match:
+                            pic_src = pic_match.group(1)
+                            if any(indicator in pic_src.lower() for indicator in ['avatar', 'citizen', 'profile']):
+                                normalized_url = verifier.normalize_rsi_url(pic_src)
+                                if normalized_url:
+                                    profile_data['profile_picture'] = normalized_url
+                                    break
+            
+            # Extract enlisted date
+            enlisted_patterns = [
+                r'enlisted[:\s]+(\w+\s+\d{1,2},?\s+\d{4})',
+                r'joined[:\s]+(\w+\s+\d{1,2},?\s+\d{4})',
+                r'member since[:\s]+(\w+\s+\d{1,2},?\s+\d{4})',
+                r'(\w+\s+\d{1,2},?\s+\d{4})'
+            ]
+            
+            page_text = soup.get_text().lower()
+            for pattern in enlisted_patterns:
+                import re
+                matches = re.finditer(pattern, page_text, re.IGNORECASE)
+                for match in matches:
+                    date_str = match.group(1)
+                    if any(month in date_str.lower() for month in ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 
+                                                                   'jul', 'aug', 'sep', 'oct', 'nov', 'dec']):
+                        profile_data['enlisted'] = date_str.title()
+                        break
+                if profile_data['enlisted'] != "Not found":
+                    break
+            
+            # Extract rank information
+            rank_keywords = ['rank', 'title', 'level']
+            for keyword in rank_keywords:
+                rank_elements = soup.find_all(['span', 'div', 'p'], string=re.compile(keyword, re.IGNORECASE))
+                for element in rank_elements:
+                    parent = element.parent
+                    if parent:
+                        rank_text = parent.get_text(strip=True)
+                        # Clean up rank text
+                        rank_parts = rank_text.split()
+                        if len(rank_parts) > 1:
+                            profile_data['rank'] = ' '.join(rank_parts[1:])
+                            break
+                if profile_data['rank'] != "Not found":
+                    break
+            
+            # Look for rank in meta tags or specific elements
+            if profile_data['rank'] == "Not found":
+                meta_elements = soup.find_all('meta')
+                for meta in meta_elements:
+                    content = meta.get('content', '')
+                    if 'rank' in content.lower() or 'citizen' in content.lower():
+                        profile_data['rank'] = content
+                        break
+            
+            # Extract organization
+            org_element = soup.find('div', class_='org-visibility')
+            if org_element:
+                profile_data['organization'] = org_element.get_text(strip=True)
+            else:
+                # Look for organization in other common locations
+                org_selectors = ['.organization', '.org', '.affiliation']
+                for selector in org_selectors:
+                    org_elem = soup.select_one(selector)
+                    if org_elem:
+                        profile_data['organization'] = org_elem.get_text(strip=True)
+                        break
+            
+            # Extract bio/description
+            bio_selectors = ['.bio', '.description', '.about', '.profile-description']
+            for selector in bio_selectors:
+                bio_elem = soup.select_one(selector)
+                if bio_elem:
+                    bio_text = bio_elem.get_text(strip=True)
+                    if len(bio_text) > 10:  # Only use if substantial content
+                        profile_data['bio'] = bio_text[:500] + "..." if len(bio_text) > 500 else bio_text
+                        break
+            
+            # Create profile embed
+            embed = discord.Embed(
+                title=f"🚀 Star Citizen Profile",
+                description=f"Profile information for **{profile_data['display_name']}**",
+                color=0x00d4ff,
+                url=profile_url
+            )
+            
+            # Set profile picture as thumbnail if available
+            if profile_data['profile_picture']:
+                embed.set_thumbnail(url=profile_data['profile_picture'])
+            
+            # Add profile fields
+            embed.add_field(
+                name="👤 Handle",
+                value=f"`{profile_data['handle']}`",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="📅 Enlisted",
+                value=profile_data['enlisted'],
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🎖️ Rank",
+                value=profile_data['rank'],
+                inline=True
+            )
+            
+            if profile_data['organization'] != "Not visible":
+                embed.add_field(
+                    name="🏢 Organization",
+                    value=profile_data['organization'],
+                    inline=True
+                )
+            
+            if profile_data['bio'] != "Not available":
+                embed.add_field(
+                    name="📝 Bio",
+                    value=profile_data['bio'],
+                    inline=False
+                )
+            
+            embed.add_field(
+                name="🔗 Profile Link",
+                value=f"[View on RSI]({profile_url})",
+                inline=False
+            )
+            
+            embed.set_footer(text=f"RSI Profile • Requested by {interaction.user.display_name}")
+            
+            await loading_message.edit(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"Error fetching profile for {sc_handle}: {str(e)}")
+            error_embed = discord.Embed(
+                title="❌ Profile Not Found",
+                description=f"Could not retrieve profile for `{sc_handle}`.\n\nPossible reasons:\n• Invalid handle\n• Profile is private\n• RSI website issues\n• Network connectivity problems",
+                color=discord.Color.red()
+            )
+            await loading_message.edit(embed=error_embed)
+            
+    except Exception as e:
+        logger.error(f"Unexpected error in profile command: {str(e)}")
+        try:
+            error_embed = discord.Embed(
+                title="❌ Error",
+                description="An unexpected error occurred while fetching the profile.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=error_embed, ephemeral=True)
+        except:
+            pass
 
 @bot.tree.command(name="verification_panel", description="Send a verification panel to the current channel (Admin only)")
 @app_commands.default_permissions(administrator=True)
