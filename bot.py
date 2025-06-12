@@ -115,11 +115,15 @@ async def on_ready():
     logger.info(f'{bot.user} has connected to Discord!')
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
     
-    # Set bot status to DND
-    await bot.change_presence(status=discord.Status.dnd, activity=discord.Game(name="Star Citizen Verification"))
-    
     # Load guild configurations
     await load_guild_configurations()
+    
+    # Set bot status to DND after configurations are loaded
+    try:
+        await bot.change_presence(status=discord.Status.dnd, activity=discord.Game(name="Star Citizen Verification"))
+        logger.info("Bot status set to DND with activity: Star Citizen Verification")
+    except Exception as e:
+        logger.error(f"Failed to set bot status: {e}")
     
     # Register persistent views
     register_persistent_views()
