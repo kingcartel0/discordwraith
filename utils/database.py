@@ -13,6 +13,7 @@ class UserDatabase:
     def __init__(self):
         self.config = Config()
         self.db_file = self.config.DB_FILE
+        self.db_path = self.db_file  # Add db_path property for compatibility
         self._lock = threading.Lock()
         self._init_database()
     
