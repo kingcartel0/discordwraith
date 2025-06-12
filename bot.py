@@ -1216,35 +1216,36 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
             # Try to find RSI avatar - multiple approaches for better detection
             profile_info['profile_picture'] = None
             
-            # Method 1: Look for avatar-specific classes and IDs
+            # Method 1: Look for Star Citizen specific profile image elements
             avatar_selectors = [
-                'img.thumb',
-                'img[alt*="avatar"]',
-                'img[alt*="Avatar"]',
-                '.avatar img',
-                '.profile-avatar img',
-                '.citizen-avatar img',
-                '#avatar img',
-                '.thumb img',
-                'img[src*="avatar"]',
-                'img[src*="citizen"]'
+                '.profile .thumb img',  # Main profile thumbnail
+                '.profile-content .thumb img',  # Profile content area
+                '.citizen-record .thumb img',  # Citizen record section
+                '.profile-card img',  # Profile card image
+                'img.thumb',  # General thumbnail class
+                '.avatar img',  # Avatar container
+                'img[alt*="avatar"]',  # Alt text containing avatar
+                'img[alt*="profile"]',  # Alt text containing profile
+                'img[src*="rsi/static/images/avatars"]',  # RSI avatar path
+                'img[src*="/avatars/"]',  # Avatar directory
+                'img[src*="citizen"]',  # Citizen in URL
+                'img[src*="thumb"]',  # Thumbnail in URL
             ]
             
             for selector in avatar_selectors:
                 try:
-                    if '.' in selector or '#' in selector:
-                        # CSS selector
-                        element = soup.select_one(selector)
-                    else:
-                        # Simple tag search
-                        element = soup.find('img', class_=selector.replace('img.', ''))
-                    
+                    element = soup.select_one(selector)
                     if element and element.get('src'):
                         pic_src = element.get('src')
-                        if pic_src and 'avatar' in pic_src.lower() or 'citizen' in pic_src.lower():
-                            profile_info['profile_picture'] = self._normalize_rsi_url(pic_src)
-                            break
-                except:
+                        if pic_src:
+                            # More permissive check for any profile-related image
+                            normalized_url = self._normalize_rsi_url(pic_src)
+                            if normalized_url:
+                                profile_info['profile_picture'] = normalized_url
+                                logger.info(f"Found profile picture using selector '{selector}': {normalized_url}")
+                                break
+                except Exception as e:
+                    logger.debug(f"Selector '{selector}' failed: {str(e)}")
                     continue
             
             # Method 2: Look for background image avatars in divs
@@ -1270,20 +1271,59 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
                     if profile_info['profile_picture']:
                         break
             
-            # Method 3: Fallback to any profile-related image
+            # Method 3: Enhanced fallback - look for any Star Citizen profile images
             if not profile_info['profile_picture']:
                 all_images = soup.find_all('img')
+                logger.info(f"Checking {len(all_images)} images for profile picture")
+                
                 for img in all_images:
-                    src = img.get('src', '')
-                    alt = img.get('alt', '').lower()
+                    src = img.get('src', '') or ''
+                    alt = img.get('alt', '') or ''
+                    class_name = ' '.join(img.get('class', []))
                     
-                    # Check if this looks like a profile image
-                    if any(keyword in src.lower() for keyword in ['avatar', 'citizen', 'profile', 'thumb']):
-                        profile_info['profile_picture'] = self._normalize_rsi_url(src)
-                        break
-                    elif any(keyword in alt for keyword in ['avatar', 'citizen', 'profile']):
-                        profile_info['profile_picture'] = self._normalize_rsi_url(src)
-                        break
+                    # Log each image for debugging
+                    logger.debug(f"Image: src='{src}', alt='{alt}', class='{class_name}'")
+                    
+                    # Check various indicators that this might be a profile image
+                    profile_indicators = [
+                        'avatar', 'profile', 'citizen', 'thumb', 'portrait',
+                        'character', 'player', 'user', 'member'
+                    ]
+                    
+                    # Check src URL
+                    if any(indicator in src.lower() for indicator in profile_indicators):
+                        normalized_url = self._normalize_rsi_url(src)
+                        if normalized_url:
+                            profile_info['profile_picture'] = normalized_url
+                            logger.info(f"Found profile picture via src keyword: {normalized_url}")
+                            break
+                    
+                    # Check alt text
+                    elif any(indicator in alt.lower() for indicator in profile_indicators):
+                        normalized_url = self._normalize_rsi_url(src)
+                        if normalized_url:
+                            profile_info['profile_picture'] = normalized_url
+                            logger.info(f"Found profile picture via alt text: {normalized_url}")
+                            break
+                    
+                    # Check class names
+                    elif any(indicator in class_name.lower() for indicator in profile_indicators):
+                        normalized_url = self._normalize_rsi_url(src)
+                        if normalized_url:
+                            profile_info['profile_picture'] = normalized_url
+                            logger.info(f"Found profile picture via class: {normalized_url}")
+                            break
+            
+            # Method 4: Last resort - take the first reasonably sized image
+            if not profile_info['profile_picture']:
+                for img in soup.find_all('img'):
+                    src = img.get('src', '')
+                    if src and not any(exclude in src.lower() for exclude in ['icon', 'logo', 'banner', 'background']):
+                        normalized_url = self._normalize_rsi_url(src)
+                        if normalized_url:
+                            profile_info['profile_picture'] = normalized_url
+                            logger.info(f"Using fallback profile picture: {normalized_url}")
+                            break
             
             # Try to find enlisted date with improved extraction
             profile_info['enlisted'] = "Date not found"
