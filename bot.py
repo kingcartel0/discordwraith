@@ -127,6 +127,29 @@ async def on_ready():
     except Exception as e:
         logger.error(f"Failed to sync slash commands: {e}")
 
+@bot.event
+async def on_disconnect():
+    """Event triggered when bot disconnects"""
+    logger.warning("Bot disconnected from Discord - attempting to reconnect...")
+
+@bot.event
+async def on_resumed():
+    """Event triggered when bot resumes connection"""
+    logger.info("Bot successfully resumed connection to Discord")
+
+@bot.event
+async def on_error(event, *args, **kwargs):
+    """Handle bot errors gracefully"""
+    import traceback
+    error_msg = traceback.format_exc()
+    logger.error(f"Bot error in event '{event}': {error_msg}")
+    
+    # Log additional context for debugging
+    if args:
+        logger.error(f"Event args: {str(args)[:500]}")  # Limit log size
+    if kwargs:
+        logger.error(f"Event kwargs: {str(kwargs)[:500]}")  # Limit log size
+
 async def restore_persistent_views():
     """Restore all persistent views after bot restart"""
     try:
@@ -4175,16 +4198,81 @@ class AdminNoteModal(discord.ui.Modal, title='Admin Note'):
             except:
                 pass
 
-if __name__ == "__main__":
-    # Get bot token from environment
+async def run_bot_with_restart():
+    """Run the bot with automatic restart functionality"""
     token = os.getenv("DISCORD_BOT_TOKEN")
     if not token:
         logger.error("DISCORD_BOT_TOKEN environment variable not set!")
         exit(1)
     
+    restart_count = 0
+    max_restarts = 50  # Limit restarts to prevent infinite loops
+    base_delay = 5  # Base delay between restarts in seconds
+    
+    while restart_count < max_restarts:
+        try:
+            logger.info(f"Starting Discord bot (attempt {restart_count + 1})")
+            
+            # Reset bot if this isn't the first attempt
+            if restart_count > 0:
+                # Wait before restart with exponential backoff (max 60 seconds)
+                delay = min(base_delay * (2 ** min(restart_count - 1, 3)), 60)
+                logger.info(f"Waiting {delay} seconds before restart...")
+                await asyncio.sleep(delay)
+                
+                # Clear any existing tasks to prevent conflicts
+                cleanup_expired_codes.cancel()
+                logger.info(f"Restarting bot after failure (attempt {restart_count + 1})")
+            
+            # Start the bot
+            await bot.start(token)
+            
+        except discord.LoginFailure:
+            logger.error("Invalid bot token provided! Cannot restart.")
+            break
+            
+        except discord.HTTPException as e:
+            if e.status == 401:
+                logger.error("Unauthorized: Invalid bot token! Cannot restart.")
+                break
+            logger.error(f"HTTP error: {e}. Attempting restart...")
+            restart_count += 1
+            
+        except discord.ConnectionClosed as e:
+            logger.warning(f"Connection closed: {e}. Attempting restart...")
+            restart_count += 1
+            
+        except discord.GatewayNotFound:
+            logger.error("Discord gateway not found. Attempting restart...")
+            restart_count += 1
+            
+        except asyncio.CancelledError:
+            logger.info("Bot was cancelled. Shutting down...")
+            break
+            
+        except KeyboardInterrupt:
+            logger.info("Bot shutdown requested by user.")
+            break
+            
+        except Exception as e:
+            logger.error(f"Unexpected error: {str(e)}. Attempting restart...")
+            restart_count += 1
+            
+        finally:
+            # Ensure bot is properly closed
+            if not bot.is_closed():
+                await bot.close()
+                logger.info("Bot connection closed.")
+    
+    if restart_count >= max_restarts:
+        logger.error(f"Maximum restart attempts ({max_restarts}) reached. Bot shutting down.")
+    else:
+        logger.info("Bot shutdown completed.")
+
+if __name__ == "__main__":
     try:
-        bot.run(token)
-    except discord.LoginFailure:
-        logger.error("Invalid bot token provided!")
+        asyncio.run(run_bot_with_restart())
+    except KeyboardInterrupt:
+        logger.info("Bot shutdown via keyboard interrupt.")
     except Exception as e:
-        logger.error(f"Failed to start bot: {str(e)}")
+        logger.error(f"Failed to start bot process: {str(e)}")
