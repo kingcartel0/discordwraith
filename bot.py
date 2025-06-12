@@ -145,16 +145,16 @@ async def restore_persistent_views():
     except Exception as e:
         logger.error(f"Error restoring persistent views: {e}")
 
-def extract_sc_handle_from_message(message: discord.Message) -> str:
+def extract_sc_handle_from_message(message: discord.Message) -> str | None:
     """Extract SC handle from message embed or content"""
     try:
         if message.embeds:
             embed = message.embeds[0]
             # Look for SC handle in embed fields
             for field in embed.fields:
-                if 'handle' in field.name.lower() or 'sc handle' in field.name.lower():
+                if field.name and ('handle' in field.name.lower() or 'sc handle' in field.name.lower()):
                     # Extract handle from field value (remove backticks and formatting)
-                    return field.value.strip('`').strip()
+                    return field.value.strip('`').strip() if field.value else None
                 # Check if the field value contains a handle pattern
                 if field.value and '`' in field.value:
                     potential_handle = field.value.strip('`').strip()
@@ -173,8 +173,11 @@ def extract_profile_confirmation_data(message: discord.Message) -> tuple:
             
             # Extract handle from embed description or fields
             for field in embed.fields:
-                if 'handle' in field.name.lower():
-                    sc_handle = field.value.split('**')[1] if '**' in field.value else field.value.strip()
+                if field.name and 'handle' in field.name.lower():
+                    if field.value and '**' in field.value:
+                        sc_handle = field.value.split('**')[1]
+                    elif field.value:
+                        sc_handle = field.value.strip()
                     break
             
             # The discord user ID would need to be stored or extracted from interaction context
@@ -970,7 +973,7 @@ async def fetch_sc_profile_info(sc_handle: str) -> dict:
             'img[src*="thumb"]',  # Thumbnail in URL
         ]
         
-        def normalize_rsi_url(url: str) -> str:
+        def normalize_rsi_url(url: str) -> str | None:
             """Normalize RSI URLs to ensure they're absolute and properly formatted"""
             if not url:
                 return None
@@ -1437,35 +1440,6 @@ async def slash_status(interaction: discord.Interaction):
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
-                
-        elif code_data:
-            # User has pending verification code
-            from datetime import datetime
-            created_at = datetime.fromisoformat(code_data['created_at'].replace('Z', '+00:00'))
-            expires_at = datetime.fromisoformat(code_data['expires_at'].replace('Z', '+00:00'))
-            
-            embed = discord.Embed(
-                title="🔄 Verification In Progress",
-                description=f"You have a pending verification for **{guild_org}**",
-                color=discord.Color.orange()
-            )
-            embed.add_field(name="SC Handle", value=f"`{code_data['sc_handle']}`", inline=True)
-            embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
-            embed.add_field(name="Code Status", value=f"Generated: <t:{int(created_at.timestamp())}:R>\nExpires: <t:{int(expires_at.timestamp())}:R>", inline=False)
-            
-            # Check if user mistakenly has role without being verified
-            if has_role:
-                embed.add_field(
-                    name="⚠️ Role Issue",
-                    value=f"You have the {guild_role} role but aren't verified. Complete verification or contact an admin.",
-                    inline=False
-                )
-            
-            embed.add_field(
-                name="Next Steps",
-                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use the complete verification button\n3. Use `/generate_code` to get a new code if needed",
-                inline=False
-            )
             
         else:
             # User is not verified and has no pending code
