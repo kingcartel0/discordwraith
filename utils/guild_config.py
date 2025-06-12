@@ -1,4 +1,5 @@
-import sqlite3
+import psycopg2
+import psycopg2.extras
 import logging
 from typing import Optional, Dict
 import os
@@ -9,39 +10,50 @@ class GuildConfigDatabase:
     """Handles database operations for guild configuration settings"""
     
     def __init__(self):
-        self.db_path = "guild_config.db"
+        self.database_url = os.environ.get('DATABASE_URL')
+        if not self.database_url:
+            raise ValueError("DATABASE_URL environment variable is required")
         self._init_database()
     
     def _init_database(self):
         """Initialize the database and create tables if they don't exist"""
         try:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
-                
-                # Create guild_config table
-                cursor.execute('''
-                    CREATE TABLE IF NOT EXISTS guild_config (
-                        guild_id INTEGER PRIMARY KEY,
-                        organization TEXT,
-                        verified_role_name TEXT,
-                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                    )
-                ''')
-                
-                # Create trigger to update the updated_at timestamp
-                cursor.execute('''
-                    CREATE TRIGGER IF NOT EXISTS update_guild_config_timestamp 
-                    AFTER UPDATE ON guild_config
-                    BEGIN
-                        UPDATE guild_config SET updated_at = CURRENT_TIMESTAMP WHERE guild_id = NEW.guild_id;
-                    END
-                ''')
-                
-                conn.commit()
-                logger.info("Guild configuration database initialized successfully")
-                
-        except sqlite3.Error as e:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    # Create guild_config table
+                    cursor.execute('''
+                        CREATE TABLE IF NOT EXISTS guild_config (
+                            guild_id BIGINT PRIMARY KEY,
+                            organization TEXT,
+                            verified_role_name TEXT,
+                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                        )
+                    ''')
+                    
+                    # Create trigger function to update the updated_at timestamp
+                    cursor.execute('''
+                        CREATE OR REPLACE FUNCTION update_guild_config_timestamp()
+                        RETURNS TRIGGER AS $$
+                        BEGIN
+                            NEW.updated_at = CURRENT_TIMESTAMP;
+                            RETURN NEW;
+                        END;
+                        $$ LANGUAGE plpgsql;
+                    ''')
+                    
+                    # Create trigger to call the function
+                    cursor.execute('''
+                        DROP TRIGGER IF EXISTS update_guild_config_timestamp ON guild_config;
+                        CREATE TRIGGER update_guild_config_timestamp
+                        BEFORE UPDATE ON guild_config
+                        FOR EACH ROW EXECUTE FUNCTION update_guild_config_timestamp();
+                    ''')
+                    
+                    conn.commit()
+                    logger.info("Guild configuration database initialized successfully")
+                    
+        except psycopg2.Error as e:
             logger.error(f"Error initializing guild configuration database: {e}")
             raise
     
@@ -57,23 +69,22 @@ class GuildConfigDatabase:
             bool: True if successful, False otherwise
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
-                
-                # Insert or update guild configuration
-                cursor.execute('''
-                    INSERT INTO guild_config (guild_id, organization)
-                    VALUES (?, ?)
-                    ON CONFLICT(guild_id) DO UPDATE SET
-                    organization = excluded.organization,
-                    updated_at = CURRENT_TIMESTAMP
-                ''', (guild_id, organization))
-                
-                conn.commit()
-                logger.info(f"Set organization '{organization}' for guild {guild_id}")
-                return True
-                
-        except sqlite3.Error as e:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    # Insert or update guild configuration
+                    cursor.execute('''
+                        INSERT INTO guild_config (guild_id, organization)
+                        VALUES (%s, %s)
+                        ON CONFLICT(guild_id) DO UPDATE SET
+                        organization = EXCLUDED.organization,
+                        updated_at = CURRENT_TIMESTAMP
+                    ''', (guild_id, organization))
+                    
+                    conn.commit()
+                    logger.info(f"Set organization '{organization}' for guild {guild_id}")
+                    return True
+                    
+        except psycopg2.Error as e:
             logger.error(f"Error setting organization for guild {guild_id}: {e}")
             return False
     
@@ -89,23 +100,22 @@ class GuildConfigDatabase:
             bool: True if successful, False otherwise
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
-                
-                # Insert or update guild configuration
-                cursor.execute('''
-                    INSERT INTO guild_config (guild_id, verified_role_name)
-                    VALUES (?, ?)
-                    ON CONFLICT(guild_id) DO UPDATE SET
-                    verified_role_name = excluded.verified_role_name,
-                    updated_at = CURRENT_TIMESTAMP
-                ''', (guild_id, role_name))
-                
-                conn.commit()
-                logger.info(f"Set verified role '{role_name}' for guild {guild_id}")
-                return True
-                
-        except sqlite3.Error as e:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    # Insert or update guild configuration
+                    cursor.execute('''
+                        INSERT INTO guild_config (guild_id, verified_role_name)
+                        VALUES (%s, %s)
+                        ON CONFLICT(guild_id) DO UPDATE SET
+                        verified_role_name = EXCLUDED.verified_role_name,
+                        updated_at = CURRENT_TIMESTAMP
+                    ''', (guild_id, role_name))
+                    
+                    conn.commit()
+                    logger.info(f"Set verified role '{role_name}' for guild {guild_id}")
+                    return True
+                    
+        except psycopg2.Error as e:
             logger.error(f"Error setting verified role for guild {guild_id}: {e}")
             return False
     
@@ -120,27 +130,26 @@ class GuildConfigDatabase:
             Optional[Dict]: Guild configuration if found, None otherwise
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
-                
-                cursor.execute('''
-                    SELECT guild_id, organization, verified_role_name, created_at, updated_at
-                    FROM guild_config
-                    WHERE guild_id = ?
-                ''', (guild_id,))
-                
-                row = cursor.fetchone()
-                if row:
-                    return {
-                        'guild_id': row[0],
-                        'organization': row[1],
-                        'verified_role_name': row[2],
-                        'created_at': row[3],
-                        'updated_at': row[4]
-                    }
-                return None
-                
-        except sqlite3.Error as e:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
+                    cursor.execute('''
+                        SELECT guild_id, organization, verified_role_name, created_at, updated_at
+                        FROM guild_config
+                        WHERE guild_id = %s
+                    ''', (guild_id,))
+                    
+                    row = cursor.fetchone()
+                    if row:
+                        return {
+                            'guild_id': row['guild_id'],
+                            'organization': row['organization'],
+                            'verified_role_name': row['verified_role_name'],
+                            'created_at': row['created_at'],
+                            'updated_at': row['updated_at']
+                        }
+                    return None
+                    
+        except psycopg2.Error as e:
             logger.error(f"Error getting guild config for guild {guild_id}: {e}")
             return None
     
@@ -178,28 +187,27 @@ class GuildConfigDatabase:
             list: List of all guild configurations
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
-                
-                cursor.execute('''
-                    SELECT guild_id, organization, verified_role_name, created_at, updated_at
-                    FROM guild_config
-                    ORDER BY updated_at DESC
-                ''')
-                
-                rows = cursor.fetchall()
-                return [
-                    {
-                        'guild_id': row[0],
-                        'organization': row[1],
-                        'verified_role_name': row[2],
-                        'created_at': row[3],
-                        'updated_at': row[4]
-                    }
-                    for row in rows
-                ]
-                
-        except sqlite3.Error as e:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
+                    cursor.execute('''
+                        SELECT guild_id, organization, verified_role_name, created_at, updated_at
+                        FROM guild_config
+                        ORDER BY updated_at DESC
+                    ''')
+                    
+                    rows = cursor.fetchall()
+                    return [
+                        {
+                            'guild_id': row['guild_id'],
+                            'organization': row['organization'],
+                            'verified_role_name': row['verified_role_name'],
+                            'created_at': row['created_at'],
+                            'updated_at': row['updated_at']
+                        }
+                        for row in rows
+                    ]
+                    
+        except psycopg2.Error as e:
             logger.error(f"Error getting all guild configs: {e}")
             return []
     
@@ -214,19 +222,18 @@ class GuildConfigDatabase:
             bool: True if successful, False otherwise
         """
         try:
-            with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.cursor()
-                
-                cursor.execute('DELETE FROM guild_config WHERE guild_id = ?', (guild_id,))
-                conn.commit()
-                
-                if cursor.rowcount > 0:
-                    logger.info(f"Deleted guild config for guild {guild_id}")
-                    return True
-                else:
-                    logger.warning(f"No guild config found to delete for guild {guild_id}")
-                    return False
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('DELETE FROM guild_config WHERE guild_id = %s', (guild_id,))
+                    conn.commit()
                     
-        except sqlite3.Error as e:
+                    if cursor.rowcount > 0:
+                        logger.info(f"Deleted guild config for guild {guild_id}")
+                        return True
+                    else:
+                        logger.warning(f"No guild config found to delete for guild {guild_id}")
+                        return False
+                        
+        except psycopg2.Error as e:
             logger.error(f"Error deleting guild config for guild {guild_id}: {e}")
             return False
