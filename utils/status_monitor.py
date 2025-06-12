@@ -432,52 +432,96 @@ class SCStatusMonitor:
         import discord
         
         try:
+            # Determine overall severity for color
+            has_critical = any(change['new_status'] in ['major_outage', 'partial_outage'] for change in changes)
+            has_degraded = any(change['new_status'] == 'degraded_performance' for change in changes)
+            has_resolved = any(change['new_status'] == 'operational' for change in changes)
+            
+            if has_critical:
+                color = discord.Color.red()
+                title_emoji = "🔴"
+            elif has_degraded:
+                color = discord.Color.orange()
+                title_emoji = "⚠️"
+            elif has_resolved:
+                color = discord.Color.green()
+                title_emoji = "✅"
+            else:
+                color = discord.Color.blue()
+                title_emoji = "📊"
+            
             embed = discord.Embed(
-                title="⚡ Star Citizen Status Update",
-                description="Service status has changed",
-                color=discord.Color.blue()
+                title=f"{title_emoji} Star Citizen Status Update",
+                description="Service status changes detected",
+                color=color,
+                url=self.status_url
             )
             
+            # Clean status change display
+            change_lines = []
             for change in changes:
                 component_name = change['name']
-                old_status = change['old_status']
-                new_status = change['new_status']
+                old_status = self.get_status_display(change['old_status'])
+                new_status = self.get_status_display(change['new_status'])
                 
-                # Status emojis
-                status_emojis = {
-                    'operational': '✅',
-                    'degraded_performance': '⚠️',
-                    'partial_outage': '🟡',
-                    'major_outage': '🔴'
-                }
+                # Status arrows with clean formatting
+                if change['new_status'] == 'operational':
+                    arrow = "➡️ ✅"
+                elif change['new_status'] in ['major_outage', 'partial_outage']:
+                    arrow = "➡️ 🔴"
+                elif change['new_status'] == 'degraded_performance':
+                    arrow = "➡️ ⚠️"
+                else:
+                    arrow = "➡️"
                 
-                old_emoji = status_emojis.get(old_status, '❓')
-                new_emoji = status_emojis.get(new_status, '❓')
+                change_lines.append(f"**{component_name}**\n`{old_status}` {arrow} `{new_status}`")
+            
+            embed.add_field(
+                name="Status Changes",
+                value="\n\n".join(change_lines),
+                inline=False
+            )
+            
+            # Current status overview
+            status_overview = []
+            all_operational = True
+            
+            for key, data in current_status.items():
+                component_name = data['name']
+                is_operational = data.get('is_operational', False)
+                is_down = data.get('is_down', False)
+                is_degraded = data.get('is_degraded', False)
                 
+                if not is_operational:
+                    all_operational = False
+                
+                if is_operational:
+                    status_overview.append(f"✅ {component_name}")
+                elif is_down:
+                    status_overview.append(f"🔴 {component_name}")
+                elif is_degraded:
+                    status_overview.append(f"⚠️ {component_name}")
+                else:
+                    status_overview.append(f"❓ {component_name}")
+            
+            if status_overview:
                 embed.add_field(
-                    name=component_name,
-                    value=f"{old_emoji} {old_status.replace('_', ' ').title()} → {new_emoji} {new_status.replace('_', ' ').title()}",
+                    name="Current Service Status",
+                    value=" • ".join(status_overview),
                     inline=False
                 )
             
-            # Add current status summary
-            status_summary = []
-            for key, data in current_status.items():
-                component_name = data['name']
-                status = data['status']
-                emoji = {
-                    'operational': '✅',
-                    'degraded_performance': '⚠️',
-                    'partial_outage': '🟡',
-                    'major_outage': '🔴'
-                }.get(status, '❓')
-                
-                status_summary.append(f"{emoji} **{component_name}**: {status.replace('_', ' ').title()}")
-            
-            if status_summary:
+            # Add summary note
+            if all_operational:
                 embed.add_field(
-                    name="Current Status",
-                    value="\n".join(status_summary),
+                    name="Summary",
+                    value="All services are now operational",
+                    inline=False
+                )
+            else:
+                embed.add_field(
+                    name="Summary", 
+                    value="Some services are experiencing issues",
                     inline=False
                 )
             
@@ -525,68 +569,116 @@ class SCStatusMonitor:
             components = status_data.get('components', [])
             component_status = self.parse_component_status(components)
             
+            # Determine overall system health for color
+            all_operational = all(data.get('is_operational', False) for data in component_status.values())
+            has_critical = any(data.get('is_down', False) for data in component_status.values())
+            has_degraded = any(data.get('is_degraded', False) for data in component_status.values())
+            
+            if all_operational:
+                color = discord.Color.green()
+                title_emoji = "✅"
+                health_status = "All Systems Operational"
+            elif has_critical:
+                color = discord.Color.red()
+                title_emoji = "🔴"
+                health_status = "System Issues Detected"
+            elif has_degraded:
+                color = discord.Color.orange()
+                title_emoji = "⚠️"
+                health_status = "Performance Issues"
+            else:
+                color = discord.Color.blue()
+                title_emoji = "📊"
+                health_status = "Mixed Status"
+            
             embed = discord.Embed(
-                title="🌟 Star Citizen Status Summary",
-                description="Current service status",
-                color=discord.Color.blue(),
+                title=f"{title_emoji} Star Citizen Status",
+                description=health_status,
+                color=color,
                 url=self.status_url
             )
             
-            status_lines = []
-            for key, data in component_status.items():
-                component_name = data['name']
-                status = data['status']
-                is_operational = data.get('is_operational', False)
-                is_degraded = data.get('is_degraded', False)
-                is_down = data.get('is_down', False)
+            # Clean service status display
+            if component_status:
+                status_blocks = []
+                for key, data in component_status.items():
+                    component_name = data['name']
+                    is_operational = data.get('is_operational', False)
+                    is_degraded = data.get('is_degraded', False)
+                    is_down = data.get('is_down', False)
+                    
+                    if is_operational:
+                        status_blocks.append(f"✅ **{component_name}**\n`Operational`")
+                    elif is_down:
+                        status_blocks.append(f"🔴 **{component_name}**\n`Down`")
+                    elif is_degraded:
+                        status_blocks.append(f"⚠️ **{component_name}**\n`Degraded Performance`")
+                    else:
+                        status_blocks.append(f"❓ **{component_name}**\n`Status Unknown`")
                 
-                # Determine emoji and operational status
-                if is_operational:
-                    emoji = '✅'
-                    operational_text = "Operational"
-                elif is_down:
-                    emoji = '🔴'
-                    operational_text = "Down"
-                elif is_degraded:
-                    emoji = '⚠️'
-                    operational_text = "Degraded"
-                else:
-                    emoji = '❓'
-                    operational_text = "Unknown"
-                
-                status_lines.append(f"{emoji} **{component_name}**: {operational_text}")
-            
-            if status_lines:
                 embed.add_field(
-                    name="Current Service Status",
-                    value="\n".join(status_lines),
+                    name="Service Status",
+                    value="\n\n".join(status_blocks),
                     inline=False
                 )
             else:
                 embed.add_field(
-                    name="Current Service Status",
-                    value="No status information available",
+                    name="Service Status",
+                    value="⚠️ Unable to retrieve status information",
                     inline=False
                 )
             
-            # Check for active incidents
+            # Active incidents section
             incidents = status_data.get('incidents', [])
-            if incidents:
-                active_incidents = [i for i in incidents if i.get('status') != 'resolved']
-                if active_incidents:
-                    incident_lines = []
-                    for incident in active_incidents[:3]:  # Show max 3
-                        name = incident.get('name', 'Unknown')
-                        status = incident.get('status', 'unknown')
-                        incident_lines.append(f"🚨 **{name}** - {status.title()}")
-                    
-                    embed.add_field(
-                        name="Active Incidents",
-                        value="\n".join(incident_lines),
-                        inline=False
-                    )
+            active_incidents = [i for i in incidents if i.get('status') not in ['resolved', 'postmortem']]
             
-            embed.set_footer(text="Star Citizen Status Monitor")
+            if active_incidents:
+                incident_info = []
+                for incident in active_incidents[:2]:  # Show max 2 for clean display
+                    name = incident.get('name', 'Unknown Incident')
+                    status = incident.get('status', 'unknown')
+                    impact = incident.get('impact', 'unknown')
+                    
+                    # Clean status display
+                    status_display = status.replace('_', ' ').title()
+                    impact_display = impact.title() if impact != 'unknown' else 'Unspecified'
+                    
+                    severity_emoji = {
+                        'critical': '🔴',
+                        'major': '🟠', 
+                        'minor': '🟡',
+                        'none': '🔵'
+                    }.get(impact, '⚪')
+                    
+                    incident_info.append(f"{severity_emoji} **{name}**\n`{status_display} • {impact_display} Impact`")
+                
+                embed.add_field(
+                    name="Active Incidents",
+                    value="\n\n".join(incident_info),
+                    inline=False
+                )
+            
+            # Maintenance announcements
+            maintenances = status_data.get('scheduled_maintenances', [])
+            active_maintenances = [m for m in maintenances if m.get('status') not in ['completed']]
+            
+            if active_maintenances:
+                maintenance_info = []
+                for maintenance in active_maintenances[:1]:  # Show max 1
+                    name = maintenance.get('name', 'Scheduled Maintenance')
+                    status = maintenance.get('status', 'scheduled')
+                    
+                    status_display = status.replace('_', ' ').title()
+                    maintenance_info.append(f"🔧 **{name}**\n`{status_display}`")
+                
+                embed.add_field(
+                    name="Scheduled Maintenance",
+                    value="\n".join(maintenance_info),
+                    inline=False
+                )
+            
+            # Footer with last updated info
+            embed.set_footer(text="Star Citizen Status Monitor • Updated")
             embed.timestamp = datetime.now(timezone.utc)
             
             # Send to all configured channels

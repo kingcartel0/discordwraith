@@ -15,6 +15,7 @@ from utils.sc_verifier import StarCitizenVerifier
 from utils.database import UserDatabase
 from utils.guild_config import GuildConfigDatabase
 from utils.persistent_views import persistent_view_manager
+from utils.status_monitor import SCStatusMonitor
 
 # Load environment variables
 load_dotenv()
@@ -36,6 +37,7 @@ config = Config()
 verifier = StarCitizenVerifier()
 db = UserDatabase()
 guild_config_db = GuildConfigDatabase()
+status_monitor = None  # Will be initialized when bot is ready
 
 def normalize_rsi_url(url: str) -> str | None:
     """Normalize RSI URLs to ensure they're absolute and properly formatted"""
@@ -108,6 +110,8 @@ async def before_cleanup():
 @bot.event
 async def on_ready():
     """Event triggered when bot is ready"""
+    global status_monitor
+    
     logger.info(f'{bot.user} has connected to Discord!')
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
     
@@ -119,6 +123,14 @@ async def on_ready():
     
     # Start background cleanup task
     cleanup_expired_codes.start()
+    
+    # Initialize and start status monitor
+    try:
+        status_monitor = SCStatusMonitor(bot, guild_config_db)
+        asyncio.create_task(status_monitor.start_monitoring())
+        logger.info("Star Citizen status monitoring started")
+    except Exception as e:
+        logger.error(f"Failed to start status monitor: {e}")
     
     # Sync slash commands
     try:
