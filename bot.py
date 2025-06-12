@@ -2869,7 +2869,7 @@ class PersistentVerificationPanelView(discord.ui.View):
         
         # Add link button to Cartel PMC organization page
         self.add_item(discord.ui.Button(
-            label='🌐 Visit Cartel PMC',
+            label='@CARTELPMC',
             style=discord.ButtonStyle.link,
             url='https://robertsspaceindustries.com/en/orgs/CARTELPMC'
         ))
