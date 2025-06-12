@@ -3269,50 +3269,70 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                 'img[alt*="avatar"]',
                 'img[alt*="profile"]',
                 'img[class*="avatar"]',
-                'img[class*="profile"]'
+                'img[class*="profile"]',
+                '.profile-picture img',
+                '.user-avatar img',
+                '.citizen-image img'
             ]
             
             for selector in img_selectors:
                 try:
                     img_element = soup.select_one(selector)
                     if img_element and img_element.get('src'):
-                        src = img_element.get('src')
-                        # Filter for actual profile images
-                        if any(indicator in src.lower() for indicator in ['avatar', 'citizen', 'profile', 'portrait']):
-                            normalized_url = verifier.normalize_rsi_url(src)
+                        src = str(img_element.get('src'))
+                        # Filter for actual profile images or accept any image from profile selectors
+                        if (any(indicator in src.lower() for indicator in ['avatar', 'citizen', 'profile', 'portrait']) or
+                            any(profile_selector in selector for profile_selector in ['.profile', '.citizen', '.avatar'])):
+                            normalized_url = normalize_rsi_url(src)
                             if normalized_url:
                                 profile_data['profile_picture'] = normalized_url
                                 break
-                except:
+                except Exception:
                     continue
             
             # Method 2: Look for background images in style attributes
             if not profile_data['profile_picture']:
                 elements_with_style = soup.find_all(['div', 'span'], style=True)
                 for element in elements_with_style:
-                    style = element.get('style', '')
+                    style = str(element.get('style', ''))
                     if style and 'background-image' in style:
                         pic_match = re.search(r'background-image:\s*url\(["\']?([^"\']+)["\']?\)', style)
                         if pic_match:
                             pic_src = pic_match.group(1)
                             if any(indicator in pic_src.lower() for indicator in ['avatar', 'citizen', 'profile', 'portrait']):
-                                normalized_url = verifier.normalize_rsi_url(pic_src)
+                                normalized_url = normalize_rsi_url(pic_src)
                                 if normalized_url:
                                     profile_data['profile_picture'] = normalized_url
                                     break
             
-            # Method 3: Search for any profile-related images
+            # Method 3: Search for any profile-related images with broader criteria
+            if not profile_data['profile_picture']:
+                all_images = soup.find_all('img')
+                
+                for img in all_images:
+                    src = str(img.get('src', ''))
+                    alt = str(img.get('alt', ''))
+                    class_list = img.get('class', [])
+                    class_attr = ' '.join(str(c) for c in class_list) if class_list else ''
+                    
+                    # Check if this looks like a profile image
+                    profile_indicators = ['avatar', 'citizen', 'profile', 'portrait', 'headshot', 'thumb']
+                    combined_text = (src + ' ' + alt + ' ' + class_attr).lower()
+                    
+                    if any(indicator in combined_text for indicator in profile_indicators):
+                        if src and src.startswith(('http', '/')):
+                            normalized_url = normalize_rsi_url(src)
+                            if normalized_url:
+                                profile_data['profile_picture'] = normalized_url
+                                break
+            
+            # Method 4: Fallback - get the first reasonable image
             if not profile_data['profile_picture']:
                 all_images = soup.find_all('img')
                 for img in all_images:
-                    src = img.get('src', '')
-                    alt = img.get('alt', '')
-                    class_attr = ' '.join(img.get('class', []))
-                    
-                    # Check if this looks like a profile image
-                    profile_indicators = ['avatar', 'citizen', 'profile', 'portrait', 'headshot']
-                    if any(indicator in (src + alt + class_attr).lower() for indicator in profile_indicators):
-                        normalized_url = verifier.normalize_rsi_url(src)
+                    src = str(img.get('src', ''))
+                    if src and src.startswith(('http', '/')) and not any(exclude in src.lower() for exclude in ['icon', 'logo', 'banner', 'background']):
+                        normalized_url = normalize_rsi_url(src)
                         if normalized_url:
                             profile_data['profile_picture'] = normalized_url
                             break
