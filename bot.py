@@ -3026,6 +3026,11 @@ async def slash_verification_panel(interaction: discord.Interaction):
         color=0xfbca01
     )
     
+    # Set guild icon as thumbnail if available
+    if interaction.guild.icon:
+        embed.set_thumbnail(url=interaction.guild.icon.url)
+        logger.info(f"Added guild icon thumbnail: {interaction.guild.icon.url}")
+    
     embed.add_field(
         name="📋 How It Works",
         value="1. Click the **Start Verification** button\n2. Enter your Star Citizen handle\n3. Add the generated code to your SC profile bio/signature\n4. Use `/check_code` or click the complete verification button",
