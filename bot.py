@@ -869,7 +869,7 @@ async def fetch_sc_profile_info(sc_handle: str) -> dict:
         from bs4 import BeautifulSoup
         soup = BeautifulSoup(response.content, 'html.parser')
         
-        # Try to find RSI avatar - multiple approaches for better detection
+        # Try to find RSI avatar - multiple approaches for better detection (same as main profile function)
         avatar_selectors = [
             '.profile .thumb img',  # Main profile thumbnail
             '.profile-content .thumb img',  # Profile content area
@@ -885,24 +885,96 @@ async def fetch_sc_profile_info(sc_handle: str) -> dict:
             'img[src*="thumb"]',  # Thumbnail in URL
         ]
         
+        def normalize_rsi_url(url: str) -> str:
+            """Normalize RSI URLs to ensure they're absolute and properly formatted"""
+            if not url:
+                return None
+            
+            # Handle protocol-relative URLs
+            if url.startswith('//'):
+                return f"https:{url}"
+            
+            # Handle relative URLs
+            if url.startswith('/'):
+                return f"https://robertsspaceindustries.com{url}"
+            
+            # Return absolute URLs as-is
+            return url
+        
         for selector in avatar_selectors:
             try:
                 element = soup.select_one(selector)
                 if element and element.get('src'):
                     pic_src = element.get('src')
                     if pic_src:
-                        # Normalize URL
-                        if pic_src.startswith('//'):
-                            normalized_url = f"https:{pic_src}"
-                        elif pic_src.startswith('/'):
-                            normalized_url = f"https://robertsspaceindustries.com{pic_src}"
-                        else:
-                            normalized_url = pic_src
-                        
+                        # More permissive check for any profile-related image
+                        normalized_url = normalize_rsi_url(pic_src)
+                        if normalized_url:
+                            profile_info['profile_picture'] = normalized_url
+                            logger.info(f"Found profile picture using selector '{selector}': {normalized_url}")
+                            break
+            except Exception as e:
+                logger.debug(f"Selector '{selector}' failed: {str(e)}")
+                continue
+        
+        # Method 2: Look for background image avatars in divs
+        if not profile_info['profile_picture']:
+            div_selectors = [
+                '.thumb',
+                '.avatar',
+                '.profile-avatar',
+                '.citizen-avatar'
+            ]
+            
+            for selector in div_selectors:
+                elements = soup.find_all('div', class_=selector) if selector.startswith('.') else soup.find_all('div', id=selector.replace('#', ''))
+                for element in elements:
+                    style = element.get('style', '')
+                    if style:
+                        pic_match = re.search(r'background-image:\s*url\(["\']?([^"\']+)["\']?\)', style)
+                        if pic_match:
+                            pic_src = pic_match.group(1)
+                            if 'avatar' in pic_src.lower() or 'citizen' in pic_src.lower():
+                                profile_info['profile_picture'] = normalize_rsi_url(pic_src)
+                                break
+                if profile_info['profile_picture']:
+                    break
+        
+        # Method 3: Enhanced fallback - look for any Star Citizen profile images
+        if not profile_info['profile_picture']:
+            all_images = soup.find_all('img')
+            
+            for img in all_images:
+                src = img.get('src', '') or ''
+                alt = img.get('alt', '') or ''
+                class_name = ' '.join(img.get('class', []))
+                
+                # Check various indicators that this might be a profile image
+                profile_indicators = [
+                    'avatar', 'profile', 'citizen', 'thumb', 'portrait',
+                    'character', 'player', 'user', 'member'
+                ]
+                
+                # Check src URL
+                if any(indicator in src.lower() for indicator in profile_indicators):
+                    normalized_url = normalize_rsi_url(src)
+                    if normalized_url:
                         profile_info['profile_picture'] = normalized_url
                         break
-            except Exception:
-                continue
+                
+                # Check alt text
+                elif any(indicator in alt.lower() for indicator in profile_indicators):
+                    normalized_url = normalize_rsi_url(src)
+                    if normalized_url:
+                        profile_info['profile_picture'] = normalized_url
+                        break
+                
+                # Check class names
+                elif any(indicator in class_name.lower() for indicator in profile_indicators):
+                    normalized_url = normalize_rsi_url(src)
+                    if normalized_url:
+                        profile_info['profile_picture'] = normalized_url
+                        break
         
         # Try to find enlisted date
         enlisted_patterns = [
@@ -921,8 +993,9 @@ async def fetch_sc_profile_info(sc_handle: str) -> dict:
                 # Validate it looks like a reasonable date
                 if any(month in date_str.lower() for month in ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 
                                                                'jul', 'aug', 'sep', 'oct', 'nov', 'dec']):
-                    # Format the date more consistently
-                    profile_info['enlisted'] = format_enlisted_date(date_str.strip())
+                    # Format the date more consistently - simple formatting for logging
+                    formatted_date = date_str.strip()
+                    profile_info['enlisted'] = formatted_date
                     break
             if profile_info['enlisted'] != "Date not found":
                 break
@@ -2169,6 +2242,11 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
                 description=f"Please confirm this is your Star Citizen profile for **{guild_org}** verification:",
                 color=discord.Color.blue()
             )
+            
+            # Set profile picture as thumbnail if available
+            if profile_info.get('profile_picture'):
+                confirm_embed.set_thumbnail(url=profile_info['profile_picture'])
+                logger.info(f"Added profile picture thumbnail: {profile_info['profile_picture']}")
             
             confirm_embed.add_field(
                 name="👤 Profile Information",
