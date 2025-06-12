@@ -94,16 +94,7 @@ class SCStatusMonitor:
     
     async def fetch_status_data(self) -> Optional[Dict]:
         """Fetch status data from the API"""
-        # Try StarCitizen API first if API key is available
-        if self.sc_api_key:
-            try:
-                sc_data = await self.fetch_sc_api_data()
-                if sc_data:
-                    return sc_data
-            except Exception as e:
-                logger.error(f"Error fetching from StarCitizen API: {e}")
-        
-        # Fallback to original RSI API
+        # Try original RSI API first
         try:
             headers = {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
@@ -113,17 +104,23 @@ class SCStatusMonitor:
                 'Origin': 'https://status.robertsspaceindustries.com'
             }
             
-            async with self.session.get(self.api_url, headers=headers, timeout=15) as response:
+            timeout = aiohttp.ClientTimeout(total=15)
+            async with self.session.get(self.api_url, headers=headers, timeout=timeout) as response:
                 if response.status == 200:
                     return await response.json()
                 else:
                     logger.warning(f"Status API returned {response.status}")
-                    # Try alternative approach if API fails
-                    return await self.fetch_status_from_page()
         except Exception as e:
             logger.error(f"Error fetching status data from API: {e}")
-            # Try alternative approach if API fails
+        
+        # Try page scraping as fallback
+        try:
             return await self.fetch_status_from_page()
+        except Exception as e:
+            logger.error(f"Error fetching status from page: {e}")
+        
+        # If all else fails, return a basic status structure indicating unavailability
+        return self.create_fallback_status_data()
     
     async def fetch_sc_api_data(self) -> Optional[Dict]:
         """Fetch status data from StarCitizen API"""
@@ -224,6 +221,52 @@ class SCStatusMonitor:
         except Exception as e:
             logger.error(f"Error converting StarCitizen API data: {e}")
             return None
+    
+    def create_fallback_status_data(self) -> Dict:
+        """Create fallback status data when APIs are unavailable"""
+        current_time = datetime.now(timezone.utc).isoformat()
+        
+        # Basic service list for Star Citizen
+        services = [
+            'Platform',
+            'Persistent Universe',
+            'Arena Commander',
+            'Star Marine',
+            'Electronic Access'
+        ]
+        
+        components = []
+        for i, service in enumerate(services):
+            component = {
+                'id': service.lower().replace(' ', '-'),
+                'name': service,
+                'status': 'unknown',
+                'created_at': current_time,
+                'updated_at': current_time,
+                'position': i + 1,
+                'description': None,
+                'showcase': False,
+                'start_date': None,
+                'group_id': None,
+                'page_id': 'starcitizen',
+                'group': False,
+                'only_show_if_degraded': False
+            }
+            components.append(component)
+        
+        return {
+            'page': {
+                'id': 'starcitizen',
+                'name': 'Star Citizen',
+                'url': 'https://status.robertsspaceindustries.com',
+                'time_zone': 'UTC',
+                'updated_at': current_time,
+                'indicator': 'unknown'
+            },
+            'components': components,
+            'incidents': [],
+            'scheduled_maintenances': []
+        }
     
     async def fetch_status_from_page(self) -> Optional[Dict]:
         """Fallback method to scrape status from the main page"""
