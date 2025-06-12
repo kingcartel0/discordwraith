@@ -19,11 +19,16 @@ from utils.status_monitor import SCStatusMonitor
 import signal
 import atexit
 import time
+import psycopg2
+from psycopg2 import extras
 
 
 
 # Load environment variables
 load_dotenv()
+
+# Database URL for direct connections
+DATABASE_URL = os.getenv("DATABASE_URL")
 
 # Set up logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -5692,6 +5697,106 @@ async def restart_bot_command(interaction: discord.Interaction):
     view = RestartConfirmationView()
     
     await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+
+class GuildManagementView(discord.ui.View):
+    def __init__(self, guild_id: int, guild_name: str):
+        super().__init__(timeout=None)
+        self.guild_id = guild_id
+        self.guild_name = guild_name
+        
+    @discord.ui.button(label='🚫 Remove Bot from Server', style=discord.ButtonStyle.danger, custom_id='remove_bot')
+    async def remove_bot(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Handle bot removal from server - Bot Manager only"""
+        try:
+            # Check if user is a bot manager
+            if not is_bot_manager(interaction.user.id):
+                await interaction.response.send_message("❌ Only bot managers can remove the bot from servers.", ephemeral=True)
+                return
+            
+            # Get the target guild
+            target_guild = bot.get_guild(self.guild_id)
+            if not target_guild:
+                await interaction.response.send_message("❌ Target server not found or bot is no longer in that server.", ephemeral=True)
+                return
+            
+            # Create confirmation embed
+            embed = discord.Embed(
+                title="⚠️ Confirm Bot Removal",
+                description=f"Are you sure you want to remove the bot from **{self.guild_name}** (ID: `{self.guild_id}`)?",
+                color=0xFF9500
+            )
+            embed.add_field(
+                name="⚠️ Warning",
+                value="This action cannot be undone. All server-specific data will be lost.",
+                inline=False
+            )
+            
+            # Create confirmation view
+            view = RemoveBotConfirmationView(self.guild_id, self.guild_name)
+            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error in remove bot button: {e}")
+            await interaction.response.send_message("❌ An error occurred while processing the request.", ephemeral=True)
+
+class RemoveBotConfirmationView(discord.ui.View):
+    def __init__(self, guild_id: int, guild_name: str):
+        super().__init__(timeout=300)  # 5 minute timeout
+        self.guild_id = guild_id
+        self.guild_name = guild_name
+        
+    @discord.ui.button(label='✅ Confirm Removal', style=discord.ButtonStyle.danger, custom_id='confirm_bot_removal')
+    async def confirm_removal(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Confirm bot removal from server"""
+        try:
+            # Get the target guild
+            target_guild = bot.get_guild(self.guild_id)
+            if not target_guild:
+                await interaction.response.send_message("❌ Target server not found or bot is no longer in that server.", ephemeral=True)
+                return
+            
+            # Log the removal action
+            logger.info(f"Bot manually removed from guild: {self.guild_name} (ID: {self.guild_id}) by bot manager {interaction.user.name}")
+            
+            # Send confirmation message
+            embed = discord.Embed(
+                title="✅ Bot Removal Initiated",
+                description=f"Bot is being removed from **{self.guild_name}**",
+                color=0x00FF00
+            )
+            
+            # Disable buttons
+            for item in self.children:
+                item.disabled = True
+            
+            await interaction.response.edit_message(embed=embed, view=self)
+            
+            # Leave the guild
+            await target_guild.leave()
+            
+        except Exception as e:
+            logger.error(f"Error confirming bot removal: {e}")
+            await interaction.response.send_message("❌ An error occurred while removing the bot.", ephemeral=True)
+    
+    @discord.ui.button(label='❌ Cancel', style=discord.ButtonStyle.secondary, custom_id='cancel_bot_removal')
+    async def cancel_removal(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Cancel bot removal"""
+        try:
+            embed = discord.Embed(
+                title="❌ Removal Cancelled",
+                description="Bot removal has been cancelled.",
+                color=0xFF0000
+            )
+            
+            # Disable buttons
+            for item in self.children:
+                item.disabled = True
+            
+            await interaction.response.edit_message(embed=embed, view=self)
+            
+        except Exception as e:
+            logger.error(f"Error cancelling bot removal: {e}")
+            await interaction.response.send_message("❌ An error occurred.", ephemeral=True)
 
 if __name__ == "__main__":
     # Get bot token from environment
