@@ -398,7 +398,7 @@ class UserDatabase:
     
     def create_verification_code(self, discord_id: int, sc_handle: str, verification_code: str, expires_in_hours: int = 24) -> bool:
         """
-        Create a new verification code for a user (removes any existing codes for this user first)
+        Create a new verification code for a specific user (ensures uniqueness globally and per user)
         
         Args:
             discord_id: Discord user ID
@@ -407,22 +407,26 @@ class UserDatabase:
             expires_in_hours: Hours until code expires (default 24)
             
         Returns:
-            bool: True if successful, False otherwise
+            bool: True if successful, False if code already exists globally
         """
         try:
             from datetime import datetime, timedelta
             
             with sqlite3.connect(self.db_file) as conn:
-                # Always remove any existing codes for this user first to ensure one code per user per process
-                conn.execute(
+                # Remove any existing codes for this specific user FIRST to ensure one code per user
+                removed_cursor = conn.execute(
                     "DELETE FROM verification_codes WHERE discord_id = ?",
                     (discord_id,)
                 )
+                removed_count = removed_cursor.rowcount
                 
-                # Check if this verification code already exists for any OTHER user
+                if removed_count > 0:
+                    logger.info(f"Removed {removed_count} existing verification codes for user {discord_id}")
+                
+                # Now check if this verification code already exists for any OTHER user (global uniqueness)
                 cursor = conn.execute(
-                    "SELECT discord_id FROM verification_codes WHERE verification_code = ? AND is_used = FALSE AND discord_id != ?",
-                    (verification_code, discord_id)
+                    "SELECT discord_id FROM verification_codes WHERE verification_code = ? AND is_used = FALSE",
+                    (verification_code,)
                 )
                 existing = cursor.fetchone()
                 
@@ -438,11 +442,11 @@ class UserDatabase:
                 ''', (discord_id, sc_handle, verification_code, expires_at))
                 
                 conn.commit()
-                logger.info(f"Created unique verification code for Discord ID {discord_id} with handle {sc_handle}")
+                logger.info(f"Created unique verification code {verification_code} for Discord ID {discord_id} with handle {sc_handle}")
                 return True
                 
         except Exception as e:
-            logger.error(f"Error creating verification code: {str(e)}")
+            logger.error(f"Error creating verification code for user {discord_id}: {str(e)}")
             return False
     
     def get_verification_code(self, discord_id: int) -> Optional[Dict]:
@@ -802,8 +806,52 @@ class UserDatabase:
         Returns:
             bool: True if user has active code, False otherwise
         """
-        state = self.get_user_verification_state(discord_id)
-        if not state:
+        try:
+            from datetime import datetime
+            
+            with sqlite3.connect(self.db_file) as conn:
+                cursor = conn.execute('''
+                    SELECT COUNT(*) FROM verification_codes 
+                    WHERE discord_id = ? AND is_used = FALSE AND expires_at > datetime('now')
+                ''', (discord_id,))
+                
+                count = cursor.fetchone()[0]
+                return count > 0
+                
+        except Exception as e:
+            logger.error(f"Error checking active verification code: {str(e)}")
             return False
+    
+    def validate_user_code(self, discord_id: int, verification_code: str) -> bool:
+        """
+        Validate that a verification code belongs to a specific user and is valid
         
-        return state['current_step'] in ['code_generated', 'code_placed']
+        Args:
+            discord_id: Discord user ID
+            verification_code: Code to validate
+            
+        Returns:
+            bool: True if code belongs to user and is valid, False otherwise
+        """
+        try:
+            from datetime import datetime
+            
+            with sqlite3.connect(self.db_file) as conn:
+                cursor = conn.execute('''
+                    SELECT COUNT(*) FROM verification_codes 
+                    WHERE discord_id = ? AND verification_code = ? AND is_used = FALSE AND expires_at > datetime('now')
+                ''', (discord_id, verification_code))
+                
+                count = cursor.fetchone()[0]
+                result = count > 0
+                
+                if result:
+                    logger.info(f"Validated verification code {verification_code} for user {discord_id}")
+                else:
+                    logger.warning(f"Failed to validate verification code {verification_code} for user {discord_id}")
+                
+                return result
+                
+        except Exception as e:
+            logger.error(f"Error validating user verification code: {str(e)}")
+            return False
