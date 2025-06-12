@@ -4769,6 +4769,398 @@ async def slash_bot_status(interaction: discord.Interaction):
         )
         await interaction.followup.send(embed=error_embed, ephemeral=True)
 
+# Bot Manager System
+BOT_MANAGERS = set()  # Set of user IDs who have bot manager permissions
+
+def is_bot_manager(user_id: int) -> bool:
+    """Check if user is a bot manager"""
+    return user_id in BOT_MANAGERS
+
+def add_bot_manager(user_id: int) -> bool:
+    """Add a user as bot manager"""
+    BOT_MANAGERS.add(user_id)
+    logger.info(f"Added bot manager: {user_id}")
+    return True
+
+def remove_bot_manager(user_id: int) -> bool:
+    """Remove a user as bot manager"""
+    if user_id in BOT_MANAGERS:
+        BOT_MANAGERS.remove(user_id)
+        logger.info(f"Removed bot manager: {user_id}")
+        return True
+    return False
+
+def get_bot_managers() -> list:
+    """Get list of all bot managers"""
+    return list(BOT_MANAGERS)
+
+@bot.tree.command(name="add_bot_manager", description="Add a user as bot manager (Bot Manager only)")
+@app_commands.describe(user="User to add as bot manager")
+async def add_bot_manager_command(interaction: discord.Interaction, user: discord.User):
+    """Add a user as bot manager"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is already a bot manager or is the bot owner
+    if not is_bot_manager(interaction.user.id) and interaction.user.id != 272659147974148096:  # Add your bot owner ID here
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can add other bot managers.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    if user.bot:
+        embed = discord.Embed(
+            title="❌ Invalid User",
+            description="Cannot add bots as bot managers.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    if is_bot_manager(user.id):
+        embed = discord.Embed(
+            title="⚠️ Already Manager",
+            description=f"{user.display_name} is already a bot manager.",
+            color=discord.Color.orange()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    add_bot_manager(user.id)
+    
+    embed = discord.Embed(
+        title="✅ Bot Manager Added",
+        description=f"{user.display_name} has been added as a bot manager.",
+        color=discord.Color.green()
+    )
+    embed.add_field(
+        name="New Permissions",
+        value="• Service notification management\n• Bot status monitoring\n• Cross-server configuration",
+        inline=False
+    )
+    await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="remove_bot_manager", description="Remove a user as bot manager (Bot Manager only)")
+@app_commands.describe(user="User to remove as bot manager")
+async def remove_bot_manager_command(interaction: discord.Interaction, user: discord.User):
+    """Remove a user as bot manager"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is a bot manager or is the bot owner
+    if not is_bot_manager(interaction.user.id) and interaction.user.id != 272659147974148096:
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can remove other bot managers.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    if not is_bot_manager(user.id):
+        embed = discord.Embed(
+            title="⚠️ Not a Manager",
+            description=f"{user.display_name} is not a bot manager.",
+            color=discord.Color.orange()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    remove_bot_manager(user.id)
+    
+    embed = discord.Embed(
+        title="✅ Bot Manager Removed",
+        description=f"{user.display_name} has been removed as a bot manager.",
+        color=discord.Color.green()
+    )
+    await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="list_bot_managers", description="List all bot managers (Bot Manager only)")
+async def list_bot_managers_command(interaction: discord.Interaction):
+    """List all bot managers"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id) and interaction.user.id != 272659147974148096:
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can view the manager list.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    managers = get_bot_managers()
+    
+    if not managers:
+        embed = discord.Embed(
+            title="👥 Bot Managers",
+            description="No bot managers configured.",
+            color=discord.Color.blue()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    embed = discord.Embed(
+        title="👥 Bot Managers",
+        description=f"Total: {len(managers)} manager(s)",
+        color=discord.Color.blue()
+    )
+    
+    manager_list = []
+    for manager_id in managers[:10]:  # Limit to 10 to avoid embed limits
+        try:
+            user = bot.get_user(manager_id)
+            if user:
+                manager_list.append(f"• {user.display_name} (`{user.id}`)")
+            else:
+                manager_list.append(f"• Unknown User (`{manager_id}`)")
+        except:
+            manager_list.append(f"• Unknown User (`{manager_id}`)")
+    
+    embed.add_field(
+        name="Managers",
+        value="\n".join(manager_list) if manager_list else "None",
+        inline=False
+    )
+    
+    if len(managers) > 10:
+        embed.set_footer(text=f"Showing first 10 of {len(managers)} managers")
+    
+    await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="test_degraded_notification", description="Send test degraded service notification (Bot Manager only)")
+async def test_degraded_notification(interaction: discord.Interaction):
+    """Send a test degraded service notification for starcitizen-api.com"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can send test notifications.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    try:
+        # Get the guild's updates channel
+        guild_config = guild_config_db.get_guild_config(interaction.guild.id)
+        updates_channel_id = guild_config.get('updates_channel_id') if guild_config else None
+        
+        if not updates_channel_id:
+            embed = discord.Embed(
+                title="❌ No Updates Channel",
+                description="No updates channel configured. Use `/setupdateschannel` to set one.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        updates_channel = interaction.guild.get_channel(updates_channel_id)
+        if not updates_channel:
+            embed = discord.Embed(
+                title="❌ Channel Not Found",
+                description="Configured updates channel not found.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Create test degraded service notification
+        from datetime import datetime, timezone
+        
+        embed = discord.Embed(
+            title="🟡 Service Degraded - starcitizen-api.com",
+            description="**API Response Issues Detected**",
+            color=discord.Color.orange(),
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        embed.add_field(
+            name="🔧 Service",
+            value="StarCitizen API",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="📍 Status",
+            value="🟡 Degraded Performance",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="⏱️ Started",
+            value=f"<t:{int(datetime.now(timezone.utc).timestamp())}:R>",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="📋 Details",
+            value="• Increased response times\n• Intermittent timeouts\n• Some endpoints may be slow",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="🔄 Impact",
+            value="Bot may experience delays when fetching Star Citizen data. Verification and profile lookups may take longer than usual.",
+            inline=False
+        )
+        
+        embed.set_footer(text="This is a test notification • Status updates will be posted here")
+        
+        # Send to updates channel
+        await updates_channel.send(embed=embed)
+        
+        # Confirm to manager
+        embed = discord.Embed(
+            title="✅ Test Notification Sent",
+            description=f"Degraded service test notification sent to {updates_channel.mention}",
+            color=discord.Color.green()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in test_degraded_notification command: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description=f"An error occurred: {str(e)}",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="global_service_notification", description="Send service notification to all servers (Bot Manager only)")
+@app_commands.describe(
+    title="Notification title",
+    description="Notification description", 
+    status="Service status (operational, degraded, outage)",
+    details="Additional details"
+)
+async def global_service_notification(interaction: discord.Interaction, title: str, description: str, status: str, details: str = ""):
+    """Send a service notification to all configured servers"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can send global notifications.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    try:
+        # Get all guilds with updates channels
+        if not hasattr(bot, 'status_monitor') or not bot.status_monitor:
+            embed = discord.Embed(
+                title="❌ Status Monitor Unavailable",
+                description="Status monitoring system is not running.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        guilds_with_updates = await bot.status_monitor.get_guilds_with_updates_channels()
+        
+        if not guilds_with_updates:
+            embed = discord.Embed(
+                title="❌ No Configured Servers",
+                description="No servers have updates channels configured.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Determine color based on status
+        status_colors = {
+            'operational': discord.Color.green(),
+            'degraded': discord.Color.orange(),
+            'outage': discord.Color.red()
+        }
+        
+        status_icons = {
+            'operational': '🟢',
+            'degraded': '🟡',
+            'outage': '🔴'
+        }
+        
+        color = status_colors.get(status.lower(), discord.Color.blue())
+        icon = status_icons.get(status.lower(), '🔵')
+        
+        # Create notification embed
+        from datetime import datetime, timezone
+        
+        notification_embed = discord.Embed(
+            title=f"{icon} {title}",
+            description=description,
+            color=color,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        notification_embed.add_field(
+            name="📍 Status",
+            value=f"{icon} {status.title()}",
+            inline=True
+        )
+        
+        notification_embed.add_field(
+            name="⏱️ Posted",
+            value=f"<t:{int(datetime.now(timezone.utc).timestamp())}:R>",
+            inline=True
+        )
+        
+        notification_embed.add_field(
+            name="👤 Manager",
+            value=interaction.user.display_name,
+            inline=True
+        )
+        
+        if details:
+            notification_embed.add_field(
+                name="📋 Details",
+                value=details,
+                inline=False
+            )
+        
+        notification_embed.set_footer(text="Global service notification • Sent to all configured servers")
+        
+        # Send to all configured channels
+        sent_count = 0
+        failed_count = 0
+        
+        for guild_info in guilds_with_updates:
+            try:
+                await guild_info['channel'].send(embed=notification_embed)
+                sent_count += 1
+            except Exception as e:
+                logger.error(f"Failed to send notification to {guild_info['guild'].name}: {e}")
+                failed_count += 1
+        
+        # Confirm to manager
+        embed = discord.Embed(
+            title="✅ Global Notification Sent",
+            description=f"Service notification sent successfully.",
+            color=discord.Color.green()
+        )
+        embed.add_field(
+            name="📊 Results",
+            value=f"• Sent to: {sent_count} server(s)\n• Failed: {failed_count} server(s)",
+            inline=False
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in global_service_notification command: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description=f"An error occurred: {str(e)}",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
 if __name__ == "__main__":
     # Get bot token from environment
     token = os.getenv("DISCORD_BOT_TOKEN")
