@@ -2333,6 +2333,14 @@ async def slash_setupdateschannel(interaction: discord.Interaction, channel: dis
                     await channel.send("✅ **Updates Channel Configured**\n\nStar Citizen status updates will be posted here. Monitoring is active.")
                 except Exception as fallback_error:
                     logger.error(f"Failed to send fallback message: {fallback_error}")
+            finally:
+                # Ensure session cleanup for temporary monitor
+                try:
+                    if 'temp_monitor' in locals() and temp_monitor.session and not temp_monitor.session.closed:
+                        await temp_monitor.session.close()
+                        logger.debug("Cleaned up temporary monitor session")
+                except Exception as cleanup_error:
+                    logger.error(f"Error cleaning up temporary monitor session: {cleanup_error}")
         else:
             embed = discord.Embed(
                 title="❌ Error",

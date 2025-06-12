@@ -30,6 +30,7 @@ class SCStatusMonitor:
         self.check_count = 0
         self.success_count = 0
         self.error_count = 0
+        self.running = False
         self.monitoring_stats = {
             'rsi_api_attempts': 0,
             'rsi_api_success': 0,
@@ -40,10 +41,24 @@ class SCStatusMonitor:
         
     async def start_monitoring(self):
         """Start the status monitoring loop"""
-        self.session = aiohttp.ClientSession()
+        # Create session with proper connector settings to prevent leaks
+        connector = aiohttp.TCPConnector(
+            limit=10,
+            limit_per_host=5,
+            ttl_dns_cache=300,
+            use_dns_cache=True,
+            keepalive_timeout=30,
+            enable_cleanup_closed=True
+        )
+        timeout = aiohttp.ClientTimeout(total=30, connect=10)
+        self.session = aiohttp.ClientSession(
+            connector=connector,
+            timeout=timeout
+        )
+        self.running = True
         logger.info("Starting Star Citizen status monitoring (every 5 minutes)")
         
-        while True:
+        while self.running:
             try:
                 import time
                 self.last_check_time = time.time()
