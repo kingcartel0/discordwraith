@@ -74,28 +74,43 @@ async def cleanup_expired_codes():
 def register_persistent_views():
     """Register all persistent view classes for handling interactions after bot restart"""
     try:
-        # Register all persistent view classes that have timeout=None and proper custom_ids
-        # These views will handle unknown interactions that come from buttons after bot restart
+        # Register views with their specific custom_ids for button handling
+        # These will catch interactions from buttons that exist in Discord
         views_to_register = [
+            # Main persistent views - these handle the primary button interactions
             PersistentVerificationView(),
             PersistentVerificationPanelView(),
+            PersistentWipeConfirmationView(),
+            
+            # Legacy compatibility views
+            VerificationView(),
+            WipeConfirmationView(),
+            
+            # Dynamic views - register with placeholder data to handle existing buttons
             PersistentCompleteVerificationView(""),
             PersistentProfileConfirmationView("", 0),
-            PersistentWipeConfirmationView(),
-            VerificationView(),
             CompleteVerificationView(""),
-            WipeConfirmationView(),
             ProfileConfirmationView("", 0)
         ]
         
+        registered_count = 0
         for view in views_to_register:
             try:
                 bot.add_view(view)
-                logger.debug(f"Registered persistent view: {view.__class__.__name__}")
+                registered_count += 1
+                
+                # Log the custom_ids for debugging
+                custom_ids = []
+                for item in view.children:
+                    if hasattr(item, 'custom_id') and item.custom_id:
+                        custom_ids.append(item.custom_id)
+                
+                logger.debug(f"Registered {view.__class__.__name__} with custom_ids: {custom_ids}")
+                
             except Exception as view_error:
                 logger.warning(f"Failed to register view {view.__class__.__name__}: {view_error}")
         
-        logger.info("All persistent views registered successfully")
+        logger.info(f"Registered {registered_count} persistent views successfully")
         
     except Exception as e:
         logger.error(f"Error registering persistent views: {e}")
@@ -126,6 +141,53 @@ async def on_ready():
         logger.info(f"Synced {len(synced)} slash commands")
     except Exception as e:
         logger.error(f"Failed to sync slash commands: {e}")
+
+@bot.tree.error
+async def on_app_command_error(interaction: discord.Interaction, error):
+    """Handle slash command errors"""
+    if isinstance(error, discord.HTTPException) and error.status == 404:
+        logger.warning(f"Unknown interaction error for slash command from {interaction.user}")
+        return
+    
+    logger.error(f"Slash command error: {error}")
+    
+    try:
+        if not interaction.response.is_done():
+            await interaction.response.send_message(
+                "An error occurred while processing the command. Please try again.",
+                ephemeral=True
+            )
+    except:
+        pass
+
+@bot.event 
+async def on_interaction(interaction):
+    """Handle all interactions including unknown button presses"""
+    try:
+        # Let discord.py handle the interaction normally first
+        await bot.process_application_commands(interaction)
+    except discord.NotFound:
+        # This is an unknown interaction (button from before restart)
+        logger.warning(f"Unknown interaction {interaction.type} from {interaction.user} - likely from before restart")
+        
+        # Try to respond gracefully if possible
+        try:
+            if interaction.type == discord.InteractionType.component:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        "This button is no longer active. Please use a current verification panel or slash commands.",
+                        ephemeral=True
+                    )
+        except:
+            # If we can't respond, just log and continue
+            logger.debug(f"Could not respond to unknown interaction from {interaction.user}")
+    except discord.HTTPException as e:
+        if e.status == 404:
+            logger.warning(f"HTTP 404 for interaction from {interaction.user} - unknown interaction")
+        else:
+            logger.error(f"HTTP error processing interaction: {e}")
+    except Exception as e:
+        logger.error(f"Error processing interaction: {e}")
 
 @bot.event
 async def on_disconnect():
