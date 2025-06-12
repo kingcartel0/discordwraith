@@ -2728,8 +2728,31 @@ class PersistentVerificationView(discord.ui.View):
 
     @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='persistent_verification_button')
     async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        modal = VerificationModal()
-        await interaction.response.send_modal(modal)
+        try:
+            modal = VerificationModal()
+            await interaction.response.send_modal(modal)
+        except discord.NotFound:
+            # Interaction expired, send a followup message instead
+            try:
+                embed = discord.Embed(
+                    title="🔄 Interaction Expired",
+                    description="The interaction has expired. Please click the button again to start verification.",
+                    color=discord.Color.orange()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            except:
+                pass
+        except Exception as e:
+            logger.error(f"Error in verification button: {e}")
+            try:
+                embed = discord.Embed(
+                    title="❌ Error",
+                    description="An error occurred. Please try again.",
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+            except:
+                pass
 
 class PersistentCompleteVerificationView(discord.ui.View):
     def __init__(self, sc_handle: str):
