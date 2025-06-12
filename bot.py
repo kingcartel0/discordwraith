@@ -1075,6 +1075,147 @@ async def slash_check_code(interaction: discord.Interaction):
     
     await interaction.followup.send(embed=embed, ephemeral=True)
 
+# Modal for verification panel
+class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
+    def __init__(self):
+        super().__init__()
+
+    sc_handle = discord.ui.TextInput(
+        label='Star Citizen Handle',
+        placeholder='Enter your Star Citizen username...',
+        required=True,
+        max_length=50
+    )
+
+    async def on_submit(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
+        
+        # Check if user is already verified
+        existing_user = db.get_verified_user(interaction.user.id)
+        if existing_user:
+            embed = discord.Embed(
+                title="⚠️ Already Verified",
+                description=f"You are already verified with handle `{existing_user['sc_handle']}`.\nUse `/unverify` first if you want to change your handle.",
+                color=discord.Color.orange()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+
+        # Check if SC handle is already used by someone else
+        existing_handle = db.get_verified_user_by_handle(self.sc_handle.value)
+        if existing_handle:
+            embed = discord.Embed(
+                title="❌ Handle Already Used",
+                description=f"The handle `{self.sc_handle.value}` is already verified by another user.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+
+        # Generate a unique 10-digit verification code
+        verification_code = ''.join(random.choices(string.digits, k=10))
+        
+        # Store the verification code in database
+        success = db.create_verification_code(interaction.user.id, self.sc_handle.value, verification_code)
+        
+        if not success:
+            embed = discord.Embed(
+                title="❌ Error",
+                description="Failed to generate verification code. Please try again.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+
+        # Get the profile URL
+        profile_url = await verifier.get_citizen_profile_url(self.sc_handle.value)
+        
+        # Create success embed
+        embed = discord.Embed(
+            title="✅ Verification Code Generated",
+            description=f"A verification code has been generated for **{self.sc_handle.value}**",
+            color=discord.Color.green()
+        )
+        
+        embed.add_field(
+            name="🔢 Your Verification Code",
+            value=f"```{verification_code}```",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="📝 Instructions",
+            value=f"1. Go to your Star Citizen profile: [Click Here]({profile_url})\n"
+                  f"2. Edit your profile and add the code `{verification_code}` to your **short bio** or **signature**\n"
+                  f"3. Save your profile changes\n"
+                  f"4. Return here and use `/complete_verification {self.sc_handle.value}` to finish",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="⏰ Important",
+            value="• This code expires in 24 hours\n• Add the code to your short bio or signature section\n• The code must be visible in your public profile",
+            inline=False
+        )
+        
+        embed.set_footer(text="Keep this code private - only share it in your SC profile bio")
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        logger.info(f"Generated verification code for {interaction.user} ({interaction.user.id}) with SC handle {self.sc_handle.value}")
+
+# View for verification panel with button
+class VerificationView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='verification_button')
+    async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        modal = VerificationModal()
+        await interaction.response.send_modal(modal)
+
+@bot.tree.command(name="verification_panel", description="Send a verification panel to the current channel (Admin only)")
+@app_commands.default_permissions(administrator=True)
+async def slash_verification_panel(interaction: discord.Interaction):
+    """Send an embedded verification panel with button to the current channel"""
+    await interaction.response.defer()
+    
+    embed = discord.Embed(
+        title="🌟 Star Citizen Organization Verification",
+        description=f"Welcome to **{config.SC_ORGANIZATION}** verification!\n\nClick the button below to start the verification process and prove your membership in our organization.",
+        color=discord.Color.blue()
+    )
+    
+    embed.add_field(
+        name="📋 How It Works",
+        value="1. Click the **Start Verification** button\n2. Enter your Star Citizen handle\n3. Add the generated code to your SC profile bio/signature\n4. Complete verification with `/complete_verification`",
+        inline=False
+    )
+    
+    embed.add_field(
+        name="✨ Benefits",
+        value=f"• Access to exclusive {config.VERIFIED_ROLE_NAME} role\n• Verified member status\n• Full server access",
+        inline=False
+    )
+    
+    embed.add_field(
+        name="ℹ️ Need Help?",
+        value="Use `/help` for detailed instructions or contact a server administrator.",
+        inline=False
+    )
+    
+    embed.set_footer(text="Verification codes expire in 24 hours")
+    
+    view = VerificationView()
+    await interaction.followup.send(embed=embed, view=view)
+    
+    # Send confirmation to admin
+    confirmation_embed = discord.Embed(
+        title="✅ Verification Panel Sent",
+        description="The verification panel has been posted to this channel.",
+        color=discord.Color.green()
+    )
+    await interaction.followup.send(embed=confirmation_embed, ephemeral=True)
+
 if __name__ == "__main__":
     # Get bot token from environment
     token = os.getenv("DISCORD_BOT_TOKEN")
