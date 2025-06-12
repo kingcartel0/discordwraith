@@ -3395,14 +3395,52 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                         profile_data['organization'] = org_elem.get_text(strip=True)
                         break
             
-            # Extract bio/description
-            bio_selectors = ['.bio', '.description', '.about', '.profile-description']
+            # Extract bio/description with comprehensive methods
+            # Method 1: Standard bio selectors
+            bio_selectors = [
+                '.bio', '.biography', '.description', '.about', '.profile-description',
+                '.user-bio', '.citizen-bio', '.profile-bio', '.signature',
+                '.user-signature', '.profile-signature', '[class*="bio"]',
+                '[class*="signature"]', '[class*="description"]'
+            ]
+            
             for selector in bio_selectors:
                 bio_elem = soup.select_one(selector)
                 if bio_elem:
                     bio_text = bio_elem.get_text(strip=True)
-                    if len(bio_text) > 10:  # Only use if substantial content
+                    if len(bio_text) > 10 and len(bio_text) < 2000:  # Meaningful content
                         profile_data['bio'] = bio_text[:500] + "..." if len(bio_text) > 500 else bio_text
+                        break
+            
+            # Method 2: Look for profile content sections
+            if profile_data['bio'] == "Not available":
+                content_sections = soup.find_all(['div', 'section'], class_=re.compile(r'profile.*content|content.*profile|citizen.*info'))
+                for section in content_sections:
+                    text_content = section.get_text(strip=True)
+                    # Filter for bio-like content
+                    if (len(text_content) > 30 and len(text_content) < 1000 and 
+                        not any(skip in text_content.lower() for skip in ['enlisted', 'rank', 'organization', 'handle'])):
+                        profile_data['bio'] = text_content[:500] + "..." if len(text_content) > 500 else text_content
+                        break
+            
+            # Method 3: Check meta description
+            if profile_data['bio'] == "Not available":
+                meta_desc = soup.find('meta', attrs={'name': 'description'})
+                if meta_desc:
+                    desc_content = meta_desc.get('content', '').strip()
+                    if desc_content and len(desc_content) > 20:
+                        profile_data['bio'] = desc_content
+            
+            # Method 4: Look for editable areas or text blocks
+            if profile_data['bio'] == "Not available":
+                text_blocks = soup.find_all(['p', 'div'], string=re.compile(r'.{30,}'))
+                for block in text_blocks:
+                    text = block.get_text(strip=True)
+                    # Check if it looks like a personal description
+                    personal_indicators = ['pilot', 'explorer', 'commander', 'captain', 'citizen', 'freelancer']
+                    if (len(text) > 30 and len(text) < 800 and 
+                        any(indicator in text.lower() for indicator in personal_indicators)):
+                        profile_data['bio'] = text[:500] + "..." if len(text) > 500 else text
                         break
             
             # Create profile embed
