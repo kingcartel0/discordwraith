@@ -878,94 +878,7 @@ def check_user_verification_status(user_id: int, guild_id: int, guild_roles: lis
         'role_object': role
     }
 
-@bot.command(name='verify')
-async def verify_user(ctx, sc_handle: str):
-    """
-    Verify Star Citizen organization membership
-    Usage: !verify <your_sc_handle>
-    """
-    if not sc_handle:
-        embed = discord.Embed(
-            title="❌ Error",
-            description="Please provide your Star Citizen handle.\nUsage: `!verify <your_sc_handle>`",
-            color=discord.Color.red()
-        )
-        await ctx.send(embed=embed)
-        return
 
-    # Send initial processing message
-    processing_embed = discord.Embed(
-        title="🔄 Verifying...",
-        description=f"Checking organization membership for handle: `{sc_handle}`\nThis may take a few moments...",
-        color=discord.Color.blue()
-    )
-    message = await ctx.send(embed=processing_embed)
-
-    try:
-        # Verify organization membership
-        is_member = await verifier.verify_membership(sc_handle, config.SC_ORGANIZATION)
-        
-        if is_member:
-            # Store verification in database first
-            db.add_verified_user(ctx.author.id, sc_handle, config.SC_ORGANIZATION)
-            
-            # Try to add verified role
-            role = discord.utils.get(ctx.guild.roles, name=config.VERIFIED_ROLE_NAME)
-            if role:
-                try:
-                    await ctx.author.add_roles(role)
-                    success_embed = discord.Embed(
-                        title="✅ Verification Successful",
-                        description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.",
-                        color=discord.Color.green()
-                    )
-                    success_embed.add_field(name="Role Assigned", value=f"@{config.VERIFIED_ROLE_NAME}", inline=False)
-                    logger.info(f"Successfully verified {ctx.author} ({ctx.author.id}) with SC handle {sc_handle}")
-                except discord.Forbidden:
-                    success_embed = discord.Embed(
-                        title="⚠️ Verification Complete (Role Assignment Failed)",
-                        description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ I don't have permission to assign the `{config.VERIFIED_ROLE_NAME}` role. Please contact an administrator.",
-                        color=discord.Color.orange()
-                    )
-                    success_embed.add_field(name="Required Permission", value="The bot needs 'Manage Roles' permission to assign roles automatically.", inline=False)
-                    logger.warning(f"Missing permission to assign role to {ctx.author} ({ctx.author.id})")
-                except Exception as e:
-                    success_embed = discord.Embed(
-                        title="⚠️ Verification Complete (Role Assignment Error)",
-                        description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ An error occurred while assigning the role.",
-                        color=discord.Color.orange()
-                    )
-                    logger.error(f"Error assigning role to {ctx.author} ({ctx.author.id}): {str(e)}")
-            else:
-                success_embed = discord.Embed(
-                    title="⚠️ Verification Complete (Role Not Found)",
-                    description=f"Welcome, {sc_handle}! You have been verified as a member of {config.SC_ORGANIZATION}.\n\n⚠️ The role `{config.VERIFIED_ROLE_NAME}` doesn't exist on this server.",
-                    color=discord.Color.orange()
-                )
-                success_embed.add_field(name="Setup Required", value="Run `!setup` to create the verified role.", inline=False)
-                logger.warning(f"Verified role '{config.VERIFIED_ROLE_NAME}' not found in guild {ctx.guild.id}")
-        else:
-            fail_embed = discord.Embed(
-                title="❌ Verification Failed",
-                description=f"Handle `{sc_handle}` was not found in the {config.SC_ORGANIZATION} organization.\n\nPlease check:\n• Your handle spelling\n• Your organization membership status",
-                color=discord.Color.red()
-            )
-            logger.info(f"Failed verification for {ctx.author} ({ctx.author.id}) with SC handle {sc_handle}")
-            await message.edit(embed=fail_embed)
-            return
-
-        await message.edit(embed=success_embed)
-
-    except Exception as e:
-        error_embed = discord.Embed(
-            title="🚫 Verification Error",
-            description="An error occurred during verification. Please try again later or contact an administrator.",
-            color=discord.Color.red()
-        )
-        error_embed.add_field(name="Error Details", value=f"```{str(e)[:1000]}```", inline=False)
-        
-        logger.error(f"Verification error for {ctx.author} ({ctx.author.id}): {str(e)}")
-        await message.edit(embed=error_embed)
 
 @bot.command(name='unverify')
 async def unverify_user(ctx):
@@ -1780,115 +1693,6 @@ def format_enlisted_date(date_str: str) -> str:
 # SLASH COMMANDS
 # These provide the same functionality as prefix commands but using Discord's slash command interface
 
-@bot.tree.command(name="verify", description="Verify your Star Citizen organization membership")
-@app_commands.describe(sc_handle="Your Star Citizen handle/username")
-async def slash_verify(interaction: discord.Interaction, sc_handle: str):
-    """Slash command version of verify"""
-    try:
-        await interaction.response.defer()
-        
-        # Check if user is already verified
-        existing_user = db.get_verified_user(interaction.user.id)
-        if existing_user:
-            embed = discord.Embed(
-                title="✅ Already Verified",
-                description=f"You are already verified as `{existing_user['sc_handle']}` for {existing_user['organization']}.",
-                color=discord.Color.green()
-            )
-            embed.add_field(
-                name="Current Status",
-                value=f"Verified since: <t:{int(existing_user['verified_at'].timestamp())}:F>",
-                inline=False
-            )
-            await interaction.followup.send(embed=embed)
-            return
-
-        # Get guild-specific settings
-        guild_org = get_guild_organization(interaction.guild.id)
-        guild_role = get_guild_verified_role(interaction.guild.id)
-        
-        # Create processing message
-        processing_embed = discord.Embed(
-            title="🔍 Verifying Membership...",
-            description=f"Checking if `{sc_handle}` is a member of **{guild_org}**...",
-            color=discord.Color.blue()
-        )
-        message = await interaction.followup.send(embed=processing_embed)
-
-        # Perform verification
-        is_member = await verifier.verify_membership(sc_handle, guild_org)
-        
-        if is_member:
-            # Add to database
-            db.add_verified_user(interaction.user.id, sc_handle, guild_org)
-            
-            # Try to assign role
-            role = discord.utils.get(interaction.guild.roles, name=guild_role)
-            if role:
-                try:
-                    await interaction.user.add_roles(role)
-                    success_embed = discord.Embed(
-                        title="✅ Verification Successful!",
-                        description=f"Welcome, {sc_handle}! You have been verified as a member of **{guild_org}** and assigned the `{guild_role}` role.",
-                        color=discord.Color.green()
-                    )
-                    
-                    # Log verification to channel
-                    await log_verification_to_channel(interaction.user, sc_handle, guild_org, interaction.guild.id)
-                    
-                    logger.info(f"Successfully verified {interaction.user} ({interaction.user.id}) as {sc_handle}")
-                    
-                except discord.Forbidden:
-                    success_embed = discord.Embed(
-                        title="⚠️ Verification Complete (Role Assignment Failed)",
-                        description=f"Welcome, {sc_handle}! You have been verified as a member of **{guild_org}**.\n\n⚠️ I don't have permission to assign the `{guild_role}` role. Please contact an administrator.",
-                        color=discord.Color.orange()
-                    )
-                    success_embed.add_field(name="Required Permission", value="The bot needs 'Manage Roles' permission to assign roles automatically.", inline=False)
-                    logger.warning(f"Missing permission to assign role to {interaction.user} ({interaction.user.id})")
-                except Exception as e:
-                    success_embed = discord.Embed(
-                        title="⚠️ Verification Complete (Role Assignment Error)",
-                        description=f"Welcome, {sc_handle}! You have been verified as a member of **{guild_org}**.\n\n⚠️ An error occurred while assigning the role.",
-                        color=discord.Color.orange()
-                    )
-                    logger.error(f"Error assigning role to {interaction.user} ({interaction.user.id}): {str(e)}")
-            else:
-                success_embed = discord.Embed(
-                    title="⚠️ Verification Complete (Role Not Found)",
-                    description=f"Welcome, {sc_handle}! You have been verified as a member of **{guild_org}**.\n\n⚠️ The role `{guild_role}` doesn't exist on this server.",
-                    color=discord.Color.orange()
-                )
-                success_embed.add_field(name="Setup Required", value="Run `/setup` to create the verified role.", inline=False)
-                logger.warning(f"Verified role '{guild_role}' not found in guild {interaction.guild.id}")
-        else:
-            fail_embed = discord.Embed(
-                title="❌ Verification Failed",
-                description=f"Handle `{sc_handle}` was not found in the **{guild_org}** organization.\n\nPlease check:\n• Your handle spelling\n• Your organization membership status",
-                color=discord.Color.red()
-            )
-            logger.info(f"Failed verification for {interaction.user} ({interaction.user.id}) with SC handle {sc_handle}")
-            await message.edit(embed=fail_embed)
-            return
-
-        await message.edit(embed=success_embed)
-
-    except Exception as e:
-        error_embed = discord.Embed(
-            title="🚫 Verification Error",
-            description="An error occurred during verification. Please try again later or contact an administrator.",
-            color=discord.Color.red()
-        )
-        error_embed.add_field(name="Error Details", value=f"```{str(e)[:1000]}```", inline=False)
-        logger.error(f"Verification error for {interaction.user} ({interaction.user.id}): {str(e)}")
-        
-        try:
-            await interaction.followup.send(embed=error_embed)
-        except:
-            try:
-                await message.edit(embed=error_embed)
-            except:
-                pass
 
 @bot.tree.command(name="unverify", description="Remove your verification and associated role")
 async def slash_unverify(interaction: discord.Interaction):
@@ -2497,7 +2301,7 @@ async def slash_botinfo(interaction: discord.Interaction):
     # User Commands
     embed.add_field(
         name="👤 User Commands",
-        value="• `/verify <handle>` - Quick verify (legacy method)\n• `/generate_code <handle>` - Generate verification code\n• `/check_code` - Complete profile verification\n• `/unverify` - Remove verification\n• `/status` - Check verification status\n• `/profile <handle>` - View Star Citizen profile\n• `/help` - Show detailed help information",
+        value="• `/generate_code <handle>` - Generate verification code\n• `/check_code` - Complete profile verification\n• `/unverify` - Remove verification\n• `/status` - Check verification status\n• `/profile <handle>` - View Star Citizen profile\n• `/help` - Show detailed help information",
         inline=False
     )
     
@@ -2559,12 +2363,7 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
     else:
         # Detailed help for specific commands
         command_help = {
-            "verify": {
-                "title": "Verify Command",
-                "usage": "`/verify <your_sc_handle>`",
-                "description": "Verifies that your Star Citizen handle is a member of the configured organization.",
-                "example": "`/verify JohnDoe123`"
-            },
+
             "setup": {
                 "title": "Setup Command (Admin Only)",
                 "usage": "`/setup`",
@@ -5349,6 +5148,81 @@ async def test_degraded_notification(interaction: discord.Interaction):
         embed = discord.Embed(
             title="❌ Error",
             description=f"An error occurred: {str(e)}",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="test_guild_notifications", description="Test guild join/leave notification system (Bot Manager only)")
+async def test_guild_notifications(interaction: discord.Interaction):
+    """Test the guild notification system"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can test guild notifications.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    try:
+        # Simulate a guild join notification for testing
+        test_guild = interaction.guild
+        logger.info(f"Testing guild notification system with guild: {test_guild.name} (ID: {test_guild.id})")
+        
+        # Test the notification functions
+        await send_guild_join_notification(test_guild)
+        
+        embed = discord.Embed(
+            title="✅ Test Notification Sent",
+            description=f"Guild join notification test completed for **{test_guild.name}**",
+            color=discord.Color.green()
+        )
+        embed.add_field(
+            name="Test Details",
+            value=f"• Guild: {test_guild.name}\n• ID: `{test_guild.id}`\n• Members: {test_guild.member_count:,}",
+            inline=False
+        )
+        
+        # Check configured channels
+        conn = psycopg2.connect(DATABASE_URL)
+        cursor = conn.cursor()
+        cursor.execute("SELECT guild_id, lifecycle_channel_id FROM guild_config WHERE lifecycle_channel_id IS NOT NULL")
+        results = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        
+        if results:
+            channel_list = []
+            for guild_id, channel_id in results:
+                guild_obj = bot.get_guild(guild_id)
+                channel_obj = guild_obj.get_channel(channel_id) if guild_obj else None
+                if channel_obj:
+                    channel_list.append(f"• {guild_obj.name}: {channel_obj.mention}")
+                else:
+                    channel_list.append(f"• {guild_id}: Channel not found")
+            
+            embed.add_field(
+                name="Configured Channels",
+                value="\n".join(channel_list) if channel_list else "None found",
+                inline=False
+            )
+        else:
+            embed.add_field(
+                name="Configured Channels",
+                value="No lifecycle channels configured",
+                inline=False
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error testing guild notifications: {e}")
+        embed = discord.Embed(
+            title="❌ Test Failed",
+            description=f"Error testing guild notifications: {str(e)}",
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
