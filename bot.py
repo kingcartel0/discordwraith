@@ -1426,15 +1426,17 @@ async def slash_status(interaction: discord.Interaction):
                 description="You are verified in the database but missing the required role.",
                 color=discord.Color.orange()
             )
-            embed.add_field(name="Star Citizen Handle", value=f"`{sc_handle}`", inline=True)
-            embed.add_field(name="Organization", value=f"`{organization}`", inline=True)
-            embed.add_field(name="Verified Since", value=timestamp_value, inline=False)
+            embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
+            embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
+            embed.add_field(name="Verified Since", value=user_data['verified_at_timestamp'], inline=False)
             embed.add_field(name="Role Status", value=f"⚠️ Missing role: {guild_role}", inline=True)
             embed.add_field(
                 name="Action Required",
                 value="Contact an administrator to get the verified role assigned.",
                 inline=False
             )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
                 
         elif code_data:
             # User has pending verification code
