@@ -530,11 +530,7 @@ class UserDatabase:
                         AND current_step IN ('code_generated', 'code_placed')
                     ''', expired_users)
                     
-                    # Clean up verification attempts for expired codes
-                    conn.execute(f'''
-                        DELETE FROM verification_attempts 
-                        WHERE discord_id IN ({placeholders})
-                    ''', expired_users)
+
                 
                 # Delete expired and used verification codes
                 cursor = conn.execute(
@@ -553,99 +549,11 @@ class UserDatabase:
             logger.error(f"Error cleaning up expired codes: {str(e)}")
             return 0
 
-    def record_verification_attempt(self, discord_id: int, sc_handle: str, attempt_type: str, success: bool = False) -> bool:
-        """
-        Record a verification attempt
-        
-        Args:
-            discord_id: Discord user ID
-            sc_handle: Star Citizen handle
-            attempt_type: Type of attempt ('code_generation' or 'verification_complete')
-            success: Whether the attempt was successful
-            
-        Returns:
-            bool: True if successful, False otherwise
-        """
-        try:
-            with self._lock:
-                with sqlite3.connect(self.db_file) as conn:
-                    conn.execute('''
-                        INSERT INTO verification_attempts 
-                        (discord_id, sc_handle, attempt_type, success)
-                        VALUES (?, ?, ?, ?)
-                    ''', (discord_id, sc_handle, attempt_type, success))
-                    
-                    conn.commit()
-                    logger.info(f"Recorded {attempt_type} attempt for Discord ID {discord_id}, SC Handle {sc_handle}, Success: {success}")
-                    return True
-                    
-        except Exception as e:
-            logger.error(f"Error recording verification attempt: {str(e)}")
-            return False
 
-    def get_verification_attempts_count(self, discord_id: int) -> int:
-        """
-        Get the total number of verification attempts for a user
-        
-        Args:
-            discord_id: Discord user ID
-            
-        Returns:
-            int: Number of verification attempts
-        """
-        try:
-            with self._lock:
-                with sqlite3.connect(self.db_file) as conn:
-                    cursor = conn.execute('''
-                        SELECT COUNT(*) FROM verification_attempts 
-                        WHERE discord_id = ? AND attempt_type = 'code_generation'
-                    ''', (discord_id,))
-                    
-                    result = cursor.fetchone()
-                    return result[0] if result else 0
-                    
-        except Exception as e:
-            logger.error(f"Error getting verification attempts count: {str(e)}")
-            return 0
 
-    def get_user_verification_history(self, discord_id: int) -> List[Dict]:
-        """
-        Get verification attempt history for a user
-        
-        Args:
-            discord_id: Discord user ID
-            
-        Returns:
-            List[Dict]: List of verification attempts
-        """
-        try:
-            with self._lock:
-                with sqlite3.connect(self.db_file) as conn:
-                    conn.row_factory = sqlite3.Row
-                    cursor = conn.execute('''
-                        SELECT * FROM verification_attempts 
-                        WHERE discord_id = ?
-                        ORDER BY created_at DESC
-                    ''', (discord_id,))
-                    
-                    return [dict(row) for row in cursor.fetchall()]
-                    
-        except Exception as e:
-            logger.error(f"Error getting user verification history: {str(e)}")
-            return []
 
-    def can_user_attempt_verification(self, discord_id: int) -> tuple[bool, int]:
-        """
-        Check if a user can attempt verification (unlimited attempts allowed)
-        
-        Args:
-            discord_id: Discord user ID
-            
-        Returns:
-            tuple[bool, int]: (can_attempt, remaining_attempts) - always returns (True, 999)
-        """
-        # No longer limiting verification attempts - users can attempt unlimited times
-        return True, 999
+
+
 
     def get_user_verification_state(self, discord_id: int) -> Optional[Dict]:
         """
