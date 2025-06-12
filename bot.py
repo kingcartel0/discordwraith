@@ -2909,7 +2909,7 @@ class PersistentVerificationView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
 
-    @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='persistent_verification_button')
+    @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.secondary, custom_id='persistent_verification_button')
     async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         # Handle unknown interactions gracefully
         try:
@@ -3424,7 +3424,7 @@ class VerificationView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
 
-    @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='verification_panel_start')
+    @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.secondary, custom_id='verification_panel_start')
     async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         # Handle unknown interactions gracefully
         try:
