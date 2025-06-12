@@ -6,7 +6,9 @@ import logging
 import os
 import random
 import string
+import re
 from dotenv import load_dotenv
+from bs4 import BeautifulSoup
 from config import Config
 from utils.sc_verifier import StarCitizenVerifier
 from utils.database import UserDatabase
@@ -1112,11 +1114,193 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
 
+        # Fetch Star Citizen profile information for confirmation
+        await self.fetch_and_confirm_profile(interaction, self.sc_handle.value)
+
+    async def fetch_and_confirm_profile(self, interaction: discord.Interaction, sc_handle: str):
+        # Create loading message
+        loading_embed = discord.Embed(
+            title="🔍 Fetching Profile Information...",
+            description=f"Looking up Star Citizen profile for **{sc_handle}**...",
+            color=discord.Color.blue()
+        )
+        loading_message = await interaction.followup.send(embed=loading_embed, ephemeral=True)
+        
+        try:
+            # Get profile URL and fetch page content
+            profile_url = f"https://robertsspaceindustries.com/citizens/{sc_handle}"
+            
+            response = await asyncio.get_event_loop().run_in_executor(
+                None,
+                lambda: verifier.session.get(profile_url, timeout=10)
+            )
+            
+            if response.status_code != 200:
+                error_embed = discord.Embed(
+                    title="❌ Profile Not Found",
+                    description=f"Could not find a Star Citizen profile for handle `{sc_handle}`.\n\nPlease check your handle spelling and try again.",
+                    color=discord.Color.red()
+                )
+                await loading_message.edit(embed=error_embed)
+                return
+            
+            # Parse profile information
+            from bs4 import BeautifulSoup
+            soup = BeautifulSoup(response.content, 'html.parser')
+            
+            # Extract profile information
+            profile_info = {}
+            
+            # Try to find username/moniker
+            username_element = soup.find('div', class_='entry') or soup.find('h1') or soup.find('span', class_='entry')
+            if username_element:
+                profile_info['username'] = username_element.get_text(strip=True)
+            else:
+                profile_info['username'] = sc_handle
+            
+            # Try to find profile picture
+            profile_pic_element = soup.find('img', class_='thumb') or soup.find('img', {'alt': 'avatar'}) or soup.find('div', class_='thumb')
+            if profile_pic_element:
+                if profile_pic_element.name == 'img':
+                    pic_src = profile_pic_element.get('src')
+                    if pic_src:
+                        # Ensure absolute URL
+                        if pic_src.startswith('//'):
+                            profile_info['profile_picture'] = f"https:{pic_src}"
+                        elif pic_src.startswith('/'):
+                            profile_info['profile_picture'] = f"https://robertsspaceindustries.com{pic_src}"
+                        else:
+                            profile_info['profile_picture'] = pic_src
+                    else:
+                        profile_info['profile_picture'] = None
+                else:
+                    # If it's a div with background image
+                    style = profile_pic_element.get('style', '')
+                    pic_match = re.search(r'background-image:\s*url\(["\']?([^"\']+)["\']?\)', style)
+                    if pic_match:
+                        pic_src = pic_match.group(1)
+                        if pic_src.startswith('//'):
+                            profile_info['profile_picture'] = f"https:{pic_src}"
+                        elif pic_src.startswith('/'):
+                            profile_info['profile_picture'] = f"https://robertsspaceindustries.com{pic_src}"
+                        else:
+                            profile_info['profile_picture'] = pic_src
+                    else:
+                        profile_info['profile_picture'] = None
+            else:
+                profile_info['profile_picture'] = None
+            
+            # Try to find enlisted date - look for text containing "enlisted"
+            enlisted_element = None
+            for element in soup.find_all(['p', 'div', 'span']):
+                text = element.get_text(strip=True).lower()
+                if 'enlisted' in text:
+                    enlisted_element = element
+                    break
+            
+            if enlisted_element:
+                enlisted_text = enlisted_element.get_text(strip=True)
+                # Extract date from text like "Enlisted: Apr 15, 2023"
+                date_match = re.search(r'(\w+\s+\d{1,2},\s+\d{4})', enlisted_text)
+                if date_match:
+                    profile_info['enlisted'] = date_match.group(1)
+                else:
+                    profile_info['enlisted'] = "Date not found"
+            else:
+                profile_info['enlisted'] = "Date not found"
+            
+            # Try to find organization info
+            org_element = soup.find('div', class_='org-visibility')
+            if org_element:
+                profile_info['organization'] = org_element.get_text(strip=True)
+            else:
+                profile_info['organization'] = "Not visible"
+            
+            # Create confirmation embed
+            confirm_embed = discord.Embed(
+                title="🎯 Confirm Your Star Citizen Profile",
+                description=f"Please confirm this is your Star Citizen profile:",
+                color=discord.Color.blue()
+            )
+            
+            confirm_embed.add_field(
+                name="👤 Profile Information",
+                value=f"**Handle:** {sc_handle}\n**Username:** {profile_info['username']}\n**Enlisted:** {profile_info['enlisted']}",
+                inline=False
+            )
+            
+            if profile_info['organization'] != "Not visible":
+                confirm_embed.add_field(
+                    name="🏢 Organization",
+                    value=profile_info['organization'],
+                    inline=False
+                )
+            
+            confirm_embed.add_field(
+                name="🔗 Profile Link",
+                value=f"[View Profile]({profile_url})",
+                inline=False
+            )
+            
+            # Set profile picture as thumbnail if available
+            if profile_info['profile_picture']:
+                confirm_embed.set_thumbnail(url=profile_info['profile_picture'])
+            
+            confirm_embed.set_footer(text="Make sure this information matches your account")
+            
+            # Create confirmation view
+            view = ProfileConfirmationView(sc_handle, interaction.user.id)
+            
+            await loading_message.edit(embed=confirm_embed, view=view)
+            
+        except Exception as e:
+            logger.error(f"Error fetching profile for {sc_handle}: {str(e)}")
+            error_embed = discord.Embed(
+                title="❌ Error Fetching Profile",
+                description=f"Could not retrieve profile information for `{sc_handle}`.\n\nThis might be due to:\n• Profile privacy settings\n• Temporary connection issues\n• Invalid handle\n\nPlease verify your handle and try again.",
+                color=discord.Color.red()
+            )
+            await loading_message.edit(embed=error_embed)
+
+# View for profile confirmation with Yes/No buttons
+class ProfileConfirmationView(discord.ui.View):
+    def __init__(self, sc_handle: str, discord_user_id: int):
+        super().__init__(timeout=300)  # 5 minute timeout
+        self.sc_handle = sc_handle
+        self.discord_user_id = discord_user_id
+
+    @discord.ui.button(label='✅ Yes, this is my profile', style=discord.ButtonStyle.success, custom_id='confirm_yes')
+    async def confirm_yes(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer(ephemeral=True)
+        
+        # Generate verification code and proceed
+        await self.generate_verification_code(interaction)
+
+    @discord.ui.button(label='❌ No, this is not correct', style=discord.ButtonStyle.danger, custom_id='confirm_no')
+    async def confirm_no(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer(ephemeral=True)
+        
+        # Show message asking to verify again
+        retry_embed = discord.Embed(
+            title="🔄 Please Try Again",
+            description="Please verify again with the correct Star Citizen handle.\n\nClick the **Start Verification** button on the original panel to begin again with the correct information.",
+            color=discord.Color.orange()
+        )
+        
+        retry_embed.add_field(
+            name="💡 Tips",
+            value="• Double-check your handle spelling\n• Make sure you're using your exact Star Citizen handle\n• Your handle is case-sensitive",
+            inline=False
+        )
+        
+        await interaction.followup.send(embed=retry_embed, ephemeral=True)
+
+    async def generate_verification_code(self, interaction: discord.Interaction):
         # Generate a unique 10-digit verification code
         verification_code = ''.join(random.choices(string.digits, k=10))
         
         # Store the verification code in database
-        success = db.create_verification_code(interaction.user.id, self.sc_handle.value, verification_code)
+        success = db.create_verification_code(self.discord_user_id, self.sc_handle, verification_code)
         
         if not success:
             embed = discord.Embed(
@@ -1128,12 +1312,12 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
             return
 
         # Get the profile URL
-        profile_url = await verifier.get_citizen_profile_url(self.sc_handle.value)
+        profile_url = await verifier.get_citizen_profile_url(self.sc_handle)
         
         # Create success embed
         embed = discord.Embed(
             title="✅ Verification Code Generated",
-            description=f"A verification code has been generated for **{self.sc_handle.value}**",
+            description=f"A verification code has been generated for **{self.sc_handle}**",
             color=discord.Color.green()
         )
         
@@ -1148,7 +1332,7 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
             value=f"1. Go to your Star Citizen profile: [Click Here]({profile_url})\n"
                   f"2. Edit your profile and add the code `{verification_code}` to your **short bio** or **signature**\n"
                   f"3. Save your profile changes\n"
-                  f"4. Return here and use `/complete_verification {self.sc_handle.value}` to finish",
+                  f"4. Click the **Complete Verification** button below when ready",
             inline=False
         )
         
@@ -1161,10 +1345,10 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
         embed.set_footer(text="Keep this code private - only share it in your SC profile bio")
         
         # Create view with complete verification button
-        view = CompleteVerificationView(self.sc_handle.value)
+        view = CompleteVerificationView(self.sc_handle)
         
         await interaction.followup.send(embed=embed, view=view, ephemeral=True)
-        logger.info(f"Generated verification code for {interaction.user} ({interaction.user.id}) with SC handle {self.sc_handle.value}")
+        logger.info(f"Generated verification code for user {self.discord_user_id} with SC handle {self.sc_handle}")
 
 # View for complete verification button
 class CompleteVerificationView(discord.ui.View):
