@@ -2301,7 +2301,7 @@ async def slash_setupdateschannel(interaction: discord.Interaction, channel: dis
                         )
                         setup_embed.add_field(
                             name="🔄 Monitoring Details",
-                            value="• Checks every 60 seconds\n• Instant incident alerts\n• Service degradation warnings\n• Maintenance notifications\n• Performance metrics",
+                            value="• Checks every 5 minutes\n• Instant incident alerts\n• Service degradation warnings\n• Maintenance notifications\n• Performance metrics",
                             inline=False
                         )
                         
