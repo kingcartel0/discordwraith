@@ -26,6 +26,17 @@ class SCStatusMonitor:
         self.last_announcement_id = None
         self.last_status_check = {}
         self.session = None
+        self.last_check_time = None
+        self.check_count = 0
+        self.success_count = 0
+        self.error_count = 0
+        self.monitoring_stats = {
+            'rsi_api_attempts': 0,
+            'rsi_api_success': 0,
+            'sc_api_attempts': 0,
+            'sc_api_success': 0,
+            'fallback_usage': 0
+        }
         
     async def start_monitoring(self):
         """Start the status monitoring loop"""
