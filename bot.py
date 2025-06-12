@@ -75,13 +75,25 @@ def register_persistent_views():
     """Register all persistent view classes for handling interactions after bot restart"""
     try:
         # Register all persistent view classes that have timeout=None and proper custom_ids
-        bot.add_view(PersistentVerificationView())
-        bot.add_view(PersistentVerificationPanelView())
-        bot.add_view(PersistentCompleteVerificationView(""))
-        bot.add_view(PersistentProfileConfirmationView("", 0))
-        bot.add_view(PersistentWipeConfirmationView())
-        bot.add_view(VerificationView())  # Add the verification panel view
-        bot.add_view(CompleteVerificationView(""))  # Add the temporary complete verification view
+        # These views will handle unknown interactions that come from buttons after bot restart
+        views_to_register = [
+            PersistentVerificationView(),
+            PersistentVerificationPanelView(),
+            PersistentCompleteVerificationView(""),
+            PersistentProfileConfirmationView("", 0),
+            PersistentWipeConfirmationView(),
+            VerificationView(),
+            CompleteVerificationView(""),
+            WipeConfirmationView(),
+            ProfileConfirmationView("", 0)
+        ]
+        
+        for view in views_to_register:
+            try:
+                bot.add_view(view)
+                logger.debug(f"Registered persistent view: {view.__class__.__name__}")
+            except Exception as view_error:
+                logger.warning(f"Failed to register view {view.__class__.__name__}: {view_error}")
         
         logger.info("All persistent views registered successfully")
         
@@ -2899,17 +2911,30 @@ class PersistentVerificationView(discord.ui.View):
 
     @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='persistent_verification_button')
     async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        # Handle unknown interactions gracefully
         try:
+            # Check if interaction is expired before processing
+            if interaction.is_expired():
+                logger.warning(f"Interaction expired for verification button from {interaction.user}")
+                return
+                
             modal = VerificationModal()
             await interaction.response.send_modal(modal)
+            logger.debug(f"Sent verification modal to {interaction.user}")
+            
         except discord.InteractionResponded:
             logger.warning(f"Interaction already responded for verification button from {interaction.user}")
             return
         except discord.NotFound:
-            logger.warning(f"Interaction expired for verification button from {interaction.user}")
+            logger.warning(f"Interaction not found (expired/unknown) for verification button from {interaction.user}")
             return
+        except discord.HTTPException as e:
+            if e.status == 404:
+                logger.warning(f"Unknown interaction for verification button from {interaction.user}")
+                return
+            logger.error(f"HTTP error in verification button: {e}")
         except Exception as e:
-            logger.error(f"Error in verification button: {e}")
+            logger.error(f"Unexpected error in verification button: {e}")
             try:
                 if not interaction.response.is_done():
                     embed = discord.Embed(
@@ -2918,7 +2943,8 @@ class PersistentVerificationView(discord.ui.View):
                         color=discord.Color.red()
                     )
                     await interaction.response.send_message(embed=embed, ephemeral=True)
-            except:
+            except Exception:
+                # Silent fail for error handling errors
                 pass
 
 class PersistentVerificationPanelView(discord.ui.View):
@@ -2935,17 +2961,30 @@ class PersistentVerificationPanelView(discord.ui.View):
 
     @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.secondary, custom_id='persistent_panel_verification_button')
     async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        # Handle unknown interactions gracefully
         try:
+            # Check if interaction is expired before processing
+            if interaction.is_expired():
+                logger.warning(f"Interaction expired for panel verification button from {interaction.user}")
+                return
+                
             modal = VerificationModal()
             await interaction.response.send_modal(modal)
+            logger.debug(f"Sent verification modal to {interaction.user} from panel")
+            
         except discord.InteractionResponded:
-            logger.warning(f"Interaction already responded for verification button from {interaction.user}")
+            logger.warning(f"Interaction already responded for panel verification button from {interaction.user}")
             return
         except discord.NotFound:
-            logger.warning(f"Interaction expired for verification button from {interaction.user}")
+            logger.warning(f"Interaction not found (expired/unknown) for panel verification button from {interaction.user}")
             return
+        except discord.HTTPException as e:
+            if e.status == 404:
+                logger.warning(f"Unknown interaction for panel verification button from {interaction.user}")
+                return
+            logger.error(f"HTTP error in panel verification button: {e}")
         except Exception as e:
-            logger.error(f"Error in verification button: {e}")
+            logger.error(f"Unexpected error in panel verification button: {e}")
             try:
                 if not interaction.response.is_done():
                     embed = discord.Embed(
@@ -2954,7 +2993,8 @@ class PersistentVerificationPanelView(discord.ui.View):
                         color=discord.Color.red()
                     )
                     await interaction.response.send_message(embed=embed, ephemeral=True)
-            except:
+            except Exception:
+                # Silent fail for error handling errors
                 pass
 
 
@@ -2966,13 +3006,30 @@ class PersistentCompleteVerificationView(discord.ui.View):
 
     @discord.ui.button(label='✅ Complete Verification', style=discord.ButtonStyle.success, custom_id='persistent_complete_verification_main')
     async def complete_verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        # Handle unknown interactions gracefully
         try:
+            # Check if interaction is expired before processing
+            if interaction.is_expired():
+                logger.warning(f"Interaction expired for complete verification from {interaction.user}")
+                return
+                
             await interaction.response.defer(ephemeral=True)
+            logger.debug(f"Deferred complete verification interaction for {interaction.user}")
+            
+        except discord.InteractionResponded:
+            logger.warning(f"Interaction already responded for complete verification from {interaction.user}")
+            return
         except discord.NotFound:
-            logger.warning(f"Interaction expired for complete verification from {interaction.user}")
+            logger.warning(f"Interaction not found (expired/unknown) for complete verification from {interaction.user}")
+            return
+        except discord.HTTPException as e:
+            if e.status == 404:
+                logger.warning(f"Unknown interaction for complete verification from {interaction.user}")
+                return
+            logger.error(f"HTTP error in complete verification: {e}")
             return
         except Exception as e:
-            logger.error(f"Error deferring complete verification interaction: {e}")
+            logger.error(f"Unexpected error deferring complete verification interaction: {e}")
             return
         
         # Get verification code data
@@ -3102,17 +3159,47 @@ class PersistentProfileConfirmationView(discord.ui.View):
 
     @discord.ui.button(label='✅ Yes, this is my profile', style=discord.ButtonStyle.success, custom_id='persistent_confirm_yes')
     async def confirm_yes(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self.generate_verification_code(interaction)
+        # Handle unknown interactions gracefully before processing
+        try:
+            if interaction.is_expired():
+                logger.warning(f"Interaction expired for confirm yes from {interaction.user}")
+                return
+            await self.generate_verification_code(interaction)
+        except discord.NotFound:
+            logger.warning(f"Interaction not found (expired/unknown) for confirm yes from {interaction.user}")
+            return
+        except discord.HTTPException as e:
+            if e.status == 404:
+                logger.warning(f"Unknown interaction for confirm yes from {interaction.user}")
+                return
+            logger.error(f"HTTP error in confirm yes: {e}")
+        except Exception as e:
+            logger.error(f"Unexpected error in confirm yes: {e}")
 
     @discord.ui.button(label='❌ No, try again', style=discord.ButtonStyle.danger, custom_id='persistent_confirm_no')
     async def confirm_no(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
+            # Check if interaction is expired before processing
+            if interaction.is_expired():
+                logger.warning(f"Interaction expired for confirm no from {interaction.user}")
+                return
+                
             await interaction.response.defer(ephemeral=True)
+            
+        except discord.InteractionResponded:
+            logger.warning(f"Interaction already responded for confirm no from {interaction.user}")
+            return
         except discord.NotFound:
-            logger.warning(f"Interaction expired for confirm no from {interaction.user}")
+            logger.warning(f"Interaction not found (expired/unknown) for confirm no from {interaction.user}")
+            return
+        except discord.HTTPException as e:
+            if e.status == 404:
+                logger.warning(f"Unknown interaction for confirm no from {interaction.user}")
+                return
+            logger.error(f"HTTP error in confirm no: {e}")
             return
         except Exception as e:
-            logger.error(f"Error deferring confirm no interaction: {e}")
+            logger.error(f"Unexpected error deferring confirm no interaction: {e}")
             return
         
         embed = discord.Embed(
@@ -3225,12 +3312,27 @@ class PersistentWipeConfirmationView(discord.ui.View):
     @discord.ui.button(label='🗑️ Yes, Wipe All', style=discord.ButtonStyle.danger, custom_id='persistent_confirm_wipe')
     async def confirm_wipe(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
+            # Check if interaction is expired before processing
+            if interaction.is_expired():
+                logger.warning(f"Interaction expired for confirm wipe from {interaction.user}")
+                return
+                
             await interaction.response.defer(ephemeral=True)
+            
+        except discord.InteractionResponded:
+            logger.warning(f"Interaction already responded for confirm wipe from {interaction.user}")
+            return
         except discord.NotFound:
-            logger.warning(f"Interaction expired for confirm wipe from {interaction.user}")
+            logger.warning(f"Interaction not found (expired/unknown) for confirm wipe from {interaction.user}")
+            return
+        except discord.HTTPException as e:
+            if e.status == 404:
+                logger.warning(f"Unknown interaction for confirm wipe from {interaction.user}")
+                return
+            logger.error(f"HTTP error in confirm wipe: {e}")
             return
         except Exception as e:
-            logger.error(f"Error deferring confirm wipe interaction: {e}")
+            logger.error(f"Unexpected error deferring confirm wipe interaction: {e}")
             return
         
         if not interaction.user.guild_permissions.administrator:
@@ -3282,12 +3384,27 @@ class PersistentWipeConfirmationView(discord.ui.View):
     @discord.ui.button(label='❌ Cancel', style=discord.ButtonStyle.secondary, custom_id='persistent_cancel_wipe')
     async def cancel_wipe(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
+            # Check if interaction is expired before processing
+            if interaction.is_expired():
+                logger.warning(f"Interaction expired for cancel wipe from {interaction.user}")
+                return
+                
             await interaction.response.defer(ephemeral=True)
+            
+        except discord.InteractionResponded:
+            logger.warning(f"Interaction already responded for cancel wipe from {interaction.user}")
+            return
         except discord.NotFound:
-            logger.warning(f"Interaction expired for cancel wipe from {interaction.user}")
+            logger.warning(f"Interaction not found (expired/unknown) for cancel wipe from {interaction.user}")
+            return
+        except discord.HTTPException as e:
+            if e.status == 404:
+                logger.warning(f"Unknown interaction for cancel wipe from {interaction.user}")
+                return
+            logger.error(f"HTTP error in cancel wipe: {e}")
             return
         except Exception as e:
-            logger.error(f"Error deferring cancel wipe interaction: {e}")
+            logger.error(f"Unexpected error deferring cancel wipe interaction: {e}")
             return
         
         embed = discord.Embed(
@@ -3309,17 +3426,30 @@ class VerificationView(discord.ui.View):
 
     @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='verification_panel_start')
     async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        # Handle unknown interactions gracefully
         try:
+            # Check if interaction is expired before processing
+            if interaction.is_expired():
+                logger.warning(f"Interaction expired for legacy verification button from {interaction.user}")
+                return
+                
             modal = VerificationModal()
             await interaction.response.send_modal(modal)
+            logger.debug(f"Sent verification modal to {interaction.user} from legacy panel")
+            
         except discord.InteractionResponded:
-            logger.warning(f"Interaction already responded for verification button from {interaction.user}")
+            logger.warning(f"Interaction already responded for legacy verification button from {interaction.user}")
             return
         except discord.NotFound:
-            logger.warning(f"Interaction expired for verification button from {interaction.user}")
+            logger.warning(f"Interaction not found (expired/unknown) for legacy verification button from {interaction.user}")
             return
+        except discord.HTTPException as e:
+            if e.status == 404:
+                logger.warning(f"Unknown interaction for legacy verification button from {interaction.user}")
+                return
+            logger.error(f"HTTP error in legacy verification button: {e}")
         except Exception as e:
-            logger.error(f"Error sending verification modal: {e}")
+            logger.error(f"Unexpected error sending verification modal: {e}")
             try:
                 if not interaction.response.is_done():
                     embed = discord.Embed(
@@ -3328,7 +3458,8 @@ class VerificationView(discord.ui.View):
                         color=discord.Color.red()
                     )
                     await interaction.response.send_message(embed=embed, ephemeral=True)
-            except:
+            except Exception:
+                # Silent fail for error handling errors
                 pass
 
 @bot.tree.command(name="profile", description="View a Star Citizen profile")
