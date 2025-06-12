@@ -384,6 +384,198 @@ async def on_ready():
     # Send startup notification
     await send_startup_notification()
 
+@bot.event
+async def on_guild_join(guild: discord.Guild):
+    """Send notification when bot joins a new server"""
+    try:
+        logger.info(f"Bot joined guild: {guild.name} (ID: {guild.id}) with {guild.member_count} members")
+        await send_guild_join_notification(guild)
+    except Exception as e:
+        logger.error(f"Error handling guild join: {e}")
+
+@bot.event
+async def on_guild_remove(guild: discord.Guild):
+    """Send notification when bot leaves a server"""
+    try:
+        logger.info(f"Bot removed from guild: {guild.name} (ID: {guild.id}) with {guild.member_count} members")
+        await send_guild_remove_notification(guild)
+    except Exception as e:
+        logger.error(f"Error handling guild remove: {e}")
+
+async def send_guild_join_notification(guild: discord.Guild):
+    """Send notification when bot joins a server"""
+    try:
+        import datetime
+        # Get all configured lifecycle channels
+        conn = psycopg2.connect(DATABASE_URL)
+        cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        
+        cursor.execute("""
+            SELECT guild_id, lifecycle_channel_id 
+            FROM guild_config 
+            WHERE lifecycle_channel_id IS NOT NULL
+        """)
+        
+        lifecycle_configs = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        
+        if not lifecycle_configs:
+            logger.info("No lifecycle channels configured for guild join notification")
+            return
+        
+        # Create embed with server info
+        embed = discord.Embed(
+            title="🟢 Bot Added to Server",
+            color=0x00FF00,
+            timestamp=datetime.datetime.now()
+        )
+        
+        # Add server icon as thumbnail
+        if guild.icon:
+            embed.set_thumbnail(url=guild.icon.url)
+        
+        embed.add_field(
+            name="📋 Server Details",
+            value=f"**Name:** {guild.name}\n"
+                  f"**ID:** `{guild.id}`\n"
+                  f"**Members:** {guild.member_count:,}\n"
+                  f"**Owner:** {guild.owner.mention if guild.owner else 'Unknown'}\n"
+                  f"**Created:** <t:{int(guild.created_at.timestamp())}:F>",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="📊 Server Stats",
+            value=f"**Text Channels:** {len(guild.text_channels)}\n"
+                  f"**Voice Channels:** {len(guild.voice_channels)}\n"
+                  f"**Roles:** {len(guild.roles)}\n"
+                  f"**Boost Level:** {guild.premium_tier}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🤖 Bot Status",
+            value=f"**Total Servers:** {len(bot.guilds):,}\n"
+                  f"**Total Members:** {sum(g.member_count for g in bot.guilds):,}",
+            inline=True
+        )
+        
+        embed.set_footer(
+            text="Star Citizen Verification Bot",
+            icon_url=bot.user.avatar.url if bot.user.avatar else None
+        )
+        
+        # Send to all configured lifecycle channels
+        sent_count = 0
+        for config in lifecycle_configs:
+            try:
+                notification_guild = bot.get_guild(config['guild_id'])
+                if not notification_guild:
+                    continue
+                
+                channel = notification_guild.get_channel(config['lifecycle_channel_id'])
+                if not channel:
+                    continue
+                
+                await channel.send(embed=embed)
+                sent_count += 1
+                
+            except Exception as e:
+                logger.error(f"Failed to send guild join notification to {config['guild_id']}: {e}")
+        
+        logger.info(f"Sent guild join notifications to {sent_count}/{len(lifecycle_configs)} channels")
+        
+    except Exception as e:
+        logger.error(f"Error sending guild join notification: {e}")
+
+async def send_guild_remove_notification(guild: discord.Guild):
+    """Send notification when bot is removed from a server"""
+    try:
+        import datetime
+        # Get all configured lifecycle channels
+        conn = psycopg2.connect(DATABASE_URL)
+        cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        
+        cursor.execute("""
+            SELECT guild_id, lifecycle_channel_id 
+            FROM guild_config 
+            WHERE lifecycle_channel_id IS NOT NULL
+        """)
+        
+        lifecycle_configs = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        
+        if not lifecycle_configs:
+            logger.info("No lifecycle channels configured for guild remove notification")
+            return
+        
+        # Create embed with server info
+        embed = discord.Embed(
+            title="🔴 Bot Removed from Server",
+            color=0xFF0000,
+            timestamp=datetime.datetime.now()
+        )
+        
+        # Add server icon as thumbnail
+        if guild.icon:
+            embed.set_thumbnail(url=guild.icon.url)
+        
+        embed.add_field(
+            name="📋 Server Details",
+            value=f"**Name:** {guild.name}\n"
+                  f"**ID:** `{guild.id}`\n"
+                  f"**Members:** {guild.member_count:,}\n"
+                  f"**Owner:** {guild.owner.mention if guild.owner else 'Unknown'}\n"
+                  f"**Created:** <t:{int(guild.created_at.timestamp())}:F>",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="📊 Server Stats",
+            value=f"**Text Channels:** {len(guild.text_channels)}\n"
+                  f"**Voice Channels:** {len(guild.voice_channels)}\n"
+                  f"**Roles:** {len(guild.roles)}\n"
+                  f"**Boost Level:** {guild.premium_tier}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🤖 Bot Status",
+            value=f"**Total Servers:** {len(bot.guilds):,}\n"
+                  f"**Total Members:** {sum(g.member_count for g in bot.guilds):,}",
+            inline=True
+        )
+        
+        embed.set_footer(
+            text="Star Citizen Verification Bot",
+            icon_url=bot.user.avatar.url if bot.user.avatar else None
+        )
+        
+        # Send to all configured lifecycle channels
+        sent_count = 0
+        for config in lifecycle_configs:
+            try:
+                notification_guild = bot.get_guild(config['guild_id'])
+                if not notification_guild:
+                    continue
+                
+                channel = notification_guild.get_channel(config['lifecycle_channel_id'])
+                if not channel:
+                    continue
+                
+                await channel.send(embed=embed)
+                sent_count += 1
+                
+            except Exception as e:
+                logger.error(f"Failed to send guild remove notification to {config['guild_id']}: {e}")
+        
+        logger.info(f"Sent guild remove notifications to {sent_count}/{len(lifecycle_configs)} channels")
+        
+    except Exception as e:
+        logger.error(f"Error sending guild remove notification: {e}")
+
 async def restore_persistent_views():
     """Restore all persistent views after bot restart"""
     try:
