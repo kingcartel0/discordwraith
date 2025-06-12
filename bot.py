@@ -952,124 +952,106 @@ async def slash_verify(interaction: discord.Interaction, sc_handle: str):
 @bot.tree.command(name="unverify", description="Remove your verification and associated role")
 async def slash_unverify(interaction: discord.Interaction):
     """Slash command version of unverify"""
+    user_id = interaction.user.id
+    
     try:
         await interaction.response.defer(ephemeral=True)
         
-        # Check current verification status
-        user_data = db.get_verified_user(interaction.user.id)
+        # Check current verification status in database
+        user_data = db.get_verified_user(user_id)
         guild_org = get_guild_organization(interaction.guild.id)
         guild_role = get_guild_verified_role(interaction.guild.id)
         
         if not user_data:
-            # Check if user has pending verification code
-            code_data = db.get_verification_code(interaction.user.id)
+            embed = discord.Embed(
+                title="❌ Not Verified",
+                description=f"You are not currently verified in the database for **{guild_org}**.",
+                color=discord.Color.red()
+            )
+            embed.add_field(
+                name="Current Status",
+                value=f"• Organization: `{guild_org}`\n• Target Role: `{guild_role}`\n• Database Status: Not verified",
+                inline=False
+            )
+            embed.add_field(
+                name="How to Verify", 
+                value="Use the verification panel to start verification",
+                inline=False
+            )
             
-            if code_data:
-                embed = discord.Embed(
-                    title="🔄 Verification In Progress",
-                    description=f"You have a pending verification for **{guild_org}** but are not yet verified.",
-                    color=discord.Color.orange()
-                )
-                embed.add_field(
-                    name="Current Status",
-                    value=f"• SC Handle: `{code_data['sc_handle']}`\n• Organization: `{guild_org}`\n• Status: Pending verification code",
-                    inline=False
-                )
-                embed.add_field(
-                    name="Options",
-                    value="• Complete verification with `/complete_verification`\n• Or cancel by generating a new code",
-                    inline=False
-                )
-            else:
-                embed = discord.Embed(
-                    title="❌ Not Verified",
-                    description=f"You are not currently verified for **{guild_org}**.",
-                    color=discord.Color.red()
-                )
-                embed.add_field(
-                    name="Current Status",
-                    value=f"• Organization: `{guild_org}`\n• Target Role: `{guild_role}`\n• Status: Not verified",
-                    inline=False
-                )
-                embed.add_field(
-                    name="How to Verify",
-                    value="Use `/generate_code <sc_handle>` to start verification",
-                    inline=False
-                )
-            
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            try:
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            except:
+                pass
             return
 
-        # User is verified, proceed with unverification
+        # User is verified in database, proceed with complete removal
+        sc_handle = user_data['sc_handle']
+        organization = user_data['organization']
+        role_removed = False
+        
         try:
-            # Store user data before removal
-            sc_handle = user_data['sc_handle']
-            organization = user_data['organization']
-            
-            # Get guild-specific role name
+            # Remove Discord role first
             role = discord.utils.get(interaction.guild.roles, name=guild_role)
-            role_removed = False
-            
-            # Remove verified role if user has it
             if role and role in interaction.user.roles:
                 await interaction.user.remove_roles(role)
                 role_removed = True
+        except Exception as role_error:
+            logger.warning(f"Could not remove role from {user_id}: {role_error}")
 
-            # Perform complete database cleanup using the comprehensive removal method
-            success = db.complete_user_removal(interaction.user.id)
-            
-            if success:
-                embed = discord.Embed(
-                    title="✅ Unverified Successfully",
-                    description=f"Your verification as `{sc_handle}` has been removed.",
-                    color=discord.Color.green()
-                )
-                embed.add_field(
-                    name="Changes Made",
-                    value=f"• Removed from database\n• {'Role removed' if role_removed else 'No role to remove'}\n• Organization: `{organization}`\n• All verification data cleared",
-                    inline=False
-                )
-                embed.add_field(
-                    name="Re-verification",
-                    value="You can verify again anytime using `/generate_code <sc_handle>`",
-                    inline=False
-                )
-                
-                logger.info(f"Successfully unverified {interaction.user} ({interaction.user.id}) - SC Handle: {user_data['sc_handle']}")
-            else:
-                embed = discord.Embed(
-                    title="⚠️ Partial Success",
-                    description="Role was removed but there was an issue updating the database.",
-                    color=discord.Color.orange()
-                )
-                
-        except discord.Forbidden:
-            embed = discord.Embed(
-                title="❌ Permission Error",
-                description="I don't have permission to remove your role. Contact an administrator.",
-                color=discord.Color.red()
-            )
-            logger.error(f"No permission to remove role from {interaction.user} ({interaction.user.id})")
-            
-        except Exception as e:
-            embed = discord.Embed(
-                title="❌ Error",
-                description="An error occurred while removing your verification. Please contact an administrator.",
-                color=discord.Color.red()
-            )
-            logger.error(f"Error unverifying {interaction.user} ({interaction.user.id}): {str(e)}")
+        # Always perform database cleanup regardless of role removal success
+        success = db.complete_user_removal(user_id)
         
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        if success:
+            embed = discord.Embed(
+                title="✅ Unverified Successfully",
+                description=f"Your verification as `{sc_handle}` has been completely removed from the database.",
+                color=discord.Color.green()
+            )
+            embed.add_field(
+                name="Changes Made",
+                value=f"• Removed from verified users database\n• {'Role removed' if role_removed else 'Role removal failed (check permissions)'}\n• Organization: `{organization}`\n• All verification data cleared",
+                inline=False
+            )
+            embed.add_field(
+                name="Re-verification",
+                value="You can verify again anytime using the verification panel",
+                inline=False
+            )
+            
+            logger.info(f"Successfully unverified {interaction.user} ({user_id}) - SC Handle: {sc_handle}, Role removed: {role_removed}")
+        else:
+            embed = discord.Embed(
+                title="❌ Database Error",
+                description="Failed to remove verification from database. Please contact an administrator.",
+                color=discord.Color.red()
+            )
+            logger.error(f"Failed to remove user {user_id} from database")
+        
+        try:
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        except discord.NotFound:
+            logger.warning(f"Interaction expired for unverify command from {interaction.user}, but database cleanup completed: {success}")
+        except Exception as send_error:
+            logger.warning(f"Could not send response for unverify command from {interaction.user}: {send_error}, but database cleanup completed: {success}")
         
     except discord.NotFound:
-        # Interaction expired or was deleted
+        # Interaction expired - still try to clean database if possible
         logger.warning(f"Interaction expired for unverify command from {interaction.user}")
+        try:
+            user_data = db.get_verified_user(user_id)
+            if user_data:
+                db.complete_user_removal(user_id)
+                logger.info(f"Emergency database cleanup completed for expired unverify from user {user_id}")
+        except Exception as cleanup_error:
+            logger.error(f"Failed emergency cleanup for user {user_id}: {cleanup_error}")
+            
     except Exception as e:
-        logger.error(f"Unexpected error in unverify command: {str(e)}")
+        logger.error(f"Unexpected error in unverify command for user {user_id}: {str(e)}")
         try:
             embed = discord.Embed(
                 title="❌ Unexpected Error",
-                description="An unexpected error occurred. Please try again.",
+                description="An unexpected error occurred. Your verification may have been removed from the database.",
                 color=discord.Color.red()
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
