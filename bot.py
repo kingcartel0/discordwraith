@@ -322,7 +322,7 @@ async def check_status(ctx):
             
             embed.add_field(
                 name="Next Steps",
-                value=f"1. Add your verification code to your SC profile bio/signature\n2. use the complete verification button\n3. Use `/generate_code` to get a new code if needed",
+                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use the complete verification button\n3. Use `/generate_code` to get a new code if needed",
                 inline=False
             )
             
@@ -1170,7 +1170,7 @@ async def slash_status(interaction: discord.Interaction):
             
             embed.add_field(
                 name="Next Steps",
-                value=f"1. Add your verification code to your SC profile bio/signature\n2. use the complete verification button\n3. Use `/generate_code` to get a new code if needed",
+                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use the complete verification button\n3. Use `/generate_code` to get a new code if needed",
                 inline=False
             )
             
@@ -2537,7 +2537,7 @@ async def slash_verification_panel(interaction: discord.Interaction):
     
     embed.add_field(
         name="📋 How It Works",
-        value="1. Click the **Start Verification** button\n2. Enter your Star Citizen handle\n3. Add the generated code to your SC profile bio/signature\n4. Use `/check_code` with the complete verification button",
+        value="1. Click the **Start Verification** button\n2. Enter your Star Citizen handle\n3. Add the generated code to your SC profile bio/signature\n4. Use `/check_code` or use the complete verification button",
         inline=False
     )
     
