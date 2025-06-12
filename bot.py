@@ -1570,7 +1570,14 @@ async def slash_listverified(interaction: discord.Interaction):
 @app_commands.default_permissions(administrator=True)
 async def slash_wipe_verifications(interaction: discord.Interaction):
     """Admin command to wipe all verifications with confirmation"""
-    await interaction.response.defer(ephemeral=True)
+    try:
+        await interaction.response.defer(ephemeral=True)
+    except discord.NotFound:
+        logger.warning(f"Interaction expired for wipe_verifications from {interaction.user}")
+        return
+    except Exception as e:
+        logger.error(f"Error deferring wipe_verifications interaction: {e}")
+        return
     
     # Get current verification count
     all_users = db.get_all_verified_users()
@@ -2761,7 +2768,14 @@ class PersistentCompleteVerificationView(discord.ui.View):
 
     @discord.ui.button(label='✅ Complete Verification', style=discord.ButtonStyle.success, custom_id='persistent_complete_verification_button')
     async def complete_verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.defer(ephemeral=True)
+        try:
+            await interaction.response.defer(ephemeral=True)
+        except discord.NotFound:
+            logger.warning(f"Interaction expired for complete verification from {interaction.user}")
+            return
+        except Exception as e:
+            logger.error(f"Error deferring complete verification interaction: {e}")
+            return
         
         # Get verification code data
         code_data = db.get_verification_code(interaction.user.id)
@@ -2894,7 +2908,14 @@ class PersistentProfileConfirmationView(discord.ui.View):
 
     @discord.ui.button(label='❌ No, try again', style=discord.ButtonStyle.danger, custom_id='persistent_confirm_no')
     async def confirm_no(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.defer(ephemeral=True)
+        try:
+            await interaction.response.defer(ephemeral=True)
+        except discord.NotFound:
+            logger.warning(f"Interaction expired for confirm no from {interaction.user}")
+            return
+        except Exception as e:
+            logger.error(f"Error deferring confirm no interaction: {e}")
+            return
         
         embed = discord.Embed(
             title="🔄 Try Again",
@@ -2904,7 +2925,14 @@ class PersistentProfileConfirmationView(discord.ui.View):
         await interaction.followup.send(embed=embed, ephemeral=True)
 
     async def generate_verification_code(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=True)
+        try:
+            await interaction.response.defer(ephemeral=True)
+        except discord.NotFound:
+            logger.warning(f"Interaction expired for generate code from {interaction.user}")
+            return
+        except Exception as e:
+            logger.error(f"Error deferring generate code interaction: {e}")
+            return
         
         # Generate unique verification code
         verification_code = f"CARTEL-{random.randint(1000000000, 9999999999)}"
