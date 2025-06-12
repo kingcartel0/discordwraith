@@ -94,6 +94,16 @@ class SCStatusMonitor:
     
     async def fetch_status_data(self) -> Optional[Dict]:
         """Fetch status data with RSI API primary and StarCitizen API fallback on 403"""
+        # Ensure session exists
+        if not self.session:
+            try:
+                timeout = aiohttp.ClientTimeout(total=30)
+                self.session = aiohttp.ClientSession(timeout=timeout)
+                logger.info("Created new aiohttp session for status monitoring")
+            except Exception as e:
+                logger.error(f"Failed to create aiohttp session: {e}")
+                return None
+        
         # Try original RSI API first
         try:
             headers = {
@@ -114,9 +124,15 @@ class SCStatusMonitor:
             timeout = aiohttp.ClientTimeout(total=15)
             async with self.session.get(self.api_url, headers=headers, timeout=timeout) as response:
                 if response.status == 200:
-                    data = await response.json()
-                    logger.info("Successfully fetched status from RSI API")
-                    return data
+                    try:
+                        data = await response.json()
+                        if data and isinstance(data, dict):
+                            logger.info("Successfully fetched status from RSI API")
+                            return data
+                        else:
+                            logger.warning("RSI API returned empty or invalid data")
+                    except Exception as json_error:
+                        logger.error(f"Failed to parse RSI API JSON response: {json_error}")
                 elif response.status == 403:
                     logger.warning("RSI API returned 403 - trying StarCitizen API fallback")
                     # Immediately try StarCitizen API on 403
@@ -154,9 +170,14 @@ class SCStatusMonitor:
         except Exception as e:
             logger.error(f"Error scraping status page: {type(e).__name__}: {e}")
         
-        # Return None if all methods fail
-        logger.error("All status data sources failed - returning None")
-        return None
+        # Return basic mock structure if all methods fail to prevent None errors
+        logger.error("All status data sources failed - returning basic structure")
+        return {
+            'status': {'indicator': 'none', 'description': 'Status data unavailable'},
+            'components': [],
+            'incidents': [],
+            'scheduled_maintenances': []
+        }
     
     async def fetch_sc_api_data(self) -> Optional[Dict]:
         """Fetch status data from StarCitizen API"""

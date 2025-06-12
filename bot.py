@@ -4976,26 +4976,43 @@ async def slash_sc_status(interaction: discord.Interaction):
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
         
-        # Send status update manually
-        if status_monitor:
-            guilds_with_updates = [{
-                'guild': interaction.guild,
-                'channel': updates_channel,
-                'config': guild_config
-            }]
-            
-            await status_monitor.send_status_summary(guilds_with_updates)
+        # Create status monitor instance and send enhanced status
+        from utils.status_monitor import SCStatusMonitor
+        temp_monitor = SCStatusMonitor(bot, guild_config_db)
+        
+        # Fetch current status data
+        status_data = await temp_monitor.fetch_status_data()
+        if not status_data:
+            embed = discord.Embed(
+                title="❌ Status Data Unavailable",
+                description="Unable to fetch current Star Citizen status. APIs may be temporarily unavailable.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Create comprehensive status embed
+        status_embed = await temp_monitor.create_comprehensive_status_embed(guild_id, status_data)
+        if status_embed:
+            # Set outage image
+            status_embed.set_image(url="https://i.ibb.co/4nBr27ML/BCIch-L0-jpg.webp")
+            await updates_channel.send(embed=status_embed)
             
             embed = discord.Embed(
                 title="✅ Status Update Sent",
-                description=f"Current Star Citizen status has been sent to {updates_channel.mention}",
+                description=f"Comprehensive Star Citizen status has been sent to {updates_channel.mention}",
                 color=discord.Color.green()
+            )
+            embed.add_field(
+                name="Status Summary",
+                value=await temp_monitor.get_system_health_summary(status_data),
+                inline=False
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
         else:
             embed = discord.Embed(
-                title="❌ Status Monitor Unavailable",
-                description="The status monitoring system is not currently running.",
+                title="❌ Status Embed Creation Failed",
+                description="Could not create status embed. Check logs for details.",
                 color=discord.Color.red()
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
