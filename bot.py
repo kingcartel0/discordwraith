@@ -12,6 +12,7 @@ from bs4 import BeautifulSoup
 from config import Config
 from utils.sc_verifier import StarCitizenVerifier
 from utils.database import UserDatabase
+from utils.guild_config import GuildConfigDatabase
 
 # Load environment variables
 load_dotenv()
@@ -32,6 +33,7 @@ bot = commands.Bot(command_prefix='!', intents=intents, help_command=None)
 config = Config()
 verifier = StarCitizenVerifier()
 db = UserDatabase()
+guild_config_db = GuildConfigDatabase()
 
 @bot.event
 async def on_ready():
@@ -39,12 +41,56 @@ async def on_ready():
     logger.info(f'{bot.user} has connected to Discord!')
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
     
+    # Load guild configurations
+    await load_guild_configurations()
+    
     # Sync slash commands
     try:
         synced = await bot.tree.sync()
         logger.info(f"Synced {len(synced)} slash commands")
     except Exception as e:
         logger.error(f"Failed to sync slash commands: {e}")
+
+async def load_guild_configurations():
+    """Load guild-specific configurations from database"""
+    try:
+        all_configs = guild_config_db.get_all_guild_configs()
+        logger.info(f"Loading {len(all_configs)} guild configurations")
+        
+        for guild_config in all_configs:
+            guild_id = guild_config['guild_id']
+            org = guild_config['organization']
+            role = guild_config['verified_role_name']
+            
+            # For now, we'll just log the loaded configs
+            # In a multi-guild bot, you'd want to store these per-guild
+            if org:
+                logger.info(f"Guild {guild_id}: Organization = {org}")
+            if role:
+                logger.info(f"Guild {guild_id}: Verified role = {role}")
+                
+        # If there's at least one configuration, use the most recent one as default
+        if all_configs:
+            latest_config = all_configs[0]  # Already ordered by updated_at DESC
+            if latest_config['organization']:
+                config.SC_ORGANIZATION = latest_config['organization']
+                logger.info(f"Set default organization to: {config.SC_ORGANIZATION}")
+            if latest_config['verified_role_name']:
+                config.VERIFIED_ROLE_NAME = latest_config['verified_role_name']
+                logger.info(f"Set default verified role to: {config.VERIFIED_ROLE_NAME}")
+                
+    except Exception as e:
+        logger.error(f"Error loading guild configurations: {e}")
+
+def get_guild_organization(guild_id: int) -> str:
+    """Get organization for a specific guild, fallback to default"""
+    guild_org = guild_config_db.get_organization(guild_id)
+    return guild_org if guild_org else config.SC_ORGANIZATION
+
+def get_guild_verified_role(guild_id: int) -> str:
+    """Get verified role for a specific guild, fallback to default"""
+    guild_role = guild_config_db.get_verified_role_name(guild_id)
+    return guild_role if guild_role else config.VERIFIED_ROLE_NAME
 
 @bot.command(name='verify')
 async def verify_user(ctx, sc_handle: str):
@@ -623,21 +669,35 @@ async def slash_setorg(interaction: discord.Interaction, org_name: str):
     """Slash command version of setorg"""
     await interaction.response.defer()
     
-    config.SC_ORGANIZATION = org_name.strip()
+    org_name = org_name.strip()
     
-    embed = discord.Embed(
-        title="✅ Organization Set",
-        description=f"Star Citizen organization has been set to: `{config.SC_ORGANIZATION}`",
-        color=discord.Color.green()
-    )
-    embed.add_field(
-        name="Next Steps",
-        value="Users can now verify their membership using:\n1. `/generate_code <sc_handle>` to get a verification code\n2. Add the code to their SC profile bio/signature\n3. `/complete_verification <sc_handle>` to finish verification",
-        inline=False
-    )
+    # Save to guild configuration database
+    success = guild_config_db.set_organization(interaction.guild.id, org_name)
     
-    logger.info(f"Organization set to {config.SC_ORGANIZATION} by {interaction.user}")
-    await interaction.followup.send(embed=embed)
+    if success:
+        # Update the config for current session
+        config.SC_ORGANIZATION = org_name
+        
+        embed = discord.Embed(
+            title="✅ Organization Set",
+            description=f"Star Citizen organization has been set to: `{org_name}`\n\n💾 This setting will persist across bot restarts.",
+            color=discord.Color.green()
+        )
+        embed.add_field(
+            name="Next Steps",
+            value="Users can now verify their membership using:\n1. `/generate_code <sc_handle>` to get a verification code\n2. Add the code to their SC profile bio/signature\n3. `/complete_verification <sc_handle>` to finish verification",
+            inline=False
+        )
+        
+        logger.info(f"Organization set to {org_name} by {interaction.user}")
+        await interaction.followup.send(embed=embed)
+    else:
+        embed = discord.Embed(
+            title="❌ Error",
+            description="Failed to save organization setting. Please try again.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed)
 
 @bot.tree.command(name="setrole", description="Set the verified role name (Admin only)")
 @app_commands.describe(role_name="Name of the role to assign to verified users")
@@ -646,17 +706,31 @@ async def slash_setrole(interaction: discord.Interaction, role_name: str):
     """Slash command version of setrole"""
     await interaction.response.defer()
     
-    config.VERIFIED_ROLE_NAME = role_name.strip()
+    role_name = role_name.strip()
     
-    embed = discord.Embed(
-        title="✅ Verified Role Set",
-        description=f"Verified role has been set to: `{config.VERIFIED_ROLE_NAME}`",
-        color=discord.Color.green()
-    )
-    embed.add_field(name="Note", value="Make sure this role exists on your server or run `/setup` to create it.", inline=False)
+    # Save to guild configuration database
+    success = guild_config_db.set_verified_role(interaction.guild.id, role_name)
     
-    logger.info(f"Verified role set to {config.VERIFIED_ROLE_NAME} by {interaction.user}")
-    await interaction.followup.send(embed=embed)
+    if success:
+        # Update the config for current session
+        config.VERIFIED_ROLE_NAME = role_name
+        
+        embed = discord.Embed(
+            title="✅ Verified Role Set",
+            description=f"Verified role has been set to: `{role_name}`\n\n💾 This setting will persist across bot restarts.",
+            color=discord.Color.green()
+        )
+        embed.add_field(name="Note", value="Make sure this role exists on your server or run `/setup` to create it.", inline=False)
+        
+        logger.info(f"Verified role set to {role_name} by {interaction.user}")
+        await interaction.followup.send(embed=embed)
+    else:
+        embed = discord.Embed(
+            title="❌ Error",
+            description="Failed to save verified role setting. Please try again.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed)
 
 @bot.tree.command(name="listverified", description="List all verified users (Admin only)")
 @app_commands.default_permissions(administrator=True)
@@ -952,16 +1026,17 @@ async def slash_complete_verification(interaction: discord.Interaction, sc_handl
             return
 
         # Check organization membership
+        guild_org = get_guild_organization(interaction.guild.id)
         processing_embed.title = "🔍 Checking Organization Membership..."
-        processing_embed.description = f"Verifying that `{sc_handle}` is a member of {config.SC_ORGANIZATION}..."
+        processing_embed.description = f"Verifying that `{sc_handle}` is a member of {guild_org}..."
         await message.edit(embed=processing_embed)
         
-        is_member = await verifier.verify_membership(sc_handle, config.SC_ORGANIZATION)
+        is_member = await verifier.verify_membership(sc_handle, guild_org)
         
         if not is_member:
             fail_embed = discord.Embed(
                 title="❌ Organization Verification Failed",
-                description=f"Handle `{sc_handle}` was not found in the {config.SC_ORGANIZATION} organization.\n\nPlease check:\n• Your organization membership status\n• Organization name is correct",
+                description=f"Handle `{sc_handle}` was not found in the {guild_org} organization.\n\nPlease check:\n• Your organization membership status\n• Organization name is correct",
                 color=discord.Color.red()
             )
             await message.edit(embed=fail_embed)
@@ -976,19 +1051,20 @@ async def slash_complete_verification(interaction: discord.Interaction, sc_handl
         db.mark_verification_code_used(interaction.user.id)
         
         # Store verification in database
-        db.add_verified_user(interaction.user.id, sc_handle, config.SC_ORGANIZATION)
+        db.add_verified_user(interaction.user.id, sc_handle, guild_org)
         
         # Try to add verified role
-        role = discord.utils.get(interaction.guild.roles, name=config.VERIFIED_ROLE_NAME)
+        guild_role = get_guild_verified_role(interaction.guild.id)
+        role = discord.utils.get(interaction.guild.roles, name=guild_role)
         if role:
             try:
                 await interaction.user.add_roles(role)
                 success_embed = discord.Embed(
                     title="✅ Verification Complete!",
-                    description=f"Welcome, {sc_handle}! You have been successfully verified as a member of {config.SC_ORGANIZATION}.",
+                    description=f"Welcome, {sc_handle}! You have been successfully verified as a member of {guild_org}.",
                     color=discord.Color.green()
                 )
-                success_embed.add_field(name="Role Assigned", value=f"@{config.VERIFIED_ROLE_NAME}", inline=False)
+                success_embed.add_field(name="Role Assigned", value=f"@{guild_role}", inline=False)
                 success_embed.add_field(name="✨ Profile Verified", value="Your Star Citizen profile ownership has been confirmed", inline=False)
                 logger.info(f"Successfully verified {interaction.user} ({interaction.user.id}) with SC handle {sc_handle}")
             except discord.Forbidden:
