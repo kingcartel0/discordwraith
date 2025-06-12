@@ -50,11 +50,13 @@ async def cleanup_expired_codes():
 def register_persistent_views():
     """Register all persistent view classes for handling interactions after bot restart"""
     try:
-        # Register only the main persistent view classes that have timeout=None and proper custom_ids
+        # Register all persistent view classes that have timeout=None and proper custom_ids
         bot.add_view(PersistentVerificationView())
         bot.add_view(PersistentCompleteVerificationView(""))
         bot.add_view(PersistentProfileConfirmationView("", 0))
         bot.add_view(PersistentWipeConfirmationView())
+        bot.add_view(VerificationView())  # Add the verification panel view
+        bot.add_view(CompleteVerificationView(""))  # Add the temporary complete verification view
         
         logger.info("All persistent views registered successfully")
         
@@ -2521,7 +2523,7 @@ class CompleteVerificationView(discord.ui.View):
         super().__init__(timeout=None)  # Never timeout
         self.sc_handle = sc_handle
 
-    @discord.ui.button(label='✅ Complete Verification', style=discord.ButtonStyle.success, custom_id='persistent_complete_verification')
+    @discord.ui.button(label='✅ Complete Verification', style=discord.ButtonStyle.success, custom_id='complete_verification_temp')
     async def complete_verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.defer(ephemeral=True)
         
@@ -2818,26 +2820,22 @@ class PersistentVerificationView(discord.ui.View):
         try:
             modal = VerificationModal()
             await interaction.response.send_modal(modal)
+        except discord.InteractionResponded:
+            logger.warning(f"Interaction already responded for verification button from {interaction.user}")
+            return
         except discord.NotFound:
-            # Interaction expired, send a followup message instead
-            try:
-                embed = discord.Embed(
-                    title="🔄 Interaction Expired",
-                    description="The interaction has expired. Please click the button again to start verification.",
-                    color=discord.Color.orange()
-                )
-                await interaction.followup.send(embed=embed, ephemeral=True)
-            except:
-                pass
+            logger.warning(f"Interaction expired for verification button from {interaction.user}")
+            return
         except Exception as e:
             logger.error(f"Error in verification button: {e}")
             try:
-                embed = discord.Embed(
-                    title="❌ Error",
-                    description="An error occurred. Please try again.",
-                    color=discord.Color.red()
-                )
-                await interaction.response.send_message(embed=embed, ephemeral=True)
+                if not interaction.response.is_done():
+                    embed = discord.Embed(
+                        title="❌ Error",
+                        description="An error occurred. Please try again.",
+                        color=discord.Color.red()
+                    )
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
             except:
                 pass
 
@@ -2846,7 +2844,7 @@ class PersistentCompleteVerificationView(discord.ui.View):
         super().__init__(timeout=None)
         self.sc_handle = sc_handle
 
-    @discord.ui.button(label='✅ Complete Verification', style=discord.ButtonStyle.success, custom_id='persistent_complete_verification_button')
+    @discord.ui.button(label='✅ Complete Verification', style=discord.ButtonStyle.success, custom_id='persistent_complete_verification_main')
     async def complete_verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             await interaction.response.defer(ephemeral=True)
@@ -3189,17 +3187,29 @@ class VerificationView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
 
-    @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='persistent_verification_start')
+    @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='verification_panel_start')
     async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             modal = VerificationModal()
             await interaction.response.send_modal(modal)
+        except discord.InteractionResponded:
+            logger.warning(f"Interaction already responded for verification button from {interaction.user}")
+            return
         except discord.NotFound:
             logger.warning(f"Interaction expired for verification button from {interaction.user}")
             return
         except Exception as e:
             logger.error(f"Error sending verification modal: {e}")
-            return
+            try:
+                if not interaction.response.is_done():
+                    embed = discord.Embed(
+                        title="❌ Error",
+                        description="An error occurred. Please try again.",
+                        color=discord.Color.red()
+                    )
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
+            except:
+                pass
 
 @bot.tree.command(name="verification_panel", description="Send a verification panel to the current channel (Admin only)")
 @app_commands.default_permissions(administrator=True)
