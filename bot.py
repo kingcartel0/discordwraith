@@ -254,6 +254,10 @@ def get_guild_verified_role(guild_id: int) -> str:
     guild_role = guild_config_db.get_verified_role_name(guild_id)
     return guild_role if guild_role else config.VERIFIED_ROLE_NAME
 
+def get_guild_log_channel_id(guild_id: int) -> Optional[int]:
+    """Get log channel ID for a specific guild, fallback to None"""
+    return guild_config_db.get_log_channel_id(guild_id)
+
 def validate_user_verification_data(user_data: dict) -> dict:
     """Validate and sanitize user verification data before display"""
     if not user_data:
@@ -900,15 +904,23 @@ async def on_command_error(ctx, error):
     await ctx.send(embed=embed)
 
 # LOGGING FUNCTIONS
-async def log_verification_to_channel(user: discord.User, sc_handle: str, organization: str):
+async def log_verification_to_channel(user: discord.User, sc_handle: str, organization: str, guild_id: int = None):
     """Log verification to the specified channel with profile information"""
     try:
-        # Get the logging channel
-        log_channel_id = 1372689943775936714
+        # Get the guild-specific logging channel ID
+        if guild_id:
+            log_channel_id = get_guild_log_channel_id(guild_id)
+        else:
+            log_channel_id = None
+            
+        if not log_channel_id:
+            logger.info(f"No log channel configured for guild {guild_id}, skipping verification log")
+            return
+            
         log_channel = bot.get_channel(log_channel_id)
         
         if not log_channel:
-            logger.warning(f"Could not find logging channel {log_channel_id}")
+            logger.warning(f"Could not find logging channel {log_channel_id} for guild {guild_id}")
             return
         
         # Get current timestamp
@@ -1628,6 +1640,38 @@ async def slash_setrole(interaction: discord.Interaction, role_name: str):
         embed = discord.Embed(
             title="❌ Error",
             description="Failed to save verified role setting. Please try again.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed)
+
+@bot.tree.command(name="setlogchannel", description="Set the verification logs channel (Admin only)")
+@app_commands.describe(channel="Channel where verification logs will be sent")
+@app_commands.default_permissions(administrator=True)
+async def slash_setlogchannel(interaction: discord.Interaction, channel: discord.TextChannel):
+    """Slash command to set the verification logs channel"""
+    await interaction.response.defer()
+    
+    # Save to guild configuration database
+    success = guild_config_db.set_log_channel(interaction.guild.id, channel.id)
+    
+    if success:
+        embed = discord.Embed(
+            title="✅ Log Channel Set",
+            description=f"Verification logs will now be sent to {channel.mention}\n\n💾 This setting will persist across bot restarts.",
+            color=discord.Color.green()
+        )
+        embed.add_field(
+            name="What gets logged?",
+            value="• Successful verifications\n• User profile information\n• Organization membership confirmation",
+            inline=False
+        )
+        
+        logger.info(f"Log channel set to {channel.name} ({channel.id}) by {interaction.user}")
+        await interaction.followup.send(embed=embed)
+    else:
+        embed = discord.Embed(
+            title="❌ Error",
+            description="Failed to save log channel setting. Please try again.",
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed)

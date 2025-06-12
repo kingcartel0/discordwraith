@@ -26,9 +26,16 @@ class GuildConfigDatabase:
                             guild_id BIGINT PRIMARY KEY,
                             organization TEXT,
                             verified_role_name TEXT,
+                            log_channel_id BIGINT,
                             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                         )
+                    ''')
+                    
+                    # Add log_channel_id column if it doesn't exist (for existing databases)
+                    cursor.execute('''
+                        ALTER TABLE guild_config 
+                        ADD COLUMN IF NOT EXISTS log_channel_id BIGINT
                     ''')
                     
                     # Create trigger function to update the updated_at timestamp
@@ -119,6 +126,37 @@ class GuildConfigDatabase:
             logger.error(f"Error setting verified role for guild {guild_id}: {e}")
             return False
     
+    def set_log_channel(self, guild_id: int, channel_id: int) -> bool:
+        """
+        Set the verification log channel for a guild
+        
+        Args:
+            guild_id: Discord guild ID
+            channel_id: Channel ID for verification logs
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    # Insert or update guild configuration
+                    cursor.execute('''
+                        INSERT INTO guild_config (guild_id, log_channel_id)
+                        VALUES (%s, %s)
+                        ON CONFLICT(guild_id) DO UPDATE SET
+                        log_channel_id = EXCLUDED.log_channel_id,
+                        updated_at = CURRENT_TIMESTAMP
+                    ''', (guild_id, channel_id))
+                    
+                    conn.commit()
+                    logger.info(f"Set log channel {channel_id} for guild {guild_id}")
+                    return True
+                    
+        except psycopg2.Error as e:
+            logger.error(f"Error setting log channel for guild {guild_id}: {e}")
+            return False
+    
     def get_guild_config(self, guild_id: int) -> Optional[Dict]:
         """
         Get guild configuration
@@ -133,7 +171,7 @@ class GuildConfigDatabase:
             with psycopg2.connect(self.database_url) as conn:
                 with conn.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
                     cursor.execute('''
-                        SELECT guild_id, organization, verified_role_name, created_at, updated_at
+                        SELECT guild_id, organization, verified_role_name, log_channel_id, created_at, updated_at
                         FROM guild_config
                         WHERE guild_id = %s
                     ''', (guild_id,))
@@ -144,6 +182,7 @@ class GuildConfigDatabase:
                             'guild_id': row['guild_id'],
                             'organization': row['organization'],
                             'verified_role_name': row['verified_role_name'],
+                            'log_channel_id': row['log_channel_id'],
                             'created_at': row['created_at'],
                             'updated_at': row['updated_at']
                         }
@@ -179,6 +218,19 @@ class GuildConfigDatabase:
         config = self.get_guild_config(guild_id)
         return config['verified_role_name'] if config else None
     
+    def get_log_channel_id(self, guild_id: int) -> Optional[int]:
+        """
+        Get log channel ID for a guild
+        
+        Args:
+            guild_id: Discord guild ID
+            
+        Returns:
+            Optional[int]: Log channel ID if found, None otherwise
+        """
+        config = self.get_guild_config(guild_id)
+        return config['log_channel_id'] if config else None
+    
     def get_all_guild_configs(self) -> list:
         """
         Get all guild configurations
@@ -190,7 +242,7 @@ class GuildConfigDatabase:
             with psycopg2.connect(self.database_url) as conn:
                 with conn.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
                     cursor.execute('''
-                        SELECT guild_id, organization, verified_role_name, created_at, updated_at
+                        SELECT guild_id, organization, verified_role_name, log_channel_id, created_at, updated_at
                         FROM guild_config
                         ORDER BY updated_at DESC
                     ''')
@@ -201,6 +253,7 @@ class GuildConfigDatabase:
                             'guild_id': row['guild_id'],
                             'organization': row['organization'],
                             'verified_role_name': row['verified_role_name'],
+                            'log_channel_id': row['log_channel_id'],
                             'created_at': row['created_at'],
                             'updated_at': row['updated_at']
                         }
