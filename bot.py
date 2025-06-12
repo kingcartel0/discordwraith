@@ -322,7 +322,7 @@ async def check_status(ctx):
             
             embed.add_field(
                 name="Next Steps",
-                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/check_code` to complete verification with the button\n3. Use `/generate_code` to get a new code if needed",
+                value=f"1. Add your verification code to your SC profile bio/signature\n2. use the complete verification button\n3. Use `/generate_code` to get a new code if needed",
                 inline=False
             )
             
@@ -348,7 +348,7 @@ async def check_status(ctx):
             
             embed.add_field(
                 name="How to Verify",
-                value="1. Use `/generate_code <your_sc_handle>` to start\n2. Add the code to your SC profile bio/signature\n3. Use `/check_code` to complete verification with the button",
+                value="1. Use `/generate_code <your_sc_handle>` to start\n2. Add the code to your SC profile bio/signature\n3. use the complete verification button",
                 inline=False
             )
         
@@ -1170,7 +1170,7 @@ async def slash_status(interaction: discord.Interaction):
             
             embed.add_field(
                 name="Next Steps",
-                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/check_code` to complete verification with the button\n3. Use `/generate_code` to get a new code if needed",
+                value=f"1. Add your verification code to your SC profile bio/signature\n2. use the complete verification button\n3. Use `/generate_code` to get a new code if needed",
                 inline=False
             )
             
@@ -1196,7 +1196,7 @@ async def slash_status(interaction: discord.Interaction):
             
             embed.add_field(
                 name="How to Verify",
-                value="1. Use `/generate_code <your_sc_handle>` to start\n2. Add the code to your SC profile bio/signature\n3. Use `/check_code` to complete verification with the button",
+                value="1. Use `/generate_code <your_sc_handle>` to start\n2. Add the code to your SC profile bio/signature\n3. use the complete verification button",
                 inline=False
             )
         
