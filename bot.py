@@ -5346,6 +5346,37 @@ def is_bot_manager(user_id: int) -> bool:
         return True
     return db.is_bot_manager(user_id)
 
+def check_license_or_send_prompt():
+    """Decorator to check license and send activation prompt if needed"""
+    def decorator(func):
+        async def wrapper(interaction: discord.Interaction, *args, **kwargs):
+            # Bot manager commands bypass license check
+            if is_bot_manager(interaction.user.id):
+                return await func(interaction, *args, **kwargs)
+            
+            # Check if guild has active license
+            if not licensing_system.check_guild_license(interaction.guild.id):
+                embed = discord.Embed(
+                    title="🔒 License Required",
+                    description="This server requires an active license to use bot commands.",
+                    color=discord.Color.orange()
+                )
+                embed.add_field(
+                    name="How to activate:",
+                    value="1. Get a license code from a bot manager\n2. Click the button below\n3. Enter your CARTEL-XXXXXXXXXXXXXXX code",
+                    inline=False
+                )
+                embed.set_footer(text="Contact your server administrators for a license code")
+                
+                view = LicensePromptView()
+                await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+                return
+            
+            # License is active, proceed with command
+            return await func(interaction, *args, **kwargs)
+        return wrapper
+    return decorator
+
 def add_bot_manager(user_id: int, added_by: int) -> bool:
     """Add a user as bot manager"""
     return db.add_bot_manager(user_id, added_by)
