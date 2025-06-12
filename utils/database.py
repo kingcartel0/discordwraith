@@ -56,6 +56,20 @@ class UserDatabase:
                     )
                 ''')
                 
+                # Create verification states table to track user progress
+                conn.execute('''
+                    CREATE TABLE IF NOT EXISTS verification_states (
+                        discord_id INTEGER PRIMARY KEY,
+                        current_step TEXT NOT NULL DEFAULT 'not_started', -- 'not_started', 'code_generated', 'code_placed', 'verification_complete'
+                        sc_handle TEXT,
+                        verification_code TEXT,
+                        step_timestamps TEXT, -- JSON string of step completion times
+                        last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        attempts_count INTEGER DEFAULT 0,
+                        max_attempts INTEGER DEFAULT 3
+                    )
+                ''')
+                
                 # Create index for faster lookups
                 conn.execute('''
                     CREATE INDEX IF NOT EXISTS idx_sc_handle 
@@ -567,3 +581,176 @@ class UserDatabase:
         can_attempt = remaining > 0
         
         return can_attempt, remaining
+
+    def get_user_verification_state(self, discord_id: int) -> Optional[Dict]:
+        """
+        Get current verification state for a user
+        
+        Args:
+            discord_id: Discord user ID
+            
+        Returns:
+            Optional[Dict]: User verification state if found, None otherwise
+        """
+        try:
+            import json
+            with self._lock:
+                with sqlite3.connect(self.db_file) as conn:
+                    conn.row_factory = sqlite3.Row
+                    cursor = conn.execute('''
+                        SELECT * FROM verification_states 
+                        WHERE discord_id = ?
+                    ''', (discord_id,))
+                    
+                    result = cursor.fetchone()
+                    if result:
+                        state = dict(result)
+                        # Parse JSON timestamps
+                        if state['step_timestamps']:
+                            state['step_timestamps'] = json.loads(state['step_timestamps'])
+                        else:
+                            state['step_timestamps'] = {}
+                        return state
+                    return None
+                    
+        except Exception as e:
+            logger.error(f"Error getting user verification state: {str(e)}")
+            return None
+
+    def update_verification_state(self, discord_id: int, step: str, sc_handle: str = None, verification_code: str = None) -> bool:
+        """
+        Update user's verification state
+        
+        Args:
+            discord_id: Discord user ID
+            step: Current verification step
+            sc_handle: Star Citizen handle (optional)
+            verification_code: Verification code (optional)
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            import json
+            from datetime import datetime
+            
+            with self._lock:
+                with sqlite3.connect(self.db_file) as conn:
+                    # Get current state
+                    cursor = conn.execute('''
+                        SELECT step_timestamps, attempts_count FROM verification_states 
+                        WHERE discord_id = ?
+                    ''', (discord_id,))
+                    
+                    result = cursor.fetchone()
+                    
+                    if result:
+                        # Update existing state
+                        timestamps = json.loads(result[0]) if result[0] else {}
+                        current_attempts = result[1] if result[1] else 0
+                        
+                        # Increment attempts if generating new code
+                        if step == 'code_generated':
+                            current_attempts += 1
+                        
+                        timestamps[step] = datetime.now().isoformat()
+                        
+                        conn.execute('''
+                            UPDATE verification_states 
+                            SET current_step = ?, sc_handle = COALESCE(?, sc_handle), 
+                                verification_code = COALESCE(?, verification_code),
+                                step_timestamps = ?, last_updated = ?, attempts_count = ?
+                            WHERE discord_id = ?
+                        ''', (step, sc_handle, verification_code, json.dumps(timestamps), 
+                              datetime.now(), current_attempts, discord_id))
+                    else:
+                        # Create new state
+                        timestamps = {step: datetime.now().isoformat()}
+                        initial_attempts = 1 if step == 'code_generated' else 0
+                        
+                        conn.execute('''
+                            INSERT INTO verification_states 
+                            (discord_id, current_step, sc_handle, verification_code, 
+                             step_timestamps, attempts_count)
+                            VALUES (?, ?, ?, ?, ?, ?)
+                        ''', (discord_id, step, sc_handle, verification_code, 
+                              json.dumps(timestamps), initial_attempts))
+                    
+                    conn.commit()
+                    logger.info(f"Updated verification state for Discord ID {discord_id}: {step}")
+                    return True
+                    
+        except Exception as e:
+            logger.error(f"Error updating verification state: {str(e)}")
+            return False
+
+    def reset_user_verification_state(self, discord_id: int) -> bool:
+        """
+        Reset user's verification state (for unverify or failed attempts)
+        
+        Args:
+            discord_id: Discord user ID
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            with self._lock:
+                with sqlite3.connect(self.db_file) as conn:
+                    conn.execute('''
+                        UPDATE verification_states 
+                        SET current_step = 'not_started', sc_handle = NULL, 
+                            verification_code = NULL, step_timestamps = '{}',
+                            last_updated = ?
+                        WHERE discord_id = ?
+                    ''', (datetime.now(), discord_id))
+                    
+                    conn.commit()
+                    logger.info(f"Reset verification state for Discord ID {discord_id}")
+                    return True
+                    
+        except Exception as e:
+            logger.error(f"Error resetting verification state: {str(e)}")
+            return False
+
+    def can_generate_new_code(self, discord_id: int) -> tuple[bool, str]:
+        """
+        Check if user can generate a new verification code
+        
+        Args:
+            discord_id: Discord user ID
+            
+        Returns:
+            tuple[bool, str]: (can_generate, reason)
+        """
+        state = self.get_user_verification_state(discord_id)
+        
+        if not state:
+            return True, "New user"
+        
+        if state['attempts_count'] >= state['max_attempts']:
+            return False, f"Maximum attempts ({state['max_attempts']}) reached"
+        
+        if state['current_step'] in ['code_generated', 'code_placed']:
+            return False, "Active verification code already exists"
+        
+        if state['current_step'] == 'verification_complete':
+            return False, "User already verified"
+        
+        return True, "Can generate new code"
+
+    def has_active_verification_code(self, discord_id: int) -> bool:
+        """
+        Check if user has an active verification code
+        
+        Args:
+            discord_id: Discord user ID
+            
+        Returns:
+            bool: True if user has active code, False otherwise
+        """
+        state = self.get_user_verification_state(discord_id)
+        if not state:
+            return False
+        
+        return state['current_step'] in ['code_generated', 'code_placed']
