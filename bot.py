@@ -3409,7 +3409,9 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                 if bio_elem:
                     bio_text = bio_elem.get_text(strip=True)
                     if len(bio_text) > 10 and len(bio_text) < 2000:  # Meaningful content
-                        profile_data['bio'] = bio_text[:500] + "..." if len(bio_text) > 500 else bio_text
+                        # Clean any label prefixes from the bio
+                        cleaned_text = re.sub(r'^(bio[:\s]*|biography[:\s]*|about[:\s]*|description[:\s]*)', '', bio_text, flags=re.IGNORECASE).strip()
+                        profile_data['bio'] = cleaned_text[:500] + "..." if len(cleaned_text) > 500 else cleaned_text
                         break
             
             # Method 2: Look for profile content sections
@@ -3440,8 +3442,24 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                     personal_indicators = ['pilot', 'explorer', 'commander', 'captain', 'citizen', 'freelancer']
                     if (len(text) > 30 and len(text) < 800 and 
                         any(indicator in text.lower() for indicator in personal_indicators)):
-                        profile_data['bio'] = text[:500] + "..." if len(text) > 500 else text
+                        # Clean the bio text by removing common prefixes
+                        cleaned_text = re.sub(r'^(bio[:\s]*|biography[:\s]*|about[:\s]*|description[:\s]*)', '', text, flags=re.IGNORECASE).strip()
+                        profile_data['bio'] = cleaned_text[:500] + "..." if len(cleaned_text) > 500 else cleaned_text
                         break
+            
+            # Method 5: Enhanced text processing with better filtering
+            if profile_data['bio'] == "Not available":
+                # Look for any substantial text that might be a bio
+                all_text_elements = soup.find_all(['p', 'div', 'span'], string=True)
+                for element in all_text_elements:
+                    text = element.get_text(strip=True)
+                    if (len(text) > 50 and len(text) < 500 and
+                        not any(exclude in text.lower() for exclude in ['enlisted', 'rank', 'organization', 'handle', 'profile', 'citizen number'])):
+                        # Clean any label prefixes from the bio
+                        cleaned_text = re.sub(r'^(bio[:\s]*|biography[:\s]*|about[:\s]*|description[:\s]*)', '', text, flags=re.IGNORECASE).strip()
+                        if cleaned_text and len(cleaned_text) > 20:
+                            profile_data['bio'] = cleaned_text
+                            break
             
             # Create profile embed
             embed = discord.Embed(
