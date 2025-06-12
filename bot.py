@@ -2871,7 +2871,8 @@ class PersistentVerificationPanelView(discord.ui.View):
         self.add_item(discord.ui.Button(
             label='@CARTELPMC',
             style=discord.ButtonStyle.link,
-            url='https://robertsspaceindustries.com/en/orgs/CARTELPMC'
+            url='https://robertsspaceindustries.com/en/orgs/CARTELPMC',
+            emoji='<:rsi_icon:1175183152105390080>'
         ))
 
     @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.primary, custom_id='persistent_panel_verification_button')
