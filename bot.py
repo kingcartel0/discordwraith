@@ -1548,22 +1548,33 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
         await interaction.followup.send(embed=embed, ephemeral=True)
         return
 
-    # Generate a globally unique verification code with retry logic
+    # Check if user has an existing verification code and offer to replace it
+    user_id = interaction.user.id
+    existing_code = db.get_verification_code(user_id)
+    if existing_code:
+        # User has an existing code - we'll replace it with a new one
+        logger.info(f"User {user_id} has existing code for handle {existing_code['sc_handle']}, generating new code for {sc_handle}")
+    
+    # Generate a globally unique verification code with retry logic for this specific user
     verification_code = None
     max_attempts = 10
+    user_id = interaction.user.id
     
     for attempt in range(max_attempts):
         candidate_code = ''.join(random.choices(string.digits, k=10))
-        success = db.create_verification_code(interaction.user.id, sc_handle, candidate_code)
+        success = db.create_verification_code(user_id, sc_handle, candidate_code)
         
         if success:
             verification_code = candidate_code
+            logger.info(f"Generated unique verification code {candidate_code} for user {user_id} on attempt {attempt + 1}")
             break
+        else:
+            logger.warning(f"Code generation attempt {attempt + 1} failed for user {user_id} - code {candidate_code} already exists")
     
     if not verification_code:
         embed = discord.Embed(
             title="❌ Error",
-            description="Failed to generate unique verification code after multiple attempts. Please try again.",
+            description="Failed to generate unique verification code after multiple attempts. Please try again in a moment.",
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
