@@ -1804,6 +1804,7 @@ async def slash_verification_panel(interaction: discord.Interaction):
     )
     
     embed.set_image(url="https://i.ibb.co/d4CsQ98Y/cartelking.jpg")
+    embed.set_thumbnail(url="https://i.ibb.co/hJW58pzg/Untitled-2.jpg")
     embed.set_footer(text="Verification codes expire in 24 hours")
     
     view = VerificationView()
