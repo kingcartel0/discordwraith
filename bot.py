@@ -235,6 +235,8 @@ async def check_status(ctx):
     Usage: !status
     """
     user_data = db.get_verified_user(ctx.author.id)
+    guild_org = get_guild_organization(ctx.guild.id)
+    guild_role = get_guild_verified_role(ctx.guild.id)
     
     if user_data:
         embed = discord.Embed(
@@ -245,12 +247,46 @@ async def check_status(ctx):
         embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
         embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
         embed.add_field(name="Verified Since", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
+        
+        # Check if user has the verified role
+        role = discord.utils.get(ctx.guild.roles, name=guild_role)
+        has_role = role and role in ctx.author.roles
+        embed.add_field(name="Role Status", value=f"{'✅' if has_role else '❌'} {guild_role}", inline=True)
     else:
-        embed = discord.Embed(
-            title="❌ Verification Status",
-            description="You are not currently verified.\nUse `/generate_code <your_sc_handle>` to start verification.",
-            color=discord.Color.red()
-        )
+        # Check if user has a pending verification code
+        code_data = db.get_verification_code(ctx.author.id)
+        
+        if code_data:
+            from datetime import datetime
+            created_at = datetime.fromisoformat(code_data['created_at'].replace('Z', '+00:00'))
+            expires_at = datetime.fromisoformat(code_data['expires_at'].replace('Z', '+00:00'))
+            
+            embed = discord.Embed(
+                title="🔄 Verification In Progress",
+                description=f"You have a pending verification for **{guild_org}**",
+                color=discord.Color.orange()
+            )
+            embed.add_field(name="SC Handle", value=f"`{code_data['sc_handle']}`", inline=True)
+            embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
+            embed.add_field(name="Code Status", value=f"Generated: <t:{int(created_at.timestamp())}:R>\nExpires: <t:{int(expires_at.timestamp())}:R>", inline=False)
+            embed.add_field(
+                name="Next Steps",
+                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/complete_verification {code_data['sc_handle']}` to finish\n3. Or use `/check_code` to see your code again",
+                inline=False
+            )
+        else:
+            embed = discord.Embed(
+                title="❌ Not Verified",
+                description=f"You are not verified for **{guild_org}**",
+                color=discord.Color.red()
+            )
+            embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
+            embed.add_field(name="Target Role", value=f"`{guild_role}`", inline=True)
+            embed.add_field(
+                name="How to Verify",
+                value="1. Use `/generate_code <your_sc_handle>` to start\n2. Add the code to your SC profile bio/signature\n3. Use `/complete_verification <your_sc_handle>` to finish",
+                inline=False
+            )
     
     await ctx.send(embed=embed)
 
@@ -801,28 +837,58 @@ async def slash_status(interaction: discord.Interaction):
     await interaction.response.defer(ephemeral=True)
     
     user_data = db.get_verified_user(interaction.user.id)
+    guild_org = get_guild_organization(interaction.guild.id)
+    guild_role = get_guild_verified_role(interaction.guild.id)
     
     if user_data:
         embed = discord.Embed(
             title="✅ Verification Status",
-            description=f"You are verified!",
+            description="You are currently verified!",
             color=discord.Color.green()
         )
-        embed.add_field(name="SC Handle", value=f"`{user_data['sc_handle']}`", inline=True)
+        embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
         embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
-        embed.add_field(name="Verified At", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
+        embed.add_field(name="Verified Since", value=f"<t:{int(user_data['verified_at'].timestamp())}:F>", inline=False)
         
         # Check if user has the verified role
-        guild_role = get_guild_verified_role(interaction.guild.id)
         role = discord.utils.get(interaction.guild.roles, name=guild_role)
         has_role = role and role in interaction.user.roles
-        embed.add_field(name="Role Status", value="✅ Has verified role" if has_role else "❌ Missing verified role", inline=False)
+        embed.add_field(name="Role Status", value=f"{'✅' if has_role else '❌'} {guild_role}", inline=True)
     else:
-        embed = discord.Embed(
-            title="❌ Not Verified",
-            description="You are not currently verified.\nUse `/generate_code <your_sc_handle>` to start verification.",
-            color=discord.Color.red()
-        )
+        # Check if user has a pending verification code
+        code_data = db.get_verification_code(interaction.user.id)
+        
+        if code_data:
+            from datetime import datetime
+            created_at = datetime.fromisoformat(code_data['created_at'].replace('Z', '+00:00'))
+            expires_at = datetime.fromisoformat(code_data['expires_at'].replace('Z', '+00:00'))
+            
+            embed = discord.Embed(
+                title="🔄 Verification In Progress",
+                description=f"You have a pending verification for **{guild_org}**",
+                color=discord.Color.orange()
+            )
+            embed.add_field(name="SC Handle", value=f"`{code_data['sc_handle']}`", inline=True)
+            embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
+            embed.add_field(name="Code Status", value=f"Generated: <t:{int(created_at.timestamp())}:R>\nExpires: <t:{int(expires_at.timestamp())}:R>", inline=False)
+            embed.add_field(
+                name="Next Steps",
+                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/complete_verification {code_data['sc_handle']}` to finish\n3. Or use `/check_code` to see your code again",
+                inline=False
+            )
+        else:
+            embed = discord.Embed(
+                title="❌ Not Verified",
+                description=f"You are not verified for **{guild_org}**",
+                color=discord.Color.red()
+            )
+            embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
+            embed.add_field(name="Target Role", value=f"`{guild_role}`", inline=True)
+            embed.add_field(
+                name="How to Verify",
+                value="1. Use `/generate_code <your_sc_handle>` to start\n2. Add the code to your SC profile bio/signature\n3. Use `/complete_verification <your_sc_handle>` to finish",
+                inline=False
+            )
     
     await interaction.followup.send(embed=embed, ephemeral=True)
 
