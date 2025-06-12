@@ -194,8 +194,11 @@ async def send_lifecycle_notification(event_type: str, initiator_name: str = Non
         
         # Send to all configured lifecycle channels
         sent_count = 0
-        for guild_id, channel_id in lifecycle_channels:
+        for guild_config in lifecycle_channels:
             try:
+                guild_id = guild_config['guild_id']
+                channel_id = guild_config['lifecycle_channel_id']
+                
                 guild = bot.get_guild(guild_id)
                 if guild:
                     channel = guild.get_channel(channel_id)
@@ -4423,7 +4426,7 @@ async def slash_verification_panel(interaction: discord.Interaction):
 
 class ProfileAdminView(discord.ui.View):
     def __init__(self, sc_handle: str, guild_id: int, has_existing_note: bool = False):
-        super().__init__(timeout=300)
+        super().__init__(timeout=None)  # Make persistent
         self.sc_handle = sc_handle
         self.guild_id = guild_id
         self.has_existing_note = has_existing_note
@@ -4436,15 +4439,48 @@ class ProfileAdminView(discord.ui.View):
         else:
             self.add_item(AddNoteButton(sc_handle, guild_id, has_existing_note))
 
+    async def on_timeout(self):
+        """Handle view timeout"""
+        try:
+            # Disable all buttons when view times out
+            for item in self.children:
+                if hasattr(item, 'disabled'):
+                    item.disabled = True
+        except Exception as e:
+            logger.error(f"Error handling ProfileAdminView timeout: {e}")
+
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item: discord.ui.Item):
+        """Handle view errors"""
+        logger.error(f"ProfileAdminView error: {error}")
+        try:
+            if not interaction.response.is_done():
+                embed = discord.Embed(
+                    title="❌ Error",
+                    description="An error occurred while processing your request.",
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+        except Exception as e:
+            logger.error(f"Error sending error response: {e}")
+
 class AddNoteButton(discord.ui.Button):
     def __init__(self, sc_handle: str, guild_id: int, has_existing_note: bool = False):
-        super().__init__(label='Add Note', style=discord.ButtonStyle.secondary)
+        super().__init__(
+            label='Add Note', 
+            style=discord.ButtonStyle.secondary,
+            custom_id=f'add_note_{sc_handle}_{guild_id}'
+        )
         self.sc_handle = sc_handle
         self.guild_id = guild_id
         self.has_existing_note = has_existing_note
     
     async def callback(self, interaction: discord.Interaction):
         try:
+            # Check if interaction is expired
+            if interaction.is_expired():
+                logger.warning(f"Interaction expired for add note button from {interaction.user}")
+                return
+            
             # Check if user has administrator permissions
             if not interaction.user.guild_permissions.administrator:
                 embed = discord.Embed(
@@ -4458,28 +4494,53 @@ class AddNoteButton(discord.ui.Button):
             modal = AdminNoteModal(self.sc_handle, self.guild_id, "", is_edit=False)
             await interaction.response.send_modal(modal)
             
+        except discord.InteractionResponded:
+            logger.warning(f"Interaction already responded for add note from {interaction.user}")
+            return
+        except discord.NotFound:
+            logger.warning(f"Interaction not found (expired/unknown) for add note from {interaction.user}")
+            return
+        except discord.HTTPException as e:
+            if e.status == 404:
+                logger.warning(f"Unknown interaction for add note from {interaction.user}")
+                return
+            logger.error(f"HTTP error in add note button: {e}")
+            await self._send_error_response(interaction, "Network error occurred. Please try again.")
         except Exception as e:
             logger.error(f"Error in add note button: {e}")
-            try:
-                if not interaction.response.is_done():
-                    embed = discord.Embed(
-                        title="❌ Error",
-                        description="An error occurred. Please try again.",
-                        color=discord.Color.red()
-                    )
-                    await interaction.response.send_message(embed=embed, ephemeral=True)
-            except:
-                pass
+            await self._send_error_response(interaction, "An error occurred. Please try again.")
+    
+    async def _send_error_response(self, interaction: discord.Interaction, message: str):
+        """Send error response safely"""
+        try:
+            if not interaction.response.is_done():
+                embed = discord.Embed(
+                    title="❌ Error",
+                    description=message,
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+        except Exception as e:
+            logger.error(f"Failed to send error response: {e}")
 
 class EditNoteButton(discord.ui.Button):
     def __init__(self, sc_handle: str, guild_id: int, has_existing_note: bool = False):
-        super().__init__(label='Edit Note', style=discord.ButtonStyle.secondary)
+        super().__init__(
+            label='Edit Note', 
+            style=discord.ButtonStyle.secondary,
+            custom_id=f'edit_note_{sc_handle}_{guild_id}'
+        )
         self.sc_handle = sc_handle
         self.guild_id = guild_id
         self.has_existing_note = has_existing_note
     
     async def callback(self, interaction: discord.Interaction):
         try:
+            # Check if interaction is expired
+            if interaction.is_expired():
+                logger.warning(f"Interaction expired for edit note button from {interaction.user}")
+                return
+            
             # Check if note has been cleared
             if hasattr(self.view, 'note_cleared') and self.view.note_cleared:
                 embed = discord.Embed(
@@ -4507,18 +4568,34 @@ class EditNoteButton(discord.ui.Button):
             modal = AdminNoteModal(self.sc_handle, self.guild_id, existing_content, is_edit=True)
             await interaction.response.send_modal(modal)
             
+        except discord.InteractionResponded:
+            logger.warning(f"Interaction already responded for edit note from {interaction.user}")
+            return
+        except discord.NotFound:
+            logger.warning(f"Interaction not found (expired/unknown) for edit note from {interaction.user}")
+            return
+        except discord.HTTPException as e:
+            if e.status == 404:
+                logger.warning(f"Unknown interaction for edit note from {interaction.user}")
+                return
+            logger.error(f"HTTP error in edit note button: {e}")
+            await self._send_error_response(interaction, "Network error occurred. Please try again.")
         except Exception as e:
             logger.error(f"Error in edit note button: {e}")
-            try:
-                if not interaction.response.is_done():
-                    embed = discord.Embed(
-                        title="❌ Error",
-                        description="An error occurred. Please try again.",
-                        color=discord.Color.red()
-                    )
-                    await interaction.response.send_message(embed=embed, ephemeral=True)
-            except:
-                pass
+            await self._send_error_response(interaction, "An error occurred. Please try again.")
+    
+    async def _send_error_response(self, interaction: discord.Interaction, message: str):
+        """Send error response safely"""
+        try:
+            if not interaction.response.is_done():
+                embed = discord.Embed(
+                    title="❌ Error",
+                    description=message,
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+        except Exception as e:
+            logger.error(f"Failed to send error response: {e}")
 
 class ClearNoteButton(discord.ui.Button):
     def __init__(self, sc_handle: str, guild_id: int):
