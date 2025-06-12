@@ -2972,14 +2972,16 @@ async def slash_verification_panel(interaction: discord.Interaction):
     embed.set_footer(text=f"Verifying for: {guild_org}")
     
     try:
-        # Create persistent verification view and send directly to channel
+        # Create persistent verification view and send directly to channel anonymously
         view = PersistentVerificationView()
+        
+        # Send the embed directly to the channel without showing who triggered it
         await interaction.channel.send(embed=embed, view=view)
         
-        # Send confirmation to admin only
+        # Send ephemeral confirmation to admin only
         confirmation_embed = discord.Embed(
             title="✅ Verification Panel Created",
-            description="The verification panel has been successfully posted to this channel with persistent buttons.",
+            description="The verification panel has been posted anonymously to this channel.",
             color=discord.Color.green()
         )
         confirmation_embed.add_field(
@@ -2988,8 +2990,8 @@ async def slash_verification_panel(interaction: discord.Interaction):
             inline=False
         )
         confirmation_embed.add_field(
-            name="⚠️ Important",
-            value="The verification buttons will remain active even after bot restarts. Users can interact with them at any time.",
+            name="⚠️ Persistent Buttons",
+            value="All verification buttons will remain active permanently, even after bot restarts.",
             inline=False
         )
         await interaction.followup.send(embed=confirmation_embed, ephemeral=True)
