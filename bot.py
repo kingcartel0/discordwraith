@@ -1281,7 +1281,7 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
             
             confirm_embed.add_field(
                 name="👤 Profile Information",
-                value=f"**Handle:** {sc_handle}\n**Username:** {profile_info['username']}\n**Enlisted:** {profile_info['enlisted']}",
+                value=f"**Handle:** {sc_handle}\n**Enlisted:** {profile_info['enlisted']}",
                 inline=False
             )
             
