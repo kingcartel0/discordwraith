@@ -3387,7 +3387,7 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                     inline=True
                 )
             
-            if profile_data['rank'] and profile_data['rank'] != "Not found":
+            if profile_data['rank'] and profile_data['rank'] not in ["Not found", "rank", ""]:
                 embed.add_field(
                     name="🎖️ Rank",
                     value=profile_data['rank'],
@@ -3401,7 +3401,7 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
                     inline=True
                 )
             
-            if profile_data['bio'] and profile_data['bio'] not in ["Not available", "Not found", ""]:
+            if profile_data['bio'] and profile_data['bio'] not in ["Not available", "Not found", "bio", ""]:
                 embed.add_field(
                     name="📝 Bio",
                     value=profile_data['bio'],
