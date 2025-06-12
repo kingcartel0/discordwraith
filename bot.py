@@ -1782,81 +1782,35 @@ async def slash_setlogchannel(interaction: discord.Interaction, channel: discord
         )
         await interaction.followup.send(embed=embed)
 
-@bot.tree.command(name="setupdateschannel", description="Set the updates channel using channel ID (Admin only)")
-@app_commands.describe(channel_id="Channel ID where updates will be sent")
+@bot.tree.command(name="setupdateschannel", description="Set the Star Citizen updates channel (Admin only)")
+@app_commands.describe(channel="Channel where Star Citizen status updates will be sent")
 @app_commands.default_permissions(administrator=True)
-async def slash_setupdateschannel(interaction: discord.Interaction, channel_id: str):
-    """Slash command to set the updates channel using channel ID"""
+async def slash_setupdateschannel(interaction: discord.Interaction, channel: discord.TextChannel):
+    """Slash command to set the updates channel using channel selector"""
     await interaction.response.defer()
     
     try:
-        # Convert channel ID string to integer
-        channel_id_int = int(channel_id)
-        
-        # Try to get the channel to verify it exists and is accessible
-        channel = bot.get_channel(channel_id_int)
-        if not channel:
-            # Try fetching the channel if it's not in cache
-            try:
-                channel = await bot.fetch_channel(channel_id_int)
-            except discord.NotFound:
-                embed = discord.Embed(
-                    title="❌ Channel Not Found",
-                    description=f"Could not find a channel with ID `{channel_id}`.\n\nMake sure the channel ID is correct and the bot has access to it.",
-                    color=discord.Color.red()
-                )
-                await interaction.followup.send(embed=embed)
-                return
-            except discord.Forbidden:
-                embed = discord.Embed(
-                    title="❌ Access Denied",
-                    description=f"Bot does not have permission to access channel with ID `{channel_id}`.",
-                    color=discord.Color.red()
-                )
-                await interaction.followup.send(embed=embed)
-                return
-        
-        # Verify it's a text channel
-        if not isinstance(channel, discord.TextChannel):
-            embed = discord.Embed(
-                title="❌ Invalid Channel Type",
-                description=f"Channel `{channel.name}` (ID: `{channel_id}`) is not a text channel.\n\nUpdates can only be sent to text channels.",
-                color=discord.Color.red()
-            )
-            await interaction.followup.send(embed=embed)
-            return
-        
-        # Verify the channel is in the same guild
-        if channel.guild.id != interaction.guild.id:
-            embed = discord.Embed(
-                title="❌ Wrong Server",
-                description=f"Channel `{channel.name}` (ID: `{channel_id}`) is not in this server.\n\nUpdates channel must be in the same server.",
-                color=discord.Color.red()
-            )
-            await interaction.followup.send(embed=embed)
-            return
-        
         # Save to guild configuration database
-        success = guild_config_db.set_updates_channel(interaction.guild.id, channel_id_int)
+        success = guild_config_db.set_updates_channel(interaction.guild.id, channel.id)
         
         if success:
             embed = discord.Embed(
                 title="✅ Updates Channel Set",
-                description=f"Updates will now be sent to {channel.mention} (`{channel.name}`)\n\n💾 This setting will persist across bot restarts.",
+                description=f"Star Citizen status updates will now be sent to {channel.mention}",
                 color=discord.Color.green()
             )
             embed.add_field(
                 name="Channel Details",
-                value=f"**Name:** {channel.name}\n**ID:** `{channel_id}`\n**Server:** {channel.guild.name}",
+                value=f"**Name:** {channel.name}\n**ID:** `{channel.id}`\n**Server:** {channel.guild.name}",
                 inline=False
             )
             embed.add_field(
                 name="What gets sent here?",
-                value="• Bot updates and announcements\n• Important system notifications\n• Feature releases and changes",
+                value="• Star Citizen service status updates\n• Incident notifications and resolutions\n• Maintenance schedules and announcements\n• Critical system alerts",
                 inline=False
             )
             
-            logger.info(f"Updates channel set to {channel.name} ({channel_id}) by {interaction.user}")
+            logger.info(f"Updates channel set to {channel.name} ({channel.id}) by {interaction.user}")
             await interaction.followup.send(embed=embed)
             
             # Send initial status update to the new channel
@@ -1879,18 +1833,6 @@ async def slash_setupdateschannel(interaction: discord.Interaction, channel_id: 
             )
             await interaction.followup.send(embed=embed)
             
-    except ValueError:
-        embed = discord.Embed(
-            title="❌ Invalid Channel ID",
-            description=f"`{channel_id}` is not a valid channel ID.\n\nChannel IDs should be numbers (e.g. `1234567890123456789`).",
-            color=discord.Color.red()
-        )
-        embed.add_field(
-            name="How to get a Channel ID",
-            value="1. Enable Developer Mode in Discord settings\n2. Right-click on the channel\n3. Select 'Copy Channel ID'",
-            inline=False
-        )
-        await interaction.followup.send(embed=embed)
     except Exception as e:
         logger.error(f"Error setting updates channel: {e}")
         embed = discord.Embed(
