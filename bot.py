@@ -1014,6 +1014,9 @@ async def slash_unverify(interaction: discord.Interaction):
             # Remove from database
             success = db.remove_verified_user(interaction.user.id)
             
+            # Reset verification state
+            db.reset_user_verification_state(interaction.user.id)
+            
             if success:
                 embed = discord.Embed(
                     title="✅ Unverified Successfully",
@@ -2557,18 +2560,21 @@ class WipeConfirmationView(discord.ui.View):
                             pass  # Skip any other errors
             
             # Wipe database tables
-            # Clear verified users
+            # Clear verified users and reset their verification states
             for user in verified_users:
                 db.remove_verified_user(user['discord_id'])
+                db.reset_user_verification_state(user['discord_id'])
             
             # Clear verification codes
             db.cleanup_expired_codes()  # This will clear all codes
             
-            # Also manually clear any remaining codes
+            # Also manually clear any remaining codes and verification states
             import sqlite3
             conn = sqlite3.connect(db.db_path)
             cursor = conn.cursor()
             cursor.execute("DELETE FROM verification_codes")
+            cursor.execute("DELETE FROM verification_states")
+            cursor.execute("DELETE FROM verification_attempts")
             conn.commit()
             conn.close()
             
@@ -2689,7 +2695,7 @@ async def slash_verification_panel(interaction: discord.Interaction):
         description="The verification panel has been posted to this channel.",
         color=discord.Color.green()
     )
-    await interaction.followup.send(embed=confirmation_embed, ephemeral=True)
+    await interaction.channel.send(embed=confirmation_embed, delete_after=5)
 
 if __name__ == "__main__":
     # Get bot token from environment
