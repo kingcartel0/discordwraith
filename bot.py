@@ -47,6 +47,27 @@ async def cleanup_expired_codes():
     except Exception as e:
         logger.error(f"Error in background cleanup task: {e}")
 
+def register_persistent_views():
+    """Register all persistent view classes for handling interactions after bot restart"""
+    try:
+        # Register all persistent view classes with the bot
+        # This allows Discord.py to handle interactions for these custom_ids even after restart
+        bot.add_view(VerificationView())
+        bot.add_view(CompleteVerificationView(""))  # Empty handle for registration
+        bot.add_view(ProfileConfirmationView("", 0))  # Empty values for registration
+        bot.add_view(WipeConfirmationView())
+        
+        # Register persistent view classes
+        bot.add_view(PersistentVerificationView())
+        bot.add_view(PersistentCompleteVerificationView(""))
+        bot.add_view(PersistentProfileConfirmationView("", 0))
+        bot.add_view(PersistentWipeConfirmationView())
+        
+        logger.info("All persistent views registered successfully")
+        
+    except Exception as e:
+        logger.error(f"Error registering persistent views: {e}")
+
 @cleanup_expired_codes.before_loop
 async def before_cleanup():
     """Wait until bot is ready before starting cleanup"""
@@ -61,8 +82,8 @@ async def on_ready():
     # Load guild configurations
     await load_guild_configurations()
     
-    # Restore persistent views
-    await restore_persistent_views()
+    # Register persistent views
+    register_persistent_views()
     
     # Start background cleanup task
     cleanup_expired_codes.start()
@@ -2330,7 +2351,7 @@ class ProfileConfirmationView(discord.ui.View):
         embed.set_footer(text="Keep this code private - only share it in your SC profile bio")
         
         # Create view with complete verification button
-        view = CompleteVerificationView(self.sc_handle)
+        view = PersistentCompleteVerificationView(self.sc_handle)
         
         await interaction.followup.send(embed=embed, view=view, ephemeral=True)
         logger.info(f"Generated verification code for user {self.discord_user_id} with SC handle {self.sc_handle}")
@@ -2338,7 +2359,7 @@ class ProfileConfirmationView(discord.ui.View):
 # View for complete verification button
 class CompleteVerificationView(discord.ui.View):
     def __init__(self, sc_handle: str):
-        super().__init__(timeout=3600)  # 1 hour timeout
+        super().__init__(timeout=None)  # Never timeout
         self.sc_handle = sc_handle
 
     @discord.ui.button(label='✅ Complete Verification', style=discord.ButtonStyle.success, custom_id='persistent_complete_verification')
@@ -2954,11 +2975,10 @@ async def slash_verification_panel(interaction: discord.Interaction):
         inline=False
     )
     
-    embed.set_image(url="https://i.ibb.co/d4CsQ98Y/cartelking.jpg")
-    embed.set_thumbnail(url="https://i.ibb.co/hJW58pzg/Untitled-2.jpg")
-    embed.set_footer(text="Verification codes expire in 24 hours")
+    embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/1060982237111853086/1193699533827125309/RSI-Symbol.png")
+    embed.set_footer(text=f"Verifying for: {guild_org}")
     
-    view = VerificationView()
+    view = PersistentVerificationView()
     await interaction.followup.send(embed=embed, view=view)
     
     # Send confirmation to admin
