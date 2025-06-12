@@ -4769,30 +4769,27 @@ async def slash_bot_status(interaction: discord.Interaction):
         )
         await interaction.followup.send(embed=error_embed, ephemeral=True)
 
-# Bot Manager System
-BOT_MANAGERS = set()  # Set of user IDs who have bot manager permissions
+# Bot Manager System - Uses database for persistence
+BOT_OWNER_ID = 272659147974148096  # Hardcoded bot owner ID
 
 def is_bot_manager(user_id: int) -> bool:
-    """Check if user is a bot manager"""
-    return user_id in BOT_MANAGERS
+    """Check if user is a bot manager or bot owner"""
+    if user_id == BOT_OWNER_ID:
+        return True
+    return db.is_bot_manager(user_id)
 
-def add_bot_manager(user_id: int) -> bool:
+def add_bot_manager(user_id: int, added_by: int) -> bool:
     """Add a user as bot manager"""
-    BOT_MANAGERS.add(user_id)
-    logger.info(f"Added bot manager: {user_id}")
-    return True
+    return db.add_bot_manager(user_id, added_by)
 
 def remove_bot_manager(user_id: int) -> bool:
     """Remove a user as bot manager"""
-    if user_id in BOT_MANAGERS:
-        BOT_MANAGERS.remove(user_id)
-        logger.info(f"Removed bot manager: {user_id}")
-        return True
-    return False
+    return db.remove_bot_manager(user_id)
 
 def get_bot_managers() -> list:
     """Get list of all bot managers"""
-    return list(BOT_MANAGERS)
+    managers = db.get_all_bot_managers()
+    return [manager['user_id'] for manager in managers]
 
 @bot.tree.command(name="add_bot_manager", description="Add a user as bot manager (Bot Manager only)")
 @app_commands.describe(user="User to add as bot manager")
@@ -4801,7 +4798,7 @@ async def add_bot_manager_command(interaction: discord.Interaction, user: discor
     await interaction.response.defer(ephemeral=True)
     
     # Check if user is already a bot manager or is the bot owner
-    if not is_bot_manager(interaction.user.id) and interaction.user.id != 272659147974148096:  # Add your bot owner ID here
+    if not is_bot_manager(interaction.user.id):
         embed = discord.Embed(
             title="❌ Access Denied",
             description="Only bot managers can add other bot managers.",
@@ -4828,7 +4825,15 @@ async def add_bot_manager_command(interaction: discord.Interaction, user: discor
         await interaction.followup.send(embed=embed, ephemeral=True)
         return
     
-    add_bot_manager(user.id)
+    success = add_bot_manager(user.id, interaction.user.id)
+    if not success:
+        embed = discord.Embed(
+            title="❌ Database Error",
+            description="Failed to add bot manager. Please try again.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
     
     embed = discord.Embed(
         title="✅ Bot Manager Added",
@@ -4891,42 +4896,51 @@ async def list_bot_managers_command(interaction: discord.Interaction):
         await interaction.followup.send(embed=embed, ephemeral=True)
         return
     
-    managers = get_bot_managers()
-    
-    if not managers:
-        embed = discord.Embed(
-            title="👥 Bot Managers",
-            description="No bot managers configured.",
-            color=discord.Color.blue()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        return
+    managers = db.get_all_bot_managers()
     
     embed = discord.Embed(
         title="👥 Bot Managers",
-        description=f"Total: {len(managers)} manager(s)",
         color=discord.Color.blue()
     )
     
     manager_list = []
-    for manager_id in managers[:10]:  # Limit to 10 to avoid embed limits
+    
+    # Add bot owner first
+    try:
+        owner = bot.get_user(BOT_OWNER_ID)
+        if owner:
+            manager_list.append(f"• {owner.display_name} (`{owner.id}`) - **Bot Owner**")
+        else:
+            manager_list.append(f"• Unknown User (`{BOT_OWNER_ID}`) - **Bot Owner**")
+    except:
+        manager_list.append(f"• Unknown User (`{BOT_OWNER_ID}`) - **Bot Owner**")
+    
+    # Add database managers
+    for manager in managers[:9]:  # Limit to 9 + owner = 10 total
         try:
-            user = bot.get_user(manager_id)
-            if user:
-                manager_list.append(f"• {user.display_name} (`{user.id}`)")
+            user = bot.get_user(manager['user_id'])
+            added_by = bot.get_user(manager['added_by'])
+            
+            if user and added_by:
+                manager_list.append(f"• {user.display_name} (`{user['user_id']}`) - Added by {added_by.display_name}")
+            elif user:
+                manager_list.append(f"• {user.display_name} (`{user.id}`) - Added by Unknown User")
             else:
-                manager_list.append(f"• Unknown User (`{manager_id}`)")
+                manager_list.append(f"• Unknown User (`{manager['user_id']}`)")
         except:
-            manager_list.append(f"• Unknown User (`{manager_id}`)")
+            manager_list.append(f"• Unknown User (`{manager['user_id']}`)")
     
     embed.add_field(
-        name="Managers",
-        value="\n".join(manager_list) if manager_list else "None",
+        name="Current Managers",
+        value="\n".join(manager_list) if manager_list else "Only bot owner configured",
         inline=False
     )
     
-    if len(managers) > 10:
-        embed.set_footer(text=f"Showing first 10 of {len(managers)} managers")
+    total_managers = len(managers) + 1  # +1 for bot owner
+    embed.set_footer(text=f"Total: {total_managers} manager(s)")
+    
+    if len(managers) > 9:
+        embed.description = f"Showing first 10 of {total_managers} managers"
     
     await interaction.followup.send(embed=embed, ephemeral=True)
 
@@ -5160,6 +5174,150 @@ async def global_service_notification(interaction: discord.Interaction, title: s
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
+
+class RestartConfirmationView(discord.ui.View):
+    """View for bot restart confirmation"""
+    
+    def __init__(self):
+        super().__init__(timeout=30.0)
+        self.restart_confirmed = False
+    
+    @discord.ui.button(label='Restart Bot', style=discord.ButtonStyle.danger, emoji='🔄')
+    async def restart_bot(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Handle bot restart confirmation"""
+        # Double-check bot manager status
+        if not is_bot_manager(interaction.user.id):
+            embed = discord.Embed(
+                title="❌ Access Denied",
+                description="Only bot managers can restart the bot.",
+                color=discord.Color.red()
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        self.restart_confirmed = True
+        
+        # Create restart notification embed
+        embed = discord.Embed(
+            title="🔄 Bot Restart Initiated",
+            description="The bot is restarting now...",
+            color=discord.Color.orange(),
+            timestamp=discord.utils.utcnow()
+        )
+        embed.add_field(
+            name="👤 Initiated By",
+            value=interaction.user.display_name,
+            inline=True
+        )
+        embed.add_field(
+            name="⏱️ Restart Time",
+            value=f"<t:{int(discord.utils.utcnow().timestamp())}:R>",
+            inline=True
+        )
+        embed.set_footer(text="Bot will be back online shortly")
+        
+        # Update the original message
+        await interaction.response.edit_message(embed=embed, view=None)
+        
+        # Log the restart
+        logger.info(f"Bot restart initiated by {interaction.user} ({interaction.user.id})")
+        
+        # Send shutdown notification to the hardcoded channel
+        try:
+            await send_shutdown_notification(manual_restart=True, initiator=interaction.user)
+        except Exception as e:
+            logger.error(f"Failed to send shutdown notification: {e}")
+        
+        # Give a moment for the message to send, then restart
+        await asyncio.sleep(2)
+        
+        # Restart the bot
+        await bot.close()
+        exit(0)  # Exit with code 0 to trigger restart in production environments
+    
+    @discord.ui.button(label='Cancel', style=discord.ButtonStyle.secondary, emoji='❌')
+    async def cancel_restart(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Cancel the restart"""
+        embed = discord.Embed(
+            title="❌ Restart Cancelled",
+            description="Bot restart has been cancelled.",
+            color=discord.Color.green()
+        )
+        await interaction.response.edit_message(embed=embed, view=None)
+        self.stop()
+    
+    async def on_timeout(self):
+        """Handle view timeout"""
+        if not self.restart_confirmed:
+            # Create timeout embed
+            embed = discord.Embed(
+                title="⏰ Restart Request Timed Out",
+                description="Restart confirmation timed out. No action taken.",
+                color=discord.Color.orange()
+            )
+            # Note: We can't edit the message here as we don't have access to it
+            # The timeout will be handled by disabling the view
+
+@bot.tree.command(name="restart_bot", description="Restart the bot (Bot Manager only)")
+async def restart_bot_command(interaction: discord.Interaction):
+    """Allow bot managers to restart the bot with confirmation"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can restart the bot.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    # Calculate current uptime
+    current_time = time.time()
+    uptime_seconds = current_time - bot_start_time
+    uptime_hours = int(uptime_seconds // 3600)
+    uptime_minutes = int((uptime_seconds % 3600) // 60)
+    uptime_display = f"{uptime_hours}h {uptime_minutes}m"
+    
+    # Create confirmation embed
+    embed = discord.Embed(
+        title="⚠️ Bot Restart Confirmation",
+        description="**Are you sure you want to restart the bot?**",
+        color=discord.Color.orange(),
+        timestamp=discord.utils.utcnow()
+    )
+    
+    embed.add_field(
+        name="🔄 Current Status",
+        value=f"• Uptime: {uptime_display}\n• Servers: {len(bot.guilds)}\n• Latency: {round(bot.latency * 1000)}ms",
+        inline=True
+    )
+    
+    embed.add_field(
+        name="⚠️ Impact",
+        value="• Temporary bot downtime\n• Active verifications may be interrupted\n• Status monitoring will pause",
+        inline=True
+    )
+    
+    embed.add_field(
+        name="👤 Manager",
+        value=interaction.user.display_name,
+        inline=True
+    )
+    
+    embed.add_field(
+        name="📋 Restart Process",
+        value="1. Bot will send shutdown notification\n2. All connections will close\n3. Bot will restart automatically\n4. Startup notification will be sent",
+        inline=False
+    )
+    
+    embed.set_footer(text="This action cannot be undone • Confirmation expires in 30 seconds")
+    
+    # Create the view with restart/cancel buttons
+    view = RestartConfirmationView()
+    
+    await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
 if __name__ == "__main__":
     # Get bot token from environment
