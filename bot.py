@@ -115,6 +115,9 @@ async def on_ready():
     logger.info(f'{bot.user} has connected to Discord!')
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
     
+    # Set bot status to DND
+    await bot.change_presence(status=discord.Status.dnd, activity=discord.Game(name="Star Citizen Verification"))
+    
     # Load guild configurations
     await load_guild_configurations()
     
