@@ -504,7 +504,7 @@ app.get('/server/:guildId/settings', requireAuth, async (req, res) => {
         config: BOT_CONFIG,
         user: req.user,
         showInviteButton: true,
-        inviteUrl: BOT_CONFIG.invite_url + `&guild_id=${guildId}`
+        inviteUrl: `/invite?guild_id=${guildId}`
       });
     }
     
@@ -550,7 +550,57 @@ app.get('/status', (req, res) => {
 });
 
 app.get('/invite', (req, res) => {
-  res.redirect(BOT_CONFIG.invite_url);
+  // Check if user is authenticated and wants to redirect to specific guild
+  if (req.user && req.query.guild_id) {
+    // Store the intended redirect in session
+    req.session.returnTo = `/server/${req.query.guild_id}/settings`;
+  }
+  
+  // Add redirect_uri parameter to invite URL for post-authorization callback
+  const protocol = req.get('x-forwarded-proto') || 'https';
+  const host = req.get('host');
+  const redirectUri = `${protocol}://${host}/invite/callback`;
+  
+  // Construct invite URL with redirect URI
+  let inviteUrl = BOT_CONFIG.invite_url;
+  if (req.query.guild_id) {
+    inviteUrl += `&guild_id=${req.query.guild_id}`;
+  }
+  inviteUrl += `&redirect_uri=${encodeURIComponent(redirectUri)}`;
+  
+  res.redirect(inviteUrl);
+});
+
+// Callback route for post-bot-authorization redirect
+app.get('/invite/callback', requireAuth, async (req, res) => {
+  try {
+    const { guild_id } = req.query;
+    
+    if (guild_id) {
+      // Verify the user has access to this guild
+      const guilds = await fetchUserGuilds(req.user.accessToken);
+      const guild = guilds?.find(g => g.id === guild_id);
+      
+      if (guild) {
+        // Check if user has manage permissions
+        const hasManagePerms = (guild.permissions & 0x20) === 0x20 || (guild.permissions & 0x8) === 0x8;
+        
+        if (hasManagePerms) {
+          // Redirect to guild settings page
+          return res.redirect(`/server/${guild_id}/settings`);
+        }
+      }
+    }
+    
+    // Fallback to bot dashboard if specific guild redirect fails
+    const returnTo = req.session.returnTo || '/bot-dashboard';
+    delete req.session.returnTo;
+    res.redirect(returnTo);
+    
+  } catch (error) {
+    console.error('Invite callback error:', error);
+    res.redirect('/bot-dashboard');
+  }
 });
 
 // API endpoint for bot stats (if needed)
