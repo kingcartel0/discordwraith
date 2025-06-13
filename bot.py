@@ -365,6 +365,9 @@ def register_persistent_views():
     try:
         # Register all persistent view classes that have timeout=None and proper custom_ids
         # These views will handle unknown interactions that come from buttons after bot restart
+        # Import monetization views
+        from utils.monetization import PurchaseNotificationView
+        
         views_to_register = [
             PersistentVerificationView(),
             PersistentVerificationPanelView(),
@@ -380,7 +383,9 @@ def register_persistent_views():
             # Add guild management views
             GuildManagementView(0, "Persistent Guild"),
             RestartConfirmationView(),
-            RemoveBotConfirmationView(0, "Persistent Guild")
+            RemoveBotConfirmationView(0, "Persistent Guild"),
+            # Add monetization views for purchase notifications
+            PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0)
         ]
         
         for view in views_to_register:
