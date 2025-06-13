@@ -7099,49 +7099,59 @@ async def retry_failed_dms_command(interaction: discord.Interaction):
 @bot.tree.command(name="wipe_all_purchases", description="[DANGER] Completely wipe all purchase data, transactions, and license codes")
 async def wipe_all_purchases_command(interaction: discord.Interaction):
     """Completely wipe all purchase data, transactions, and license codes - Bot Manager only"""
+    # Check permissions first
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can access this command.",
+            color=discord.Color.red()
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    # Defer the response early to avoid acknowledgment issues
+    await interaction.response.defer(ephemeral=True)
+    
     try:
-        if not is_bot_manager(interaction.user.id):
-            embed = discord.Embed(
-                title="❌ Access Denied",
-                description="Only bot managers can access this command.",
-                color=discord.Color.red()
-            )
-            await interaction.response.send_message(embed=embed, ephemeral=True)
-            return
-        
         # Get current data counts for confirmation display
+        purchase_count = 0
+        license_count = 0
+        
         try:
             import os
             import psycopg2
+            database_url = os.getenv('DATABASE_URL')
             
-            # Count purchase records from PostgreSQL
-            try:
-                database_url = os.getenv('DATABASE_URL')
-                conn = psycopg2.connect(database_url)
-                cursor = conn.cursor()
+            if database_url:
+                # Count purchase records from PostgreSQL
+                try:
+                    conn = psycopg2.connect(database_url)
+                    cursor = conn.cursor()
+                    
+                    cursor.execute("SELECT COUNT(*) FROM purchase_records")
+                    purchase_count = cursor.fetchone()[0]
+                    
+                    cursor.close()
+                    conn.close()
+                except Exception as e:
+                    logger.error(f"Error counting purchase records: {e}")
+                    purchase_count = 0
                 
-                cursor.execute("SELECT COUNT(*) FROM purchase_records")
-                purchase_count = cursor.fetchone()[0]
-                
-                cursor.close()
-                conn.close()
-            except Exception as e:
-                logger.error(f"Error counting purchase records: {e}")
-                purchase_count = 0
-            
-            # Count license codes from PostgreSQL 
-            try:
-                conn = psycopg2.connect(database_url)
-                cursor = conn.cursor()
-                
-                cursor.execute("SELECT COUNT(*) FROM license_codes")
-                license_count = cursor.fetchone()[0]
-                
-                cursor.close()
-                conn.close()
-            except Exception as e:
-                logger.error(f"Error counting license codes: {e}")
-                license_count = 0
+                # Count license codes from PostgreSQL 
+                try:
+                    conn = psycopg2.connect(database_url)
+                    cursor = conn.cursor()
+                    
+                    cursor.execute("SELECT COUNT(*) FROM license_codes")
+                    license_count = cursor.fetchone()[0]
+                    
+                    cursor.close()
+                    conn.close()
+                except Exception as e:
+                    logger.error(f"Error counting license codes: {e}")
+                    license_count = 0
+            else:
+                logger.error("DATABASE_URL not found")
                 
         except Exception as e:
             logger.error(f"Error counting data before wipe: {e}")
@@ -7175,14 +7185,14 @@ async def wipe_all_purchases_command(interaction: discord.Interaction):
         # Create confirmation view
         view = WipeAllPurchasesConfirmationView(purchase_count, license_count)
         
-        await interaction.response.send_message(embed=confirm_embed, view=view, ephemeral=True)
+        await interaction.followup.send(embed=confirm_embed, view=view, ephemeral=True)
         
     except Exception as e:
         logger.error(f"Error in wipe_all_purchases_command: {e}")
-        if not interaction.response.is_done():
-            await interaction.response.send_message("An error occurred while preparing the wipe command.", ephemeral=True)
-        else:
+        try:
             await interaction.followup.send("An error occurred while preparing the wipe command.", ephemeral=True)
+        except:
+            logger.error(f"Failed to send error message for wipe command: {e}")
 
 class WipeAllPurchasesConfirmationView(discord.ui.View):
     def __init__(self, purchase_count, license_count):
@@ -7282,25 +7292,38 @@ class WipeAllPurchasesConfirmationView(discord.ui.View):
     @discord.ui.button(label="❌ Cancel", style=discord.ButtonStyle.secondary, custom_id="cancel_wipe_all_purchases")
     async def cancel_wipe_all(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Cancel the purchase data wipe"""
-        embed = discord.Embed(
-            title="❌ Wipe Cancelled",
-            description="No purchase data was deleted. All data remains intact.",
-            color=discord.Color.green()
-        )
-        
-        embed.add_field(
-            name="📊 Data Preserved",
-            value=f"• Purchase Records: `{self.purchase_count}` entries\n"
-                  f"• License Codes: `{self.license_count}` entries\n"
-                  f"• All transaction data intact",
-            inline=False
-        )
-        
-        # Clear buttons and update view
-        self.clear_items()
-        await interaction.response.edit_message(embed=embed, view=self)
-        
-        logger.info(f"Purchase wipe cancelled by {interaction.user.display_name}")
+        try:
+            await interaction.response.defer(ephemeral=True)
+            
+            embed = discord.Embed(
+                title="❌ Wipe Cancelled",
+                description="No purchase data was deleted. All data remains intact.",
+                color=discord.Color.green()
+            )
+            
+            embed.add_field(
+                name="📊 Data Preserved",
+                value=f"• Purchase Records: `{self.purchase_count}` entries\n"
+                      f"• License Codes: `{self.license_count}` entries\n"
+                      f"• All transaction data intact",
+                inline=False
+            )
+            
+            # Clear buttons and update view
+            self.clear_items()
+            await interaction.edit_original_response(embed=embed, view=self)
+            
+            logger.info(f"Purchase wipe cancelled by {interaction.user.display_name}")
+            
+        except Exception as e:
+            logger.error(f"Error in cancel wipe: {e}")
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("An error occurred while cancelling.", ephemeral=True)
+                else:
+                    await interaction.followup.send("An error occurred while cancelling.", ephemeral=True)
+            except:
+                logger.error(f"Failed to send cancel error message: {e}")
 
     async def on_timeout(self):
         """Handle view timeout"""
