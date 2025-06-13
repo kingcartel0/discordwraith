@@ -128,6 +128,54 @@ def get_guild_config(guild_id):
         logger.error(f"Error getting guild config: {e}")
         return {}
 
+def create_verified_role(guild_id, config):
+    """Create a verified role in the guild via Discord bot"""
+    try:
+        import requests
+        import os
+        
+        bot_token = os.getenv('DISCORD_BOT_TOKEN')
+        if not bot_token:
+            return {"success": False, "error": "Bot token not configured"}
+        
+        role_name = config.get('name', 'Verified')
+        
+        # Create role via Discord API
+        headers = {
+            'Authorization': f'Bot {bot_token}',
+            'Content-Type': 'application/json'
+        }
+        
+        role_data = {
+            'name': role_name,
+            'color': 0x00ff00,  # Green color
+            'hoist': False,
+            'mentionable': False,
+            'permissions': '0'  # No special permissions
+        }
+        
+        response = requests.post(
+            f'https://discord.com/api/v10/guilds/{guild_id}/roles',
+            headers=headers,
+            json=role_data
+        )
+        
+        if response.status_code == 200:
+            role_info = response.json()
+            return {
+                "success": True,
+                "role_id": role_info['id'],
+                "role_name": role_info['name']
+            }
+        else:
+            return {
+                "success": False,
+                "error": f"Discord API error: {response.status_code} - {response.text}"
+            }
+            
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
 def get_guild_channels(guild_id):
     """Get guild channels - this would typically come from Discord API"""
     # For now, return mock data - in production this should fetch from Discord
