@@ -479,39 +479,54 @@
         // Unified save all settings function
         async function saveAllSettings() {
             try {
-                // Collect all form data from the page with organization name sanitization
+                // Show saving indicator
+                showNotification('Saving all settings...', 'info');
+                
+                // Collect all form data from the page with proper field mapping
                 const orgValue = document.getElementById('required-org')?.value;
                 const sanitizedOrg = sanitizeOrganizationName(orgValue);
                 
-                const verificationData = {
+                // Collect all configuration data in single payload matching database schema
+                const configData = {
+                    // Organization and verification settings
                     organization: sanitizedOrg,
                     verified_role_name: document.getElementById('verification-role')?.value || null,
-                    log_channel: document.getElementById('verification-channel')?.value || null,
-                    enable_verification: document.getElementById('enable-verification')?.checked || false
+                    log_channel_id: document.getElementById('verification-channel')?.value || null,
+                    enable_verification: document.getElementById('enable-verification')?.checked !== false,
+                    
+                    // Status monitoring settings  
+                    updates_channel_id: document.getElementById('status-channel')?.value || null,
+                    lifecycle_channel_id: document.getElementById('lifecycle-channel')?.value || null,
+                    enable_monitoring: document.getElementById('enable-monitoring')?.checked !== false,
+                    
+                    // Additional settings
+                    command_prefix: '!', // Default command prefix
+                    enable_logging: true // Default logging enabled
                 };
 
-                const monitoringData = {
-                    updates_channel: document.getElementById('status-channel')?.value || null,
-                    lifecycle_channel: document.getElementById('lifecycle-channel')?.value || null,
-                    enable_monitoring: document.getElementById('enable-monitoring')?.checked || false
-                };
+                console.log('Saving complete configuration:', configData);
 
-                console.log('Saving all settings:', { verificationData, monitoringData });
-
-                // Save all configurations sequentially 
-                const verificationResult = await saveConfiguration(verificationData, 'verification');
-                const monitoringResult = await saveConfiguration(monitoringData, 'monitoring');
-
-                if (verificationResult && monitoringResult) {
+                // Save all configurations in single request to maintain data consistency
+                const response = await fetch(`/api/guild/<%= guild.id %>/config`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(configData)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok && result.success) {
                     showNotification('All settings saved successfully!', 'success');
                     // Refresh the data to show updated values
                     setTimeout(() => refreshConfigurationData(), 1000);
                 } else {
-                    showNotification('Some settings failed to save. Please try again.', 'error');
+                    showNotification(result.error || 'Failed to save settings. Please try again.', 'error');
                 }
             } catch (error) {
                 console.error('Error saving all settings:', error);
-                showNotification('Failed to save settings. Please try again.', 'error');
+                showNotification('Network error occurred while saving settings.', 'error');
             }
         }
 
