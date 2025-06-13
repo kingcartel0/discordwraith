@@ -738,6 +738,107 @@ app.get('/api/stats', (req, res) => {
   });
 });
 
+// API endpoint for guild channels
+app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
+  try {
+    const { guildId } = req.params;
+    
+    // Verify user has access to this guild
+    const guilds = await fetchUserGuilds(req.user.accessToken);
+    const userGuild = guilds?.find(g => g.id === guildId);
+    
+    if (!userGuild) {
+      return res.status(403).json({ error: 'Access denied to this guild' });
+    }
+    
+    const botToken = process.env.DISCORD_BOT_TOKEN;
+    if (!botToken) {
+      return res.status(500).json({ error: 'Bot token not configured' });
+    }
+    
+    // Fetch channels from Discord API
+    const channelsResponse = await fetch(`https://discord.com/api/v10/guilds/${guildId}/channels`, {
+      headers: {
+        'Authorization': `Bot ${botToken}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    if (!channelsResponse.ok) {
+      throw new Error(`Discord API error: ${channelsResponse.status}`);
+    }
+    
+    const channels = await channelsResponse.json();
+    
+    // Filter and format text channels
+    const textChannels = channels
+      .filter(channel => channel.type === 0) // GUILD_TEXT type
+      .map(channel => ({
+        id: channel.id,
+        name: channel.name,
+        type: 'text'
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    
+    res.json(textChannels);
+    
+  } catch (error) {
+    console.error('Error fetching guild channels:', error);
+    res.status(500).json({ error: 'Failed to fetch channels' });
+  }
+});
+
+// API endpoint for guild roles
+app.get('/api/guild/:guildId/roles', requireAuth, async (req, res) => {
+  try {
+    const { guildId } = req.params;
+    
+    // Verify user has access to this guild
+    const guilds = await fetchUserGuilds(req.user.accessToken);
+    const userGuild = guilds?.find(g => g.id === guildId);
+    
+    if (!userGuild) {
+      return res.status(403).json({ error: 'Access denied to this guild' });
+    }
+    
+    const botToken = process.env.DISCORD_BOT_TOKEN;
+    if (!botToken) {
+      return res.status(500).json({ error: 'Bot token not configured' });
+    }
+    
+    // Fetch roles from Discord API
+    const rolesResponse = await fetch(`https://discord.com/api/v10/guilds/${guildId}/roles`, {
+      headers: {
+        'Authorization': `Bot ${botToken}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    if (!rolesResponse.ok) {
+      throw new Error(`Discord API error: ${rolesResponse.status}`);
+    }
+    
+    const roles = await rolesResponse.json();
+    
+    // Filter and format roles (exclude @everyone and bot roles)
+    const userRoles = roles
+      .filter(role => role.name !== '@everyone' && !role.managed)
+      .map(role => ({
+        id: role.id,
+        name: role.name,
+        color: role.color,
+        position: role.position
+      }))
+      .sort((a, b) => b.position - a.position); // Sort by position (highest first)
+    
+    res.json(userRoles);
+    
+  } catch (error) {
+    console.error('Error fetching guild roles:', error);
+    res.status(500).json({ error: 'Failed to fetch roles' });
+  }
+});
+
 // Helper functions to get real status information
 async function getBotStatusInfo() {
   try {
