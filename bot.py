@@ -2720,6 +2720,25 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
 @bot.tree.command(name="check_code", description="Check your current verification code status")
 async def slash_check_code(interaction: discord.Interaction):
     """Check the user's current verification code status"""
+    # Check license first (bypass for bot managers)
+    if not is_bot_manager(interaction.user.id):
+        if not licensing_system.check_guild_license(interaction.guild.id):
+            embed = discord.Embed(
+                title="🔒 License Required",
+                description="This server requires an active license to use bot commands.",
+                color=discord.Color.orange()
+            )
+            embed.add_field(
+                name="How to activate:",
+                value="1. Get a license code from a bot manager\n2. Click the button below\n3. Enter your CARTEL-XXXXXXXXXXXXXXX code",
+                inline=False
+            )
+            embed.set_footer(text="Contact your server administrators for a license code")
+            
+            view = LicensePromptView()
+            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+            return
+    
     user_id = interaction.user.id
     
     try:
@@ -4187,6 +4206,25 @@ class VerificationView(discord.ui.View):
 @app_commands.describe(sc_handle="Star Citizen handle to look up")
 async def slash_profile(interaction: discord.Interaction, sc_handle: str):
     """Fetch and display Star Citizen profile information"""
+    # Check license first (bypass for bot managers)
+    if not is_bot_manager(interaction.user.id):
+        if not licensing_system.check_guild_license(interaction.guild.id):
+            embed = discord.Embed(
+                title="🔒 License Required",
+                description="This server requires an active license to use bot commands.",
+                color=discord.Color.orange()
+            )
+            embed.add_field(
+                name="How to activate:",
+                value="1. Get a license code from a bot manager\n2. Click the button below\n3. Enter your CARTEL-XXXXXXXXXXXXXXX code",
+                inline=False
+            )
+            embed.set_footer(text="Contact your server administrators for a license code")
+            
+            view = LicensePromptView()
+            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+            return
+    
     try:
         # Check if interaction is already expired
         if interaction.is_expired():
@@ -4599,7 +4637,29 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
 @app_commands.default_permissions(administrator=True)
 async def slash_verification_panel(interaction: discord.Interaction):
     """Send an embedded verification panel with button to the current channel"""
-    await interaction.response.defer(ephemeral=True)
+    # Check license first (bypass for bot managers)
+    if not is_bot_manager(interaction.user.id):
+        if not licensing_system.check_guild_license(interaction.guild.id):
+            embed = discord.Embed(
+                title="🔒 License Required",
+                description="This server requires an active license to use bot commands.",
+                color=discord.Color.orange()
+            )
+            embed.add_field(
+                name="How to activate:",
+                value="1. Get a license code from a bot manager\n2. Click the button below\n3. Enter your CARTEL-XXXXXXXXXXXXXXX code",
+                inline=False
+            )
+            embed.set_footer(text="Contact your server administrators for a license code")
+            
+            view = LicensePromptView()
+            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+            return
+    
+    try:
+        await interaction.response.defer(ephemeral=True)
+    except discord.NotFound:
+        return
     
     # Get guild-specific settings
     guild_org = get_guild_organization(interaction.guild.id)
