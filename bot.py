@@ -3580,7 +3580,18 @@ class CompleteVerificationView(discord.ui.View):
                 description=f"Your verification code was generated for `{code_data['sc_handle']}`, but you're trying to verify `{self.sc_handle}`.",
                 color=discord.Color.red()
             )
+            embed.add_field(
+                name="🔄 How to Fix",
+                value=f"• Use the correct handle: `{code_data['sc_handle']}`\n• Or generate a new code for `{self.sc_handle}` using the verification panel",
+                inline=False
+            )
+            embed.add_field(
+                name="🔍 Debug Information",
+                value=f"**Expected handle:** {code_data['sc_handle']}\n**Provided handle:** {self.sc_handle}\n**Verification code:** {code_data['verification_code']}",
+                inline=False
+            )
             await interaction.followup.send(embed=embed, ephemeral=True)
+            logger.warning(f"Handle mismatch: expected '{code_data['sc_handle']}', got '{self.sc_handle}' for user {interaction.user.id}")
             return
         
         verification_code = code_data['verification_code']
@@ -3612,6 +3623,29 @@ class CompleteVerificationView(discord.ui.View):
                       f"4. Make sure the code is visible in your public profile",
                 inline=False
             )
+            
+            # Check if there are other CARTEL codes in the profile for debugging
+            import re
+            try:
+                # Get all bio text and check for old codes
+                response = await asyncio.get_event_loop().run_in_executor(
+                    None,
+                    lambda: verifier.session.get(profile_url, timeout=10)
+                )
+                if response.status_code == 200:
+                    from bs4 import BeautifulSoup
+                    soup = BeautifulSoup(response.content, 'html.parser')
+                    bio_elements = soup.find_all(text=re.compile(r'CARTEL-\d{10}'))
+                    if bio_elements:
+                        old_codes = [match.group() for element in bio_elements for match in re.finditer(r'CARTEL-\d{10}', str(element))]
+                        if old_codes and old_codes[0] != verification_code:
+                            fail_embed.add_field(
+                                name="⚠️ Old Code Detected",
+                                value=f"Found old verification code: `{old_codes[0]}`\nPlease replace it with the new code: `{verification_code}`",
+                                inline=False
+                            )
+            except Exception:
+                pass  # Silent fail for debugging feature
             
             await message.edit(embed=fail_embed)
             return

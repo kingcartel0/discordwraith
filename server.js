@@ -1114,18 +1114,25 @@ app.post('/api/guild/:guildId/monitoring', requireAuth, async (req, res) => {
 app.post('/api/guild/:guildId/logging', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
-    const config = req.body;
+    let config = req.body;
     
     console.log(`Saving logging config for guild ${guildId}:`, config);
     
+    // Normalize field names for database consistency
+    const normalizedConfig = {
+      log_channel: config.logChannel || config.log_channel || null,
+      command_prefix: config.commandPrefix || config.command_prefix || '!',
+      enable_logging: config.enableLogging !== undefined ? config.enableLogging : config.enable_logging !== undefined ? config.enable_logging : true
+    };
+    
     // Save to database using Python script
-    const result = await executePythonScript('save_logging', guildId, config);
+    const result = await executePythonScript('save_logging', guildId, normalizedConfig);
     
     if (result.success) {
       res.json({ 
         success: true, 
         message: 'Logging settings saved successfully',
-        config: config
+        config: normalizedConfig
       });
     } else {
       res.status(500).json({ error: 'Failed to save logging settings to database' });
