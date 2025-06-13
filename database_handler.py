@@ -39,6 +39,9 @@ def execute_operation():
         elif operation == 'save_monitoring':
             result = save_monitoring_config(guild_id, config_data)
             print(json.dumps({"success": result}))
+        elif operation == 'save_config':
+            result = save_complete_config(guild_id, config_data)
+            print(json.dumps({"success": result}))
         elif operation == 'get_config':
             conn = get_db_connection()
             if not conn:
@@ -179,6 +182,74 @@ def save_monitoring_config(guild_id, config):
                     updates_channel_id,
                     lifecycle_channel_id,
                     config.get('enable_monitoring', True)
+                ))
+                conn.commit()
+                return True
+    except Exception as e:
+        return False
+
+def save_complete_config(guild_id, config):
+    """Save complete guild configuration with all settings"""
+    try:
+        conn = get_db_connection()
+        if not conn:
+            return False
+        with conn:
+            with conn.cursor() as cursor:
+                # Handle channel ID conversions properly
+                log_channel_id = None
+                if config.get('log_channel_id'):
+                    try:
+                        log_channel_id = int(config.get('log_channel_id'))
+                    except (ValueError, TypeError):
+                        log_channel_id = None
+                
+                updates_channel_id = None
+                if config.get('updates_channel_id'):
+                    try:
+                        updates_channel_id = int(config.get('updates_channel_id'))
+                    except (ValueError, TypeError):
+                        updates_channel_id = None
+                
+                lifecycle_channel_id = None
+                if config.get('lifecycle_channel_id'):
+                    try:
+                        lifecycle_channel_id = int(config.get('lifecycle_channel_id'))
+                    except (ValueError, TypeError):
+                        lifecycle_channel_id = None
+                
+                # Ensure organization is uppercase and clean
+                organization = config.get('organization', '').upper().strip() if config.get('organization') else None
+                
+                cursor.execute('''
+                    INSERT INTO guild_config (
+                        guild_id, organization, verified_role_name, log_channel_id,
+                        updates_channel_id, lifecycle_channel_id, command_prefix,
+                        enable_verification, enable_monitoring, enable_logging
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT(guild_id) DO UPDATE SET
+                    organization = EXCLUDED.organization,
+                    verified_role_name = EXCLUDED.verified_role_name,
+                    log_channel_id = EXCLUDED.log_channel_id,
+                    updates_channel_id = EXCLUDED.updates_channel_id,
+                    lifecycle_channel_id = EXCLUDED.lifecycle_channel_id,
+                    command_prefix = EXCLUDED.command_prefix,
+                    enable_verification = EXCLUDED.enable_verification,
+                    enable_monitoring = EXCLUDED.enable_monitoring,
+                    enable_logging = EXCLUDED.enable_logging,
+                    updated_at = CURRENT_TIMESTAMP
+                ''', (
+                    int(guild_id),
+                    organization,
+                    config.get('verified_role_name'),
+                    log_channel_id,
+                    updates_channel_id,
+                    lifecycle_channel_id,
+                    config.get('command_prefix', '!'),
+                    config.get('enable_verification', True),
+                    config.get('enable_monitoring', True),
+                    config.get('enable_logging', True)
                 ))
                 conn.commit()
                 return True
