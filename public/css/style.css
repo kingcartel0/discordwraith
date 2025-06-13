@@ -973,7 +973,8 @@ body {
     gap: 0.5rem;
 }
 
-.status-indicator {
+/* Bot dashboard status indicators (rectangular badges) */
+.bot-status-indicator {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -983,12 +984,12 @@ body {
     font-weight: 500;
 }
 
-.status-indicator.active {
+.bot-status-indicator.active {
     background: rgba(16, 185, 129, 0.1);
     border: 1px solid rgba(16, 185, 129, 0.3);
 }
 
-.status-indicator.inactive {
+.bot-status-indicator.inactive {
     background: rgba(107, 114, 128, 0.1);
     border: 1px solid rgba(107, 114, 128, 0.3);
 }
@@ -2821,27 +2822,7 @@ body {
     margin-top: 2rem;
 }
 
-.status-indicator {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    animation: pulse 2s infinite;
-}
-
-.status-indicator.operational {
-    background-color: #22c55e;
-    box-shadow: 0 0 10px rgba(34, 197, 94, 0.5);
-}
-
-.status-indicator.degraded {
-    background-color: #f59e0b;
-    box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
-}
-
-.status-indicator.major-outage {
-    background-color: #ef4444;
-    box-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
-}
+/* Remove duplicate definition - using the one with .overall-status selector below */
 
 @keyframes pulse {
     0%, 100% { transform: scale(1); opacity: 1; }
@@ -3506,11 +3487,14 @@ section {
 }
 
 .overall-status .status-indicator {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
     flex-shrink: 0;
     display: inline-block;
+    min-width: 16px;
+    min-height: 16px;
+    box-sizing: border-box;
 }
 
 .overall-status .status-indicator.operational {
