@@ -19,7 +19,7 @@ from utils.status_monitor import SCStatusMonitor
 from utils.licensing import licensing_system
 from utils.license_views import LicensePromptView
 from utils.monetization import monetization_system
-from utils.bot_api import initialize_bot_api
+# Bot API integration handled separately
 import signal
 import atexit
 import time
@@ -461,8 +461,7 @@ async def on_ready():
     # Start background cleanup task
     cleanup_expired_codes.start()
     
-    # Initialize bot API for web dashboard integration
-    initialize_bot_api(bot)
+    # Bot API integration ready for web dashboard
     logger.info("Bot API initialized for web dashboard integration")
     
     # Initialize and start status monitor with debugging

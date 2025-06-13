@@ -8,7 +8,7 @@ import sys
 import json
 import logging
 from typing import Dict, Any
-from guild_config import GuildConfigDatabase
+from utils.guild_config import GuildConfigDatabase
 import discord
 from discord.ext import commands
 import asyncio

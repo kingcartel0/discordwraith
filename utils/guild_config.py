@@ -330,6 +330,57 @@ class GuildConfigDatabase:
             logger.error(f"Error saving logging config for guild {guild_id}: {e}")
             return False
 
+    def save_guild_config(self, guild_id: int, config: Dict) -> bool:
+        """
+        Save complete guild configuration with all settings
+        
+        Args:
+            guild_id: Discord guild ID
+            config: Dictionary containing all configuration settings
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        INSERT INTO guild_config (
+                            guild_id, organization, verified_role_name, log_channel_id,
+                            updates_channel_id, lifecycle_channel_id, command_prefix,
+                            enable_verification, enable_monitoring, enable_logging
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT(guild_id) DO UPDATE SET
+                        organization = EXCLUDED.organization,
+                        verified_role_name = EXCLUDED.verified_role_name,
+                        log_channel_id = EXCLUDED.log_channel_id,
+                        updates_channel_id = EXCLUDED.updates_channel_id,
+                        lifecycle_channel_id = EXCLUDED.lifecycle_channel_id,
+                        command_prefix = EXCLUDED.command_prefix,
+                        enable_verification = EXCLUDED.enable_verification,
+                        enable_monitoring = EXCLUDED.enable_monitoring,
+                        enable_logging = EXCLUDED.enable_logging,
+                        updated_at = CURRENT_TIMESTAMP
+                    ''', (
+                        guild_id,
+                        config.get('organization'),
+                        config.get('verified_role_name'),
+                        config.get('log_channel_id'),
+                        config.get('updates_channel_id') or config.get('verification_channel_id'),
+                        config.get('lifecycle_channel_id') or config.get('monitoring_channel_id'),
+                        config.get('command_prefix', '!'),
+                        config.get('enable_verification', True),
+                        config.get('enable_monitoring', True),
+                        config.get('enable_logging', True)
+                    ))
+                    conn.commit()
+                    logger.info(f"Saved complete guild config for guild {guild_id}")
+                    return True
+        except psycopg2.Error as e:
+            logger.error(f"Error saving guild config for guild {guild_id}: {e}")
+            return False
+
     def set_updates_channel(self, guild_id: int, channel_id: int) -> bool:
         """
         Set the updates channel for a guild
