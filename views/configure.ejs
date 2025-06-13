@@ -561,86 +561,90 @@
             try {
                 showNotification('Loading guild configuration...', 'info');
                 
-                // Fetch complete guild configuration from bot API
-                const configResponse = await fetch(`/api/guild/<%= guild.id %>/config`);
+                // Fetch channels and roles data separately for better reliability
+                const [configResponse, channelsResponse, rolesResponse] = await Promise.all([
+                    fetch(`/api/guild/<%= guild.id %>/config`),
+                    fetch(`/api/guild/<%= guild.id %>/channels`),
+                    fetch(`/api/guild/<%= guild.id %>/roles`)
+                ]);
+                
+                // Process configuration data
+                let config = {};
                 if (configResponse.ok) {
-                    const data = await configResponse.json();
-                    const config = data.config;
-                    
-                    if (config.error) {
-                        console.error('Bot API error:', config.error);
-                        showNotification('Failed to load bot configuration', 'error');
-                        return;
-                    }
-                    
-                    // Store configuration data globally for persistence
+                    const configData = await configResponse.json();
+                    config = configData.config || configData;
                     window.guildConfig = config;
-                    console.log('Complete guild configuration loaded:', config);
-                    
-                    // Populate channels from real Discord data first
-                    if (config.channels) {
-                        await populateChannelSelects(config.channels);
-                        console.log('Channels populated:', config.channels.length);
-                    }
-                    
-                    // Populate roles from real Discord data
-                    if (config.roles) {
-                        await populateRoleSelects(config.roles);
-                        console.log('Roles populated:', config.roles.length);
-                    }
-                    
-                    // Wait for DOM elements to be fully populated before loading settings
-                    await new Promise(resolve => setTimeout(resolve, 200));
-                    
-                    // Comprehensive check for existing bot configuration in database
-                    const hasStoredConfig = config.stored_config && typeof config.stored_config === 'object';
-                    let hasValidConfig = false;
-                    
-                    if (hasStoredConfig) {
-                        // Check each possible configuration field for real data
-                        const configFields = [
-                            config.stored_config.organization,
-                            config.stored_config.verified_role_name,
-                            config.stored_config.log_channel_id,
-                            config.stored_config.updates_channel_id,
-                            config.stored_config.lifecycle_channel_id,
-                            config.stored_config.command_prefix
-                        ];
-                        
-                        // Configuration exists if any field has meaningful data
-                        hasValidConfig = configFields.some(field => {
-                            return field !== null && field !== undefined && field !== '' && field !== 0;
-                        });
-                        
-                        console.log('Database configuration analysis:');
-                        console.log('- Organization:', config.stored_config.organization || 'Not set');
-                        console.log('- Verified role:', config.stored_config.verified_role_name || 'Not set');
-                        console.log('- Log channel:', config.stored_config.log_channel_id || 'Not set');
-                        console.log('- Updates channel:', config.stored_config.updates_channel_id || 'Not set');
-                        console.log('- Lifecycle channel:', config.stored_config.lifecycle_channel_id || 'Not set');
-                        console.log('- Command prefix:', config.stored_config.command_prefix || 'Not set');
-                        console.log('- Has valid saved configuration:', hasValidConfig);
-                    }
-                    
-                    if (hasValidConfig) {
-                        console.log('Loading existing bot configuration from database');
-                        await loadCurrentSettings(config.stored_config);
-                        showNotification('Bot configuration loaded from database', 'success');
-                    } else {
-                        console.log('No bot configuration found in database, showing defaults');
-                        await loadDefaultSettings();
-                        showNotification('No saved configuration found - showing defaults', 'info');
-                    }
-                    
-                    // Show bot status info
-                    if (config.bot_presence) {
-                        showNotification(`Bot is active in ${config.guild_name} (${config.guild_member_count} members)`, 'success');
-                    }
-                    
-                } else {
-                    console.error('Failed to load guild config:', configResponse.status);
-                    showNotification('Failed to load guild configuration', 'error');
+                    console.log('Guild configuration loaded:', config);
                 }
+                
+                // Process channels data
+                if (channelsResponse.ok) {
+                    const channelsData = await channelsResponse.json();
+                    console.log('Channels data received:', channelsData);
+                    await populateChannelSelects(channelsData);
+                    console.log('Channels populated from API');
+                } else {
+                    console.warn('Failed to load channels:', channelsResponse.status);
+                }
+                
+                // Process roles data
+                if (rolesResponse.ok) {
+                    const rolesData = await rolesResponse.json();
+                    console.log('Roles data received:', rolesData);
+                    await populateRoleSelects(rolesData);
+                    console.log('Roles populated from API');
+                } else {
+                    console.warn('Failed to load roles:', rolesResponse.status);
+                }
+                    
+                // Wait for DOM elements to be fully populated before loading settings
+                await new Promise(resolve => setTimeout(resolve, 200));
+                    
+                // Comprehensive check for existing bot configuration in database
+                const hasStoredConfig = config.stored_config && typeof config.stored_config === 'object';
+                let hasValidConfig = false;
+                
+                if (hasStoredConfig) {
+                    // Check each possible configuration field for real data
+                    const configFields = [
+                        config.stored_config.organization,
+                        config.stored_config.verified_role_name,
+                        config.stored_config.log_channel_id,
+                        config.stored_config.updates_channel_id,
+                        config.stored_config.lifecycle_channel_id,
+                        config.stored_config.command_prefix
+                    ];
+                    
+                    // Configuration exists if any field has meaningful data
+                    hasValidConfig = configFields.some(field => {
+                        return field !== null && field !== undefined && field !== '' && field !== 0;
+                    });
+                    
+                    console.log('Database configuration analysis:');
+                    console.log('- Organization:', config.stored_config.organization || 'Not set');
+                    console.log('- Verified role:', config.stored_config.verified_role_name || 'Not set');
+                    console.log('- Log channel:', config.stored_config.log_channel_id || 'Not set');
+                    console.log('- Updates channel:', config.stored_config.updates_channel_id || 'Not set');
+                    console.log('- Lifecycle channel:', config.stored_config.lifecycle_channel_id || 'Not set');
+                    console.log('- Command prefix:', config.stored_config.command_prefix || 'Not set');
+                    console.log('- Has valid saved configuration:', hasValidConfig);
+                }
+                
+                if (hasValidConfig) {
+                    console.log('Loading existing bot configuration from database');
+                    await loadCurrentSettings(config.stored_config);
+                    showNotification('Bot configuration loaded from database', 'success');
+                } else {
+                    console.log('No bot configuration found in database, showing defaults');
+                    await loadDefaultSettings();
+                    showNotification('No saved configuration found - showing defaults', 'info');
+                }
+                
+                // Show bot status info if available
+                if (config.bot_presence) {
+                    showNotification(`Bot is active in ${config.guild_name || 'this server'} (${config.guild_member_count || 0} members)`, 'success');
+                }
+                
             } catch (error) {
                 console.error('Error loading guild data:', error);
                 showNotification('Error connecting to bot API', 'error');
@@ -648,57 +652,85 @@
         }
         
         // Populate channel selects with real Discord channels
-        function populateChannelSelects(channels) {
-            const channelSelects = document.querySelectorAll('select[name*="Channel"], select[name*="channel"]');
+        async function populateChannelSelects(channels) {
+            console.log('Populating channels:', channels);
             
-            channelSelects.forEach(select => {
-                // Clear existing options except the first (placeholder)
-                const firstOption = select.firstElementChild;
+            // Get all channel select elements by their specific IDs
+            const channelSelects = [
+                document.getElementById('verification-channel'),
+                document.getElementById('status-channel'), 
+                document.getElementById('lifecycle-channel')
+            ].filter(Boolean);
+            
+            console.log('Found channel selects:', channelSelects.length);
+            
+            for (const select of channelSelects) {
+                // Preserve the first option (placeholder)
+                const placeholder = select.querySelector('option[value=""]');
                 select.innerHTML = '';
-                if (firstOption) {
-                    select.appendChild(firstOption);
+                
+                if (placeholder) {
+                    select.appendChild(placeholder);
                 }
                 
-                // Add real channels
-                channels.forEach(channel => {
-                    if (channel.type === 'text' && channel.bot_can_send) {
-                        const option = document.createElement('option');
-                        option.value = channel.id;
-                        option.textContent = `#${channel.name}`;
-                        select.appendChild(option);
-                    }
-                });
-            });
+                // Add channels from Discord API
+                if (channels && channels.length > 0) {
+                    channels.forEach(channel => {
+                        if (channel.type === 'text' || channel.type === 0) {
+                            const option = document.createElement('option');
+                            option.value = channel.id;
+                            option.textContent = `#${channel.name}`;
+                            select.appendChild(option);
+                            console.log(`Added channel: #${channel.name} (${channel.id})`);
+                        }
+                    });
+                } else {
+                    console.warn('No channels data available');
+                }
+            }
         }
         
         // Populate role selects with real Discord roles
-        function populateRoleSelects(roles) {
-            const roleSelects = document.querySelectorAll('select[name*="Role"], select[name*="role"]');
+        async function populateRoleSelects(roles) {
+            console.log('Populating roles:', roles);
             
-            roleSelects.forEach(select => {
-                // Clear existing options except the first (placeholder)
-                const firstOption = select.firstElementChild;
-                select.innerHTML = '';
-                if (firstOption) {
-                    select.appendChild(firstOption);
-                }
-                
-                // Add "Create New Role" option
-                const createOption = document.createElement('option');
-                createOption.value = 'create-new';
-                createOption.textContent = '✨ Create New "Verified" Role';
-                select.appendChild(createOption);
-                
-                // Add real roles that bot can assign
+            // Get the verification role select element
+            const roleSelect = document.getElementById('verification-role');
+            if (!roleSelect) {
+                console.error('Role select element not found');
+                return;
+            }
+            
+            console.log('Found role select element');
+            
+            // Preserve the first option (placeholder)
+            const placeholder = roleSelect.querySelector('option[value=""]');
+            roleSelect.innerHTML = '';
+            
+            if (placeholder) {
+                roleSelect.appendChild(placeholder);
+            }
+            
+            // Add "Create New Role" option
+            const createOption = document.createElement('option');
+            createOption.value = 'create-new';
+            createOption.textContent = '✨ Create New "Verified" Role';
+            roleSelect.appendChild(createOption);
+            
+            // Add roles from Discord API
+            if (roles && roles.length > 0) {
                 roles.forEach(role => {
-                    if (role.bot_can_assign) {
+                    if (role.name !== '@everyone') {
                         const option = document.createElement('option');
                         option.value = role.name;
                         option.textContent = `@${role.name}`;
-                        select.appendChild(option);
+                        roleSelect.appendChild(option);
+                        console.log(`Added role: @${role.name} (${role.id})`);
                     }
                 });
-            });
+            } else {
+                console.warn('No roles data available');
+            }
         }
         
         // Load current settings into form fields with comprehensive data population
