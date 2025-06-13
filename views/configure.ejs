@@ -360,9 +360,11 @@
                         populateRoleSelects(config.roles);
                     }
                     
-                    // Load current bot configuration settings
-                    if (config.stored_config) {
+                    // Load current bot configuration settings or show defaults
+                    if (config.stored_config && config.has_database_config) {
                         loadCurrentSettings(config.stored_config);
+                    } else {
+                        loadDefaultSettings();
                     }
                     
                     // Show bot status info
@@ -434,41 +436,85 @@
             });
         }
         
-        // Load current settings into form fields
+        // Load current settings into form fields with comprehensive data population
         function loadCurrentSettings(storedConfig) {
+            console.log('Loading stored configuration:', storedConfig);
+            
             // Load organization setting
-            const orgInput = document.querySelector('input[name="requiredOrg"]');
+            const orgInput = document.getElementById('required-org');
             if (orgInput && storedConfig.organization) {
                 orgInput.value = storedConfig.organization;
+                console.log('Set organization:', storedConfig.organization);
             }
             
             // Load verification role setting
-            const roleSelect = document.querySelector('select[name*="Role"]');
+            const roleSelect = document.getElementById('verification-role');
             if (roleSelect && storedConfig.verified_role_name) {
-                roleSelect.value = storedConfig.verified_role_name;
+                // Wait for roles to be populated first, then set value
+                setTimeout(() => {
+                    roleSelect.value = storedConfig.verified_role_name;
+                    console.log('Set verification role:', storedConfig.verified_role_name);
+                }, 100);
             }
             
-            // Load channel settings
-            if (storedConfig.log_channel_id) {
-                const logChannelSelect = document.querySelector('select[name*="verificationChannel"]');
-                if (logChannelSelect) {
-                    logChannelSelect.value = storedConfig.log_channel_id;
-                }
+            // Load verification channel (log channel)
+            const verificationChannelSelect = document.getElementById('verificationChannel');
+            if (verificationChannelSelect && storedConfig.log_channel_id) {
+                setTimeout(() => {
+                    verificationChannelSelect.value = storedConfig.log_channel_id;
+                    console.log('Set verification channel:', storedConfig.log_channel_id);
+                }, 100);
             }
             
-            if (storedConfig.updates_channel_id) {
-                const updatesChannelSelect = document.querySelector('select[name*="updatesChannel"]');
-                if (updatesChannelSelect) {
+            // Load updates channel
+            const updatesChannelSelect = document.getElementById('updatesChannel');
+            if (updatesChannelSelect && storedConfig.updates_channel_id) {
+                setTimeout(() => {
                     updatesChannelSelect.value = storedConfig.updates_channel_id;
-                }
+                    console.log('Set updates channel:', storedConfig.updates_channel_id);
+                }, 100);
             }
             
-            if (storedConfig.lifecycle_channel_id) {
-                const lifecycleChannelSelect = document.querySelector('select[name*="lifecycleChannel"]');
-                if (lifecycleChannelSelect) {
+            // Load lifecycle channel
+            const lifecycleChannelSelect = document.getElementById('lifecycleChannel');
+            if (lifecycleChannelSelect && storedConfig.lifecycle_channel_id) {
+                setTimeout(() => {
                     lifecycleChannelSelect.value = storedConfig.lifecycle_channel_id;
-                }
+                    console.log('Set lifecycle channel:', storedConfig.lifecycle_channel_id);
+                }, 100);
             }
+            
+            // Load logging channel
+            const logChannelSelect = document.getElementById('logChannel');
+            if (logChannelSelect && storedConfig.log_channel_id) {
+                setTimeout(() => {
+                    logChannelSelect.value = storedConfig.log_channel_id;
+                    console.log('Set log channel:', storedConfig.log_channel_id);
+                }, 100);
+            }
+            
+            // Load command prefix
+            const commandPrefixInput = document.getElementById('command-prefix');
+            if (commandPrefixInput && storedConfig.command_prefix) {
+                commandPrefixInput.value = storedConfig.command_prefix;
+            } else if (commandPrefixInput) {
+                commandPrefixInput.value = '!'; // Default value
+            }
+            
+            // Load monitoring enable state
+            const enableMonitoring = document.getElementById('enable-monitoring');
+            if (enableMonitoring) {
+                enableMonitoring.checked = !!(storedConfig.updates_channel_id || storedConfig.lifecycle_channel_id);
+            }
+            
+            // Load logging enable state  
+            const enableLogging = document.getElementById('enable-logging');
+            if (enableLogging) {
+                enableLogging.checked = !!storedConfig.log_channel_id;
+            }
+            
+            // Show configuration status
+            showNotification('Current bot configuration loaded successfully', 'success');
         }
 
         // Form submission handlers
