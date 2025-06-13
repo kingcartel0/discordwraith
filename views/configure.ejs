@@ -119,7 +119,10 @@
                                 <label for="verification-role">Verification Role</label>
                                 <select id="verification-role" name="verificationRole" class="form-select">
                                     <option value="">Select a role to assign upon verification...</option>
-                                    <option value="create-new">Create new "Verified" role</option>
+                                    <option value="create-new" <%= guild.stored_config && guild.stored_config.verified_role_name === 'create-new' ? 'selected' : '' %>>Create new "Verified" role</option>
+                                    <% if (guild.stored_config && guild.stored_config.verified_role_name && guild.stored_config.verified_role_name !== 'create-new') { %>
+                                    <option value="<%= guild.stored_config.verified_role_name %>" selected><%= guild.stored_config.verified_role_name %></option>
+                                    <% } %>
                                 </select>
                                 <small class="form-help">Role automatically assigned when users verify their Star Citizen account</small>
                             </div>
@@ -128,6 +131,9 @@
                                 <label for="verification-channel">Verification Log Channel</label>
                                 <select id="verification-channel" name="logChannel" class="form-select">
                                     <option value="">Select channel for verification logs...</option>
+                                    <% if (guild.stored_config && guild.stored_config.log_channel_id) { %>
+                                    <option value="<%= guild.stored_config.log_channel_id %>" selected>Channel ID: <%= guild.stored_config.log_channel_id %></option>
+                                    <% } %>
                                 </select>
                                 <small class="form-help">Channel where verification logs will be posted (same as /setlogchannel command)</small>
                             </div>
@@ -145,6 +151,9 @@
                                 <label for="status-channel">Status Updates Channel</label>
                                 <select id="status-channel" name="statusChannel" class="form-select">
                                     <option value="">Select channel for status updates...</option>
+                                    <% if (guild.stored_config && guild.stored_config.updates_channel_id) { %>
+                                    <option value="<%= guild.stored_config.updates_channel_id %>" selected>Channel ID: <%= guild.stored_config.updates_channel_id %></option>
+                                    <% } %>
                                 </select>
                                 <small class="form-help">Channel where status updates will be posted</small>
                             </div>
@@ -153,13 +162,16 @@
                                 <label for="lifecycle-channel">Lifecycle Events Channel</label>
                                 <select id="lifecycle-channel" name="lifecycleChannel" class="form-select">
                                     <option value="">Select channel for lifecycle events...</option>
+                                    <% if (guild.stored_config && guild.stored_config.lifecycle_channel_id) { %>
+                                    <option value="<%= guild.stored_config.lifecycle_channel_id %>" selected>Channel ID: <%= guild.stored_config.lifecycle_channel_id %></option>
+                                    <% } %>
                                 </select>
                                 <small class="form-help">Channel where bot startup/shutdown notifications will be posted</small>
                             </div>
                             
                             <div class="form-group">
                                 <div class="checkbox-group">
-                                    <input type="checkbox" id="enable-monitoring" name="enableMonitoring">
+                                    <input type="checkbox" id="enable-monitoring" name="enableMonitoring" <%= guild.stored_config && guild.stored_config.enable_monitoring !== false ? 'checked' : '' %>>
                                     <label for="enable-monitoring">Enable automatic status monitoring</label>
                                 </div>
                             </div>
@@ -742,19 +754,7 @@
                 commandPrefixInput.value = '!'; // Default value
             }
             
-            // Load monitoring enable state from database boolean
-            const enableMonitoring = document.getElementById('enable-monitoring');
-            if (enableMonitoring) {
-                enableMonitoring.checked = storedConfig.enable_monitoring !== false;
-                console.log('Set monitoring enabled:', storedConfig.enable_monitoring !== false);
-            }
-            
-            // Load logging enable state from database boolean
-            const enableLogging = document.getElementById('enable-logging');
-            if (enableLogging) {
-                enableLogging.checked = storedConfig.enable_logging !== false;
-                console.log('Set logging enabled:', storedConfig.enable_logging !== false);
-            }
+
             
             // Show configuration status
             showNotification('Current bot configuration loaded successfully', 'success');
