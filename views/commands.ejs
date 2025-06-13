@@ -1,0 +1,78 @@
+<%- include('layout', {title: 'Commands', body: `
+    <section class="commands-header">
+        <div class="container">
+            <h1>Bot Commands</h1>
+            <p>Complete list of all available Discord slash commands organized by category</p>
+        </div>
+    </section>
+
+    <section class="commands-content">
+        <div class="container">
+            <div class="commands-categories">
+                <% 
+                const categories = {};
+                config.all_commands.forEach(cmd => {
+                    if (!categories[cmd.category]) {
+                        categories[cmd.category] = [];
+                    }
+                    categories[cmd.category].push(cmd);
+                });
+                %>
+                
+                <% Object.keys(categories).forEach(category => { %>
+                <div class="category-section">
+                    <h2 class="category-title"><%= category %></h2>
+                    <div class="commands-grid">
+                        <% categories[category].forEach(command => { %>
+                        <div class="command-card">
+                            <div class="command-name"><%= command.name %></div>
+                            <div class="command-description"><%= command.description %></div>
+                        </div>
+                        <% }); %>
+                    </div>
+                </div>
+                <% }); %>
+            </div>
+
+            <div class="usage-guide">
+                <h2>How to Use Commands</h2>
+                <div class="guide-steps">
+                    <div class="guide-step">
+                        <h3>1. Type "/" in Discord</h3>
+                        <p>Start typing "/" in any channel where the bot has permissions</p>
+                    </div>
+                    <div class="guide-step">
+                        <h3>2. Select Command</h3>
+                        <p>Choose the command from the dropdown list that appears</p>
+                    </div>
+                    <div class="guide-step">
+                        <h3>3. Fill Parameters</h3>
+                        <p>Enter any required parameters as prompted by Discord</p>
+                    </div>
+                    <div class="guide-step">
+                        <h3>4. Execute</h3>
+                        <p>Press Enter to execute the command</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="permission-info">
+                <h2>Permission Requirements</h2>
+                <div class="permission-cards">
+                    <div class="permission-card">
+                        <h3>🔓 Everyone</h3>
+                        <p>Basic commands like /profile, /scstatus, /help</p>
+                    </div>
+                    <div class="permission-card">
+                        <h3>👑 Server Admin</h3>
+                        <p>Setup commands like /setup, /setorg, /setrole</p>
+                    </div>
+                    <div class="permission-card">
+                        <h3>🛠️ Bot Manager</h3>
+                        <p>Advanced commands like /generate_license, /restart_bot</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+`}) %>

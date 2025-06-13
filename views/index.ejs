@@ -1,0 +1,94 @@
+<%- include('layout', {title: 'Home', body: `
+    <section class="hero">
+        <div class="hero-container">
+            <div class="hero-content">
+                <h1 class="hero-title">Star Citizen Verification Bot</h1>
+                <p class="hero-subtitle">Advanced Discord verification and organization management for Star Citizen communities</p>
+                <div class="hero-features">
+                    <span class="feature-tag">🔐 Secure Verification</span>
+                    <span class="feature-tag">🏢 Organization Management</span>
+                    <span class="feature-tag">📊 Real-time Status</span>
+                    <span class="feature-tag">🎫 Premium Licensing</span>
+                </div>
+                <div class="hero-buttons">
+                    <a href="${config.invite_url}" class="btn btn-primary">Add to Discord</a>
+                    <a href="/commands" class="btn btn-secondary">View Commands</a>
+                </div>
+            </div>
+            <div class="hero-stats">
+                <div class="stat">
+                    <div class="stat-number">130+</div>
+                    <div class="stat-label">Discord Servers</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-number">33</div>
+                    <div class="stat-label">Commands</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-number">99.9%</div>
+                    <div class="stat-label">Uptime</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="features-overview">
+        <div class="container">
+            <h2 class="section-title">Why Choose Our Bot?</h2>
+            <div class="features-grid">
+                <% config.features.forEach(feature => { %>
+                <div class="feature-card">
+                    <div class="feature-header">
+                        <h3 class="feature-title"><%= feature.title %></h3>
+                    </div>
+                    <p class="feature-description"><%= feature.description %></p>
+                    <div class="feature-commands">
+                        <% feature.commands.forEach(command => { %>
+                        <code class="command-tag"><%= command %></code>
+                        <% }); %>
+                    </div>
+                </div>
+                <% }); %>
+            </div>
+        </div>
+    </section>
+
+    <section class="verification-flow">
+        <div class="container">
+            <h2 class="section-title">Simple Verification Process</h2>
+            <div class="flow-steps">
+                <div class="step">
+                    <div class="step-number">1</div>
+                    <div class="step-content">
+                        <h3>Generate Code</h3>
+                        <p>Use <code>/profile</code> to start verification and get your unique code</p>
+                    </div>
+                </div>
+                <div class="step">
+                    <div class="step-number">2</div>
+                    <div class="step-content">
+                        <h3>Update RSI Profile</h3>
+                        <p>Add the verification code to your Star Citizen profile bio</p>
+                    </div>
+                </div>
+                <div class="step">
+                    <div class="step-number">3</div>
+                    <div class="step-content">
+                        <h3>Complete Verification</h3>
+                        <p>Click verify and get your organization role automatically</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="cta-section">
+        <div class="container">
+            <div class="cta-content">
+                <h2>Ready to Secure Your Star Citizen Community?</h2>
+                <p>Join 130+ Discord servers already using our advanced verification system</p>
+                <a href="${config.invite_url}" class="btn btn-primary btn-large">Add Bot to Server</a>
+            </div>
+        </div>
+    </section>
+`}) %>
