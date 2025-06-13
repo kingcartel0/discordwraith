@@ -6521,10 +6521,10 @@ async def revoke_license_command(interaction: discord.Interaction, serial_code: 
         # Debug logging
         logger.info(f"Attempting to revoke license: '{serial_code}' (length: {len(serial_code)})")
         
-        if not serial_code.startswith("CARTEL-") or len(serial_code) != 23:
+        if not serial_code.startswith("CARTEL-") or len(serial_code) != 22:
             embed = discord.Embed(
                 title="❌ Invalid Format",
-                description=f"License code must be in format: CARTEL-XXXXXXXXXXXXXXX\nReceived: `{serial_code}` (length: {len(serial_code)})",
+                description=f"License code must be in format: CARTEL-XXXXXXXXXXXXXXX (22 characters)\nReceived: `{serial_code}` (length: {len(serial_code)})",
                 color=discord.Color.red()
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
