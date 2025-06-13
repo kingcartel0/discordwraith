@@ -428,6 +428,14 @@ async def on_ready():
     # Register persistent views
     register_persistent_views()
     
+    # Register purchase notification view
+    try:
+        from utils.monetization import PurchaseNotificationView
+        bot.add_view(PurchaseNotificationView("", "", 0))  # Template view for persistence
+        logger.info("Purchase notification view registered successfully")
+    except Exception as e:
+        logger.error(f"Error registering purchase notification view: {e}")
+    
     # Force sync all slash commands globally on startup
     try:
         logger.info("Starting force sync of all slash commands...")
