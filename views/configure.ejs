@@ -482,22 +482,37 @@
                 // Show saving indicator
                 showNotification('Saving all settings...', 'info');
                 
+                // Debug: Log all form elements to check they exist
+                console.log('Form elements check:');
+                console.log('required-org:', document.getElementById('required-org'));
+                console.log('verification-role:', document.getElementById('verification-role'));
+                console.log('verification-channel:', document.getElementById('verification-channel'));
+                console.log('status-channel:', document.getElementById('status-channel'));
+                console.log('lifecycle-channel:', document.getElementById('lifecycle-channel'));
+                console.log('enable-verification:', document.getElementById('enable-verification'));
+                console.log('enable-monitoring:', document.getElementById('enable-monitoring'));
+                
                 // Collect all form data from the page with proper field mapping
-                const orgValue = document.getElementById('required-org')?.value;
+                const orgValue = document.getElementById('required-org')?.value || '';
                 const sanitizedOrg = sanitizeOrganizationName(orgValue);
+                
+                // Convert channel IDs to integers and handle empty values
+                const verificationChannelValue = document.getElementById('verification-channel')?.value;
+                const statusChannelValue = document.getElementById('status-channel')?.value;
+                const lifecycleChannelValue = document.getElementById('lifecycle-channel')?.value;
                 
                 // Collect all configuration data in single payload matching database schema
                 const configData = {
                     // Organization and verification settings
-                    organization: sanitizedOrg,
+                    organization: sanitizedOrg || null,
                     verified_role_name: document.getElementById('verification-role')?.value || null,
-                    log_channel_id: document.getElementById('verification-channel')?.value || null,
-                    enable_verification: document.getElementById('enable-verification')?.checked !== false,
+                    log_channel_id: verificationChannelValue && verificationChannelValue !== '' ? parseInt(verificationChannelValue) : null,
+                    enable_verification: document.getElementById('enable-verification')?.checked === true,
                     
                     // Status monitoring settings  
-                    updates_channel_id: document.getElementById('status-channel')?.value || null,
-                    lifecycle_channel_id: document.getElementById('lifecycle-channel')?.value || null,
-                    enable_monitoring: document.getElementById('enable-monitoring')?.checked !== false,
+                    updates_channel_id: statusChannelValue && statusChannelValue !== '' ? parseInt(statusChannelValue) : null,
+                    lifecycle_channel_id: lifecycleChannelValue && lifecycleChannelValue !== '' ? parseInt(lifecycleChannelValue) : null,
+                    enable_monitoring: document.getElementById('enable-monitoring')?.checked === true,
                     
                     // Additional settings
                     command_prefix: '!', // Default command prefix
@@ -515,9 +530,20 @@
                     body: JSON.stringify(configData)
                 });
                 
-                const result = await response.json();
+                console.log('Response status:', response.status);
+                console.log('Response headers:', response.headers);
                 
-                if (response.ok && result.success) {
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Response error:', errorText);
+                    showNotification(`Server error: ${response.status} - ${errorText}`, 'error');
+                    return;
+                }
+                
+                const result = await response.json();
+                console.log('Save result:', result);
+                
+                if (result.success) {
                     showNotification('All settings saved successfully!', 'success');
                     // Refresh the data to show updated values
                     setTimeout(() => refreshConfigurationData(), 1000);
