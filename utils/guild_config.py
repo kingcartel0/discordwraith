@@ -362,6 +362,31 @@ class GuildConfigDatabase:
         try:
             with psycopg2.connect(self.database_url) as conn:
                 with conn.cursor() as cursor:
+                    # Handle channel ID conversions properly
+                    log_channel_id = None
+                    if config.get('log_channel_id'):
+                        try:
+                            log_channel_id = int(config.get('log_channel_id'))
+                        except (ValueError, TypeError):
+                            log_channel_id = None
+                    
+                    updates_channel_id = None
+                    if config.get('updates_channel_id'):
+                        try:
+                            updates_channel_id = int(config.get('updates_channel_id'))
+                        except (ValueError, TypeError):
+                            updates_channel_id = None
+                    
+                    lifecycle_channel_id = None
+                    if config.get('lifecycle_channel_id'):
+                        try:
+                            lifecycle_channel_id = int(config.get('lifecycle_channel_id'))
+                        except (ValueError, TypeError):
+                            lifecycle_channel_id = None
+                    
+                    # Ensure organization is uppercase and clean
+                    organization = config.get('organization', '').upper().strip() if config.get('organization') else None
+                    
                     cursor.execute('''
                         INSERT INTO guild_config (
                             guild_id, organization, verified_role_name, log_channel_id,
@@ -382,18 +407,18 @@ class GuildConfigDatabase:
                         updated_at = CURRENT_TIMESTAMP
                     ''', (
                         guild_id,
-                        config.get('organization'),
+                        organization,
                         config.get('verified_role_name'),
-                        config.get('log_channel_id'),
-                        config.get('updates_channel_id') or config.get('verification_channel_id'),
-                        config.get('lifecycle_channel_id') or config.get('monitoring_channel_id'),
+                        log_channel_id,
+                        updates_channel_id,
+                        lifecycle_channel_id,
                         config.get('command_prefix', '!'),
                         config.get('enable_verification', True),
                         config.get('enable_monitoring', True),
                         config.get('enable_logging', True)
                     ))
                     conn.commit()
-                    logger.info(f"Saved complete guild config for guild {guild_id}")
+                    logger.info(f"Saved complete guild config for guild {guild_id}: org={organization}, role={config.get('verified_role_name')}, log_ch={log_channel_id}, updates_ch={updates_channel_id}")
                     return True
         except psycopg2.Error as e:
             logger.error(f"Error saving guild config for guild {guild_id}: {e}")

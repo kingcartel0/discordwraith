@@ -132,7 +132,17 @@
                                 <select id="verification-channel" name="logChannel" class="form-select">
                                     <option value="">Select channel for verification logs...</option>
                                     <% if (guild.stored_config && guild.stored_config.log_channel_id) { %>
-                                    <option value="<%= guild.stored_config.log_channel_id %>" selected>Channel ID: <%= guild.stored_config.log_channel_id %></option>
+                                        <% 
+                                        // Find channel name from guild channels if available
+                                        let channelName = `Channel ID: ${guild.stored_config.log_channel_id}`;
+                                        if (guild.channels) {
+                                            const channel = guild.channels.find(c => c.id === guild.stored_config.log_channel_id);
+                                            if (channel) {
+                                                channelName = `#${channel.name}`;
+                                            }
+                                        }
+                                        %>
+                                    <option value="<%= guild.stored_config.log_channel_id %>" selected><%= channelName %></option>
                                     <% } %>
                                 </select>
                                 <small class="form-help">Channel where verification logs will be posted (same as /setlogchannel command)</small>
@@ -152,36 +162,23 @@
                                 <select id="status-channel" name="statusChannel" class="form-select">
                                     <option value="">Select channel for status updates...</option>
                                     <% if (guild.stored_config && guild.stored_config.updates_channel_id) { %>
-                                    <option value="<%= guild.stored_config.updates_channel_id %>" selected>Channel ID: <%= guild.stored_config.updates_channel_id %></option>
+                                        <% 
+                                        // Find channel name from guild channels if available
+                                        let updatesChannelName = `Channel ID: ${guild.stored_config.updates_channel_id}`;
+                                        if (guild.channels) {
+                                            const updatesChannel = guild.channels.find(c => c.id === guild.stored_config.updates_channel_id);
+                                            if (updatesChannel) {
+                                                updatesChannelName = `#${updatesChannel.name}`;
+                                            }
+                                        }
+                                        %>
+                                    <option value="<%= guild.stored_config.updates_channel_id %>" selected><%= updatesChannelName %></option>
                                     <% } %>
                                 </select>
                                 <small class="form-help">Channel where status updates will be posted</small>
                             </div>
                             
-                            <div class="form-group">
-                                <label for="lifecycle-channel">Lifecycle Events Channel</label>
-                                <select id="lifecycle-channel" name="lifecycleChannel" class="form-select">
-                                    <option value="">Select channel for lifecycle events...</option>
-                                    <% if (guild.stored_config && guild.stored_config.lifecycle_channel_id) { %>
-                                    <option value="<%= guild.stored_config.lifecycle_channel_id %>" selected>Channel ID: <%= guild.stored_config.lifecycle_channel_id %></option>
-                                    <% } %>
-                                </select>
-                                <small class="form-help">Channel where bot startup/shutdown notifications will be posted</small>
-                            </div>
-                            
-                            <div class="form-group">
-                                <div class="checkbox-group">
-                                    <input type="checkbox" id="enable-monitoring" name="enableMonitoring" <%= guild.stored_config && guild.stored_config.enable_monitoring !== false ? 'checked' : '' %>>
-                                    <label for="enable-monitoring">Enable automatic status monitoring</label>
-                                </div>
-                            </div>
-                            
-                            <div class="form-group">
-                                <div class="checkbox-group">
-                                    <input type="checkbox" id="enable-verification" name="enableVerification" <%= guild.stored_config && guild.stored_config.enable_verification !== false ? 'checked' : '' %>>
-                                    <label for="enable-verification">Enable user verification system</label>
-                                </div>
-                            </div>
+
                         </div>
                     </div>
 
@@ -950,16 +947,12 @@
                     // Verification settings
                     verified_role_name: document.getElementById('verification-role')?.value || '',
                     log_channel_id: document.getElementById('verification-channel')?.value || '',
-                    enable_verification: document.getElementById('enable-verification')?.checked || false,
                     
                     // Monitoring settings
                     updates_channel_id: document.getElementById('status-channel')?.value || '',
-                    lifecycle_channel_id: document.getElementById('lifecycle-channel')?.value || '',
-                    enable_monitoring: document.getElementById('enable-monitoring')?.checked || false,
                     
                     // Logging settings
-                    command_prefix: document.getElementById('command-prefix')?.value || '!',
-                    enable_logging: document.getElementById('enable-logging')?.checked || false
+                    command_prefix: document.getElementById('command-prefix')?.value || '!'
                 };
                 
                 console.log('Collected form data:', formData);
@@ -985,10 +978,7 @@
                     if (formData.verified_role_name) details.push(`Verification Role: @${formData.verified_role_name}`);
                     if (formData.log_channel_id) details.push(`Verification Channel: Selected`);
                     if (formData.updates_channel_id) details.push(`Status Updates Channel: Selected`);
-                    if (formData.lifecycle_channel_id) details.push(`Lifecycle Channel: Selected`);
-                    if (formData.enable_verification) details.push(`Verification System: Enabled`);
-                    if (formData.enable_monitoring) details.push(`Status Monitoring: Enabled`);
-                    if (formData.enable_logging) details.push(`Logging System: Enabled`);
+                    if (formData.command_prefix) details.push(`Command Prefix: ${formData.command_prefix}`);
                     
                     const successMessage = `All settings saved successfully!\n\n${details.join('\n')}`;
                     showNotification(successMessage, 'success');
