@@ -963,22 +963,46 @@ body {
 .server-status {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
+    min-width: 120px;
 }
 
-/* Removed conflicting status-indicator style - using the round circle version below */
+.status-info {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
 
-/* Removed .active and .inactive status-indicator styles - using operational/degraded/major-outage classes instead */
+.status-indicator {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.status-indicator.active {
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.status-indicator.inactive {
+    background: rgba(107, 114, 128, 0.1);
+    border: 1px solid rgba(107, 114, 128, 0.3);
+}
 
 .status-dot {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
-    position: relative;
+    flex-shrink: 0;
 }
 
 .status-dot.online {
     background: #10b981;
-    box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+    box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
 }
 
 .status-dot.online::after {
