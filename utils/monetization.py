@@ -82,6 +82,31 @@ class MonetizationSystem:
                 logger.error(f"Error checking license code uniqueness: {e}")
                 # Continue to try another code
     
+    def generate_transaction_id(self) -> str:
+        """Generate a unique transaction ID"""
+        while True:
+            # Generate transaction ID in format TXN-XXXXXXXXXX (10 random alphanumeric characters)
+            chars = ''.join(random.choices(string.ascii_uppercase + string.digits, k=10))
+            transaction_id = f"TXN-{chars}"
+            
+            # Check if this transaction ID already exists
+            try:
+                conn = psycopg2.connect(self.database_url)
+                cursor = conn.cursor()
+                cursor.execute("SELECT 1 FROM purchase_records WHERE transaction_id = %s", (transaction_id,))
+                
+                if not cursor.fetchone():
+                    cursor.close()
+                    conn.close()
+                    return transaction_id
+                    
+                cursor.close()
+                conn.close()
+                
+            except Exception as e:
+                logger.error(f"Error checking transaction ID uniqueness: {e}")
+                # Continue to try another transaction ID
+    
     async def handle_entitlement_create(self, entitlement: discord.Entitlement, bot_instance=None):
         """Handle when user purchases a license through Discord monetization"""
         try:
@@ -92,23 +117,25 @@ class MonetizationSystem:
                 logger.error("Entitlement has no user_id")
                 return
             
-            # Generate unique license code
+            # Generate unique license code and transaction ID
             license_code = self.generate_license_code()
+            transaction_id = self.generate_transaction_id()
             
-            # Store purchase record
+            # Store purchase record with transaction ID
             success = self.store_purchase_record(
                 str(entitlement.id), 
                 int(entitlement.user_id), 
                 license_code, 
-                str(entitlement.sku_id)
+                str(entitlement.sku_id),
+                transaction_id
             )
             
             if success:
                 logger.info(f"Purchase record stored for user {entitlement.user_id}: {license_code}")
                 
-                # Send license via DM (with error handling)
+                # Send license via DM with transaction ID (with error handling)
                 try:
-                    await self.send_license_dm(int(entitlement.user_id), license_code, str(entitlement.id), bot_instance)
+                    await self.send_license_dm(int(entitlement.user_id), license_code, str(entitlement.id), bot_instance, transaction_id)
                     logger.info(f"License DM sent successfully to user {entitlement.user_id}")
                 except Exception as dm_error:
                     logger.error(f"Failed to send license DM to user {entitlement.user_id}: {dm_error}")
@@ -214,7 +241,7 @@ class MonetizationSystem:
             logger.error(f"Error searching by license code: {e}")
             return None
     
-    async def send_license_dm(self, user_id: int, license_code: str, entitlement_id: str, bot_instance=None):
+    async def send_license_dm(self, user_id: int, license_code: str, entitlement_id: str, bot_instance=None, transaction_id: str = None):
         """Send license code to user via DM"""
         if not bot_instance:
             logger.warning("Bot instance not available for DM sending")
@@ -286,36 +313,28 @@ class MonetizationSystem:
                 logger.error(f"Could not fetch user {entitlement.user_id} for notification")
                 return
             
-            # Find log channel across all guilds with error handling
-            log_channel = None
+            # Find lifecycle channel across all guilds with error handling
+            lifecycle_channel = None
             try:
                 guild_config_db = GuildConfigDatabase()
                 if bot_instance.guilds:
                     for guild in bot_instance.guilds:
                         try:
-                            # Try log channel first (primary notification channel)
-                            channel_id = guild_config_db.get_log_channel_id(guild.id)
-                            if channel_id:
-                                log_channel = bot_instance.get_channel(channel_id)
-                                if log_channel:
-                                    logger.info(f"Found log channel for purchase notification in guild {guild.name}: #{log_channel.name}")
-                                    break
-                            
-                            # Fallback to lifecycle channel if log channel not configured
+                            # Use lifecycle channel for purchase notifications
                             channel_id = guild_config_db.get_lifecycle_channel_id(guild.id)
                             if channel_id:
-                                log_channel = bot_instance.get_channel(channel_id)
-                                if log_channel:
-                                    logger.info(f"Using lifecycle channel for purchase notification in guild {guild.name}: #{log_channel.name}")
+                                lifecycle_channel = bot_instance.get_channel(channel_id)
+                                if lifecycle_channel:
+                                    logger.info(f"Found lifecycle channel for purchase notification in guild {guild.name}: #{lifecycle_channel.name}")
                                     break
                         except Exception as e:
-                            logger.warning(f"Error checking channels for guild {guild.id}: {e}")
+                            logger.warning(f"Error checking lifecycle channel for guild {guild.id}: {e}")
                             continue
             except Exception as e:
                 logger.error(f"Error initializing guild config database: {e}")
             
-            if not log_channel:
-                logger.warning("No log channel or lifecycle channel configured for purchase notifications")
+            if not lifecycle_channel:
+                logger.warning("No lifecycle channel configured for purchase notifications")
                 return
             
             # Create rich embed with user information
@@ -381,7 +400,7 @@ class MonetizationSystem:
             # Create view with revoke button for bot managers
             view = PurchaseNotificationView(license_code, entitlement.id, entitlement.user_id)
             
-            await log_channel.send(embed=embed, view=view)
+            await lifecycle_channel.send(embed=embed, view=view)
             logger.info(f"Sent purchase notification for user {user.display_name} ({user.id})")
             
         except Exception as e:
