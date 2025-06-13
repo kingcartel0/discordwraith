@@ -313,6 +313,28 @@ if __name__ == "__main__":
         except Exception as e:
             print(json.dumps({"success": False, "error": str(e)}))
     
+    elif operation == "reset_config":
+        # Reset all guild configuration
+        try:
+            conn = get_db_connection()
+            if not conn:
+                raise Exception("Database connection failed")
+            
+            with conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        DELETE FROM guild_config WHERE guild_id = %s
+                    ''', (int(guild_id),))
+                    
+            result = {
+                "success": True,
+                "message": "Guild configuration reset successfully"
+            }
+            print(json.dumps(result))
+        except Exception as e:
+            logger.error(f"Error resetting guild config: {e}")
+            print(json.dumps({"success": False, "error": str(e)}))
+    
     elif operation == "test_db_connection":
         # Test database connection health
         try:
