@@ -52,6 +52,9 @@ class MonetizationSystem:
             # DM the user with their license code
             await self.send_license_dm(entitlement.user_id or 0, license_code, str(entitlement.id), bot_instance)
             
+            # Send purchase notification to lifecycle channel
+            await self.send_purchase_notification(entitlement, license_code, bot_instance)
+            
             logger.info(f"Successfully processed purchase for user {entitlement.user_id}: {license_code}")
             
         except Exception as e:
@@ -181,6 +184,115 @@ class MonetizationSystem:
         except Exception as e:
             logger.error(f"Error sending license DM to user {user_id}: {e}")
     
+    async def send_purchase_notification(self, entitlement, license_code: str, bot_instance):
+        """Send purchase notification to lifecycle events channel"""
+        try:
+            import discord
+            from utils.guild_config import GuildConfigDatabase
+            
+            if not bot_instance or not bot_instance.is_ready():
+                logger.warning("Bot not ready for purchase notification")
+                return
+            
+            # Get user details
+            user = bot_instance.get_user(entitlement.user_id)
+            if not user:
+                try:
+                    user = await bot_instance.fetch_user(entitlement.user_id)
+                except Exception:
+                    logger.error(f"Could not fetch user {entitlement.user_id} for notification")
+                    return
+            
+            # Find lifecycle channel across all guilds
+            guild_config_db = GuildConfigDatabase()
+            lifecycle_channel = None
+            for guild in bot_instance.guilds:
+                channel_id = guild_config_db.get_lifecycle_channel_id(guild.id)
+                if channel_id:
+                    lifecycle_channel = bot_instance.get_channel(channel_id)
+                    if lifecycle_channel:
+                        break
+            
+            if not lifecycle_channel:
+                logger.warning("No lifecycle channel configured for purchase notifications")
+                return
+            
+            # Create purchase notification embed
+            embed = discord.Embed(
+                title="💳 Bot License Purchase",
+                description=f"**{user.display_name}** purchased a CARTEL Bot license",
+                color=discord.Color.green(),
+                timestamp=discord.utils.utcnow()
+            )
+            
+            # Set user avatar as thumbnail, fallback to guild icon
+            if user.avatar:
+                embed.set_thumbnail(url=user.avatar.url)
+            elif lifecycle_channel.guild.icon:
+                embed.set_thumbnail(url=lifecycle_channel.guild.icon.url)
+            
+            # Set user banner as image, fallback to guild icon
+            try:
+                # Fetch full user object to get banner
+                full_user = await bot_instance.fetch_user(entitlement.user_id)
+                if full_user.banner:
+                    embed.set_image(url=full_user.banner.url)
+                elif lifecycle_channel.guild.icon:
+                    embed.set_image(url=lifecycle_channel.guild.icon.url)
+            except Exception:
+                if lifecycle_channel.guild.icon:
+                    embed.set_image(url=lifecycle_channel.guild.icon.url)
+            
+            embed.add_field(
+                name="📝 License Code",
+                value=f"`{license_code}`",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="👤 User",
+                value=f"{user.mention}\n`{user.id}`",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🆔 Transaction ID",
+                value=f"`{entitlement.id}`",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="📊 SKU ID",
+                value=f"`{entitlement.sku_id}`",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🔄 Status",
+                value="✅ Unactivated\n(Ready for use)",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="💰 Purchase Type",
+                value="One-time Purchase",
+                inline=True
+            )
+            
+            embed.set_footer(
+                text="Discord Bot Monetization • CARTEL License System",
+                icon_url=bot_instance.user.avatar.url if bot_instance.user.avatar else None
+            )
+            
+            # Create revocation button view for bot managers
+            view = PurchaseNotificationView(license_code, entitlement.id, entitlement.user_id)
+            
+            await lifecycle_channel.send(embed=embed, view=view)
+            logger.info(f"Sent purchase notification to lifecycle channel for user {entitlement.user_id}")
+            
+        except Exception as e:
+            logger.error(f"Error sending purchase notification: {e}")
+    
     def mark_dm_sent(self, entitlement_id: str):
         """Mark that DM was successfully sent"""
         try:
@@ -269,6 +381,102 @@ class MonetizationSystem:
         except Exception as e:
             logger.error(f"Error fetching failed DMs: {e}")
             return []
+
+
+class PurchaseNotificationView(discord.ui.View):
+    """View for purchase notification with revocation button for bot managers"""
+    
+    def __init__(self, license_code: str, entitlement_id: str, user_id: int):
+        super().__init__(timeout=None)
+        self.license_code = license_code
+        self.entitlement_id = entitlement_id
+        self.user_id = user_id
+    
+    @discord.ui.button(
+        label="🗑️ Revoke License",
+        style=discord.ButtonStyle.danger,
+        custom_id="revoke_license_button"
+    )
+    async def revoke_license(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Revoke license - only for bot managers"""
+        try:
+            # Import bot manager check function from bot.py
+            import sys
+            if 'bot' in sys.modules:
+                bot_module = sys.modules['bot']
+                is_bot_manager = getattr(bot_module, 'is_bot_manager', None)
+            else:
+                is_bot_manager = None
+            
+            # Check if user is a bot manager
+            if not is_bot_manager or not is_bot_manager(interaction.user.id):
+                await interaction.response.send_message(
+                    "❌ Only bot managers can revoke licenses.",
+                    ephemeral=True
+                )
+                return
+            
+            # Import licensing system
+            from utils.licensing import LicensingSystem
+            licensing_system = LicensingSystem()
+            
+            # Revoke the license
+            success = licensing_system.revoke_license(self.license_code)
+            
+            if success:
+                # Update the embed to show revocation
+                embed = interaction.message.embeds[0]
+                
+                # Update status field
+                for i, field in enumerate(embed.fields):
+                    if field.name == "🔄 Status":
+                        embed.set_field_at(
+                            i,
+                            name="🔄 Status",
+                            value="❌ **REVOKED**\n(License disabled)",
+                            inline=True
+                        )
+                        break
+                
+                # Change embed color to red
+                embed.color = discord.Color.red()
+                
+                # Add revocation info
+                embed.add_field(
+                    name="🛑 Revoked By",
+                    value=f"{interaction.user.mention}\n`{interaction.user.id}`",
+                    inline=True
+                )
+                
+                embed.add_field(
+                    name="🕐 Revoked At",
+                    value=f"<t:{int(discord.utils.utcnow().timestamp())}:f>",
+                    inline=True
+                )
+                
+                # Disable the button
+                button.disabled = True
+                button.label = "✅ License Revoked"
+                button.style = discord.ButtonStyle.secondary
+                
+                await interaction.response.edit_message(embed=embed, view=self)
+                
+                # Log the revocation
+                logger.info(f"License {self.license_code} revoked by bot manager {interaction.user.id}")
+                
+            else:
+                await interaction.response.send_message(
+                    f"❌ Failed to revoke license `{self.license_code}`. It may already be revoked or not exist.",
+                    ephemeral=True
+                )
+                
+        except Exception as e:
+            logger.error(f"Error revoking license: {e}")
+            await interaction.response.send_message(
+                "❌ An error occurred while revoking the license.",
+                ephemeral=True
+            )
+
 
 # Global monetization system instance
 monetization_system = MonetizationSystem()
