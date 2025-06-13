@@ -175,6 +175,13 @@
                                     <label for="enable-monitoring">Enable automatic status monitoring</label>
                                 </div>
                             </div>
+                            
+                            <div class="form-group">
+                                <div class="checkbox-group">
+                                    <input type="checkbox" id="enable-verification" name="enableVerification" <%= guild.stored_config && guild.stored_config.enable_verification !== false ? 'checked' : '' %>>
+                                    <label for="enable-verification">Enable user verification system</label>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -544,11 +551,11 @@
                 console.log('Save result:', result);
                 
                 if (result.success) {
-                    // Create detailed success message
-                    const orgName = formData.get('organization') || 'Not set';
-                    const roleName = formData.get('verified_role_name') || 'Not set';
-                    const enableMonitoring = formData.get('enable_monitoring') === 'on' ? 'Enabled' : 'Disabled';
-                    const enableLogging = formData.get('enable_logging') === 'on' ? 'Enabled' : 'Disabled';
+                    // Create detailed success message using the actual data that was saved
+                    const orgName = configData.organization || 'Not set';
+                    const roleName = configData.verified_role_name || 'Not set';
+                    const enableMonitoring = configData.enable_monitoring ? 'Enabled' : 'Disabled';
+                    const enableLogging = configData.enable_logging ? 'Enabled' : 'Disabled';
                     
                     const successMessage = `Configuration saved successfully!\n\n• Organization: ${orgName}\n• Verification Role: ${roleName}\n• Status Monitoring: ${enableMonitoring}\n• Event Logging: ${enableLogging}`;
                     showNotification(successMessage, 'success');
