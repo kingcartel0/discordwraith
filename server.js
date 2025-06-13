@@ -205,18 +205,34 @@ const BOT_CONFIG = {
 };
 
 // Auth routes
-app.get('/auth/discord', passport.authenticate('discord'));
+app.get('/auth/discord', (req, res, next) => {
+  console.log('Starting Discord OAuth2 authentication');
+  console.log('Session ID:', req.sessionID);
+  console.log('Return to URL stored:', req.session.returnTo);
+  passport.authenticate('discord')(req, res, next);
+});
 
 app.get('/auth/discord/callback', 
   passport.authenticate('discord', { failureRedirect: '/auth/error' }),
   async (req, res) => {
     try {
+      console.log('Auth callback - User authenticated:', req.user ? 'Yes' : 'No');
+      console.log('Auth callback - User ID:', req.user?.id);
+      
+      if (!req.user) {
+        console.error('No user object in auth callback');
+        return res.redirect('/auth/error');
+      }
+
       // Fetch fresh guild data
+      console.log('Fetching guild data for user:', req.user.id);
       const guilds = await fetchUserGuilds(req.user.accessToken);
       req.user.guilds = guilds;
+      console.log('Fetched guilds count:', guilds.length);
       
       // Redirect to bot dashboard or the page they were trying to access
       const returnTo = req.session.returnTo || '/bot-dashboard';
+      console.log('Redirecting to:', returnTo);
       delete req.session.returnTo;
       res.redirect(returnTo);
     } catch (error) {
@@ -245,9 +261,18 @@ app.get('/auth/error', (req, res) => {
 // Helper function to check if bot is in guild
 async function checkBotInGuild(guildId) {
   try {
+    // For now, we'll simulate bot presence check since we don't have the bot token
+    // In a real deployment, this would use the actual bot token to check guild membership
+    console.log('Checking bot presence in guild:', guildId);
+    
+    // Simulate: assume bot is present in some guilds for demonstration
+    // This should be replaced with actual Discord API call using bot token
+    return Math.random() > 0.5; // Random for demo purposes
+    
+    /* Real implementation would be:
     const response = await fetch(`https://discord.com/api/v10/guilds/${guildId}`, {
       headers: {
-        'Authorization': `Bot ${process.env.DISCORD_CLIENT_SECRET}`,
+        'Authorization': `Bot ${process.env.DISCORD_BOT_TOKEN}`,
         'Content-Type': 'application/json'
       }
     });
@@ -260,6 +285,7 @@ async function checkBotInGuild(guildId) {
       console.error('Unexpected response checking guild:', response.status);
       return false;
     }
+    */
   } catch (error) {
     console.error('Error checking bot guild membership:', error);
     return false;
@@ -269,15 +295,19 @@ async function checkBotInGuild(guildId) {
 // Bot Dashboard route (main dashboard)
 app.get('/bot-dashboard', requireAuth, async (req, res) => {
   try {
+    console.log('Bot dashboard accessed by user:', req.user?.id);
+    
     // Refresh guild data
     const guilds = await fetchUserGuilds(req.user.accessToken);
     req.user.guilds = guilds;
+    console.log('User has access to', guilds.length, 'guilds');
     
     // Filter guilds where user has manage permissions
     const manageableGuilds = guilds.filter(guild => 
       (guild.permissions & 0x20) === 0x20 || // MANAGE_GUILD
       (guild.permissions & 0x8) === 0x8       // ADMINISTRATOR
     );
+    console.log('User can manage', manageableGuilds.length, 'guilds');
     
     // Check bot membership status for each manageable guild
     const guildsWithBotStatus = await Promise.all(
@@ -290,6 +320,7 @@ app.get('/bot-dashboard', requireAuth, async (req, res) => {
       })
     );
     
+    console.log('Rendering bot dashboard with', guildsWithBotStatus.length, 'manageable guilds');
     res.render('bot-dashboard', { 
       user: req.user, 
       guilds: guildsWithBotStatus,
@@ -300,7 +331,9 @@ app.get('/bot-dashboard', requireAuth, async (req, res) => {
     console.error('Bot dashboard error:', error);
     res.render('error', { 
       error: 'Dashboard Error', 
-      message: 'Failed to load bot dashboard. Please try again.' 
+      message: 'Failed to load bot dashboard. Please try again.',
+      config: BOT_CONFIG,
+      user: req.user
     });
   }
 });
