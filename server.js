@@ -5,6 +5,65 @@ const path = require('path');
 const { sessionConfig, passport, requireAuth, requireManageServer, fetchUserGuilds, DISCORD_CLIENT_ID, DISCORD_REDIRECT_URI, getRedirectURI } = require('./auth');
 const { spawn } = require('child_process');
 
+// Rate limiting and caching for Discord API
+const requestCache = new Map();
+const CACHE_DURATION = 30 * 1000; // 30 seconds
+const rateLimitQueue = [];
+let isProcessingQueue = false;
+
+// Rate limit handling utility
+async function handleRateLimit(retryAfter) {
+  console.log(`Discord API rate limited, waiting ${retryAfter}ms`);
+  await new Promise(resolve => setTimeout(resolve, retryAfter * 1000));
+}
+
+// Enhanced fetch with rate limiting and caching
+async function fetchWithRateLimit(url, options = {}, cacheKey = null) {
+  // Check cache first
+  if (cacheKey && requestCache.has(cacheKey)) {
+    const cached = requestCache.get(cacheKey);
+    if (Date.now() - cached.timestamp < CACHE_DURATION) {
+      console.log(`Using cached response for ${cacheKey}`);
+      return cached.data;
+    }
+    requestCache.delete(cacheKey);
+  }
+
+  let retries = 3;
+  while (retries > 0) {
+    try {
+      const response = await fetch(url, options);
+      
+      if (response.status === 429) {
+        const retryAfter = parseFloat(response.headers.get('retry-after') || '1');
+        await handleRateLimit(retryAfter);
+        retries--;
+        continue;
+      }
+      
+      if (response.ok) {
+        const data = await response.json();
+        
+        // Cache successful responses
+        if (cacheKey) {
+          requestCache.set(cacheKey, {
+            data: data,
+            timestamp: Date.now()
+          });
+        }
+        
+        return data;
+      } else {
+        throw new Error(`Discord API error: ${response.status} ${await response.text()}`);
+      }
+    } catch (error) {
+      if (retries === 1) throw error;
+      retries--;
+      await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1s between retries
+    }
+  }
+}
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -966,13 +1025,16 @@ async function getBotGuildConfig(guildId, userAccessToken) {
       roles: formattedRoles,
       stored_config: {
         guild_id: parseInt(guildId),
-        organization: dbConfig.organization || '',
-        verified_role_name: dbConfig.verified_role_name || '',
+        organization: dbConfig.organization || null,
+        verified_role_name: dbConfig.verified_role_name || null,
         log_channel_id: dbConfig.log_channel_id || null,
         updates_channel_id: dbConfig.updates_channel_id || null,
-        lifecycle_channel_id: dbConfig.lifecycle_channel_id || null
+        lifecycle_channel_id: dbConfig.lifecycle_channel_id || null,
+        command_prefix: dbConfig.command_prefix || null,
+        created_at: dbConfig.created_at || null,
+        updated_at: dbConfig.updated_at || null
       },
-      has_database_config: !!(dbConfig.organization || dbConfig.verified_role_name)
+      has_database_config: !!(dbConfig && (dbConfig.organization || dbConfig.verified_role_name || dbConfig.log_channel_id || dbConfig.updates_channel_id || dbConfig.lifecycle_channel_id || dbConfig.command_prefix))
     };
     
   } catch (error) {
@@ -1120,17 +1182,45 @@ app.get('/api/guild/:guildId/config', requireAuth, async (req, res) => {
     
     console.log(`Getting complete config for guild ${guildId}`);
     
-    // Try to verify user has access to this guild, but handle token expiration gracefully
+    // Use cached guild verification to reduce API calls
+    const cacheKey = `guild_access_${req.user.id}_${guildId}`;
     let hasAccess = false;
-    try {
-      const userGuilds = await fetchUserGuilds(req.user.accessToken);
-      const guild = userGuilds?.find(g => g.id === guildId && ((g.permissions & 0x20) === 0x20 || (g.permissions & 0x8) === 0x8));
-      hasAccess = !!guild;
-    } catch (authError) {
-      console.log('User token may be expired, checking bot presence...');
-      // If user token fails, check if bot is in guild as fallback
-      const botInGuild = await checkBotInGuild(guildId);
-      hasAccess = botInGuild && req.user; // Allow if bot is in guild and user is authenticated
+    
+    if (requestCache.has(cacheKey)) {
+      const cached = requestCache.get(cacheKey);
+      if (Date.now() - cached.timestamp < CACHE_DURATION) {
+        hasAccess = cached.data;
+        console.log('Using cached guild access result');
+      } else {
+        requestCache.delete(cacheKey);
+      }
+    }
+    
+    if (!hasAccess) {
+      try {
+        const userGuilds = await fetchWithRateLimit(
+          `https://discord.com/api/v10/users/@me/guilds`,
+          {
+            headers: {
+              'Authorization': `Bearer ${req.user.accessToken}`
+            }
+          },
+          `user_guilds_${req.user.id}`
+        );
+        
+        const guild = userGuilds?.find(g => g.id === guildId && ((g.permissions & 0x20) === 0x20 || (g.permissions & 0x8) === 0x8));
+        hasAccess = !!guild;
+      } catch (authError) {
+        console.log('User token may be expired, checking bot presence...');
+        const botInGuild = await checkBotInGuild(guildId);
+        hasAccess = botInGuild && req.user;
+      }
+      
+      // Cache the access result
+      requestCache.set(cacheKey, {
+        data: hasAccess,
+        timestamp: Date.now()
+      });
     }
     
     if (!hasAccess) {
@@ -1156,23 +1246,68 @@ app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
     
-    // Try to check user access, but handle token expiration gracefully
+    // Use cached guild verification to reduce API calls
+    const cacheKey = `guild_access_${req.user.id}_${guildId}`;
     let hasAccess = false;
-    try {
-      const guilds = await fetchUserGuilds(req.user.accessToken);
-      hasAccess = guilds?.some(guild => guild.id === guildId && ((guild.permissions & 0x20) === 0x20 || (guild.permissions & 0x8) === 0x8));
-    } catch (authError) {
-      // If user token fails, check if bot is in guild as fallback
-      const botInGuild = await checkBotInGuild(guildId);
-      hasAccess = botInGuild && req.user;
+    
+    if (requestCache.has(cacheKey)) {
+      const cached = requestCache.get(cacheKey);
+      if (Date.now() - cached.timestamp < CACHE_DURATION) {
+        hasAccess = cached.data;
+        console.log('Using cached guild access result for channels');
+      } else {
+        requestCache.delete(cacheKey);
+      }
+    }
+    
+    if (!hasAccess) {
+      try {
+        const userGuilds = await fetchWithRateLimit(
+          `https://discord.com/api/v10/users/@me/guilds`,
+          {
+            headers: {
+              'Authorization': `Bearer ${req.user.accessToken}`
+            }
+          },
+          `user_guilds_${req.user.id}`
+        );
+        
+        hasAccess = userGuilds?.some(guild => guild.id === guildId && ((guild.permissions & 0x20) === 0x20 || (guild.permissions & 0x8) === 0x8));
+      } catch (authError) {
+        const botInGuild = await checkBotInGuild(guildId);
+        hasAccess = botInGuild && req.user;
+      }
+      
+      // Cache the access result
+      requestCache.set(cacheKey, {
+        data: hasAccess,
+        timestamp: Date.now()
+      });
     }
     
     if (!hasAccess) {
       return res.status(403).json({ error: 'Access denied to this guild' });
     }
     
-    // Get complete guild data and extract channels
-    const guildData = await getBotGuildConfig(guildId, req.user.accessToken);
+    // Get cached guild configuration to avoid duplicate calls
+    const configCacheKey = `guild_config_${guildId}`;
+    let guildData;
+    
+    if (requestCache.has(configCacheKey)) {
+      const cached = requestCache.get(configCacheKey);
+      if (Date.now() - cached.timestamp < CACHE_DURATION) {
+        guildData = cached.data;
+        console.log('Using cached guild config for channels');
+      } else {
+        requestCache.delete(configCacheKey);
+        guildData = await getBotGuildConfig(guildId, req.user.accessToken);
+        requestCache.set(configCacheKey, { data: guildData, timestamp: Date.now() });
+      }
+    } else {
+      guildData = await getBotGuildConfig(guildId, req.user.accessToken);
+      requestCache.set(configCacheKey, { data: guildData, timestamp: Date.now() });
+    }
+    
     res.json(guildData.channels);
     
   } catch (error) {

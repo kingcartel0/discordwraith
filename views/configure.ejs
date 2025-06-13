@@ -369,28 +369,44 @@
                     // Wait for DOM elements to be fully populated before loading settings
                     await new Promise(resolve => setTimeout(resolve, 200));
                     
-                    // Load current bot configuration settings or show defaults
-                    if (config.stored_config && Object.keys(config.stored_config).length > 0) {
-                        // Check if there's actual configuration data beyond just guild_id
-                        const hasRealConfig = !!(config.stored_config.organization || 
-                                               config.stored_config.verified_role_name || 
-                                               config.stored_config.log_channel_id ||
-                                               config.stored_config.updates_channel_id ||
-                                               config.stored_config.lifecycle_channel_id ||
-                                               config.stored_config.command_prefix);
+                    // Comprehensive check for existing bot configuration in database
+                    const hasStoredConfig = config.stored_config && typeof config.stored_config === 'object';
+                    let hasValidConfig = false;
+                    
+                    if (hasStoredConfig) {
+                        // Check each possible configuration field for real data
+                        const configFields = [
+                            config.stored_config.organization,
+                            config.stored_config.verified_role_name,
+                            config.stored_config.log_channel_id,
+                            config.stored_config.updates_channel_id,
+                            config.stored_config.lifecycle_channel_id,
+                            config.stored_config.command_prefix
+                        ];
                         
-                        console.log('Configuration check - Has real config:', hasRealConfig);
-                        console.log('Stored config data:', config.stored_config);
+                        // Configuration exists if any field has meaningful data
+                        hasValidConfig = configFields.some(field => {
+                            return field !== null && field !== undefined && field !== '' && field !== 0;
+                        });
                         
-                        if (hasRealConfig) {
-                            await loadCurrentSettings(config.stored_config);
-                            showNotification('Existing configuration loaded successfully', 'success');
-                        } else {
-                            await loadDefaultSettings();
-                        }
+                        console.log('Database configuration analysis:');
+                        console.log('- Organization:', config.stored_config.organization || 'Not set');
+                        console.log('- Verified role:', config.stored_config.verified_role_name || 'Not set');
+                        console.log('- Log channel:', config.stored_config.log_channel_id || 'Not set');
+                        console.log('- Updates channel:', config.stored_config.updates_channel_id || 'Not set');
+                        console.log('- Lifecycle channel:', config.stored_config.lifecycle_channel_id || 'Not set');
+                        console.log('- Command prefix:', config.stored_config.command_prefix || 'Not set');
+                        console.log('- Has valid saved configuration:', hasValidConfig);
+                    }
+                    
+                    if (hasValidConfig) {
+                        console.log('Loading existing bot configuration from database');
+                        await loadCurrentSettings(config.stored_config);
+                        showNotification('Bot configuration loaded from database', 'success');
                     } else {
-                        console.log('No stored configuration found, loading defaults');
+                        console.log('No bot configuration found in database, showing defaults');
                         await loadDefaultSettings();
+                        showNotification('No saved configuration found - showing defaults', 'info');
                     }
                     
                     // Show bot status info
