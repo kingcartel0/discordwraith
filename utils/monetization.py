@@ -153,7 +153,7 @@ class MonetizationSystem:
         except Exception as e:
             logger.error(f"Error handling entitlement creation: {e}")
     
-    def store_purchase_record(self, entitlement_id: str, user_id: int, license_code: str, sku_id: str, transaction_id: str = None) -> bool:
+    def store_purchase_record(self, entitlement_id: str, user_id: int, license_code: str, sku_id: str, transaction_id: str | None = None) -> bool:
         """Store purchase record in database with transaction ID"""
         try:
             conn = psycopg2.connect(self.database_url)
@@ -501,7 +501,7 @@ class PurchaseNotificationView(discord.ui.View):
     @discord.ui.button(
         label="🛑 Revoke License",
         style=discord.ButtonStyle.danger,
-        custom_id=f"revoke_license_{random.randint(100000, 999999)}"
+        custom_id="purchase_revoke_license"
     )
     async def revoke_license(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Revoke license - only for bot managers"""
