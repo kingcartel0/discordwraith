@@ -114,6 +114,18 @@ class BotAPIHandler:
             logger.error(f"Error saving logging config: {e}")
             return {"success": False, "error": str(e)}
     
+    def save_complete_config(self, guild_id: int, config: Dict) -> Dict[str, Any]:
+        """Save complete guild configuration to database"""
+        try:
+            success = self.guild_config_db.save_guild_config(guild_id, config)
+            if success:
+                return {"success": True, "message": "Complete configuration saved successfully"}
+            else:
+                return {"success": False, "error": "Failed to save complete configuration"}
+        except Exception as e:
+            logger.error(f"Error saving complete config: {e}")
+            return {"success": False, "error": str(e)}
+    
     def reset_config(self, guild_id: int) -> Dict[str, Any]:
         """Reset all configuration for a guild"""
         try:
@@ -145,6 +157,8 @@ async def main():
             result = handler.save_monitoring_config(guild_id, config)
         elif operation == "save_logging":
             result = handler.save_logging_config(guild_id, config)
+        elif operation == "save_complete_config":
+            result = handler.save_complete_config(guild_id, config)
         elif operation == "create_verified_role":
             result = await handler.create_verified_role(guild_id, config)
         elif operation == "reset_config":

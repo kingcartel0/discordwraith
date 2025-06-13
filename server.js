@@ -1232,6 +1232,68 @@ app.post('/api/guild/:guildId/logging', requireAuth, async (req, res) => {
   }
 });
 
+// API endpoint to save complete guild configuration (unified save)
+app.post('/api/guild/:guildId/config', requireAuth, async (req, res) => {
+  try {
+    const { guildId } = req.params;
+    let config = req.body;
+    
+    console.log(`Saving complete configuration for guild ${guildId}:`, config);
+    
+    // Normalize all field names to match database schema
+    const normalizedConfig = {
+      organization: config.organization || null,
+      verified_role_name: config.verified_role_name || null,
+      log_channel_id: config.log_channel_id || null,
+      updates_channel_id: config.updates_channel_id || null,
+      lifecycle_channel_id: config.lifecycle_channel_id || null,
+      command_prefix: config.command_prefix || '!',
+      enable_verification: config.enable_verification !== false,
+      enable_monitoring: config.enable_monitoring !== false,
+      enable_logging: config.enable_logging !== false
+    };
+    
+    // Handle role creation if "create-new" is selected
+    if (normalizedConfig.verified_role_name === 'create-new') {
+      try {
+        const roleResult = await executePythonScript('create_verified_role', guildId, { name: 'Verified' });
+        if (roleResult.success && roleResult.role_name) {
+          normalizedConfig.verified_role_name = roleResult.role_name;
+          console.log(`Created new verified role: ${roleResult.role_name}`);
+        } else {
+          console.error('Failed to create role:', roleResult.error);
+          return res.status(500).json({ error: 'Failed to create verification role' });
+        }
+      } catch (roleError) {
+        console.error('Error creating role:', roleError);
+        return res.status(500).json({ error: 'Error creating verification role' });
+      }
+    }
+    
+    // Save complete configuration to database using Python script
+    const result = await executePythonScript('save_complete_config', guildId, normalizedConfig);
+    
+    if (result.success) {
+      res.json({ 
+        success: true, 
+        message: 'All settings saved successfully',
+        config: normalizedConfig
+      });
+    } else {
+      res.status(500).json({ 
+        success: false,
+        error: result.error || 'Failed to save configuration to database' 
+      });
+    }
+  } catch (error) {
+    console.error('Error saving complete configuration:', error);
+    res.status(500).json({ 
+      success: false,
+      error: 'Failed to save configuration settings' 
+    });
+  }
+});
+
 // API endpoint to reset all guild configuration
 app.post('/api/guild/:guildId/reset', requireAuth, async (req, res) => {
   try {
