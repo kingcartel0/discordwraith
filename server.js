@@ -32,12 +32,13 @@ app.use(express.static(path.join(__dirname, 'public')));
 const BOT_CONFIG = {
   name: "Star Citizen Verification Bot",
   description: "The ultimate Discord bot for Star Citizen organizations with advanced verification, licensing, and status monitoring",
-  invite_url: "https://discord.com/api/oauth2/authorize?client_id=YOUR_BOT_CLIENT_ID&permissions=8&scope=bot%20applications.commands",
+  invite_url: "https://discord.com/api/oauth2/authorize?client_id=1340378958577680446&permissions=8&scope=bot%20applications.commands",
+  support_server: "https://discord.gg/your-support-server",
   features: [
     {
       title: "🔐 Advanced Verification",
       description: "Secure Star Citizen profile verification with real-time RSI profile checking",
-      commands: ["/profile", "/generate_code", "/check_code"]
+      commands: ["/verify", "/profile", "/unverify"]
     },
     {
       title: "🏢 Organization Management", 
@@ -52,47 +53,147 @@ const BOT_CONFIG = {
     {
       title: "📊 Status Monitoring",
       description: "Real-time Star Citizen server status monitoring with automatic notifications",
-      commands: ["/scstatus", "/setupdateschannel", "/botstatus"]
-    },
-    {
-      title: "👥 Member Management",
-      description: "Advanced member verification tracking and role management",
-      commands: ["/listverified", "/unverify", "/wipe_verifications"]
-    },
-    {
-      title: "⚙️ Bot Administration",
-      description: "Comprehensive bot management tools for administrators",
-      commands: ["/add_bot_manager", "/list_bot_managers", "/restart_bot"]
+      commands: ["/status", "/scstatus", "/botstatus"]
     }
   ],
-  all_commands: [
-    { name: "/profile", description: "Start Star Citizen profile verification process", category: "Verification" },
-    { name: "/generate_code", description: "Generate verification code for RSI profile", category: "Verification" },
-    { name: "/check_code", description: "Check verification code status or validate license", category: "Verification" },
-    { name: "/setup", description: "Configure bot settings for your server", category: "Setup" },
-    { name: "/setorg", description: "Set default Star Citizen organization", category: "Setup" },
-    { name: "/setrole", description: "Set verified member role", category: "Setup" },
-    { name: "/setlogchannel", description: "Set verification log channel", category: "Setup" },
-    { name: "/setupdateschannel", description: "Set Star Citizen status updates channel", category: "Setup" },
-    { name: "/verification_panel", description: "Create interactive verification panel", category: "Setup" },
-    { name: "/listverified", description: "List all verified members", category: "Management" },
-    { name: "/unverify", description: "Remove verification from a member", category: "Management" },
-    { name: "/wipe_verifications", description: "Clear all verifications (Admin only)", category: "Management" },
-    { name: "/scstatus", description: "Check current Star Citizen server status", category: "Status" },
-    { name: "/botstatus", description: "View detailed bot status and statistics", category: "Status" },
-    { name: "/generate_license", description: "Generate new license code (Bot Manager)", category: "Licensing" },
-    { name: "/check_server_license", description: "Check server license status", category: "Licensing" },
-    { name: "/list_licenses", description: "List all license codes (Bot Manager)", category: "Licensing" },
-    { name: "/revoke_license", description: "Revoke a license code (Bot Manager)", category: "Licensing" },
-    { name: "/monetization_stats", description: "View purchase and license statistics", category: "Licensing" },
-    { name: "/add_bot_manager", description: "Add bot manager (Current Manager)", category: "Administration" },
-    { name: "/remove_bot_manager", description: "Remove bot manager (Current Manager)", category: "Administration" },
-    { name: "/list_bot_managers", description: "List all bot managers", category: "Administration" },
-    { name: "/restart_bot", description: "Restart the bot (Bot Manager)", category: "Administration" },
-    { name: "/force_sync", description: "Force sync slash commands (Bot Manager)", category: "Administration" },
-    { name: "/help", description: "Show comprehensive help information", category: "General" },
-    { name: "/botinfo", description: "Display bot information and statistics", category: "General" }
-  ]
+  commands: {
+    categories: [
+      {
+        name: "User Commands",
+        description: "Commands available to all server members",
+        commands: [
+          {
+            name: "verify",
+            description: "Verify your Star Citizen account using your RSI handle",
+            parameters: [
+              { name: "rsi_handle", description: "Your Star Citizen RSI handle", required: true }
+            ],
+            examples: ["CitizenHandle", "MyRSIName"],
+            permission: "everyone"
+          },
+          {
+            name: "profile",
+            description: "View your or another player's Star Citizen profile information",
+            parameters: [
+              { name: "user", description: "Discord user to check (optional)", required: false }
+            ],
+            examples: ["@username", ""],
+            permission: "everyone"
+          },
+          {
+            name: "unverify",
+            description: "Remove your verification and associated roles",
+            parameters: [],
+            examples: [""],
+            permission: "everyone"
+          },
+          {
+            name: "status",
+            description: "Check bot and Star Citizen API status",
+            parameters: [],
+            examples: [""],
+            permission: "everyone"
+          }
+        ]
+      },
+      {
+        name: "Server Setup",
+        description: "Commands for configuring the bot in your server",
+        commands: [
+          {
+            name: "setup",
+            description: "Interactive setup wizard for server configuration",
+            parameters: [],
+            examples: [""],
+            permission: "admin"
+          },
+          {
+            name: "setorg",
+            description: "Set the required Star Citizen organization for verification",
+            parameters: [
+              { name: "organization", description: "Organization name or SID", required: true }
+            ],
+            examples: ["CARTEL", "TEST"],
+            permission: "admin"
+          },
+          {
+            name: "setrole",
+            description: "Set the role to assign to verified members",
+            parameters: [
+              { name: "role", description: "Discord role to assign", required: true }
+            ],
+            examples: ["@Verified", "@Member"],
+            permission: "admin"
+          },
+          {
+            name: "setlogchannel",
+            description: "Set channel for verification logs",
+            parameters: [
+              { name: "channel", description: "Channel for logs", required: true }
+            ],
+            examples: ["#verification-logs"],
+            permission: "admin"
+          }
+        ]
+      },
+      {
+        name: "Licensing & Premium",
+        description: "Premium licensing system commands",
+        commands: [
+          {
+            name: "generate_license",
+            description: "Generate a new premium license code",
+            parameters: [],
+            examples: [""],
+            permission: "manager"
+          },
+          {
+            name: "check_server_license",
+            description: "Check your server's license status",
+            parameters: [],
+            examples: [""],
+            permission: "admin"
+          },
+          {
+            name: "monetization_stats",
+            description: "View purchase and license statistics",
+            parameters: [],
+            examples: [""],
+            permission: "manager"
+          }
+        ]
+      },
+      {
+        name: "Management",
+        description: "Advanced management and administration commands",
+        commands: [
+          {
+            name: "listverified",
+            description: "List all verified members in the server",
+            parameters: [],
+            examples: [""],
+            permission: "admin"
+          },
+          {
+            name: "add_bot_manager",
+            description: "Add a new bot manager",
+            parameters: [
+              { name: "user", description: "User to make bot manager", required: true }
+            ],
+            examples: ["@username"],
+            permission: "owner"
+          },
+          {
+            name: "restart_bot",
+            description: "Restart the bot (emergency use only)",
+            parameters: [],
+            examples: [""],
+            permission: "manager"
+          }
+        ]
+      }
+    ]
+  }
 };
 
 // Routes
