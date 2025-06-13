@@ -73,8 +73,8 @@ def save_monitoring_config(guild_id, config):
                     updated_at = CURRENT_TIMESTAMP
                 ''', (
                     int(guild_id),
-                    int(config.get('updates_channel')) if config.get('updates_channel') else None,
-                    int(config.get('lifecycle_channel')) if config.get('lifecycle_channel') else None
+                    int(config.get('updatesChannel')) if config.get('updatesChannel') else None,
+                    int(config.get('lifecycleChannel')) if config.get('lifecycleChannel') else None
                 ))
                 conn.commit()
                 logger.info(f"Saved monitoring config for guild {guild_id}")
