@@ -1,0 +1,77 @@
+<%- include('layout', {title: 'Features', body: `
+    <section class="features-header">
+        <div class="container">
+            <h1>Bot Features</h1>
+            <p>Comprehensive Discord bot functionality designed specifically for Star Citizen organizations</p>
+        </div>
+    </section>
+
+    <section class="features-detailed">
+        <div class="container">
+            <% config.features.forEach((feature, index) => { %>
+            <div class="feature-detail <%= index % 2 === 0 ? 'feature-left' : 'feature-right' %>">
+                <div class="feature-content">
+                    <h2><%= feature.title %></h2>
+                    <p><%= feature.description %></p>
+                    <div class="feature-commands">
+                        <h4>Key Commands:</h4>
+                        <ul>
+                            <% feature.commands.forEach(command => { %>
+                            <li><code><%= command %></code></li>
+                            <% }); %>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <% }); %>
+        </div>
+    </section>
+
+    <section class="feature-highlights">
+        <div class="container">
+            <h2>Why Organizations Choose Our Bot</h2>
+            <div class="highlights-grid">
+                <div class="highlight-card">
+                    <h3>🛡️ Security First</h3>
+                    <p>Advanced verification prevents unauthorized access to your Star Citizen organization Discord</p>
+                </div>
+                <div class="highlight-card">
+                    <h3>⚡ Real-time Updates</h3>
+                    <p>Instant notifications for Star Citizen server status changes and game updates</p>
+                </div>
+                <div class="highlight-card">
+                    <h3>💼 Professional Grade</h3>
+                    <p>Enterprise-level licensing system with Discord monetization integration</p>
+                </div>
+                <div class="highlight-card">
+                    <h3>🔧 Easy Setup</h3>
+                    <p>Simple configuration process gets your organization verified and running in minutes</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="technical-specs">
+        <div class="container">
+            <h2>Technical Specifications</h2>
+            <div class="specs-grid">
+                <div class="spec-item">
+                    <h4>Response Time</h4>
+                    <p>< 200ms average</p>
+                </div>
+                <div class="spec-item">
+                    <h4>Uptime</h4>
+                    <p>99.9% availability</p>
+                </div>
+                <div class="spec-item">
+                    <h4>Server Coverage</h4>
+                    <p>130+ Discord servers</p>
+                </div>
+                <div class="spec-item">
+                    <h4>API Integration</h4>
+                    <p>RSI & Star Citizen APIs</p>
+                </div>
+            </div>
+        </div>
+    </section>
+`}) %>
