@@ -177,13 +177,85 @@ def create_verified_role(guild_id, config):
         return {"success": False, "error": str(e)}
 
 def get_guild_channels(guild_id):
-    """Get guild channels - this would typically come from Discord API"""
-    # For now, return mock data - in production this should fetch from Discord
-    return [
-        {"id": "123456789", "name": "general", "type": "text"},
-        {"id": "987654321", "name": "announcements", "type": "text"},
-        {"id": "456789123", "name": "staff-updates", "type": "text"}
-    ]
+    """Get guild channels from Discord API"""
+    try:
+        import requests
+        import os
+        
+        bot_token = os.getenv('DISCORD_BOT_TOKEN')
+        if not bot_token:
+            return {"success": False, "error": "Bot token not configured"}
+        
+        headers = {
+            'Authorization': f'Bot {bot_token}',
+            'Content-Type': 'application/json'
+        }
+        
+        response = requests.get(
+            f'https://discord.com/api/v10/guilds/{guild_id}/channels',
+            headers=headers
+        )
+        
+        if response.status_code == 200:
+            channels = response.json()
+            # Filter for text channels only
+            text_channels = [
+                {
+                    "id": channel["id"],
+                    "name": channel["name"],
+                    "type": channel["type"]
+                }
+                for channel in channels
+                if channel["type"] in [0, 5]  # Text channels and announcement channels
+            ]
+            return {"success": True, "channels": text_channels}
+        else:
+            return {"success": False, "error": f"Discord API error: {response.status_code}"}
+            
+    except Exception as e:
+        return {"success": False, "error": str(e)}
+
+def get_guild_roles(guild_id):
+    """Get guild roles from Discord API"""
+    try:
+        import requests
+        import os
+        
+        bot_token = os.getenv('DISCORD_BOT_TOKEN')
+        if not bot_token:
+            return {"success": False, "error": "Bot token not configured"}
+        
+        headers = {
+            'Authorization': f'Bot {bot_token}',
+            'Content-Type': 'application/json'
+        }
+        
+        response = requests.get(
+            f'https://discord.com/api/v10/guilds/{guild_id}/roles',
+            headers=headers
+        )
+        
+        if response.status_code == 200:
+            roles = response.json()
+            # Filter out @everyone and sort by position
+            filtered_roles = [
+                {
+                    "id": role["id"],
+                    "name": role["name"],
+                    "position": role["position"],
+                    "color": role["color"]
+                }
+                for role in roles
+                if role["name"] != "@everyone"
+            ]
+            # Sort by position (higher position = higher in hierarchy)
+            filtered_roles.sort(key=lambda x: x["position"], reverse=True)
+            return {"success": True, "roles": filtered_roles}
+        else:
+            return {"success": False, "error": f"Discord API error: {response.status_code}"}
+            
+    except Exception as e:
+        return {"success": False, "error": str(e)}
 
 if __name__ == "__main__":
     # Handle command line operations
@@ -214,8 +286,12 @@ if __name__ == "__main__":
         print(json.dumps(config, default=str))
     
     elif operation == "get_channels":
-        channels = get_guild_channels(guild_id)
-        print(json.dumps(channels))
+        result = get_guild_channels(guild_id)
+        print(json.dumps(result))
+    
+    elif operation == "get_roles":
+        result = get_guild_roles(guild_id)
+        print(json.dumps(result))
     
     elif operation == "create_verified_role" and len(sys.argv) > 3:
         config = json.loads(sys.argv[3])

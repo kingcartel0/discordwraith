@@ -854,17 +854,52 @@ app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
     
-    const channels = [
-      { id: '123456789', name: 'general', type: 'text' },
-      { id: '123456790', name: 'verification', type: 'text' },
-      { id: '123456791', name: 'logs', type: 'text' },
-      { id: '123456792', name: 'status-updates', type: 'text' }
-    ];
+    // Check if user has access to this guild
+    const guilds = await fetchUserGuilds(req.user.accessToken);
+    const hasAccess = guilds.some(guild => guild.id === guildId && (guild.permissions & 0x20) === 0x20);
     
-    res.json(channels);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Access denied to this guild' });
+    }
+    
+    // Get channels from Discord API using Python script
+    const result = await executePythonScript('get_channels', guildId);
+    
+    if (result.success) {
+      res.json(result.channels);
+    } else {
+      res.status(500).json({ error: result.error || 'Failed to fetch guild channels' });
+    }
   } catch (error) {
     console.error('Error fetching guild channels:', error);
     res.status(500).json({ error: 'Failed to fetch channels' });
+  }
+});
+
+// API endpoint to get guild roles
+app.get('/api/guild/:guildId/roles', requireAuth, async (req, res) => {
+  try {
+    const { guildId } = req.params;
+    
+    // Check if user has access to this guild
+    const guilds = await fetchUserGuilds(req.user.accessToken);
+    const hasAccess = guilds.some(guild => guild.id === guildId && (guild.permissions & 0x20) === 0x20);
+    
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Access denied to this guild' });
+    }
+    
+    // Get roles from Discord API using Python script
+    const result = await executePythonScript('get_roles', guildId);
+    
+    if (result.success) {
+      res.json(result.roles);
+    } else {
+      res.status(500).json({ error: result.error || 'Failed to fetch guild roles' });
+    }
+  } catch (error) {
+    console.error('Error fetching guild roles:', error);
+    res.status(500).json({ error: 'Failed to fetch roles' });
   }
 });
 
