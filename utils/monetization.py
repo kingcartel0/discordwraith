@@ -175,7 +175,7 @@ class MonetizationSystem:
             logger.error(f"Error storing purchase record: {e}")
             return False
     
-    def search_by_transaction_id(self, transaction_id: str) -> dict:
+    def search_by_transaction_id(self, transaction_id: str) -> dict | None:
         """Search purchase records by transaction ID"""
         try:
             conn = psycopg2.connect(self.database_url)
@@ -208,7 +208,7 @@ class MonetizationSystem:
             logger.error(f"Error searching by transaction ID: {e}")
             return None
     
-    def search_by_license_code(self, license_code: str) -> dict:
+    def search_by_license_code(self, license_code: str) -> dict | None:
         """Search purchase records by license code"""
         try:
             conn = psycopg2.connect(self.database_url)
@@ -241,7 +241,7 @@ class MonetizationSystem:
             logger.error(f"Error searching by license code: {e}")
             return None
     
-    async def send_license_dm(self, user_id: int, license_code: str, entitlement_id: str, bot_instance=None, transaction_id: str = None):
+    async def send_license_dm(self, user_id: int, license_code: str, entitlement_id: str, bot_instance=None, transaction_id: str | None = None):
         """Send license code to user via DM"""
         if not bot_instance:
             logger.warning("Bot instance not available for DM sending")

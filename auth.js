@@ -14,7 +14,7 @@ const getRedirectURI = (req) => {
   return `${protocol}://${host}/auth/discord/callback`;
 };
 
-const DISCORD_REDIRECT_URI = process.env.DISCORD_REDIRECT_URI || 'https://starcitizen-draw08467.replit.app/auth/discord/callback';
+const DISCORD_REDIRECT_URI = process.env.DISCORD_REDIRECT_URI || 'https://0c8ba8ed-4b3d-46b0-9241-edb4bd3676bd-00-ogmzzf63qk02.picard.replit.dev/auth/discord/callback';
 
 // Session configuration
 const sessionConfig = {
