@@ -93,11 +93,19 @@ class MonetizationSystem:
             if success:
                 logger.info(f"Purchase record stored for user {entitlement.user_id}: {license_code}")
                 
-                # Send license via DM
-                await self.send_license_dm(int(entitlement.user_id), license_code, str(entitlement.id), bot_instance)
+                # Send license via DM (with error handling)
+                try:
+                    await self.send_license_dm(int(entitlement.user_id), license_code, str(entitlement.id), bot_instance)
+                    logger.info(f"License DM sent successfully to user {entitlement.user_id}")
+                except Exception as dm_error:
+                    logger.error(f"Failed to send license DM to user {entitlement.user_id}: {dm_error}")
                 
-                # Send purchase notification to lifecycle channels
-                await self.send_purchase_notification(entitlement, license_code, bot_instance)
+                # Send purchase notification to lifecycle channels (with error handling)
+                try:
+                    await self.send_purchase_notification(entitlement, license_code, bot_instance)
+                    logger.info(f"Purchase notification sent for user {entitlement.user_id}")
+                except Exception as notif_error:
+                    logger.error(f"Failed to send purchase notification for user {entitlement.user_id}: {notif_error}")
                 
             else:
                 logger.error(f"Failed to store purchase record for user {entitlement.user_id}")
@@ -199,16 +207,23 @@ class MonetizationSystem:
                 logger.error(f"Could not fetch user {entitlement.user_id} for notification")
                 return
             
-            # Find lifecycle channel across all guilds
-            guild_config_db = GuildConfigDatabase()
+            # Find lifecycle channel across all guilds with error handling
             lifecycle_channel = None
-            if bot_instance.guilds:
-                for guild in bot_instance.guilds:
-                    channel_id = guild_config_db.get_lifecycle_channel_id(guild.id)
-                    if channel_id:
-                        lifecycle_channel = bot_instance.get_channel(channel_id)
-                        if lifecycle_channel:
-                            break
+            try:
+                guild_config_db = GuildConfigDatabase()
+                if bot_instance.guilds:
+                    for guild in bot_instance.guilds:
+                        try:
+                            channel_id = guild_config_db.get_lifecycle_channel_id(guild.id)
+                            if channel_id:
+                                lifecycle_channel = bot_instance.get_channel(channel_id)
+                                if lifecycle_channel:
+                                    break
+                        except Exception as e:
+                            logger.warning(f"Error checking lifecycle channel for guild {guild.id}: {e}")
+                            continue
+            except Exception as e:
+                logger.error(f"Error initializing guild config database: {e}")
             
             if not lifecycle_channel:
                 logger.warning("No lifecycle channel configured for purchase notifications")

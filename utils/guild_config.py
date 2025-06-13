@@ -325,8 +325,12 @@ class GuildConfigDatabase:
         Returns:
             Optional[int]: Lifecycle channel ID if found, None otherwise
         """
-        config = self.get_guild_config(guild_id)
-        return config['lifecycle_channel_id'] if config and 'lifecycle_channel_id' in config else None
+        try:
+            config = self.get_guild_config(guild_id)
+            return config['lifecycle_channel_id'] if config and 'lifecycle_channel_id' in config else None
+        except Exception as e:
+            logger.error(f"Error getting lifecycle channel ID for guild {guild_id}: {e}")
+            return None
     
     def get_all_lifecycle_channels(self) -> list:
         """
