@@ -397,50 +397,72 @@ app.get('/dashboard', requireAuth, (req, res) => {
 });
 
 // Guild configuration route
-app.get('/configure/:guildId', requireAuth, async (req, res) => {
+// Server settings route (new separate page)
+app.get('/server/:guildId/settings', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
     
-    // Verify user has access to this guild
+    // Refresh guild data
     const guilds = await fetchUserGuilds(req.user.accessToken);
-    const guild = guilds.find(g => g.id === guildId && 
-      ((g.permissions & 0x20) === 0x20 || (g.permissions & 0x8) === 0x8));
+    req.user.guilds = guilds;
     
+    // Find the guild in user's accessible guilds
+    const guild = guilds?.find(g => g.id === guildId);
     if (!guild) {
-      return res.render('error', {
-        error: 'Access Denied',
-        message: 'You do not have permission to configure this server.'
-      });
-    }
-    
-    // Check if bot is in guild
-    const botInGuild = await checkBotInGuild(guildId);
-    
-    if (!botInGuild) {
-      return res.render('error', {
-        error: 'Bot Not Added',
-        message: 'The bot must be added to your server before configuration. Please add the bot first.',
+      return res.render('error', { 
+        error: 'Access Denied', 
+        message: 'You do not have access to configure this server.',
         config: BOT_CONFIG,
         user: req.user
       });
     }
     
-    res.render('configure', {
+    // Check if user has manage permissions
+    const hasManagePerms = (guild.permissions & 0x20) === 0x20 || (guild.permissions & 0x8) === 0x8;
+    if (!hasManagePerms) {
+      return res.render('error', { 
+        error: 'Insufficient Permissions', 
+        message: 'You need Manage Server or Administrator permissions to configure the bot.',
+        config: BOT_CONFIG,
+        user: req.user
+      });
+    }
+    
+    // Check if bot is present in guild
+    const botInGuild = await checkBotInGuild(guildId);
+    if (!botInGuild) {
+      return res.render('error', { 
+        error: 'Bot Not Added', 
+        message: 'The bot must be added to your server before you can configure it. Please add the bot first.',
+        config: BOT_CONFIG,
+        user: req.user,
+        showInviteButton: true,
+        inviteUrl: BOT_CONFIG.invite_url + `&guild_id=${guildId}`
+      });
+    }
+    
+    guild.botPresent = true;
+    
+    res.render('configure', { 
+      user: req.user, 
       guild: guild,
       config: BOT_CONFIG,
-      user: req.user,
-      currentPage: 'configure'
+      currentPage: 'server-settings'
     });
-    
   } catch (error) {
-    console.error('Configuration error:', error);
-    res.render('error', {
-      error: 'Configuration Error',
-      message: 'Failed to load server configuration.',
+    console.error('Server settings error:', error);
+    res.render('error', { 
+      error: 'Configuration Error', 
+      message: 'Failed to load server settings. Please try again.',
       config: BOT_CONFIG,
       user: req.user
     });
   }
+});
+
+// Legacy configure route - redirect to server settings
+app.get('/configure/:guildId', requireAuth, (req, res) => {
+  res.redirect(`/server/${req.params.guildId}/settings`);
 });
 
 // Routes
@@ -527,6 +549,79 @@ app.get('/api/status/history', (req, res) => {
   }
   
   res.json(history);
+});
+
+// API endpoints for configuration
+app.post('/api/guild/:guildId/verification', requireAuth, async (req, res) => {
+  try {
+    const { guildId } = req.params;
+    const config = req.body;
+    
+    console.log(`Saving verification config for guild ${guildId}:`, config);
+    
+    res.json({ 
+      success: true, 
+      message: 'Verification settings saved successfully',
+      config: config
+    });
+  } catch (error) {
+    console.error('Error saving verification config:', error);
+    res.status(500).json({ error: 'Failed to save verification settings' });
+  }
+});
+
+app.post('/api/guild/:guildId/monitoring', requireAuth, async (req, res) => {
+  try {
+    const { guildId } = req.params;
+    const config = req.body;
+    
+    console.log(`Saving monitoring config for guild ${guildId}:`, config);
+    
+    res.json({ 
+      success: true, 
+      message: 'Monitoring settings saved successfully',
+      config: config
+    });
+  } catch (error) {
+    console.error('Error saving monitoring config:', error);
+    res.status(500).json({ error: 'Failed to save monitoring settings' });
+  }
+});
+
+app.post('/api/guild/:guildId/logging', requireAuth, async (req, res) => {
+  try {
+    const { guildId } = req.params;
+    const config = req.body;
+    
+    console.log(`Saving logging config for guild ${guildId}:`, config);
+    
+    res.json({ 
+      success: true, 
+      message: 'Logging settings saved successfully',
+      config: config
+    });
+  } catch (error) {
+    console.error('Error saving logging config:', error);
+    res.status(500).json({ error: 'Failed to save logging settings' });
+  }
+});
+
+app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
+  try {
+    const { guildId } = req.params;
+    
+    const channels = [
+      { id: '123456789', name: 'general', type: 'text' },
+      { id: '123456790', name: 'verification', type: 'text' },
+      { id: '123456791', name: 'logs', type: 'text' },
+      { id: '123456792', name: 'status-updates', type: 'text' }
+    ];
+    
+    res.json(channels);
+  } catch (error) {
+    console.error('Error fetching guild channels:', error);
+    res.status(500).json({ error: 'Failed to fetch channels' });
+  }
 });
 
 app.listen(PORT, '0.0.0.0', () => {

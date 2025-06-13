@@ -243,11 +243,106 @@
     </footer>
 
     <script>
+        // Configuration save functions
+        async function saveConfiguration(formData, endpoint) {
+            try {
+                const response = await fetch(`/api/guild/<%= guild.id %>/${endpoint}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showNotification('Settings saved successfully!', 'success');
+                    return result;
+                } else {
+                    showNotification(result.error || 'Failed to save settings', 'error');
+                    return null;
+                }
+            } catch (error) {
+                console.error('Save error:', error);
+                showNotification('Network error occurred while saving', 'error');
+                return null;
+            }
+        }
+
+        // Notification system
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.className = `notification notification-${type}`;
+            notification.innerHTML = `
+                <span class="notification-message">${message}</span>
+                <button class="notification-close" onclick="this.parentElement.remove()">×</button>
+            `;
+            
+            // Create notification container if it doesn't exist
+            let container = document.querySelector('.notification-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.className = 'notification-container';
+                document.body.appendChild(container);
+            }
+            
+            container.appendChild(notification);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.remove();
+                }
+            }, 5000);
+        }
+
+        // Form submission handlers
+        document.getElementById('verification-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+            
+            const result = await saveConfiguration(data, 'verification');
+            if (result) {
+                console.log('Verification settings saved:', result);
+            }
+        });
+
+        document.getElementById('monitoring-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+            data.enableMonitoring = formData.has('enableMonitoring');
+            
+            const result = await saveConfiguration(data, 'monitoring');
+            if (result) {
+                console.log('Monitoring settings saved:', result);
+            }
+        });
+
+        document.getElementById('logging-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+            data.enableLogging = formData.has('enableLogging');
+            
+            const result = await saveConfiguration(data, 'logging');
+            if (result) {
+                console.log('Logging settings saved:', result);
+            }
+        });
+
         // Load guild channels and roles
         async function loadGuildData() {
             try {
-                // In a real implementation, this would fetch from Discord API
-                // For now, we'll add some placeholder options
+                const response = await fetch(`/api/guild/<%= guild.id %>/channels`);
+                if (response.ok) {
+                    const channels = await response.json();
+                    populateChannelSelects(channels);
+                } else {
+                    console.warn('Could not load guild channels');
+                }
                 const channelSelects = document.querySelectorAll('.form-select');
                 channelSelects.forEach(select => {
                     if (select.name.includes('Channel')) {

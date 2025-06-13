@@ -99,19 +99,31 @@ const requireManageServer = (req, res, next) => {
 // Helper function to fetch fresh guild data
 const fetchUserGuilds = async (accessToken) => {
   try {
+    console.log('Fetching guilds with access token...');
     const response = await fetch('https://discord.com/api/users/@me/guilds', {
       headers: {
-        'Authorization': `Bearer ${accessToken}`
+        'Authorization': `Bearer ${accessToken}`,
+        'User-Agent': 'StarCitizenBot/1.0'
       }
     });
     
+    console.log('Guild fetch response status:', response.status);
+    
     if (!response.ok) {
-      throw new Error('Failed to fetch guilds');
+      const errorText = await response.text();
+      console.error('Discord API error:', response.status, errorText);
+      
+      if (response.status === 401) {
+        throw new Error('Access token expired or invalid');
+      }
+      throw new Error(`Discord API error: ${response.status}`);
     }
     
-    return await response.json();
+    const guilds = await response.json();
+    console.log(`Successfully fetched ${guilds.length} guilds`);
+    return guilds;
   } catch (error) {
-    console.error('Error fetching user guilds:', error);
+    console.error('Error fetching user guilds:', error.message);
     return [];
   }
 };
