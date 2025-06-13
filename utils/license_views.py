@@ -22,6 +22,21 @@ class LicenseActivationModal(discord.ui.Modal, title="Activate Bot License"):
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer()
         
+        # Check if user has admin permissions
+        if not (interaction.user.guild_permissions.administrator or interaction.user == interaction.guild.owner):
+            embed = discord.Embed(
+                title="❌ Permission Denied",
+                description="Only server administrators or the server owner can activate licenses.",
+                color=discord.Color.red()
+            )
+            embed.add_field(
+                name="Contact",
+                value="Ask a server administrator to activate the license for this server.",
+                inline=False
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
         serial_code = self.serial_code.value.upper().strip()
         
         # Validate format
