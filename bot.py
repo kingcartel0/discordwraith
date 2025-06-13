@@ -6627,6 +6627,154 @@ async def check_server_license_command(interaction: discord.Interaction):
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
+# Discord Monetization Event Handlers
+@bot.event
+async def on_entitlement_create(entitlement: discord.Entitlement):
+    """Handle when a user purchases a license through Discord"""
+    try:
+        logger.info(f"Entitlement created: {entitlement.id} for user {entitlement.user_id}")
+        await monetization_system.handle_entitlement_create(entitlement)
+    except Exception as e:
+        logger.error(f"Error handling entitlement creation: {e}")
+
+@bot.event
+async def on_entitlement_update(entitlement: discord.Entitlement):
+    """Handle entitlement updates"""
+    try:
+        logger.info(f"Entitlement updated: {entitlement.id}")
+        # Handle any entitlement updates if needed
+    except Exception as e:
+        logger.error(f"Error handling entitlement update: {e}")
+
+@bot.event
+async def on_entitlement_delete(entitlement: discord.Entitlement):
+    """Handle entitlement deletions"""
+    try:
+        logger.info(f"Entitlement deleted: {entitlement.id}")
+        # Handle entitlement deletions if needed (e.g., revoke licenses)
+    except Exception as e:
+        logger.error(f"Error handling entitlement deletion: {e}")
+
+# Bot Manager Commands for Monetization Management
+@bot.tree.command(name="monetization_stats", description="View Discord monetization statistics")
+async def monetization_stats_command(interaction: discord.Interaction):
+    """View monetization statistics for bot managers"""
+    try:
+        if not is_bot_manager(interaction.user.id):
+            embed = discord.Embed(
+                title="❌ Access Denied",
+                description="Only bot managers can access this command.",
+                color=discord.Color.red()
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        await interaction.response.defer(ephemeral=True)
+        
+        # Get purchase statistics
+        failed_dms = monetization_system.get_failed_dms()
+        
+        embed = discord.Embed(
+            title="📊 Discord Monetization Statistics",
+            color=discord.Color.blue()
+        )
+        
+        embed.add_field(
+            name="🔄 Failed DMs",
+            value=f"{len(failed_dms)} purchases with failed DM delivery",
+            inline=False
+        )
+        
+        if failed_dms:
+            failed_list = "\n".join([
+                f"• User ID: `{purchase['user_id']}` - License: `{purchase['license_code']}`"
+                for purchase in failed_dms[:5]  # Show first 5
+            ])
+            if len(failed_dms) > 5:
+                failed_list += f"\n... and {len(failed_dms) - 5} more"
+            
+            embed.add_field(
+                name="Failed DM Details",
+                value=failed_list,
+                inline=False
+            )
+        
+        embed.set_footer(text="Use /retry_failed_dms to resend failed license DMs")
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in monetization_stats_command: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="An error occurred while fetching monetization statistics.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="retry_failed_dms", description="Retry sending failed license DMs")
+async def retry_failed_dms_command(interaction: discord.Interaction):
+    """Retry sending failed license DMs for bot managers"""
+    try:
+        if not is_bot_manager(interaction.user.id):
+            embed = discord.Embed(
+                title="❌ Access Denied",
+                description="Only bot managers can access this command.",
+                color=discord.Color.red()
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        await interaction.response.defer(ephemeral=True)
+        
+        failed_dms = monetization_system.get_failed_dms()
+        
+        if not failed_dms:
+            embed = discord.Embed(
+                title="✅ No Failed DMs",
+                description="There are no failed license DMs to retry.",
+                color=discord.Color.green()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        retry_count = 0
+        success_count = 0
+        
+        for purchase in failed_dms:
+            try:
+                await monetization_system.send_license_dm(
+                    purchase['user_id'],
+                    purchase['license_code'],
+                    purchase['entitlement_id']
+                )
+                success_count += 1
+            except Exception as e:
+                logger.error(f"Failed to retry DM for user {purchase['user_id']}: {e}")
+            retry_count += 1
+        
+        embed = discord.Embed(
+            title="📨 DM Retry Complete",
+            color=discord.Color.green() if success_count > 0 else discord.Color.red()
+        )
+        
+        embed.add_field(
+            name="Results",
+            value=f"Attempted: {retry_count}\nSuccessful: {success_count}\nFailed: {retry_count - success_count}",
+            inline=False
+        )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in retry_failed_dms_command: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="An error occurred while retrying failed DMs.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
 if __name__ == "__main__":
     # Get bot token from environment
     token = os.getenv("DISCORD_BOT_TOKEN")

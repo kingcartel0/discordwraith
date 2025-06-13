@@ -36,10 +36,10 @@ class MonetizationSystem:
             
             # Store the purchase record in database
             success = self.store_purchase_record(
-                entitlement.id,
-                entitlement.user_id,
+                str(entitlement.id),
+                entitlement.user_id or 0,
                 license_code,
-                entitlement.sku_id
+                str(entitlement.sku_id)
             )
             
             if not success:
@@ -47,10 +47,10 @@ class MonetizationSystem:
                 return
             
             # Create the license in the licensing system (but don't activate it yet)
-            licensing_system.create_unactivated_license(license_code, entitlement.user_id)
+            licensing_system.create_unactivated_license(license_code, entitlement.user_id or 0)
             
             # DM the user with their license code
-            await self.send_license_dm(entitlement.user_id, license_code, entitlement.id)
+            await self.send_license_dm(entitlement.user_id or 0, license_code, str(entitlement.id))
             
             logger.info(f"Successfully processed purchase for user {entitlement.user_id}: {license_code}")
             
