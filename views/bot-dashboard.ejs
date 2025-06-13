@@ -135,162 +135,66 @@
                         <% } %>
                     </div>
                 </div>
+            </div>
+        </section>
 
-                <!-- Configuration Tab -->
-                <div class="tab-content" id="configuration-tab">
-                    <div class="config-grid">
-
-                        <div class="config-card">
-                            <h3>🏢 Server Management</h3>
-                            <p>General bot configuration and permissions</p>
-                            <div class="config-options">
-                                <div class="config-item">
-                                    <label>Log Channel:</label>
-                                    <select class="config-select">
-                                        <option>Select a channel...</option>
-                                        <option>#bot-logs</option>
-                                        <option>#admin-logs</option>
-                                        <option>#moderation</option>
-                                    </select>
-                                </div>
-                                <div class="config-item">
-                                    <label>Command Prefix:</label>
-                                    <input type="text" value="!" class="config-input" maxlength="3">
-                                </div>
-                                <button class="btn btn-primary">Save Server Settings</button>
+        <!-- Premium Features Section -->
+        <section class="premium-section">
+            <div class="container">
+                <div class="premium-content">
+                    <div class="license-card">
+                        <h3>🎫 Premium Features</h3>
+                        <div class="license-status">
+                            <span class="license-badge premium">Premium Active</span>
+                            <p>Your server has access to all premium features</p>
+                        </div>
+                        <div class="premium-features">
+                            <div class="feature-item">
+                                <span class="feature-icon">✅</span>
+                                <span>Advanced Status Monitoring</span>
+                            </div>
+                            <div class="feature-item">
+                                <span class="feature-icon">✅</span>
+                                <span>Custom Verification Workflows</span>
+                            </div>
+                            <div class="feature-item">
+                                <span class="feature-icon">✅</span>
+                                <span>Priority Support</span>
+                            </div>
+                            <div class="feature-item">
+                                <span class="feature-icon">✅</span>
+                                <span>Advanced Analytics</span>
                             </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- Monitoring Tab -->
-                <div class="tab-content" id="monitoring-tab">
-                    <div class="monitoring-grid">
-                        <div class="monitor-card">
-                            <h3>🚀 Star Citizen API Status</h3>
-                            <div class="status-grid">
-                                <div class="status-item">
-                                    <span class="status-dot operational"></span>
-                                    <span class="status-label">Persistent Universe</span>
-                                    <span class="status-value">Operational</span>
-                                </div>
-                                <div class="status-item">
-                                    <span class="status-dot operational"></span>
-                                    <span class="status-label">Public Test Universe</span>
-                                    <span class="status-value">Operational</span>
-                                </div>
-                                <div class="status-item">
-                                    <span class="status-dot operational"></span>
-                                    <span class="status-label">RSI Website</span>
-                                    <span class="status-value">Operational</span>
-                                </div>
-                                <div class="status-item">
-                                    <span class="status-dot operational"></span>
-                                    <span class="status-label">Electronic Access</span>
-                                    <span class="status-value">Operational</span>
-                                </div>
+                    <div class="license-card">
+                        <h3>🔑 License Management</h3>
+                        <div class="license-info">
+                            <div class="info-row">
+                                <span class="info-label">License Type:</span>
+                                <span class="info-value">Premium</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Valid Until:</span>
+                                <span class="info-value">Unlimited</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="info-label">Server Limit:</span>
+                                <span class="info-value">Unlimited</span>
                             </div>
                         </div>
-
-                        <div class="monitor-card">
-                            <h3>🤖 Bot Performance</h3>
-                            <div class="performance-metrics">
-                                <div class="metric">
-                                    <div class="metric-value">142ms</div>
-                                    <div class="metric-label">Response Time</div>
-                                </div>
-                                <div class="metric">
-                                    <div class="metric-value">99.9%</div>
-                                    <div class="metric-label">Uptime</div>
-                                </div>
-                                <div class="metric">
-                                    <div class="metric-value">130</div>
-                                    <div class="metric-label">Active Servers</div>
-                                </div>
-                                <div class="metric">
-                                    <div class="metric-value">33</div>
-                                    <div class="metric-label">Commands</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="monitor-card">
-                            <h3>📈 Usage Analytics</h3>
-                            <div class="analytics-chart">
-                                <div class="chart-placeholder">
-                                    <p>Command usage and verification statistics would be displayed here</p>
-                                    <div class="chart-bars">
-                                        <div class="bar" style="height: 60%"></div>
-                                        <div class="bar" style="height: 80%"></div>
-                                        <div class="bar" style="height: 45%"></div>
-                                        <div class="bar" style="height: 90%"></div>
-                                        <div class="bar" style="height: 70%"></div>
-                                        <div class="bar" style="height: 55%"></div>
-                                        <div class="bar" style="height: 85%"></div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                        <button class="btn btn-secondary">Manage License</button>
                     </div>
-                </div>
 
-                <!-- Licensing Tab -->
-                <div class="tab-content" id="licensing-tab">
-                    <div class="licensing-grid">
-                        <div class="license-card">
-                            <h3>🎫 Premium Features</h3>
-                            <div class="license-status">
-                                <span class="license-badge premium">Premium Active</span>
-                                <p>Your server has access to all premium features</p>
-                            </div>
-                            <div class="premium-features">
-                                <div class="feature-item">
-                                    <span class="feature-icon">✅</span>
-                                    <span>Advanced Status Monitoring</span>
-                                </div>
-                                <div class="feature-item">
-                                    <span class="feature-icon">✅</span>
-                                    <span>Custom Verification Workflows</span>
-                                </div>
-                                <div class="feature-item">
-                                    <span class="feature-icon">✅</span>
-                                    <span>Priority Support</span>
-                                </div>
-                                <div class="feature-item">
-                                    <span class="feature-icon">✅</span>
-                                    <span>Advanced Analytics</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="license-card">
-                            <h3>🔑 License Management</h3>
-                            <div class="license-info">
-                                <div class="info-row">
-                                    <span class="info-label">License Type:</span>
-                                    <span class="info-value">Premium</span>
-                                </div>
-                                <div class="info-row">
-                                    <span class="info-label">Valid Until:</span>
-                                    <span class="info-value">Unlimited</span>
-                                </div>
-                                <div class="info-row">
-                                    <span class="info-label">Server Limit:</span>
-                                    <span class="info-value">Unlimited</span>
-                                </div>
-                            </div>
-                            <button class="btn btn-secondary">Manage License</button>
-                        </div>
-
-                        <div class="license-card">
-                            <h3>💎 Upgrade Options</h3>
-                            <p>Unlock additional features and priority support</p>
-                            <div class="upgrade-options">
-                                <div class="upgrade-tier">
-                                    <h4>Enterprise</h4>
-                                    <p>Advanced features for large organizations</p>
-                                    <button class="btn btn-primary">Learn More</button>
-                                </div>
+                    <div class="license-card">
+                        <h3>💎 Upgrade Options</h3>
+                        <p>Unlock additional features and priority support</p>
+                        <div class="upgrade-options">
+                            <div class="upgrade-tier">
+                                <h4>Enterprise</h4>
+                                <p>Advanced features for large organizations</p>
+                                <button class="btn btn-primary">Learn More</button>
                             </div>
                         </div>
                     </div>
