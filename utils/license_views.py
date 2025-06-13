@@ -15,8 +15,8 @@ class LicenseActivationModal(discord.ui.Modal, title="Activate Bot License"):
         label="License Serial Code",
         placeholder="Enter your CARTEL-XXXXXXXXXXXXXXX license code",
         required=True,
-        max_length=23,
-        min_length=23
+        max_length=22,
+        min_length=22
     )
     
     async def on_submit(self, interaction: discord.Interaction):
@@ -40,10 +40,10 @@ class LicenseActivationModal(discord.ui.Modal, title="Activate Bot License"):
         serial_code = self.serial_code.value.upper().strip()
         
         # Validate format
-        if not serial_code.startswith("CARTEL-") or len(serial_code) != 23:
+        if not serial_code.startswith("CARTEL-") or len(serial_code) != 22:
             embed = discord.Embed(
                 title="❌ Invalid License Format",
-                description="License code must be in format: CARTEL-XXXXXXXXXXXXXXX (23 characters total)",
+                description="License code must be in format: CARTEL-XXXXXXXXXXXXXXX (22 characters total)",
                 color=discord.Color.red()
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
