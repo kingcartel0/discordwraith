@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Configure <%= guild.name %> - <%= config.name %></title>
+    <meta name="description" content="Configure Star Citizen bot settings for <%= guild.name %>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <h1><%= config.name %></h1>
+            </div>
+            <div class="nav-links">
+                <a href="/" class="nav-link">Home</a>
+                <a href="/features" class="nav-link">Features</a>
+                <a href="/commands" class="nav-link">Commands</a>
+                <a href="/status" class="nav-link">Status</a>
+                <a href="/bot-dashboard" class="nav-link">Bot Dashboard</a>
+                <a href="/auth/logout" class="nav-link">Logout</a>
+                <div class="user-info">
+                    <img src="https://cdn.discordapp.com/avatars/<%= user.id %>/<%= user.avatar %>.png" alt="Avatar" class="user-avatar">
+                    <span class="username"><%= user.username %></span>
+                </div>
+                <a href="/invite" class="nav-link invite-btn">Add to Server</a>
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        <section class="config-hero">
+            <div class="container">
+                <div class="config-header">
+                    <div class="guild-info">
+                        <div class="guild-avatar">
+                            <% if (guild.icon) { %>
+                                <img src="https://cdn.discordapp.com/icons/<%= guild.id %>/<%= guild.icon %>.png" alt="<%= guild.name %> Icon" class="guild-avatar-large">
+                            <% } else { %>
+                                <div class="guild-avatar-placeholder-large">
+                                    <%= guild.name.charAt(0).toUpperCase() %>
+                                </div>
+                            <% } %>
+                        </div>
+                        <div class="guild-details">
+                            <h1>Configure <%= guild.name %></h1>
+                            <p>Set up Star Citizen verification and monitoring for your Discord server</p>
+                            <div class="guild-stats">
+                                <div class="stat-item">
+                                    <span class="stat-value">ID: <%= guild.id %></span>
+                                    <span class="stat-label">Server ID</span>
+                                </div>
+                                <div class="stat-item">
+                                    <span class="stat-value">✓ Bot Added</span>
+                                    <span class="stat-label">Status</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="config-actions">
+                        <a href="/bot-dashboard" class="btn btn-secondary">← Back to Dashboard</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="config-content">
+            <div class="container">
+                <div class="config-sections">
+                    
+                    <!-- Verification Configuration -->
+                    <div class="config-section">
+                        <div class="section-header">
+                            <h2>🔐 Verification Settings</h2>
+                            <p>Configure Star Citizen account verification for your server members</p>
+                        </div>
+                        <div class="section-content">
+                            <form class="config-form" id="verification-form">
+                                <div class="form-group">
+                                    <label for="required-org">Required Organization</label>
+                                    <input type="text" id="required-org" name="requiredOrg" 
+                                           placeholder="e.g., TEST, CARTEL (leave empty for any organization)"
+                                           class="form-input">
+                                    <small class="form-help">Members must belong to this Star Citizen organization to get verified</small>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="verification-role">Verification Role</label>
+                                    <select id="verification-role" name="verificationRole" class="form-select">
+                                        <option value="">Select a role to assign upon verification...</option>
+                                        <option value="create-new">Create new "Verified" role</option>
+                                    </select>
+                                    <small class="form-help">Role automatically assigned when users verify their Star Citizen account</small>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="verification-channel">Verification Channel</label>
+                                    <select id="verification-channel" name="verificationChannel" class="form-select">
+                                        <option value="">Select channel for verification commands...</option>
+                                    </select>
+                                    <small class="form-help">Channel where users can use verification commands</small>
+                                </div>
+                                
+                                <button type="submit" class="btn btn-primary">Save Verification Settings</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Status Monitoring Configuration -->
+                    <div class="config-section">
+                        <div class="section-header">
+                            <h2>📊 Status Monitoring</h2>
+                            <p>Set up automatic Star Citizen server status notifications</p>
+                        </div>
+                        <div class="section-content">
+                            <form class="config-form" id="monitoring-form">
+                                <div class="form-group">
+                                    <label for="status-channel">Status Updates Channel</label>
+                                    <select id="status-channel" name="statusChannel" class="form-select">
+                                        <option value="">Select channel for status updates...</option>
+                                    </select>
+                                    <small class="form-help">Channel where status updates will be posted</small>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="notification-level">Notification Level</label>
+                                    <select id="notification-level" name="notificationLevel" class="form-select">
+                                        <option value="all">All Status Changes</option>
+                                        <option value="issues">Issues and Outages Only</option>
+                                        <option value="major">Major Outages Only</option>
+                                    </select>
+                                    <small class="form-help">What level of status changes to notify about</small>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <div class="checkbox-group">
+                                        <input type="checkbox" id="enable-monitoring" name="enableMonitoring">
+                                        <label for="enable-monitoring">Enable automatic status monitoring</label>
+                                    </div>
+                                </div>
+                                
+                                <button type="submit" class="btn btn-primary">Save Monitoring Settings</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Log Configuration -->
+                    <div class="config-section">
+                        <div class="section-header">
+                            <h2>📝 Logging & Moderation</h2>
+                            <p>Configure bot logging and moderation features</p>
+                        </div>
+                        <div class="section-content">
+                            <form class="config-form" id="logging-form">
+                                <div class="form-group">
+                                    <label for="log-channel">Log Channel</label>
+                                    <select id="log-channel" name="logChannel" class="form-select">
+                                        <option value="">Select channel for bot logs...</option>
+                                    </select>
+                                    <small class="form-help">Channel for verification logs and bot activity</small>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <label for="command-prefix">Command Prefix</label>
+                                    <input type="text" id="command-prefix" name="commandPrefix" 
+                                           value="!" maxlength="3" class="form-input">
+                                    <small class="form-help">Prefix for legacy text commands (slash commands don't need a prefix)</small>
+                                </div>
+                                
+                                <div class="form-group">
+                                    <div class="checkbox-group">
+                                        <input type="checkbox" id="enable-logging" name="enableLogging" checked>
+                                        <label for="enable-logging">Enable detailed logging</label>
+                                    </div>
+                                </div>
+                                
+                                <button type="submit" class="btn btn-primary">Save Logging Settings</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Quick Actions -->
+                    <div class="config-section">
+                        <div class="section-header">
+                            <h2>⚡ Quick Actions</h2>
+                            <p>Common server management actions</p>
+                        </div>
+                        <div class="section-content">
+                            <div class="quick-actions">
+                                <button class="btn btn-outline" onclick="setupVerificationPanel()">
+                                    Create Verification Panel
+                                </button>
+                                <button class="btn btn-outline" onclick="testStatusMessage()">
+                                    Test Status Message
+                                </button>
+                                <button class="btn btn-outline" onclick="syncCommands()">
+                                    Sync Slash Commands
+                                </button>
+                                <button class="btn btn-outline btn-danger" onclick="resetConfiguration()">
+                                    Reset All Settings
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h3><%= config.name %></h3>
+                    <p><%= config.description %></p>
+                </div>
+                <div class="footer-section">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="/">Home</a></li>
+                        <li><a href="/features">Features</a></li>
+                        <li><a href="/commands">Commands</a></li>
+                        <li><a href="/status">Status</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Support</h4>
+                    <ul>
+                        <li><a href="<%= config.invite_url %>">Add Bot</a></li>
+                        <li><a href="/commands">Documentation</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2025 <%= config.name %>. Professional Discord bot for Star Citizen organizations.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Load guild channels and roles
+        async function loadGuildData() {
+            try {
+                // In a real implementation, this would fetch from Discord API
+                // For now, we'll add some placeholder options
+                const channelSelects = document.querySelectorAll('.form-select');
+                channelSelects.forEach(select => {
+                    if (select.name.includes('Channel')) {
+                        select.innerHTML += '<option value="general">#general</option>';
+                        select.innerHTML += '<option value="verification">#verification</option>';
+                        select.innerHTML += '<option value="status">#status</option>';
+                        select.innerHTML += '<option value="logs">#logs</option>';
+                    }
+                });
+                
+                const roleSelect = document.getElementById('verification-role');
+                if (roleSelect) {
+                    roleSelect.innerHTML += '<option value="member">@Member</option>';
+                    roleSelect.innerHTML += '<option value="verified">@Verified</option>';
+                    roleSelect.innerHTML += '<option value="citizen">@Citizen</option>';
+                }
+            } catch (error) {
+                console.error('Error loading guild data:', error);
+            }
+        }
+
+        // Form submission handlers
+        document.getElementById('verification-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+            
+            try {
+                const response = await fetch(`/api/configure/<%= guild.id %>/verification`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                if (response.ok) {
+                    showNotification('Verification settings saved successfully!', 'success');
+                } else {
+                    showNotification('Failed to save verification settings', 'error');
+                }
+            } catch (error) {
+                showNotification('Error saving settings', 'error');
+            }
+        });
+
+        document.getElementById('monitoring-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+            data.enableMonitoring = document.getElementById('enable-monitoring').checked;
+            
+            try {
+                const response = await fetch(`/api/configure/<%= guild.id %>/monitoring`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                if (response.ok) {
+                    showNotification('Monitoring settings saved successfully!', 'success');
+                } else {
+                    showNotification('Failed to save monitoring settings', 'error');
+                }
+            } catch (error) {
+                showNotification('Error saving settings', 'error');
+            }
+        });
+
+        document.getElementById('logging-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+            data.enableLogging = document.getElementById('enable-logging').checked;
+            
+            try {
+                const response = await fetch(`/api/configure/<%= guild.id %>/logging`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                if (response.ok) {
+                    showNotification('Logging settings saved successfully!', 'success');
+                } else {
+                    showNotification('Failed to save logging settings', 'error');
+                }
+            } catch (error) {
+                showNotification('Error saving settings', 'error');
+            }
+        });
+
+        // Quick action functions
+        function setupVerificationPanel() {
+            showNotification('Creating verification panel...', 'info');
+            // Implementation would send command to bot
+        }
+
+        function testStatusMessage() {
+            showNotification('Sending test status message...', 'info');
+            // Implementation would trigger test message
+        }
+
+        function syncCommands() {
+            showNotification('Syncing slash commands...', 'info');
+            // Implementation would sync commands for guild
+        }
+
+        function resetConfiguration() {
+            if (confirm('Are you sure you want to reset all configuration? This cannot be undone.')) {
+                showNotification('Resetting configuration...', 'info');
+                // Implementation would reset all settings
+            }
+        }
+
+        // Notification system
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = `notification notification-${type}`;
+            notification.textContent = message;
+            
+            // Add to page
+            document.body.appendChild(notification);
+            
+            // Remove after 3 seconds
+            setTimeout(() => {
+                notification.remove();
+            }, 3000);
+        }
+
+        // Load data on page load
+        document.addEventListener('DOMContentLoaded', loadGuildData);
+    </script>
+
+    <style>
+        .config-hero {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 3rem 0;
+        }
+
+        .config-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 2rem;
+        }
+
+        .guild-info {
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+        }
+
+        .guild-avatar-large {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .guild-avatar-placeholder-large {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 2rem;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .guild-details h1 {
+            margin: 0 0 0.5rem 0;
+            font-size: 2.5rem;
+        }
+
+        .guild-details p {
+            margin: 0 0 1rem 0;
+            opacity: 0.9;
+        }
+
+        .guild-stats {
+            display: flex;
+            gap: 2rem;
+        }
+
+        .config-content {
+            padding: 4rem 0;
+        }
+
+        .config-sections {
+            display: flex;
+            flex-direction: column;
+            gap: 3rem;
+        }
+
+        .config-section {
+            background: white;
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border: 1px solid var(--border-color);
+        }
+
+        .section-header {
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .section-header h2 {
+            margin: 0 0 0.5rem 0;
+            color: var(--text-color);
+        }
+
+        .section-header p {
+            margin: 0;
+            color: var(--muted-text);
+        }
+
+        .config-form {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .form-group label {
+            font-weight: 500;
+            color: var(--text-color);
+        }
+
+        .form-input, .form-select {
+            padding: 0.75rem;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-input:focus, .form-select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+        }
+
+        .form-help {
+            font-size: 0.875rem;
+            color: var(--muted-text);
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .quick-actions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .btn-outline:hover {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .btn-danger {
+            background: #f44336;
+            border-color: #f44336;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #d32f2f;
+        }
+
+        .notification {
+            position: fixed;
+            top: 2rem;
+            right: 2rem;
+            padding: 1rem 1.5rem;
+            border-radius: 6px;
+            color: white;
+            font-weight: 500;
+            z-index: 1000;
+            animation: slideIn 0.3s ease;
+        }
+
+        .notification-success {
+            background: #4caf50;
+        }
+
+        .notification-error {
+            background: #f44336;
+        }
+
+        .notification-info {
+            background: var(--primary-color);
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .config-header {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .guild-info {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .guild-stats {
+                justify-content: center;
+            }
+
+            .quick-actions {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</body>
+</html>

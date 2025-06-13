@@ -103,20 +103,34 @@
                                     <div class="control-group">
                                         <h4>Quick Setup</h4>
                                         <div class="control-buttons">
-                                            <button class="btn btn-small btn-primary" onclick="inviteBot('<%= guild.id %>')">
-                                                Add Bot
-                                            </button>
-                                            <button class="btn btn-small btn-secondary" onclick="configureServer('<%= guild.id %>')">
-                                                Configure
-                                            </button>
+                                            <% if (guild.botPresent) { %>
+                                                <button class="btn btn-small btn-success" disabled>
+                                                    ✓ Bot Added
+                                                </button>
+                                                <button class="btn btn-small btn-primary" onclick="configureServer('<%= guild.id %>', '<%= guild.name %>')">
+                                                    Configure
+                                                </button>
+                                            <% } else { %>
+                                                <button class="btn btn-small btn-primary" onclick="inviteBot('<%= guild.id %>')">
+                                                    Add Bot
+                                                </button>
+                                                <button class="btn btn-small btn-secondary" disabled>
+                                                    Configure
+                                                </button>
+                                            <% } %>
                                         </div>
                                     </div>
                                     
                                     <div class="control-group">
                                         <h4>Bot Status</h4>
                                         <div class="status-indicator">
-                                            <span class="status-dot online"></span>
-                                            <span>Bot Online</span>
+                                            <% if (guild.botPresent) { %>
+                                                <span class="status-dot online"></span>
+                                                <span>Bot Active</span>
+                                            <% } else { %>
+                                                <span class="status-dot offline"></span>
+                                                <span>Bot Not Added</span>
+                                            <% } %>
                                         </div>
                                     </div>
                                 </div>
@@ -394,8 +408,10 @@
         }
 
         // Server configuration function
-        function configureServer(guildId) {
-            alert(`Opening configuration for server ID: ${guildId}\nThis would typically open a detailed configuration modal or page.`);
+        function configureServer(guildId, guildName) {
+            // Open configuration modal or redirect to configuration page
+            const configUrl = `/configure/${guildId}`;
+            window.location.href = configUrl;
         }
     </script>
 </body>
