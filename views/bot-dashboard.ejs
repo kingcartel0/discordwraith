@@ -115,9 +115,8 @@
                                         Manage Server
                                     </a>
                                 <% } else { %>
-                                    <a href="<%= config.invite_url %>&guild_id=<%= guild.id %>" 
-                                       class="btn btn-outline" 
-                                       target="_blank"
+                                    <a href="/invite?guild_id=<%= guild.id %>" 
+                                       class="btn btn-outline"
                                        rel="noopener noreferrer">
                                         Add Bot to Server
                                     </a>

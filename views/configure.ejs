@@ -368,7 +368,14 @@
         document.getElementById('verification-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const formData = new FormData(e.target);
-            const data = Object.fromEntries(formData.entries());
+            const formEntries = Object.fromEntries(formData.entries());
+            
+            // Map form field names to database field names
+            const data = {
+                organization: formEntries.requiredOrg || '',
+                verified_role: formEntries.verificationRole || '',
+                log_channel: formEntries.verificationChannel || ''
+            };
             
             try {
                 const response = await fetch(`/api/guild/<%= guild.id %>/verification`, {
