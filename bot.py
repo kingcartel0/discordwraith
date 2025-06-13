@@ -976,13 +976,25 @@ async def load_guild_configurations():
 
 def get_guild_organization(guild_id: int) -> str:
     """Get organization for a specific guild, fallback to default"""
-    guild_org = guild_config_db.get_organization(guild_id)
-    return guild_org if guild_org else config.SC_ORGANIZATION
+    try:
+        # Create fresh database connection to avoid caching issues
+        fresh_guild_db = GuildConfigDatabase()
+        guild_org = fresh_guild_db.get_organization(guild_id)
+        return guild_org if guild_org else config.SC_ORGANIZATION
+    except Exception as e:
+        logger.error(f"Error getting guild organization for {guild_id}: {e}")
+        return config.SC_ORGANIZATION
 
 def get_guild_verified_role(guild_id: int) -> str:
     """Get verified role for a specific guild, fallback to default"""
-    guild_role = guild_config_db.get_verified_role_name(guild_id)
-    return guild_role if guild_role else config.VERIFIED_ROLE_NAME
+    try:
+        # Create fresh database connection to avoid caching issues
+        fresh_guild_db = GuildConfigDatabase()
+        guild_role = fresh_guild_db.get_verified_role_name(guild_id)
+        return guild_role if guild_role else config.VERIFIED_ROLE_NAME
+    except Exception as e:
+        logger.error(f"Error getting guild verified role for {guild_id}: {e}")
+        return config.VERIFIED_ROLE_NAME
 
 def get_guild_log_channel_id(guild_id: int) -> Optional[int]:
     """Get log channel ID for a specific guild, fallback to None"""

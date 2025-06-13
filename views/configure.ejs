@@ -58,6 +58,28 @@
                                     <span class="stat-value">✓ Bot Added</span>
                                     <span class="stat-label">Status</span>
                                 </div>
+                                <% if (guild.stored_config && guild.stored_config.organization) { %>
+                                <div class="stat-item">
+                                    <span class="stat-value current-organization" data-org-display><%= guild.stored_config.organization %></span>
+                                    <span class="stat-label">Current Organization</span>
+                                </div>
+                                <% } else { %>
+                                <div class="stat-item" style="display: none;">
+                                    <span class="stat-value current-organization" data-org-display>Not Set</span>
+                                    <span class="stat-label">Current Organization</span>
+                                </div>
+                                <% } %>
+                                <% if (guild.stored_config && guild.stored_config.verified_role_name) { %>
+                                <div class="stat-item">
+                                    <span class="stat-value current-role" data-role-display>@<%= guild.stored_config.verified_role_name %></span>
+                                    <span class="stat-label">Verified Role</span>
+                                </div>
+                                <% } else { %>
+                                <div class="stat-item" style="display: none;">
+                                    <span class="stat-value current-role" data-role-display>Not Set</span>
+                                    <span class="stat-label">Verified Role</span>
+                                </div>
+                                <% } %>
                             </div>
                         </div>
                     </div>
@@ -258,6 +280,8 @@
                 
                 if (response.ok) {
                     showNotification('Settings saved successfully!', 'success');
+                    // Reload configuration data to show updated settings
+                    await refreshConfigurationData();
                     return result;
                 } else {
                     showNotification(result.error || 'Failed to save settings', 'error');
@@ -267,6 +291,153 @@
                 console.error('Save error:', error);
                 showNotification('Network error occurred while saving', 'error');
                 return null;
+            }
+        }
+
+        // Refresh configuration data from server
+        async function refreshConfigurationData() {
+            try {
+                // Fetch updated configuration
+                const configResponse = await fetch(`/api/guild/<%= guild.id %>/config`);
+                const configData = await configResponse.json();
+                
+                // Fetch updated channels
+                const channelsResponse = await fetch(`/api/guild/<%= guild.id %>/channels`);
+                const channelsData = await channelsResponse.json();
+                
+                // Fetch updated roles
+                const rolesResponse = await fetch(`/api/guild/<%= guild.id %>/roles`);
+                const rolesData = await rolesResponse.json();
+                
+                if (configResponse.ok && channelsResponse.ok && rolesResponse.ok) {
+                    // Update organization display
+                    updateOrganizationDisplay(configData.stored_config);
+                    
+                    // Update channel dropdowns
+                    updateChannelDropdowns(channelsData.channels, configData.stored_config);
+                    
+                    // Update role dropdowns
+                    updateRoleDropdowns(rolesData.roles, configData.stored_config);
+                    
+                    // Update form values with saved data
+                    updateFormValues(configData.stored_config);
+                }
+            } catch (error) {
+                console.error('Error refreshing configuration:', error);
+            }
+        }
+
+        // Update organization display
+        function updateOrganizationDisplay(config) {
+            const orgElements = document.querySelectorAll('.current-organization, [data-org-display]');
+            orgElements.forEach(element => {
+                if (config.organization) {
+                    element.textContent = config.organization;
+                    element.closest('.stat-item').style.display = '';
+                } else {
+                    element.closest('.stat-item').style.display = 'none';
+                }
+            });
+            
+            // Update role display
+            const roleElements = document.querySelectorAll('.current-role, [data-role-display]');
+            roleElements.forEach(element => {
+                if (config.verified_role_name) {
+                    element.textContent = `@${config.verified_role_name}`;
+                    element.closest('.stat-item').style.display = '';
+                } else {
+                    element.closest('.stat-item').style.display = 'none';
+                }
+            });
+        }
+
+        // Update channel dropdowns with saved values
+        function updateChannelDropdowns(channels, config) {
+            const channelSelects = document.querySelectorAll('select[name*="channel"]');
+            
+            channelSelects.forEach(select => {
+                // Clear and repopulate options
+                select.innerHTML = '<option value="">Select a channel...</option>';
+                
+                channels.forEach(channel => {
+                    const option = document.createElement('option');
+                    option.value = channel.id;
+                    option.textContent = `#${channel.name}`;
+                    if (channel.is_fallback) {
+                        option.textContent = channel.name; // Already formatted as "Channel ID: XXXXX"
+                        option.style.fontStyle = 'italic';
+                    }
+                    select.appendChild(option);
+                });
+                
+                // Set saved values
+                const fieldName = select.name;
+                let savedValue = null;
+                
+                if (fieldName.includes('log_channel') || fieldName === 'log_channel') {
+                    savedValue = config.log_channel_id;
+                } else if (fieldName.includes('updates_channel') || fieldName === 'updates_channel') {
+                    savedValue = config.updates_channel_id;
+                } else if (fieldName.includes('lifecycle_channel') || fieldName === 'lifecycle_channel') {
+                    savedValue = config.lifecycle_channel_id;
+                }
+                
+                if (savedValue) {
+                    select.value = savedValue.toString();
+                }
+            });
+        }
+
+        // Update role dropdowns with saved values
+        function updateRoleDropdowns(roles, config) {
+            const roleSelects = document.querySelectorAll('select[name*="role"]');
+            
+            roleSelects.forEach(select => {
+                // Clear and repopulate options
+                select.innerHTML = '<option value="">Select a role...</option><option value="create-new">Create New Role</option>';
+                
+                roles.forEach(role => {
+                    const option = document.createElement('option');
+                    option.value = role.name;
+                    option.textContent = `@${role.name}`;
+                    select.appendChild(option);
+                });
+                
+                // Set saved value
+                if (config.verified_role_name) {
+                    select.value = config.verified_role_name;
+                }
+            });
+        }
+
+        // Update form input values with saved configuration
+        function updateFormValues(config) {
+            // Update organization input
+            const orgInput = document.querySelector('input[name="organization"]');
+            if (orgInput && config.organization) {
+                orgInput.value = config.organization;
+            }
+            
+            // Update command prefix input
+            const prefixInput = document.querySelector('input[name="command_prefix"]');
+            if (prefixInput && config.command_prefix) {
+                prefixInput.value = config.command_prefix;
+            }
+            
+            // Update checkboxes
+            const enableVerification = document.querySelector('input[name="enable_verification"]');
+            if (enableVerification) {
+                enableVerification.checked = config.enable_verification !== false;
+            }
+            
+            const enableMonitoring = document.querySelector('input[name="enable_monitoring"]');
+            if (enableMonitoring) {
+                enableMonitoring.checked = config.enable_monitoring !== false;
+            }
+            
+            const enableLogging = document.querySelector('input[name="enable_logging"]');
+            if (enableLogging) {
+                enableLogging.checked = config.enable_logging !== false;
             }
         }
 
