@@ -839,6 +839,46 @@ app.get('/api/guild/:guildId/roles', requireAuth, async (req, res) => {
   }
 });
 
+// Unified configuration endpoint for comprehensive saves
+app.post('/api/guild/:guildId/config', requireAuth, async (req, res) => {
+  try {
+    const { guildId } = req.params;
+    const configData = req.body;
+    
+    console.log('Received comprehensive config save for guild:', guildId);
+    console.log('Config data:', configData);
+    
+    // Verify user has access to this guild
+    const guilds = await fetchUserGuilds(req.user.accessToken);
+    const userGuild = guilds?.find(g => g.id === guildId);
+    
+    if (!userGuild) {
+      return res.status(403).json({ error: 'Access denied to this guild' });
+    }
+    
+    // Save configuration to database using Python script
+    const result = await executePythonScript('save_config', guildId, configData);
+    
+    if (result.success) {
+      console.log('Successfully saved comprehensive configuration for guild:', guildId);
+      res.json({ 
+        success: true, 
+        message: 'Configuration saved successfully',
+        config: result.config 
+      });
+    } else {
+      console.error('Failed to save configuration:', result.error);
+      res.status(500).json({ 
+        error: result.error || 'Failed to save configuration' 
+      });
+    }
+    
+  } catch (error) {
+    console.error('Error saving guild configuration:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 // Helper functions to get real status information
 async function getBotStatusInfo() {
   try {
