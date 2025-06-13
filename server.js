@@ -214,7 +214,11 @@ app.get('/auth/discord/callback',
       // Fetch fresh guild data
       const guilds = await fetchUserGuilds(req.user.accessToken);
       req.user.guilds = guilds;
-      res.redirect('/dashboard');
+      
+      // Redirect to dashboard or the page they were trying to access
+      const returnTo = req.session.returnTo || '/dashboard';
+      delete req.session.returnTo;
+      res.redirect(returnTo);
     } catch (error) {
       console.error('Error in auth callback:', error);
       res.redirect('/auth/error');

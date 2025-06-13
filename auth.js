@@ -53,6 +53,8 @@ const requireAuth = (req, res, next) => {
   if (req.isAuthenticated()) {
     return next();
   }
+  // Store the original URL they were trying to access
+  req.session.returnTo = req.originalUrl;
   res.redirect('/auth/discord');
 };
 
