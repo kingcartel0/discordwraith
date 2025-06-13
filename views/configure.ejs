@@ -191,6 +191,20 @@
                         </div>
                     </div>
 
+                    <!-- Save All Settings -->
+                    <div class="config-section">
+                        <div class="section-content">
+                            <div class="save-actions">
+                                <button class="btn btn-primary btn-large" onclick="saveAllSettings()">
+                                    Save All Settings
+                                </button>
+                                <button class="btn btn-outline" onclick="resetConfiguration()">
+                                    Reset All Settings
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Quick Actions -->
                     <div class="config-section">
                         <div class="section-header">
@@ -207,9 +221,6 @@
                                 </button>
                                 <button class="btn btn-outline" onclick="syncCommands()">
                                     Sync Slash Commands
-                                </button>
-                                <button class="btn btn-outline btn-danger" onclick="resetConfiguration()">
-                                    Reset All Settings
                                 </button>
                             </div>
                         </div>
@@ -466,57 +477,47 @@
             }, 5000);
         }
 
-        // Form submission handlers with proper data normalization
-        document.getElementById('verification-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const formData = new FormData(e.target);
-            const data = {
-                organization: formData.get('organization') || null,
-                verified_role_name: formData.get('verificationRole') || null,
-                log_channel: formData.get('logChannel') || null,
-                enable_verification: true
-            };
-            
-            console.log('Submitting verification config:', data);
-            const result = await saveConfiguration(data, 'verification');
-            if (result) {
-                showNotification('Verification settings saved successfully', 'success');
-            }
-        });
+        // Unified save all settings function
+        async function saveAllSettings() {
+            try {
+                // Collect all form data from the page
+                const verificationData = {
+                    organization: document.getElementById('required-org')?.value || null,
+                    verified_role_name: document.getElementById('verification-role')?.value || null,
+                    log_channel: document.getElementById('verification-channel')?.value || null,
+                    enable_verification: document.getElementById('enable-verification')?.checked || false
+                };
 
-        document.getElementById('monitoring-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const formData = new FormData(e.target);
-            const data = {
-                updates_channel: formData.get('statusChannel') || null,
-                lifecycle_channel: formData.get('lifecycleChannel') || null,
-                enable_monitoring: formData.has('enableMonitoring')
-            };
-            
-            console.log('Submitting monitoring config:', data);
-            const result = await saveConfiguration(data, 'monitoring');
-            if (result) {
-                showNotification('Monitoring settings saved successfully', 'success');
-                setTimeout(() => loadGuildData(), 1000);
-            }
-        });
+                const monitoringData = {
+                    updates_channel: document.getElementById('status-channel')?.value || null,
+                    lifecycle_channel: document.getElementById('lifecycle-channel')?.value || null,
+                    enable_monitoring: document.getElementById('enable-monitoring')?.checked || false
+                };
 
-        document.getElementById('logging-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const formData = new FormData(e.target);
-            const data = {
-                log_channel: formData.get('logChannel') || null,
-                command_prefix: formData.get('commandPrefix') || '!',
-                enable_logging: formData.has('enableLogging')
-            };
-            
-            console.log('Submitting logging config:', data);
-            const result = await saveConfiguration(data, 'logging');
-            if (result) {
-                showNotification('Logging settings saved successfully', 'success');
-                setTimeout(() => loadGuildData(), 1000);
+                const loggingData = {
+                    command_prefix: document.getElementById('command-prefix')?.value || '!',
+                    enable_logging: document.getElementById('enable-logging')?.checked || false
+                };
+
+                console.log('Saving all settings:', { verificationData, monitoringData, loggingData });
+
+                // Save all configurations sequentially 
+                const verificationResult = await saveConfiguration(verificationData, 'verification');
+                const monitoringResult = await saveConfiguration(monitoringData, 'monitoring');
+                const loggingResult = await saveConfiguration(loggingData, 'logging');
+
+                if (verificationResult && monitoringResult && loggingResult) {
+                    showNotification('All settings saved successfully!', 'success');
+                    // Refresh the data to show updated values
+                    setTimeout(() => refreshConfigurationData(), 1000);
+                } else {
+                    showNotification('Some settings failed to save. Please try again.', 'error');
+                }
+            } catch (error) {
+                console.error('Error saving all settings:', error);
+                showNotification('Failed to save settings. Please try again.', 'error');
             }
-        });
+        }
 
         // Load complete guild configuration from Discord bot with guaranteed data persistence
         async function loadGuildData() {
