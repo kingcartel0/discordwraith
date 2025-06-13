@@ -486,7 +486,7 @@
             e.preventDefault();
             const formData = new FormData(e.target);
             const data = {
-                organization: formData.get('requiredOrg') || null,
+                organization: formData.get('organization') || null,
                 verified_role_name: formData.get('verificationRole') || null,
                 enable_verification: true
             };
@@ -495,8 +495,6 @@
             const result = await saveConfiguration(data, 'verification');
             if (result) {
                 showNotification('Verification settings saved successfully', 'success');
-                // Reload configuration to show updated values
-                setTimeout(() => loadGuildData(), 1000);
             }
         });
 
