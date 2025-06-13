@@ -17,10 +17,10 @@ app.use(require('express-session')(sessionConfig));
 app.use(passport.initialize());
 app.use(passport.session());
 
-// HTTPS redirect middleware for Replit
+// HTTPS redirect middleware for Replit (disabled for local testing)
 app.use((req, res, next) => {
-  // Force HTTPS in Replit environment
-  if (req.get('x-forwarded-proto') !== 'https') {
+  // Force HTTPS in Replit environment, but allow HTTP for localhost testing
+  if (req.get('x-forwarded-proto') !== 'https' && !req.get('host').includes('localhost')) {
     return res.redirect(`https://${req.get('host')}${req.originalUrl}`);
   }
   next();
