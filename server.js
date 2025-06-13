@@ -5,6 +5,25 @@ const path = require('path');
 const { sessionConfig, passport, requireAuth, requireManageServer, fetchUserGuilds, DISCORD_CLIENT_ID, DISCORD_REDIRECT_URI, getRedirectURI } = require('./auth');
 const { spawn } = require('child_process');
 
+// Global error handling
+process.on('uncaughtException', (error) => {
+  console.error('Uncaught Exception:', error);
+  console.error('Stack trace:', error.stack);
+  // Don't exit the process, just log the error
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+  // Don't exit the process, just log the error
+});
+
+// Enhanced error handling middleware
+function asyncHandler(fn) {
+  return (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+}
+
 // Rate limiting and caching for Discord API
 const requestCache = new Map();
 const CACHE_DURATION = 30 * 1000; // 30 seconds
@@ -1406,7 +1425,64 @@ app.get('/api/guild/:guildId/roles', requireAuth, async (req, res) => {
   }
 });
 
-app.listen(PORT, '0.0.0.0', () => {
+// Comprehensive error handling middleware
+app.use((err, req, res, next) => {
+  console.error('Server Error:', err);
+  console.error('Error Stack:', err.stack);
+  
+  // Handle different types of errors
+  if (err.name === 'ValidationError') {
+    return res.status(400).json({ error: 'Invalid request data' });
+  }
+  
+  if (err.name === 'UnauthorizedError') {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+  
+  if (err.code === 'ECONNREFUSED' || err.code === 'ENOTFOUND') {
+    return res.status(503).json({ error: 'Service temporarily unavailable' });
+  }
+  
+  // Handle Discord API rate limits
+  if (err.status === 429) {
+    return res.status(429).json({ error: 'Rate limited, please try again later' });
+  }
+  
+  // Default error response
+  res.status(500).json({ 
+    error: 'Internal server error',
+    message: process.env.NODE_ENV === 'development' ? err.message : 'Something went wrong'
+  });
+});
+
+// 404 handler for unmatched routes
+app.use((req, res) => {
+  res.status(404).render('error', {
+    error: 'Page Not Found',
+    message: 'The requested page could not be found.',
+    config: BOT_CONFIG,
+    user: req.user
+  });
+});
+
+// Graceful shutdown handling
+process.on('SIGTERM', () => {
+  console.log('SIGTERM received, shutting down gracefully');
+  server.close(() => {
+    console.log('Process terminated');
+    process.exit(0);
+  });
+});
+
+process.on('SIGINT', () => {
+  console.log('SIGINT received, shutting down gracefully');
+  server.close(() => {
+    console.log('Process terminated');
+    process.exit(0);
+  });
+});
+
+const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Star Citizen Bot website running on port ${PORT}`);
   console.log(`Website accessible at: https://starcitizen-draw08467.replit.app`);
 });
