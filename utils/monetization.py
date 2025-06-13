@@ -126,27 +126,93 @@ class MonetizationSystem:
         except Exception as e:
             logger.error(f"Error handling entitlement creation: {e}")
     
-    def store_purchase_record(self, entitlement_id: str, user_id: int, license_code: str, sku_id: str) -> bool:
-        """Store purchase record in database"""
+    def store_purchase_record(self, entitlement_id: str, user_id: int, license_code: str, sku_id: str, transaction_id: str = None) -> bool:
+        """Store purchase record in database with transaction ID"""
         try:
             conn = psycopg2.connect(self.database_url)
             cursor = conn.cursor()
             
             cursor.execute('''
-                INSERT INTO purchase_records (entitlement_id, user_id, license_code, sku_id)
-                VALUES (%s, %s, %s, %s)
-            ''', (entitlement_id, user_id, license_code, sku_id))
+                INSERT INTO purchase_records (entitlement_id, user_id, license_code, sku_id, transaction_id)
+                VALUES (%s, %s, %s, %s, %s)
+            ''', (entitlement_id, user_id, license_code, sku_id, transaction_id))
             
             conn.commit()
             cursor.close()
             conn.close()
             
-            logger.info(f"Stored purchase record: {license_code} for user {user_id}")
+            logger.info(f"Stored purchase record: {license_code} for user {user_id} with transaction ID: {transaction_id}")
             return True
             
         except Exception as e:
             logger.error(f"Error storing purchase record: {e}")
             return False
+    
+    def search_by_transaction_id(self, transaction_id: str) -> dict:
+        """Search purchase records by transaction ID"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT entitlement_id, transaction_id, user_id, license_code, sku_id, purchase_date, dm_sent, dm_failed
+                FROM purchase_records 
+                WHERE transaction_id = %s
+            ''', (transaction_id,))
+            
+            result = cursor.fetchone()
+            cursor.close()
+            conn.close()
+            
+            if result:
+                return {
+                    'entitlement_id': result[0],
+                    'transaction_id': result[1],
+                    'user_id': result[2],
+                    'license_code': result[3],
+                    'sku_id': result[4],
+                    'purchase_date': result[5],
+                    'dm_sent': result[6],
+                    'dm_failed': result[7]
+                }
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error searching by transaction ID: {e}")
+            return None
+    
+    def search_by_license_code(self, license_code: str) -> dict:
+        """Search purchase records by license code"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT entitlement_id, transaction_id, user_id, license_code, sku_id, purchase_date, dm_sent, dm_failed
+                FROM purchase_records 
+                WHERE license_code = %s
+            ''', (license_code,))
+            
+            result = cursor.fetchone()
+            cursor.close()
+            conn.close()
+            
+            if result:
+                return {
+                    'entitlement_id': result[0],
+                    'transaction_id': result[1],
+                    'user_id': result[2],
+                    'license_code': result[3],
+                    'sku_id': result[4],
+                    'purchase_date': result[5],
+                    'dm_sent': result[6],
+                    'dm_failed': result[7]
+                }
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error searching by license code: {e}")
+            return None
     
     async def send_license_dm(self, user_id: int, license_code: str, entitlement_id: str, bot_instance=None):
         """Send license code to user via DM"""
