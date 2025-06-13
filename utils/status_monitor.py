@@ -235,66 +235,62 @@ class SCStatusMonitor:
         }
     
     async def fetch_sc_api_data(self) -> Optional[Dict]:
-        """Fetch status data from StarCitizen API"""
+        """Fetch status data from StarCitizen API with proper session management"""
         self.monitoring_stats['sc_api_attempts'] += 1
         
-        try:
-            headers = {
-                'User-Agent': 'Discord Bot - Star Citizen Status Monitor',
-                'Accept': 'application/json'
-            }
-            
-            # Add API key if available
-            if self.sc_api_key:
-                headers['Authorization'] = f'Bearer {self.sc_api_key}'
-            
-            timeout = aiohttp.ClientTimeout(total=15)
-            
-            # Try multiple endpoints for better data coverage
-            endpoints = [
-                f"{self.sc_api_base}/live",
-                f"{self.sc_api_base}/v1/live",
-                f"{self.sc_api_base}/stats/live"
-            ]
-            
-            for endpoint in endpoints:
-                try:
-                    # Create a temporary session for API calls to prevent leaks
-                    if not self.session or self.session.closed:
-                        logger.info("Created new aiohttp session for status monitoring")
-                        connector = aiohttp.TCPConnector(
-                            limit=10,
-                            limit_per_host=5,
-                            ttl_dns_cache=300,
-                            use_dns_cache=True,
-                            keepalive_timeout=30,
-                            enable_cleanup_closed=True
-                        )
-                        timeout_config = aiohttp.ClientTimeout(total=30, connect=10)
-                        self.session = aiohttp.ClientSession(
-                            connector=connector,
-                            timeout=timeout_config
-                        )
-                    
-                    async with self.session.get(endpoint, headers=headers, timeout=timeout) as response:
-                        if response.status == 200:
-                            data = await response.json()
-                            if data and 'data' in data:
-                                self.monitoring_stats['sc_api_success'] += 1
-                                logger.info(f"Successfully fetched from StarCitizen API endpoint: {endpoint}")
-                                return self.convert_sc_api_to_status_format(data)
-                        else:
-                            logger.debug(f"StarCitizen API endpoint {endpoint} returned {response.status}")
-                except Exception as endpoint_error:
-                    logger.debug(f"Failed to fetch from {endpoint}: {endpoint_error}")
-                    continue
-            
-            logger.warning("All StarCitizen API endpoints failed")
-            return None
-            
-        except Exception as e:
-            logger.error(f"Error fetching from StarCitizen API: {type(e).__name__}: {e}")
-            return None
+        # Use temporary session for this request to prevent leaks
+        connector = aiohttp.TCPConnector(
+            limit=5,
+            limit_per_host=2,
+            ttl_dns_cache=300,
+            use_dns_cache=True,
+            keepalive_timeout=10,
+            enable_cleanup_closed=True
+        )
+        timeout = aiohttp.ClientTimeout(total=15, connect=5)
+        
+        async with aiohttp.ClientSession(
+            connector=connector,
+            timeout=timeout
+        ) as temp_session:
+            try:
+                headers = {
+                    'User-Agent': 'Discord Bot - Star Citizen Status Monitor',
+                    'Accept': 'application/json'
+                }
+                
+                # Add API key if available
+                if self.sc_api_key:
+                    headers['Authorization'] = f'Bearer {self.sc_api_key}'
+                
+                # Try multiple endpoints for better data coverage
+                endpoints = [
+                    f"{self.sc_api_base}/live",
+                    f"{self.sc_api_base}/v1/live",
+                    f"{self.sc_api_base}/stats/live"
+                ]
+                
+                for endpoint in endpoints:
+                    try:
+                        async with temp_session.get(endpoint, headers=headers) as response:
+                            if response.status == 200:
+                                data = await response.json()
+                                if data and 'data' in data:
+                                    self.monitoring_stats['sc_api_success'] += 1
+                                    logger.info(f"Successfully fetched from StarCitizen API endpoint: {endpoint}")
+                                    return self.convert_sc_api_to_status_format(data)
+                            else:
+                                logger.debug(f"StarCitizen API endpoint {endpoint} returned {response.status}")
+                    except Exception as endpoint_error:
+                        logger.debug(f"Failed to fetch from {endpoint}: {endpoint_error}")
+                        continue
+                
+                logger.warning("All StarCitizen API endpoints failed")
+                return None
+                
+            except Exception as e:
+                logger.error(f"Error fetching from StarCitizen API: {type(e).__name__}: {e}")
+                return None
     
     def convert_sc_api_to_status_format(self, sc_data: Dict) -> Dict:
         """Convert StarCitizen API data to status page format"""

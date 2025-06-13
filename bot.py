@@ -6827,13 +6827,7 @@ async def wipe_all_purchases_command(interaction: discord.Interaction):
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
         
-        await interaction.response.defer(ephemeral=True)
-        
-        # Import necessary systems
-        from utils.licensing import LicensingSystem
-        licensing_system = LicensingSystem()
-        
-        # Get current data counts before wiping
+        # Get current data counts before showing confirmation
         try:
             # Count purchases
             import psycopg2
@@ -6940,11 +6934,8 @@ async def wipe_all_purchases_command(interaction: discord.Interaction):
             icon_url=interaction.user.display_avatar.url
         )
         
-        # Log the wipe action to lifecycle channels
+        # Log the wipe action to lifecycle channels (async)
         try:
-            from utils.guild_config import GuildConfigDatabase
-            guild_config_db = GuildConfigDatabase()
-            
             wipe_log_embed = discord.Embed(
                 title="🧹 CRITICAL: Complete Purchase Data Wipe",
                 description=f"**{interaction.user.display_name}** executed a complete purchase data wipe",
@@ -6970,17 +6961,8 @@ async def wipe_all_purchases_command(interaction: discord.Interaction):
             
             wipe_log_embed.set_footer(text="This is a permanent action that cannot be undone")
             
-            # Send to all lifecycle channels
-            for guild in bot.guilds:
-                channel_id = guild_config_db.get_lifecycle_channel_id(guild.id)
-                if channel_id:
-                    channel = bot.get_channel(channel_id)
-                    if channel:
-                        try:
-                            await channel.send(embed=wipe_log_embed)
-                            logger.info(f"Sent wipe notification to {guild.name} #{channel.name}")
-                        except Exception as e:
-                            logger.error(f"Failed to send wipe notification to {guild.name}: {e}")
+            # Send to all configured lifecycle channels without blocking
+            await send_lifecycle_notification("purchase_wipe", interaction.user.display_name, embed=wipe_log_embed)
             
         except Exception as e:
             logger.error(f"Error sending wipe notifications: {e}")
