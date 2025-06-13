@@ -59,12 +59,37 @@ app.use((req, res, next) => {
   next();
 });
 
+// Function to fetch bot avatar dynamically
+async function fetchBotAvatar(botId) {
+  try {
+    const response = await fetch(`https://discord.com/api/v10/users/${botId}`, {
+      headers: {
+        'Authorization': `Bot ${process.env.DISCORD_BOT_TOKEN}`
+      }
+    });
+    
+    if (response.ok) {
+      const botData = await response.json();
+      if (botData.avatar) {
+        const extension = botData.avatar.startsWith('a_') ? 'gif' : 'png';
+        return `https://cdn.discordapp.com/avatars/${botId}/${botData.avatar}.${extension}?size=128`;
+      }
+    }
+    
+    // Fallback to default Discord avatar
+    return `https://cdn.discordapp.com/embed/avatars/${parseInt(botId) % 5}.png`;
+  } catch (error) {
+    console.error('Error fetching bot avatar:', error);
+    return `https://cdn.discordapp.com/embed/avatars/${parseInt(botId) % 5}.png`;
+  }
+}
+
 // Bot configuration
 const BOT_CONFIG = {
   name: "Star Citizen Verification Bot",
   description: "The ultimate Discord bot for Star Citizen organizations with advanced verification, licensing, and status monitoring",
   botId: "923243165090197582",
-  botAvatar: "https://cdn.discordapp.com/avatars/923243165090197582/a_01c75dc8c3f5b3b9d8e6f4a2b8c9d7e5.png?size=128",
+  botAvatar: null, // Will be set dynamically
   invite_url: "https://discord.com/api/oauth2/authorize?client_id=923243165090197582&permissions=8&scope=bot%20applications.commands",
   support_server: "https://discord.gg/your-support-server",
   features: [
@@ -314,15 +339,8 @@ app.get('/auth/error', (req, res) => {
 // Helper function to check if bot is in guild
 async function checkBotInGuild(guildId) {
   try {
-    // For now, we'll simulate bot presence check since we don't have the bot token
-    // In a real deployment, this would use the actual bot token to check guild membership
     console.log('Checking bot presence in guild:', guildId);
     
-    // Simulate: assume bot is present in some guilds for demonstration
-    // This should be replaced with actual Discord API call using bot token
-    return Math.random() > 0.5; // Random for demo purposes
-    
-    /* Real implementation would be:
     const response = await fetch(`https://discord.com/api/v10/guilds/${guildId}`, {
       headers: {
         'Authorization': `Bot ${process.env.DISCORD_BOT_TOKEN}`,
@@ -338,7 +356,6 @@ async function checkBotInGuild(guildId) {
       console.error('Unexpected response checking guild:', response.status);
       return false;
     }
-    */
   } catch (error) {
     console.error('Error checking bot guild membership:', error);
     return false;
