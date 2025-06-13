@@ -242,6 +242,30 @@ app.get('/auth/error', (req, res) => {
   });
 });
 
+// Helper function to check if bot is in guild
+async function checkBotInGuild(guildId) {
+  try {
+    const response = await fetch(`https://discord.com/api/v10/guilds/${guildId}`, {
+      headers: {
+        'Authorization': `Bot ${process.env.DISCORD_CLIENT_SECRET}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    if (response.status === 200) {
+      return true; // Bot is in the guild
+    } else if (response.status === 403 || response.status === 404) {
+      return false; // Bot is not in the guild or no access
+    } else {
+      console.error('Unexpected response checking guild:', response.status);
+      return false;
+    }
+  } catch (error) {
+    console.error('Error checking bot guild membership:', error);
+    return false;
+  }
+}
+
 // Bot Dashboard route (main dashboard)
 app.get('/bot-dashboard', requireAuth, async (req, res) => {
   try {
@@ -255,9 +279,20 @@ app.get('/bot-dashboard', requireAuth, async (req, res) => {
       (guild.permissions & 0x8) === 0x8       // ADMINISTRATOR
     );
     
+    // Check bot membership status for each manageable guild
+    const guildsWithBotStatus = await Promise.all(
+      manageableGuilds.map(async (guild) => {
+        const botInGuild = await checkBotInGuild(guild.id);
+        return {
+          ...guild,
+          botPresent: botInGuild
+        };
+      })
+    );
+    
     res.render('bot-dashboard', { 
       user: req.user, 
-      guilds: manageableGuilds,
+      guilds: guildsWithBotStatus,
       config: BOT_CONFIG,
       currentPage: 'bot-dashboard'
     });
@@ -273,6 +308,53 @@ app.get('/bot-dashboard', requireAuth, async (req, res) => {
 // Legacy dashboard route - redirect to bot dashboard
 app.get('/dashboard', requireAuth, (req, res) => {
   res.redirect('/bot-dashboard');
+});
+
+// Guild configuration route
+app.get('/configure/:guildId', requireAuth, async (req, res) => {
+  try {
+    const { guildId } = req.params;
+    
+    // Verify user has access to this guild
+    const guilds = await fetchUserGuilds(req.user.accessToken);
+    const guild = guilds.find(g => g.id === guildId && 
+      ((g.permissions & 0x20) === 0x20 || (g.permissions & 0x8) === 0x8));
+    
+    if (!guild) {
+      return res.render('error', {
+        error: 'Access Denied',
+        message: 'You do not have permission to configure this server.'
+      });
+    }
+    
+    // Check if bot is in guild
+    const botInGuild = await checkBotInGuild(guildId);
+    
+    if (!botInGuild) {
+      return res.render('error', {
+        error: 'Bot Not Added',
+        message: 'The bot must be added to your server before configuration. Please add the bot first.',
+        config: BOT_CONFIG,
+        user: req.user
+      });
+    }
+    
+    res.render('configure', {
+      guild: guild,
+      config: BOT_CONFIG,
+      user: req.user,
+      currentPage: 'configure'
+    });
+    
+  } catch (error) {
+    console.error('Configuration error:', error);
+    res.render('error', {
+      error: 'Configuration Error',
+      message: 'Failed to load server configuration.',
+      config: BOT_CONFIG,
+      user: req.user
+    });
+  }
 });
 
 // Routes
