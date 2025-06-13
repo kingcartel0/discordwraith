@@ -345,31 +345,11 @@ app.get('/auth/discord', (req, res, next) => {
   console.log('Request host:', req.get('host'));
   console.log('Request protocol:', req.get('x-forwarded-proto') || req.protocol);
   
-  // Create dynamic Discord strategy for this request
-  const dynamicRedirectURI = getRedirectURI(req);
-  console.log('Using redirect URI:', dynamicRedirectURI);
-  
-  // Update the Discord strategy with the correct redirect URI
-  passport.use('discord-dynamic', new (require('passport-discord').Strategy)({
-    clientID: process.env.DISCORD_CLIENT_ID,
-    clientSecret: process.env.DISCORD_CLIENT_SECRET,
-    callbackURL: dynamicRedirectURI,
-    scope: ['identify', 'guilds']
-  }, async (accessToken, refreshToken, profile, done) => {
-    try {
-      profile.accessToken = accessToken;
-      profile.refreshToken = refreshToken;
-      return done(null, profile);
-    } catch (error) {
-      return done(error, null);
-    }
-  }));
-  
-  passport.authenticate('discord-dynamic')(req, res, next);
+  passport.authenticate('discord')(req, res, next);
 });
 
 app.get('/auth/discord/callback', 
-  passport.authenticate('discord-dynamic', { failureRedirect: '/auth/error' }),
+  passport.authenticate('discord', { failureRedirect: '/auth/error' }),
   async (req, res) => {
     try {
       console.log('Auth callback - User authenticated:', req.user ? 'Yes' : 'No');
