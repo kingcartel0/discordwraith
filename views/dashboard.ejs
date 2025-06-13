@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - <%= config.name %></title>
+    <meta name="description" content="<%= config.description %>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <h1><%= config.name %></h1>
+            </div>
+            <div class="nav-links">
+                <a href="/" class="nav-link">Home</a>
+                <a href="/features" class="nav-link">Features</a>
+                <a href="/commands" class="nav-link">Commands</a>
+                <a href="/status" class="nav-link">Status</a>
+                <a href="/dashboard" class="nav-link active">Dashboard</a>
+                <a href="/auth/logout" class="nav-link">Logout</a>
+                <div class="user-info">
+                    <img src="https://cdn.discordapp.com/avatars/<%= user.id %>/<%= user.avatar %>.png" alt="Avatar" class="user-avatar">
+                    <span class="username"><%= user.username %></span>
+                </div>
+                <a href="/invite" class="nav-link invite-btn">Add to Server</a>
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        <section class="dashboard-hero">
+            <div class="container">
+                <div class="dashboard-header">
+                    <div class="user-welcome">
+                        <img src="https://cdn.discordapp.com/avatars/<%= user.id %>/<%= user.avatar %>.png" alt="Avatar" class="user-avatar-large">
+                        <div class="welcome-text">
+                            <h1>Welcome back, <%= user.username %>!</h1>
+                            <p>Manage your Discord servers with <%= config.name %></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="dashboard-content">
+            <div class="container">
+                <div class="dashboard-grid">
+                    <div class="dashboard-card">
+                        <h2>Your Manageable Servers</h2>
+                        <% if (guilds && guilds.length > 0) { %>
+                            <div class="servers-list">
+                                <% guilds.forEach(guild => { %>
+                                <div class="server-item">
+                                    <div class="server-info">
+                                        <% if (guild.icon) { %>
+                                            <img src="https://cdn.discordapp.com/icons/<%= guild.id %>/<%= guild.icon %>.png" alt="<%= guild.name %> Icon" class="server-icon">
+                                        <% } else { %>
+                                            <div class="server-icon-placeholder">
+                                                <%= guild.name.charAt(0).toUpperCase() %>
+                                            </div>
+                                        <% } %>
+                                        <div class="server-details">
+                                            <h3><%= guild.name %></h3>
+                                            <p class="server-id">ID: <%= guild.id %></p>
+                                            <div class="server-permissions">
+                                                <% if ((guild.permissions & 0x8) === 0x8) { %>
+                                                    <span class="permission-badge admin">Administrator</span>
+                                                <% } else if ((guild.permissions & 0x20) === 0x20) { %>
+                                                    <span class="permission-badge manage">Manage Server</span>
+                                                <% } %>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="server-actions">
+                                        <a href="<%= config.invite_url %>&guild_id=<%= guild.id %>" class="btn btn-primary btn-small" target="_blank">
+                                            Configure Bot
+                                        </a>
+                                    </div>
+                                </div>
+                                <% }); %>
+                            </div>
+                        <% } else { %>
+                            <div class="empty-state">
+                                <h3>No Manageable Servers</h3>
+                                <p>You don't have manage permissions in any Discord servers, or the bot isn't added to your servers yet.</p>
+                                <a href="<%= config.invite_url %>" class="btn btn-primary" target="_blank">Add Bot to Server</a>
+                            </div>
+                        <% } %>
+                    </div>
+
+                    <div class="dashboard-card">
+                        <h2>Quick Actions</h2>
+                        <div class="quick-actions">
+                            <a href="<%= config.invite_url %>" class="action-item" target="_blank">
+                                <div class="action-icon">➕</div>
+                                <div class="action-content">
+                                    <h4>Add Bot to Server</h4>
+                                    <p>Invite the bot to a new Discord server</p>
+                                </div>
+                            </a>
+                            <a href="/commands" class="action-item">
+                                <div class="action-icon">📋</div>
+                                <div class="action-content">
+                                    <h4>View Commands</h4>
+                                    <p>See all available bot commands</p>
+                                </div>
+                            </a>
+                            <a href="/status" class="action-item">
+                                <div class="action-icon">📊</div>
+                                <div class="action-content">
+                                    <h4>Bot Status</h4>
+                                    <p>Check bot and Star Citizen API status</p>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-card">
+                        <h2>Account Information</h2>
+                        <div class="account-info">
+                            <div class="info-item">
+                                <label>Discord Username:</label>
+                                <span><%= user.username %>#<%= user.discriminator %></span>
+                            </div>
+                            <div class="info-item">
+                                <label>User ID:</label>
+                                <span><%= user.id %></span>
+                            </div>
+                            <div class="info-item">
+                                <label>Manageable Servers:</label>
+                                <span><%= guilds ? guilds.length : 0 %></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h3><%= config.name %></h3>
+                    <p><%= config.description %></p>
+                </div>
+                <div class="footer-section">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="/">Home</a></li>
+                        <li><a href="/features">Features</a></li>
+                        <li><a href="/commands">Commands</a></li>
+                        <li><a href="/status">Status</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Support</h4>
+                    <ul>
+                        <li><a href="<%= config.invite_url %>">Add Bot</a></li>
+                        <li><a href="/commands">Documentation</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2025 <%= config.name %>. Professional Discord bot for Star Citizen organizations.</p>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>
