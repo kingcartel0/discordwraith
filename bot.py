@@ -82,9 +82,10 @@ def check_license_status(interaction: discord.Interaction) -> tuple[bool, discor
         
         # Check if user can activate license (admin/owner)
         can_activate = False
-        if hasattr(interaction.user, 'guild_permissions') and interaction.user.guild_permissions and interaction.user.guild_permissions.administrator:
-            can_activate = True
-        elif interaction.user == interaction.guild.owner:
+        if isinstance(interaction.user, discord.Member):
+            if interaction.user.guild_permissions.administrator:
+                can_activate = True
+        elif interaction.guild and interaction.user.id == interaction.guild.owner_id:
             can_activate = True
             
         if can_activate:
