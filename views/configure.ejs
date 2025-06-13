@@ -698,6 +698,33 @@
                 }, 150);
             }
             
+            // Load enable monitoring state from database
+            if (storedConfig.enable_monitoring !== undefined) {
+                const enableMonitoring = document.getElementById('enable-monitoring');
+                if (enableMonitoring) {
+                    enableMonitoring.checked = storedConfig.enable_monitoring;
+                    console.log('Set monitoring enabled from DB:', storedConfig.enable_monitoring);
+                }
+            }
+            
+            // Load enable logging state from database  
+            if (storedConfig.enable_logging !== undefined) {
+                const enableLogging = document.getElementById('enable-logging');
+                if (enableLogging) {
+                    enableLogging.checked = storedConfig.enable_logging;
+                    console.log('Set logging enabled from DB:', storedConfig.enable_logging);
+                }
+            }
+            
+            // Load enable verification state from database
+            if (storedConfig.enable_verification !== undefined) {
+                const enableVerification = document.getElementById('enable-verification');
+                if (enableVerification) {
+                    enableVerification.checked = storedConfig.enable_verification;
+                    console.log('Set verification enabled from DB:', storedConfig.enable_verification);
+                }
+            }
+            
             // Load log channel - mapped to correct form field
             const logChannelSelect = document.getElementById('log-channel');
             if (logChannelSelect && storedConfig.log_channel_id) {
