@@ -4754,18 +4754,18 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
 @app_commands.default_permissions(administrator=True)
 async def slash_verification_panel(interaction: discord.Interaction):
     """Send an embedded verification panel with button to the current channel"""
+    try:
+        await interaction.response.defer(ephemeral=True)
+    except discord.NotFound:
+        return
+    
     # Check license enforcement
     licensed, license_embed, license_view = check_license_status(interaction)
     if not licensed:
         if license_view and license_embed:
-            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+            await interaction.followup.send(embed=license_embed, view=license_view, ephemeral=True)
         elif license_embed:
-            await interaction.response.send_message(embed=license_embed, ephemeral=True)
-        return
-    
-    try:
-        await interaction.response.defer(ephemeral=True)
-    except discord.NotFound:
+            await interaction.followup.send(embed=license_embed, ephemeral=True)
         return
     
     # Get guild-specific settings
@@ -6515,18 +6515,23 @@ async def revoke_license_command(interaction: discord.Interaction, serial_code: 
         return
     
     try:
-        # Validate format
+        # Clean and validate format
+        serial_code = serial_code.strip().upper()
+        
+        # Debug logging
+        logger.info(f"Attempting to revoke license: '{serial_code}' (length: {len(serial_code)})")
+        
         if not serial_code.startswith("CARTEL-") or len(serial_code) != 23:
             embed = discord.Embed(
                 title="❌ Invalid Format",
-                description="License code must be in format: CARTEL-XXXXXXXXXXXXXXX",
+                description=f"License code must be in format: CARTEL-XXXXXXXXXXXXXXX\nReceived: `{serial_code}` (length: {len(serial_code)})",
                 color=discord.Color.red()
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
         
         # Revoke license
-        success = licensing_system.revoke_license(serial_code.upper())
+        success = licensing_system.revoke_license(serial_code)
         
         if success:
             embed = discord.Embed(
