@@ -183,7 +183,10 @@ class GuildConfigDatabase:
             with psycopg2.connect(self.database_url) as conn:
                 with conn.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
                     cursor.execute('''
-                        SELECT guild_id, organization, verified_role_name, log_channel_id, updates_channel_id, lifecycle_channel_id, created_at, updated_at
+                        SELECT guild_id, organization, verified_role_name, log_channel_id, 
+                               updates_channel_id, lifecycle_channel_id, command_prefix,
+                               enable_verification, enable_monitoring, enable_logging,
+                               created_at, updated_at
                         FROM guild_config
                         WHERE guild_id = %s
                     ''', (guild_id,))
@@ -197,6 +200,10 @@ class GuildConfigDatabase:
                             'log_channel_id': row['log_channel_id'],
                             'updates_channel_id': row['updates_channel_id'],
                             'lifecycle_channel_id': row['lifecycle_channel_id'],
+                            'command_prefix': row['command_prefix'],
+                            'enable_verification': row['enable_verification'],
+                            'enable_monitoring': row['enable_monitoring'],
+                            'enable_logging': row['enable_logging'],
                             'created_at': row['created_at'],
                             'updated_at': row['updated_at']
                         }

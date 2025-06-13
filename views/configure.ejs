@@ -516,40 +516,31 @@
                 }, 100);
             }
             
-            // Load verification channel (log channel)
-            const verificationChannelSelect = document.getElementById('verificationChannel');
+            // Load verification channel (log channel) - mapped to correct form field
+            const verificationChannelSelect = document.getElementById('verification-channel');
             if (verificationChannelSelect && storedConfig.log_channel_id) {
                 setTimeout(() => {
                     verificationChannelSelect.value = storedConfig.log_channel_id;
                     console.log('Set verification channel:', storedConfig.log_channel_id);
-                }, 100);
+                }, 150);
             }
             
-            // Load updates channel
-            const updatesChannelSelect = document.getElementById('updatesChannel');
-            if (updatesChannelSelect && storedConfig.updates_channel_id) {
+            // Load status updates channel - mapped to correct form field
+            const statusChannelSelect = document.getElementById('status-channel');
+            if (statusChannelSelect && storedConfig.updates_channel_id) {
                 setTimeout(() => {
-                    updatesChannelSelect.value = storedConfig.updates_channel_id;
-                    console.log('Set updates channel:', storedConfig.updates_channel_id);
-                }, 100);
+                    statusChannelSelect.value = storedConfig.updates_channel_id;
+                    console.log('Set status updates channel:', storedConfig.updates_channel_id);
+                }, 150);
             }
             
-            // Load lifecycle channel
-            const lifecycleChannelSelect = document.getElementById('lifecycleChannel');
-            if (lifecycleChannelSelect && storedConfig.lifecycle_channel_id) {
-                setTimeout(() => {
-                    lifecycleChannelSelect.value = storedConfig.lifecycle_channel_id;
-                    console.log('Set lifecycle channel:', storedConfig.lifecycle_channel_id);
-                }, 100);
-            }
-            
-            // Load logging channel
-            const logChannelSelect = document.getElementById('logChannel');
+            // Load log channel - mapped to correct form field
+            const logChannelSelect = document.getElementById('log-channel');
             if (logChannelSelect && storedConfig.log_channel_id) {
                 setTimeout(() => {
                     logChannelSelect.value = storedConfig.log_channel_id;
                     console.log('Set log channel:', storedConfig.log_channel_id);
-                }, 100);
+                }, 150);
             }
             
             // Load command prefix
@@ -560,16 +551,18 @@
                 commandPrefixInput.value = '!'; // Default value
             }
             
-            // Load monitoring enable state
+            // Load monitoring enable state from database boolean
             const enableMonitoring = document.getElementById('enable-monitoring');
             if (enableMonitoring) {
-                enableMonitoring.checked = !!(storedConfig.updates_channel_id || storedConfig.lifecycle_channel_id);
+                enableMonitoring.checked = storedConfig.enable_monitoring !== false;
+                console.log('Set monitoring enabled:', storedConfig.enable_monitoring !== false);
             }
             
-            // Load logging enable state  
+            // Load logging enable state from database boolean
             const enableLogging = document.getElementById('enable-logging');
             if (enableLogging) {
-                enableLogging.checked = !!storedConfig.log_channel_id;
+                enableLogging.checked = storedConfig.enable_logging !== false;
+                console.log('Set logging enabled:', storedConfig.enable_logging !== false);
             }
             
             // Show configuration status
