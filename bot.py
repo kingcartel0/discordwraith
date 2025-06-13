@@ -5193,10 +5193,15 @@ class AdminNoteModal(discord.ui.Modal, title='Admin Note'):
 @app_commands.default_permissions(administrator=True)
 async def slash_sc_status(interaction: discord.Interaction):
     """Admin command to manually send current Star Citizen status"""
-    await interaction.response.defer(ephemeral=True)
-    
     try:
-        guild_id = interaction.guild.id
+        # Check if interaction is still valid before deferring
+        if not interaction.response.is_done():
+            await interaction.response.defer(ephemeral=True)
+        
+        guild_id = interaction.guild.id if interaction.guild else None
+        if not guild_id:
+            await safe_followup(interaction, "❌ This command can only be used in a server.", ephemeral=True)
+            return
         
         # Check if guild has updates channel configured
         guild_config = guild_config_db.get_guild_config(guild_id)
@@ -5559,6 +5564,31 @@ def is_bot_manager(user_id: int) -> bool:
     if user_id == BOT_OWNER_ID:
         return True
     return db.is_bot_manager(user_id)
+
+async def safe_followup(interaction: discord.Interaction, content: str = None, *, embed: discord.Embed = None, ephemeral: bool = False):
+    """Safely send a followup message, handling expired interactions"""
+    try:
+        if interaction.response.is_done():
+            return await interaction.followup.send(content=content, embed=embed, ephemeral=ephemeral)
+        else:
+            return await interaction.response.send_message(content=content, embed=embed, ephemeral=ephemeral)
+    except discord.NotFound:
+        logger.warning(f"Interaction expired for user {interaction.user.id}")
+        return None
+    except Exception as e:
+        logger.error(f"Error sending interaction response: {e}")
+        return None
+
+async def safe_edit_response(interaction: discord.Interaction, content: str = None, *, embed: discord.Embed = None):
+    """Safely edit an interaction response, handling expired interactions"""
+    try:
+        return await interaction.edit_original_response(content=content, embed=embed)
+    except discord.NotFound:
+        logger.warning(f"Interaction expired for user {interaction.user.id}")
+        return None
+    except Exception as e:
+        logger.error(f"Error editing interaction response: {e}")
+        return None
 
 def check_license_or_send_prompt():
     """Decorator to check license and send activation prompt if needed"""
