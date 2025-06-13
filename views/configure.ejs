@@ -490,8 +490,155 @@
             }, 3000);
         }
 
+        // Load Discord guild roles
+        async function loadRoles() {
+            try {
+                const response = await fetch(`/api/guild/<%= guild.id %>/roles`);
+                if (response.ok) {
+                    const roles = await response.json();
+                    const roleSelect = document.getElementById('verificationRole');
+                    
+                    // Clear existing options except "create-new"
+                    roleSelect.innerHTML = '<option value="create-new">Create New Role</option>';
+                    
+                    // Add Discord roles
+                    roles.forEach(role => {
+                        const option = document.createElement('option');
+                        option.value = role.id;
+                        option.textContent = role.name;
+                        roleSelect.appendChild(option);
+                    });
+                } else {
+                    console.error('Failed to load roles');
+                }
+            } catch (error) {
+                console.error('Error loading roles:', error);
+            }
+        }
+
+        // Enhanced channel loading to populate all channel selects
+        async function loadChannels() {
+            try {
+                const response = await fetch(`/api/guild/<%= guild.id %>/channels`);
+                if (response.ok) {
+                    const channels = await response.json();
+                    
+                    // Update all channel select elements
+                    const channelSelects = [
+                        'verificationChannel',
+                        'updatesChannel', 
+                        'lifecycleChannel',
+                        'logChannel'
+                    ];
+                    
+                    channelSelects.forEach(selectId => {
+                        const select = document.getElementById(selectId);
+                        if (select) {
+                            // Clear existing options
+                            select.innerHTML = '<option value="">Select a channel...</option>';
+                            
+                            // Add Discord channels
+                            channels.forEach(channel => {
+                                const option = document.createElement('option');
+                                option.value = channel.id;
+                                option.textContent = `#${channel.name}`;
+                                select.appendChild(option);
+                            });
+                        }
+                    });
+                } else {
+                    console.error('Failed to load channels');
+                }
+            } catch (error) {
+                console.error('Error loading channels:', error);
+            }
+        }
+
         // Load existing configuration settings
         async function loadExistingConfig() {
+            try {
+                const response = await fetch(`/api/guild/<%= guild.id %>/config`);
+                if (response.ok) {
+                    const result = await response.json();
+                    const config = result.config;
+                    
+                    if (config) {
+                        // Populate verification settings
+                        if (config.organization) {
+                            document.getElementById('requiredOrg').value = config.organization;
+                        }
+                        
+                        if (config.verified_role_name) {
+                            const roleSelect = document.getElementById('verificationRole');
+                            // Try to find matching role by ID
+                            for (let option of roleSelect.options) {
+                                if (option.value === config.verified_role_name) {
+                                    option.selected = true;
+                                    break;
+                                }
+                            }
+                        }
+                        
+                        if (config.log_channel_id) {
+                            document.getElementById('verificationChannel').value = config.log_channel_id;
+                            if (document.getElementById('logChannel')) {
+                                document.getElementById('logChannel').value = config.log_channel_id;
+                            }
+                        }
+                        
+                        if (config.updates_channel_id) {
+                            document.getElementById('updatesChannel').value = config.updates_channel_id;
+                        }
+                        
+                        if (config.lifecycle_channel_id) {
+                            document.getElementById('lifecycleChannel').value = config.lifecycle_channel_id;
+                        }
+                        
+                        // Add visual indicators for configured settings
+                        addConfigurationIndicators(config);
+                    }
+                } else {
+                    console.error('Failed to load configuration');
+                }
+            } catch (error) {
+                console.error('Error loading configuration:', error);
+            }
+        }
+
+        // Add visual indicators for currently configured bot settings
+        function addConfigurationIndicators(config) {
+            const indicators = {
+                'requiredOrg': config.organization ? `Currently: ${config.organization}` : 'Not configured',
+                'verificationRole': config.verified_role_name ? 'Role configured' : 'Not configured',
+                'verificationChannel': config.log_channel_id ? 'Channel configured' : 'Not configured',
+                'updatesChannel': config.updates_channel_id ? 'Channel configured' : 'Not configured',
+                'lifecycleChannel': config.lifecycle_channel_id ? 'Channel configured' : 'Not configured'
+            };
+            
+            Object.entries(indicators).forEach(([fieldId, status]) => {
+                const field = document.getElementById(fieldId);
+                if (field && field.parentElement) {
+                    const existingIndicator = field.parentElement.querySelector('.config-indicator');
+                    if (existingIndicator) {
+                        existingIndicator.remove();
+                    }
+                    
+                    const indicator = document.createElement('div');
+                    indicator.className = 'config-indicator';
+                    indicator.style.cssText = `
+                        font-size: 0.8em;
+                        color: ${status.includes('Not configured') ? '#ff6b6b' : '#4ecdc4'};
+                        margin-top: 2px;
+                        font-style: italic;
+                    `;
+                    indicator.textContent = status;
+                    field.parentElement.appendChild(indicator);
+                }
+            });
+        }
+
+        // Load existing configuration settings
+        async function loadConfig() {
             try {
                 const response = await fetch(`/api/guild/<%= guild.id %>/config`);
                 if (response.ok) {
@@ -530,6 +677,20 @@
         document.addEventListener('DOMContentLoaded', () => {
             loadGuildData();
             loadExistingConfig();
+        });
+
+        // Initialize page with real Discord data and current bot configuration
+        document.addEventListener('DOMContentLoaded', async () => {
+            console.log('Loading Discord data and bot configuration...');
+            
+            // Load Discord data first
+            await loadChannels();
+            await loadRoles();
+            
+            // Then load and display current bot configuration
+            await loadExistingConfig();
+            
+            console.log('Page initialization complete');
         });
     </script>
 
