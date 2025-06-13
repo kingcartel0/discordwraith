@@ -142,7 +142,7 @@ class MonetizationSystem:
                 
                 # Send purchase notification to lifecycle channels (with error handling)
                 try:
-                    await self.send_purchase_notification(entitlement, license_code, bot_instance)
+                    await self.send_purchase_notification(entitlement, license_code, bot_instance, transaction_id)
                     logger.info(f"Purchase notification sent for user {entitlement.user_id}")
                 except Exception as notif_error:
                     logger.error(f"Failed to send purchase notification for user {entitlement.user_id}: {notif_error}")
@@ -266,6 +266,13 @@ class MonetizationSystem:
                 inline=False
             )
             
+            if transaction_id:
+                embed.add_field(
+                    name="🧾 Transaction ID",
+                    value=f"```{transaction_id}```",
+                    inline=False
+                )
+            
             embed.add_field(
                 name="📋 How to Use",
                 value="Use `/check_server_license` in any server to activate your license and gain access to premium features.",
@@ -294,7 +301,7 @@ class MonetizationSystem:
         except Exception as e:
             logger.error(f"Error sending license DM to user {user_id}: {e}")
     
-    async def send_purchase_notification(self, entitlement, license_code: str, bot_instance):
+    async def send_purchase_notification(self, entitlement, license_code: str, bot_instance, transaction_id: str = None):
         """Send purchase notification to lifecycle events channel"""
         try:
             from utils.guild_config import GuildConfigDatabase
@@ -372,23 +379,12 @@ class MonetizationSystem:
                 inline=True
             )
             
-            # Get transaction ID from purchase record
-            transaction_id = "Not Available"
-            try:
-                conn = psycopg2.connect(self.database_url)
-                cursor = conn.cursor()
-                cursor.execute('SELECT transaction_id FROM purchase_records WHERE entitlement_id = %s', (str(entitlement.id),))
-                result = cursor.fetchone()
-                if result and result[0]:
-                    transaction_id = result[0]
-                cursor.close()
-                conn.close()
-            except Exception as e:
-                logger.warning(f"Could not fetch transaction ID: {e}")
+            # Use the provided transaction ID or fallback
+            display_transaction_id = transaction_id if transaction_id else "Not Available"
             
             embed.add_field(
                 name="📊 Transaction Details",
-                value=f"**Serial Code:** `{license_code}`\n**Transaction ID:** `{transaction_id}`\n**Entitlement:** `{entitlement.id}`\n**Date:** <t:{int(datetime.utcnow().timestamp())}:f>",
+                value=f"**Serial Code:** `{license_code}`\n**Transaction ID:** `{display_transaction_id}`\n**Entitlement:** `{entitlement.id}`\n**Date:** <t:{int(datetime.utcnow().timestamp())}:f>",
                 inline=False
             )
             
