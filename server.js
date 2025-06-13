@@ -1163,7 +1163,7 @@ app.get('/api/guild/:guildId/roles', requireAuth, async (req, res) => {
     }
     
     // Get complete guild data and extract roles
-    const guildData = await fetchDiscordGuildData(guildId);
+    const guildData = await getBotGuildConfig(guildId, req.user.accessToken);
     res.json(guildData.roles);
     
   } catch (error) {
