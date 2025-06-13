@@ -1,0 +1,130 @@
+# Star Citizen Discord Bot (CARTEL/Whitelist)
+
+## Overview
+
+This is a comprehensive Discord bot designed for Star Citizen organizations, featuring advanced verification systems, licensing management, status monitoring, and web dashboard functionality. The application combines a Discord bot with a Node.js web server to provide both in-Discord functionality and web-based configuration management.
+
+## System Architecture
+
+### Hybrid Architecture
+- **Discord Bot**: Python-based using discord.py for real-time Discord interactions
+- **Web Server**: Node.js/Express application for dashboard and configuration management
+- **Database**: PostgreSQL for persistent data storage with fallback SQLite support
+- **Authentication**: Discord OAuth2 for web dashboard access
+- **Deployment**: Multi-service architecture with both bot and web components
+
+### Core Technologies
+- **Backend**: Python 3.11+ (Discord bot), Node.js 20+ (web server)
+- **Database**: PostgreSQL (primary), SQLite (fallback/local)
+- **Web Framework**: Express.js with EJS templating
+- **Discord Integration**: discord.py library with slash commands and persistent views
+- **Authentication**: Passport.js with Discord OAuth2 strategy
+
+## Key Components
+
+### 1. Discord Bot (`bot.py`)
+- **Verification System**: RSI profile verification against organization membership
+- **Licensing Management**: Premium licensing system with Discord native monetization
+- **Status Monitoring**: Real-time Star Citizen service status tracking
+- **Guild Configuration**: Per-server settings with persistent storage
+- **Slash Commands**: Modern Discord interaction system with modals and embeds
+
+### 2. Web Dashboard (`server.js`)
+- **OAuth Authentication**: Discord-based user authentication
+- **Guild Management**: Server configuration through web interface
+- **Real-time Status**: Integration with bot for live server information
+- **Responsive Design**: Modern UI with dark theme support
+
+### 3. Database Layer
+- **Guild Configuration**: Server-specific settings (organization, roles, channels)
+- **User Verification**: Verified user records and status tracking
+- **Licensing System**: License generation, activation, and management
+- **Persistent Views**: Cross-restart message and view persistence
+- **Status Monitoring**: Historical status data and incident tracking
+
+### 4. Verification Engine (`utils/sc_verifier.py`)
+- **RSI Integration**: Web scraping of Roberts Space Industries website
+- **Organization Validation**: Membership verification against SC organizations
+- **Handle Verification**: Star Citizen handle validation and lookup
+- **Caching System**: Performance optimization for repeated lookups
+
+### 5. Licensing System (`utils/licensing.py`)
+- **Serial Generation**: Cryptographically secure license code generation
+- **Discord Monetization**: Native Discord payment integration
+- **Activation Flow**: Modal-based license activation for servers
+- **License Management**: Admin tools for license oversight
+
+## Data Flow
+
+### Verification Process
+1. User initiates verification via Discord slash command
+2. Bot prompts for Star Citizen handle
+3. Verification engine scrapes RSI website for organization membership
+4. Database stores verification result
+5. Discord role assigned based on verification status
+6. Optional logging to configured channels
+
+### License Activation
+1. User purchases license through Discord's native store
+2. Discord triggers entitlement event to bot
+3. Bot generates unique CARTEL license code
+4. User receives DM with activation instructions
+5. User activates license on their server via modal
+6. Server gains access to premium features
+
+### Web Configuration
+1. User authenticates via Discord OAuth2
+2. Dashboard displays user's manageable servers
+3. User selects server for configuration
+4. Web interface communicates with database
+5. Changes persist across bot restarts
+
+## External Dependencies
+
+### Required Services
+- **Discord API**: Bot functionality and OAuth authentication
+- **Roberts Space Industries**: Organization membership verification
+- **PostgreSQL Database**: Primary data persistence
+- **Star Citizen API**: Fallback status monitoring
+
+### Optional Integrations
+- **Star Citizen API**: Enhanced status monitoring (requires API key)
+- **Discord Monetization**: Premium licensing features
+
+### Environment Variables
+```
+DISCORD_BOT_TOKEN=required
+DISCORD_CLIENT_ID=required
+DISCORD_CLIENT_SECRET=required
+DATABASE_URL=required
+SESSION_SECRET=required
+SC_ORGANIZATION=default_org_name
+VERIFIED_ROLE_NAME=default_role_name
+STARCITIZEN_API_KEY=optional
+```
+
+## Deployment Strategy
+
+### Multi-Service Deployment
+- **Primary Process**: Discord bot (`python bot.py`)
+- **Web Service**: Express server (`node server.js`)
+- **Database**: PostgreSQL instance
+- **Port Configuration**: Web server on port 5000, bot runs independently
+
+### Replit Configuration
+- **Nix Modules**: Python 3.11, Node.js 20, PostgreSQL 16
+- **Workflows**: Parallel execution of bot and web services
+- **Environment**: Production-ready with proper secret management
+
+### Scalability Considerations
+- Database connection pooling for concurrent access
+- Session storage in SQLite for web dashboard
+- Persistent view management across restarts
+- Rate limiting and caching for external API calls
+
+## Changelog
+- June 13, 2025. Initial setup
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
