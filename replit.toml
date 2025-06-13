@@ -1,8 +1,12 @@
 [deployment]
-run = ["sh", "-c", "uv add discord.py python-dotenv beautifulsoup4 requests && cp .env.example .env && python bot.py"]
+run = ["sh", "-c", "node server.js"]
 deploymentTarget = "gce"
 productionReplitDbUrl = true
+
+[nix]
+channel = "stable-24_05"
 
 [deployment.env]
 DISCORD_BOT_TOKEN = { from = "DISCORD_BOT_TOKEN" }
 SESSION_SECRET = { from = "SESSION_SECRET" }
+STARCITIZEN_API_KEY = { from = "STARCITIZEN_API_KEY" }

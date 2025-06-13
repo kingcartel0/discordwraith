@@ -1,77 +1,138 @@
-<%- include('layout', {title: 'Features', body: `
-    <section class="features-header">
-        <div class="container">
-            <h1>Bot Features</h1>
-            <p>Comprehensive Discord bot functionality designed specifically for Star Citizen organizations</p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Features - <%= config.name %></title>
+    <meta name="description" content="<%= config.description %>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <h1><%= config.name %></h1>
+            </div>
+            <div class="nav-links">
+                <a href="/" class="nav-link">Home</a>
+                <a href="/features" class="nav-link">Features</a>
+                <a href="/commands" class="nav-link">Commands</a>
+                <a href="/status" class="nav-link">Status</a>
+                <a href="/invite" class="nav-link invite-btn">Add to Server</a>
+            </div>
         </div>
-    </section>
+    </nav>
 
-    <section class="features-detailed">
-        <div class="container">
-            <% config.features.forEach((feature, index) => { %>
-            <div class="feature-detail <%= index % 2 === 0 ? 'feature-left' : 'feature-right' %>">
-                <div class="feature-content">
-                    <h2><%= feature.title %></h2>
-                    <p><%= feature.description %></p>
-                    <div class="feature-commands">
-                        <h4>Key Commands:</h4>
-                        <ul>
-                            <% feature.commands.forEach(command => { %>
-                            <li><code><%= command %></code></li>
-                            <% }); %>
-                        </ul>
+    <main>
+        <section class="features-header">
+            <div class="container">
+                <h1>Bot Features</h1>
+                <p>Comprehensive Discord bot functionality designed specifically for Star Citizen organizations</p>
+            </div>
+        </section>
+
+        <section class="features-detailed">
+            <div class="container">
+                <% config.features.forEach((feature, index) => { %>
+                <div class="feature-detail <%= index % 2 === 0 ? 'feature-left' : 'feature-right' %>">
+                    <div class="feature-content">
+                        <h2><%= feature.title %></h2>
+                        <p><%= feature.description %></p>
+                        <div class="feature-commands">
+                            <h4>Key Commands:</h4>
+                            <ul>
+                                <% feature.commands.forEach(command => { %>
+                                <li><code><%= command %></code></li>
+                                <% }); %>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <% }); %>
+            </div>
+        </section>
+
+        <section class="feature-highlights">
+            <div class="container">
+                <h2>Why Organizations Choose Our Bot</h2>
+                <div class="highlights-grid">
+                    <div class="highlight-card">
+                        <h3>🛡️ Security First</h3>
+                        <p>Advanced verification prevents unauthorized access to your Star Citizen organization Discord</p>
+                    </div>
+                    <div class="highlight-card">
+                        <h3>⚡ Real-time Updates</h3>
+                        <p>Instant notifications for Star Citizen server status changes and game updates</p>
+                    </div>
+                    <div class="highlight-card">
+                        <h3>💼 Professional Grade</h3>
+                        <p>Enterprise-level licensing system with Discord monetization integration</p>
+                    </div>
+                    <div class="highlight-card">
+                        <h3>🔧 Easy Setup</h3>
+                        <p>Simple configuration process gets your organization verified and running in minutes</p>
                     </div>
                 </div>
             </div>
-            <% }); %>
-        </div>
-    </section>
+        </section>
 
-    <section class="feature-highlights">
-        <div class="container">
-            <h2>Why Organizations Choose Our Bot</h2>
-            <div class="highlights-grid">
-                <div class="highlight-card">
-                    <h3>🛡️ Security First</h3>
-                    <p>Advanced verification prevents unauthorized access to your Star Citizen organization Discord</p>
-                </div>
-                <div class="highlight-card">
-                    <h3>⚡ Real-time Updates</h3>
-                    <p>Instant notifications for Star Citizen server status changes and game updates</p>
-                </div>
-                <div class="highlight-card">
-                    <h3>💼 Professional Grade</h3>
-                    <p>Enterprise-level licensing system with Discord monetization integration</p>
-                </div>
-                <div class="highlight-card">
-                    <h3>🔧 Easy Setup</h3>
-                    <p>Simple configuration process gets your organization verified and running in minutes</p>
+        <section class="technical-specs">
+            <div class="container">
+                <h2>Technical Specifications</h2>
+                <div class="specs-grid">
+                    <div class="spec-item">
+                        <h4>Response Time</h4>
+                        <p>< 200ms average</p>
+                    </div>
+                    <div class="spec-item">
+                        <h4>Uptime</h4>
+                        <p>99.9% availability</p>
+                    </div>
+                    <div class="spec-item">
+                        <h4>Server Coverage</h4>
+                        <p>130+ Discord servers</p>
+                    </div>
+                    <div class="spec-item">
+                        <h4>API Integration</h4>
+                        <p>RSI & Star Citizen APIs</p>
+                    </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
+    </main>
 
-    <section class="technical-specs">
-        <div class="container">
-            <h2>Technical Specifications</h2>
-            <div class="specs-grid">
-                <div class="spec-item">
-                    <h4>Response Time</h4>
-                    <p>< 200ms average</p>
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h3><%= config.name %></h3>
+                    <p><%= config.description %></p>
                 </div>
-                <div class="spec-item">
-                    <h4>Uptime</h4>
-                    <p>99.9% availability</p>
+                <div class="footer-section">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="/">Home</a></li>
+                        <li><a href="/features">Features</a></li>
+                        <li><a href="/commands">Commands</a></li>
+                        <li><a href="/status">Status</a></li>
+                    </ul>
                 </div>
-                <div class="spec-item">
-                    <h4>Server Coverage</h4>
-                    <p>130+ Discord servers</p>
-                </div>
-                <div class="spec-item">
-                    <h4>API Integration</h4>
-                    <p>RSI & Star Citizen APIs</p>
+                <div class="footer-section">
+                    <h4>Support</h4>
+                    <ul>
+                        <li><a href="<%= config.invite_url %>">Add Bot</a></li>
+                        <li><a href="<%= config.support_server %>">Discord Support</a></li>
+                        <li><a href="/commands">Documentation</a></li>
+                    </ul>
                 </div>
             </div>
+            <div class="footer-bottom">
+                <p>&copy; 2025 <%= config.name %>. Professional Discord bot for Star Citizen organizations.</p>
+            </div>
         </div>
-    </section>
-`}) %>
+    </footer>
+</body>
+</html>

@@ -1,94 +1,167 @@
-<%- include('layout', {title: 'Home', body: `
-    <section class="hero">
-        <div class="hero-container">
-            <div class="hero-content">
-                <h1 class="hero-title">Star Citizen Verification Bot</h1>
-                <p class="hero-subtitle">Advanced Discord verification and organization management for Star Citizen communities</p>
-                <div class="hero-features">
-                    <span class="feature-tag">🔐 Secure Verification</span>
-                    <span class="feature-tag">🏢 Organization Management</span>
-                    <span class="feature-tag">📊 Real-time Status</span>
-                    <span class="feature-tag">🎫 Premium Licensing</span>
-                </div>
-                <div class="hero-buttons">
-                    <a href="${config.invite_url}" class="btn btn-primary">Add to Discord</a>
-                    <a href="/commands" class="btn btn-secondary">View Commands</a>
-                </div>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home - <%= config.name %></title>
+    <meta name="description" content="<%= config.description %>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <h1><%= config.name %></h1>
             </div>
-            <div class="hero-stats">
-                <div class="stat">
-                    <div class="stat-number">130+</div>
-                    <div class="stat-label">Discord Servers</div>
-                </div>
-                <div class="stat">
-                    <div class="stat-number">33</div>
-                    <div class="stat-label">Commands</div>
-                </div>
-                <div class="stat">
-                    <div class="stat-number">99.9%</div>
-                    <div class="stat-label">Uptime</div>
-                </div>
+            <div class="nav-links">
+                <a href="/" class="nav-link">Home</a>
+                <a href="/features" class="nav-link">Features</a>
+                <a href="/commands" class="nav-link">Commands</a>
+                <a href="/status" class="nav-link">Status</a>
+                <a href="/invite" class="nav-link invite-btn">Add to Server</a>
             </div>
         </div>
-    </section>
+    </nav>
 
-    <section class="features-overview">
-        <div class="container">
-            <h2 class="section-title">Why Choose Our Bot?</h2>
-            <div class="features-grid">
-                <% config.features.forEach(feature => { %>
-                <div class="feature-card">
-                    <div class="feature-header">
+    <main>
+        <section class="hero">
+            <div class="hero-container">
+                <div class="hero-content">
+                    <h1 class="hero-title">Star Citizen Verification Bot</h1>
+                    <p class="hero-subtitle">Advanced Discord verification and organization management for Star Citizen communities</p>
+                    <div class="hero-features">
+                        <span class="feature-tag">🔐 Secure Verification</span>
+                        <span class="feature-tag">🏢 Organization Management</span>
+                        <span class="feature-tag">📊 Real-time Status</span>
+                        <span class="feature-tag">🎮 Star Citizen API</span>
+                    </div>
+                    <div class="hero-buttons">
+                        <a href="<%= config.invite_url %>" class="btn btn-primary btn-large">Add to Discord</a>
+                        <a href="/features" class="btn btn-secondary btn-large">View Features</a>
+                    </div>
+                    <div class="hero-stats">
+                        <div class="stat">
+                            <div class="stat-number">130+</div>
+                            <div class="stat-label">Discord Servers</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-number">99.9%</div>
+                            <div class="stat-label">Uptime</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-number">< 200ms</div>
+                            <div class="stat-label">Response Time</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-number">24/7</div>
+                            <div class="stat-label">Support</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="features-overview">
+            <div class="container">
+                <h2 class="section-title">Why Choose Our Bot?</h2>
+                <div class="features-grid">
+                    <% config.features.forEach(feature => { %>
+                    <div class="feature-card">
                         <h3 class="feature-title"><%= feature.title %></h3>
+                        <p class="feature-description"><%= feature.description %></p>
+                        <div class="feature-commands">
+                            <% feature.commands.forEach(command => { %>
+                            <span class="command-tag"><%= command %></span>
+                            <% }); %>
+                        </div>
                     </div>
-                    <p class="feature-description"><%= feature.description %></p>
-                    <div class="feature-commands">
-                        <% feature.commands.forEach(command => { %>
-                        <code class="command-tag"><%= command %></code>
-                        <% }); %>
-                    </div>
+                    <% }); %>
                 </div>
-                <% }); %>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <section class="verification-flow">
-        <div class="container">
-            <h2 class="section-title">Simple Verification Process</h2>
-            <div class="flow-steps">
-                <div class="step">
-                    <div class="step-number">1</div>
-                    <div class="step-content">
-                        <h3>Generate Code</h3>
-                        <p>Use <code>/profile</code> to start verification and get your unique code</p>
+        <section class="verification-flow">
+            <div class="container">
+                <h2 class="section-title">Simple Verification Process</h2>
+                <div class="flow-steps">
+                    <div class="step">
+                        <div class="step-number">1</div>
+                        <div class="step-content">
+                            <h3>Add Bot to Server</h3>
+                            <p>Invite the bot to your Discord server and set up your organization</p>
+                        </div>
                     </div>
-                </div>
-                <div class="step">
-                    <div class="step-number">2</div>
-                    <div class="step-content">
-                        <h3>Update RSI Profile</h3>
-                        <p>Add the verification code to your Star Citizen profile bio</p>
+                    <div class="step">
+                        <div class="step-number">2</div>
+                        <div class="step-content">
+                            <h3>Configure Settings</h3>
+                            <p>Use <code>/setup</code> to configure your server and verification role</p>
+                        </div>
                     </div>
-                </div>
-                <div class="step">
-                    <div class="step-number">3</div>
-                    <div class="step-content">
-                        <h3>Complete Verification</h3>
-                        <p>Click verify and get your organization role automatically</p>
+                    <div class="step">
+                        <div class="step-number">3</div>
+                        <div class="step-content">
+                            <h3>Members Verify</h3>
+                            <p>Members use <code>/verify</code> with their RSI handle to get verified</p>
+                        </div>
+                    </div>
+                    <div class="step">
+                        <div class="step-number">4</div>
+                        <div class="step-content">
+                            <h3>Automatic Management</h3>
+                            <p>Bot automatically manages roles and tracks organization membership</p>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <section class="cta-section">
-        <div class="container">
-            <div class="cta-content">
-                <h2>Ready to Secure Your Star Citizen Community?</h2>
-                <p>Join 130+ Discord servers already using our advanced verification system</p>
-                <a href="${config.invite_url}" class="btn btn-primary btn-large">Add Bot to Server</a>
+        <section class="cta-section">
+            <div class="container">
+                <div class="cta-content">
+                    <h2>Ready to Secure Your Star Citizen Community?</h2>
+                    <p>Join over 130 Discord servers already using our verification system</p>
+                    <div class="hero-buttons">
+                        <a href="<%= config.invite_url %>" class="btn btn-primary btn-large">Add Bot Now</a>
+                        <a href="/commands" class="btn btn-secondary btn-large">View Commands</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h3><%= config.name %></h3>
+                    <p><%= config.description %></p>
+                </div>
+                <div class="footer-section">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="/">Home</a></li>
+                        <li><a href="/features">Features</a></li>
+                        <li><a href="/commands">Commands</a></li>
+                        <li><a href="/status">Status</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Support</h4>
+                    <ul>
+                        <li><a href="<%= config.invite_url %>">Add Bot</a></li>
+                        <li><a href="<%= config.support_server %>">Discord Support</a></li>
+                        <li><a href="/commands">Documentation</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2025 <%= config.name %>. Professional Discord bot for Star Citizen organizations.</p>
             </div>
         </div>
-    </section>
-`}) %>
+    </footer>
+</body>
+</html>
