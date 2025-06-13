@@ -371,7 +371,7 @@
             const data = Object.fromEntries(formData.entries());
             
             try {
-                const response = await fetch(`/api/configure/<%= guild.id %>/verification`, {
+                const response = await fetch(`/api/guild/<%= guild.id %>/verification`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(data)
@@ -394,7 +394,7 @@
             data.enableMonitoring = document.getElementById('enable-monitoring').checked;
             
             try {
-                const response = await fetch(`/api/configure/<%= guild.id %>/monitoring`, {
+                const response = await fetch(`/api/guild/<%= guild.id %>/monitoring`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(data)
@@ -417,7 +417,7 @@
             data.enableLogging = document.getElementById('enable-logging').checked;
             
             try {
-                const response = await fetch(`/api/configure/<%= guild.id %>/logging`, {
+                const response = await fetch(`/api/guild/<%= guild.id %>/logging`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(data)
@@ -471,8 +471,47 @@
             }, 3000);
         }
 
+        // Load existing configuration settings
+        async function loadExistingConfig() {
+            try {
+                const response = await fetch(`/api/guild/<%= guild.id %>/config`);
+                if (response.ok) {
+                    const result = await response.json();
+                    const config = result.config;
+                    
+                    // Populate verification settings
+                    if (config.organization) {
+                        document.getElementById('organization').value = config.organization;
+                    }
+                    if (config.verified_role_name) {
+                        document.getElementById('verification-role').value = config.verified_role_name;
+                    }
+                    if (config.log_channel_id) {
+                        document.getElementById('log-channel').value = config.log_channel_id;
+                    }
+                    
+                    // Populate monitoring settings
+                    if (config.updates_channel_id) {
+                        document.getElementById('updates-channel').value = config.updates_channel_id;
+                    }
+                    if (config.lifecycle_channel_id) {
+                        document.getElementById('lifecycle-channel').value = config.lifecycle_channel_id;
+                    }
+                    
+                    console.log('Loaded existing configuration:', config);
+                } else {
+                    console.log('No existing configuration found');
+                }
+            } catch (error) {
+                console.error('Error loading configuration:', error);
+            }
+        }
+
         // Load data on page load
-        document.addEventListener('DOMContentLoaded', loadGuildData);
+        document.addEventListener('DOMContentLoaded', () => {
+            loadGuildData();
+            loadExistingConfig();
+        });
     </script>
 
     <style>
