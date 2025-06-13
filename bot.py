@@ -2527,6 +2527,15 @@ async def slash_listverified(interaction: discord.Interaction):
 @app_commands.default_permissions(administrator=True)
 async def slash_wipe_verifications(interaction: discord.Interaction):
     """Admin command to wipe all verifications with confirmation"""
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
     try:
         await interaction.response.defer(ephemeral=True)
     except discord.NotFound:
@@ -2577,6 +2586,15 @@ async def slash_wipe_verifications(interaction: discord.Interaction):
 @bot.tree.command(name="botinfo", description="Display bot information and configuration")
 async def slash_botinfo(interaction: discord.Interaction):
     """Slash command version of botinfo"""
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
     await interaction.response.defer()
     
     # Get guild-specific settings
@@ -2629,6 +2647,15 @@ async def slash_botinfo(interaction: discord.Interaction):
 @app_commands.describe(command_name="Specific command to get help for (optional)")
 async def slash_help(interaction: discord.Interaction, command_name: str = ""):
     """Slash command version of help"""
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     if not command_name:
