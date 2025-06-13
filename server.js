@@ -169,7 +169,7 @@ async function fetchBotAvatar(botId) {
 
 // Bot configuration
 const BOT_CONFIG = {
-  name: "Star Citizen Verification Bot",
+  name: "whitelist",
   description: "The ultimate Discord bot for Star Citizen organizations with advanced verification, licensing, and status monitoring",
   botId: "923243165090197582",
   botAvatar: null, // Will be set dynamically
