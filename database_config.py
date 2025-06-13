@@ -217,5 +217,10 @@ if __name__ == "__main__":
         channels = get_guild_channels(guild_id)
         print(json.dumps(channels))
     
+    elif operation == "create_verified_role" and len(sys.argv) > 3:
+        config = json.loads(sys.argv[3])
+        result = create_verified_role(guild_id, config)
+        print(json.dumps(result))
+    
     else:
         print(json.dumps({"error": "Invalid operation"}))
