@@ -33,20 +33,36 @@ def save_verification_config(guild_id, config):
             return False
         with conn:
             with conn.cursor() as cursor:
+                # Handle log channel conversion to int
+                log_channel_id = None
+                if config.get('log_channel'):
+                    try:
+                        log_channel_id = int(config.get('log_channel'))
+                    except (ValueError, TypeError):
+                        log_channel_id = None
+                
+                # Normalize field names for consistency with web interface
+                organization = config.get('organization') or config.get('requiredOrg')
+                verified_role_name = (config.get('verified_role_name') or 
+                                    config.get('verified_role') or 
+                                    config.get('verificationRole'))
+                
                 # Update verification settings
                 cursor.execute('''
-                    INSERT INTO guild_config (guild_id, organization, verified_role_name, log_channel_id)
-                    VALUES (%s, %s, %s, %s)
+                    INSERT INTO guild_config (guild_id, organization, verified_role_name, log_channel_id, enable_verification)
+                    VALUES (%s, %s, %s, %s, %s)
                     ON CONFLICT(guild_id) DO UPDATE SET
                     organization = EXCLUDED.organization,
                     verified_role_name = EXCLUDED.verified_role_name,
                     log_channel_id = EXCLUDED.log_channel_id,
+                    enable_verification = EXCLUDED.enable_verification,
                     updated_at = CURRENT_TIMESTAMP
                 ''', (
                     int(guild_id),
-                    config.get('organization'),
-                    config.get('verified_role'),
-                    int(config.get('log_channel')) if config.get('log_channel') else None
+                    organization,
+                    verified_role_name,
+                    log_channel_id,
+                    config.get('enable_verification', True)
                 ))
                 conn.commit()
                 logger.info(f"Saved verification config for guild {guild_id}")
