@@ -11,8 +11,12 @@
   "description": "",
   "dependencies": {
     "compression": "^1.8.0",
+    "connect-sqlite3": "^0.9.15",
     "ejs": "^3.1.10",
     "express": "^5.1.0",
-    "helmet": "^8.1.0"
+    "express-session": "^1.18.1",
+    "helmet": "^8.1.0",
+    "passport": "^0.7.0",
+    "passport-discord": "^0.1.4"
   }
 }

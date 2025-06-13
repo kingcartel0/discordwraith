@@ -1,0 +1,110 @@
+const passport = require('passport');
+const DiscordStrategy = require('passport-discord').Strategy;
+const session = require('express-session');
+const SQLiteStore = require('connect-sqlite3')(session);
+
+// Discord OAuth2 configuration
+const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID;
+const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
+const DISCORD_REDIRECT_URI = process.env.DISCORD_REDIRECT_URI || 'https://starcitizen-draw08467.replit.app/auth/discord/callback';
+
+// Session configuration
+const sessionConfig = {
+  store: new SQLiteStore({ db: 'sessions.db' }),
+  secret: process.env.SESSION_SECRET || 'your-super-secret-session-key-change-this',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    secure: process.env.NODE_ENV === 'production',
+    httpOnly: true,
+    maxAge: 24 * 60 * 60 * 1000 // 24 hours
+  }
+};
+
+// Discord Strategy configuration
+passport.use(new DiscordStrategy({
+  clientID: DISCORD_CLIENT_ID,
+  clientSecret: DISCORD_CLIENT_SECRET,
+  callbackURL: DISCORD_REDIRECT_URI,
+  scope: ['identify', 'guilds']
+}, async (accessToken, refreshToken, profile, done) => {
+  try {
+    // Store additional data we need
+    profile.accessToken = accessToken;
+    profile.refreshToken = refreshToken;
+    return done(null, profile);
+  } catch (error) {
+    return done(error, null);
+  }
+}));
+
+// Serialize user for session
+passport.serializeUser((user, done) => {
+  done(null, user);
+});
+
+// Deserialize user from session
+passport.deserializeUser((user, done) => {
+  done(null, user);
+});
+
+// Middleware to check if user is authenticated
+const requireAuth = (req, res, next) => {
+  if (req.isAuthenticated()) {
+    return next();
+  }
+  res.redirect('/auth/discord');
+};
+
+// Middleware to check if user has manage server permissions
+const requireManageServer = (req, res, next) => {
+  if (!req.isAuthenticated()) {
+    return res.redirect('/auth/discord');
+  }
+  
+  // Check if user has guilds with manage server permissions
+  const manageableGuilds = req.user.guilds?.filter(guild => 
+    (guild.permissions & 0x20) === 0x20 || // MANAGE_GUILD permission
+    (guild.permissions & 0x8) === 0x8      // ADMINISTRATOR permission
+  );
+  
+  if (!manageableGuilds || manageableGuilds.length === 0) {
+    return res.status(403).render('error', { 
+      error: 'Access Denied', 
+      message: 'You need Manage Server permissions in at least one Discord server to access this dashboard.' 
+    });
+  }
+  
+  req.manageableGuilds = manageableGuilds;
+  next();
+};
+
+// Helper function to fetch fresh guild data
+const fetchUserGuilds = async (accessToken) => {
+  try {
+    const response = await fetch('https://discord.com/api/users/@me/guilds', {
+      headers: {
+        'Authorization': `Bearer ${accessToken}`
+      }
+    });
+    
+    if (!response.ok) {
+      throw new Error('Failed to fetch guilds');
+    }
+    
+    return await response.json();
+  } catch (error) {
+    console.error('Error fetching user guilds:', error);
+    return [];
+  }
+};
+
+module.exports = {
+  sessionConfig,
+  passport,
+  requireAuth,
+  requireManageServer,
+  fetchUserGuilds,
+  DISCORD_CLIENT_ID,
+  DISCORD_REDIRECT_URI
+};
