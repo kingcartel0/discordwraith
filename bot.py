@@ -503,6 +503,32 @@ async def on_guild_join(guild: discord.Guild):
         logger.error(f"Error handling guild join: {e}")
 
 @bot.event
+async def on_interaction(interaction: discord.Interaction):
+    """Handle all interactions and prevent unknown interaction errors"""
+    try:
+        # This event is automatically called for all interactions
+        # Discord.py handles the routing to appropriate handlers
+        pass
+    except discord.InteractionResponded:
+        # Interaction was already responded to, ignore
+        pass
+    except discord.NotFound:
+        # Interaction expired or not found, log and ignore
+        logger.warning(f"Interaction not found or expired: {interaction.id}")
+    except Exception as e:
+        # Log unexpected interaction errors but don't crash
+        logger.error(f"Unexpected interaction error: {e}")
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.send_message(
+                    "❌ An error occurred processing this interaction. Please try again.",
+                    ephemeral=True
+                )
+        except:
+            # If we can't respond, just log it
+            logger.error(f"Failed to send error response for interaction {interaction.id}")
+
+@bot.event
 async def on_guild_remove(guild: discord.Guild):
     """Send notification when bot leaves a server"""
     try:
