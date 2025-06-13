@@ -297,39 +297,56 @@
             }, 5000);
         }
 
-        // Form submission handlers
+        // Form submission handlers with proper data normalization
         document.getElementById('verification-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const formData = new FormData(e.target);
-            const data = Object.fromEntries(formData.entries());
+            const data = {
+                organization: formData.get('requiredOrg') || null,
+                verified_role_name: formData.get('verificationRole') || null,
+                enable_verification: true
+            };
             
+            console.log('Submitting verification config:', data);
             const result = await saveConfiguration(data, 'verification');
             if (result) {
-                console.log('Verification settings saved:', result);
+                showNotification('Verification settings saved successfully', 'success');
+                // Reload configuration to show updated values
+                setTimeout(() => loadGuildData(), 1000);
             }
         });
 
         document.getElementById('monitoring-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const formData = new FormData(e.target);
-            const data = Object.fromEntries(formData.entries());
-            data.enableMonitoring = formData.has('enableMonitoring');
+            const data = {
+                updates_channel: formData.get('statusChannel') || null,
+                lifecycle_channel: formData.get('lifecycleChannel') || null,
+                enable_monitoring: formData.has('enableMonitoring')
+            };
             
+            console.log('Submitting monitoring config:', data);
             const result = await saveConfiguration(data, 'monitoring');
             if (result) {
-                console.log('Monitoring settings saved:', result);
+                showNotification('Monitoring settings saved successfully', 'success');
+                setTimeout(() => loadGuildData(), 1000);
             }
         });
 
         document.getElementById('logging-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const formData = new FormData(e.target);
-            const data = Object.fromEntries(formData.entries());
-            data.enableLogging = formData.has('enableLogging');
+            const data = {
+                log_channel: formData.get('logChannel') || null,
+                command_prefix: formData.get('commandPrefix') || '!',
+                enable_logging: formData.has('enableLogging')
+            };
             
+            console.log('Submitting logging config:', data);
             const result = await saveConfiguration(data, 'logging');
             if (result) {
-                console.log('Logging settings saved:', result);
+                showNotification('Logging settings saved successfully', 'success');
+                setTimeout(() => loadGuildData(), 1000);
             }
         });
 

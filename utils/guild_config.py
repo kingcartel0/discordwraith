@@ -20,34 +20,34 @@ class GuildConfigDatabase:
         try:
             with psycopg2.connect(self.database_url) as conn:
                 with conn.cursor() as cursor:
-                    # Create guild_config table
+                    # Create guild_config table with all required fields
                     cursor.execute('''
                         CREATE TABLE IF NOT EXISTS guild_config (
                             guild_id BIGINT PRIMARY KEY,
                             organization TEXT,
                             verified_role_name TEXT,
                             log_channel_id BIGINT,
+                            updates_channel_id BIGINT,
+                            lifecycle_channel_id BIGINT,
+                            command_prefix TEXT DEFAULT '!',
+                            enable_verification BOOLEAN DEFAULT true,
+                            enable_monitoring BOOLEAN DEFAULT true,
+                            enable_logging BOOLEAN DEFAULT true,
                             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                         )
                     ''')
                     
-                    # Add log_channel_id column if it doesn't exist (for existing databases)
+                    # Add missing columns if they don't exist (for existing databases)
                     cursor.execute('''
                         ALTER TABLE guild_config 
-                        ADD COLUMN IF NOT EXISTS log_channel_id BIGINT
-                    ''')
-                    
-                    # Add updates_channel_id column if it doesn't exist (for existing databases)
-                    cursor.execute('''
-                        ALTER TABLE guild_config 
-                        ADD COLUMN IF NOT EXISTS updates_channel_id BIGINT
-                    ''')
-                    
-                    # Add lifecycle_channel_id column if it doesn't exist
-                    cursor.execute('''
-                        ALTER TABLE guild_config 
-                        ADD COLUMN IF NOT EXISTS lifecycle_channel_id BIGINT
+                        ADD COLUMN IF NOT EXISTS log_channel_id BIGINT,
+                        ADD COLUMN IF NOT EXISTS updates_channel_id BIGINT,
+                        ADD COLUMN IF NOT EXISTS lifecycle_channel_id BIGINT,
+                        ADD COLUMN IF NOT EXISTS command_prefix TEXT DEFAULT '!',
+                        ADD COLUMN IF NOT EXISTS enable_verification BOOLEAN DEFAULT true,
+                        ADD COLUMN IF NOT EXISTS enable_monitoring BOOLEAN DEFAULT true,
+                        ADD COLUMN IF NOT EXISTS enable_logging BOOLEAN DEFAULT true
                     ''')
                     
                     # Create trigger function to update the updated_at timestamp
@@ -245,6 +245,84 @@ class GuildConfigDatabase:
         config = self.get_guild_config(guild_id)
         return config['log_channel_id'] if config else None
     
+    def save_verification_config(self, guild_id: int, config: Dict) -> bool:
+        """Save verification configuration for a guild"""
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        INSERT INTO guild_config (guild_id, organization, verified_role_name, enable_verification)
+                        VALUES (%s, %s, %s, %s)
+                        ON CONFLICT(guild_id) DO UPDATE SET
+                        organization = EXCLUDED.organization,
+                        verified_role_name = EXCLUDED.verified_role_name,
+                        enable_verification = EXCLUDED.enable_verification,
+                        updated_at = CURRENT_TIMESTAMP
+                    ''', (
+                        guild_id,
+                        config.get('organization'),
+                        config.get('verified_role_name'),
+                        config.get('enable_verification', True)
+                    ))
+                    conn.commit()
+                    logger.info(f"Saved verification config for guild {guild_id}")
+                    return True
+        except psycopg2.Error as e:
+            logger.error(f"Error saving verification config for guild {guild_id}: {e}")
+            return False
+
+    def save_monitoring_config(self, guild_id: int, config: Dict) -> bool:
+        """Save monitoring configuration for a guild"""
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        INSERT INTO guild_config (guild_id, updates_channel_id, lifecycle_channel_id, enable_monitoring)
+                        VALUES (%s, %s, %s, %s)
+                        ON CONFLICT(guild_id) DO UPDATE SET
+                        updates_channel_id = EXCLUDED.updates_channel_id,
+                        lifecycle_channel_id = EXCLUDED.lifecycle_channel_id,
+                        enable_monitoring = EXCLUDED.enable_monitoring,
+                        updated_at = CURRENT_TIMESTAMP
+                    ''', (
+                        guild_id,
+                        config.get('updates_channel'),
+                        config.get('lifecycle_channel'),
+                        config.get('enable_monitoring', True)
+                    ))
+                    conn.commit()
+                    logger.info(f"Saved monitoring config for guild {guild_id}")
+                    return True
+        except psycopg2.Error as e:
+            logger.error(f"Error saving monitoring config for guild {guild_id}: {e}")
+            return False
+
+    def save_logging_config(self, guild_id: int, config: Dict) -> bool:
+        """Save logging configuration for a guild"""
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        INSERT INTO guild_config (guild_id, log_channel_id, command_prefix, enable_logging)
+                        VALUES (%s, %s, %s, %s)
+                        ON CONFLICT(guild_id) DO UPDATE SET
+                        log_channel_id = EXCLUDED.log_channel_id,
+                        command_prefix = EXCLUDED.command_prefix,
+                        enable_logging = EXCLUDED.enable_logging,
+                        updated_at = CURRENT_TIMESTAMP
+                    ''', (
+                        guild_id,
+                        config.get('log_channel'),
+                        config.get('command_prefix', '!'),
+                        config.get('enable_logging', True)
+                    ))
+                    conn.commit()
+                    logger.info(f"Saved logging config for guild {guild_id}")
+                    return True
+        except psycopg2.Error as e:
+            logger.error(f"Error saving logging config for guild {guild_id}: {e}")
+            return False
+
     def set_updates_channel(self, guild_id: int, channel_id: int) -> bool:
         """
         Set the updates channel for a guild

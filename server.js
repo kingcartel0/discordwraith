@@ -1051,13 +1051,20 @@ app.post('/api/guild/:guildId/verification', requireAuth, async (req, res) => {
     
     console.log(`Saving verification config for guild ${guildId}:`, config);
     
+    // Normalize field names for database consistency
+    const normalizedConfig = {
+      organization: config.organization || config.requiredOrg || null,
+      verified_role_name: config.verified_role_name || config.verificationRole || config.verified_role || null,
+      enable_verification: config.enable_verification !== undefined ? config.enable_verification : true
+    };
+    
     // Handle role creation if "create-new" is selected
-    if (config.verified_role === 'create-new') {
+    if (normalizedConfig.verified_role_name === 'create-new') {
       try {
         const roleResult = await executePythonScript('create_verified_role', guildId, { name: 'Verified' });
-        if (roleResult.success && roleResult.role_id) {
-          config.verified_role = roleResult.role_id;
-          console.log(`Created new verified role with ID: ${roleResult.role_id}`);
+        if (roleResult.success && roleResult.role_name) {
+          normalizedConfig.verified_role_name = roleResult.role_name;
+          console.log(`Created new verified role: ${roleResult.role_name}`);
         } else {
           console.error('Failed to create role:', roleResult.error);
           return res.status(500).json({ error: 'Failed to create verification role' });
@@ -1069,16 +1076,16 @@ app.post('/api/guild/:guildId/verification', requireAuth, async (req, res) => {
     }
     
     // Save to database using Python script
-    const result = await executePythonScript('save_verification', guildId, config);
+    const result = await executePythonScript('save_verification', guildId, normalizedConfig);
     
     if (result.success) {
       res.json({ 
         success: true, 
         message: 'Verification settings saved successfully',
-        config: config
+        config: normalizedConfig
       });
     } else {
-      res.status(500).json({ error: 'Failed to save verification settings to database' });
+      res.status(500).json({ error: result.error || 'Failed to save verification settings to database' });
     }
   } catch (error) {
     console.error('Error saving verification config:', error);
@@ -1089,21 +1096,28 @@ app.post('/api/guild/:guildId/verification', requireAuth, async (req, res) => {
 app.post('/api/guild/:guildId/monitoring', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
-    const config = req.body;
+    let config = req.body;
     
     console.log(`Saving monitoring config for guild ${guildId}:`, config);
     
+    // Normalize field names for database consistency
+    const normalizedConfig = {
+      updates_channel: config.updatesChannel || config.updates_channel || null,
+      lifecycle_channel: config.lifecycleChannel || config.lifecycle_channel || null,
+      enable_monitoring: config.enable_monitoring !== undefined ? config.enable_monitoring : config.enableMonitoring !== undefined ? config.enableMonitoring : true
+    };
+    
     // Save to database using Python script
-    const result = await executePythonScript('save_monitoring', guildId, config);
+    const result = await executePythonScript('save_monitoring', guildId, normalizedConfig);
     
     if (result.success) {
       res.json({ 
         success: true, 
         message: 'Monitoring settings saved successfully',
-        config: config
+        config: normalizedConfig
       });
     } else {
-      res.status(500).json({ error: 'Failed to save monitoring settings to database' });
+      res.status(500).json({ error: result.error || 'Failed to save monitoring settings to database' });
     }
   } catch (error) {
     console.error('Error saving monitoring config:', error);
