@@ -40,7 +40,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 const BOT_CONFIG = {
   name: "Star Citizen Verification Bot",
   description: "The ultimate Discord bot for Star Citizen organizations with advanced verification, licensing, and status monitoring",
-  invite_url: "https://discord.com/api/oauth2/authorize?client_id=1340378958577680446&permissions=8&scope=bot%20applications.commands",
+  invite_url: "https://discord.com/api/oauth2/authorize?client_id=923243165090197582&permissions=8&scope=bot%20applications.commands",
   support_server: "https://discord.gg/your-support-server",
   features: [
     {
@@ -204,21 +204,82 @@ const BOT_CONFIG = {
   }
 };
 
+// Auth routes
+app.get('/auth/discord', passport.authenticate('discord'));
+
+app.get('/auth/discord/callback', 
+  passport.authenticate('discord', { failureRedirect: '/auth/error' }),
+  async (req, res) => {
+    try {
+      // Fetch fresh guild data
+      const guilds = await fetchUserGuilds(req.user.accessToken);
+      req.user.guilds = guilds;
+      res.redirect('/dashboard');
+    } catch (error) {
+      console.error('Error in auth callback:', error);
+      res.redirect('/auth/error');
+    }
+  }
+);
+
+app.get('/auth/logout', (req, res) => {
+  req.logout((err) => {
+    if (err) {
+      console.error('Logout error:', err);
+    }
+    res.redirect('/');
+  });
+});
+
+app.get('/auth/error', (req, res) => {
+  res.render('error', { 
+    error: 'Authentication Failed', 
+    message: 'There was an error logging you in with Discord. Please try again.' 
+  });
+});
+
+// Dashboard route
+app.get('/dashboard', requireAuth, async (req, res) => {
+  try {
+    // Refresh guild data
+    const guilds = await fetchUserGuilds(req.user.accessToken);
+    req.user.guilds = guilds;
+    
+    // Filter guilds where user has manage permissions
+    const manageableGuilds = guilds.filter(guild => 
+      (guild.permissions & 0x20) === 0x20 || // MANAGE_GUILD
+      (guild.permissions & 0x8) === 0x8       // ADMINISTRATOR
+    );
+    
+    res.render('dashboard', { 
+      user: req.user, 
+      guilds: manageableGuilds,
+      config: BOT_CONFIG 
+    });
+  } catch (error) {
+    console.error('Dashboard error:', error);
+    res.render('error', { 
+      error: 'Dashboard Error', 
+      message: 'Failed to load dashboard. Please try again.' 
+    });
+  }
+});
+
 // Routes
 app.get('/', (req, res) => {
-  res.render('index', { config: BOT_CONFIG });
+  res.render('index', { config: BOT_CONFIG, user: req.user });
 });
 
 app.get('/commands', (req, res) => {
-  res.render('commands', { config: BOT_CONFIG });
+  res.render('commands', { config: BOT_CONFIG, user: req.user });
 });
 
 app.get('/features', (req, res) => {
-  res.render('features', { config: BOT_CONFIG });
+  res.render('features', { config: BOT_CONFIG, user: req.user });
 });
 
 app.get('/status', (req, res) => {
-  res.render('status', { config: BOT_CONFIG });
+  res.render('status', { config: BOT_CONFIG, user: req.user });
 });
 
 app.get('/invite', (req, res) => {
