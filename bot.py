@@ -6886,7 +6886,7 @@ async def wipe_all_purchases_command(interaction: discord.Interaction):
 
 class WipeAllPurchasesConfirmationView(discord.ui.View):
     def __init__(self, purchase_count, license_count):
-        super().__init__(timeout=300.0)
+        super().__init__(timeout=None)  # Persistent view
         self.purchase_count = purchase_count
         self.license_count = license_count
 
@@ -6971,7 +6971,10 @@ class WipeAllPurchasesConfirmationView(discord.ui.View):
             
         except Exception as e:
             logger.error(f"Error in wipe confirmation: {e}")
-            await safe_followup(interaction, "An error occurred while wiping purchase data.", ephemeral=True)
+            if not interaction.response.is_done():
+                await interaction.response.send_message("An error occurred while wiping purchase data.", ephemeral=True)
+            else:
+                await interaction.followup.send("An error occurred while wiping purchase data.", ephemeral=True)
 
     @discord.ui.button(label="❌ Cancel", style=discord.ButtonStyle.secondary, custom_id="cancel_wipe_all_purchases")
     async def cancel_wipe_all(self, interaction: discord.Interaction, button: discord.ui.Button):
