@@ -2,9 +2,17 @@ const express = require('express');
 const helmet = require('helmet');
 const compression = require('compression');
 const path = require('path');
+const { sessionConfig, passport, requireAuth, requireManageServer, fetchUserGuilds, DISCORD_CLIENT_ID, DISCORD_REDIRECT_URI } = require('./auth');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// Session middleware (must be before passport)
+app.use(require('express-session')(sessionConfig));
+
+// Passport middleware
+app.use(passport.initialize());
+app.use(passport.session());
 
 // Security and compression middleware
 app.use(helmet({
@@ -14,8 +22,8 @@ app.use(helmet({
       styleSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com", "https://fonts.googleapis.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
       scriptSrc: ["'self'", "'unsafe-inline'"],
-      imgSrc: ["'self'", "data:", "https:"],
-      connectSrc: ["'self'"]
+      imgSrc: ["'self'", "data:", "https:", "https://cdn.discordapp.com"],
+      connectSrc: ["'self'", "https://discord.com", "https://discordapp.com"]
     }
   }
 }));
