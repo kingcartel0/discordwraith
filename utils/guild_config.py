@@ -257,22 +257,32 @@ class GuildConfigDatabase:
         try:
             with psycopg2.connect(self.database_url) as conn:
                 with conn.cursor() as cursor:
+                    # Handle log channel conversion to int
+                    log_channel_id = None
+                    if config.get('log_channel'):
+                        try:
+                            log_channel_id = int(config.get('log_channel'))
+                        except (ValueError, TypeError):
+                            log_channel_id = None
+                    
                     cursor.execute('''
-                        INSERT INTO guild_config (guild_id, organization, verified_role_name, enable_verification)
-                        VALUES (%s, %s, %s, %s)
+                        INSERT INTO guild_config (guild_id, organization, verified_role_name, log_channel_id, enable_verification)
+                        VALUES (%s, %s, %s, %s, %s)
                         ON CONFLICT(guild_id) DO UPDATE SET
                         organization = EXCLUDED.organization,
                         verified_role_name = EXCLUDED.verified_role_name,
+                        log_channel_id = EXCLUDED.log_channel_id,
                         enable_verification = EXCLUDED.enable_verification,
                         updated_at = CURRENT_TIMESTAMP
                     ''', (
                         guild_id,
                         config.get('organization'),
                         config.get('verified_role_name'),
+                        log_channel_id,
                         config.get('enable_verification', True)
                     ))
                     conn.commit()
-                    logger.info(f"Saved verification config for guild {guild_id}")
+                    logger.info(f"Saved verification config for guild {guild_id} with log channel {log_channel_id}")
                     return True
         except psycopg2.Error as e:
             logger.error(f"Error saving verification config for guild {guild_id}: {e}")
@@ -309,6 +319,14 @@ class GuildConfigDatabase:
         try:
             with psycopg2.connect(self.database_url) as conn:
                 with conn.cursor() as cursor:
+                    # Handle log channel conversion to int (same as verification config)
+                    log_channel_id = None
+                    if config.get('log_channel'):
+                        try:
+                            log_channel_id = int(config.get('log_channel'))
+                        except (ValueError, TypeError):
+                            log_channel_id = None
+                    
                     cursor.execute('''
                         INSERT INTO guild_config (guild_id, log_channel_id, command_prefix, enable_logging)
                         VALUES (%s, %s, %s, %s)
@@ -319,12 +337,12 @@ class GuildConfigDatabase:
                         updated_at = CURRENT_TIMESTAMP
                     ''', (
                         guild_id,
-                        config.get('log_channel'),
+                        log_channel_id,
                         config.get('command_prefix', '!'),
                         config.get('enable_logging', True)
                     ))
                     conn.commit()
-                    logger.info(f"Saved logging config for guild {guild_id}")
+                    logger.info(f"Saved logging config for guild {guild_id} with log channel {log_channel_id}")
                     return True
         except psycopg2.Error as e:
             logger.error(f"Error saving logging config for guild {guild_id}: {e}")

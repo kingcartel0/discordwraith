@@ -1113,6 +1113,7 @@ app.post('/api/guild/:guildId/verification', requireAuth, async (req, res) => {
     const normalizedConfig = {
       organization: config.organization || config.requiredOrg || null,
       verified_role_name: config.verified_role_name || config.verificationRole || config.verified_role || null,
+      log_channel: config.logChannel || config.log_channel || config.verificationChannel || null,
       enable_verification: config.enable_verification !== undefined ? config.enable_verification : true
     };
     
