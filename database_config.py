@@ -17,6 +17,14 @@ logger = logging.getLogger(__name__)
 
 DATABASE_URL = os.getenv('DATABASE_URL')
 
+def get_db_connection():
+    """Get database connection"""
+    try:
+        return psycopg2.connect(DATABASE_URL)
+    except Exception as e:
+        logger.error(f"Database connection error: {e}")
+        return None
+
 def execute_operation():
     """Main function to handle command line operations"""
     if len(sys.argv) < 3:
@@ -38,24 +46,35 @@ def execute_operation():
             result = save_monitoring_config(guild_id, config_data)
             print(json.dumps({"success": result}))
         elif operation == 'get_config':
-            result = get_config(guild_id)
-            print(json.dumps(result))
+            # Get config directly without function call since it's defined below
+            try:
+                conn = get_db_connection()
+                if not conn:
+                    print(json.dumps({"success": False, "error": "Database connection failed"}))
+                    return
+                with conn:
+                    with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                        cursor.execute('SELECT * FROM guild_config WHERE guild_id = %s', (int(guild_id),))
+                        result = cursor.fetchone()
+                        if result:
+                            config = dict(result)
+                            # Convert timestamps to strings for JSON
+                            if config.get('created_at'):
+                                config['created_at'] = str(config['created_at'])
+                            if config.get('updated_at'):
+                                config['updated_at'] = str(config['updated_at'])
+                            print(json.dumps({"success": True, "config": config}))
+                        else:
+                            print(json.dumps({"success": False, "error": "No configuration found"}))
+            except Exception as e:
+                print(json.dumps({"success": False, "error": str(e)}))
         else:
             print(json.dumps({"success": False, "error": f"Unknown operation: {operation}"}))
     except Exception as e:
-        logger.error(f"Operation {operation} failed: {e}")
         print(json.dumps({"success": False, "error": str(e)}))
 
 if __name__ == "__main__":
     execute_operation()
-
-def get_db_connection():
-    """Get database connection"""
-    try:
-        return psycopg2.connect(DATABASE_URL)
-    except Exception as e:
-        logger.error(f"Database connection error: {e}")
-        return None
 
 def save_verification_config(guild_id, config):
     """Save verification configuration to database"""
