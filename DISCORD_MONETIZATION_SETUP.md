@@ -47,9 +47,9 @@ The Discord monetization system enables users to purchase bot licenses through D
 Update the monetization system with your SKU ID:
 
 ```python
-# In utils/monetization.py, update the MonetizationSystem class:
+# Configured in utils/monetization.py:
 def __init__(self):
-    self.license_sku_id = "YOUR_SKU_ID_HERE"  # Replace with actual SKU ID
+    self.license_sku_id = "1382874687205281895"  # CARTEL Bot License SKU ID
 ```
 
 ### 3. Database Setup
