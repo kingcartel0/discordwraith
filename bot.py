@@ -51,39 +51,62 @@ def check_license_status(interaction: discord.Interaction) -> tuple[bool, discor
     Returns (True, None, None) if licensed or bot manager.
     Returns (False, embed, view) if license required.
     """
-    # Bot managers bypass license checks
-    if is_bot_manager(interaction.user.id):
-        return True, None, None
-    
-    # Check if guild has active license
-    if licensing_system.check_guild_license(interaction.guild.id):
-        return True, None, None
-    
-    # Guild needs license activation
-    embed = discord.Embed(
-        title="🔒 License Required",
-        description="This server requires an active license to use bot commands.",
-        color=discord.Color.orange()
-    )
-    
-    # Check if user can activate license (admin/owner)
-    if hasattr(interaction.user, 'guild_permissions') and interaction.user.guild_permissions.administrator or interaction.user == interaction.guild.owner:
-        embed.add_field(
-            name="How to activate:",
-            value="1. Get a license code from a bot manager\n2. Click the button below\n3. Enter your CARTEL-XXXXXXXXXXXXXXX code",
-            inline=False
+    try:
+        # Log the check attempt
+        logger.info(f"License check for user {interaction.user.id} in guild {interaction.guild.id if interaction.guild else 'None'}")
+        
+        # Bot managers bypass license checks
+        if is_bot_manager(interaction.user.id):
+            logger.info(f"User {interaction.user.id} is bot manager - bypassing license check")
+            return True, None, None
+        
+        # Check if guild exists
+        if not interaction.guild:
+            logger.warning("License check failed - no guild context")
+            return False, None, None
+        
+        # Check if guild has active license
+        has_license = licensing_system.check_guild_license(interaction.guild.id)
+        logger.info(f"License check result for guild {interaction.guild.id}: {has_license}")
+        
+        if has_license:
+            return True, None, None
+        
+        # Guild needs license activation
+        embed = discord.Embed(
+            title="🔒 License Required",
+            description="This server requires an active license to use bot commands.",
+            color=discord.Color.orange()
         )
-        view = LicensePromptView()
-    else:
-        embed.add_field(
-            name="Contact Administrator:",
-            value="Ask a server administrator to activate a license for this server.",
-            inline=False
-        )
-        view = None
-    
-    embed.set_footer(text="Only administrators can activate licenses")
-    return False, embed, view
+        
+        # Check if user can activate license (admin/owner)
+        can_activate = False
+        if hasattr(interaction.user, 'guild_permissions') and interaction.user.guild_permissions and interaction.user.guild_permissions.administrator:
+            can_activate = True
+        elif interaction.user == interaction.guild.owner:
+            can_activate = True
+            
+        if can_activate:
+            embed.add_field(
+                name="How to activate:",
+                value="1. Get a license code from a bot manager\n2. Click the button below\n3. Enter your CARTEL-XXXXXXXXXXXXXXX code",
+                inline=False
+            )
+            view = LicensePromptView()
+        else:
+            embed.add_field(
+                name="Contact Administrator:",
+                value="Ask a server administrator to activate a license for this server.",
+                inline=False
+            )
+            view = None
+        
+        embed.set_footer(text="Only administrators can activate licenses")
+        return False, embed, view
+        
+    except Exception as e:
+        logger.error(f"Error in license check: {e}")
+        return False, None, None
 
 # Initialize components
 config = Config()
@@ -2647,16 +2670,16 @@ async def slash_botinfo(interaction: discord.Interaction):
 @app_commands.describe(command_name="Specific command to get help for (optional)")
 async def slash_help(interaction: discord.Interaction, command_name: str = ""):
     """Slash command version of help"""
+    await interaction.response.defer(ephemeral=True)
+    
     # Check license enforcement
     licensed, license_embed, license_view = check_license_status(interaction)
     if not licensed:
         if license_view and license_embed:
-            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+            await interaction.followup.send(embed=license_embed, view=license_view, ephemeral=True)
         elif license_embed:
-            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+            await interaction.followup.send(embed=license_embed, ephemeral=True)
         return
-    
-    await interaction.response.defer(ephemeral=True)
     
     if not command_name:
         embed = discord.Embed(

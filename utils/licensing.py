@@ -159,10 +159,12 @@ class LicensingSystem:
                         'SELECT COUNT(*) FROM licenses WHERE guild_id = %s AND is_active = TRUE',
                         (guild_id,)
                     )
-                    return cursor.fetchone()[0] > 0
+                    count = cursor.fetchone()[0]
+                    logger.info(f"License check for guild {guild_id}: found {count} active licenses")
+                    return count > 0
                     
         except psycopg2.Error as e:
-            logger.error(f"Error checking guild license: {e}")
+            logger.error(f"Error checking guild license for {guild_id}: {e}")
             return False
     
     def get_guild_license_info(self, guild_id: int) -> Optional[Dict[str, Any]]:
