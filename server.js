@@ -3,6 +3,7 @@ const helmet = require('helmet');
 const compression = require('compression');
 const path = require('path');
 const { sessionConfig, passport, requireAuth, requireManageServer, fetchUserGuilds, DISCORD_CLIENT_ID, DISCORD_REDIRECT_URI, getRedirectURI } = require('./auth');
+const { spawn } = require('child_process');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -617,6 +618,41 @@ app.get('/api/status/history', (req, res) => {
   res.json(history);
 });
 
+// Helper function to execute Python database operations
+async function executePythonScript(operation, guildId, config = null) {
+  return new Promise((resolve, reject) => {
+    const args = ['database_config.py', operation, guildId];
+    if (config) {
+      args.push(JSON.stringify(config));
+    }
+    
+    const python = spawn('python3', args);
+    let output = '';
+    let error = '';
+    
+    python.stdout.on('data', (data) => {
+      output += data.toString();
+    });
+    
+    python.stderr.on('data', (data) => {
+      error += data.toString();
+    });
+    
+    python.on('close', (code) => {
+      if (code === 0) {
+        try {
+          const result = JSON.parse(output.trim());
+          resolve(result);
+        } catch (e) {
+          reject(new Error('Invalid JSON response from Python script'));
+        }
+      } else {
+        reject(new Error(`Python script failed: ${error}`));
+      }
+    });
+  });
+}
+
 // API endpoints for configuration
 app.post('/api/guild/:guildId/verification', requireAuth, async (req, res) => {
   try {
@@ -625,11 +661,18 @@ app.post('/api/guild/:guildId/verification', requireAuth, async (req, res) => {
     
     console.log(`Saving verification config for guild ${guildId}:`, config);
     
-    res.json({ 
-      success: true, 
-      message: 'Verification settings saved successfully',
-      config: config
-    });
+    // Save to database using Python script
+    const result = await executePythonScript('save_verification', guildId, config);
+    
+    if (result.success) {
+      res.json({ 
+        success: true, 
+        message: 'Verification settings saved successfully',
+        config: config
+      });
+    } else {
+      res.status(500).json({ error: 'Failed to save verification settings to database' });
+    }
   } catch (error) {
     console.error('Error saving verification config:', error);
     res.status(500).json({ error: 'Failed to save verification settings' });
@@ -643,11 +686,18 @@ app.post('/api/guild/:guildId/monitoring', requireAuth, async (req, res) => {
     
     console.log(`Saving monitoring config for guild ${guildId}:`, config);
     
-    res.json({ 
-      success: true, 
-      message: 'Monitoring settings saved successfully',
-      config: config
-    });
+    // Save to database using Python script
+    const result = await executePythonScript('save_monitoring', guildId, config);
+    
+    if (result.success) {
+      res.json({ 
+        success: true, 
+        message: 'Monitoring settings saved successfully',
+        config: config
+      });
+    } else {
+      res.status(500).json({ error: 'Failed to save monitoring settings to database' });
+    }
   } catch (error) {
     console.error('Error saving monitoring config:', error);
     res.status(500).json({ error: 'Failed to save monitoring settings' });
@@ -661,16 +711,45 @@ app.post('/api/guild/:guildId/logging', requireAuth, async (req, res) => {
     
     console.log(`Saving logging config for guild ${guildId}:`, config);
     
-    res.json({ 
-      success: true, 
-      message: 'Logging settings saved successfully',
-      config: config
-    });
+    // Save to database using Python script
+    const result = await executePythonScript('save_logging', guildId, config);
+    
+    if (result.success) {
+      res.json({ 
+        success: true, 
+        message: 'Logging settings saved successfully',
+        config: config
+      });
+    } else {
+      res.status(500).json({ error: 'Failed to save logging settings to database' });
+    }
   } catch (error) {
     console.error('Error saving logging config:', error);
     res.status(500).json({ error: 'Failed to save logging settings' });
   }
 });
+
+// API endpoint to get current guild configuration
+app.get('/api/guild/:guildId/config', requireAuth, async (req, res) => {
+  try {
+    const { guildId } = req.params;
+    
+    console.log(`Getting config for guild ${guildId}`);
+    
+    // Get configuration from database using Python script
+    const config = await executePythonScript('get_config', guildId);
+    
+    res.json({ 
+      success: true, 
+      config: config
+    });
+  } catch (error) {
+    console.error('Error getting guild config:', error);
+    res.status(500).json({ error: 'Failed to get guild configuration' });
+  }
+});
+
+
 
 app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
   try {
