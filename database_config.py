@@ -17,6 +17,38 @@ logger = logging.getLogger(__name__)
 
 DATABASE_URL = os.getenv('DATABASE_URL')
 
+def execute_operation():
+    """Main function to handle command line operations"""
+    if len(sys.argv) < 3:
+        print(json.dumps({"success": False, "error": "Invalid arguments"}))
+        return
+    
+    operation = sys.argv[1]
+    guild_id = sys.argv[2]
+    config_data = json.loads(sys.argv[3]) if len(sys.argv) > 3 else {}
+    
+    try:
+        if operation == 'save_verification':
+            result = save_verification_config(guild_id, config_data)
+            print(json.dumps({"success": result}))
+        elif operation == 'save_logging':
+            result = save_logging_config(guild_id, config_data)
+            print(json.dumps({"success": result}))
+        elif operation == 'save_monitoring':
+            result = save_monitoring_config(guild_id, config_data)
+            print(json.dumps({"success": result}))
+        elif operation == 'get_config':
+            result = get_config(guild_id)
+            print(json.dumps(result))
+        else:
+            print(json.dumps({"success": False, "error": f"Unknown operation: {operation}"}))
+    except Exception as e:
+        logger.error(f"Operation {operation} failed: {e}")
+        print(json.dumps({"success": False, "error": str(e)}))
+
+if __name__ == "__main__":
+    execute_operation()
+
 def get_db_connection():
     """Get database connection"""
     try:
@@ -69,6 +101,75 @@ def save_verification_config(guild_id, config):
                 return True
     except Exception as e:
         logger.error(f"Error saving verification config: {e}")
+        return False
+
+def get_config(guild_id):
+    """Get complete guild configuration from database"""
+    try:
+        conn = get_db_connection()
+        if not conn:
+            return False
+        with conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute('''
+                    SELECT * FROM guild_config WHERE guild_id = %s
+                ''', (int(guild_id),))
+                
+                result = cursor.fetchone()
+                if result:
+                    # Convert result to dictionary with proper field mappings
+                    config = dict(result)
+                    # Ensure timestamps are converted to strings for JSON serialization
+                    if config.get('created_at'):
+                        config['created_at'] = str(config['created_at'])
+                    if config.get('updated_at'):
+                        config['updated_at'] = str(config['updated_at'])
+                    
+                    logger.info(f"Retrieved config for guild {guild_id}: {config}")
+                    return {"success": True, "config": config}
+                else:
+                    logger.info(f"No config found for guild {guild_id}")
+                    return {"success": False, "error": "No configuration found"}
+                    
+    except Exception as e:
+        logger.error(f"Error getting config for guild {guild_id}: {e}")
+        return {"success": False, "error": str(e)}
+
+def save_logging_config(guild_id, config):
+    """Save logging configuration to database"""
+    try:
+        conn = get_db_connection()
+        if not conn:
+            return False
+        with conn:
+            with conn.cursor() as cursor:
+                # Handle log channel conversion to int (same as verification config)
+                log_channel_id = None
+                if config.get('log_channel'):
+                    try:
+                        log_channel_id = int(config.get('log_channel'))
+                    except (ValueError, TypeError):
+                        log_channel_id = None
+                
+                cursor.execute('''
+                    INSERT INTO guild_config (guild_id, log_channel_id, command_prefix, enable_logging)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT(guild_id) DO UPDATE SET
+                    log_channel_id = EXCLUDED.log_channel_id,
+                    command_prefix = EXCLUDED.command_prefix,
+                    enable_logging = EXCLUDED.enable_logging,
+                    updated_at = CURRENT_TIMESTAMP
+                ''', (
+                    int(guild_id),
+                    log_channel_id,
+                    config.get('command_prefix', '!'),
+                    config.get('enable_logging', True)
+                ))
+                conn.commit()
+                logger.info(f"Saved logging config for guild {guild_id} with log channel {log_channel_id}")
+                return True
+    except Exception as e:
+        logger.error(f"Error saving logging config: {e}")
         return False
 
 def save_monitoring_config(guild_id, config):
