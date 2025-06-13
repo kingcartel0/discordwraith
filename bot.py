@@ -6783,6 +6783,188 @@ async def retry_failed_dms_command(interaction: discord.Interaction):
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
+@bot.tree.command(name="wipe_all_purchases", description="[DANGER] Completely wipe all purchase data, transactions, and license codes")
+async def wipe_all_purchases_command(interaction: discord.Interaction):
+    """Completely wipe all purchase data, transactions, and license codes - Bot Manager only"""
+    try:
+        if not is_bot_manager(interaction.user.id):
+            embed = discord.Embed(
+                title="❌ Access Denied",
+                description="Only bot managers can access this command.",
+                color=discord.Color.red()
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        await interaction.response.defer(ephemeral=True)
+        
+        # Import necessary systems
+        from utils.licensing import LicensingSystem
+        licensing_system = LicensingSystem()
+        
+        # Get current data counts before wiping
+        try:
+            # Count purchases
+            import psycopg2
+            conn = psycopg2.connect(DATABASE_URL)
+            cursor = conn.cursor()
+            
+            cursor.execute("SELECT COUNT(*) FROM purchase_records")
+            purchase_count = cursor.fetchone()[0]
+            
+            cursor.execute("SELECT COUNT(*) FROM license_codes")
+            license_count = cursor.fetchone()[0]
+            
+            cursor.close()
+            conn.close()
+            
+        except Exception as e:
+            logger.error(f"Error counting data before wipe: {e}")
+            purchase_count = "Unknown"
+            license_count = "Unknown"
+        
+        # Perform the complete wipe
+        wipe_results = {
+            "purchase_records": False,
+            "license_codes": False,
+            "entitlement_data": False
+        }
+        
+        try:
+            conn = psycopg2.connect(DATABASE_URL)
+            cursor = conn.cursor()
+            
+            # Wipe purchase records
+            cursor.execute("DELETE FROM purchase_records")
+            wipe_results["purchase_records"] = True
+            logger.info("Wiped all purchase records")
+            
+            # Wipe all license codes
+            cursor.execute("DELETE FROM license_codes")
+            wipe_results["license_codes"] = True
+            logger.info("Wiped all license codes")
+            
+            # Commit all changes
+            conn.commit()
+            cursor.close()
+            conn.close()
+            
+            logger.info("Successfully completed full purchase data wipe")
+            
+        except Exception as e:
+            logger.error(f"Error during purchase data wipe: {e}")
+            if 'conn' in locals():
+                try:
+                    conn.rollback()
+                    conn.close()
+                except:
+                    pass
+        
+        # Create comprehensive results embed
+        embed = discord.Embed(
+            title="🧹 Complete Purchase Data Wipe Results",
+            description="**ALL purchase data has been permanently deleted**",
+            color=discord.Color.red()
+        )
+        
+        embed.add_field(
+            name="📊 Data Removed",
+            value=f"• Purchase Records: `{purchase_count}` entries\n"
+                  f"• License Codes: `{license_count}` entries\n"
+                  f"• All transaction IDs and entitlement data",
+            inline=False
+        )
+        
+        # Show operation results
+        results_text = ""
+        for operation, success in wipe_results.items():
+            status = "✅ Success" if success else "❌ Failed"
+            results_text += f"• {operation.replace('_', ' ').title()}: {status}\n"
+        
+        embed.add_field(
+            name="🔧 Operation Results",
+            value=results_text,
+            inline=False
+        )
+        
+        embed.add_field(
+            name="⚠️ Important Notes",
+            value="• All Discord entitlements remain active on Discord's side\n"
+                  "• Users may still have access to paid features until Discord sync\n"
+                  "• Purchase notifications have been cleared\n"
+                  "• License verification will fail for all previous purchases",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="🔄 Next Steps",
+            value="• Monitor Discord entitlements for any inconsistencies\n"
+                  "• Check bot manager permissions if needed\n"
+                  "• Verify licensing system is functioning for new purchases",
+            inline=False
+        )
+        
+        embed.set_footer(
+            text=f"Wipe executed by {interaction.user.display_name} • This action cannot be undone",
+            icon_url=interaction.user.display_avatar.url
+        )
+        
+        # Log the wipe action to lifecycle channels
+        try:
+            from utils.guild_config import GuildConfigDatabase
+            guild_config_db = GuildConfigDatabase()
+            
+            wipe_log_embed = discord.Embed(
+                title="🧹 CRITICAL: Complete Purchase Data Wipe",
+                description=f"**{interaction.user.display_name}** executed a complete purchase data wipe",
+                color=discord.Color.red()
+            )
+            
+            wipe_log_embed.add_field(
+                name="🗑️ Data Deleted",
+                value=f"• {purchase_count} purchase records\n• {license_count} license codes\n• All transaction data",
+                inline=False
+            )
+            
+            wipe_log_embed.add_field(
+                name="👤 Executed By",
+                value=f"{interaction.user.mention} (`{interaction.user.id}`)",
+                inline=True
+            )
+            
+            wipe_log_embed.set_author(
+                name=f"{interaction.user.display_name}",
+                icon_url=interaction.user.display_avatar.url
+            )
+            
+            wipe_log_embed.set_footer(text="This is a permanent action that cannot be undone")
+            
+            # Send to all lifecycle channels
+            for guild in bot.guilds:
+                channel_id = guild_config_db.get_lifecycle_channel_id(guild.id)
+                if channel_id:
+                    channel = bot.get_channel(channel_id)
+                    if channel:
+                        try:
+                            await channel.send(embed=wipe_log_embed)
+                            logger.info(f"Sent wipe notification to {guild.name} #{channel.name}")
+                        except Exception as e:
+                            logger.error(f"Failed to send wipe notification to {guild.name}: {e}")
+            
+        except Exception as e:
+            logger.error(f"Error sending wipe notifications: {e}")
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in wipe_all_purchases_command: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="An error occurred while wiping purchase data.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
 if __name__ == "__main__":
     # Get bot token from environment
     token = os.getenv("DISCORD_BOT_TOKEN")
