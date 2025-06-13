@@ -187,7 +187,6 @@ class MonetizationSystem:
     async def send_purchase_notification(self, entitlement, license_code: str, bot_instance):
         """Send purchase notification to lifecycle events channel"""
         try:
-            import discord
             from utils.guild_config import GuildConfigDatabase
             
             if not bot_instance or not bot_instance.is_ready():
@@ -409,7 +408,14 @@ class PurchaseNotificationView(discord.ui.View):
                 is_bot_manager = None
             
             # Check if user is a bot manager
-            if not is_bot_manager or not is_bot_manager(interaction.user.id):
+            if not is_bot_manager:
+                await interaction.response.send_message(
+                    "❌ Bot manager system not available.",
+                    ephemeral=True
+                )
+                return
+                
+            if not is_bot_manager(interaction.user.id):
                 await interaction.response.send_message(
                     "❌ Only bot managers can revoke licenses.",
                     ephemeral=True
@@ -425,41 +431,48 @@ class PurchaseNotificationView(discord.ui.View):
             
             if success:
                 # Update the embed to show revocation
-                embed = interaction.message.embeds[0]
-                
-                # Update status field
-                for i, field in enumerate(embed.fields):
-                    if field.name == "🔄 Status":
-                        embed.set_field_at(
-                            i,
-                            name="🔄 Status",
-                            value="❌ **REVOKED**\n(License disabled)",
-                            inline=True
-                        )
-                        break
-                
-                # Change embed color to red
-                embed.color = discord.Color.red()
-                
-                # Add revocation info
-                embed.add_field(
-                    name="🛑 Revoked By",
-                    value=f"{interaction.user.mention}\n`{interaction.user.id}`",
-                    inline=True
-                )
-                
-                embed.add_field(
-                    name="🕐 Revoked At",
-                    value=f"<t:{int(discord.utils.utcnow().timestamp())}:f>",
-                    inline=True
-                )
-                
-                # Disable the button
-                button.disabled = True
-                button.label = "✅ License Revoked"
-                button.style = discord.ButtonStyle.secondary
-                
-                await interaction.response.edit_message(embed=embed, view=self)
+                if interaction.message and hasattr(interaction.message, 'embeds') and interaction.message.embeds:
+                    embed = interaction.message.embeds[0]
+                    
+                    # Update status field
+                    for i, field in enumerate(embed.fields):
+                        if field.name == "🔄 Status":
+                            embed.set_field_at(
+                                i,
+                                name="🔄 Status",
+                                value="❌ **REVOKED**\n(License disabled)",
+                                inline=True
+                            )
+                            break
+                    
+                    # Change embed color to red
+                    embed.color = discord.Color.red()
+                    
+                    # Add revocation info
+                    embed.add_field(
+                        name="🛑 Revoked By",
+                        value=f"{interaction.user.mention}\n`{interaction.user.id}`",
+                        inline=True
+                    )
+                    
+                    embed.add_field(
+                        name="🕐 Revoked At",
+                        value=f"<t:{int(discord.utils.utcnow().timestamp())}:f>",
+                        inline=True
+                    )
+                    
+                    # Disable the button
+                    button.disabled = True
+                    button.label = "✅ License Revoked"
+                    button.style = discord.ButtonStyle.secondary
+                    
+                    await interaction.response.edit_message(embed=embed, view=self)
+                else:
+                    # No embed found, just disable button
+                    button.disabled = True
+                    button.label = "✅ License Revoked"
+                    button.style = discord.ButtonStyle.secondary
+                    await interaction.response.edit_message(view=self)
                 
                 # Log the revocation
                 logger.info(f"License {self.license_code} revoked by bot manager {interaction.user.id}")
