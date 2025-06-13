@@ -6660,16 +6660,22 @@ async def revoke_license_command(interaction: discord.Interaction, serial_code: 
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
-@bot.tree.command(name="check_server_license", description="Check this server's license status (Bot Manager only)")
+@bot.tree.command(name="check_server_license", description="Check this server's license status (Admin/Owner/Bot Manager)")
 async def check_server_license_command(interaction: discord.Interaction):
-    """Check server license status for bot managers"""
+    """Check server license status for administrators, owners, and bot managers"""
     await interaction.response.defer(ephemeral=True)
     
-    # Check if user is a bot manager
-    if not is_bot_manager(interaction.user.id):
+    # Check if user has permission (bot manager, server admin, or server owner)
+    has_permission = (
+        is_bot_manager(interaction.user.id) or
+        (isinstance(interaction.user, discord.Member) and interaction.user.guild_permissions.administrator) or
+        (interaction.guild and interaction.user.id == interaction.guild.owner_id)
+    )
+    
+    if not has_permission:
         embed = discord.Embed(
             title="❌ Access Denied",
-            description="Only bot managers can check server license status.",
+            description="Only server administrators, server owners, or bot managers can check server license status.",
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
