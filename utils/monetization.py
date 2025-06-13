@@ -1,12 +1,10 @@
-import discord
-from discord.ext import commands
 import logging
-from utils.licensing import licensing_system
-import psycopg2
-import psycopg2.extras
-import secrets
+import random
 import string
+import psycopg2
+import discord
 import os
+from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
@@ -14,172 +12,165 @@ class MonetizationSystem:
     """Discord native monetization system for bot licensing"""
     
     def __init__(self):
-        self.license_sku_id = "1382874687205281895"  # CARTEL Bot License SKU ID
-        
+        import os
+        self.database_url = os.getenv('DATABASE_URL')
+        self._init_database()
+    
+    def _init_database(self):
+        """Initialize the database tables for monetization"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+            
+            # Create purchase records table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS purchase_records (
+                    id SERIAL PRIMARY KEY,
+                    entitlement_id TEXT UNIQUE NOT NULL,
+                    user_id BIGINT NOT NULL,
+                    license_code TEXT UNIQUE NOT NULL,
+                    sku_id TEXT NOT NULL,
+                    purchase_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    dm_sent BOOLEAN DEFAULT FALSE,
+                    dm_failed BOOLEAN DEFAULT FALSE
+                )
+            ''')
+            
+            conn.commit()
+            cursor.close()
+            conn.close()
+            logger.info("Monetization database initialized successfully")
+            
+        except Exception as e:
+            logger.error(f"Error initializing monetization database: {e}")
+    
     def generate_license_code(self) -> str:
         """Generate a new CARTEL license code"""
-        digits = ''.join(secrets.choice(string.digits) for _ in range(15))
-        return f"CARTEL-{digits}"
+        while True:
+            # Generate 15 random digits
+            digits = ''.join(random.choices(string.digits, k=15))
+            license_code = f"CARTEL-{digits}"
+            
+            # Check if this code already exists
+            try:
+                conn = psycopg2.connect(self.database_url)
+                cursor = conn.cursor()
+                cursor.execute("SELECT 1 FROM purchase_records WHERE license_code = %s", (license_code,))
+                
+                if not cursor.fetchone():
+                    cursor.close()
+                    conn.close()
+                    return license_code
+                    
+                cursor.close()
+                conn.close()
+                
+            except Exception as e:
+                logger.error(f"Error checking license code uniqueness: {e}")
+                # Continue to try another code
     
     async def handle_entitlement_create(self, entitlement: discord.Entitlement, bot_instance=None):
         """Handle when user purchases a license through Discord monetization"""
         try:
-            logger.info(f"Processing entitlement creation: {entitlement.id} for user {entitlement.user_id}")
+            logger.info(f"Processing purchase for user {entitlement.user_id}, entitlement {entitlement.id}")
             
-            # Check if this is our license SKU
-            if str(entitlement.sku_id) != self.license_sku_id:
-                logger.warning(f"Unknown SKU ID: {entitlement.sku_id} (expected: {self.license_sku_id})")
-                return
-            
-            # Generate new license code
+            # Generate unique license code
             license_code = self.generate_license_code()
             
-            # Store the purchase record in database
+            # Store purchase record
             success = self.store_purchase_record(
-                str(entitlement.id),
-                entitlement.user_id or 0,
-                license_code,
+                str(entitlement.id), 
+                entitlement.user_id, 
+                license_code, 
                 str(entitlement.sku_id)
             )
             
-            if not success:
-                logger.error(f"Failed to store purchase record for entitlement {entitlement.id}")
-                return
-            
-            # Create the license in the licensing system (but don't activate it yet)
-            licensing_system.create_unactivated_license(license_code, entitlement.user_id or 0)
-            
-            # DM the user with their license code
-            await self.send_license_dm(entitlement.user_id or 0, license_code, str(entitlement.id), bot_instance)
-            
-            # Send purchase notification to lifecycle channel
-            await self.send_purchase_notification(entitlement, license_code, bot_instance)
-            
-            logger.info(f"Successfully processed purchase for user {entitlement.user_id}: {license_code}")
-            
+            if success:
+                logger.info(f"Purchase record stored for user {entitlement.user_id}: {license_code}")
+                
+                # Send license via DM
+                await self.send_license_dm(entitlement.user_id, license_code, str(entitlement.id), bot_instance)
+                
+                # Send purchase notification to lifecycle channels
+                await self.send_purchase_notification(entitlement, license_code, bot_instance)
+                
+            else:
+                logger.error(f"Failed to store purchase record for user {entitlement.user_id}")
+                
         except Exception as e:
-            logger.error(f"Error processing entitlement creation: {e}")
+            logger.error(f"Error handling entitlement creation: {e}")
     
     def store_purchase_record(self, entitlement_id: str, user_id: int, license_code: str, sku_id: str) -> bool:
         """Store purchase record in database"""
         try:
-            database_url = os.environ.get('DATABASE_URL')
-            with psycopg2.connect(database_url) as conn:
-                with conn.cursor() as cursor:
-                    # Create purchases table if it doesn't exist
-                    cursor.execute('''
-                        CREATE TABLE IF NOT EXISTS purchases (
-                            id SERIAL PRIMARY KEY,
-                            entitlement_id TEXT UNIQUE NOT NULL,
-                            user_id BIGINT NOT NULL,
-                            license_code TEXT NOT NULL,
-                            sku_id TEXT NOT NULL,
-                            purchased_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                            dm_sent BOOLEAN DEFAULT FALSE
-                        )
-                    ''')
-                    
-                    # Insert purchase record
-                    cursor.execute('''
-                        INSERT INTO purchases (entitlement_id, user_id, license_code, sku_id)
-                        VALUES (%s, %s, %s, %s)
-                    ''', (entitlement_id, user_id, license_code, sku_id))
-                    conn.commit()
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT INTO purchase_records (entitlement_id, user_id, license_code, sku_id)
+                VALUES (%s, %s, %s, %s)
+            ''', (entitlement_id, user_id, license_code, sku_id))
+            
+            conn.commit()
+            cursor.close()
+            conn.close()
+            
+            logger.info(f"Stored purchase record: {license_code} for user {user_id}")
             return True
             
         except Exception as e:
-            logger.error(f"Database error storing purchase: {e}")
+            logger.error(f"Error storing purchase record: {e}")
             return False
     
     async def send_license_dm(self, user_id: int, license_code: str, entitlement_id: str, bot_instance=None):
         """Send license code to user via DM"""
+        if not bot_instance:
+            logger.warning("Bot instance not available for DM sending")
+            return
+            
         try:
-            import discord
-            
-            # Use passed bot instance or try to get it from globals
-            if bot_instance is None:
-                logger.error("No bot instance provided for DM sending")
-                self.mark_dm_failed(entitlement_id)
-                return
-            
-            # Check if bot is ready
-            if not bot_instance.is_ready():
-                logger.warning("Bot is not ready, marking DM as failed for retry")
-                self.mark_dm_failed(entitlement_id)
-                return
-            
-            user = bot_instance.get_user(user_id)
+            user = await bot_instance.fetch_user(user_id)
             if not user:
-                try:
-                    user = await bot_instance.fetch_user(user_id)
-                except Exception as fetch_error:
-                    logger.error(f"Could not fetch user {user_id}: {fetch_error}")
-                    self.mark_dm_failed(entitlement_id)
-                    return
-            
-            if not user:
-                logger.error(f"User {user_id} not found")
+                logger.error(f"Could not fetch user {user_id} for license DM")
                 self.mark_dm_failed(entitlement_id)
                 return
             
-            # Create embed with license information
             embed = discord.Embed(
-                title="🎉 License Purchase Complete",
-                description="Thank you for purchasing a CARTEL Bot license!",
+                title="🎉 License Purchase Confirmed!",
+                description="Thank you for your purchase! Your CARTEL license code is ready.",
                 color=discord.Color.green()
             )
             
             embed.add_field(
-                name="📝 Your License Code",
+                name="🔑 Your License Code",
                 value=f"```{license_code}```",
                 inline=False
             )
             
             embed.add_field(
-                name="🔧 How to Activate",
-                value=(
-                    "1. Go to your Discord server\n"
-                    "2. Use any bot command\n"
-                    "3. Click 'Activate License' when prompted\n"
-                    "4. Enter your license code above"
-                ),
+                name="📋 How to Use",
+                value="Use `/check_server_license` in any server to activate your license and gain access to premium features.",
                 inline=False
             )
             
             embed.add_field(
-                name="⚠️ Important Notes",
-                value=(
-                    "• This license works for ONE server only\n"
-                    "• Only server administrators can activate licenses\n"
-                    "• Keep this code safe - we cannot recover lost codes\n"
-                    "• License activation is permanent and cannot be transferred"
-                ),
+                name="💎 Premium Features",
+                value="• Priority support\n• Advanced verification features\n• Custom bot configurations\n• Exclusive updates",
                 inline=False
             )
             
-            embed.add_field(
-                name="🆔 Transaction ID",
-                value=f"`{entitlement_id}`",
-                inline=False
-            )
+            embed.set_footer(text="Keep this license code safe - you'll need it to access premium features!")
             
-            embed.set_footer(
-                text="Need help? Contact support in the CARTEL Discord server",
-                icon_url="https://cdn.discordapp.com/emojis/1234567890123456789.png"
-            )
-            
-            # Send DM
-            await user.send(embed=embed)
-            
-            # Update database to mark DM as sent
-            self.mark_dm_sent(entitlement_id)
-            
-            logger.info(f"Successfully sent license DM to user {user_id}")
-            
-        except discord.Forbidden:
-            logger.warning(f"Could not DM user {user_id} - DMs disabled")
-            # Store that DM failed for manual follow-up
-            self.mark_dm_failed(entitlement_id)
+            try:
+                await user.send(embed=embed)
+                self.mark_dm_sent(entitlement_id)
+                logger.info(f"Successfully sent license DM to user {user_id}")
+            except discord.Forbidden:
+                logger.warning(f"Cannot send DM to user {user_id} - DMs disabled")
+                self.mark_dm_failed(entitlement_id)
+            except Exception as dm_error:
+                logger.error(f"Error sending DM to user {user_id}: {dm_error}")
+                self.mark_dm_failed(entitlement_id)
             
         except Exception as e:
             logger.error(f"Error sending license DM to user {user_id}: {e}")
@@ -193,14 +184,15 @@ class MonetizationSystem:
                 logger.warning("Bot not ready for purchase notification")
                 return
             
-            # Get user details
-            user = bot_instance.get_user(entitlement.user_id)
-            if not user:
-                try:
-                    user = await bot_instance.fetch_user(entitlement.user_id)
-                except Exception:
+            # Get user information
+            try:
+                user = await bot_instance.fetch_user(entitlement.user_id)
+                if not user:
                     logger.error(f"Could not fetch user {entitlement.user_id} for notification")
                     return
+            except Exception:
+                logger.error(f"Could not fetch user {entitlement.user_id} for notification")
+                return
             
             # Find lifecycle channel across all guilds
             guild_config_db = GuildConfigDatabase()
@@ -216,78 +208,57 @@ class MonetizationSystem:
                 logger.warning("No lifecycle channel configured for purchase notifications")
                 return
             
-            # Create purchase notification embed
+            # Create rich embed with user information
             embed = discord.Embed(
-                title="💳 Bot License Purchase",
-                description=f"**{user.display_name}** purchased a CARTEL Bot license",
-                color=discord.Color.green(),
-                timestamp=discord.utils.utcnow()
+                title="💰 New License Purchase",
+                description=f"**{user.display_name}** purchased a CARTEL license!",
+                color=discord.Color.gold()
             )
             
-            # Set user avatar as thumbnail, fallback to guild icon
+            # Add user avatar as thumbnail
             if user.avatar:
                 embed.set_thumbnail(url=user.avatar.url)
-            elif lifecycle_channel.guild.icon:
-                embed.set_thumbnail(url=lifecycle_channel.guild.icon.url)
             
-            # Set user banner as image, fallback to guild icon
-            try:
-                # Fetch full user object to get banner
-                full_user = await bot_instance.fetch_user(entitlement.user_id)
-                if full_user.banner:
-                    embed.set_image(url=full_user.banner.url)
-                elif lifecycle_channel.guild.icon:
-                    embed.set_image(url=lifecycle_channel.guild.icon.url)
-            except Exception:
-                if lifecycle_channel.guild.icon:
-                    embed.set_image(url=lifecycle_channel.guild.icon.url)
+            # Add user banner as image if available
+            if hasattr(user, 'banner') and user.banner:
+                embed.set_image(url=user.banner.url)
+            elif hasattr(user, 'guild') and user.guild and user.guild.icon:
+                embed.set_image(url=user.guild.icon.url)
             
             embed.add_field(
-                name="📝 License Code",
-                value=f"`{license_code}`",
+                name="👤 User Details",
+                value=f"**Name:** {user.display_name}\n**ID:** `{user.id}`\n**Mention:** {user.mention}",
                 inline=True
             )
             
             embed.add_field(
-                name="👤 User",
-                value=f"{user.mention}\n`{user.id}`",
-                inline=True
-            )
-            
-            embed.add_field(
-                name="🆔 Transaction ID",
-                value=f"`{entitlement.id}`",
-                inline=True
-            )
-            
-            embed.add_field(
-                name="📊 SKU ID",
-                value=f"`{entitlement.sku_id}`",
+                name="🔑 License Info",
+                value=f"**Code:** `{license_code}`\n**SKU:** `{entitlement.sku_id}`",
                 inline=True
             )
             
             embed.add_field(
                 name="🔄 Status",
-                value="✅ Unactivated\n(Ready for use)",
+                value="✅ **ACTIVE**\n(Ready to use)",
                 inline=True
             )
             
             embed.add_field(
-                name="💰 Purchase Type",
-                value="One-time Purchase",
-                inline=True
+                name="📊 Transaction",
+                value=f"**Entitlement:** `{entitlement.id}`\n**Date:** <t:{int(datetime.utcnow().timestamp())}:f>",
+                inline=False
             )
             
             embed.set_footer(
-                text="Discord Bot Monetization • CARTEL License System",
+                text="Bot managers can revoke this license using the button below",
                 icon_url=bot_instance.user.avatar.url if bot_instance.user.avatar else None
             )
             
-            # Create revocation button view for bot managers
+            # Create view with revoke button for bot managers
             view = PurchaseNotificationView(license_code, entitlement.id, entitlement.user_id)
             
             await lifecycle_channel.send(embed=embed, view=view)
-            logger.info(f"Sent purchase notification to lifecycle channel for user {entitlement.user_id}")
+            logger.info(f"Sent purchase notification for user {user.display_name} ({user.id})")
             
         except Exception as e:
             logger.error(f"Error sending purchase notification: {e}")
@@ -295,15 +266,18 @@ class MonetizationSystem:
     def mark_dm_sent(self, entitlement_id: str):
         """Mark that DM was successfully sent"""
         try:
-            database_url = os.environ.get('DATABASE_URL')
-            with psycopg2.connect(database_url) as conn:
-                with conn.cursor() as cursor:
-                    cursor.execute('''
-                        UPDATE purchases 
-                        SET dm_sent = TRUE 
-                        WHERE entitlement_id = %s
-                    ''', (entitlement_id,))
-                    conn.commit()
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                UPDATE purchase_records 
+                SET dm_sent = TRUE, dm_failed = FALSE 
+                WHERE entitlement_id = %s
+            ''', (entitlement_id,))
+            
+            conn.commit()
+            cursor.close()
+            conn.close()
             
         except Exception as e:
             logger.error(f"Error marking DM as sent: {e}")
@@ -311,15 +285,18 @@ class MonetizationSystem:
     def mark_dm_failed(self, entitlement_id: str):
         """Mark that DM failed to send"""
         try:
-            database_url = os.environ.get('DATABASE_URL')
-            with psycopg2.connect(database_url) as conn:
-                with conn.cursor() as cursor:
-                    cursor.execute('''
-                        UPDATE purchases 
-                        SET dm_sent = FALSE
-                        WHERE entitlement_id = %s
-                    ''', (entitlement_id,))
-                    conn.commit()
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                UPDATE purchase_records 
+                SET dm_failed = TRUE 
+                WHERE entitlement_id = %s
+            ''', (entitlement_id,))
+            
+            conn.commit()
+            cursor.close()
+            conn.close()
             
         except Exception as e:
             logger.error(f"Error marking DM as failed: {e}")
@@ -327,58 +304,49 @@ class MonetizationSystem:
     def get_purchase_by_user(self, user_id: int):
         """Get purchase records for a user"""
         try:
-            database_url = os.environ.get('DATABASE_URL')
-            with psycopg2.connect(database_url) as conn:
-                with conn.cursor() as cursor:
-                    cursor.execute('''
-                        SELECT entitlement_id, license_code, purchased_at, dm_sent
-                        FROM purchases 
-                        WHERE user_id = %s
-                        ORDER BY purchased_at DESC
-                    ''', (user_id,))
-                    
-                    results = cursor.fetchall()
-                    
-                    return [
-                        {
-                            'entitlement_id': row[0],
-                            'license_code': row[1],
-                            'purchased_at': row[2],
-                            'dm_sent': row[3]
-                        }
-                        for row in results
-                    ]
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT * FROM purchase_records 
+                WHERE user_id = %s 
+                ORDER BY purchase_date DESC
+            ''', (user_id,))
+            
+            result = cursor.fetchall()
+            cursor.close()
+            conn.close()
+            
+            return result
             
         except Exception as e:
-            logger.error(f"Error fetching purchases for user {user_id}: {e}")
+            logger.error(f"Error getting purchase records: {e}")
             return []
     
     def get_failed_dms(self):
         """Get purchases where DM failed to send"""
         try:
-            database_url = os.environ.get('DATABASE_URL')
-            with psycopg2.connect(database_url) as conn:
-                with conn.cursor() as cursor:
-                    cursor.execute('''
-                        SELECT entitlement_id, user_id, license_code
-                        FROM purchases 
-                        WHERE dm_sent = FALSE
-                        ORDER BY purchased_at ASC
-                    ''')
-                    
-                    results = cursor.fetchall()
-                    
-                    return [
-                        {
-                            'entitlement_id': row[0],
-                            'user_id': row[1],
-                            'license_code': row[2]
-                        }
-                        for row in results
-                    ]
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT entitlement_id, user_id, license_code 
+                FROM purchase_records 
+                WHERE dm_failed = TRUE AND dm_sent = FALSE
+            ''', )
+            
+            columns = [desc[0] for desc in cursor.description]
+            results = []
+            for row in cursor.fetchall():
+                results.append(dict(zip(columns, row)))
+            
+            cursor.close()
+            conn.close()
+            
+            return results
             
         except Exception as e:
-            logger.error(f"Error fetching failed DMs: {e}")
+            logger.error(f"Error getting failed DMs: {e}")
             return []
 
 
@@ -386,15 +354,15 @@ class PurchaseNotificationView(discord.ui.View):
     """View for purchase notification with revocation button for bot managers"""
     
     def __init__(self, license_code: str, entitlement_id: str, user_id: int):
-        super().__init__(timeout=None)
+        super().__init__(timeout=None)  # Persistent view
         self.license_code = license_code
         self.entitlement_id = entitlement_id
         self.user_id = user_id
     
     @discord.ui.button(
-        label="🗑️ Revoke License",
+        label="🛑 Revoke License",
         style=discord.ButtonStyle.danger,
-        custom_id="revoke_license_button"
+        custom_id=f"revoke_license_{random.randint(100000, 999999)}"
     )
     async def revoke_license(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Revoke license - only for bot managers"""
@@ -484,12 +452,12 @@ class PurchaseNotificationView(discord.ui.View):
                 )
                 
         except Exception as e:
-            logger.error(f"Error revoking license: {e}")
+            logger.error(f"Error in revoke_license: {e}")
             await interaction.response.send_message(
                 "❌ An error occurred while revoking the license.",
                 ephemeral=True
             )
 
 
-# Global monetization system instance
+# Create global monetization system instance
 monetization_system = MonetizationSystem()
