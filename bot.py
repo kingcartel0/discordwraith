@@ -2864,9 +2864,67 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
 
 
 
-@bot.tree.command(name="check_code", description="Check your current verification code status")
-async def slash_check_code(interaction: discord.Interaction):
-    """Check the user's current verification code status"""
+@bot.tree.command(name="check_code", description="Check your current verification code status or validate license code (Admin)")
+async def slash_check_code(interaction: discord.Interaction, license_code: str = None):
+    """Check the user's current verification code status or validate license code for admins"""
+    
+    # If license_code is provided, check if user has admin permissions
+    if license_code:
+        # Check if user is server admin, owner, or bot manager
+        if not (interaction.user.guild_permissions.administrator or 
+                interaction.user.id == interaction.guild.owner_id or 
+                is_bot_manager(interaction.user.id)):
+            embed = discord.Embed(
+                title="❌ Access Denied",
+                description="Only server administrators, server owners, or bot managers can validate license codes.",
+                color=discord.Color.red()
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        # Validate license code format
+        if not license_code.upper().startswith('CARTEL-') or len(license_code) != 22:
+            embed = discord.Embed(
+                title="❌ Invalid Format",
+                description=f"License codes must be in format: CARTEL-XXXXXXXXXXXXXXX (22 characters)\nReceived: `{license_code}` (length: {len(license_code)})",
+                color=discord.Color.red()
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        await interaction.response.defer(ephemeral=True)
+        
+        # Check license code validity
+        license_info = licensing_system.get_license_info(license_code.upper())
+        
+        if license_info:
+            embed = discord.Embed(
+                title="✅ Valid License Code",
+                description=f"License code `{license_code.upper()}` is valid and active.",
+                color=discord.Color.green()
+            )
+            embed.add_field(
+                name="License Details",
+                value=f"• **Code:** `{license_info['serial_code']}`\n• **Status:** {'🟢 Active' if license_info['is_active'] else '🔴 Inactive'}\n• **Created:** <t:{int(license_info['created_at'].timestamp())}:F>",
+                inline=False
+            )
+            if license_info.get('guild_id'):
+                embed.add_field(
+                    name="Guild Assignment",
+                    value=f"• **Guild ID:** {license_info['guild_id']}\n• **Activated:** <t:{int(license_info['activated_at'].timestamp())}:F>",
+                    inline=False
+                )
+        else:
+            embed = discord.Embed(
+                title="❌ Invalid License Code",
+                description=f"License code `{license_code.upper()}` is not valid or does not exist.",
+                color=discord.Color.red()
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    # Original verification code check functionality
     # Check license enforcement
     licensed, license_embed, license_view = check_license_status(interaction)
     if not licensed:
