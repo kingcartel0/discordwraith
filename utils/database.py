@@ -7,6 +7,11 @@ from config import Config
 
 logger = logging.getLogger(__name__)
 
+def get_database_connection():
+    """Get a database connection for external modules"""
+    config = Config()
+    return sqlite3.connect(config.DB_FILE)
+
 class UserDatabase:
     """Handles database operations for verified users"""
     

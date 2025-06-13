@@ -245,7 +245,7 @@ class LicensingSystem:
             logger.error(f"Error searching license by serial code: {e}")
             return None
     
-    def get_purchase_history(self, user_id: int) -> List[Dict[str, Any]]:
+    def get_purchase_history(self, user_id: int) -> list:
         """Get all licenses purchased by a user"""
         try:
             with psycopg2.connect(self.database_url) as conn:

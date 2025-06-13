@@ -6710,6 +6710,174 @@ async def revoke_license_command(interaction: discord.Interaction, serial_code: 
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
+@bot.tree.command(name="search_transaction", description="Search for license by transaction ID (Bot Manager only)")
+@app_commands.describe(
+    transaction_id="Transaction ID to search for",
+    serial_code="Serial code to search for (alternative to transaction ID)"
+)
+async def search_transaction_command(interaction: discord.Interaction, transaction_id: str = None, serial_code: str = None):
+    """Search for license information using transaction ID or serial code - Bot Manager only"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can search transaction records.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    # Validate that at least one search parameter is provided
+    if not transaction_id and not serial_code:
+        embed = discord.Embed(
+            title="❌ Missing Parameters",
+            description="You must provide either a transaction ID or serial code to search.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    try:
+        from utils.monetization import MonetizationSystem
+        from utils.licensing import LicensingSystem
+        
+        monetization_system = MonetizationSystem()
+        licensing_system = LicensingSystem()
+        
+        # Search by transaction ID if provided
+        purchase_record = None
+        license_record = None
+        
+        if transaction_id:
+            purchase_record = monetization_system.search_by_transaction_id(transaction_id.strip())
+            if purchase_record:
+                # Also get the license record using the license code
+                license_record = licensing_system.search_license_by_serial(purchase_record['license_code'])
+            else:
+                # Try searching license table directly by transaction ID
+                license_record = licensing_system.search_license_by_transaction_id(transaction_id.strip())
+        
+        # Search by serial code if provided (and no transaction ID result)
+        if serial_code and not purchase_record and not license_record:
+            serial_code = serial_code.strip().upper()
+            
+            # Validate serial code format
+            if not serial_code.startswith('CARTEL-') or len(serial_code) != 22:
+                embed = discord.Embed(
+                    title="❌ Invalid Format",
+                    description="Serial codes must be in format: CARTEL-XXXXXXXXXXXXXXX (22 characters)",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            license_record = licensing_system.search_license_by_serial(serial_code)
+            if license_record:
+                # Try to find corresponding purchase record
+                purchase_record = monetization_system.search_by_license_code(serial_code)
+        
+        # Create result embed
+        if license_record or purchase_record:
+            embed = discord.Embed(
+                title="🔍 Transaction Search Results",
+                color=discord.Color.blue()
+            )
+            
+            # License information
+            if license_record:
+                status = "🟢 Active" if license_record['is_active'] else "🔴 Inactive"
+                guild_info = f"Guild: {license_record['guild_id']}" if license_record['guild_id'] else "Not activated"
+                
+                embed.add_field(
+                    name="📄 License Information",
+                    value=f"**Serial:** `{license_record['serial_code']}`\n**Status:** {status}\n**{guild_info}**\n**Transaction ID:** `{license_record.get('transaction_id', 'N/A')}`",
+                    inline=False
+                )
+                
+                if license_record['activated_at']:
+                    embed.add_field(
+                        name="📅 Activated",
+                        value=f"<t:{int(license_record['activated_at'].timestamp())}:F>",
+                        inline=True
+                    )
+                
+                embed.add_field(
+                    name="📅 Created",
+                    value=f"<t:{int(license_record['created_at'].timestamp())}:F>",
+                    inline=True
+                )
+                
+                if license_record['created_by']:
+                    embed.add_field(
+                        name="👤 Created By",
+                        value=f"<@{license_record['created_by']}>\n`{license_record['created_by']}`",
+                        inline=True
+                    )
+            
+            # Purchase information
+            if purchase_record:
+                dm_status = "✅ Sent" if purchase_record['dm_sent'] else ("❌ Failed" if purchase_record['dm_failed'] else "⏳ Pending")
+                
+                embed.add_field(
+                    name="💳 Purchase Information",
+                    value=f"**Entitlement ID:** `{purchase_record['entitlement_id']}`\n**SKU ID:** `{purchase_record['sku_id']}`\n**DM Status:** {dm_status}",
+                    inline=False
+                )
+                
+                embed.add_field(
+                    name="👤 Purchaser",
+                    value=f"<@{purchase_record['user_id']}>\n`{purchase_record['user_id']}`",
+                    inline=True
+                )
+                
+                embed.add_field(
+                    name="📅 Purchase Date",
+                    value=f"<t:{int(purchase_record['purchase_date'].timestamp())}:F>",
+                    inline=True
+                )
+            
+            # Search parameters used
+            search_params = []
+            if transaction_id:
+                search_params.append(f"Transaction ID: `{transaction_id}`")
+            if serial_code:
+                search_params.append(f"Serial Code: `{serial_code}`")
+            
+            embed.set_footer(text=f"Search: {' | '.join(search_params)}")
+            
+        else:
+            # No results found
+            embed = discord.Embed(
+                title="❌ No Results Found",
+                description="No license or purchase records found matching your search criteria.",
+                color=discord.Color.red()
+            )
+            
+            search_params = []
+            if transaction_id:
+                search_params.append(f"Transaction ID: `{transaction_id}`")
+            if serial_code:
+                search_params.append(f"Serial Code: `{serial_code}`")
+            
+            embed.add_field(
+                name="Search Parameters",
+                value="\n".join(search_params),
+                inline=False
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error searching transaction: {e}")
+        embed = discord.Embed(
+            title="❌ Search Error",
+            description="An error occurred while searching transaction records.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
 @bot.tree.command(name="check_server_license", description="Check this server's license status (Admin/Owner/Bot Manager)")
 async def check_server_license_command(interaction: discord.Interaction):
     """Check server license status for administrators, owners, and bot managers"""
