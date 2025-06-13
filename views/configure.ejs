@@ -333,7 +333,7 @@
             }
         });
 
-        // Load complete guild configuration from Discord bot
+        // Load complete guild configuration from Discord bot with guaranteed data persistence
         async function loadGuildData() {
             try {
                 showNotification('Loading guild configuration...', 'info');
@@ -350,32 +350,47 @@
                         return;
                     }
                     
-                    // Populate channels from real Discord data
+                    // Store configuration data globally for persistence
+                    window.guildConfig = config;
+                    console.log('Complete guild configuration loaded:', config);
+                    
+                    // Populate channels from real Discord data first
                     if (config.channels) {
-                        populateChannelSelects(config.channels);
+                        await populateChannelSelects(config.channels);
+                        console.log('Channels populated:', config.channels.length);
                     }
                     
                     // Populate roles from real Discord data
                     if (config.roles) {
-                        populateRoleSelects(config.roles);
+                        await populateRoleSelects(config.roles);
+                        console.log('Roles populated:', config.roles.length);
                     }
                     
+                    // Wait for DOM elements to be fully populated before loading settings
+                    await new Promise(resolve => setTimeout(resolve, 200));
+                    
                     // Load current bot configuration settings or show defaults
-                    if (config.stored_config && Object.keys(config.stored_config).length > 1) {
+                    if (config.stored_config && Object.keys(config.stored_config).length > 0) {
                         // Check if there's actual configuration data beyond just guild_id
-                        const hasRealConfig = config.stored_config.organization || 
-                                            config.stored_config.verified_role_name || 
-                                            config.stored_config.log_channel_id ||
-                                            config.stored_config.updates_channel_id ||
-                                            config.stored_config.lifecycle_channel_id;
+                        const hasRealConfig = !!(config.stored_config.organization || 
+                                               config.stored_config.verified_role_name || 
+                                               config.stored_config.log_channel_id ||
+                                               config.stored_config.updates_channel_id ||
+                                               config.stored_config.lifecycle_channel_id ||
+                                               config.stored_config.command_prefix);
+                        
+                        console.log('Configuration check - Has real config:', hasRealConfig);
+                        console.log('Stored config data:', config.stored_config);
                         
                         if (hasRealConfig) {
-                            loadCurrentSettings(config.stored_config);
+                            await loadCurrentSettings(config.stored_config);
+                            showNotification('Existing configuration loaded successfully', 'success');
                         } else {
-                            loadDefaultSettings();
+                            await loadDefaultSettings();
                         }
                     } else {
-                        loadDefaultSettings();
+                        console.log('No stored configuration found, loading defaults');
+                        await loadDefaultSettings();
                     }
                     
                     // Show bot status info
