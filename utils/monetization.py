@@ -286,26 +286,36 @@ class MonetizationSystem:
                 logger.error(f"Could not fetch user {entitlement.user_id} for notification")
                 return
             
-            # Find lifecycle channel across all guilds with error handling
-            lifecycle_channel = None
+            # Find log channel across all guilds with error handling
+            log_channel = None
             try:
                 guild_config_db = GuildConfigDatabase()
                 if bot_instance.guilds:
                     for guild in bot_instance.guilds:
                         try:
+                            # Try log channel first (primary notification channel)
+                            channel_id = guild_config_db.get_log_channel_id(guild.id)
+                            if channel_id:
+                                log_channel = bot_instance.get_channel(channel_id)
+                                if log_channel:
+                                    logger.info(f"Found log channel for purchase notification in guild {guild.name}: #{log_channel.name}")
+                                    break
+                            
+                            # Fallback to lifecycle channel if log channel not configured
                             channel_id = guild_config_db.get_lifecycle_channel_id(guild.id)
                             if channel_id:
-                                lifecycle_channel = bot_instance.get_channel(channel_id)
-                                if lifecycle_channel:
+                                log_channel = bot_instance.get_channel(channel_id)
+                                if log_channel:
+                                    logger.info(f"Using lifecycle channel for purchase notification in guild {guild.name}: #{log_channel.name}")
                                     break
                         except Exception as e:
-                            logger.warning(f"Error checking lifecycle channel for guild {guild.id}: {e}")
+                            logger.warning(f"Error checking channels for guild {guild.id}: {e}")
                             continue
             except Exception as e:
                 logger.error(f"Error initializing guild config database: {e}")
             
-            if not lifecycle_channel:
-                logger.warning("No lifecycle channel configured for purchase notifications")
+            if not log_channel:
+                logger.warning("No log channel or lifecycle channel configured for purchase notifications")
                 return
             
             # Create rich embed with user information
@@ -343,9 +353,23 @@ class MonetizationSystem:
                 inline=True
             )
             
+            # Get transaction ID from purchase record
+            transaction_id = "Not Available"
+            try:
+                conn = psycopg2.connect(self.database_url)
+                cursor = conn.cursor()
+                cursor.execute('SELECT transaction_id FROM purchase_records WHERE entitlement_id = %s', (str(entitlement.id),))
+                result = cursor.fetchone()
+                if result and result[0]:
+                    transaction_id = result[0]
+                cursor.close()
+                conn.close()
+            except Exception as e:
+                logger.warning(f"Could not fetch transaction ID: {e}")
+            
             embed.add_field(
-                name="📊 Transaction",
-                value=f"**Entitlement:** `{entitlement.id}`\n**Date:** <t:{int(datetime.utcnow().timestamp())}:f>",
+                name="📊 Transaction Details",
+                value=f"**Serial Code:** `{license_code}`\n**Transaction ID:** `{transaction_id}`\n**Entitlement:** `{entitlement.id}`\n**Date:** <t:{int(datetime.utcnow().timestamp())}:f>",
                 inline=False
             )
             
@@ -357,7 +381,7 @@ class MonetizationSystem:
             # Create view with revoke button for bot managers
             view = PurchaseNotificationView(license_code, entitlement.id, entitlement.user_id)
             
-            await lifecycle_channel.send(embed=embed, view=view)
+            await log_channel.send(embed=embed, view=view)
             logger.info(f"Sent purchase notification for user {user.display_name} ({user.id})")
             
         except Exception as e:
