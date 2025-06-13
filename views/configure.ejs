@@ -361,8 +361,19 @@
                     }
                     
                     // Load current bot configuration settings or show defaults
-                    if (config.stored_config && config.has_database_config) {
-                        loadCurrentSettings(config.stored_config);
+                    if (config.stored_config && Object.keys(config.stored_config).length > 1) {
+                        // Check if there's actual configuration data beyond just guild_id
+                        const hasRealConfig = config.stored_config.organization || 
+                                            config.stored_config.verified_role_name || 
+                                            config.stored_config.log_channel_id ||
+                                            config.stored_config.updates_channel_id ||
+                                            config.stored_config.lifecycle_channel_id;
+                        
+                        if (hasRealConfig) {
+                            loadCurrentSettings(config.stored_config);
+                        } else {
+                            loadDefaultSettings();
+                        }
                     } else {
                         loadDefaultSettings();
                     }
@@ -515,6 +526,62 @@
             
             // Show configuration status
             showNotification('Current bot configuration loaded successfully', 'success');
+        }
+
+        // Load default settings when no configuration exists
+        function loadDefaultSettings() {
+            console.log('Loading default settings - no bot configuration found');
+            
+            // Set default organization (empty)
+            const orgInput = document.getElementById('required-org');
+            if (orgInput) {
+                orgInput.value = '';
+                orgInput.placeholder = 'Enter your Star Citizen organization name...';
+            }
+            
+            // Set default verification role (create new)
+            const roleSelect = document.getElementById('verification-role');
+            if (roleSelect) {
+                setTimeout(() => {
+                    roleSelect.value = 'create-new';
+                }, 100);
+            }
+            
+            // Set default command prefix
+            const commandPrefixInput = document.getElementById('command-prefix');
+            if (commandPrefixInput) {
+                commandPrefixInput.value = '!';
+            }
+            
+            // Set monitoring and logging to disabled by default
+            const enableMonitoring = document.getElementById('enable-monitoring');
+            if (enableMonitoring) {
+                enableMonitoring.checked = false;
+            }
+            
+            const enableLogging = document.getElementById('enable-logging');
+            if (enableLogging) {
+                enableLogging.checked = false;
+            }
+            
+            // Clear all channel selections (will show "Select a channel..." placeholder)
+            const channelSelects = [
+                'verificationChannel',
+                'updatesChannel', 
+                'lifecycleChannel',
+                'logChannel'
+            ];
+            
+            channelSelects.forEach(selectId => {
+                const select = document.getElementById(selectId);
+                if (select) {
+                    setTimeout(() => {
+                        select.value = '';
+                    }, 100);
+                }
+            });
+            
+            showNotification('Default settings loaded - ready for configuration', 'info');
         }
 
         // Form submission handlers
