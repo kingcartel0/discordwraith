@@ -937,6 +937,75 @@
             showNotification('Default settings loaded - ready for configuration', 'info');
         }
 
+        // Comprehensive save all settings function
+        async function saveAllSettings() {
+            console.log('Starting comprehensive settings save...');
+            
+            try {
+                // Collect all form data
+                const formData = {
+                    // Organization setting
+                    organization: document.getElementById('required-org')?.value || '',
+                    
+                    // Verification settings
+                    verified_role_name: document.getElementById('verification-role')?.value || '',
+                    log_channel_id: document.getElementById('verification-channel')?.value || '',
+                    enable_verification: document.getElementById('enable-verification')?.checked || false,
+                    
+                    // Monitoring settings
+                    updates_channel_id: document.getElementById('status-channel')?.value || '',
+                    lifecycle_channel_id: document.getElementById('lifecycle-channel')?.value || '',
+                    enable_monitoring: document.getElementById('enable-monitoring')?.checked || false,
+                    
+                    // Logging settings
+                    command_prefix: document.getElementById('command-prefix')?.value || '!',
+                    enable_logging: document.getElementById('enable-logging')?.checked || false
+                };
+                
+                console.log('Collected form data:', formData);
+                
+                // Show saving notification
+                showNotification('Saving all settings...', 'info');
+                
+                // Save to database
+                const response = await fetch(`/api/guild/<%= guild.id %>/config`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(formData)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    // Create detailed success message
+                    const details = [];
+                    if (formData.organization) details.push(`Organization: ${formData.organization}`);
+                    if (formData.verified_role_name) details.push(`Verification Role: @${formData.verified_role_name}`);
+                    if (formData.log_channel_id) details.push(`Verification Channel: Selected`);
+                    if (formData.updates_channel_id) details.push(`Status Updates Channel: Selected`);
+                    if (formData.lifecycle_channel_id) details.push(`Lifecycle Channel: Selected`);
+                    if (formData.enable_verification) details.push(`Verification System: Enabled`);
+                    if (formData.enable_monitoring) details.push(`Status Monitoring: Enabled`);
+                    if (formData.enable_logging) details.push(`Logging System: Enabled`);
+                    
+                    const successMessage = `All settings saved successfully!\n\n${details.join('\n')}`;
+                    showNotification(successMessage, 'success');
+                    
+                    // Refresh configuration data to show updated settings
+                    await refreshConfigurationData();
+                    
+                    console.log('Successfully saved all settings');
+                } else {
+                    showNotification(result.error || 'Failed to save settings', 'error');
+                }
+            } catch (error) {
+                console.error('Save error:', error);
+                showNotification('Network error occurred while saving', 'error');
+            }
+        }
+
         // Form submission handlers
         document.getElementById('verification-form').addEventListener('submit', async (e) => {
             e.preventDefault();
