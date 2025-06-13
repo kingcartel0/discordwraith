@@ -1859,24 +1859,14 @@ def format_enlisted_date(date_str: str) -> str:
 @bot.tree.command(name="unverify", description="Remove your verification and associated role")
 async def slash_unverify(interaction: discord.Interaction):
     """Slash command version of unverify"""
-    # Check license first (bypass for bot managers)
-    if not is_bot_manager(interaction.user.id):
-        if not licensing_system.check_guild_license(interaction.guild.id):
-            embed = discord.Embed(
-                title="🔒 License Required",
-                description="This server requires an active license to use bot commands.",
-                color=discord.Color.orange()
-            )
-            embed.add_field(
-                name="How to activate:",
-                value="1. Get a license code from a bot manager\n2. Click the button below\n3. Enter your CARTEL-XXXXXXXXXXXXXXX code",
-                inline=False
-            )
-            embed.set_footer(text="Contact your server administrators for a license code")
-            
-            view = LicensePromptView()
-            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
-            return
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
     
     user_id = interaction.user.id
     
@@ -1990,24 +1980,14 @@ async def slash_unverify(interaction: discord.Interaction):
 @bot.tree.command(name="status", description="Check your current verification status")
 async def slash_status(interaction: discord.Interaction):
     """Slash command version of status"""
-    # Check license first (bypass for bot managers)
-    if not is_bot_manager(interaction.user.id):
-        if not licensing_system.check_guild_license(interaction.guild.id):
-            embed = discord.Embed(
-                title="🔒 License Required",
-                description="This server requires an active license to use bot commands.",
-                color=discord.Color.orange()
-            )
-            embed.add_field(
-                name="How to activate:",
-                value="1. Get a license code from a bot manager\n2. Click the button below\n3. Enter your CARTEL-XXXXXXXXXXXXXXX code",
-                inline=False
-            )
-            embed.set_footer(text="Contact your server administrators for a license code")
-            
-            view = LicensePromptView()
-            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
-            return
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
     
     try:
         await interaction.response.defer(ephemeral=True)
@@ -2141,6 +2121,15 @@ async def slash_status(interaction: discord.Interaction):
 @app_commands.default_permissions(administrator=True)
 async def slash_setup(interaction: discord.Interaction):
     """Slash command version of setup"""
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
     await interaction.response.defer()
     
     try:
@@ -2195,6 +2184,15 @@ async def slash_setup(interaction: discord.Interaction):
 @app_commands.default_permissions(administrator=True)
 async def slash_setorg(interaction: discord.Interaction, org_name: str):
     """Slash command version of setorg"""
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
     await interaction.response.defer()
     
     org_name = org_name.strip()
@@ -2232,6 +2230,15 @@ async def slash_setorg(interaction: discord.Interaction, org_name: str):
 @app_commands.default_permissions(administrator=True)
 async def slash_setrole(interaction: discord.Interaction, role: discord.Role):
     """Slash command version of setrole"""
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
     await interaction.response.defer()
     
     role_name = role.name
@@ -2274,6 +2281,15 @@ async def slash_setrole(interaction: discord.Interaction, role: discord.Role):
 @app_commands.default_permissions(administrator=True)
 async def slash_setlogchannel(interaction: discord.Interaction, channel: discord.TextChannel):
     """Slash command to set the verification logs channel"""
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
     await interaction.response.defer()
     
     # Save to guild configuration database
@@ -2306,6 +2322,15 @@ async def slash_setlogchannel(interaction: discord.Interaction, channel: discord
 @app_commands.default_permissions(administrator=True)
 async def slash_setupdateschannel(interaction: discord.Interaction, channel: discord.TextChannel):
     """Slash command to set the updates channel using channel selector"""
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
     try:
         await interaction.response.defer()
         
@@ -2453,6 +2478,15 @@ async def slash_setupdateschannel(interaction: discord.Interaction, channel: dis
 @app_commands.default_permissions(administrator=True)
 async def slash_listverified(interaction: discord.Interaction):
     """Slash command version of listverified"""
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
     await interaction.response.defer()
     
     verified_users = db.get_all_verified_users()
@@ -2774,7 +2808,12 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
 async def slash_check_code(interaction: discord.Interaction):
     """Check the user's current verification code status"""
     # Check license enforcement
-    if not await check_license_and_respond(interaction):
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
         return
     
     user_id = interaction.user.id
