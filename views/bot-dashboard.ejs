@@ -410,7 +410,7 @@
         // Server configuration function
         function configureServer(guildId, guildName) {
             // Open configuration modal or redirect to configuration page
-            const configUrl = `/configure/${guildId}`;
+            const configUrl = `https://${window.location.host}/configure/${guildId}`;
             window.location.href = configUrl;
         }
     </script>

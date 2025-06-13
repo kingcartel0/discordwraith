@@ -30,13 +30,14 @@ const sessionConfig = {
   }
 };
 
-// Discord Strategy configuration
+// Discord Strategy configuration with dynamic callback URL
 passport.use(new DiscordStrategy({
   clientID: DISCORD_CLIENT_ID,
   clientSecret: DISCORD_CLIENT_SECRET,
-  callbackURL: DISCORD_REDIRECT_URI,
-  scope: ['identify', 'guilds']
-}, async (accessToken, refreshToken, profile, done) => {
+  callbackURL: DISCORD_REDIRECT_URI, // This will be overridden in the route
+  scope: ['identify', 'guilds'],
+  passReqToCallback: true // Enable request object in callback
+}, async (req, accessToken, refreshToken, profile, done) => {
   try {
     // Store additional data we need
     profile.accessToken = accessToken;
