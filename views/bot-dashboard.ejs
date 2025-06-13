@@ -36,26 +36,22 @@
         <section class="dashboard-hero">
             <div class="container">
                 <div class="dashboard-header">
-                    <div class="bot-welcome">
-                        <div class="bot-avatar">
-                            <img src="https://cdn.discordapp.com/app-icons/923243165090197582/c0ff1a7e9ff84b65b4f8b80dd5ec3e50.png" alt="Bot Avatar" class="bot-avatar-large">
+                    <div class="welcome-section">
+                        <div class="bot-info">
+                            <img src="<%= config.botAvatar || 'https://cdn.discordapp.com/embed/avatars/0.png' %>" alt="Bot Avatar" class="bot-avatar" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
+                            <div class="bot-details">
+                                <h1>Star Citizen Bot Dashboard</h1>
+                                <p class="subtitle">Manage your Discord servers and bot configurations</p>
+                            </div>
                         </div>
-                        <div class="welcome-text">
-                            <h1>Star Citizen Bot Dashboard</h1>
-                            <p>Configure and manage your Star Citizen verification bot</p>
-                            <div class="bot-stats">
-                                <div class="stat-item">
-                                    <span class="stat-value">130+</span>
-                                    <span class="stat-label">Servers</span>
-                                </div>
-                                <div class="stat-item">
-                                    <span class="stat-value">99.9%</span>
-                                    <span class="stat-label">Uptime</span>
-                                </div>
-                                <div class="stat-item">
-                                    <span class="stat-value">24/7</span>
-                                    <span class="stat-label">Active</span>
-                                </div>
+                        <div class="dashboard-stats">
+                            <div class="stat-card">
+                                <div class="stat-number"><%= guilds ? guilds.length : 0 %></div>
+                                <div class="stat-label">Your Servers</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-number"><%= guilds ? guilds.filter(g => g.botPresent).length : 0 %></div>
+                                <div class="stat-label">Bot Active</div>
                             </div>
                         </div>
                     </div>
@@ -63,79 +59,69 @@
             </div>
         </section>
 
-        <section class="bot-dashboard-content">
+        <section class="servers-section">
             <div class="container">
-                <div class="dashboard-tabs">
-                    <button class="tab-button active" data-tab="servers">My Servers</button>
-                    <button class="tab-button" data-tab="configuration">Configuration</button>
-                    <button class="tab-button" data-tab="monitoring">Monitoring</button>
-                    <button class="tab-button" data-tab="licensing">Licensing</button>
+                <div class="section-header">
+                    <h2>Your Discord Servers</h2>
+                    <p>Manage bot configuration for each server you have permissions in</p>
                 </div>
 
-                <!-- Servers Tab -->
-                <div class="tab-content active" id="servers-tab">
-                    <div class="servers-grid">
-                        <% if (guilds && guilds.length > 0) { %>
-                            <% guilds.forEach(guild => { %>
-                            <div class="server-card">
-                                <div class="server-header">
+                <div class="servers-list">
+                    <% if (guilds && guilds.length > 0) { %>
+                        <% guilds.forEach(guild => { %>
+                        <div class="server-item">
+                            <div class="server-basic-info">
+                                <div class="server-avatar">
                                     <% if (guild.icon) { %>
-                                        <img src="https://cdn.discordapp.com/icons/<%= guild.id %>/<%= guild.icon %>.png" alt="<%= guild.name %> Icon" class="server-icon-medium">
+                                        <img src="https://cdn.discordapp.com/icons/<%= guild.id %>/<%= guild.icon %>.png" alt="<%= guild.name %>" class="server-icon">
                                     <% } else { %>
-                                        <div class="server-icon-placeholder-medium">
+                                        <div class="server-icon-placeholder">
                                             <%= guild.name.charAt(0).toUpperCase() %>
                                         </div>
                                     <% } %>
-                                    <div class="server-info">
-                                        <h3><%= guild.name %></h3>
-                                        <p class="server-id">ID: <%= guild.id %></p>
-                                        <div class="server-permissions">
-                                            <% if ((guild.permissions & 0x8) === 0x8) { %>
-                                                <span class="permission-badge admin">Administrator</span>
-                                            <% } else if ((guild.permissions & 0x20) === 0x20) { %>
-                                                <span class="permission-badge manage">Manage Server</span>
-                                            <% } %>
-                                        </div>
-                                    </div>
                                 </div>
-                                
-                                <div class="server-controls">
-                                    <div class="control-group">
-                                        <h4>Quick Setup</h4>
-                                        <div class="control-buttons">
-                                            <% if (guild.botPresent) { %>
-                                                <button class="btn btn-small btn-success" disabled>
-                                                    ✓ Bot Added
-                                                </button>
-                                                <button class="btn btn-small btn-primary" onclick="configureServer('<%= guild.id %>', '<%= guild.name %>')">
-                                                    Configure
-                                                </button>
-                                            <% } else { %>
-                                                <button class="btn btn-small btn-primary" onclick="inviteBot('<%= guild.id %>')">
-                                                    Add Bot
-                                                </button>
-                                                <button class="btn btn-small btn-secondary" disabled>
-                                                    Configure
-                                                </button>
-                                            <% } %>
-                                        </div>
-                                    </div>
-                                    
-                                    <div class="control-group">
-                                        <h4>Bot Status</h4>
-                                        <div class="status-indicator">
-                                            <% if (guild.botPresent) { %>
-                                                <span class="status-dot online"></span>
-                                                <span>Bot Active</span>
-                                            <% } else { %>
-                                                <span class="status-dot offline"></span>
-                                                <span>Bot Not Added</span>
-                                            <% } %>
-                                        </div>
+                                <div class="server-details">
+                                    <h3 class="server-name"><%= guild.name %></h3>
+                                    <div class="server-meta">
+                                        <span class="server-id">ID: <%= guild.id %></span>
+                                        <% if ((guild.permissions & 0x8) === 0x8) { %>
+                                            <span class="permission-tag admin">Administrator</span>
+                                        <% } else if ((guild.permissions & 0x20) === 0x20) { %>
+                                            <span class="permission-tag manage">Manage Server</span>
+                                        <% } %>
                                     </div>
                                 </div>
                             </div>
-                            <% }); %>
+                            
+                            <div class="server-status">
+                                <div class="status-info">
+                                    <% if (guild.botPresent) { %>
+                                        <div class="status-indicator active">
+                                            <span class="status-dot online"></span>
+                                            <span class="status-text">Bot Active</span>
+                                        </div>
+                                    <% } else { %>
+                                        <div class="status-indicator inactive">
+                                            <span class="status-dot offline"></span>
+                                            <span class="status-text">Bot Not Added</span>
+                                        </div>
+                                    <% } %>
+                                </div>
+                            </div>
+                            
+                            <div class="server-actions">
+                                <% if (guild.botPresent) { %>
+                                    <a href="https://<%= req.get('host') %>/server/<%= guild.id %>/settings" class="btn btn-primary">
+                                        Manage Settings
+                                    </a>
+                                <% } else { %>
+                                    <button class="btn btn-outline" onclick="inviteBot('<%= guild.id %>')">
+                                        Add Bot
+                                    </button>
+                                <% } %>
+                            </div>
+                        </div>
+                        <% }); %>
                         <% } else { %>
                             <div class="empty-servers">
                                 <div class="empty-icon">🤖</div>

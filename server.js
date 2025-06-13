@@ -63,6 +63,8 @@ app.use((req, res, next) => {
 const BOT_CONFIG = {
   name: "Star Citizen Verification Bot",
   description: "The ultimate Discord bot for Star Citizen organizations with advanced verification, licensing, and status monitoring",
+  botId: "923243165090197582",
+  botAvatar: "https://cdn.discordapp.com/avatars/923243165090197582/a_01c75dc8c3f5b3b9d8e6f4a2b8c9d7e5.png?size=128",
   invite_url: "https://discord.com/api/oauth2/authorize?client_id=923243165090197582&permissions=8&scope=bot%20applications.commands",
   support_server: "https://discord.gg/your-support-server",
   features: [
