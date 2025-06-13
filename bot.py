@@ -7111,21 +7111,36 @@ async def wipe_all_purchases_command(interaction: discord.Interaction):
         
         # Get current data counts for confirmation display
         try:
-            from utils.database import get_database_connection
-            conn = get_database_connection()
-            if conn:
+            import os
+            import psycopg2
+            
+            # Count purchase records from PostgreSQL
+            try:
+                database_url = os.getenv('DATABASE_URL')
+                conn = psycopg2.connect(database_url)
                 cursor = conn.cursor()
                 
                 cursor.execute("SELECT COUNT(*) FROM purchase_records")
                 purchase_count = cursor.fetchone()[0]
+                
+                cursor.close()
+                conn.close()
+            except Exception as e:
+                logger.error(f"Error counting purchase records: {e}")
+                purchase_count = 0
+            
+            # Count license codes from PostgreSQL 
+            try:
+                conn = psycopg2.connect(database_url)
+                cursor = conn.cursor()
                 
                 cursor.execute("SELECT COUNT(*) FROM license_codes")
                 license_count = cursor.fetchone()[0]
                 
                 cursor.close()
                 conn.close()
-            else:
-                purchase_count = 0
+            except Exception as e:
+                logger.error(f"Error counting license codes: {e}")
                 license_count = 0
                 
         except Exception as e:
@@ -7188,29 +7203,29 @@ class WipeAllPurchasesConfirmationView(discord.ui.View):
             }
             
             try:
-                from utils.database import get_database_connection
-                conn = get_database_connection()
-                if conn:
-                    cursor = conn.cursor()
-                    
-                    # Wipe purchase records
-                    cursor.execute("DELETE FROM purchase_records")
-                    wipe_results["purchase_records"] = True
-                    logger.info("Wiped all purchase records")
-                    
-                    # Wipe all license codes
-                    cursor.execute("DELETE FROM license_codes")
-                    wipe_results["license_codes"] = True
-                    logger.info("Wiped all license codes")
-                    
-                    # Commit all changes
-                    conn.commit()
-                    cursor.close()
-                    conn.close()
-                    
-                    logger.info("Successfully completed full purchase data wipe")
-                else:
-                    logger.error("Failed to get database connection for wipe operation")
+                import os
+                import psycopg2
+                database_url = os.getenv('DATABASE_URL')
+                
+                conn = psycopg2.connect(database_url)
+                cursor = conn.cursor()
+                
+                # Wipe purchase records
+                cursor.execute("DELETE FROM purchase_records")
+                wipe_results["purchase_records"] = True
+                logger.info("Wiped all purchase records")
+                
+                # Wipe all license codes
+                cursor.execute("DELETE FROM license_codes")
+                wipe_results["license_codes"] = True
+                logger.info("Wiped all license codes")
+                
+                # Commit all changes
+                conn.commit()
+                cursor.close()
+                conn.close()
+                
+                logger.info("Successfully completed full purchase data wipe")
                 
             except Exception as e:
                 logger.error(f"Error during purchase data wipe: {e}")
@@ -7297,6 +7312,24 @@ if __name__ == "__main__":
     if not token:
         logger.error("DISCORD_BOT_TOKEN environment variable not set!")
         exit(1)
+    
+    # Initialize PostgreSQL databases before starting bot
+    try:
+        logger.info("Initializing PostgreSQL databases...")
+        
+        # Initialize monetization system database
+        from utils.monetization import MonetizationSystem
+        monetization_init = MonetizationSystem()
+        logger.info("Monetization database initialized")
+        
+        # Initialize licensing system database
+        from utils.licensing import LicensingSystem
+        licensing_init = LicensingSystem()
+        logger.info("Licensing database initialized")
+        
+    except Exception as e:
+        logger.error(f"Failed to initialize databases: {e}")
+        # Continue anyway - tables might already exist
     
     try:
         bot.run(token)
