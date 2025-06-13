@@ -1074,6 +1074,45 @@ app.post('/api/guild/:guildId/logging', requireAuth, async (req, res) => {
   }
 });
 
+// API endpoint to reset all guild configuration
+app.post('/api/guild/:guildId/reset', requireAuth, async (req, res) => {
+  try {
+    const { guildId } = req.params;
+    
+    console.log(`Resetting all configuration for guild ${guildId}`);
+    
+    // Verify user has access to this guild
+    let hasAccess = false;
+    try {
+      const userGuilds = await fetchUserGuilds(req.user.accessToken);
+      const guild = userGuilds?.find(g => g.id === guildId && ((g.permissions & 0x20) === 0x20 || (g.permissions & 0x8) === 0x8));
+      hasAccess = !!guild;
+    } catch (authError) {
+      const botInGuild = await checkBotInGuild(guildId);
+      hasAccess = botInGuild && req.user;
+    }
+    
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'No access to this guild or bot not present' });
+    }
+    
+    // Reset guild configuration in database
+    const result = await executePythonScript('reset_config', guildId);
+    
+    if (result.success) {
+      res.json({ 
+        success: true, 
+        message: 'All guild configuration has been reset successfully'
+      });
+    } else {
+      res.status(500).json({ error: 'Failed to reset guild configuration' });
+    }
+  } catch (error) {
+    console.error('Error resetting guild config:', error);
+    res.status(500).json({ error: 'Failed to reset configuration' });
+  }
+});
+
 // API endpoint to get complete guild configuration from Discord bot
 app.get('/api/guild/:guildId/config', requireAuth, async (req, res) => {
   try {

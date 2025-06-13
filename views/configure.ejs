@@ -688,10 +688,42 @@
             // Implementation would sync commands for guild
         }
 
-        function resetConfiguration() {
-            if (confirm('Are you sure you want to reset all configuration? This cannot be undone.')) {
-                showNotification('Resetting configuration...', 'info');
-                // Implementation would reset all settings
+        async function resetConfiguration() {
+            if (confirm('Are you sure you want to reset all configuration settings? This will clear all verification, monitoring, and logging settings for this server. This action cannot be undone.')) {
+                try {
+                    showNotification('Resetting all configuration...', 'info');
+                    
+                    const response = await fetch(`/api/guild/<%= guild.id %>/reset`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                    
+                    if (response.ok) {
+                        showNotification('All settings have been reset successfully!', 'success');
+                        
+                        // Clear all form fields
+                        document.getElementById('required-org').value = '';
+                        document.getElementById('verification-role').value = '';
+                        document.getElementById('verificationChannel').value = '';
+                        document.getElementById('updatesChannel').value = '';
+                        document.getElementById('lifecycleChannel').value = '';
+                        document.getElementById('logChannel').value = '';
+                        document.getElementById('command-prefix').value = '!';
+                        document.getElementById('enable-monitoring').checked = false;
+                        document.getElementById('enable-logging').checked = false;
+                        
+                        // Reload the page to refresh all data
+                        setTimeout(() => {
+                            window.location.reload();
+                        }, 2000);
+                    } else {
+                        const error = await response.json();
+                        showNotification(error.error || 'Failed to reset configuration', 'error');
+                    }
+                } catch (error) {
+                    console.error('Reset error:', error);
+                    showNotification('Network error occurred while resetting', 'error');
+                }
             }
         }
 
