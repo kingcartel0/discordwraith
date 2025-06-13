@@ -963,8 +963,9 @@ async function executePythonScript(operation, guildId, config = null) {
 // Helper function to get complete guild configuration using Discord HTTP API
 async function getBotGuildConfig(guildId, userAccessToken) {
   try {
-    // Get database configuration
-    const dbConfig = await executePythonScript('get_config', guildId);
+    // Get database configuration using unified function
+    const dbResult = await executePythonScript('get_config', guildId);
+    const dbConfig = dbResult.success ? dbResult.config : {};
     
     // Fetch guild data using Discord HTTP API with bot token
     const botToken = process.env.DISCORD_BOT_TOKEN;
