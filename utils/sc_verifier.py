@@ -339,6 +339,18 @@ class StarCitizenVerifier:
                     logger.info(f"Verification code {verification_code} found in {sc_handle}'s general profile content")
                     return True
             
+            # Enhanced debugging - check for any CARTEL codes in the profile
+            all_profile_text = ' '.join(bio_sections)
+            cartel_codes = []
+            import re
+            cartel_pattern = r'CARTEL-\d{10}'
+            found_codes = re.findall(cartel_pattern, all_profile_text)
+            
+            if found_codes:
+                logger.warning(f"Found other CARTEL codes in {sc_handle}'s profile: {found_codes}, but expected: {verification_code}")
+            else:
+                logger.info(f"No CARTEL codes found in {sc_handle}'s profile")
+            
             logger.info(f"Verification code {verification_code} not found in {sc_handle}'s profile bio/signature")
             return False
                 
