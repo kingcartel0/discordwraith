@@ -40,7 +40,7 @@
                         <div class="bot-info">
                             <img src="<%= config.botAvatar || 'https://cdn.discordapp.com/embed/avatars/0.png' %>" alt="Bot Avatar" class="bot-avatar" onerror="this.src='https://cdn.discordapp.com/embed/avatars/0.png'">
                             <div class="bot-details">
-                                <h1>Star Citizen Bot Dashboard</h1>
+                                <h1><%= config.name %> Dashboard</h1>
                                 <p class="subtitle">Manage your Discord servers and bot configurations</p>
                             </div>
                         </div>
@@ -115,10 +115,12 @@
                                         Manage Server
                                     </a>
                                 <% } else { %>
-                                    <button class="btn btn-outline" onclick="inviteBot('<%= guild.id %>')">
-                                        Add Bot First
-                                    </button>
-                                    <span class="help-text">Bot must be added before configuration</span>
+                                    <a href="<%= config.invite_url %>&guild_id=<%= guild.id %>" 
+                                       class="btn btn-outline" 
+                                       target="_blank"
+                                       rel="noopener noreferrer">
+                                        Add Bot to Server
+                                    </a>
                                 <% } %>
                             </div>
                         </div>

@@ -341,6 +341,12 @@ async function checkBotInGuild(guildId) {
   try {
     console.log('Checking bot presence in guild:', guildId);
     
+    if (!process.env.DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN === 'your_discord_bot_token_here') {
+      console.error('Discord bot token not configured properly');
+      return false;
+    }
+    
+    // Check if the bot can access the guild by fetching guild info
     const response = await fetch(`https://discord.com/api/v10/guilds/${guildId}`, {
       headers: {
         'Authorization': `Bot ${process.env.DISCORD_BOT_TOKEN}`,
@@ -349,11 +355,17 @@ async function checkBotInGuild(guildId) {
     });
     
     if (response.status === 200) {
+      const guildData = await response.json();
+      console.log(`Bot is present in guild: ${guildData.name} (${guildId})`);
       return true; // Bot is in the guild
-    } else if (response.status === 403 || response.status === 404) {
-      return false; // Bot is not in the guild or no access
+    } else if (response.status === 403) {
+      console.log(`Bot lacks permissions or is not in guild: ${guildId}`);
+      return false; // Bot is not in the guild or lacks permissions
+    } else if (response.status === 404) {
+      console.log(`Guild not found or bot not in guild: ${guildId}`);
+      return false; // Guild doesn't exist or bot not in it
     } else {
-      console.error('Unexpected response checking guild:', response.status);
+      console.error(`Unexpected response checking guild ${guildId}:`, response.status);
       return false;
     }
   } catch (error) {
@@ -362,10 +374,39 @@ async function checkBotInGuild(guildId) {
   }
 }
 
+// Helper function to get guild member (bot) info
+async function getBotGuildMember(guildId) {
+  try {
+    if (!process.env.DISCORD_BOT_TOKEN) {
+      return null;
+    }
+    
+    const response = await fetch(`https://discord.com/api/v10/guilds/${guildId}/members/@me`, {
+      headers: {
+        'Authorization': `Bot ${process.env.DISCORD_BOT_TOKEN}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    if (response.status === 200) {
+      return await response.json();
+    }
+    return null;
+  } catch (error) {
+    console.error('Error fetching bot member info:', error);
+    return null;
+  }
+}
+
 // Bot Dashboard route (main dashboard)
 app.get('/bot-dashboard', requireAuth, async (req, res) => {
   try {
     console.log('Bot dashboard accessed by user:', req.user?.id);
+    
+    // Fetch bot avatar if not already cached
+    if (!BOT_CONFIG.botAvatar) {
+      BOT_CONFIG.botAvatar = await fetchBotAvatar(BOT_CONFIG.botId);
+    }
     
     // Refresh guild data
     const guilds = await fetchUserGuilds(req.user.accessToken);
@@ -379,13 +420,21 @@ app.get('/bot-dashboard', requireAuth, async (req, res) => {
     );
     console.log('User can manage', manageableGuilds.length, 'guilds');
     
-    // Check bot membership status for each manageable guild
+    // Check bot membership status for each manageable guild with detailed logging
     const guildsWithBotStatus = await Promise.all(
       manageableGuilds.map(async (guild) => {
+        console.log(`Checking bot presence in guild: ${guild.name} (${guild.id})`);
         const botInGuild = await checkBotInGuild(guild.id);
+        console.log(`Bot presence result for ${guild.name}: ${botInGuild}`);
+        
+        // Determine permission level for display
+        const isAdmin = (guild.permissions & 0x8) === 0x8;
+        const permissionLevel = isAdmin ? 'admin' : 'manage';
+        
         return {
           ...guild,
-          botPresent: botInGuild
+          botPresent: botInGuild,
+          permissionLevel: permissionLevel
         };
       })
     );
