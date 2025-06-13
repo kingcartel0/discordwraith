@@ -70,6 +70,14 @@ class SCStatusMonitor:
             except Exception as e:
                 logger.error(f"Error in status monitoring: {e}")
                 self.error_count += 1
+                # Close and recreate session on error to prevent leaks
+                if self.session and not self.session.closed:
+                    try:
+                        await self.session.close()
+                        await asyncio.sleep(0.1)
+                    except:
+                        pass
+                    self.session = None
             
             # Wait 5 minutes before next check
             await asyncio.sleep(300)
@@ -80,10 +88,13 @@ class SCStatusMonitor:
         if self.session and not self.session.closed:
             try:
                 await self.session.close()
+                # Wait for underlying connections to close
+                await asyncio.sleep(0.25)
             except Exception as e:
                 logger.error(f"Error closing session: {e}")
             finally:
                 self.session = None
+                logger.info("Status monitoring session closed properly")
     
     async def check_status_updates(self):
         """Check for status updates and send to configured channels"""
@@ -248,6 +259,23 @@ class SCStatusMonitor:
             
             for endpoint in endpoints:
                 try:
+                    # Create a temporary session for API calls to prevent leaks
+                    if not self.session or self.session.closed:
+                        logger.info("Created new aiohttp session for status monitoring")
+                        connector = aiohttp.TCPConnector(
+                            limit=10,
+                            limit_per_host=5,
+                            ttl_dns_cache=300,
+                            use_dns_cache=True,
+                            keepalive_timeout=30,
+                            enable_cleanup_closed=True
+                        )
+                        timeout_config = aiohttp.ClientTimeout(total=30, connect=10)
+                        self.session = aiohttp.ClientSession(
+                            connector=connector,
+                            timeout=timeout_config
+                        )
+                    
                     async with self.session.get(endpoint, headers=headers, timeout=timeout) as response:
                         if response.status == 200:
                             data = await response.json()
