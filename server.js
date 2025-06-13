@@ -928,7 +928,7 @@ app.get('/api/status/history', (req, res) => {
 // Helper function to execute Python database operations
 async function executePythonScript(operation, guildId, config = null) {
   return new Promise((resolve, reject) => {
-    const args = ['database_config.py', operation, guildId];
+    const args = ['database_handler.py', operation, guildId];
     if (config) {
       args.push(JSON.stringify(config));
     }
