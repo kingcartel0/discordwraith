@@ -6633,7 +6633,7 @@ async def on_entitlement_create(entitlement: discord.Entitlement):
     """Handle when a user purchases a license through Discord"""
     try:
         logger.info(f"Entitlement created: {entitlement.id} for user {entitlement.user_id}")
-        await monetization_system.handle_entitlement_create(entitlement)
+        await monetization_system.handle_entitlement_create(entitlement, bot)
     except Exception as e:
         logger.error(f"Error handling entitlement creation: {e}")
 
