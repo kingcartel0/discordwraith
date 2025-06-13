@@ -5213,7 +5213,7 @@ async def slash_sc_status(interaction: discord.Interaction):
                 description="This server doesn't have an updates channel configured.\n\nUse `/setupdateschannel` to set one first.",
                 color=discord.Color.red()
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            await safe_followup(interaction, embed=embed, ephemeral=True)
             return
         
         # Get the updates channel
@@ -5224,7 +5224,7 @@ async def slash_sc_status(interaction: discord.Interaction):
                 description="The configured updates channel no longer exists.\n\nUse `/setupdateschannel` to configure a new one.",
                 color=discord.Color.red()
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            await safe_followup(interaction, embed=embed, ephemeral=True)
             return
         
         # Create status monitor instance and send enhanced status
@@ -5239,7 +5239,7 @@ async def slash_sc_status(interaction: discord.Interaction):
                 description="Unable to fetch current Star Citizen status. APIs may be temporarily unavailable.",
                 color=discord.Color.red()
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            await safe_followup(interaction, embed=embed, ephemeral=True)
             return
         
         # Create comprehensive status embed
@@ -5259,14 +5259,14 @@ async def slash_sc_status(interaction: discord.Interaction):
                 value=await temp_monitor.get_system_health_summary(status_data),
                 inline=False
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            await safe_followup(interaction, embed=embed, ephemeral=True)
         else:
             embed = discord.Embed(
                 title="❌ Status Embed Creation Failed",
                 description="Could not create status embed. Check logs for details.",
                 color=discord.Color.red()
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            await safe_followup(interaction, embed=embed, ephemeral=True)
             
     except Exception as e:
         logger.error(f"Error in slash_sc_status: {e}")
@@ -5275,7 +5275,7 @@ async def slash_sc_status(interaction: discord.Interaction):
             description="An error occurred while sending the status update. Please try again.",
             color=discord.Color.red()
         )
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        await safe_followup(interaction, embed=embed, ephemeral=True)
 
 @bot.tree.command(name="botstatus", description="Display bot system status and uptime")
 async def slash_bot_status(interaction: discord.Interaction):
