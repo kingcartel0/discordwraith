@@ -592,6 +592,21 @@ app.get('/server/:guildId/settings', requireAuth, async (req, res) => {
     
     guild.botPresent = true;
     
+    // Get stored configuration from database for server-side rendering
+    let storedConfig = {};
+    try {
+      const dbResult = await executePythonScript('get_config', guildId);
+      if (dbResult.success && dbResult.config) {
+        storedConfig = dbResult.config;
+        console.log('Loaded stored config for template:', storedConfig);
+      }
+    } catch (error) {
+      console.warn('Could not load stored config for template:', error);
+    }
+    
+    // Add stored config to guild object for template access
+    guild.stored_config = storedConfig;
+    
     res.render('configure', { 
       user: req.user, 
       guild: guild,
