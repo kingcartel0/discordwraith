@@ -21,7 +21,7 @@ class MonetizationSystem:
         digits = ''.join(secrets.choice(string.digits) for _ in range(15))
         return f"CARTEL-{digits}"
     
-    async def handle_entitlement_create(self, entitlement: discord.Entitlement):
+    async def handle_entitlement_create(self, entitlement: discord.Entitlement, bot_instance=None):
         """Handle when user purchases a license through Discord monetization"""
         try:
             logger.info(f"Processing entitlement creation: {entitlement.id} for user {entitlement.user_id}")
@@ -50,7 +50,7 @@ class MonetizationSystem:
             licensing_system.create_unactivated_license(license_code, entitlement.user_id or 0)
             
             # DM the user with their license code
-            await self.send_license_dm(entitlement.user_id or 0, license_code, str(entitlement.id))
+            await self.send_license_dm(entitlement.user_id or 0, license_code, str(entitlement.id), bot_instance)
             
             logger.info(f"Successfully processed purchase for user {entitlement.user_id}: {license_code}")
             
@@ -88,14 +88,35 @@ class MonetizationSystem:
             logger.error(f"Database error storing purchase: {e}")
             return False
     
-    async def send_license_dm(self, user_id: int, license_code: str, entitlement_id: str):
+    async def send_license_dm(self, user_id: int, license_code: str, entitlement_id: str, bot_instance=None):
         """Send license code to user via DM"""
         try:
-            from bot import bot  # Import here to avoid circular imports
+            import discord
             
-            user = await bot.fetch_user(user_id)
+            # Use passed bot instance or try to get it from globals
+            if bot_instance is None:
+                logger.error("No bot instance provided for DM sending")
+                self.mark_dm_failed(entitlement_id)
+                return
+            
+            # Check if bot is ready
+            if not bot_instance.is_ready():
+                logger.warning("Bot is not ready, marking DM as failed for retry")
+                self.mark_dm_failed(entitlement_id)
+                return
+            
+            user = bot_instance.get_user(user_id)
             if not user:
-                logger.error(f"Could not fetch user {user_id}")
+                try:
+                    user = await bot_instance.fetch_user(user_id)
+                except Exception as fetch_error:
+                    logger.error(f"Could not fetch user {user_id}: {fetch_error}")
+                    self.mark_dm_failed(entitlement_id)
+                    return
+            
+            if not user:
+                logger.error(f"User {user_id} not found")
+                self.mark_dm_failed(entitlement_id)
                 return
             
             # Create embed with license information
