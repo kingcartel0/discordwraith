@@ -74,13 +74,18 @@ class MonetizationSystem:
         try:
             logger.info(f"Processing purchase for user {entitlement.user_id}, entitlement {entitlement.id}")
             
+            # Ensure user_id is valid
+            if not entitlement.user_id:
+                logger.error("Entitlement has no user_id")
+                return
+            
             # Generate unique license code
             license_code = self.generate_license_code()
             
             # Store purchase record
             success = self.store_purchase_record(
                 str(entitlement.id), 
-                entitlement.user_id, 
+                int(entitlement.user_id), 
                 license_code, 
                 str(entitlement.sku_id)
             )
@@ -89,7 +94,7 @@ class MonetizationSystem:
                 logger.info(f"Purchase record stored for user {entitlement.user_id}: {license_code}")
                 
                 # Send license via DM
-                await self.send_license_dm(entitlement.user_id, license_code, str(entitlement.id), bot_instance)
+                await self.send_license_dm(int(entitlement.user_id), license_code, str(entitlement.id), bot_instance)
                 
                 # Send purchase notification to lifecycle channels
                 await self.send_purchase_notification(entitlement, license_code, bot_instance)
@@ -197,12 +202,13 @@ class MonetizationSystem:
             # Find lifecycle channel across all guilds
             guild_config_db = GuildConfigDatabase()
             lifecycle_channel = None
-            for guild in bot_instance.guilds:
-                channel_id = guild_config_db.get_lifecycle_channel_id(guild.id)
-                if channel_id:
-                    lifecycle_channel = bot_instance.get_channel(channel_id)
-                    if lifecycle_channel:
-                        break
+            if bot_instance.guilds:
+                for guild in bot_instance.guilds:
+                    channel_id = guild_config_db.get_lifecycle_channel_id(guild.id)
+                    if channel_id:
+                        lifecycle_channel = bot_instance.get_channel(channel_id)
+                        if lifecycle_channel:
+                            break
             
             if not lifecycle_channel:
                 logger.warning("No lifecycle channel configured for purchase notifications")
