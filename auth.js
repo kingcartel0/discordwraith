@@ -6,6 +6,14 @@ const SQLiteStore = require('connect-sqlite3')(session);
 // Discord OAuth2 configuration
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
+
+// Dynamic redirect URI based on the request host
+const getRedirectURI = (req) => {
+  const protocol = req.get('x-forwarded-proto') || req.protocol || 'https';
+  const host = req.get('host');
+  return `${protocol}://${host}/auth/discord/callback`;
+};
+
 const DISCORD_REDIRECT_URI = process.env.DISCORD_REDIRECT_URI || 'https://starcitizen-draw08467.replit.app/auth/discord/callback';
 
 // Session configuration
@@ -15,9 +23,10 @@ const sessionConfig = {
   resave: false,
   saveUninitialized: false,
   cookie: {
-    secure: process.env.NODE_ENV === 'production',
+    secure: true, // Always use secure cookies in Replit
     httpOnly: true,
-    maxAge: 24 * 60 * 60 * 1000 // 24 hours
+    maxAge: 24 * 60 * 60 * 1000, // 24 hours
+    sameSite: 'lax' // Allow cross-site for OAuth flow
   }
 };
 
@@ -113,5 +122,6 @@ module.exports = {
   requireManageServer,
   fetchUserGuilds,
   DISCORD_CLIENT_ID,
-  DISCORD_REDIRECT_URI
+  DISCORD_REDIRECT_URI,
+  getRedirectURI
 };
