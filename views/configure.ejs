@@ -397,8 +397,14 @@
         document.getElementById('monitoring-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const formData = new FormData(e.target);
-            const data = Object.fromEntries(formData.entries());
-            data.enableMonitoring = document.getElementById('enable-monitoring').checked;
+            const formEntries = Object.fromEntries(formData.entries());
+            
+            // Map form field names to database field names
+            const data = {
+                enableMonitoring: document.getElementById('enable-monitoring').checked,
+                updatesChannel: formEntries.updatesChannel || '',
+                lifecycleChannel: formEntries.lifecycleChannel || ''
+            };
             
             try {
                 const response = await fetch(`/api/guild/<%= guild.id %>/monitoring`, {
@@ -420,8 +426,14 @@
         document.getElementById('logging-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const formData = new FormData(e.target);
-            const data = Object.fromEntries(formData.entries());
-            data.enableLogging = document.getElementById('enable-logging').checked;
+            const formEntries = Object.fromEntries(formData.entries());
+            
+            // Map form field names to database field names
+            const data = {
+                log_channel: formEntries.logChannel || '',
+                command_prefix: formEntries.commandPrefix || '!',
+                enable_logging: document.getElementById('enable-logging').checked
+            };
             
             try {
                 const response = await fetch(`/api/guild/<%= guild.id %>/logging`, {
