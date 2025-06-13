@@ -82,6 +82,25 @@ class LicensingSystem:
         except psycopg2.Error as e:
             logger.error(f"Error generating serial code: {e}")
             return None
+
+    def create_unactivated_license(self, serial_code: str, purchased_by: int) -> bool:
+        """Create a license code that hasn't been activated yet (for Discord purchases)"""
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    # Insert new unactivated license
+                    cursor.execute('''
+                        INSERT INTO licenses (serial_code, created_by, is_active)
+                        VALUES (%s, %s, FALSE)
+                    ''', (serial_code, purchased_by))
+                    conn.commit()
+                    
+            logger.info(f"Created unactivated license: {serial_code} for user {purchased_by}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error creating unactivated license: {e}")
+            return False
     
     def activate_license(self, serial_code: str, guild_id: int) -> Dict[str, Any]:
         """

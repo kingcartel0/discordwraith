@@ -17,7 +17,8 @@ from utils.guild_config import GuildConfigDatabase
 from utils.persistent_views import persistent_view_manager
 from utils.status_monitor import SCStatusMonitor
 from utils.licensing import licensing_system
-from utils.license_views import LicensePromptView, LicenseInfoView
+from utils.license_views import LicensePromptView
+from utils.monetization import monetization_system
 import signal
 import atexit
 import time
