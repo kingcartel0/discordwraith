@@ -27,8 +27,8 @@ class MonetizationSystem:
             logger.info(f"Processing entitlement creation: {entitlement.id} for user {entitlement.user_id}")
             
             # Check if this is our license SKU
-            if entitlement.sku_id != self.license_sku_id:
-                logger.warning(f"Unknown SKU ID: {entitlement.sku_id}")
+            if str(entitlement.sku_id) != self.license_sku_id:
+                logger.warning(f"Unknown SKU ID: {entitlement.sku_id} (expected: {self.license_sku_id})")
                 return
             
             # Generate new license code
