@@ -560,19 +560,47 @@ app.get('/invite', (req, res) => {
     req.session.returnTo = `/server/${req.query.guild_id}/settings`;
   }
   
-  // Add redirect_uri parameter to invite URL for post-authorization callback
-  const protocol = req.get('x-forwarded-proto') || 'https';
-  const host = req.get('host');
-  const redirectUri = `${protocol}://${host}/invite/callback`;
-  
-  // Construct invite URL with redirect URI
+  // Construct invite URL - Discord bot invites don't support custom redirect_uri
   let inviteUrl = BOT_CONFIG.invite_url;
   if (req.query.guild_id) {
     inviteUrl += `&guild_id=${req.query.guild_id}`;
   }
-  inviteUrl += `&redirect_uri=${encodeURIComponent(redirectUri)}`;
   
   res.redirect(inviteUrl);
+});
+
+// API endpoint to check bot status in a guild
+app.get('/api/guild/:guildId/bot-status', requireAuth, async (req, res) => {
+  try {
+    const { guildId } = req.params;
+    
+    // Verify user has access to this guild
+    const guilds = await fetchUserGuilds(req.user.accessToken);
+    const guild = guilds?.find(g => g.id === guildId);
+    
+    if (!guild) {
+      return res.status(403).json({ error: 'Guild not found or access denied' });
+    }
+    
+    // Check if user has manage permissions
+    const hasManagePerms = (guild.permissions & 0x20) === 0x20 || (guild.permissions & 0x8) === 0x8;
+    if (!hasManagePerms) {
+      return res.status(403).json({ error: 'Insufficient permissions' });
+    }
+    
+    // Check bot presence in guild
+    const botPresent = await checkBotInGuild(guildId);
+    
+    res.json({ 
+      botPresent: botPresent,
+      guildId: guildId,
+      guildName: guild.name
+    });
+    
+  } catch (error) {
+    console.error('Bot status check error:', error);
+    res.status(500).json({ error: 'Failed to check bot status' });
+  }
 });
 
 // Callback route for post-bot-authorization redirect
@@ -711,9 +739,26 @@ async function executePythonScript(operation, guildId, config = null) {
 app.post('/api/guild/:guildId/verification', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
-    const config = req.body;
+    let config = req.body;
     
     console.log(`Saving verification config for guild ${guildId}:`, config);
+    
+    // Handle role creation if "create-new" is selected
+    if (config.verified_role === 'create-new') {
+      try {
+        const roleResult = await executePythonScript('create_verified_role', guildId, { name: 'Verified' });
+        if (roleResult.success && roleResult.role_id) {
+          config.verified_role = roleResult.role_id;
+          console.log(`Created new verified role with ID: ${roleResult.role_id}`);
+        } else {
+          console.error('Failed to create role:', roleResult.error);
+          return res.status(500).json({ error: 'Failed to create verification role' });
+        }
+      } catch (roleError) {
+        console.error('Error creating role:', roleError);
+        return res.status(500).json({ error: 'Failed to create verification role' });
+      }
+    }
     
     // Save to database using Python script
     const result = await executePythonScript('save_verification', guildId, config);

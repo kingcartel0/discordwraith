@@ -116,7 +116,9 @@
                                     </a>
                                 <% } else { %>
                                     <a href="/invite?guild_id=<%= guild.id %>" 
-                                       class="btn btn-outline"
+                                       class="btn btn-outline add-bot-link"
+                                       data-guild-id="<%= guild.id %>"
+                                       target="_blank"
                                        rel="noopener noreferrer">
                                         Add Bot to Server
                                     </a>
@@ -246,6 +248,53 @@
                 button.classList.add('active');
                 document.getElementById(tabId + '-tab').classList.add('active');
             });
+        });
+
+        // Handle bot authorization redirect
+        document.querySelectorAll('.add-bot-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                const guildId = link.dataset.guildId;
+                
+                // Store guild ID for redirect after bot authorization
+                localStorage.setItem('pendingBotAuth', guildId);
+                localStorage.setItem('botAuthTimestamp', Date.now().toString());
+            });
+        });
+
+        // Check for completed bot authorization and redirect
+        window.addEventListener('focus', async () => {
+            const pendingGuildId = localStorage.getItem('pendingBotAuth');
+            const authTimestamp = localStorage.getItem('botAuthTimestamp');
+            
+            if (pendingGuildId && authTimestamp) {
+                // Only check if authorization was recent (within 5 minutes)
+                const timeDiff = Date.now() - parseInt(authTimestamp);
+                if (timeDiff < 300000) { // 5 minutes
+                    try {
+                        // Check if bot is now present in the guild
+                        const response = await fetch(`/api/guild/${pendingGuildId}/bot-status`);
+                        const data = await response.json();
+                        
+                        if (data.botPresent) {
+                            // Clear storage and redirect
+                            localStorage.removeItem('pendingBotAuth');
+                            localStorage.removeItem('botAuthTimestamp');
+                            window.location.href = `/server/${pendingGuildId}/settings`;
+                        }
+                    } catch (error) {
+                        console.error('Error checking bot status:', error);
+                    }
+                } else {
+                    // Clear expired authorization attempt
+                    localStorage.removeItem('pendingBotAuth');
+                    localStorage.removeItem('botAuthTimestamp');
+                }
+            }
+        });
+
+        // Also check on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            window.dispatchEvent(new Event('focus'));
         });
 
         // Bot invitation function
