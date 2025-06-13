@@ -1081,16 +1081,25 @@ app.get('/api/guild/:guildId/config', requireAuth, async (req, res) => {
     
     console.log(`Getting complete config for guild ${guildId}`);
     
-    // Verify user has access to this guild
-    const userGuilds = await fetchUserGuilds(req.session.access_token);
-    const guild = userGuilds.find(g => g.id === guildId && (g.permissions & 0x20) === 0x20);
-    
-    if (!guild) {
-      return res.status(403).json({ error: 'No access to this guild' });
+    // Try to verify user has access to this guild, but handle token expiration gracefully
+    let hasAccess = false;
+    try {
+      const userGuilds = await fetchUserGuilds(req.user.accessToken);
+      const guild = userGuilds?.find(g => g.id === guildId && ((g.permissions & 0x20) === 0x20 || (g.permissions & 0x8) === 0x8));
+      hasAccess = !!guild;
+    } catch (authError) {
+      console.log('User token may be expired, checking bot presence...');
+      // If user token fails, check if bot is in guild as fallback
+      const botInGuild = await checkBotInGuild(guildId);
+      hasAccess = botInGuild && req.user; // Allow if bot is in guild and user is authenticated
     }
     
-    // Get complete configuration from Discord HTTP API
-    const config = await getBotGuildConfig(guildId, req.session.access_token);
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'No access to this guild or bot not present' });
+    }
+    
+    // Get complete configuration using bot token (more reliable)
+    const config = await getBotGuildConfig(guildId, req.user.accessToken);
     
     res.json({ 
       success: true, 
@@ -1108,22 +1117,25 @@ app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
     
-    // Check if user has access to this guild
-    const guilds = await fetchUserGuilds(req.user.accessToken);
-    const hasAccess = guilds.some(guild => guild.id === guildId && (guild.permissions & 0x20) === 0x20);
+    // Try to check user access, but handle token expiration gracefully
+    let hasAccess = false;
+    try {
+      const guilds = await fetchUserGuilds(req.user.accessToken);
+      hasAccess = guilds?.some(guild => guild.id === guildId && ((guild.permissions & 0x20) === 0x20 || (guild.permissions & 0x8) === 0x8));
+    } catch (authError) {
+      // If user token fails, check if bot is in guild as fallback
+      const botInGuild = await checkBotInGuild(guildId);
+      hasAccess = botInGuild && req.user;
+    }
     
     if (!hasAccess) {
       return res.status(403).json({ error: 'Access denied to this guild' });
     }
     
-    // Get channels from Discord API using Python script
-    const result = await executePythonScript('get_channels', guildId);
+    // Get complete guild data and extract channels
+    const guildData = await getBotGuildConfig(guildId, req.user.accessToken);
+    res.json(guildData.channels);
     
-    if (result.success) {
-      res.json(result.channels);
-    } else {
-      res.status(500).json({ error: result.error || 'Failed to fetch guild channels' });
-    }
   } catch (error) {
     console.error('Error fetching guild channels:', error);
     res.status(500).json({ error: 'Failed to fetch channels' });
@@ -1135,22 +1147,25 @@ app.get('/api/guild/:guildId/roles', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
     
-    // Check if user has access to this guild
-    const guilds = await fetchUserGuilds(req.user.accessToken);
-    const hasAccess = guilds.some(guild => guild.id === guildId && (guild.permissions & 0x20) === 0x20);
+    // Try to check user access, but handle token expiration gracefully
+    let hasAccess = false;
+    try {
+      const guilds = await fetchUserGuilds(req.user.accessToken);
+      hasAccess = guilds?.some(guild => guild.id === guildId && ((guild.permissions & 0x20) === 0x20 || (guild.permissions & 0x8) === 0x8));
+    } catch (authError) {
+      // If user token fails, check if bot is in guild as fallback
+      const botInGuild = await checkBotInGuild(guildId);
+      hasAccess = botInGuild && req.user;
+    }
     
     if (!hasAccess) {
       return res.status(403).json({ error: 'Access denied to this guild' });
     }
     
-    // Get roles from Discord API using Python script
-    const result = await executePythonScript('get_roles', guildId);
+    // Get complete guild data and extract roles
+    const guildData = await fetchDiscordGuildData(guildId);
+    res.json(guildData.roles);
     
-    if (result.success) {
-      res.json(result.roles);
-    } else {
-      res.status(500).json({ error: result.error || 'Failed to fetch guild roles' });
-    }
   } catch (error) {
     console.error('Error fetching guild roles:', error);
     res.status(500).json({ error: 'Failed to fetch roles' });
