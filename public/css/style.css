@@ -665,6 +665,303 @@ body {
     color: #a0aec0;
 }
 
+/* Status Page */
+.status-header {
+    background: linear-gradient(135deg, #0a0b0d 0%, #1a1d29 100%);
+    padding: 120px 0 60px;
+    text-align: center;
+}
+
+.status-header h1 {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    background: linear-gradient(45deg, #ffffff, #00d4ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.status-header p {
+    font-size: 1.2rem;
+    color: #a0aec0;
+    margin-bottom: 2rem;
+}
+
+.overall-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 2rem;
+}
+
+.status-indicator {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+}
+
+.status-indicator.operational {
+    background-color: #22c55e;
+    box-shadow: 0 0 10px rgba(34, 197, 94, 0.5);
+}
+
+.status-indicator.degraded {
+    background-color: #f59e0b;
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+}
+
+.status-indicator.major-outage {
+    background-color: #ef4444;
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.5);
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.1); opacity: 0.8; }
+}
+
+.status-content {
+    padding: 60px 0;
+    background: #0f1419;
+}
+
+.services-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 2rem;
+    margin-bottom: 4rem;
+}
+
+.service-card {
+    background: linear-gradient(135deg, #1a1d29 0%, #2d3748 100%);
+    border-radius: 15px;
+    padding: 2rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.service-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 20px 40px rgba(0, 212, 255, 0.1);
+}
+
+.service-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.service-header h3 {
+    color: #ffffff;
+    margin: 0;
+    font-size: 1.2rem;
+}
+
+.status-badge {
+    padding: 0.3rem 0.8rem;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.status-badge.operational {
+    background: rgba(34, 197, 94, 0.2);
+    color: #22c55e;
+    border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+.status-badge.degraded {
+    background: rgba(245, 158, 11, 0.2);
+    color: #f59e0b;
+    border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.status-badge.major-outage {
+    background: rgba(239, 68, 68, 0.2);
+    color: #ef4444;
+    border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.service-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 1rem;
+}
+
+.metric {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.metric-label {
+    color: #a0aec0;
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+
+.metric-value {
+    color: #ffffff;
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.status-history {
+    margin-bottom: 4rem;
+}
+
+.status-history h2 {
+    color: #00d4ff;
+    margin-bottom: 2rem;
+    font-size: 2rem;
+}
+
+.history-chart {
+    background: linear-gradient(135deg, #1a1d29 0%, #2d3748 100%);
+    border-radius: 15px;
+    padding: 2rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.chart-container {
+    margin-bottom: 1.5rem;
+    text-align: center;
+}
+
+#uptimeChart {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+}
+
+.chart-legend {
+    display: flex;
+    justify-content: center;
+    gap: 2rem;
+    flex-wrap: wrap;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    color: #a0aec0;
+}
+
+.legend-color {
+    width: 16px;
+    height: 3px;
+    border-radius: 2px;
+}
+
+.legend-color.bot { background: #00d4ff; }
+.legend-color.star-citizen { background: #ff6b6b; }
+.legend-color.discord-api { background: #4ecdc4; }
+.legend-color.database { background: #45b7d1; }
+
+.status-incidents {
+    margin-bottom: 4rem;
+}
+
+.status-incidents h2 {
+    color: #00d4ff;
+    margin-bottom: 2rem;
+    font-size: 2rem;
+}
+
+.incidents-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.incident-item {
+    background: linear-gradient(135deg, #1a1d29 0%, #2d3748 100%);
+    border-radius: 10px;
+    padding: 1.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+}
+
+.incident-status {
+    padding: 0.3rem 0.8rem;
+    border-radius: 15px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    background: rgba(34, 197, 94, 0.2);
+    color: #22c55e;
+    border: 1px solid rgba(34, 197, 94, 0.3);
+    white-space: nowrap;
+}
+
+.incident-content {
+    flex: 1;
+}
+
+.incident-content h4 {
+    color: #ffffff;
+    margin-bottom: 0.5rem;
+    font-size: 1.1rem;
+}
+
+.incident-content p {
+    color: #a0aec0;
+    line-height: 1.5;
+    margin-bottom: 0.5rem;
+}
+
+.incident-time {
+    color: #718096;
+    font-size: 0.9rem;
+}
+
+.status-footer {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 2rem;
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.refresh-info,
+.contact-info {
+    text-align: center;
+}
+
+.refresh-info p,
+.contact-info p {
+    color: #a0aec0;
+    margin-bottom: 1rem;
+}
+
+#refreshBtn {
+    background: rgba(0, 212, 255, 0.1);
+    border: 1px solid rgba(0, 212, 255, 0.3);
+    color: #00d4ff;
+    padding: 0.5rem 1.5rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+#refreshBtn:hover {
+    background: rgba(0, 212, 255, 0.2);
+    border-color: #00d4ff;
+}
+
 /* Responsive Design */
 @media (max-width: 768px) {
     .hero-title {
@@ -691,12 +988,35 @@ body {
     
     .features-grid,
     .commands-grid,
-    .highlights-grid {
+    .highlights-grid,
+    .services-grid {
         grid-template-columns: 1fr;
     }
     
     .section-title {
         font-size: 2rem;
+    }
+    
+    .status-header h1 {
+        font-size: 2.5rem;
+    }
+    
+    .chart-legend {
+        gap: 1rem;
+    }
+    
+    .incident-item {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .status-footer {
+        grid-template-columns: 1fr;
+        text-align: center;
+    }
+    
+    .service-metrics {
+        grid-template-columns: repeat(2, 1fr);
     }
 }
 

@@ -108,6 +108,10 @@ app.get('/features', (req, res) => {
   res.render('features', { config: BOT_CONFIG });
 });
 
+app.get('/status', (req, res) => {
+  res.render('status', { config: BOT_CONFIG });
+});
+
 app.get('/invite', (req, res) => {
   res.redirect(BOT_CONFIG.invite_url);
 });
@@ -120,6 +124,61 @@ app.get('/api/stats', (req, res) => {
     commands: BOT_CONFIG.all_commands.length,
     uptime: "99.9%"
   });
+});
+
+// Real-time status API endpoints
+app.get('/api/status', async (req, res) => {
+  try {
+    // This would connect to your actual bot's status
+    const status = {
+      bot: {
+        status: "operational",
+        uptime: "99.9%",
+        guilds: 130,
+        response_time: 142,
+        last_restart: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+      },
+      star_citizen: {
+        status: "operational",
+        pu_status: "operational",
+        ptu_status: "operational",
+        website_status: "operational",
+        response_time: 89
+      },
+      database: {
+        status: "operational",
+        response_time: 23,
+        connections: 12
+      },
+      discord_api: {
+        status: "operational", 
+        response_time: 156
+      }
+    };
+    
+    res.json(status);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch status' });
+  }
+});
+
+app.get('/api/status/history', (req, res) => {
+  // Mock 24h history data - in production this would come from monitoring database
+  const history = [];
+  const now = Date.now();
+  
+  for (let i = 24; i >= 0; i--) {
+    const timestamp = new Date(now - (i * 60 * 60 * 1000));
+    history.push({
+      timestamp: timestamp.toISOString(),
+      bot_uptime: Math.random() > 0.01 ? 100 : 0,
+      star_citizen_api: Math.random() > 0.05 ? 100 : 0,
+      discord_api: Math.random() > 0.02 ? 100 : 0,
+      database: Math.random() > 0.01 ? 100 : 0
+    });
+  }
+  
+  res.json(history);
 });
 
 app.listen(PORT, '0.0.0.0', () => {
