@@ -44,6 +44,51 @@ intents.members = True
 
 bot = commands.Bot(command_prefix='!', intents=intents, help_command=None)
 
+# Helper function for license enforcement
+async def check_license_and_respond(interaction: discord.Interaction) -> bool:
+    """
+    Check license status and respond appropriately if unlicensed.
+    Returns True if licensed or bot manager, False if blocked by license check.
+    """
+    # Bot managers bypass license checks
+    if is_bot_manager(interaction.user.id):
+        return True
+    
+    # Check if guild has active license
+    if licensing_system.check_guild_license(interaction.guild.id):
+        return True
+    
+    # Guild needs license activation
+    embed = discord.Embed(
+        title="🔒 License Required",
+        description="This server requires an active license to use bot commands.",
+        color=discord.Color.orange()
+    )
+    
+    # Check if user can activate license (admin/owner)
+    if interaction.user.guild_permissions.administrator or interaction.user == interaction.guild.owner:
+        embed.add_field(
+            name="How to activate:",
+            value="1. Get a license code from a bot manager\n2. Click the button below\n3. Enter your CARTEL-XXXXXXXXXXXXXXX code",
+            inline=False
+        )
+        view = LicensePromptView()
+    else:
+        embed.add_field(
+            name="Contact Administrator:",
+            value="Ask a server administrator to activate a license for this server.",
+            inline=False
+        )
+        view = None
+    
+    embed.set_footer(text="Only administrators can activate licenses")
+    
+    if view:
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+    else:
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+    return False
+
 # Initialize components
 config = Config()
 verifier = StarCitizenVerifier()
@@ -2622,7 +2667,14 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
 @app_commands.describe(sc_handle="Your Star Citizen handle")
 async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
     """Generate a unique verification code for profile verification"""
-    await interaction.response.defer(ephemeral=True)
+    # Check license enforcement
+    if not await check_license_and_respond(interaction):
+        return
+    
+    try:
+        await interaction.response.defer(ephemeral=True)
+    except discord.NotFound:
+        return
     
     # Check if user is already verified
     existing_user = db.get_verified_user(interaction.user.id)
@@ -2720,24 +2772,9 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
 @bot.tree.command(name="check_code", description="Check your current verification code status")
 async def slash_check_code(interaction: discord.Interaction):
     """Check the user's current verification code status"""
-    # Check license first (bypass for bot managers)
-    if not is_bot_manager(interaction.user.id):
-        if not licensing_system.check_guild_license(interaction.guild.id):
-            embed = discord.Embed(
-                title="🔒 License Required",
-                description="This server requires an active license to use bot commands.",
-                color=discord.Color.orange()
-            )
-            embed.add_field(
-                name="How to activate:",
-                value="1. Get a license code from a bot manager\n2. Click the button below\n3. Enter your CARTEL-XXXXXXXXXXXXXXX code",
-                inline=False
-            )
-            embed.set_footer(text="Contact your server administrators for a license code")
-            
-            view = LicensePromptView()
-            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
-            return
+    # Check license enforcement
+    if not await check_license_and_respond(interaction):
+        return
     
     user_id = interaction.user.id
     
