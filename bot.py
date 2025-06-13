@@ -6237,7 +6237,7 @@ class RestartConfirmationView(discord.ui.View):
         # Use os._exit to avoid SystemExit exception issues
         os._exit(0)
     
-    @discord.ui.button(label='Cancel', style=discord.ButtonStyle.secondary, emoji='❌')
+    @discord.ui.button(label='Cancel', style=discord.ButtonStyle.secondary, emoji='❌', custom_id='cancel_restart_bot')
     async def cancel_restart(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Cancel the restart"""
         embed = discord.Embed(
@@ -6887,20 +6887,23 @@ async def wipe_all_purchases_command(interaction: discord.Interaction):
         
         # Get current data counts for confirmation display
         try:
-            # Count purchases
-            import psycopg2
-            conn = psycopg2.connect(DATABASE_URL)
-            cursor = conn.cursor()
-            
-            cursor.execute("SELECT COUNT(*) FROM purchase_records")
-            purchase_count = cursor.fetchone()[0]
-            
-            cursor.execute("SELECT COUNT(*) FROM license_codes")
-            license_count = cursor.fetchone()[0]
-            
-            cursor.close()
-            conn.close()
-            
+            from utils.database import get_database_connection
+            conn = get_database_connection()
+            if conn:
+                cursor = conn.cursor()
+                
+                cursor.execute("SELECT COUNT(*) FROM purchase_records")
+                purchase_count = cursor.fetchone()[0]
+                
+                cursor.execute("SELECT COUNT(*) FROM license_codes")
+                license_count = cursor.fetchone()[0]
+                
+                cursor.close()
+                conn.close()
+            else:
+                purchase_count = 0
+                license_count = 0
+                
         except Exception as e:
             logger.error(f"Error counting data before wipe: {e}")
             purchase_count = 0
@@ -6961,30 +6964,33 @@ class WipeAllPurchasesConfirmationView(discord.ui.View):
             }
             
             try:
-                import psycopg2
-                conn = psycopg2.connect(DATABASE_URL)
-                cursor = conn.cursor()
-                
-                # Wipe purchase records
-                cursor.execute("DELETE FROM purchase_records")
-                wipe_results["purchase_records"] = True
-                logger.info("Wiped all purchase records")
-                
-                # Wipe all license codes
-                cursor.execute("DELETE FROM license_codes")
-                wipe_results["license_codes"] = True
-                logger.info("Wiped all license codes")
-                
-                # Commit all changes
-                conn.commit()
-                cursor.close()
-                conn.close()
-                
-                logger.info("Successfully completed full purchase data wipe")
+                from utils.database import get_database_connection
+                conn = get_database_connection()
+                if conn:
+                    cursor = conn.cursor()
+                    
+                    # Wipe purchase records
+                    cursor.execute("DELETE FROM purchase_records")
+                    wipe_results["purchase_records"] = True
+                    logger.info("Wiped all purchase records")
+                    
+                    # Wipe all license codes
+                    cursor.execute("DELETE FROM license_codes")
+                    wipe_results["license_codes"] = True
+                    logger.info("Wiped all license codes")
+                    
+                    # Commit all changes
+                    conn.commit()
+                    cursor.close()
+                    conn.close()
+                    
+                    logger.info("Successfully completed full purchase data wipe")
+                else:
+                    logger.error("Failed to get database connection for wipe operation")
                 
             except Exception as e:
                 logger.error(f"Error during purchase data wipe: {e}")
-                if 'conn' in locals():
+                if 'conn' in locals() and conn:
                     try:
                         conn.rollback()
                         conn.close()
