@@ -26,12 +26,19 @@ class LicensingSystem:
                         CREATE TABLE IF NOT EXISTS licenses (
                             id SERIAL PRIMARY KEY,
                             serial_code VARCHAR(23) UNIQUE NOT NULL,  -- CARTEL- + 15 digits
+                            transaction_id TEXT,  -- Transaction ID from Discord monetization
                             guild_id BIGINT UNIQUE,  -- Only one license per guild
                             activated_at TIMESTAMP WITH TIME ZONE,
                             created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
                             created_by BIGINT,  -- Discord user ID who generated it
                             is_active BOOLEAN DEFAULT FALSE
                         )
+                    ''')
+                    
+                    # Add transaction_id column if it doesn't exist (for existing databases)
+                    cursor.execute('''
+                        ALTER TABLE licenses 
+                        ADD COLUMN IF NOT EXISTS transaction_id TEXT
                     ''')
                     
                     # Create index for faster lookups
@@ -42,6 +49,10 @@ class LicensingSystem:
                     cursor.execute('''
                         CREATE INDEX IF NOT EXISTS idx_licenses_guild_id 
                         ON licenses(guild_id)
+                    ''')
+                    cursor.execute('''
+                        CREATE INDEX IF NOT EXISTS idx_licenses_transaction_id 
+                        ON licenses(transaction_id)
                     ''')
                     
                     conn.commit()
@@ -83,19 +94,19 @@ class LicensingSystem:
             logger.error(f"Error generating serial code: {e}")
             return None
 
-    def create_unactivated_license(self, serial_code: str, purchased_by: int) -> bool:
+    def create_unactivated_license(self, serial_code: str, purchased_by: int, transaction_id: str = None) -> bool:
         """Create a license code that hasn't been activated yet (for Discord purchases)"""
         try:
             with psycopg2.connect(self.database_url) as conn:
                 with conn.cursor() as cursor:
-                    # Insert new unactivated license
+                    # Insert new unactivated license with transaction ID
                     cursor.execute('''
-                        INSERT INTO licenses (serial_code, created_by, is_active)
-                        VALUES (%s, %s, FALSE)
-                    ''', (serial_code, purchased_by))
+                        INSERT INTO licenses (serial_code, created_by, transaction_id, is_active)
+                        VALUES (%s, %s, %s, FALSE)
+                    ''', (serial_code, purchased_by, transaction_id))
                     conn.commit()
                     
-            logger.info(f"Created unactivated license: {serial_code} for user {purchased_by}")
+            logger.info(f"Created unactivated license: {serial_code} for user {purchased_by} with transaction ID: {transaction_id}")
             return True
             
         except Exception as e:
@@ -192,7 +203,7 @@ class LicensingSystem:
             with psycopg2.connect(self.database_url) as conn:
                 with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
                     cursor.execute('''
-                        SELECT serial_code, activated_at, created_at
+                        SELECT serial_code, transaction_id, activated_at, created_at
                         FROM licenses 
                         WHERE guild_id = %s AND is_active = TRUE
                     ''', (guild_id,))
@@ -201,6 +212,55 @@ class LicensingSystem:
         except psycopg2.Error as e:
             logger.error(f"Error getting guild license info: {e}")
             return None
+    
+    def search_license_by_transaction_id(self, transaction_id: str) -> Optional[Dict[str, Any]]:
+        """Search for a license using transaction ID"""
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
+                    cursor.execute('''
+                        SELECT serial_code, transaction_id, guild_id, activated_at, created_at, created_by, is_active
+                        FROM licenses 
+                        WHERE transaction_id = %s
+                    ''', (transaction_id,))
+                    return cursor.fetchone()
+                    
+        except psycopg2.Error as e:
+            logger.error(f"Error searching license by transaction ID: {e}")
+            return None
+    
+    def search_license_by_serial(self, serial_code: str) -> Optional[Dict[str, Any]]:
+        """Search for a license using serial code"""
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
+                    cursor.execute('''
+                        SELECT serial_code, transaction_id, guild_id, activated_at, created_at, created_by, is_active
+                        FROM licenses 
+                        WHERE serial_code = %s
+                    ''', (serial_code,))
+                    return cursor.fetchone()
+                    
+        except psycopg2.Error as e:
+            logger.error(f"Error searching license by serial code: {e}")
+            return None
+    
+    def get_purchase_history(self, user_id: int) -> List[Dict[str, Any]]:
+        """Get all licenses purchased by a user"""
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
+                    cursor.execute('''
+                        SELECT serial_code, transaction_id, guild_id, activated_at, created_at, is_active
+                        FROM licenses 
+                        WHERE created_by = %s
+                        ORDER BY created_at DESC
+                    ''', (user_id,))
+                    return cursor.fetchall() or []
+                    
+        except psycopg2.Error as e:
+            logger.error(f"Error getting purchase history for user {user_id}: {e}")
+            return []
     
     def list_all_licenses(self, created_by: int = None) -> list:
         """List all licenses, optionally filtered by creator"""

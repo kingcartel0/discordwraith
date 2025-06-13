@@ -27,6 +27,7 @@ class MonetizationSystem:
                 CREATE TABLE IF NOT EXISTS purchase_records (
                     id SERIAL PRIMARY KEY,
                     entitlement_id TEXT UNIQUE NOT NULL,
+                    transaction_id TEXT,
                     user_id BIGINT NOT NULL,
                     license_code TEXT UNIQUE NOT NULL,
                     sku_id TEXT NOT NULL,
@@ -34,6 +35,18 @@ class MonetizationSystem:
                     dm_sent BOOLEAN DEFAULT FALSE,
                     dm_failed BOOLEAN DEFAULT FALSE
                 )
+            ''')
+            
+            # Add transaction_id column if it doesn't exist (for existing databases)
+            cursor.execute('''
+                ALTER TABLE purchase_records 
+                ADD COLUMN IF NOT EXISTS transaction_id TEXT
+            ''')
+            
+            # Create index for transaction_id searches
+            cursor.execute('''
+                CREATE INDEX IF NOT EXISTS idx_purchase_records_transaction_id 
+                ON purchase_records(transaction_id)
             ''')
             
             conn.commit()
