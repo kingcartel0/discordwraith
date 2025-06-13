@@ -2,10 +2,13 @@ const express = require('express');
 const helmet = require('helmet');
 const compression = require('compression');
 const path = require('path');
-const { sessionConfig, passport, requireAuth, requireManageServer, fetchUserGuilds, DISCORD_CLIENT_ID, DISCORD_REDIRECT_URI } = require('./auth');
+const { sessionConfig, passport, requireAuth, requireManageServer, fetchUserGuilds, DISCORD_CLIENT_ID, DISCORD_REDIRECT_URI, getRedirectURI } = require('./auth');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// Trust proxy for HTTPS handling in Replit
+app.set('trust proxy', 1);
 
 // Session middleware (must be before passport)
 app.use(require('express-session')(sessionConfig));
@@ -13,6 +16,15 @@ app.use(require('express-session')(sessionConfig));
 // Passport middleware
 app.use(passport.initialize());
 app.use(passport.session());
+
+// HTTPS redirect middleware for Replit
+app.use((req, res, next) => {
+  // Force HTTPS in Replit environment
+  if (req.get('x-forwarded-proto') !== 'https') {
+    return res.redirect(`https://${req.get('host')}${req.originalUrl}`);
+  }
+  next();
+});
 
 // Security and compression middleware
 app.use(helmet({
@@ -25,6 +37,11 @@ app.use(helmet({
       imgSrc: ["'self'", "data:", "https:", "https://cdn.discordapp.com"],
       connectSrc: ["'self'", "https://discord.com", "https://discordapp.com"]
     }
+  },
+  hsts: {
+    maxAge: 31536000,
+    includeSubDomains: true,
+    preload: true
   }
 }));
 app.use(compression());
@@ -35,6 +52,12 @@ app.set('views', path.join(__dirname, 'views'));
 
 // Static files
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Make request object available in templates
+app.use((req, res, next) => {
+  res.locals.req = req;
+  next();
+});
 
 // Bot configuration
 const BOT_CONFIG = {
@@ -209,15 +232,39 @@ app.get('/auth/discord', (req, res, next) => {
   console.log('Starting Discord OAuth2 authentication');
   console.log('Session ID:', req.sessionID);
   console.log('Return to URL stored:', req.session.returnTo);
-  passport.authenticate('discord')(req, res, next);
+  console.log('Request host:', req.get('host'));
+  console.log('Request protocol:', req.get('x-forwarded-proto') || req.protocol);
+  
+  // Create dynamic Discord strategy for this request
+  const dynamicRedirectURI = getRedirectURI(req);
+  console.log('Using redirect URI:', dynamicRedirectURI);
+  
+  // Update the Discord strategy with the correct redirect URI
+  passport.use('discord-dynamic', new (require('passport-discord').Strategy)({
+    clientID: process.env.DISCORD_CLIENT_ID,
+    clientSecret: process.env.DISCORD_CLIENT_SECRET,
+    callbackURL: dynamicRedirectURI,
+    scope: ['identify', 'guilds']
+  }, async (accessToken, refreshToken, profile, done) => {
+    try {
+      profile.accessToken = accessToken;
+      profile.refreshToken = refreshToken;
+      return done(null, profile);
+    } catch (error) {
+      return done(error, null);
+    }
+  }));
+  
+  passport.authenticate('discord-dynamic')(req, res, next);
 });
 
 app.get('/auth/discord/callback', 
-  passport.authenticate('discord', { failureRedirect: '/auth/error' }),
+  passport.authenticate('discord-dynamic', { failureRedirect: '/auth/error' }),
   async (req, res) => {
     try {
       console.log('Auth callback - User authenticated:', req.user ? 'Yes' : 'No');
       console.log('Auth callback - User ID:', req.user?.id);
+      console.log('Auth callback - Host:', req.get('host'));
       
       if (!req.user) {
         console.error('No user object in auth callback');
@@ -230,11 +277,15 @@ app.get('/auth/discord/callback',
       req.user.guilds = guilds;
       console.log('Fetched guilds count:', guilds.length);
       
-      // Redirect to bot dashboard or the page they were trying to access
+      // Ensure HTTPS redirect URL
+      const protocol = req.get('x-forwarded-proto') || 'https';
+      const host = req.get('host');
       const returnTo = req.session.returnTo || '/bot-dashboard';
-      console.log('Redirecting to:', returnTo);
+      const fullReturnUrl = returnTo.startsWith('http') ? returnTo : `${protocol}://${host}${returnTo}`;
+      
+      console.log('Redirecting to:', fullReturnUrl);
       delete req.session.returnTo;
-      res.redirect(returnTo);
+      res.redirect(fullReturnUrl);
     } catch (error) {
       console.error('Error in auth callback:', error);
       res.redirect('/auth/error');
