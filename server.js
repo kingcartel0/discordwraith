@@ -215,8 +215,8 @@ app.get('/auth/discord/callback',
       const guilds = await fetchUserGuilds(req.user.accessToken);
       req.user.guilds = guilds;
       
-      // Redirect to dashboard or the page they were trying to access
-      const returnTo = req.session.returnTo || '/dashboard';
+      // Redirect to bot dashboard or the page they were trying to access
+      const returnTo = req.session.returnTo || '/bot-dashboard';
       delete req.session.returnTo;
       res.redirect(returnTo);
     } catch (error) {
@@ -242,8 +242,8 @@ app.get('/auth/error', (req, res) => {
   });
 });
 
-// Dashboard route
-app.get('/dashboard', requireAuth, async (req, res) => {
+// Bot Dashboard route (main dashboard)
+app.get('/bot-dashboard', requireAuth, async (req, res) => {
   try {
     // Refresh guild data
     const guilds = await fetchUserGuilds(req.user.accessToken);
@@ -255,31 +255,37 @@ app.get('/dashboard', requireAuth, async (req, res) => {
       (guild.permissions & 0x8) === 0x8       // ADMINISTRATOR
     );
     
-    res.render('dashboard', { 
+    res.render('bot-dashboard', { 
       user: req.user, 
       guilds: manageableGuilds,
-      config: BOT_CONFIG 
+      config: BOT_CONFIG,
+      currentPage: 'bot-dashboard'
     });
   } catch (error) {
-    console.error('Dashboard error:', error);
+    console.error('Bot dashboard error:', error);
     res.render('error', { 
       error: 'Dashboard Error', 
-      message: 'Failed to load dashboard. Please try again.' 
+      message: 'Failed to load bot dashboard. Please try again.' 
     });
   }
 });
 
+// Legacy dashboard route - redirect to bot dashboard
+app.get('/dashboard', requireAuth, (req, res) => {
+  res.redirect('/bot-dashboard');
+});
+
 // Routes
 app.get('/', (req, res) => {
-  res.render('index', { config: BOT_CONFIG, user: req.user });
+  res.render('index', { config: BOT_CONFIG, user: req.user, currentPage: 'index' });
 });
 
 app.get('/commands', (req, res) => {
-  res.render('commands', { config: BOT_CONFIG, user: req.user });
+  res.render('commands', { config: BOT_CONFIG, user: req.user, currentPage: 'commands' });
 });
 
 app.get('/features', (req, res) => {
-  res.render('features', { config: BOT_CONFIG, user: req.user });
+  res.render('features', { config: BOT_CONFIG, user: req.user, currentPage: 'features' });
 });
 
 app.get('/status', (req, res) => {

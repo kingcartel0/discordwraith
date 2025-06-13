@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bot Dashboard - <%= config.name %></title>
+    <meta name="description" content="Manage your Star Citizen Discord bot configuration">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <h1><%= config.name %></h1>
+            </div>
+            <div class="nav-links">
+                <a href="/" class="nav-link">Home</a>
+                <a href="/features" class="nav-link">Features</a>
+                <a href="/commands" class="nav-link">Commands</a>
+                <a href="/status" class="nav-link">Status</a>
+                <a href="/bot-dashboard" class="nav-link active">Bot Dashboard</a>
+                <a href="/auth/logout" class="nav-link">Logout</a>
+                <div class="user-info">
+                    <img src="https://cdn.discordapp.com/avatars/<%= user.id %>/<%= user.avatar %>.png" alt="Avatar" class="user-avatar">
+                    <span class="username"><%= user.username %></span>
+                </div>
+                <a href="/invite" class="nav-link invite-btn">Add to Server</a>
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        <section class="dashboard-hero">
+            <div class="container">
+                <div class="dashboard-header">
+                    <div class="bot-welcome">
+                        <div class="bot-avatar">
+                            <img src="https://cdn.discordapp.com/app-icons/923243165090197582/c0ff1a7e9ff84b65b4f8b80dd5ec3e50.png" alt="Bot Avatar" class="bot-avatar-large">
+                        </div>
+                        <div class="welcome-text">
+                            <h1>Star Citizen Bot Dashboard</h1>
+                            <p>Configure and manage your Star Citizen verification bot</p>
+                            <div class="bot-stats">
+                                <div class="stat-item">
+                                    <span class="stat-value">130+</span>
+                                    <span class="stat-label">Servers</span>
+                                </div>
+                                <div class="stat-item">
+                                    <span class="stat-value">99.9%</span>
+                                    <span class="stat-label">Uptime</span>
+                                </div>
+                                <div class="stat-item">
+                                    <span class="stat-value">24/7</span>
+                                    <span class="stat-label">Active</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="bot-dashboard-content">
+            <div class="container">
+                <div class="dashboard-tabs">
+                    <button class="tab-button active" data-tab="servers">My Servers</button>
+                    <button class="tab-button" data-tab="configuration">Configuration</button>
+                    <button class="tab-button" data-tab="monitoring">Monitoring</button>
+                    <button class="tab-button" data-tab="licensing">Licensing</button>
+                </div>
+
+                <!-- Servers Tab -->
+                <div class="tab-content active" id="servers-tab">
+                    <div class="servers-grid">
+                        <% if (guilds && guilds.length > 0) { %>
+                            <% guilds.forEach(guild => { %>
+                            <div class="server-card">
+                                <div class="server-header">
+                                    <% if (guild.icon) { %>
+                                        <img src="https://cdn.discordapp.com/icons/<%= guild.id %>/<%= guild.icon %>.png" alt="<%= guild.name %> Icon" class="server-icon-medium">
+                                    <% } else { %>
+                                        <div class="server-icon-placeholder-medium">
+                                            <%= guild.name.charAt(0).toUpperCase() %>
+                                        </div>
+                                    <% } %>
+                                    <div class="server-info">
+                                        <h3><%= guild.name %></h3>
+                                        <p class="server-id">ID: <%= guild.id %></p>
+                                        <div class="server-permissions">
+                                            <% if ((guild.permissions & 0x8) === 0x8) { %>
+                                                <span class="permission-badge admin">Administrator</span>
+                                            <% } else if ((guild.permissions & 0x20) === 0x20) { %>
+                                                <span class="permission-badge manage">Manage Server</span>
+                                            <% } %>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="server-controls">
+                                    <div class="control-group">
+                                        <h4>Quick Setup</h4>
+                                        <div class="control-buttons">
+                                            <button class="btn btn-small btn-primary" onclick="inviteBot('<%= guild.id %>')">
+                                                Add Bot
+                                            </button>
+                                            <button class="btn btn-small btn-secondary" onclick="configureServer('<%= guild.id %>')">
+                                                Configure
+                                            </button>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="control-group">
+                                        <h4>Bot Status</h4>
+                                        <div class="status-indicator">
+                                            <span class="status-dot online"></span>
+                                            <span>Bot Online</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <% }); %>
+                        <% } else { %>
+                            <div class="empty-servers">
+                                <div class="empty-icon">🤖</div>
+                                <h3>No Manageable Servers</h3>
+                                <p>You don't have manage permissions in any Discord servers, or the bot isn't added to your servers yet.</p>
+                                <a href="<%= config.invite_url %>" class="btn btn-primary" target="_blank">Add Bot to Server</a>
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+
+                <!-- Configuration Tab -->
+                <div class="tab-content" id="configuration-tab">
+                    <div class="config-grid">
+                        <div class="config-card">
+                            <h3>🔐 Verification Settings</h3>
+                            <p>Configure Star Citizen account verification requirements</p>
+                            <div class="config-options">
+                                <div class="config-item">
+                                    <label>Required Organization:</label>
+                                    <input type="text" placeholder="e.g., TEST, CARTEL" class="config-input">
+                                </div>
+                                <div class="config-item">
+                                    <label>Verification Role:</label>
+                                    <select class="config-select">
+                                        <option>Select a role...</option>
+                                        <option>@Verified</option>
+                                        <option>@Member</option>
+                                        <option>@Citizen</option>
+                                    </select>
+                                </div>
+                                <button class="btn btn-primary">Save Verification Settings</button>
+                            </div>
+                        </div>
+
+                        <div class="config-card">
+                            <h3>📊 Status Monitoring</h3>
+                            <p>Set up Star Citizen API status monitoring</p>
+                            <div class="config-options">
+                                <div class="config-item">
+                                    <label>Updates Channel:</label>
+                                    <select class="config-select">
+                                        <option>Select a channel...</option>
+                                        <option>#general</option>
+                                        <option>#updates</option>
+                                        <option>#star-citizen</option>
+                                    </select>
+                                </div>
+                                <div class="config-item">
+                                    <label>Notification Level:</label>
+                                    <select class="config-select">
+                                        <option>All Status Changes</option>
+                                        <option>Issues Only</option>
+                                        <option>Major Outages Only</option>
+                                    </select>
+                                </div>
+                                <button class="btn btn-primary">Save Monitoring Settings</button>
+                            </div>
+                        </div>
+
+                        <div class="config-card">
+                            <h3>🏢 Server Management</h3>
+                            <p>General bot configuration and permissions</p>
+                            <div class="config-options">
+                                <div class="config-item">
+                                    <label>Log Channel:</label>
+                                    <select class="config-select">
+                                        <option>Select a channel...</option>
+                                        <option>#bot-logs</option>
+                                        <option>#admin-logs</option>
+                                        <option>#moderation</option>
+                                    </select>
+                                </div>
+                                <div class="config-item">
+                                    <label>Command Prefix:</label>
+                                    <input type="text" value="!" class="config-input" maxlength="3">
+                                </div>
+                                <button class="btn btn-primary">Save Server Settings</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Monitoring Tab -->
+                <div class="tab-content" id="monitoring-tab">
+                    <div class="monitoring-grid">
+                        <div class="monitor-card">
+                            <h3>🚀 Star Citizen API Status</h3>
+                            <div class="status-grid">
+                                <div class="status-item">
+                                    <span class="status-dot operational"></span>
+                                    <span class="status-label">Persistent Universe</span>
+                                    <span class="status-value">Operational</span>
+                                </div>
+                                <div class="status-item">
+                                    <span class="status-dot operational"></span>
+                                    <span class="status-label">Public Test Universe</span>
+                                    <span class="status-value">Operational</span>
+                                </div>
+                                <div class="status-item">
+                                    <span class="status-dot operational"></span>
+                                    <span class="status-label">RSI Website</span>
+                                    <span class="status-value">Operational</span>
+                                </div>
+                                <div class="status-item">
+                                    <span class="status-dot operational"></span>
+                                    <span class="status-label">Electronic Access</span>
+                                    <span class="status-value">Operational</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="monitor-card">
+                            <h3>🤖 Bot Performance</h3>
+                            <div class="performance-metrics">
+                                <div class="metric">
+                                    <div class="metric-value">142ms</div>
+                                    <div class="metric-label">Response Time</div>
+                                </div>
+                                <div class="metric">
+                                    <div class="metric-value">99.9%</div>
+                                    <div class="metric-label">Uptime</div>
+                                </div>
+                                <div class="metric">
+                                    <div class="metric-value">130</div>
+                                    <div class="metric-label">Active Servers</div>
+                                </div>
+                                <div class="metric">
+                                    <div class="metric-value">33</div>
+                                    <div class="metric-label">Commands</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="monitor-card">
+                            <h3>📈 Usage Analytics</h3>
+                            <div class="analytics-chart">
+                                <div class="chart-placeholder">
+                                    <p>Command usage and verification statistics would be displayed here</p>
+                                    <div class="chart-bars">
+                                        <div class="bar" style="height: 60%"></div>
+                                        <div class="bar" style="height: 80%"></div>
+                                        <div class="bar" style="height: 45%"></div>
+                                        <div class="bar" style="height: 90%"></div>
+                                        <div class="bar" style="height: 70%"></div>
+                                        <div class="bar" style="height: 55%"></div>
+                                        <div class="bar" style="height: 85%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Licensing Tab -->
+                <div class="tab-content" id="licensing-tab">
+                    <div class="licensing-grid">
+                        <div class="license-card">
+                            <h3>🎫 Premium Features</h3>
+                            <div class="license-status">
+                                <span class="license-badge premium">Premium Active</span>
+                                <p>Your server has access to all premium features</p>
+                            </div>
+                            <div class="premium-features">
+                                <div class="feature-item">
+                                    <span class="feature-icon">✅</span>
+                                    <span>Advanced Status Monitoring</span>
+                                </div>
+                                <div class="feature-item">
+                                    <span class="feature-icon">✅</span>
+                                    <span>Custom Verification Workflows</span>
+                                </div>
+                                <div class="feature-item">
+                                    <span class="feature-icon">✅</span>
+                                    <span>Priority Support</span>
+                                </div>
+                                <div class="feature-item">
+                                    <span class="feature-icon">✅</span>
+                                    <span>Advanced Analytics</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="license-card">
+                            <h3>🔑 License Management</h3>
+                            <div class="license-info">
+                                <div class="info-row">
+                                    <span class="info-label">License Type:</span>
+                                    <span class="info-value">Premium</span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="info-label">Valid Until:</span>
+                                    <span class="info-value">Unlimited</span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="info-label">Server Limit:</span>
+                                    <span class="info-value">Unlimited</span>
+                                </div>
+                            </div>
+                            <button class="btn btn-secondary">Manage License</button>
+                        </div>
+
+                        <div class="license-card">
+                            <h3>💎 Upgrade Options</h3>
+                            <p>Unlock additional features and priority support</p>
+                            <div class="upgrade-options">
+                                <div class="upgrade-tier">
+                                    <h4>Enterprise</h4>
+                                    <p>Advanced features for large organizations</p>
+                                    <button class="btn btn-primary">Learn More</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h3><%= config.name %></h3>
+                    <p><%= config.description %></p>
+                </div>
+                <div class="footer-section">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="/">Home</a></li>
+                        <li><a href="/features">Features</a></li>
+                        <li><a href="/commands">Commands</a></li>
+                        <li><a href="/status">Status</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Support</h4>
+                    <ul>
+                        <li><a href="<%= config.invite_url %>">Add Bot</a></li>
+                        <li><a href="/commands">Documentation</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2025 <%= config.name %>. Professional Discord bot for Star Citizen organizations.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Tab functionality
+        document.querySelectorAll('.tab-button').forEach(button => {
+            button.addEventListener('click', () => {
+                const tabId = button.dataset.tab;
+                
+                // Remove active class from all tabs and buttons
+                document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+                
+                // Add active class to clicked button and corresponding content
+                button.classList.add('active');
+                document.getElementById(tabId + '-tab').classList.add('active');
+            });
+        });
+
+        // Bot invitation function
+        function inviteBot(guildId) {
+            const inviteUrl = `<%= config.invite_url %>&guild_id=${guildId}`;
+            window.open(inviteUrl, '_blank');
+        }
+
+        // Server configuration function
+        function configureServer(guildId) {
+            alert(`Opening configuration for server ID: ${guildId}\nThis would typically open a detailed configuration modal or page.`);
+        }
+    </script>
+</body>
+</html>
