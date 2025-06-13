@@ -49,7 +49,7 @@ Update the monetization system with your SKU ID:
 ```python
 # Configured in utils/monetization.py:
 def __init__(self):
-    self.license_sku_id = "1382874687205281895"  # CARTEL Bot License SKU ID
+    self.license_sku_id = "1382892988174172170"  # CARTEL Bot License SKU ID
 ```
 
 ### 3. Database Setup

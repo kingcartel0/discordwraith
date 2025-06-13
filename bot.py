@@ -6119,10 +6119,10 @@ class RestartConfirmationView(discord.ui.View):
     """View for bot restart confirmation"""
     
     def __init__(self):
-        super().__init__(timeout=30.0)
+        super().__init__(timeout=None)
         self.restart_confirmed = False
     
-    @discord.ui.button(label='Restart Bot', style=discord.ButtonStyle.danger, emoji='🔄')
+    @discord.ui.button(label='Restart Bot', style=discord.ButtonStyle.danger, emoji='🔄', custom_id='confirm_restart_bot')
     async def restart_bot(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Handle bot restart confirmation"""
         # Double-check bot manager status
@@ -6354,7 +6354,7 @@ class GuildManagementView(discord.ui.View):
 
 class RemoveBotConfirmationView(discord.ui.View):
     def __init__(self, guild_id: int, guild_name: str):
-        super().__init__(timeout=300)  # 5 minute timeout
+        super().__init__(timeout=None)  # No timeout for persistence
         self.guild_id = guild_id
         self.guild_name = guild_name
         

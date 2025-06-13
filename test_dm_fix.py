@@ -23,7 +23,7 @@ async def test_dm_sending():
     test_entitlement = MockEntitlement(
         entitlement_id=1382884270774947999,  # Test ID
         user_id=1361945247331913850,  # Same user from the logs
-        sku_id=1382874687205281895   # Our SKU ID
+        sku_id=1382892988174172170   # Our SKU ID
     )
     
     # Import bot instance
