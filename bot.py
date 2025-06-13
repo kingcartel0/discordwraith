@@ -6879,7 +6879,10 @@ async def wipe_all_purchases_command(interaction: discord.Interaction):
         
     except Exception as e:
         logger.error(f"Error in wipe_all_purchases_command: {e}")
-        await safe_followup(interaction, "An error occurred while preparing the wipe command.", ephemeral=True)
+        if not interaction.response.is_done():
+            await interaction.response.send_message("An error occurred while preparing the wipe command.", ephemeral=True)
+        else:
+            await interaction.followup.send("An error occurred while preparing the wipe command.", ephemeral=True)
 
 class WipeAllPurchasesConfirmationView(discord.ui.View):
     def __init__(self, purchase_count, license_count):
