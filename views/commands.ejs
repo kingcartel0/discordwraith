@@ -1,78 +1,184 @@
-<%- include('layout', {title: 'Commands', body: `
-    <section class="commands-header">
-        <div class="container">
-            <h1>Bot Commands</h1>
-            <p>Complete list of all available Discord slash commands organized by category</p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Commands - <%= config.name %></title>
+    <meta name="description" content="Complete list of Discord bot commands for Star Citizen verification and organization management">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <h1><%= config.name %></h1>
+            </div>
+            <div class="nav-links">
+                <a href="/" class="nav-link">Home</a>
+                <a href="/features" class="nav-link">Features</a>
+                <a href="/commands" class="nav-link">Commands</a>
+                <a href="/status" class="nav-link">Status</a>
+                <a href="/invite" class="nav-link invite-btn">Add to Server</a>
+            </div>
         </div>
-    </section>
+    </nav>
 
-    <section class="commands-content">
-        <div class="container">
-            <div class="commands-categories">
-                <% 
-                const categories = {};
-                config.all_commands.forEach(cmd => {
-                    if (!categories[cmd.category]) {
-                        categories[cmd.category] = [];
-                    }
-                    categories[cmd.category].push(cmd);
-                });
-                %>
-                
-                <% Object.keys(categories).forEach(category => { %>
-                <div class="category-section">
-                    <h2 class="category-title"><%= category %></h2>
-                    <div class="commands-grid">
-                        <% categories[category].forEach(command => { %>
-                        <div class="command-card">
-                            <div class="command-name"><%= command.name %></div>
-                            <div class="command-description"><%= command.description %></div>
+    <main>
+        <section class="page-header">
+            <div class="container">
+                <h1>Bot Commands</h1>
+                <p>Complete guide to all available Discord slash commands</p>
+            </div>
+        </section>
+
+        <section class="commands-content">
+            <div class="container">
+                <div class="command-categories">
+                    <% config.commands.categories.forEach(category => { %>
+                    <div class="command-category">
+                        <h2 class="category-title"><%= category.name %></h2>
+                        <p class="category-description"><%= category.description %></p>
+                        <div class="commands-grid">
+                            <% category.commands.forEach(command => { %>
+                            <div class="command-card">
+                                <div class="command-header">
+                                    <h3 class="command-name">/<%= command.name %></h3>
+                                    <% if (command.permission) { %>
+                                    <span class="permission-badge <%= command.permission %>"><%= command.permission %></span>
+                                    <% } %>
+                                </div>
+                                <p class="command-description"><%= command.description %></p>
+                                <% if (command.parameters && command.parameters.length > 0) { %>
+                                <div class="command-parameters">
+                                    <h4>Parameters:</h4>
+                                    <ul>
+                                        <% command.parameters.forEach(param => { %>
+                                        <li>
+                                            <code><%= param.name %></code>
+                                            <% if (param.required) { %>
+                                            <span class="required">*</span>
+                                            <% } %>
+                                            - <%= param.description %>
+                                        </li>
+                                        <% }); %>
+                                    </ul>
+                                </div>
+                                <% } %>
+                                <% if (command.examples && command.examples.length > 0) { %>
+                                <div class="command-examples">
+                                    <h4>Examples:</h4>
+                                    <% command.examples.forEach(example => { %>
+                                    <code class="example">/<%= command.name %> <%= example %></code>
+                                    <% }); %>
+                                </div>
+                                <% } %>
+                            </div>
+                            <% }); %>
                         </div>
-                        <% }); %>
                     </div>
+                    <% }); %>
                 </div>
-                <% }); %>
-            </div>
 
-            <div class="usage-guide">
-                <h2>How to Use Commands</h2>
-                <div class="guide-steps">
-                    <div class="guide-step">
-                        <h3>1. Type "/" in Discord</h3>
-                        <p>Start typing "/" in any channel where the bot has permissions</p>
+                <div class="quick-start">
+                    <h2>Quick Start Guide</h2>
+                    <div class="setup-steps">
+                        <div class="setup-step">
+                            <div class="step-number">1</div>
+                            <div class="step-content">
+                                <h3>Initial Setup</h3>
+                                <p>Use <code>/setup</code> to configure your server settings and organization</p>
+                            </div>
+                        </div>
+                        <div class="setup-step">
+                            <div class="step-number">2</div>
+                            <div class="step-content">
+                                <h3>Create Verification Role</h3>
+                                <p>Use <code>/setup role @YourRole</code> to set the verified member role</p>
+                            </div>
+                        </div>
+                        <div class="setup-step">
+                            <div class="step-number">3</div>
+                            <div class="step-content">
+                                <h3>Test Verification</h3>
+                                <p>Use <code>/verify YourRSIHandle</code> to test the verification system</p>
+                            </div>
+                        </div>
+                        <div class="setup-step">
+                            <div class="step-number">4</div>
+                            <div class="step-content">
+                                <h3>Monitor Status</h3>
+                                <p>Use <code>/status</code> to check bot and API connectivity</p>
+                            </div>
+                        </div>
                     </div>
-                    <div class="guide-step">
-                        <h3>2. Select Command</h3>
-                        <p>Choose the command from the dropdown list that appears</p>
+                </div>
+
+                <div class="permissions-info">
+                    <h2>Permission Levels</h2>
+                    <div class="permissions-grid">
+                        <div class="permission-item">
+                            <span class="permission-badge everyone">Everyone</span>
+                            <p>Available to all server members</p>
+                        </div>
+                        <div class="permission-item">
+                            <span class="permission-badge admin">Admin</span>
+                            <p>Requires Administrator permission</p>
+                        </div>
+                        <div class="permission-item">
+                            <span class="permission-badge manager">Manager</span>
+                            <p>Bot managers and server admins only</p>
+                        </div>
+                        <div class="permission-item">
+                            <span class="permission-badge owner">Owner</span>
+                            <p>Server owner and bot owner only</p>
+                        </div>
                     </div>
-                    <div class="guide-step">
-                        <h3>3. Fill Parameters</h3>
-                        <p>Enter any required parameters as prompted by Discord</p>
-                    </div>
-                    <div class="guide-step">
-                        <h3>4. Execute</h3>
-                        <p>Press Enter to execute the command</p>
+                </div>
+
+                <div class="support-section">
+                    <h2>Need Help?</h2>
+                    <p>If you need assistance with any commands or encounter issues:</p>
+                    <div class="support-options">
+                        <a href="<%= config.support_server %>" class="btn btn-primary">Join Support Server</a>
+                        <a href="/status" class="btn btn-secondary">Check Status</a>
                     </div>
                 </div>
             </div>
+        </section>
+    </main>
 
-            <div class="permission-info">
-                <h2>Permission Requirements</h2>
-                <div class="permission-cards">
-                    <div class="permission-card">
-                        <h3>🔓 Everyone</h3>
-                        <p>Basic commands like /profile, /scstatus, /help</p>
-                    </div>
-                    <div class="permission-card">
-                        <h3>👑 Server Admin</h3>
-                        <p>Setup commands like /setup, /setorg, /setrole</p>
-                    </div>
-                    <div class="permission-card">
-                        <h3>🛠️ Bot Manager</h3>
-                        <p>Advanced commands like /generate_license, /restart_bot</p>
-                    </div>
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h3><%= config.name %></h3>
+                    <p><%= config.description %></p>
                 </div>
+                <div class="footer-section">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="/">Home</a></li>
+                        <li><a href="/features">Features</a></li>
+                        <li><a href="/commands">Commands</a></li>
+                        <li><a href="/status">Status</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Support</h4>
+                    <ul>
+                        <li><a href="<%= config.invite_url %>">Add Bot</a></li>
+                        <li><a href="<%= config.support_server %>">Discord Support</a></li>
+                        <li><a href="/commands">Documentation</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2025 <%= config.name %>. Professional Discord bot for Star Citizen organizations.</p>
             </div>
         </div>
-    </section>
-`}) %>
+    </footer>
+</body>
+</html>
