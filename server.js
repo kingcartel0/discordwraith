@@ -967,33 +967,50 @@ async function getBotGuildConfig(guildId, userAccessToken) {
     
     const guild = await guildResponse.json();
     
-    // Get guild channels
-    const channelsResponse = await fetch(`https://discord.com/api/v10/guilds/${guildId}/channels`, {
-      headers: {
-        'Authorization': `Bot ${botToken}`,
-        'Content-Type': 'application/json'
-      }
-    });
+    // Get guild channels with rate limit handling
+    let channels = [];
+    let roles = [];
     
-    if (!channelsResponse.ok) {
-      throw new Error(`Failed to fetch channels: ${channelsResponse.status}`);
+    try {
+      const channelsResponse = await fetchWithRateLimit(
+        `https://discord.com/api/v10/guilds/${guildId}/channels`,
+        {
+          headers: {
+            'Authorization': `Bot ${botToken}`,
+            'Content-Type': 'application/json'
+          }
+        },
+        `channels_${guildId}`
+      );
+      
+      if (channelsResponse) {
+        channels = channelsResponse;
+      }
+    } catch (error) {
+      console.warn(`Failed to fetch channels for guild ${guildId}:`, error.message);
+      // Continue with empty channels array - will show saved config without channel names
     }
     
-    const channels = await channelsResponse.json();
-    
-    // Get guild roles
-    const rolesResponse = await fetch(`https://discord.com/api/v10/guilds/${guildId}/roles`, {
-      headers: {
-        'Authorization': `Bot ${botToken}`,
-        'Content-Type': 'application/json'
+    // Get guild roles with rate limit handling
+    try {
+      const rolesResponse = await fetchWithRateLimit(
+        `https://discord.com/api/v10/guilds/${guildId}/roles`,
+        {
+          headers: {
+            'Authorization': `Bot ${botToken}`,
+            'Content-Type': 'application/json'
+          }
+        },
+        `roles_${guildId}`
+      );
+      
+      if (rolesResponse) {
+        roles = rolesResponse;
       }
-    });
-    
-    if (!rolesResponse.ok) {
-      throw new Error(`Failed to fetch roles: ${rolesResponse.status}`);
+    } catch (error) {
+      console.warn(`Failed to fetch roles for guild ${guildId}:`, error.message);
+      // Continue with empty roles array - will show saved config without role names
     }
-    
-    const roles = await rolesResponse.json();
     
     // Filter and format channels (only text channels)
     const textChannels = channels
@@ -1016,12 +1033,33 @@ async function getBotGuildConfig(guildId, userAccessToken) {
         bot_can_assign: true
       }));
     
+    // Add fallback channels for saved configurations when Discord API fails
+    const savedChannelIds = [
+      dbConfig.log_channel_id,
+      dbConfig.updates_channel_id, 
+      dbConfig.lifecycle_channel_id
+    ].filter(Boolean);
+    
+    // Create fallback channel entries for saved IDs not found in Discord API response
+    const fallbackChannels = savedChannelIds
+      .filter(channelId => !textChannels.find(ch => ch.id === channelId.toString()))
+      .map(channelId => ({
+        id: channelId.toString(),
+        name: `Channel ID: ${channelId}`,
+        type: 'text',
+        bot_can_send: true,
+        is_fallback: true
+      }));
+    
+    // Combine Discord channels with fallback channels
+    const allChannels = [...textChannels, ...fallbackChannels];
+    
     return {
       guild_id: parseInt(guildId),
       guild_name: guild.name,
       guild_member_count: guild.approximate_member_count || 0,
       bot_presence: true,
-      channels: textChannels,
+      channels: allChannels,
       roles: formattedRoles,
       stored_config: {
         guild_id: parseInt(guildId),
@@ -1034,7 +1072,8 @@ async function getBotGuildConfig(guildId, userAccessToken) {
         created_at: dbConfig.created_at || null,
         updated_at: dbConfig.updated_at || null
       },
-      has_database_config: !!(dbConfig && (dbConfig.organization || dbConfig.verified_role_name || dbConfig.log_channel_id || dbConfig.updates_channel_id || dbConfig.lifecycle_channel_id || dbConfig.command_prefix))
+      has_database_config: !!(dbConfig && (dbConfig.organization || dbConfig.verified_role_name || dbConfig.log_channel_id || dbConfig.updates_channel_id || dbConfig.lifecycle_channel_id || dbConfig.command_prefix)),
+      api_limited: channels.length === 0 && roles.length === 0 // Indicate if we're showing fallback data
     };
     
   } catch (error) {
