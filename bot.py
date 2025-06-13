@@ -45,18 +45,19 @@ intents.members = True
 bot = commands.Bot(command_prefix='!', intents=intents, help_command=None)
 
 # Helper function for license enforcement
-async def check_license_and_respond(interaction: discord.Interaction) -> bool:
+def check_license_status(interaction: discord.Interaction) -> tuple[bool, discord.Embed | None, discord.ui.View | None]:
     """
-    Check license status and respond appropriately if unlicensed.
-    Returns True if licensed or bot manager, False if blocked by license check.
+    Check license status and return status, embed, and view.
+    Returns (True, None, None) if licensed or bot manager.
+    Returns (False, embed, view) if license required.
     """
     # Bot managers bypass license checks
     if is_bot_manager(interaction.user.id):
-        return True
+        return True, None, None
     
     # Check if guild has active license
     if licensing_system.check_guild_license(interaction.guild.id):
-        return True
+        return True, None, None
     
     # Guild needs license activation
     embed = discord.Embed(
@@ -66,7 +67,7 @@ async def check_license_and_respond(interaction: discord.Interaction) -> bool:
     )
     
     # Check if user can activate license (admin/owner)
-    if interaction.user.guild_permissions.administrator or interaction.user == interaction.guild.owner:
+    if hasattr(interaction.user, 'guild_permissions') and interaction.user.guild_permissions.administrator or interaction.user == interaction.guild.owner:
         embed.add_field(
             name="How to activate:",
             value="1. Get a license code from a bot manager\n2. Click the button below\n3. Enter your CARTEL-XXXXXXXXXXXXXXX code",
@@ -82,12 +83,7 @@ async def check_license_and_respond(interaction: discord.Interaction) -> bool:
         view = None
     
     embed.set_footer(text="Only administrators can activate licenses")
-    
-    if view:
-        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
-    else:
-        await interaction.response.send_message(embed=embed, ephemeral=True)
-    return False
+    return False, embed, view
 
 # Initialize components
 config = Config()
@@ -2668,7 +2664,12 @@ async def slash_help(interaction: discord.Interaction, command_name: str = ""):
 async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
     """Generate a unique verification code for profile verification"""
     # Check license enforcement
-    if not await check_license_and_respond(interaction):
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
         return
     
     try:
@@ -4243,24 +4244,14 @@ class VerificationView(discord.ui.View):
 @app_commands.describe(sc_handle="Star Citizen handle to look up")
 async def slash_profile(interaction: discord.Interaction, sc_handle: str):
     """Fetch and display Star Citizen profile information"""
-    # Check license first (bypass for bot managers)
-    if not is_bot_manager(interaction.user.id):
-        if not licensing_system.check_guild_license(interaction.guild.id):
-            embed = discord.Embed(
-                title="🔒 License Required",
-                description="This server requires an active license to use bot commands.",
-                color=discord.Color.orange()
-            )
-            embed.add_field(
-                name="How to activate:",
-                value="1. Get a license code from a bot manager\n2. Click the button below\n3. Enter your CARTEL-XXXXXXXXXXXXXXX code",
-                inline=False
-            )
-            embed.set_footer(text="Contact your server administrators for a license code")
-            
-            view = LicensePromptView()
-            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
-            return
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
     
     try:
         # Check if interaction is already expired
@@ -4674,24 +4665,14 @@ async def slash_profile(interaction: discord.Interaction, sc_handle: str):
 @app_commands.default_permissions(administrator=True)
 async def slash_verification_panel(interaction: discord.Interaction):
     """Send an embedded verification panel with button to the current channel"""
-    # Check license first (bypass for bot managers)
-    if not is_bot_manager(interaction.user.id):
-        if not licensing_system.check_guild_license(interaction.guild.id):
-            embed = discord.Embed(
-                title="🔒 License Required",
-                description="This server requires an active license to use bot commands.",
-                color=discord.Color.orange()
-            )
-            embed.add_field(
-                name="How to activate:",
-                value="1. Get a license code from a bot manager\n2. Click the button below\n3. Enter your CARTEL-XXXXXXXXXXXXXXX code",
-                inline=False
-            )
-            embed.set_footer(text="Contact your server administrators for a license code")
-            
-            view = LicensePromptView()
-            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
-            return
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
     
     try:
         await interaction.response.defer(ephemeral=True)
