@@ -183,5 +183,5 @@ app.get('/api/status/history', (req, res) => {
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Star Citizen Bot website running on port ${PORT}`);
-  console.log(`Access at: http://localhost:${PORT}`);
+  console.log(`Website accessible at: https://starcitizen-draw08467.replit.app`);
 });
