@@ -882,6 +882,105 @@ async function executePythonScript(operation, guildId, config = null) {
   });
 }
 
+// Helper function to get complete guild configuration using Discord HTTP API
+async function getBotGuildConfig(guildId, userAccessToken) {
+  try {
+    // Get database configuration
+    const dbConfig = await executePythonScript('get_config', guildId);
+    
+    // Fetch guild data using Discord HTTP API with bot token
+    const botToken = process.env.DISCORD_BOT_TOKEN;
+    if (!botToken) {
+      throw new Error('Bot token not available');
+    }
+    
+    // Get guild information
+    const guildResponse = await fetch(`https://discord.com/api/v10/guilds/${guildId}`, {
+      headers: {
+        'Authorization': `Bot ${botToken}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    if (!guildResponse.ok) {
+      throw new Error(`Failed to fetch guild: ${guildResponse.status}`);
+    }
+    
+    const guild = await guildResponse.json();
+    
+    // Get guild channels
+    const channelsResponse = await fetch(`https://discord.com/api/v10/guilds/${guildId}/channels`, {
+      headers: {
+        'Authorization': `Bot ${botToken}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    if (!channelsResponse.ok) {
+      throw new Error(`Failed to fetch channels: ${channelsResponse.status}`);
+    }
+    
+    const channels = await channelsResponse.json();
+    
+    // Get guild roles
+    const rolesResponse = await fetch(`https://discord.com/api/v10/guilds/${guildId}/roles`, {
+      headers: {
+        'Authorization': `Bot ${botToken}`,
+        'Content-Type': 'application/json'
+      }
+    });
+    
+    if (!rolesResponse.ok) {
+      throw new Error(`Failed to fetch roles: ${rolesResponse.status}`);
+    }
+    
+    const roles = await rolesResponse.json();
+    
+    // Filter and format channels (only text channels)
+    const textChannels = channels
+      .filter(channel => channel.type === 0) // Text channels
+      .map(channel => ({
+        id: channel.id,
+        name: channel.name,
+        type: 'text',
+        bot_can_send: true
+      }));
+    
+    // Filter and format roles (exclude @everyone)
+    const formattedRoles = roles
+      .filter(role => role.name !== '@everyone')
+      .map(role => ({
+        id: role.id,
+        name: role.name,
+        position: role.position,
+        color: `#${role.color.toString(16).padStart(6, '0')}`,
+        bot_can_assign: true
+      }));
+    
+    return {
+      guild_id: parseInt(guildId),
+      guild_name: guild.name,
+      guild_member_count: guild.approximate_member_count || 0,
+      bot_presence: true,
+      channels: textChannels,
+      roles: formattedRoles,
+      stored_config: {
+        guild_id: parseInt(guildId),
+        organization: dbConfig.organization || '',
+        verified_role_name: dbConfig.verified_role_name || '',
+        log_channel_id: dbConfig.log_channel_id || null,
+        updates_channel_id: dbConfig.updates_channel_id || null,
+        lifecycle_channel_id: dbConfig.lifecycle_channel_id || null
+      },
+      has_database_config: !!(dbConfig.organization || dbConfig.verified_role_name)
+    };
+    
+  } catch (error) {
+    console.error('Error fetching guild config:', error);
+    throw error;
+  }
+}
+
 // API endpoints for configuration
 app.post('/api/guild/:guildId/verification', requireAuth, async (req, res) => {
   try {
@@ -975,15 +1074,23 @@ app.post('/api/guild/:guildId/logging', requireAuth, async (req, res) => {
   }
 });
 
-// API endpoint to get current guild configuration
+// API endpoint to get complete guild configuration from Discord bot
 app.get('/api/guild/:guildId/config', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
     
-    console.log(`Getting config for guild ${guildId}`);
+    console.log(`Getting complete config for guild ${guildId}`);
     
-    // Get configuration from database using Python script
-    const config = await executePythonScript('get_config', guildId);
+    // Verify user has access to this guild
+    const userGuilds = await fetchUserGuilds(req.session.access_token);
+    const guild = userGuilds.find(g => g.id === guildId && (g.permissions & 0x20) === 0x20);
+    
+    if (!guild) {
+      return res.status(403).json({ error: 'No access to this guild' });
+    }
+    
+    // Get complete configuration from Discord HTTP API
+    const config = await getBotGuildConfig(guildId, req.session.access_token);
     
     res.json({ 
       success: true, 
