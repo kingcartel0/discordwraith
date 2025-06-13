@@ -101,35 +101,31 @@
                             <p>Configure Star Citizen account verification for your server members</p>
                         </div>
                         <div class="section-content">
-                            <form class="config-form" id="verification-form">
-                                <div class="form-group">
-                                    <label for="required-org">Required Organization</label>
-                                    <input type="text" id="required-org" name="organization" 
-                                           placeholder="e.g., TEST, CARTEL (leave empty for any organization)"
-                                           class="form-input"
-                                           value="<%= guild.stored_config && guild.stored_config.organization ? guild.stored_config.organization : '' %>">
-                                    <small class="form-help">Members must belong to this Star Citizen organization to get verified</small>
-                                </div>
-                                
-                                <div class="form-group">
-                                    <label for="verification-role">Verification Role</label>
-                                    <select id="verification-role" name="verificationRole" class="form-select">
-                                        <option value="">Select a role to assign upon verification...</option>
-                                        <option value="create-new">Create new "Verified" role</option>
-                                    </select>
-                                    <small class="form-help">Role automatically assigned when users verify their Star Citizen account</small>
-                                </div>
-                                
-                                <div class="form-group">
-                                    <label for="verification-channel">Verification Log Channel</label>
-                                    <select id="verification-channel" name="logChannel" class="form-select">
-                                        <option value="">Select channel for verification logs...</option>
-                                    </select>
-                                    <small class="form-help">Channel where verification logs will be posted (same as /setlogchannel command)</small>
-                                </div>
-                                
-                                <button type="submit" class="btn btn-primary">Save Verification Settings</button>
-                            </form>
+                            <div class="form-group">
+                                <label for="required-org">Required Organization</label>
+                                <input type="text" id="required-org" name="organization" 
+                                       placeholder="e.g., TEST, CARTEL (leave empty for any organization)"
+                                       class="form-input"
+                                       value="<%= guild.stored_config && guild.stored_config.organization ? guild.stored_config.organization : '' %>">
+                                <small class="form-help">Members must belong to this Star Citizen organization to get verified</small>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="verification-role">Verification Role</label>
+                                <select id="verification-role" name="verificationRole" class="form-select">
+                                    <option value="">Select a role to assign upon verification...</option>
+                                    <option value="create-new">Create new "Verified" role</option>
+                                </select>
+                                <small class="form-help">Role automatically assigned when users verify their Star Citizen account</small>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="verification-channel">Verification Log Channel</label>
+                                <select id="verification-channel" name="logChannel" class="form-select">
+                                    <option value="">Select channel for verification logs...</option>
+                                </select>
+                                <small class="form-help">Channel where verification logs will be posted (same as /setlogchannel command)</small>
+                            </div>
                         </div>
                     </div>
 
@@ -140,34 +136,28 @@
                             <p>Set up automatic Star Citizen server status notifications</p>
                         </div>
                         <div class="section-content">
-                            <form class="config-form" id="monitoring-form">
-                                <div class="form-group">
-                                    <label for="status-channel">Status Updates Channel</label>
-                                    <select id="status-channel" name="statusChannel" class="form-select">
-                                        <option value="">Select channel for status updates...</option>
-                                    </select>
-                                    <small class="form-help">Channel where status updates will be posted</small>
+                            <div class="form-group">
+                                <label for="status-channel">Status Updates Channel</label>
+                                <select id="status-channel" name="statusChannel" class="form-select">
+                                    <option value="">Select channel for status updates...</option>
+                                </select>
+                                <small class="form-help">Channel where status updates will be posted</small>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="lifecycle-channel">Lifecycle Events Channel</label>
+                                <select id="lifecycle-channel" name="lifecycleChannel" class="form-select">
+                                    <option value="">Select channel for lifecycle events...</option>
+                                </select>
+                                <small class="form-help">Channel where bot startup/shutdown notifications will be posted</small>
+                            </div>
+                            
+                            <div class="form-group">
+                                <div class="checkbox-group">
+                                    <input type="checkbox" id="enable-monitoring" name="enableMonitoring">
+                                    <label for="enable-monitoring">Enable automatic status monitoring</label>
                                 </div>
-                                
-                                <div class="form-group">
-                                    <label for="notification-level">Notification Level</label>
-                                    <select id="notification-level" name="notificationLevel" class="form-select">
-                                        <option value="all">All Status Changes</option>
-                                        <option value="issues">Issues and Outages Only</option>
-                                        <option value="major">Major Outages Only</option>
-                                    </select>
-                                    <small class="form-help">What level of status changes to notify about</small>
-                                </div>
-                                
-                                <div class="form-group">
-                                    <div class="checkbox-group">
-                                        <input type="checkbox" id="enable-monitoring" name="enableMonitoring">
-                                        <label for="enable-monitoring">Enable automatic status monitoring</label>
-                                    </div>
-                                </div>
-                                
-                                <button type="submit" class="btn btn-primary">Save Monitoring Settings</button>
-                            </form>
+                            </div>
                         </div>
                     </div>
 
@@ -178,31 +168,26 @@
                             <p>Configure bot logging and moderation features</p>
                         </div>
                         <div class="section-content">
-                            <form class="config-form" id="logging-form">
-                                <div class="form-group">
-                                    <label for="log-channel">Log Channel</label>
-                                    <select id="log-channel" name="logChannel" class="form-select">
-                                        <option value="">Select channel for bot logs...</option>
-                                    </select>
-                                    <small class="form-help">Channel for verification logs and bot activity (same as /setlogchannel command)</small>
+                            <div class="form-group">
+                                <label for="command-prefix">Command Prefix</label>
+                                <input type="text" id="command-prefix" name="commandPrefix" 
+                                       value="!" maxlength="3" class="form-input">
+                                <small class="form-help">Prefix for legacy text commands (slash commands don't need a prefix)</small>
+                            </div>
+                            
+                            <div class="form-group">
+                                <div class="checkbox-group">
+                                    <input type="checkbox" id="enable-verification" name="enableVerification" checked>
+                                    <label for="enable-verification">Enable verification system</label>
                                 </div>
-                                
-                                <div class="form-group">
-                                    <label for="command-prefix">Command Prefix</label>
-                                    <input type="text" id="command-prefix" name="commandPrefix" 
-                                           value="!" maxlength="3" class="form-input">
-                                    <small class="form-help">Prefix for legacy text commands (slash commands don't need a prefix)</small>
+                            </div>
+                            
+                            <div class="form-group">
+                                <div class="checkbox-group">
+                                    <input type="checkbox" id="enable-logging" name="enableLogging" checked>
+                                    <label for="enable-logging">Enable detailed logging</label>
                                 </div>
-                                
-                                <div class="form-group">
-                                    <div class="checkbox-group">
-                                        <input type="checkbox" id="enable-logging" name="enableLogging" checked>
-                                        <label for="enable-logging">Enable detailed logging</label>
-                                    </div>
-                                </div>
-                                
-                                <button type="submit" class="btn btn-primary">Save Logging Settings</button>
-                            </form>
+                            </div>
                         </div>
                     </div>
 
@@ -375,11 +360,11 @@
                 const fieldName = select.name;
                 let savedValue = null;
                 
-                if (fieldName.includes('log_channel') || fieldName === 'log_channel') {
+                if (fieldName === 'logChannel' || fieldName.includes('log_channel') || fieldName === 'log_channel') {
                     savedValue = config.log_channel_id;
-                } else if (fieldName.includes('updates_channel') || fieldName === 'updates_channel') {
+                } else if (fieldName === 'statusChannel' || fieldName.includes('updates_channel') || fieldName === 'updates_channel') {
                     savedValue = config.updates_channel_id;
-                } else if (fieldName.includes('lifecycle_channel') || fieldName === 'lifecycle_channel') {
+                } else if (fieldName === 'lifecycleChannel' || fieldName.includes('lifecycle_channel') || fieldName === 'lifecycle_channel') {
                     savedValue = config.lifecycle_channel_id;
                 }
                 
@@ -488,6 +473,7 @@
             const data = {
                 organization: formData.get('organization') || null,
                 verified_role_name: formData.get('verificationRole') || null,
+                log_channel: formData.get('logChannel') || null,
                 enable_verification: true
             };
             
