@@ -544,7 +544,15 @@
                 console.log('Save result:', result);
                 
                 if (result.success) {
-                    showNotification('All settings saved successfully!', 'success');
+                    // Create detailed success message
+                    const orgName = formData.get('organization') || 'Not set';
+                    const roleName = formData.get('verified_role_name') || 'Not set';
+                    const enableMonitoring = formData.get('enable_monitoring') === 'on' ? 'Enabled' : 'Disabled';
+                    const enableLogging = formData.get('enable_logging') === 'on' ? 'Enabled' : 'Disabled';
+                    
+                    const successMessage = `Configuration saved successfully!\n\n• Organization: ${orgName}\n• Verification Role: ${roleName}\n• Status Monitoring: ${enableMonitoring}\n• Event Logging: ${enableLogging}`;
+                    showNotification(successMessage, 'success');
+                    
                     // Refresh the data to show updated values
                     setTimeout(() => refreshConfigurationData(), 1000);
                 } else {
@@ -653,7 +661,12 @@
         
         // Populate channel selects with real Discord channels
         async function populateChannelSelects(channels) {
-            console.log('Populating channels:', channels);
+            console.log('Populating channels - received data:', channels);
+            
+            if (!Array.isArray(channels)) {
+                console.error('Channels data is not an array:', channels);
+                return;
+            }
             
             // Get all channel select elements by their specific IDs
             const channelSelects = [
@@ -662,37 +675,56 @@
                 document.getElementById('lifecycle-channel')
             ].filter(Boolean);
             
-            console.log('Found channel selects:', channelSelects.length);
+            console.log('Found channel select elements:', channelSelects.length);
             
             for (const select of channelSelects) {
-                // Preserve the first option (placeholder)
+                // Store current value to restore after repopulation
+                const currentValue = select.value;
+                
+                // Clear existing options except placeholder
                 const placeholder = select.querySelector('option[value=""]');
                 select.innerHTML = '';
                 
+                // Re-add placeholder
                 if (placeholder) {
-                    select.appendChild(placeholder);
+                    select.appendChild(placeholder.cloneNode(true));
+                } else {
+                    const defaultOption = document.createElement('option');
+                    defaultOption.value = '';
+                    defaultOption.textContent = 'Select a channel...';
+                    select.appendChild(defaultOption);
                 }
                 
                 // Add channels from Discord API
-                if (channels && channels.length > 0) {
+                if (channels.length > 0) {
                     channels.forEach(channel => {
-                        if (channel.type === 'text' || channel.type === 0) {
-                            const option = document.createElement('option');
-                            option.value = channel.id;
-                            option.textContent = `#${channel.name}`;
-                            select.appendChild(option);
-                            console.log(`Added channel: #${channel.name} (${channel.id})`);
-                        }
+                        const option = document.createElement('option');
+                        option.value = channel.id;
+                        option.textContent = `#${channel.name}`;
+                        select.appendChild(option);
+                        console.log(`Added channel: #${channel.name} (${channel.id}) to ${select.id}`);
                     });
+                    
+                    // Restore previous selection if it exists
+                    if (currentValue && select.querySelector(`option[value="${currentValue}"]`)) {
+                        select.value = currentValue;
+                    }
                 } else {
-                    console.warn('No channels data available');
+                    console.warn('No channels available for population');
                 }
             }
+            
+            console.log(`Successfully populated ${channelSelects.length} channel selects with ${channels.length} channels`);
         }
         
         // Populate role selects with real Discord roles
         async function populateRoleSelects(roles) {
-            console.log('Populating roles:', roles);
+            console.log('Populating roles - received data:', roles);
+            
+            if (!Array.isArray(roles)) {
+                console.error('Roles data is not an array:', roles);
+                return;
+            }
             
             // Get the verification role select element
             const roleSelect = document.getElementById('verification-role');
@@ -703,13 +735,17 @@
             
             console.log('Found role select element');
             
-            // Preserve the first option (placeholder)
-            const placeholder = roleSelect.querySelector('option[value=""]');
+            // Store current value to restore after repopulation
+            const currentValue = roleSelect.value;
+            
+            // Clear existing options
             roleSelect.innerHTML = '';
             
-            if (placeholder) {
-                roleSelect.appendChild(placeholder);
-            }
+            // Add placeholder option
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = 'Select verification role...';
+            roleSelect.appendChild(placeholder);
             
             // Add "Create New Role" option
             const createOption = document.createElement('option');
@@ -718,19 +754,24 @@
             roleSelect.appendChild(createOption);
             
             // Add roles from Discord API
-            if (roles && roles.length > 0) {
+            if (roles.length > 0) {
                 roles.forEach(role => {
-                    if (role.name !== '@everyone') {
-                        const option = document.createElement('option');
-                        option.value = role.name;
-                        option.textContent = `@${role.name}`;
-                        roleSelect.appendChild(option);
-                        console.log(`Added role: @${role.name} (${role.id})`);
-                    }
+                    const option = document.createElement('option');
+                    option.value = role.name;
+                    option.textContent = `@${role.name}`;
+                    roleSelect.appendChild(option);
+                    console.log(`Added role: @${role.name} (${role.id})`);
                 });
+                
+                // Restore previous selection if it exists
+                if (currentValue && roleSelect.querySelector(`option[value="${currentValue}"]`)) {
+                    roleSelect.value = currentValue;
+                }
             } else {
-                console.warn('No roles data available');
+                console.warn('No roles available for population');
             }
+            
+            console.log(`Successfully populated role select with ${roles.length} roles`);
         }
         
         // Load current settings into form fields with comprehensive data population
