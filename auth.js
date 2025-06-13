@@ -50,11 +50,16 @@ passport.deserializeUser((user, done) => {
 
 // Middleware to check if user is authenticated
 const requireAuth = (req, res, next) => {
+  console.log('RequireAuth check - Authenticated:', req.isAuthenticated());
+  console.log('RequireAuth check - Original URL:', req.originalUrl);
+  
   if (req.isAuthenticated()) {
     return next();
   }
+  
   // Store the original URL they were trying to access
   req.session.returnTo = req.originalUrl;
+  console.log('Storing return URL in session:', req.originalUrl);
   res.redirect('/auth/discord');
 };
 
