@@ -6827,18 +6827,35 @@ async def search_transaction_command(interaction: discord.Interaction, transacti
                     inline=False
                 )
                 
-                if license_record['activated_at']:
-                    embed.add_field(
-                        name="📅 Activated",
-                        value=f"<t:{int(license_record['activated_at'].timestamp())}:F>",
-                        inline=True
-                    )
+                if license_record.get('activated_at'):
+                    try:
+                        timestamp = int(license_record['activated_at'].timestamp())
+                        embed.add_field(
+                            name="📅 Activated",
+                            value=f"<t:{timestamp}:F>",
+                            inline=True
+                        )
+                    except (AttributeError, ValueError):
+                        embed.add_field(
+                            name="📅 Activated",
+                            value=str(license_record['activated_at']),
+                            inline=True
+                        )
                 
-                embed.add_field(
-                    name="📅 Created",
-                    value=f"<t:{int(license_record['created_at'].timestamp())}:F>",
-                    inline=True
-                )
+                if license_record.get('created_at'):
+                    try:
+                        timestamp = int(license_record['created_at'].timestamp())
+                        embed.add_field(
+                            name="📅 Created",
+                            value=f"<t:{timestamp}:F>",
+                            inline=True
+                        )
+                    except (AttributeError, ValueError):
+                        embed.add_field(
+                            name="📅 Created",
+                            value=str(license_record['created_at']),
+                            inline=True
+                        )
                 
                 if license_record['created_by']:
                     embed.add_field(

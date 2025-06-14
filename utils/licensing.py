@@ -223,10 +223,11 @@ class LicensingSystem:
                         FROM licenses 
                         WHERE transaction_id = %s
                     ''', (transaction_id,))
-                    return cursor.fetchone()
+                    result = cursor.fetchone()
+                    return dict(result) if result else None
                     
         except psycopg2.Error as e:
-            logger.error(f"Error searching license by transaction ID: {e}")
+            logger.error(f"Database error searching license by transaction ID '{transaction_id}': {e}")
             return None
     
     def search_license_by_serial(self, serial_code: str) -> Optional[Dict[str, Any]]:
@@ -239,10 +240,11 @@ class LicensingSystem:
                         FROM licenses 
                         WHERE serial_code = %s
                     ''', (serial_code,))
-                    return cursor.fetchone()
+                    result = cursor.fetchone()
+                    return dict(result) if result else None
                     
         except psycopg2.Error as e:
-            logger.error(f"Error searching license by serial code: {e}")
+            logger.error(f"Database error searching license by serial code '{serial_code}': {e}")
             return None
     
     def get_purchase_history(self, user_id: int) -> list:
@@ -286,6 +288,8 @@ class LicensingSystem:
             logger.error(f"Error listing licenses: {e}")
             return []
     
+
+
     def revoke_license(self, serial_code: str) -> bool:
         """Revoke an active license"""
         try:

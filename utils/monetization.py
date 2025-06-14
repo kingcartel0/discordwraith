@@ -2,6 +2,7 @@ import logging
 import random
 import string
 import psycopg2
+import psycopg2.extras
 import discord
 import os
 from datetime import datetime
@@ -178,67 +179,43 @@ class MonetizationSystem:
     def search_by_transaction_id(self, transaction_id: str) -> dict | None:
         """Search purchase records by transaction ID"""
         try:
-            conn = psycopg2.connect(self.database_url)
-            cursor = conn.cursor()
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
+                    cursor.execute('''
+                        SELECT entitlement_id, transaction_id, user_id, license_code, sku_id, purchase_date, dm_sent, dm_failed
+                        FROM purchase_records 
+                        WHERE transaction_id = %s
+                    ''', (transaction_id,))
+                    
+                    result = cursor.fetchone()
+                    return dict(result) if result else None
             
-            cursor.execute('''
-                SELECT entitlement_id, transaction_id, user_id, license_code, sku_id, purchase_date, dm_sent, dm_failed
-                FROM purchase_records 
-                WHERE transaction_id = %s
-            ''', (transaction_id,))
-            
-            result = cursor.fetchone()
-            cursor.close()
-            conn.close()
-            
-            if result:
-                return {
-                    'entitlement_id': result[0],
-                    'transaction_id': result[1],
-                    'user_id': result[2],
-                    'license_code': result[3],
-                    'sku_id': result[4],
-                    'purchase_date': result[5],
-                    'dm_sent': result[6],
-                    'dm_failed': result[7]
-                }
+        except psycopg2.Error as e:
+            logger.error(f"Database error searching by transaction ID '{transaction_id}': {e}")
             return None
-            
         except Exception as e:
-            logger.error(f"Error searching by transaction ID: {e}")
+            logger.error(f"Unexpected error searching by transaction ID '{transaction_id}': {e}")
             return None
     
     def search_by_license_code(self, license_code: str) -> dict | None:
         """Search purchase records by license code"""
         try:
-            conn = psycopg2.connect(self.database_url)
-            cursor = conn.cursor()
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
+                    cursor.execute('''
+                        SELECT entitlement_id, transaction_id, user_id, license_code, sku_id, purchase_date, dm_sent, dm_failed
+                        FROM purchase_records 
+                        WHERE license_code = %s
+                    ''', (license_code,))
+                    
+                    result = cursor.fetchone()
+                    return dict(result) if result else None
             
-            cursor.execute('''
-                SELECT entitlement_id, transaction_id, user_id, license_code, sku_id, purchase_date, dm_sent, dm_failed
-                FROM purchase_records 
-                WHERE license_code = %s
-            ''', (license_code,))
-            
-            result = cursor.fetchone()
-            cursor.close()
-            conn.close()
-            
-            if result:
-                return {
-                    'entitlement_id': result[0],
-                    'transaction_id': result[1],
-                    'user_id': result[2],
-                    'license_code': result[3],
-                    'sku_id': result[4],
-                    'purchase_date': result[5],
-                    'dm_sent': result[6],
-                    'dm_failed': result[7]
-                }
+        except psycopg2.Error as e:
+            logger.error(f"Database error searching by license code '{license_code}': {e}")
             return None
-            
         except Exception as e:
-            logger.error(f"Error searching by license code: {e}")
+            logger.error(f"Unexpected error searching by license code '{license_code}': {e}")
             return None
     
     async def send_license_dm(self, user_id: int, license_code: str, entitlement_id: str, bot_instance=None, transaction_id: str | None = None):
