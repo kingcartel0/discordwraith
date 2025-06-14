@@ -6260,7 +6260,7 @@ class RestartConfirmationView(discord.ui.View):
     """View for bot restart confirmation"""
     
     def __init__(self):
-        super().__init__(timeout=None)
+        super().__init__(timeout=30)  # 30 second timeout
         self.restart_confirmed = False
     
     @discord.ui.button(label='Restart Bot', style=discord.ButtonStyle.danger, emoji='🔄', custom_id='confirm_restart_bot')
@@ -6303,22 +6303,8 @@ class RestartConfirmationView(discord.ui.View):
         # Log the restart
         logger.info(f"Bot restart initiated by {interaction.user} ({interaction.user.id})")
         
-        # Send restart notification to lifecycle channels
-        try:
-            await send_lifecycle_notification("restart", interaction.user.display_name)
-        except Exception as e:
-            logger.error(f"Failed to send restart notification: {e}")
-        
-        # Give a moment for the message to send, then restart
-        await asyncio.sleep(2)
-        
-        # Restart the bot gracefully
-        await bot.close()
-        import sys
-        import os
-        
-        # Use os._exit to avoid SystemExit exception issues
-        os._exit(0)
+        # Use the proper restart function
+        asyncio.create_task(restart_bot_process(interaction.user.display_name))
     
     @discord.ui.button(label='Cancel', style=discord.ButtonStyle.secondary, emoji='❌', custom_id='cancel_restart_bot')
     async def cancel_restart(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -6334,14 +6320,8 @@ class RestartConfirmationView(discord.ui.View):
     async def on_timeout(self):
         """Handle view timeout"""
         if not self.restart_confirmed:
-            # Create timeout embed
-            embed = discord.Embed(
-                title="⏰ Restart Request Timed Out",
-                description="Restart confirmation timed out. No action taken.",
-                color=discord.Color.orange()
-            )
-            # Note: We can't edit the message here as we don't have access to it
-            # The timeout will be handled by disabling the view
+            logger.info("Restart confirmation timed out")
+            self.stop()
 
 @bot.tree.command(name="force_sync", description="Force sync all slash commands (Bot Manager only)")
 async def force_sync_command(interaction: discord.Interaction):
@@ -6441,7 +6421,7 @@ async def restart_bot_command(interaction: discord.Interaction):
     
     embed.add_field(
         name="📋 Restart Process",
-        value="1. Bot will send shutdown notification\n2. All connections will close\n3. Bot will restart automatically\n4. Startup notification will be sent",
+        value="1. Bot will send shutdown notification\n2. All connections will close\n3. Process will restart automatically\n4. Startup notification will be sent",
         inline=False
     )
     
@@ -6451,6 +6431,42 @@ async def restart_bot_command(interaction: discord.Interaction):
     view = RestartConfirmationView()
     
     await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+
+async def restart_bot_process(initiator_name: str = None):
+    """Properly restart the bot process"""
+    try:
+        logger.info(f"Bot restart initiated by {initiator_name}")
+        
+        # Send restart notification
+        await send_lifecycle_notification("restart", initiator_name)
+        
+        # Stop status monitoring
+        global status_monitor
+        if status_monitor:
+            await status_monitor.stop_monitoring()
+        
+        # Close any test sessions
+        if hasattr(bot, '_test_session') and bot._test_session and not bot._test_session.closed:
+            await bot._test_session.close()
+        
+        # Give time for notifications to send
+        await asyncio.sleep(2)
+        
+        # Close bot connection
+        await bot.close()
+        
+        # Wait a moment for cleanup
+        await asyncio.sleep(1)
+        
+        # Exit process - Replit will automatically restart
+        import os
+        os._exit(0)
+        
+    except Exception as e:
+        logger.error(f"Error during bot restart: {e}")
+        # Force exit if normal restart fails
+        import os
+        os._exit(1)
 
 class GuildManagementView(discord.ui.View):
     def __init__(self, guild_id: int, guild_name: str):
