@@ -6518,23 +6518,23 @@ async def restart_bot_process(initiator_name: str = None):
         # Wait a moment for cleanup
         await asyncio.sleep(1)
         
-        # Restart by executing the bot script again
-        import subprocess
-        import sys
-        logger.info("Restarting bot process...")
-        subprocess.Popen([sys.executable, "bot.py"])
-        
-        # Exit current process
+        # Use os.execv to replace the current process
         import os
-        os._exit(0)
+        import sys
+        logger.info("Restarting bot process using execv...")
+        
+        # Get the current Python executable and script path
+        python_executable = sys.executable
+        script_path = os.path.abspath("bot.py")
+        
+        # Replace current process with new bot instance
+        os.execv(python_executable, [python_executable, script_path])
         
     except Exception as e:
         logger.error(f"Error during bot restart: {e}")
         try:
-            # Try alternative restart method
-            import subprocess
-            import sys
-            subprocess.Popen([sys.executable, "bot.py"])
+            # Fallback: Force exit and let Replit restart
+            logger.info("Using fallback restart method - exiting process")
             import os
             os._exit(0)
         except Exception as restart_error:
