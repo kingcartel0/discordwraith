@@ -438,7 +438,7 @@ class PurchaseNotificationView(discord.ui.View):
         try:
             await interaction.response.defer(ephemeral=True)
             
-            # Check bot manager status
+            # Check bot manager status using the function from the module
             if not is_bot_manager(interaction.user.id):
                 await interaction.followup.send(
                     "❌ Only bot managers can revoke licenses.",
@@ -539,7 +539,7 @@ class PurchaseNotificationView(discord.ui.View):
         try:
             await interaction.response.defer(ephemeral=True)
             
-            # Check bot manager status
+            # Check bot manager status using the function from the module
             if not is_bot_manager(interaction.user.id):
                 await interaction.followup.send(
                     "❌ Only bot managers can restart the bot.",

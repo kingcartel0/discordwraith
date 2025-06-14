@@ -18,7 +18,6 @@ from utils.persistent_views import persistent_view_manager
 from utils.status_monitor import SCStatusMonitor
 from utils.licensing import licensing_system
 from utils.license_views import LicensePromptView
-from utils.monetization import monetization_system
 # Bot API integration handled separately
 import signal
 import atexit
@@ -5773,6 +5772,9 @@ def get_bot_managers() -> list:
     """Get list of all bot managers"""
     managers = db.get_all_bot_managers()
     return [manager['user_id'] for manager in managers]
+
+# Import monetization system after is_bot_manager is defined
+from utils.monetization import monetization_system
 
 @bot.tree.command(name="add_bot_manager", description="Add a user as bot manager (Bot Manager only)")
 @app_commands.describe(user="User to add as bot manager")
