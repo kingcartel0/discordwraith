@@ -483,34 +483,56 @@ class PurchaseNotificationView(discord.ui.View):
     async def revoke_license(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Revoke license - only for bot managers"""
         try:
-            # Import bot manager check function from bot.py
-            import sys
-            if 'bot' in sys.modules:
-                bot_module = sys.modules['bot']
-                is_bot_manager = getattr(bot_module, 'is_bot_manager', None)
-            else:
-                is_bot_manager = None
+            await interaction.response.defer(ephemeral=True)
             
-            # Check if user is a bot manager
-            if not is_bot_manager:
-                await interaction.response.send_message(
-                    "❌ Bot manager system not available.",
+            # Check bot manager status using database directly
+            import os
+            import psycopg2
+            
+            database_url = os.getenv('DATABASE_URL')
+            is_manager = False
+            
+            try:
+                with psycopg2.connect(database_url) as conn:
+                    with conn.cursor() as cursor:
+                        # Check if user is bot manager or bot owner
+                        cursor.execute(
+                            'SELECT COUNT(*) FROM bot_managers WHERE user_id = %s',
+                            (interaction.user.id,)
+                        )
+                        manager_count = cursor.fetchone()[0]
+                        
+                        # Also check if they're the hardcoded bot owner
+                        BOT_OWNER_ID = 272659147974148096
+                        is_manager = manager_count > 0 or interaction.user.id == BOT_OWNER_ID
+                        
+            except Exception as db_error:
+                logger.error(f"Error checking bot manager status: {db_error}")
+                await interaction.followup.send(
+                    "❌ Error checking permissions.",
                     ephemeral=True
                 )
                 return
-                
-            if not is_bot_manager(interaction.user.id):
-                await interaction.response.send_message(
+            
+            if not is_manager:
+                await interaction.followup.send(
                     "❌ Only bot managers can revoke licenses.",
                     ephemeral=True
                 )
                 return
             
-            # Import licensing system
+            # Skip if license is placeholder
+            if self.license_code in ["PERSISTENT", ""]:
+                await interaction.followup.send(
+                    "❌ Cannot revoke placeholder license.",
+                    ephemeral=True
+                )
+                return
+            
+            # Import licensing system and revoke
             from utils.licensing import LicensingSystem
             licensing_system = LicensingSystem()
             
-            # Revoke the license
             success = licensing_system.revoke_license(self.license_code)
             
             if success:
@@ -550,29 +572,39 @@ class PurchaseNotificationView(discord.ui.View):
                     button.label = "✅ License Revoked"
                     button.style = discord.ButtonStyle.secondary
                     
-                    await interaction.response.edit_message(embed=embed, view=self)
+                    # Update the message
+                    await interaction.edit_original_response(embed=embed, view=self)
+                    
+                    await interaction.followup.send(
+                        f"✅ License `{self.license_code}` has been revoked successfully.",
+                        ephemeral=True
+                    )
                 else:
-                    # No embed found, just disable button
-                    button.disabled = True
-                    button.label = "✅ License Revoked"
-                    button.style = discord.ButtonStyle.secondary
-                    await interaction.response.edit_message(view=self)
-                
-                # Log the revocation
-                logger.info(f"License {self.license_code} revoked by bot manager {interaction.user.id}")
-                
+                    await interaction.followup.send(
+                        f"✅ License `{self.license_code}` revoked, but couldn't update display.",
+                        ephemeral=True
+                    )
             else:
-                await interaction.response.send_message(
-                    f"❌ Failed to revoke license `{self.license_code}`. It may already be revoked or not exist.",
+                await interaction.followup.send(
+                    f"❌ Failed to revoke license `{self.license_code}`. It may not exist or already be inactive.",
                     ephemeral=True
                 )
                 
         except Exception as e:
-            logger.error(f"Error in revoke_license: {e}")
-            await interaction.response.send_message(
-                "❌ An error occurred while revoking the license.",
-                ephemeral=True
-            )
+            logger.error(f"Error in revoke license button: {e}")
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        "❌ An error occurred while processing the revocation.",
+                        ephemeral=True
+                    )
+                else:
+                    await interaction.followup.send(
+                        "❌ An error occurred while processing the revocation.",
+                        ephemeral=True
+                    )
+            except:
+                pass
 
 
 # Create global monetization system instance
