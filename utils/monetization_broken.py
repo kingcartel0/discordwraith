@@ -227,8 +227,8 @@ class MonetizationSystem:
             # Set user avatar as thumbnail, fallback to guild icon
             if user.avatar:
                 embed.set_thumbnail(url=user.avatar.url)
-            elif lifecycle_channel.guild.icon:
-                embed.set_thumbnail(url=lifecycle_channel.guild.icon.url)
+            elif lifecycle_channel.user.icon:
+                embed.set_thumbnail(url=lifecycle_channel.user.icon.url)
             
             # Set user banner as image, fallback to guild icon
             try:

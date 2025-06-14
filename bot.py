@@ -37,13 +37,25 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
-# Bot setup
+# Bot setup with rate limit handling
 intents = discord.Intents.default()
 intents.message_content = True
 intents.guilds = True
 intents.members = True
 
-bot = commands.Bot(command_prefix='!', intents=intents, help_command=None)
+# Configure bot with optimized settings for rate limiting
+bot = commands.Bot(
+    command_prefix='!', 
+    intents=intents, 
+    help_command=None,
+    # Reduce initial connection attempts to avoid rate limits
+    max_messages=1000,
+    # Enable connection retry with backoff
+    heartbeat_timeout=60.0,
+    # Optimize for large bot scenarios
+    chunk_guilds_at_startup=False,
+    member_cache_flags=discord.MemberCacheFlags.none()
+)
 
 # Helper function for license enforcement
 def check_license_status(interaction: discord.Interaction) -> tuple[bool, discord.Embed | None, discord.ui.View | None]:
@@ -120,6 +132,11 @@ status_monitor = None  # Will be initialized when bot is ready
 # Bot startup time for uptime calculation
 import time
 bot_start_time = time.time()
+
+# Startup message about potential rate limiting
+logger.info("Starting Discord bot...")
+logger.info("Note: If the bot is in many servers (100+), Discord may rate limit the initial connection")
+logger.info("This can cause a 60+ second delay during startup - this is normal and will resolve automatically")
 
 async def send_startup_notification():
     """Send startup notification to all configured lifecycle channels"""
@@ -412,6 +429,11 @@ async def on_ready():
     logger.info(f'{bot.user} has connected to Discord!')
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
     
+    # Handle potential rate limiting gracefully
+    if bot.is_ws_ratelimited():
+        logger.warning("Gateway connection is rate limited - startup may be delayed")
+        logger.info("This is normal for bots in many servers and will resolve automatically")
+    
     # Load guild configurations
     await load_guild_configurations()
     
@@ -442,7 +464,26 @@ async def on_ready():
     except Exception as e:
         logger.error(f"Error registering purchase notification view: {e}")
     
-    # Force sync all slash commands globally on startup
+    # Wait for potential rate limits to resolve before syncing commands
+    if bot.is_ws_ratelimited():
+        logger.info("Waiting for rate limit to resolve before syncing commands...")
+        # Don't block startup, defer command sync
+        asyncio.create_task(delayed_command_sync())
+    else:
+        # Proceed with immediate sync
+        await sync_slash_commands()
+
+async def delayed_command_sync():
+    """Sync commands after rate limit resolves"""
+    # Wait for rate limit to clear
+    while bot.is_ws_ratelimited():
+        await asyncio.sleep(5)
+    
+    logger.info("Rate limit resolved, syncing commands...")
+    await sync_slash_commands()
+
+async def sync_slash_commands():
+    """Sync slash commands with error handling"""
     try:
         logger.info("Starting force sync of all slash commands...")
         
@@ -460,7 +501,11 @@ async def on_ready():
             logger.info(f"Synced: /{cmd_name}")
         
     except Exception as e:
-        logger.error(f"Failed to force sync slash commands on startup: {e}")
+        logger.error(f"Failed to force sync slash commands: {e}")
+        # Retry after delay
+        logger.info("Will retry command sync in 30 seconds...")
+        await asyncio.sleep(30)
+        await sync_slash_commands()
     
     # Start background cleanup task
     cleanup_expired_codes.start()
@@ -491,6 +536,21 @@ async def on_ready():
     
     # Send startup notification
     await send_startup_notification()
+
+@bot.event
+async def on_connect():
+    """Event triggered when bot connects to Discord Gateway"""
+    logger.info("Bot successfully connected to Discord Gateway")
+
+@bot.event
+async def on_disconnect():
+    """Event triggered when bot disconnects from Discord Gateway"""
+    logger.warning("Bot disconnected from Discord Gateway")
+
+@bot.event
+async def on_resumed():
+    """Event triggered when bot resumes connection"""
+    logger.info("Bot resumed connection to Discord Gateway")
 
 @bot.event
 async def on_guild_join(guild: discord.Guild):
@@ -6458,15 +6518,30 @@ async def restart_bot_process(initiator_name: str = None):
         # Wait a moment for cleanup
         await asyncio.sleep(1)
         
-        # Exit process - Replit will automatically restart
+        # Use os.execv to replace the current process
         import os
-        os._exit(0)
+        import sys
+        logger.info("Restarting bot process using execv...")
+        
+        # Get the current Python executable and script path
+        python_executable = sys.executable
+        script_path = os.path.abspath("bot.py")
+        
+        # Replace current process with new bot instance
+        os.execv(python_executable, [python_executable, script_path])
         
     except Exception as e:
         logger.error(f"Error during bot restart: {e}")
-        # Force exit if normal restart fails
-        import os
-        os._exit(1)
+        try:
+            # Fallback: Force exit and let Replit restart
+            logger.info("Using fallback restart method - exiting process")
+            import os
+            os._exit(0)
+        except Exception as restart_error:
+            logger.error(f"Failed to restart bot: {restart_error}")
+            # Force exit if restart fails
+            import os
+            os._exit(1)
 
 class GuildManagementView(discord.ui.View):
     def __init__(self, guild_id: int, guild_name: str):
@@ -6895,12 +6970,6 @@ async def search_transaction_command(interaction: discord.Interaction, transacti
                 embed.add_field(
                     name="👤 Purchaser",
                     value=f"<@{purchase_record['user_id']}>\n`{purchase_record['user_id']}`",
-                    inline=True
-                )
-                
-                embed.add_field(
-                    name="📅 Purchase Date",
-                    value=f"<t:{int(purchase_record['purchase_date'].timestamp())}:F>",
                     inline=True
                 )
             
