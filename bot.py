@@ -18,7 +18,6 @@ from utils.persistent_views import persistent_view_manager
 from utils.status_monitor import SCStatusMonitor
 from utils.licensing import licensing_system
 from utils.license_views import LicensePromptView
-from utils.monetization import monetization_system
 # Bot API integration handled separately
 import signal
 import atexit
@@ -5774,6 +5773,9 @@ def get_bot_managers() -> list:
     managers = db.get_all_bot_managers()
     return [manager['user_id'] for manager in managers]
 
+# Import monetization system after is_bot_manager is defined
+from utils.monetization import monetization_system
+
 @bot.tree.command(name="add_bot_manager", description="Add a user as bot manager (Bot Manager only)")
 @app_commands.describe(user="User to add as bot manager")
 async def add_bot_manager_command(interaction: discord.Interaction, user: discord.User):
@@ -7167,7 +7169,7 @@ async def test_purchase_notification_command(interaction: discord.Interaction):
             def __init__(self):
                 self.id = f"test_entitlement_{int(time.time())}"
                 self.user_id = interaction.user.id
-                self.sku_id = "test_sku_cartel_license"
+                self.sku_id = "1383301263688601702"
                 self.guild_id = interaction.guild.id if interaction.guild else None
         
         mock_entitlement = MockEntitlement()

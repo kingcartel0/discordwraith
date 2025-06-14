@@ -55,7 +55,7 @@ def test_database_operations():
         test_entitlement_id = "test_entitlement_12345"
         test_user_id = 272659147974148096  # Bot owner ID
         test_license_code = monetization_system.generate_license_code()
-        test_sku_id = "test_sku_cartel"
+        test_sku_id = "1383301263688601702"
         test_transaction_id = monetization_system.generate_transaction_id()
         
         print(f"Storing test purchase record...")
