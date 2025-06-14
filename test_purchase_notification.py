@@ -21,7 +21,7 @@ from monetization import monetization_system
 class MockEntitlement:
     """Mock entitlement for testing"""
     def __init__(self):
-        self.id = "test_entitlement_123456789"
+        self.id = "test_entitlement"
         self.user_id = 272659147974148096  # Bot owner ID for testing
         self.sku_id = "1383301263688601702"
         self.guild_id = 872042429472178208  # Test guild with lifecycle channel
