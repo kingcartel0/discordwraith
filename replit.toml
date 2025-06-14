@@ -1,5 +1,5 @@
 [deployment]
-run = ["sh", "-c", "npm install && node app.js"]
+run = ["sh", "-c", "npm install && node server.js"]
 deploymentTarget = "gce"
 productionReplitDbUrl = true
 ignorePorts = false
