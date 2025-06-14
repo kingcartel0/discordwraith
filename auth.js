@@ -7,6 +7,14 @@ const SQLiteStore = require('connect-sqlite3')(session);
 const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID;
 const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET;
 
+// Validate required environment variables
+if (!DISCORD_CLIENT_ID) {
+  throw new Error('DISCORD_CLIENT_ID environment variable is required');
+}
+if (!DISCORD_CLIENT_SECRET) {
+  throw new Error('DISCORD_CLIENT_SECRET environment variable is required');
+}
+
 // Dynamic redirect URI based on the request host
 const getRedirectURI = (req) => {
   const protocol = req.get('x-forwarded-proto') || req.protocol || 'https';
