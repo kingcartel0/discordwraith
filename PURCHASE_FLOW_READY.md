@@ -5,7 +5,7 @@
 The Discord monetization system is fully configured and ready to process live purchases through Discord's native store.
 
 ### Configured SKU Details
-- **SKU ID**: `1382892988174172170`
+- **SKU ID**: `1383554328878387332`
 - **Product**: CARTEL Bot License
 - **Type**: One-time Purchase
 - **Status**: Active and Monitoring
@@ -19,7 +19,7 @@ The Discord monetization system is fully configured and ready to process live pu
 
 2. **Automatic Processing**
    - Discord triggers `on_entitlement_create` event to bot
-   - Bot validates SKU ID matches `1383301263688601702`
+   - Bot validates SKU ID matches `1383554328878387332`
    - Unique CARTEL-XXXXXXXXXXXXXXX license code generated (22 characters)
 
 3. **License Delivery**
