@@ -21,6 +21,75 @@ class MonetizationSystem:
         """Generate a new CARTEL license code"""
         digits = ''.join(secrets.choice(string.digits) for _ in range(15))
         return f"CARTEL-{digits}"
+
+    def search_by_license_code(self, license_code):
+        """Search for a purchase record by license code."""
+        try:
+            database_url = os.environ.get('DATABASE_URL')
+            with psycopg2.connect(database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute("SELECT * FROM purchases WHERE license_code = %s", (license_code,))
+                    result = cursor.fetchone()
+                    if result:
+                        # Convert result tuple to a dictionary for easier handling
+                        columns = ['id', 'entitlement_id', 'user_id', 'license_code', 'sku_id', 'purchased_at', 'dm_sent']
+                        purchase_record = dict(zip(columns, result))
+                        return purchase_record
+                    else:
+                        logger.warning(f"No purchase found for license code: {license_code}")
+                        return None
+        except Exception as e:
+            logger.error(f"Error searching license code {license_code}: {e}")
+            return None
+
+    def get_purchase_by_user(self, user_id: int):
+        """Get purchase records for a user."""
+        try:
+            database_url = os.environ.get('DATABASE_URL')
+            with psycopg2.connect(database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        SELECT entitlement_id, license_code, purchased_at, dm_sent
+                        FROM purchases 
+                        WHERE user_id = %s
+                        ORDER BY purchased_at DESC
+                    ''', (user_id,))
+
+                    results = cursor.fetchall()
+
+                    return [
+                        {
+                            'entitlement_id': row[0],
+                            'license_code': row[1],
+                            'purchased_at': row[2],
+                            'dm_sent': row[3] # Using purchased_at
+                        }
+                        for row in results
+                    ]
+
+        except Exception as e:
+            logger.error(f"Error fetching purchases for user {user_id}: {e}")
+            return []
+
+    def search_by_transaction_id(self, transaction_id):
+        """Search for a purchase record by transaction ID."""
+        try:
+            database_url = os.environ.get('DATABASE_URL')
+            with psycopg2.connect(database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute("SELECT * FROM purchases WHERE entitlement_id = %s", (transaction_id,))
+                    result = cursor.fetchone()
+                    if result:
+                        # Convert result tuple to a dictionary for easier handling
+                        columns = ['id', 'entitlement_id', 'user_id', 'license_code', 'sku_id', 'purchased_at', 'dm_sent']
+                        purchase_record = dict(zip(columns, result))
+                        return purchase_record
+                    else:
+                        logger.warning(f"No purchase found for transaction ID: {transaction_id}")
+                        return None
+        except Exception as e:
+            logger.error(f"Error searching transaction ID {transaction_id}: {e}")
+            return None
     
     async def handle_entitlement_create(self, entitlement: discord.Entitlement, bot_instance=None):
         """Handle when user purchases a license through Discord monetization"""
@@ -228,8 +297,8 @@ class MonetizationSystem:
             # Set user avatar as thumbnail, fallback to guild icon
             if user.avatar:
                 embed.set_thumbnail(url=user.avatar.url)
-            elif lifecycle_channel.guild.icon:
-                embed.set_thumbnail(url=lifecycle_channel.guild.icon.url)
+            elif lifecycle_channel.user.icon:
+                embed.set_thumbnail(url=lifecycle_channel.user.icon.url)
             
             # Set user banner as image, fallback to guild icon
             try:
@@ -237,11 +306,11 @@ class MonetizationSystem:
                 full_user = await bot_instance.fetch_user(entitlement.user_id)
                 if full_user.banner:
                     embed.set_image(url=full_user.banner.url)
-                elif lifecycle_channel.guild.icon:
-                    embed.set_image(url=lifecycle_channel.guild.icon.url)
+                elif lifecycle_channel.user.banner:
+                    embed.set_image(url=lifecycle_channel.user.banner.url)
             except Exception:
                 if lifecycle_channel.guild.icon:
-                    embed.set_image(url=lifecycle_channel.guild.icon.url)
+                    embed.set_image(url=lifecycle_channel.user.banner.url)
             
             embed.add_field(
                 name="📝 License Code",

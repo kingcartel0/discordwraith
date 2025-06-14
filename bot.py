@@ -6972,12 +6972,6 @@ async def search_transaction_command(interaction: discord.Interaction, transacti
                     value=f"<@{purchase_record['user_id']}>\n`{purchase_record['user_id']}`",
                     inline=True
                 )
-                
-                embed.add_field(
-                    name="📅 Purchase Date",
-                    value=f"<t:{int(purchase_record['purchase_date'].timestamp())}:F>",
-                    inline=True
-                )
             
             # Search parameters used
             search_params = []
