@@ -19,7 +19,7 @@ The Discord monetization system is fully configured and ready to process live pu
 
 2. **Automatic Processing**
    - Discord triggers `on_entitlement_create` event to bot
-   - Bot validates SKU ID matches `1382892988174172170`
+   - Bot validates SKU ID matches `1383301263688601702`
    - Unique CARTEL-XXXXXXXXXXXXXXX license code generated (22 characters)
 
 3. **License Delivery**
