@@ -6518,15 +6518,30 @@ async def restart_bot_process(initiator_name: str = None):
         # Wait a moment for cleanup
         await asyncio.sleep(1)
         
-        # Exit process - Replit will automatically restart
+        # Restart by executing the bot script again
+        import subprocess
+        import sys
+        logger.info("Restarting bot process...")
+        subprocess.Popen([sys.executable, "bot.py"])
+        
+        # Exit current process
         import os
         os._exit(0)
         
     except Exception as e:
         logger.error(f"Error during bot restart: {e}")
-        # Force exit if normal restart fails
-        import os
-        os._exit(1)
+        try:
+            # Try alternative restart method
+            import subprocess
+            import sys
+            subprocess.Popen([sys.executable, "bot.py"])
+            import os
+            os._exit(0)
+        except Exception as restart_error:
+            logger.error(f"Failed to restart bot: {restart_error}")
+            # Force exit if restart fails
+            import os
+            os._exit(1)
 
 class GuildManagementView(discord.ui.View):
     def __init__(self, guild_id: int, guild_name: str):
