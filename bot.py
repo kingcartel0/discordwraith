@@ -930,8 +930,8 @@ async def load_guild_configurations():
         # Process existing configurations
         for guild_config in all_configs:
             guild_id = guild_config['guild_id']
-            org = guild_config['organization']
-            role = guild_config['verified_role_name']
+            org = guild_config['organization'] or "Not set"
+            role = guild_config['verified_role_name'] or "Not set"
             log_channel_id = guild_config.get('log_channel_id')
             updates_channel_id = guild_config.get('updates_channel_id')
             
