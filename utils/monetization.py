@@ -555,7 +555,6 @@ class PurchaseNotificationView(discord.ui.View):
             
             # Import necessary modules
             import sys
-            import subprocess
             import asyncio
             
             # Log the restart
@@ -569,7 +568,7 @@ class PurchaseNotificationView(discord.ui.View):
                     bot_module = sys.modules['bot']
                     if hasattr(bot_module, 'restart_bot_process'):
                         # Use the proper restart function
-                        await bot_module.restart_bot_process(interaction.user.display_name)
+                        asyncio.create_task(bot_module.restart_bot_process(interaction.user.display_name))
                     else:
                         # Fallback restart method
                         if hasattr(bot_module, 'send_lifecycle_notification'):
@@ -578,14 +577,11 @@ class PurchaseNotificationView(discord.ui.View):
                         # Wait for notification to send
                         await asyncio.sleep(2)
                         
-                        # Close bot and restart process
+                        # Close bot and exit - Replit will restart
                         if hasattr(bot_module, 'bot'):
                             await bot_module.bot.close()
                         
-                        # Start new process
-                        subprocess.Popen([sys.executable, "bot.py"])
-                        
-                        # Exit current process
+                        # Exit current process - Replit will automatically restart
                         import os
                         os._exit(0)
                 else:
