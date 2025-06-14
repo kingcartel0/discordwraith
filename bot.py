@@ -30,8 +30,14 @@ from psycopg2 import extras
 # Load environment variables
 load_dotenv()
 
-# Database URL for direct connections
+# Validate required environment variables
+DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN")
 DATABASE_URL = os.getenv("DATABASE_URL")
+
+if not DISCORD_BOT_TOKEN:
+    raise ValueError("DISCORD_BOT_TOKEN environment variable is required")
+if not DATABASE_URL:
+    raise ValueError("DATABASE_URL environment variable is required")
 
 # Set up logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -122,12 +128,22 @@ def check_license_status(interaction: discord.Interaction) -> tuple[bool, discor
         logger.error(f"Error in license check: {e}")
         return False, None, None
 
-# Initialize components
-config = Config()
-verifier = StarCitizenVerifier()
-db = UserDatabase()
-guild_config_db = GuildConfigDatabase()
-status_monitor = None  # Will be initialized when bot is ready
+# Initialize components with error handling
+try:
+    config = Config()
+    verifier = StarCitizenVerifier()
+    db = UserDatabase()
+    guild_config_db = GuildConfigDatabase()
+    status_monitor = None  # Will be initialized when bot is ready
+    logger.info("Core components initialized successfully")
+except Exception as e:
+    logger.error(f"Failed to initialize core components: {e}")
+    # Create fallback components to prevent crashes
+    config = None
+    verifier = None
+    db = None
+    guild_config_db = None
+    status_monitor = None
 
 # Bot startup time for uptime calculation
 import time
@@ -7546,6 +7562,13 @@ if __name__ == "__main__":
     try:
         logger.info("Initializing PostgreSQL databases...")
         
+        # Test database connection first
+        import psycopg2
+        with psycopg2.connect(DATABASE_URL) as test_conn:
+            with test_conn.cursor() as cursor:
+                cursor.execute("SELECT 1;")
+                logger.info("Database connection successful")
+        
         # Initialize monetization system database
         from utils.monetization import MonetizationSystem
         monetization_init = MonetizationSystem()
@@ -7558,7 +7581,8 @@ if __name__ == "__main__":
         
     except Exception as e:
         logger.error(f"Failed to initialize databases: {e}")
-        # Continue anyway - tables might already exist
+        logger.error("Bot will start but database features may not work properly")
+        # Continue anyway - some features might still work
     
     try:
         bot.run(token)
