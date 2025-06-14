@@ -14,7 +14,7 @@ class MonetizationSystem:
     """Discord native monetization system for bot licensing"""
     
     def __init__(self):
-        self.license_sku_id = "1382892988174172170"  # CARTEL Bot License SKU ID
+        self.license_sku_id = "1383301263688601702"  # CARTEL Bot License SKU ID
         
     def generate_license_code(self) -> str:
         """Generate a new CARTEL license code"""
