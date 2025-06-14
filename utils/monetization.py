@@ -549,32 +549,50 @@ class PurchaseNotificationView(discord.ui.View):
             
             # Send confirmation
             await interaction.followup.send(
-                f"🔄 Bot restart initiated by {interaction.user.mention}...",
+                f"🔄 Bot restart initiated by {interaction.user.mention}...\n\nThe bot will be back online shortly.",
                 ephemeral=True
             )
             
-            # Import the restart function from bot.py
+            # Import necessary modules
             import sys
-            import os
+            import subprocess
             import asyncio
             
-            # Send shutdown notification
+            # Log the restart
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.info(f"Bot restart initiated by {interaction.user} ({interaction.user.id}) via purchase notification button")
+            
+            # Get the bot instance and restart
             try:
-                # Get the bot instance
                 if 'bot' in sys.modules:
                     bot_module = sys.modules['bot']
-                    if hasattr(bot_module, 'send_lifecycle_notification'):
-                        await bot_module.send_lifecycle_notification("restart", interaction.user.display_name)
-                    
-                    # Wait a moment for the notification to send
-                    await asyncio.sleep(2)
-                    
-                    # Perform restart
-                    if hasattr(bot_module, 'bot'):
-                        await bot_module.bot.close()
-                
-                # Exit to trigger restart
-                os._exit(0)
+                    if hasattr(bot_module, 'restart_bot_process'):
+                        # Use the proper restart function
+                        await bot_module.restart_bot_process(interaction.user.display_name)
+                    else:
+                        # Fallback restart method
+                        if hasattr(bot_module, 'send_lifecycle_notification'):
+                            await bot_module.send_lifecycle_notification("restart", interaction.user.display_name)
+                        
+                        # Wait for notification to send
+                        await asyncio.sleep(2)
+                        
+                        # Close bot and restart process
+                        if hasattr(bot_module, 'bot'):
+                            await bot_module.bot.close()
+                        
+                        # Start new process
+                        subprocess.Popen([sys.executable, "bot.py"])
+                        
+                        # Exit current process
+                        import os
+                        os._exit(0)
+                else:
+                    await interaction.followup.send(
+                        "❌ Could not access bot instance for restart.",
+                        ephemeral=True
+                    )
                 
             except Exception as restart_error:
                 logger.error(f"Error during restart: {restart_error}")
