@@ -123,6 +123,10 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. Successfully resolved purchase DM delivery issue - confirmed DMs are sent to actual purchasers, not bot managers
+- June 15, 2025. Fixed test purchase command to use mock user ID instead of bot manager ID for accurate testing
+- June 15, 2025. Enhanced debugging system with detailed user ID tracking throughout entire purchase flow
+- June 15, 2025. Confirmed real purchase processing working correctly with live transaction from user Wayne
 - June 15, 2025. Created comprehensive VPS installation guide with complete deployment instructions
 - June 15, 2025. Updated SKU ID from 1383605020389277777 to 1383610301186048020 across all components
 - June 15, 2025. Diagnosed and resolved DM delivery issue - bot successfully sends DMs but Discord privacy settings cause delivery to Message Requests folder
