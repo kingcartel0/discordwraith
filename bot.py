@@ -11252,34 +11252,23 @@ async def crypto_info_command(interaction: discord.Interaction):
             inline=True
         )
         
-        # Recent transactions from casino system
+        # Recent transactions summary
         transaction_info = "No recent transactions"
         if casino_system:
             try:
-                # Get recent transactions from database
-                conn = casino_system.get_db_connection()
-                cursor = conn.cursor()
-                cursor.execute("""
-                    SELECT transaction_type, amount, currency, timestamp, description
-                    FROM casino_transactions 
-                    WHERE user_id = ? 
-                    ORDER BY timestamp DESC 
-                    LIMIT 5
-                """, (interaction.user.id,))
-                
-                recent_transactions = cursor.fetchall()
-                cursor.close()
-                conn.close()
+                # Get recent transactions using proper method
+                recent_transactions = casino_system.get_transaction_history(interaction.user.id, limit=3)
                 
                 if recent_transactions:
                     transaction_lines = []
                     for tx in recent_transactions:
-                        tx_type, amount, currency, timestamp, description = tx
-                        # Format timestamp
-                        tx_time = datetime.fromtimestamp(timestamp).strftime("%m/%d %H:%M")
+                        tx_type = tx['type']
+                        amount = tx['amount']
+                        currency = tx['currency']
+                        created_at = tx['created_at']
                         # Format amount
-                        amount_str = f"{amount:.8f}" if currency in ['btc', 'eth'] else f"{amount:.2f}"
-                        transaction_lines.append(f"• {tx_time}: {tx_type} {amount_str} {currency.upper()}")
+                        amount_str = f"{amount:.8f}" if currency.lower() in ['btc', 'eth'] else f"{amount:.2f}"
+                        transaction_lines.append(f"• {tx_type} {amount_str} {currency.upper()}")
                     
                     transaction_info = "\n".join(transaction_lines)
             except Exception as e:
@@ -11313,7 +11302,9 @@ async def crypto_info_command(interaction: discord.Interaction):
         embed.set_footer(text="Data from CoinGecko API • Prices update in real-time")
         embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
         
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        # Create view with separate Bitcoin and Ethereum transaction buttons
+        view = CryptoInfoView(interaction.user.id)
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
         
     except Exception as e:
         logger.error(f"Error in crypto_info_command: {e}")

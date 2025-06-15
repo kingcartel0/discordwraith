@@ -52,6 +52,14 @@ class CryptoCasinoSystem:
         self.bot = None
         self.guild_config_db = None
     
+    def get_db_connection(self):
+        """Get database connection with proper configuration"""
+        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn.execute('PRAGMA journal_mode=WAL')
+        conn.execute('PRAGMA synchronous=NORMAL')
+        conn.execute('PRAGMA busy_timeout=30000')
+        return conn
+    
     async def send_audit_log(self, event_type: str, user_id: int, amount: float, currency: str, transaction_id: str = None, details: str = None):
         """Send comprehensive audit logs to lifecycle channels for casino transactions"""
         if not self.bot or not self.guild_config_db:
@@ -1187,16 +1195,23 @@ class CryptoCasinoSystem:
             }
         }
     
-    def get_transaction_history(self, user_id: int, limit: int = 10) -> List[Dict]:
-        """Get user transaction history"""
-        conn = sqlite3.connect(self.db_path)
+    def get_transaction_history(self, user_id: int, limit: int = 10, currency: str = None) -> List[Dict]:
+        """Get user transaction history with optional currency filtering"""
+        conn = self.get_db_connection()
         cursor = conn.cursor()
         
-        cursor.execute('''
-            SELECT transaction_type, currency, amount, status, created_at, tx_hash 
-            FROM transactions WHERE user_id = ? 
-            ORDER BY created_at DESC LIMIT ?
-        ''', (user_id, limit))
+        if currency:
+            cursor.execute('''
+                SELECT transaction_type, currency, amount, status, created_at, tx_hash 
+                FROM transactions WHERE user_id = ? AND UPPER(currency) = UPPER(?)
+                ORDER BY created_at DESC LIMIT ?
+            ''', (user_id, currency, limit))
+        else:
+            cursor.execute('''
+                SELECT transaction_type, currency, amount, status, created_at, tx_hash 
+                FROM transactions WHERE user_id = ? 
+                ORDER BY created_at DESC LIMIT ?
+            ''', (user_id, limit))
         
         transactions = []
         for row in cursor.fetchall():
