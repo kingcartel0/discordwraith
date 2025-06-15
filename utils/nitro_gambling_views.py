@@ -332,13 +332,14 @@ class NitroSettingsView(discord.ui.View):
     
     @discord.ui.button(label="⚙️ Configure Settings", style=discord.ButtonStyle.secondary, emoji="⚙️")
     async def configure_settings(self, interaction: discord.Interaction, button: discord.ui.Button):
-        modal = NitroSettingsModal(self.nitro_system)
+        modal = NitroSettingsModal(self.nitro_system, interaction.guild.id)
         await interaction.response.send_modal(modal)
 
 class NitroSettingsModal(discord.ui.Modal, title="⚙️ Nitro Gambling Settings"):
-    def __init__(self, nitro_system):
+    def __init__(self, nitro_system, guild_id):
         super().__init__()
         self.nitro_system = nitro_system
+        self.guild_id = guild_id
     
     punishment_enabled = discord.ui.TextInput(
         label="Enable Punishment (true/false)",
@@ -385,7 +386,7 @@ class NitroSettingsModal(discord.ui.Modal, title="⚙️ Nitro Gambling Settings
             
             # Update settings
             success = self.nitro_system.update_guild_settings(
-                interaction.guild.id,
+                self.guild_id,
                 updated_by=interaction.user.id,
                 punishment_enabled=punishment_enabled,
                 punishment_type=punishment_type,
