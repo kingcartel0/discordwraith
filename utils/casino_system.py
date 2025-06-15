@@ -135,6 +135,17 @@ class CryptoCasinoSystem:
             )
         ''')
         
+        # Add missing columns to authorized_users table if they don't exist
+        try:
+            cursor.execute("ALTER TABLE authorized_users ADD COLUMN authorization_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
+        except sqlite3.OperationalError:
+            pass  # Column already exists
+        
+        try:
+            cursor.execute("ALTER TABLE authorized_users ADD COLUMN real_money_enabled BOOLEAN DEFAULT FALSE")
+        except sqlite3.OperationalError:
+            pass  # Column already exists
+        
         # Global leaderboard table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS leaderboard (
@@ -282,21 +293,33 @@ class CryptoCasinoSystem:
     
     def authorize_user(self, user_id: int, authorized_by: int, notes: str = ""):
         """Authorize user for real money gambling"""
-        conn = sqlite3.connect(self.db_path)
+        # Ensure user account exists first
+        self.get_user_account(user_id)
+        
+        conn = sqlite3.connect(self.db_path, timeout=10.0)
         cursor = conn.cursor()
         
-        cursor.execute('''
-            INSERT OR REPLACE INTO authorized_users (user_id, authorized_by, notes) 
-            VALUES (?, ?, ?)
-        ''', (user_id, authorized_by, notes))
-        
-        # Activate user account
-        cursor.execute('''
-            UPDATE casino_users SET is_activated = TRUE WHERE user_id = ?
-        ''', (user_id,))
-        
-        conn.commit()
-        conn.close()
+        try:
+            cursor.execute('''
+                INSERT OR REPLACE INTO authorized_users (user_id, authorized_by, notes, authorization_date, real_money_enabled) 
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP, TRUE)
+            ''', (user_id, authorized_by, notes))
+            
+            # Activate user account
+            cursor.execute('''
+                UPDATE casino_users SET is_activated = TRUE, last_active = CURRENT_TIMESTAMP 
+                WHERE user_id = ?
+            ''', (user_id,))
+            
+            conn.commit()
+            logger.info(f"User {user_id} authorized for real money gambling by {authorized_by}")
+            
+        except Exception as e:
+            conn.rollback()
+            logger.error(f"Failed to authorize user {user_id}: {e}")
+            raise e
+        finally:
+            conn.close()
     
     async def generate_crypto_address(self, user_id: int, currency: str) -> str:
         """Generate new cryptocurrency deposit address"""

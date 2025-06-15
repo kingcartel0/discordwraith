@@ -123,6 +123,7 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Fixed critical casino authorization database locking errors by implementing proper database connection management with timeouts, adding missing database columns (authorization_date, real_money_enabled), and comprehensive error handling - casino authorization system now fully operational for real money gambling access
 - June 15, 2025. ✓ Successfully debugged and completed real cryptocurrency deposit/withdrawal functionality with proper Bitcoin and Ethereum transaction processing, fixed database locking issues, improved blockchain transaction verification, and integrated house wallet system for seamless real cryptocurrency transactions between users and house wallet
 - June 15, 2025. ✓ Completed comprehensive testing of real crypto functionality showing address generation working correctly, withdrawal processing operational with proper transaction hashes, house wallet integration tracking all transactions, and security features properly rejecting invalid transactions
 - June 15, 2025. ✓ Completed fake currency system implementation with 5 new slash commands (/fake-wallet, /fake-leaderboard, /fake-transactions, /fake-notifications, /fake-stats) providing complete separation from real money operations with daily bonuses, transaction history, notification preferences, and server statistics for practice gambling
