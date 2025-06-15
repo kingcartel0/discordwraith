@@ -326,34 +326,53 @@ class CryptoGiftingSystem:
     
     def get_user_notification_preferences(self, user_id: int) -> Dict:
         """Get user notification preferences"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        cursor.execute('''
-            SELECT btc_notifications, eth_notifications, dm_notifications, updated_at
-            FROM notification_preferences 
-            WHERE user_id = ?
-        ''', (user_id,))
-        
-        result = cursor.fetchone()
-        
-        if not result:
-            # Create default preferences
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=10.0)
+            conn.execute('PRAGMA journal_mode=WAL')
+            cursor = conn.cursor()
+            
             cursor.execute('''
-                INSERT INTO notification_preferences (user_id, btc_notifications, eth_notifications, dm_notifications)
-                VALUES (?, TRUE, TRUE, TRUE)
+                SELECT btc_notifications, eth_notifications, dm_notifications, updated_at
+                FROM notification_preferences 
+                WHERE user_id = ?
             ''', (user_id,))
-            conn.commit()
-            result = (True, True, True, None)
-        
-        conn.close()
-        
-        return {
-            'btc_notifications': bool(result[0]),
-            'eth_notifications': bool(result[1]),
-            'dm_notifications': bool(result[2]),
-            'updated_at': result[3] if len(result) > 3 else None
-        }
+            
+            result = cursor.fetchone()
+            
+            if not result:
+                # Create default preferences
+                cursor.execute('''
+                    INSERT INTO notification_preferences (user_id, btc_notifications, eth_notifications, dm_notifications)
+                    VALUES (?, TRUE, TRUE, TRUE)
+                ''', (user_id,))
+                conn.commit()
+                result = (True, True, True, None)
+            
+            conn.close()
+            
+            return {
+                'btc_notifications': bool(result[0]),
+                'eth_notifications': bool(result[1]),
+                'dm_notifications': bool(result[2]),
+                'updated_at': result[3] if len(result) > 3 else None
+            }
+        except sqlite3.OperationalError as e:
+            logger.error(f"Database error in get_user_notification_preferences: {e}")
+            # Return default preferences if database is locked
+            return {
+                'btc_notifications': True,
+                'eth_notifications': True,
+                'dm_notifications': True,
+                'updated_at': None
+            }
+        except Exception as e:
+            logger.error(f"Error in get_user_notification_preferences: {e}")
+            return {
+                'btc_notifications': True,
+                'eth_notifications': True,
+                'dm_notifications': True,
+                'updated_at': None
+            }
     
     def update_notification_preferences(self, user_id: int, btc_notifications: bool = None, 
                                       eth_notifications: bool = None, dm_notifications: bool = None):
