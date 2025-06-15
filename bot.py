@@ -8662,14 +8662,72 @@ async def drop_gift_command(interaction: discord.Interaction, currency: str, amo
             await interaction.edit_original_response(content="❌ Failed to create gift drop. Please try again.")
             return
         
-        # Create gift drop view and embed with error handling
+        # Create gift drop embed and view with error handling
         try:
-            view = GiftDropClaimView(drop_id)
-            embed = await view.get_drop_embed()
-            
-            if not embed:
-                await interaction.edit_original_response(content="❌ Failed to generate gift drop display. Please try again.")
+            # Get drop data to create embed manually
+            drop = crypto_gift_drop_system.get_gift_drop(drop_id)
+            if not drop:
+                await interaction.edit_original_response(content="❌ Failed to retrieve created gift drop. Please try again.")
                 return
+            
+            # Create embed manually to avoid view initialization issues
+            from datetime import datetime, timezone, timedelta
+            expires_at = datetime.fromisoformat(drop['expires_at'])
+            now = datetime.now(timezone.utc)
+            time_remaining = expires_at - now
+            
+            # Format time remaining
+            hours, remainder = divmod(int(time_remaining.total_seconds()), 3600)
+            minutes, _ = divmod(remainder, 60)
+            time_str = f"{hours}h {minutes}m" if hours > 0 else f"{minutes}m"
+            
+            # Calculate individual claim amount
+            claim_amount = drop['amount'] / drop['max_claims']
+            
+            embed = discord.Embed(
+                title="🎁 Cryptocurrency Gift Drop",
+                color=0xFFD700
+            )
+            
+            if drop['claim_message']:
+                embed.description = drop['claim_message']
+            
+            embed.add_field(
+                name="💰 Gift Details",
+                value=f"**Currency:** {drop['currency'].upper()}\n"
+                      f"**Per Claim:** ~{claim_amount:.8f} {drop['currency'].upper()}\n"
+                      f"**Total Pool:** {drop['amount']:.8f} {drop['currency'].upper()}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="📊 Claim Status",
+                value=f"**Claims:** {drop['current_claims']}/{drop['max_claims']}\n"
+                      f"**Remaining:** {drop['max_claims'] - drop['current_claims']}\n"
+                      f"**Expires:** {time_str}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🎯 How to Claim",
+                value="Click the 🎁 **Claim Gift** button below!\nFirst come, first served.",
+                inline=False
+            )
+            
+            # Progress bar
+            progress = drop['current_claims'] / drop['max_claims']
+            filled = int(progress * 10)
+            bar = "🟩" * filled + "⬜" * (10 - filled)
+            embed.add_field(
+                name="📈 Progress",
+                value=f"{bar} {progress*100:.0f}%",
+                inline=False
+            )
+            
+            embed.set_footer(text=f"Drop ID: {drop_id} | Created by bot manager")
+            
+            # Create view after embed is ready
+            view = GiftDropClaimView(drop_id)
             
             # Send the gift drop message to the channel
             channel = interaction.channel
@@ -8693,7 +8751,7 @@ async def drop_gift_command(interaction: discord.Interaction, currency: str, amo
             
         except Exception as view_error:
             logger.error(f"Error creating gift drop view: {view_error}")
-            await interaction.edit_original_response(content="❌ Gift drop created but failed to display. Please contact support.")
+            await interaction.edit_original_response(content=f"❌ Gift drop creation failed: {str(view_error)}")
         
     except Exception as e:
         logger.error(f"Error in drop gift command: {e}")
