@@ -9,7 +9,7 @@ import sys
 import os
 sys.path.append('.')
 
-from utils.casino_system import CasinoSystem
+from utils.casino_system import CryptoCasinoSystem
 from utils.house_wallet import HouseWalletSystem
 
 async def test_crypto_functionality():
@@ -19,7 +19,7 @@ async def test_crypto_functionality():
     print("=" * 70)
     
     # Initialize systems
-    casino = CasinoSystem()
+    casino = CryptoCasinoSystem()
     house_wallet = HouseWalletSystem()
     
     # Integrate house wallet with casino (as done in bot.py)
