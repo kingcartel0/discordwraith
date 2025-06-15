@@ -3306,6 +3306,12 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
 @bot.tree.command(name="wallet-dashboard", description="Access your cryptocurrency wallet dashboard")
 async def slash_wallet_dashboard(interaction: discord.Interaction):
     """Main cryptocurrency wallet dashboard"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     if not crypto_wallet_system:
@@ -3349,6 +3355,12 @@ async def slash_wallet_dashboard(interaction: discord.Interaction):
 @bot.tree.command(name="wallet-private-keys", description="Access your wallet private keys securely")
 async def slash_wallet_private_keys(interaction: discord.Interaction):
     """Secure private key access interface"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     if not crypto_wallet_system:
@@ -3391,6 +3403,12 @@ async def slash_wallet_private_keys(interaction: discord.Interaction):
 @bot.tree.command(name="wallet-transactions", description="View your wallet transaction history")
 async def slash_wallet_transactions(interaction: discord.Interaction):
     """View wallet transaction history and addresses"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     if not crypto_wallet_system:
@@ -3423,6 +3441,12 @@ async def slash_wallet_transactions(interaction: discord.Interaction):
 @bot.tree.command(name="wallet-deposit", description="Get your cryptocurrency deposit addresses")
 async def slash_wallet_deposit(interaction: discord.Interaction):
     """Get deposit addresses for cryptocurrency wallets"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     if not crypto_wallet_system:
@@ -3469,6 +3493,12 @@ async def slash_wallet_deposit(interaction: discord.Interaction):
 @bot.tree.command(name="wallet-balance", description="Check your cryptocurrency wallet balances")
 async def slash_wallet_balance(interaction: discord.Interaction):
     """Check current wallet balances"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     if not crypto_wallet_system:

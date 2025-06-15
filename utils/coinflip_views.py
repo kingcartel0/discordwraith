@@ -120,6 +120,29 @@ class CoinflipChallengeView(discord.ui.View):
                 color=0xe74c3c
             )
             
+            # Show original wager information
+            if challenge['amount'] == 0:
+                wager_text = "All Balance (Winner Takes Everything)"
+            else:
+                if challenge['mode'] == 'real':
+                    wager_text = f"{challenge['amount']:.8f} {challenge['currency'].upper()}"
+                else:
+                    wager_text = f"{challenge['amount']:.2f} Fake Currency"
+            
+            embed.add_field(
+                name="💰 Cancelled Wager",
+                value=wager_text,
+                inline=True
+            )
+            
+            embed.add_field(
+                name="⏰ Cancelled At",
+                value=f"<t:{int(datetime.now().timestamp())}:R>",
+                inline=True
+            )
+            
+            embed.set_footer(text="Challenge has been cancelled and cannot be accepted")
+            
             # Disable all buttons
             for item in self.children:
                 item.disabled = True
