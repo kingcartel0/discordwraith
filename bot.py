@@ -8294,6 +8294,157 @@ async def notification_preferences(interaction: discord.Interaction):
         logger.error(f"Error in notification preferences command: {e}")
         await interaction.response.send_message("Error accessing notification preferences.", ephemeral=True)
 
+# ========================= HOUSE WALLET COMMANDS =========================
+
+@bot.tree.command(name="house-wallet", description="Manage house cryptocurrency wallet configuration (Bot Managers only)")
+async def house_wallet(interaction: discord.Interaction):
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("Only bot managers can access house wallet management.", ephemeral=True)
+        return
+    
+    try:
+        # Get house wallet configurations and balances
+        btc_config = house_wallet_system.get_house_config('btc')
+        eth_config = house_wallet_system.get_house_config('eth')
+        btc_balance = house_wallet_system.get_house_balance('btc')
+        eth_balance = house_wallet_system.get_house_balance('eth')
+        
+        embed = discord.Embed(
+            title="🏠 House Wallet Management",
+            description="Configure house wallet settings and manage cryptocurrency payouts.",
+            color=0x2f3136
+        )
+        
+        # BTC Configuration
+        if btc_config:
+            embed.add_field(
+                name="₿ Bitcoin Configuration",
+                value=f"**Payout %:** {btc_config['payout_percentage']:.1f}%\n"
+                      f"**Min Payout:** {btc_config['min_payout_amount']:.8f} BTC\n"
+                      f"**Auto Payout:** {'✅' if btc_config['auto_payout_enabled'] else '❌'}\n"
+                      f"**Frequency:** {btc_config['payout_frequency_hours']}h",
+                inline=True
+            )
+        else:
+            embed.add_field(
+                name="₿ Bitcoin Configuration",
+                value="**Not configured**\nUse Configure BTC button",
+                inline=True
+            )
+        
+        # ETH Configuration
+        if eth_config:
+            embed.add_field(
+                name="Ξ Ethereum Configuration",
+                value=f"**Payout %:** {eth_config['payout_percentage']:.1f}%\n"
+                      f"**Min Payout:** {eth_config['min_payout_amount']:.8f} ETH\n"
+                      f"**Auto Payout:** {'✅' if eth_config['auto_payout_enabled'] else '❌'}\n"
+                      f"**Frequency:** {eth_config['payout_frequency_hours']}h",
+                inline=True
+            )
+        else:
+            embed.add_field(
+                name="Ξ Ethereum Configuration",
+                value="**Not configured**\nUse Configure ETH button",
+                inline=True
+            )
+        
+        # House Balances
+        if btc_balance and eth_balance:
+            embed.add_field(
+                name="💰 House Balances",
+                value=f"**BTC:** {btc_balance['total_balance']:.8f}\n"
+                      f"**ETH:** {eth_balance['total_balance']:.8f}\n"
+                      f"**BTC Earnings:** {btc_balance['net_earnings']:.8f}\n"
+                      f"**ETH Earnings:** {eth_balance['net_earnings']:.8f}",
+                inline=False
+            )
+        
+        embed.add_field(
+            name="🔧 Available Actions",
+            value="• Configure BTC/ETH settings\n• Create manual payouts\n• View all user wallets\n• Monitor payout history",
+            inline=False
+        )
+        
+        view = HouseWalletView()
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in house wallet command: {e}")
+        await interaction.response.send_message("Error accessing house wallet system.", ephemeral=True)
+
+@bot.tree.command(name="wallet-lookup", description="Look up individual user wallet information (Bot Managers only)")
+async def wallet_lookup(interaction: discord.Interaction):
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("Only bot managers can lookup user wallets.", ephemeral=True)
+        return
+    
+    try:
+        modal = WalletLookupModal()
+        await interaction.response.send_modal(modal)
+        
+    except Exception as e:
+        logger.error(f"Error in wallet lookup command: {e}")
+        await interaction.response.send_message("Error accessing wallet lookup.", ephemeral=True)
+
+@bot.tree.command(name="all-wallets", description="View all user wallets with real/fake distinction (Bot Managers only)")
+async def all_wallets(interaction: discord.Interaction):
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("Only bot managers can view all wallets.", ephemeral=True)
+        return
+    
+    try:
+        await show_all_wallets(interaction)
+        
+    except Exception as e:
+        logger.error(f"Error in all wallets command: {e}")
+        await interaction.response.send_message("Error accessing wallet information.", ephemeral=True)
+
+@bot.tree.command(name="payout-history", description="View house wallet payout history (Bot Managers only)")
+async def payout_history(interaction: discord.Interaction):
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("Only bot managers can view payout history.", ephemeral=True)
+        return
+    
+    try:
+        history = house_wallet_system.get_payout_history(20)
+        
+        embed = discord.Embed(
+            title="💸 House Wallet Payout History",
+            color=0x3498db,
+            description="Recent house wallet payout transactions"
+        )
+        
+        if not history:
+            embed.add_field(name="No History", value="No payout transactions found", inline=False)
+        else:
+            for i, payout in enumerate(history[:10]):
+                status_emoji = {
+                    'pending': '⏳',
+                    'completed': '✅',
+                    'failed': '❌'
+                }.get(payout['status'], '❓')
+                
+                recipient_text = f"<@{payout['recipient_id']}>" if payout['recipient_id'] else "Multiple Recipients"
+                
+                embed.add_field(
+                    name=f"{status_emoji} {payout['amount']:.8f} {payout['currency'].upper()}",
+                    value=f"**To:** {recipient_text}\n"
+                          f"**Type:** {payout['recipient_type'].title()}\n"
+                          f"**Date:** <t:{int(payout['created_at'].timestamp())}:R>\n"
+                          f"**By:** <@{payout['initiated_by']}>",
+                    inline=True
+                )
+        
+        if len(history) > 10:
+            embed.set_footer(text=f"Showing 10 of {len(history)} total payouts")
+        
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in payout history command: {e}")
+        await interaction.response.send_message("Error accessing payout history.", ephemeral=True)
+
 # Discord Monetization Event Handlers
 @bot.event
 async def on_entitlement_create(entitlement: discord.Entitlement):
