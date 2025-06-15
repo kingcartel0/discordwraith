@@ -480,10 +480,21 @@ def register_persistent_views():
         from utils.monetization import PurchaseNotificationView
         # Import casino views
         from utils.casino_views import CasinoMainView, GameSelectionView, DepositView, WithdrawView
+        # Import advanced casino views
+        from utils.advanced_casino_views import GlobalLeaderboardView, CasinoModeView, NotificationPreferencesView, LifecycleLogView
         # Import crypto gift drop views
         from utils.crypto_gift_drop_views import GiftDropClaimView
+        # Import house wallet views
+        from utils.house_wallet_views import HouseWalletView
+        # Import crypto gifting views (basic support)
+        # from utils.crypto_gifting_views import CryptoGiftingView  # Skip problematic import
+        # Import fake currency views
+        from utils.fake_currency_views import FakeWalletView, FakeLeaderboardView, FakeNotificationPreferencesView
+        # Import AQW views
+        from utils.aqw_views import SearchResultsView, ImageNavigationView
         
         views_to_register = [
+            # Core verification views
             PersistentVerificationView(),
             PersistentVerificationPanelView(),
             PersistentCompleteVerificationView(""),
@@ -493,25 +504,40 @@ def register_persistent_views():
             CompleteVerificationView(""),
             WipeConfirmationView(),
             ProfileConfirmationView("", 0),
-            # Add profile admin views for persistence
             ProfileAdminView("persistent_handle", 0, False),
-            # Add guild management views
+            
+            # Guild management views
             GuildManagementView(0, "Persistent Guild"),
             RestartConfirmationView(),
             RemoveBotConfirmationView(0, "Persistent Guild"),
-            # Add monetization views for purchase notifications
+            
+            # Monetization views
             PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0),
-            # Add casino views for persistent button functionality
-            CasinoMainView(0),  # Persistent casino main view
-            GameSelectionView(0),  # Persistent game selection view
-            DepositView(0),  # Persistent deposit view
-            WithdrawView(0),  # Persistent withdraw view
-            # Add crypto gift drop views for persistent button functionality
-            GiftDropClaimView("persistent_drop_id")  # Persistent gift drop claim view
+            
+            # Casino views (basic)
+            CasinoMainView(0),
+            GameSelectionView(0),
+            DepositView(0),
+            WithdrawView(0),
+            
+            # Advanced casino views with error handling
+            GlobalLeaderboardView(bot, 0),
+            CasinoModeView(bot, 0, 0),
+            NotificationPreferencesView(0),
+            LifecycleLogView(0),
+            
+            # House wallet views  
+            HouseWalletView(bot, 0),
+            
+            # Crypto gift drop views
+            GiftDropClaimView("persistent_drop_id")
         ]
         
         for view in views_to_register:
             try:
+                # Set timeout to None for persistence across restarts
+                if hasattr(view, 'timeout'):
+                    view.timeout = None
                 bot.add_view(view)
                 logger.debug(f"Registered persistent view: {view.__class__.__name__}")
             except Exception as view_error:
@@ -681,27 +707,46 @@ async def on_guild_join(guild: discord.Guild):
 async def on_interaction(interaction: discord.Interaction):
     """Handle all interactions and prevent unknown interaction errors"""
     try:
+        # Check if interaction is expired (older than 15 minutes)
+        import time
+        current_time = time.time()
+        interaction_time = interaction.created_at.timestamp()
+        
+        if current_time - interaction_time > 900:  # 15 minutes in seconds
+            logger.warning(f"Interaction {interaction.id} is expired (age: {current_time - interaction_time:.1f}s)")
+            return
+            
         # This event is automatically called for all interactions
         # Discord.py handles the routing to appropriate handlers
         pass
+        
     except discord.InteractionResponded:
         # Interaction was already responded to, ignore
+        logger.debug(f"Interaction {interaction.id} already responded to")
         pass
-    except discord.NotFound:
+    except discord.NotFound as e:
         # Interaction expired or not found, log and ignore
-        logger.warning(f"Interaction not found or expired: {interaction.id}")
+        logger.warning(f"Interaction not found or expired: {interaction.id} - {e}")
+    except discord.HTTPException as e:
+        # Handle HTTP errors from Discord API
+        if e.status == 404:
+            logger.warning(f"Interaction {interaction.id} not found (404)")
+        elif e.status == 400 and "10062" in str(e):
+            logger.warning(f"Unknown interaction {interaction.id} (10062)")
+        else:
+            logger.error(f"HTTP error in interaction {interaction.id}: {e}")
     except Exception as e:
         # Log unexpected interaction errors but don't crash
-        logger.error(f"Unexpected interaction error: {e}")
+        logger.error(f"Unexpected interaction error {interaction.id}: {type(e).__name__}: {e}")
         try:
-            if not interaction.response.is_done():
+            if not interaction.response.is_done() and interaction.is_expired() == False:
                 await interaction.response.send_message(
-                    "❌ An error occurred processing this interaction. Please try again.",
+                    "An error occurred processing this interaction. Please try again.",
                     ephemeral=True
                 )
-        except:
+        except Exception as response_error:
             # If we can't respond, just log it
-            logger.error(f"Failed to send error response for interaction {interaction.id}")
+            logger.debug(f"Failed to send error response for interaction {interaction.id}: {response_error}")
 
 @bot.event
 async def on_guild_remove(guild: discord.Guild):
