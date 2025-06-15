@@ -7846,10 +7846,15 @@ async def aqw_worlds_command(interaction: discord.Interaction, query: str, limit
 @bot.tree.command(name="casino", description="Access the cryptocurrency casino")
 async def casino_command(interaction: discord.Interaction):
     """Main casino dashboard command"""
-    await interaction.response.defer(ephemeral=True)
-    
     try:
         user_id = interaction.user.id
+        
+        # Early validation before deferring
+        if not casino_system:
+            await interaction.response.send_message("❌ Casino system is not available.", ephemeral=True)
+            return
+            
+        await interaction.response.defer(ephemeral=True)
         
         # Check if user is already activated in casino system
         account = casino_system.get_user_account(user_id)
