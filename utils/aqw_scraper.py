@@ -362,8 +362,8 @@ class AQWWikiScraper:
                     'description': 'A celestial blade infused with stellar energy.',
                     'images': [
                         f'{self.base_url}/local--files/star-sword/image.png',
-                        'https://i.imgur.com/StarSword1.png',
-                        'https://i.imgur.com/StarSword2.jpg'
+                        'http://imgur.com/StarSword1',
+                        'http://imgur.com/StarSword2'
                     ],
                     'location': 'Dwakel Desert - Star Sinper Quest',
                     'price': '5,000 Gold',
@@ -377,7 +377,7 @@ class AQWWikiScraper:
                     'description': 'Armor worn by the legendary StarLord.',
                     'images': [
                         f'{self.base_url}/local--files/starlord-armor/image.png',
-                        'https://i.imgur.com/StarLordArmor.png'
+                        'http://imgur.com/StarLordArmor'
                     ],
                     'location': 'Celestial Arena Shop',
                     'price': '50,000 Gold',
