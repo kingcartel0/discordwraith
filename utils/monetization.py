@@ -665,39 +665,30 @@ class PurchaseNotificationView(discord.ui.View):
             logger = logging.getLogger(__name__)
             logger.info(f"Bot restart initiated by {interaction.user} ({interaction.user.id}) via purchase notification button")
             
-            # Get the bot instance and restart
+            # Simple and reliable restart method
             try:
-                if 'bot' in sys.modules:
-                    bot_module = sys.modules['bot']
-                    if hasattr(bot_module, 'restart_bot_process'):
-                        # Use the proper restart function
-                        asyncio.create_task(bot_module.restart_bot_process(interaction.user.display_name))
-                    else:
-                        # Fallback restart method
+                # Send lifecycle notification if possible
+                try:
+                    import os
+                    # Import and call lifecycle notification function
+                    if 'bot' in sys.modules:
+                        bot_module = sys.modules['bot']
                         if hasattr(bot_module, 'send_lifecycle_notification'):
                             await bot_module.send_lifecycle_notification("restart", interaction.user.display_name)
-                        
-                        # Wait for notification to send
-                        await asyncio.sleep(2)
-                        
-                        # Close bot and exit - Replit will restart
-                        if hasattr(bot_module, 'bot'):
-                            await bot_module.bot.close()
-                        
-                        # Exit current process - Replit will automatically restart
-                        sys.exit(0)
-                else:
-                    await interaction.followup.send(
-                        "❌ Could not access bot instance for restart.",
-                        ephemeral=True
-                    )
+                except Exception as notification_error:
+                    logger.warning(f"Could not send lifecycle notification: {notification_error}")
                 
-            except Exception as restart_error:
-                logger.error(f"Error during restart: {restart_error}")
-                await interaction.followup.send(
-                    "❌ Failed to restart bot. Check logs for details.",
-                    ephemeral=True
-                )
+                # Wait a moment for any final operations
+                await asyncio.sleep(1)
+                
+                # Use os._exit for immediate process termination - Replit will auto-restart
+                logger.info("Initiating process exit for restart...")
+                os._exit(0)
+                
+            except Exception as exit_error:
+                logger.error(f"Error during exit: {exit_error}")
+                # Fallback to sys.exit
+                sys.exit(0)
                 
         except Exception as e:
             logger.error(f"Error in restart bot button: {e}")
