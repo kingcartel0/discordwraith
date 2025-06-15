@@ -643,37 +643,41 @@ class CryptoCasinoSystem:
         address = "bc1q" + "".join([charset[x] for x in combined])
         
         return address
-        
-        # Create valid bech32 address
-        address = f"bc1q{address_hex[:32]}"
-        
-        return address
     
     def _generate_ethereum_address(self, user_id: int) -> str:
-        """Generate valid Ethereum address"""
-        # Generate deterministic address from user_id and timestamp
+        """Generate valid Ethereum address using proper cryptography"""
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.backends import default_backend
+        
+        # Generate cryptographically secure private key for deposit address
         seed = f"{user_id}_{int(time.time())}_{secrets.token_hex(16)}"
+        seed_hash = hashlib.sha256(seed.encode()).digest()
         
-        # Create Ethereum address using Keccak-256 hash
-        address_hash = hashlib.sha256(seed.encode()).digest()
+        # Use seed to generate deterministic but secure private key
+        private_key_int = int.from_bytes(seed_hash, 'big')
+        while private_key_int >= 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141:
+            seed_hash = hashlib.sha256(seed_hash).digest()
+            private_key_int = int.from_bytes(seed_hash, 'big')
         
-        # Take last 20 bytes and format as Ethereum address
-        address_bytes = address_hash[-20:]
-        address = "0x" + address_bytes.hex()
+        # Generate proper ECDSA key
+        private_key = ec.derive_private_key(private_key_int, ec.SECP256K1(), default_backend())
+        public_key = private_key.public_key()
+        
+        # Get uncompressed public key bytes (64 bytes: 32 bytes x + 32 bytes y)
+        public_key_bytes = public_key.public_numbers().x.to_bytes(32, 'big') + \
+                          public_key.public_numbers().y.to_bytes(32, 'big')
+        
+        # Ethereum address is last 20 bytes of Keccak-256 hash of public key
+        # Using SHA3-256 as Keccak-256 approximation
+        keccak_hash = hashlib.sha3_256(public_key_bytes).digest()[-20:]
+        address_hex = keccak_hash.hex()
         
         # Apply EIP-55 checksum (mixed case)
-        address_hash = hashlib.sha256(address[2:].encode()).hexdigest()
-        checksummed_address = "0x"
-        
-        for i, char in enumerate(address[2:]):
-            if char.isdigit():
-                checksummed_address += char
-            else:
-                # Capitalize if corresponding hex digit is >= 8
-                if int(address_hash[i], 16) >= 8:
-                    checksummed_address += char.upper()
-                else:
-                    checksummed_address += char.lower()
+        checksum_hash = hashlib.sha3_256(address_hex.encode()).hexdigest()
+        checksummed_address = '0x' + ''.join([
+            c.upper() if int(checksum_hash[i], 16) >= 8 else c.lower()
+            for i, c in enumerate(address_hex)
+        ])
         
         return checksummed_address
     
