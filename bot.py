@@ -7358,6 +7358,100 @@ async def check_server_license_command(interaction: discord.Interaction):
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
+# AQW WIKI SEARCH COMMANDS
+
+@bot.tree.command(name="aqw-search", description="Search for items on AQW Wiki")
+@app_commands.describe(
+    query="Item name to search for (e.g., 'Sepulchure', 'Doom Weapon', 'Dragon')",
+    limit="Number of results to show (1-25, default: 10)"
+)
+async def aqw_search_command(interaction: discord.Interaction, query: str, limit: int = 10):
+    """Search for items on AQW Wiki with detailed information and image navigation"""
+    await interaction.response.defer()
+    
+    try:
+        # Validate limit
+        if limit < 1 or limit > 25:
+            limit = 10
+        
+        # Import the search functions
+        from utils.aqw_scraper import search_aqw_items
+        from utils.aqw_views import SearchResultsView, create_search_embed
+        
+        # Search for items
+        results = await search_aqw_items(query, limit)
+        
+        # Create embed and view
+        embed = create_search_embed(results, "items", query)
+        
+        if results:
+            view = SearchResultsView(results, "items", query, interaction.user.id)
+            await interaction.followup.send(embed=embed, view=view)
+        else:
+            await interaction.followup.send(embed=embed)
+            
+        logger.info(f"AQW item search for '{query}' by {interaction.user.name} returned {len(results)} results")
+        
+    except Exception as e:
+        logger.error(f"Error in AQW item search: {e}")
+        error_embed = discord.Embed(
+            title="❌ Search Error",
+            description="An error occurred while searching AQW Wiki. Please try again later.",
+            color=discord.Color.red()
+        )
+        error_embed.add_field(
+            name="Possible Issues",
+            value="• AQW Wiki may be temporarily unavailable\n• Network connectivity issues\n• Invalid search query format",
+            inline=False
+        )
+        await interaction.followup.send(embed=error_embed)
+
+@bot.tree.command(name="aqw-worlds", description="Search for worlds/locations on AQW Wiki")
+@app_commands.describe(
+    query="World/location name to search for (e.g., 'Battleon', 'Shadowfall', 'Dage')",
+    limit="Number of results to show (1-25, default: 10)"
+)
+async def aqw_worlds_command(interaction: discord.Interaction, query: str, limit: int = 10):
+    """Search for worlds/locations on AQW Wiki with detailed information and image navigation"""
+    await interaction.response.defer()
+    
+    try:
+        # Validate limit
+        if limit < 1 or limit > 25:
+            limit = 10
+        
+        # Import the search functions
+        from utils.aqw_scraper import search_aqw_worlds
+        from utils.aqw_views import SearchResultsView, create_search_embed
+        
+        # Search for worlds
+        results = await search_aqw_worlds(query, limit)
+        
+        # Create embed and view
+        embed = create_search_embed(results, "worlds", query)
+        
+        if results:
+            view = SearchResultsView(results, "worlds", query, interaction.user.id)
+            await interaction.followup.send(embed=embed, view=view)
+        else:
+            await interaction.followup.send(embed=embed)
+            
+        logger.info(f"AQW world search for '{query}' by {interaction.user.name} returned {len(results)} results")
+        
+    except Exception as e:
+        logger.error(f"Error in AQW world search: {e}")
+        error_embed = discord.Embed(
+            title="❌ Search Error",
+            description="An error occurred while searching AQW Wiki. Please try again later.",
+            color=discord.Color.red()
+        )
+        error_embed.add_field(
+            name="Possible Issues",
+            value="• AQW Wiki may be temporarily unavailable\n• Network connectivity issues\n• Invalid search query format",
+            inline=False
+        )
+        await interaction.followup.send(embed=error_embed)
+
 # Discord Monetization Event Handlers
 @bot.event
 async def on_entitlement_create(entitlement: discord.Entitlement):

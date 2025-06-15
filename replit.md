@@ -123,6 +123,10 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Added comprehensive AQW Wiki search system with slash commands /aqw-search and /aqw-worlds for searching items and locations with image navigation, rarity display, and detailed information
+- June 15, 2025. ✓ Implemented advanced web scraping functionality for AQWWiki.wikidot.com with BeautifulSoup parsing, image extraction, and metadata collection
+- June 15, 2025. ✓ Created interactive Discord views with image navigation buttons, dropdown result selection, and comprehensive item/world detail displays
+- June 15, 2025. ✓ Enhanced bot with AQW game content search capabilities including item categories, world information, NPCs, monsters, and statistics
 - June 15, 2025. ✓ Fixed "Overall Star Citizen Status Unknown" display issue by implementing intelligent component status evaluation that analyzes operational vs degraded services
 - June 15, 2025. ✓ Implemented 5-minute throttling system for monitoring status embeds to prevent duplicate sends while maintaining real-time status checking every 30 seconds
 - June 15, 2025. ✓ Enhanced status determination logic to properly evaluate component health when page status is unknown, defaulting to operational when all services are functional
