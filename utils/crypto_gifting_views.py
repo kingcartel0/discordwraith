@@ -618,13 +618,20 @@ class NotificationPreferencesView(discord.ui.View):
         await interaction.response.edit_message(view=self)
     
     async def toggle_dm_notifications(self, interaction: discord.Interaction):
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("You can only manage your own preferences.", ephemeral=True)
-            return
-        
-        new_value = not self.prefs['dm_notifications']
-        crypto_gifting_system.update_notification_preferences(self.user_id, dm_notifications=new_value)
-        self.prefs['dm_notifications'] = new_value
-        self.update_buttons()
-        
-        await interaction.response.edit_message(view=self)
+        try:
+            if interaction.user.id != self.user_id:
+                await interaction.response.send_message("You can only manage your own preferences.", ephemeral=True)
+                return
+            
+            new_value = not self.prefs['dm_notifications']
+            crypto_gifting_system.update_notification_preferences(self.user_id, dm_notifications=new_value)
+            self.prefs['dm_notifications'] = new_value
+            self.update_buttons()
+            
+            await interaction.response.edit_message(view=self)
+        except Exception as e:
+            logger.error(f"Error toggling DM notifications: {e}")
+            if not interaction.response.is_done():
+                await interaction.response.send_message("Error updating preferences", ephemeral=True)
+            else:
+                await interaction.followup.send("Error updating preferences", ephemeral=True)
