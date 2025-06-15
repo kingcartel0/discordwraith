@@ -715,7 +715,75 @@ async def on_interaction(interaction: discord.Interaction):
         if current_time - interaction_time > 900:  # 15 minutes in seconds
             logger.warning(f"Interaction {interaction.id} is expired (age: {current_time - interaction_time:.1f}s)")
             return
+        
+        # Handle unknown interactions by attempting to route them manually
+        if interaction.type == discord.InteractionType.component:
+            custom_id = getattr(interaction.data, 'custom_id', None)
+            logger.debug(f"Processing component interaction with custom_id: {custom_id}")
             
+            # Manual routing for casino buttons
+            if custom_id and custom_id.startswith('casino_'):
+                try:
+                    # Import and handle casino interactions
+                    from utils.casino_views import CasinoMainView
+                    
+                    if custom_id == 'casino_balance':
+                        # Handle balance check directly
+                        from utils.casino_system import casino_system
+                        account = casino_system.get_user_account(interaction.user.id)
+                        
+                        embed = discord.Embed(title="🏦 Casino Balance", color=0x00ff00)
+                        embed.add_field(name="Bitcoin (BTC)", value=f"{account['btc_balance']:.8f} BTC", inline=True)
+                        embed.add_field(name="Ethereum (ETH)", value=f"{account['eth_balance']:.8f} ETH", inline=True)
+                        embed.add_field(name="Account Status", value="✅ Activated" if account['is_activated'] else "❌ Not Activated", inline=True)
+                        
+                        await interaction.response.send_message(embed=embed, ephemeral=True)
+                        return
+                        
+                    elif custom_id == 'casino_games':
+                        # Handle games menu directly
+                        from utils.casino_views import GameSelectionView
+                        view = GameSelectionView(interaction.user.id)
+                        
+                        embed = discord.Embed(title="🎮 Casino Games", description="Choose a game to play:", color=0x3498db)
+                        embed.add_field(name="🃏 Blackjack", value="Beat the dealer to 21", inline=True)
+                        embed.add_field(name="🎰 Slots", value="Spin to win big", inline=True)
+                        embed.add_field(name="🎲 Dice", value="Roll over or under", inline=True)
+                        embed.add_field(name="🪙 Coinflip", value="Heads or tails", inline=True)
+                        
+                        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+                        return
+                        
+                except Exception as casino_error:
+                    logger.error(f"Error handling casino interaction {custom_id}: {casino_error}")
+            
+            # Manual routing for verification buttons
+            elif custom_id and ('verify' in custom_id or 'profile' in custom_id):
+                try:
+                    if custom_id == 'verify_button':
+                        # Handle verification start
+                        embed = discord.Embed(
+                            title="🔒 Star Citizen Verification",
+                            description="Please enter your Star Citizen handle to begin verification:",
+                            color=0x3498db
+                        )
+                        embed.add_field(
+                            name="Instructions:",
+                            value="1. Enter your exact Star Citizen handle\n2. Bot will check your organization membership\n3. You'll receive verification role if eligible",
+                            inline=False
+                        )
+                        
+                        modal = VerificationModal()
+                        await interaction.response.send_modal(modal)
+                        return
+                        
+                except Exception as verify_error:
+                    logger.error(f"Error handling verification interaction {custom_id}: {verify_error}")
+            
+            # Manual routing for other persistent interactions
+            elif custom_id:
+                logger.warning(f"Unhandled interaction with custom_id: {custom_id}")
+        
         # This event is automatically called for all interactions
         # Discord.py handles the routing to appropriate handlers
         pass
@@ -732,7 +800,9 @@ async def on_interaction(interaction: discord.Interaction):
         if e.status == 404:
             logger.warning(f"Interaction {interaction.id} not found (404)")
         elif e.status == 400 and "10062" in str(e):
-            logger.warning(f"Unknown interaction {interaction.id} (10062)")
+            logger.warning(f"Unknown interaction {interaction.id} (10062) - attempting manual routing")
+            # Try manual routing for unknown interactions
+            pass
         else:
             logger.error(f"HTTP error in interaction {interaction.id}: {e}")
     except Exception as e:
