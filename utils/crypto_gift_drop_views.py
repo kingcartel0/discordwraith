@@ -144,10 +144,6 @@ class GiftDropClaimView(discord.ui.View):
     def __init__(self, drop_id: str):
         super().__init__(timeout=None)  # Persistent view
         self.drop_id = drop_id
-        
-        # Set custom IDs for persistence
-        self.claim_button.custom_id = f"gift_claim_{drop_id}"
-        self.info_button.custom_id = f"gift_info_{drop_id}"
     
     async def get_drop_embed(self) -> discord.Embed:
         """Generate embed for gift drop display"""
@@ -228,7 +224,7 @@ class GiftDropClaimView(discord.ui.View):
         
         return embed
     
-    @discord.ui.button(label="🎁 Claim Gift", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="🎁 Claim Gift", style=discord.ButtonStyle.success, custom_id="crypto_gift_claim")
     async def claim_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Handle gift claim button"""
         try:
@@ -310,7 +306,13 @@ class GiftDropClaimView(discord.ui.View):
                 description="An error occurred while processing your claim. Please try again.",
                 color=0xFF0000
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            try:
+                if interaction.response.is_done():
+                    await interaction.followup.send(embed=embed, ephemeral=True)
+                else:
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
+            except Exception as response_error:
+                logger.error(f"Failed to send error response: {response_error}")
     
     @discord.ui.button(label="ℹ️ Info", style=discord.ButtonStyle.secondary, custom_id="gift_info")
     async def info_button(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -389,7 +391,13 @@ class GiftDropClaimView(discord.ui.View):
             
         except Exception as e:
             logger.error(f"Error showing gift info: {e}")
-            await interaction.response.send_message("❌ Error loading gift information.", ephemeral=True)
+            try:
+                if interaction.response.is_done():
+                    await interaction.followup.send("❌ Error loading gift information.", ephemeral=True)
+                else:
+                    await interaction.response.send_message("❌ Error loading gift information.", ephemeral=True)
+            except Exception as response_error:
+                logger.error(f"Failed to send info error response: {response_error}")
 
 class GiftDropManagementView(discord.ui.View):
     """View for managing active gift drops"""
