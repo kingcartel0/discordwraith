@@ -383,7 +383,7 @@ class AQWWikiScraper:
                     'description': 'A celestial blade infused with stellar energy.',
                     'images': [
                         f'{self.base_url}/local--files/star-sword/image.png',
-                        'http://imgur.com/M6JiUK3'  # Original format from wiki
+                        'https://i.imgur.com/M6JiUK3.jpeg'  # Original imgur URL with extension
                     ],
                     'location': 'Dwakel Desert - Star Sinper Quest',
                     'price': '5,000 Gold',
@@ -399,7 +399,7 @@ class AQWWikiScraper:
                     'description': 'A sword forged in the depths of doom.',
                     'images': [
                         f'{self.base_url}/local--files/doom-sword/image.png',
-                        'http://imgur.com/DoomSword1'  # Original format from wiki
+                        'https://i.imgur.com/7KpQmN5.png'  # Original imgur URL with extension
                     ],
                     'location': 'Doom Shop - Shadowfall',
                     'price': '100,000 Gold',
@@ -415,7 +415,7 @@ class AQWWikiScraper:
                     'description': 'Armor crafted for slaying dragons.',
                     'images': [
                         f'{self.base_url}/local--files/dragonslayer-armor/image.png',
-                        'http://imgur.com/DragonSlayerArmor'  # Original format from wiki
+                        'https://i.imgur.com/X9R2mK8.jpeg'  # Original imgur URL with extension
                     ],
                     'location': 'DragonSlayer Class Shop',
                     'price': '25,000 Gold',
