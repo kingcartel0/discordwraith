@@ -15,10 +15,10 @@ class CasinoMainView(discord.ui.View):
     """Main casino dashboard view"""
     
     def __init__(self, user_id: int):
-        super().__init__(timeout=300)
+        super().__init__(timeout=None)  # Persistent view
         self.user_id = user_id
         
-    @discord.ui.button(label="💰 Balance", style=discord.ButtonStyle.green, emoji="💰")
+    @discord.ui.button(label="💰 Balance", style=discord.ButtonStyle.green, emoji="💰", custom_id="casino_balance")
     async def check_balance(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only view your own casino dashboard.", ephemeral=True)
@@ -48,7 +48,7 @@ class CasinoMainView(discord.ui.View):
         
         await interaction.response.send_message(embed=embed, ephemeral=True)
     
-    @discord.ui.button(label="🎮 Games", style=discord.ButtonStyle.primary, emoji="🎮")
+    @discord.ui.button(label="🎮 Games", style=discord.ButtonStyle.primary, emoji="🎮", custom_id="casino_games")
     async def show_games(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only access your own casino.", ephemeral=True)
@@ -84,7 +84,7 @@ class CasinoMainView(discord.ui.View):
         
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
     
-    @discord.ui.button(label="💳 Deposit", style=discord.ButtonStyle.secondary, emoji="💳")
+    @discord.ui.button(label="💳 Deposit", style=discord.ButtonStyle.secondary, emoji="💳", custom_id="casino_deposit")
     async def show_deposit(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only access your own casino.", ephemeral=True)
@@ -100,7 +100,7 @@ class CasinoMainView(discord.ui.View):
         
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
     
-    @discord.ui.button(label="💸 Withdraw", style=discord.ButtonStyle.secondary, emoji="💸")
+    @discord.ui.button(label="💸 Withdraw", style=discord.ButtonStyle.secondary, emoji="💸", custom_id="casino_withdraw")
     async def show_withdraw(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only access your own casino.", ephemeral=True)
@@ -116,7 +116,7 @@ class CasinoMainView(discord.ui.View):
         
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
     
-    @discord.ui.button(label="📊 Stats", style=discord.ButtonStyle.secondary, emoji="📊")
+    @discord.ui.button(label="📊 Stats", style=discord.ButtonStyle.secondary, emoji="📊", custom_id="casino_stats")
     async def show_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only view your own stats.", ephemeral=True)
@@ -160,7 +160,7 @@ class GameSelectionView(discord.ui.View):
     """View for selecting casino games"""
     
     def __init__(self, user_id: int):
-        super().__init__(timeout=300)
+        super().__init__(timeout=None)  # Persistent view
         self.user_id = user_id
     
     @discord.ui.button(label="🃏 Blackjack", style=discord.ButtonStyle.primary)
