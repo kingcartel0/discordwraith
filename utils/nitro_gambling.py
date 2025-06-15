@@ -487,54 +487,59 @@ class NitroGamblingSystem:
             import time
             
             conn = sqlite3.connect(self.db_path)
-            conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA busy_timeout=30000")
             
-            today = datetime.now().strftime('%Y-%m-%d')
+            current_date = datetime.now().strftime('%Y-%m-%d')
+            current_timestamp = time.time()
             
-            cursor = conn.execute("""
-                SELECT coinflip_attempts, number_guess_attempts, 
-                       last_coinflip_timestamp, last_number_guess_timestamp
-                FROM nitro_daily_limits 
-                WHERE user_id = ? AND guild_id = ? AND date = ?
-            """, (user_id, guild_id, today))
-            
-            row = cursor.fetchone()
-            
-            if not row:
-                # No record for today, user can play
-                conn.close()
-                return {
-                    "can_play": True,
-                    "attempts_today": 0,
-                    "last_attempt": None,
-                    "reset_time": self._get_reset_time()
-                }
-            
-            coinflip_attempts, number_guess_attempts, last_coinflip, last_number_guess = row
-            
+            # Update or insert the daily record
             if game_type == "coinflip":
-                attempts = coinflip_attempts
-                last_attempt = last_coinflip
+                conn.execute('''
+                    INSERT OR REPLACE INTO nitro_daily_limits 
+                    (user_id, guild_id, date, coinflip_attempts, number_guess_attempts, 
+                     last_coinflip_timestamp, last_number_guess_timestamp)
+                    VALUES (?, ?, ?, 
+                           COALESCE((SELECT coinflip_attempts FROM nitro_daily_limits 
+                                    WHERE user_id = ? AND guild_id = ? AND date = ?), 0) + 1,
+                           COALESCE((SELECT number_guess_attempts FROM nitro_daily_limits 
+                                    WHERE user_id = ? AND guild_id = ? AND date = ?), 0),
+                           ?, 
+                           COALESCE((SELECT last_number_guess_timestamp FROM nitro_daily_limits 
+                                    WHERE user_id = ? AND guild_id = ? AND date = ?), NULL))
+                ''', (user_id, guild_id, current_date, user_id, guild_id, current_date,
+                      user_id, guild_id, current_date, current_timestamp,
+                      user_id, guild_id, current_date))
             else:  # number_guess
-                attempts = number_guess_attempts
-                last_attempt = last_number_guess
+                conn.execute('''
+                    INSERT OR REPLACE INTO nitro_daily_limits 
+                    (user_id, guild_id, date, coinflip_attempts, number_guess_attempts, 
+                     last_coinflip_timestamp, last_number_guess_timestamp)
+                    VALUES (?, ?, ?, 
+                           COALESCE((SELECT coinflip_attempts FROM nitro_daily_limits 
+                                    WHERE user_id = ? AND guild_id = ? AND date = ?), 0),
+                           COALESCE((SELECT number_guess_attempts FROM nitro_daily_limits 
+                                    WHERE user_id = ? AND guild_id = ? AND date = ?), 0) + 1,
+                           COALESCE((SELECT last_coinflip_timestamp FROM nitro_daily_limits 
+                                    WHERE user_id = ? AND guild_id = ? AND date = ?), NULL),
+                           ?)
+                ''', (user_id, guild_id, current_date, user_id, guild_id, current_date,
+                      user_id, guild_id, current_date, user_id, guild_id, current_date,
+                      current_timestamp))
             
+            conn.commit()
             conn.close()
             
-            return {
-                "can_play": attempts < 1,  # Only 1 attempt per day allowed
-                "attempts_today": attempts,
-                "last_attempt": last_attempt,
-                "reset_time": self._get_reset_time()
-            }
-            
         except Exception as e:
-            print(f"Error checking daily limit: {e}")
-            return {"can_play": True, "attempts_today": 0, "last_attempt": None, "reset_time": None}
+            print(f"Error recording daily attempt: {e}")
     
-    def record_daily_attempt(self, user_id: int, guild_id: int, game_type: str):
-        """Record a daily gambling attempt"""
+    def _get_reset_time(self) -> str:
+        """Get the next reset time (midnight UTC)"""
+        from datetime import datetime, timedelta
+        tomorrow = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+        return tomorrow.strftime('%Y-%m-%d %H:%M:%S UTC')
+    
+    def get_daily_stats(self, user_id: int, guild_id: int) -> dict:
+        """Get daily gambling statistics for a user"""
         try:
             conn = sqlite3.connect(self.db_path)
             conn.execute("PRAGMA journal_mode=WAL")
