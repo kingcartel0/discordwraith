@@ -8235,6 +8235,21 @@ async def casino_authorize_command(interaction: discord.Interaction, user: disco
             await interaction.followup.send("❌ Access denied. Bot managers only.", ephemeral=True)
             return
         
+        # Check if user is already authorized
+        if casino_system.is_user_authorized(user.id):
+            embed = discord.Embed(
+                title="ℹ️ User Already Authorized",
+                description=f"{user.mention} is already authorized for real money gambling.",
+                color=0x3498db
+            )
+            embed.add_field(
+                name="Status",
+                value="✅ Real money gambling access active",
+                inline=False
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
         # Use the corrected authorization method
         casino_system.authorize_user(user.id, interaction.user.id, notes)
         
@@ -8293,6 +8308,105 @@ async def casino_authorize_command(interaction: discord.Interaction, user: disco
     except Exception as e:
         logger.error(f"Error in casino authorize command: {e}")
         await interaction.followup.send("❌ Error authorizing user.", ephemeral=True)
+
+@bot.tree.command(name="casino-check-auth", description="Check if a user is authorized for real money gambling (Bot Managers only)")
+@app_commands.describe(user="User to check authorization status for")
+async def casino_check_auth_command(interaction: discord.Interaction, user: discord.User):
+    """Check user authorization status for real money gambling"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        if not is_bot_manager(interaction.user.id):
+            await interaction.followup.send("❌ Access denied. Bot managers only.", ephemeral=True)
+            return
+        
+        # Check authorization status
+        is_authorized = casino_system.is_user_authorized(user.id)
+        
+        # Get authorization details if authorized
+        auth_details = None
+        if is_authorized:
+            import sqlite3
+            conn = sqlite3.connect('casino_auth.db', timeout=5.0)
+            cursor = conn.cursor()
+            cursor.execute('''
+                SELECT authorized_by, authorization_date, notes, authorization_level, real_money_enabled
+                FROM authorized_users WHERE user_id = ?
+            ''', (user.id,))
+            auth_details = cursor.fetchone()
+            conn.close()
+        
+        # Create status embed
+        if is_authorized and auth_details:
+            embed = discord.Embed(
+                title="✅ User Authorization Status",
+                description=f"{user.mention} is **authorized** for real money gambling.",
+                color=0x00ff00
+            )
+            
+            embed.add_field(
+                name="Authorization Level",
+                value=auth_details[3] or "basic",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Real Money Enabled",
+                value="✅ Yes" if auth_details[4] else "❌ No",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Authorization Date",
+                value=auth_details[1][:16] if auth_details[1] else "Unknown",
+                inline=True
+            )
+            
+            # Try to get authorizer name
+            authorizer_name = "Unknown"
+            if auth_details[0]:
+                try:
+                    authorizer = await bot.fetch_user(auth_details[0])
+                    authorizer_name = authorizer.display_name
+                except:
+                    authorizer_name = f"User ID: {auth_details[0]}"
+            
+            embed.add_field(
+                name="Authorized By",
+                value=authorizer_name,
+                inline=True
+            )
+            
+            if auth_details[2]:  # Notes
+                embed.add_field(
+                    name="Notes",
+                    value=auth_details[2],
+                    inline=False
+                )
+        else:
+            embed = discord.Embed(
+                title="❌ User Authorization Status",
+                description=f"{user.mention} is **not authorized** for real money gambling.",
+                color=0xff0000
+            )
+            
+            embed.add_field(
+                name="Status",
+                value="❌ Not authorized for real money gambling",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="Next Steps",
+                value="Use `/casino-authorize` to authorize this user for real money gambling.",
+                inline=False
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error checking authorization status: {e}")
+        await interaction.followup.send("❌ Error checking authorization status.", ephemeral=True)
 
 # ========================= CRYPTO GIFTING COMMANDS =========================
 
