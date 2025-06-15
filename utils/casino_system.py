@@ -886,10 +886,13 @@ class CryptoCasinoSystem:
         result = cursor.fetchone()
         conn.close()
         
+        # Check actual authorization status from authorization database
+        is_authorized = self.is_user_authorized(user_id)
+        
         if result:
             return {
                 'fake_money_mode': bool(result[0]),
-                'real_money_authorized': bool(result[1]),
+                'real_money_authorized': is_authorized,  # Use actual authorization status
                 'fake_btc_balance': result[2],
                 'fake_eth_balance': result[3],
                 'daily_fake_bonus': result[4],
@@ -900,7 +903,7 @@ class CryptoCasinoSystem:
             self.initialize_casino_mode(guild_id, user_id)
             return {
                 'fake_money_mode': True,
-                'real_money_authorized': False,
+                'real_money_authorized': is_authorized,  # Use actual authorization status
                 'fake_btc_balance': 1.0,
                 'fake_eth_balance': 10.0,
                 'daily_fake_bonus': 0.1,
@@ -924,21 +927,12 @@ class CryptoCasinoSystem:
     
     def toggle_fake_money_mode(self, guild_id: int, user_id: int, enable_fake: bool) -> bool:
         """Toggle fake money mode for user"""
+        # If switching to real money, check authorization first
+        if not enable_fake and not self.is_user_authorized(user_id):
+            return False
+        
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
-        
-        # Check if user is authorized for real money
-        cursor.execute('''
-            SELECT real_money_authorized FROM casino_mode_settings 
-            WHERE guild_id = ? AND user_id = ?
-        ''', (guild_id, user_id))
-        
-        result = cursor.fetchone()
-        
-        # If switching to real money but not authorized, deny
-        if not enable_fake and (not result or not result[0]):
-            conn.close()
-            return False
         
         cursor.execute('''
             INSERT OR REPLACE INTO casino_mode_settings 
