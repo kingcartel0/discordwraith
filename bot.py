@@ -8103,6 +8103,188 @@ async def casino_admin_command(interaction: discord.Interaction):
         logger.error(f"Error in casino admin: {e}")
         await interaction.followup.send("Error accessing admin panel.", ephemeral=True)
 
+# ========================= ADVANCED REAL GAMBLING FEATURES =========================
+
+@bot.tree.command(name="casino-leaderboard", description="View the global casino leaderboard with navigation")
+@app_commands.describe(currency="Currency to display (btc or eth)")
+async def casino_leaderboard_command(interaction: discord.Interaction, currency: str = "btc"):
+    """Display the global casino leaderboard"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        if currency.lower() not in ['btc', 'eth']:
+            await interaction.followup.send("❌ Invalid currency. Use 'btc' or 'eth'.", ephemeral=True)
+            return
+        
+        view = GlobalLeaderboardView(bot, currency.lower())
+        embed = await view.get_leaderboard_embed()
+        
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in casino leaderboard command: {e}")
+        error_embed = discord.Embed(
+            title="❌ Leaderboard Error",
+            description="An error occurred while loading the leaderboard.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
+
+@bot.tree.command(name="casino-mode", description="Manage fake/real money gambling mode")
+async def casino_mode_command(interaction: discord.Interaction):
+    """Casino mode management"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        # Initialize casino mode if needed
+        casino_system.initialize_casino_mode(interaction.guild_id, interaction.user.id)
+        
+        view = CasinoModeView(bot, interaction.guild_id, interaction.user.id)
+        embed = await view.get_mode_embed()
+        
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in casino mode command: {e}")
+        error_embed = discord.Embed(
+            title="❌ Mode Error",
+            description="An error occurred while accessing casino mode settings.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
+
+@bot.tree.command(name="casino-notifications", description="Configure your casino notification preferences")
+async def casino_notifications_command(interaction: discord.Interaction):
+    """Manage casino notification preferences"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        view = CasinoNotificationView(bot, interaction.user.id)
+        embed = await view.get_preferences_embed()
+        
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in casino notifications command: {e}")
+        error_embed = discord.Embed(
+            title="❌ Notifications Error",
+            description="An error occurred while accessing notification preferences.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
+
+@bot.tree.command(name="casino-lifecycle", description="View casino lifecycle events and logs")
+@app_commands.describe(
+    user="View logs for specific user (optional)",
+    event_type="Filter by event type (optional)"
+)
+async def casino_lifecycle_command(interaction: discord.Interaction, user: discord.User = None, event_type: str = None):
+    """View casino lifecycle logs"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        # Only bot managers can view other users' logs
+        if user and user.id != interaction.user.id and not is_bot_manager(interaction.user.id):
+            await interaction.followup.send("❌ You can only view your own lifecycle events.", ephemeral=True)
+            return
+        
+        target_user_id = user.id if user else interaction.user.id
+        view = LifecycleLogView(bot, interaction.guild_id, target_user_id)
+        view.event_filter = event_type
+        
+        embed = await view.get_log_embed()
+        
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in casino lifecycle command: {e}")
+        error_embed = discord.Embed(
+            title="❌ Lifecycle Error",
+            description="An error occurred while accessing lifecycle logs.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
+
+@bot.tree.command(name="casino-authorize", description="Authorize a user for real money gambling (Bot Managers only)")
+@app_commands.describe(
+    user="User to authorize",
+    notes="Authorization notes (optional)"
+)
+async def casino_authorize_command(interaction: discord.Interaction, user: discord.User, notes: str = ""):
+    """Authorize user for real money gambling"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        if not is_bot_manager(interaction.user.id):
+            await interaction.followup.send("❌ Access denied. Bot managers only.", ephemeral=True)
+            return
+        
+        success = casino_system.authorize_real_money_gambling(
+            interaction.guild_id, 
+            user.id, 
+            interaction.user.id
+        )
+        
+        if success:
+            # Log the authorization
+            casino_system.log_lifecycle_event(
+                user.id, "real_money_authorization", 
+                f"Authorized for real money gambling by {interaction.user.display_name}",
+                metadata=notes, guild_id=interaction.guild_id, channel_id=interaction.channel_id
+            )
+            
+            embed = discord.Embed(
+                title="✅ Real Money Gambling Authorized",
+                description=f"Successfully authorized {user.mention} for real money gambling.",
+                color=0x00ff00
+            )
+            
+            embed.add_field(
+                name="User",
+                value=f"{user.display_name} ({user.id})",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Authorized By",
+                value=f"{interaction.user.display_name}",
+                inline=True
+            )
+            
+            if notes:
+                embed.add_field(
+                    name="Notes",
+                    value=notes,
+                    inline=False
+                )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+            # Notify the user
+            try:
+                user_embed = discord.Embed(
+                    title="🎰 Real Money Gambling Authorized!",
+                    description="You have been authorized for real money gambling in the casino.",
+                    color=0x00ff00
+                )
+                user_embed.add_field(
+                    name="Next Steps",
+                    value="• Use `/casino-mode` to switch between fake and real money modes\n"
+                          "• Use `/casino` to access the casino dashboard\n"
+                          "• Start playing with real cryptocurrency!",
+                    inline=False
+                )
+                await user.send(embed=user_embed)
+            except:
+                pass  # User has DMs disabled
+                
+        else:
+            await interaction.followup.send("❌ Failed to authorize user for real money gambling.", ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in casino authorize command: {e}")
+        await interaction.followup.send("❌ Error authorizing user.", ephemeral=True)
+
 # ========================= CRYPTO GIFTING COMMANDS =========================
 
 @bot.tree.command(name="crypto-gift", description="Send cryptocurrency gifts to players (Bot Managers only)")

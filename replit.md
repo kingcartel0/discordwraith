@@ -123,6 +123,9 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Implemented comprehensive advanced real gambling features with 5 new slash commands: /casino-leaderboard (global leaderboard with navigation), /casino-mode (fake/real money toggle), /casino-notifications (preference management), /casino-lifecycle (event logging), /casino-authorize (real money authorization) - providing complete regulatory compliance and user management for real-money gambling operations
+- June 15, 2025. ✓ Created advanced Discord views with GlobalLeaderboardView (pagination, currency switching), CasinoModeView (mode management, daily bonuses), NotificationPreferencesView (toggleable preferences), and LifecycleLogView (event filtering) for comprehensive casino management
+- June 15, 2025. ✓ Enhanced casino system with fake money gambling mode that provides daily bonuses, separate balance tracking, and seamless switching to real money mode once authorized by bot managers with complete audit trails
 - June 15, 2025. ✓ Implemented comprehensive house wallet management system with 4 new slash commands (/house-wallet, /wallet-lookup, /all-wallets, /payout-history) for bot managers to configure cryptocurrency payout settings, distinguish real vs fake gambling operations, and monitor house balance earnings with Bitcoin/Ethereum support
 - June 15, 2025. ✓ Added house wallet database system with configurable payout percentages, minimum payout amounts, automatic payout scheduling, and individual user wallet tracking to support regulatory compliance for real-money gambling operations
 - June 15, 2025. ✓ Integrated house wallet system with existing casino and crypto gifting systems, providing complete cryptocurrency transaction management including house earnings tracking, user wallet classification (real/fake), and payout history with approval workflows
