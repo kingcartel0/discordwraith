@@ -2562,7 +2562,7 @@ async def slash_setupdateschannel(interaction: discord.Interaction, channel: dis
                         )
                         setup_embed.add_field(
                             name="🔄 Monitoring Details",
-                            value="• Checks every 5 minutes\n• Instant incident alerts\n• Service degradation warnings\n• Maintenance notifications\n• Performance metrics",
+                            value="• Checks every 2 minutes\n• Real-time incident alerts\n• Service degradation warnings\n• Maintenance notifications\n• Performance metrics",
                             inline=False
                         )
                         
@@ -5590,7 +5590,7 @@ async def slash_bot_status(interaction: discord.Interaction):
         monitor_details = []
         if status_monitor:
             monitor_details.append("🟢 Status Monitor: Active")
-            monitor_details.append("⏱️ Check Interval: 5min")
+            monitor_details.append("⏱️ Check Interval: 2min (Real-time)")
             
             # Get monitoring statistics
             try:

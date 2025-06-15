@@ -56,7 +56,7 @@ class SCStatusMonitor:
             timeout=timeout
         )
         self.running = True
-        logger.info("Starting Star Citizen status monitoring (every 5 minutes)")
+        logger.info("Starting Star Citizen status monitoring (every 2 minutes - real-time mode)")
         
         while self.running:
             try:
@@ -79,8 +79,8 @@ class SCStatusMonitor:
                         pass
                     self.session = None
             
-            # Wait 5 minutes before next check
-            await asyncio.sleep(300)
+            # Wait 2 minutes for real-time monitoring (reduced from 5 minutes)
+            await asyncio.sleep(120)
     
     async def stop_monitoring(self):
         """Stop the monitoring and close session"""
