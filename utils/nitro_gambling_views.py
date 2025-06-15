@@ -15,7 +15,6 @@ class NitroGamblingView(discord.ui.View):
     @safe_button_interaction
     async def coinflip_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Start a coinflip challenge for Nitro"""
-        await interaction.response.defer(ephemeral=True)
         
         # Check if there are any gifts available in stock
         gift_count = self.nitro_system.get_gift_count()
@@ -70,10 +69,8 @@ class NitroGamblingView(discord.ui.View):
         await interaction.followup.send(embed=embed, view=view, ephemeral=True)
     
     @discord.ui.button(label="🎯 Number Guess", style=discord.ButtonStyle.secondary, emoji="🔢")
-    @safe_button_interaction
     async def number_guess_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Start a number guessing challenge for Nitro"""
-        await interaction.response.defer(ephemeral=True)
         
         # Check if there are any gifts available in stock
         gift_count = self.nitro_system.get_gift_count()
@@ -137,7 +134,6 @@ class NitroCoinflipView(discord.ui.View):
     
     async def handle_coinflip(self, interaction: discord.Interaction, choice: str):
         """Handle coinflip logic"""
-        await interaction.response.defer()
         
         # Deduct bet amount first
         success = self.casino_system.deduct_balance(interaction.user.id, self.bet_amount, self.currency)
