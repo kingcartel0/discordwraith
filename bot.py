@@ -8996,6 +8996,288 @@ async def payout_history(interaction: discord.Interaction):
         logger.error(f"Error in payout history command: {e}")
         await interaction.response.send_message("Error accessing payout history.", ephemeral=True)
 
+@bot.tree.command(name="fund-house", description="Get deposit addresses to fund the house wallet (Bot Managers only)")
+@app_commands.describe(currency="Currency to fund (btc or eth)")
+async def fund_house_command(interaction: discord.Interaction, currency: str):
+    """Get deposit addresses for funding house wallet"""
+    await interaction.response.send_message("🔄 Retrieving deposit address...", ephemeral=True)
+    
+    if not is_bot_manager(interaction.user.id):
+        await interaction.edit_original_response(content="❌ Only bot managers can access house wallet funding.")
+        return
+    
+    try:
+        if currency.lower() not in ['btc', 'eth']:
+            await interaction.edit_original_response(content="❌ Invalid currency. Use 'btc' or 'eth'.")
+            return
+        
+        # Generate or retrieve deposit address
+        address_info = house_wallet_system.generate_deposit_address(currency.lower())
+        
+        embed = discord.Embed(
+            title=f"💰 House Wallet Funding - {address_info['currency']}",
+            description=f"Send {address_info['currency']} to this address to fund the house wallet.",
+            color=0xf39c12
+        )
+        
+        embed.add_field(
+            name=f"{address_info['currency']} Deposit Address",
+            value=f"```{address_info['deposit_address']}```",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="Important Notes",
+            value="• Only send the specified cryptocurrency to this address\n"
+                  "• Deposits may take time to confirm on the blockchain\n"
+                  "• Use `/house-deposit-history` to track deposits\n"
+                  "• Contact bot managers if you need assistance",
+            inline=False
+        )
+        
+        if address_info['status'] == 'new':
+            embed.add_field(
+                name="Status",
+                value="🆕 New address generated",
+                inline=True
+            )
+        else:
+            embed.add_field(
+                name="Status", 
+                value="♻️ Existing address retrieved",
+                inline=True
+            )
+            
+        embed.add_field(
+            name="Created",
+            value=f"<t:{int(datetime.fromisoformat(address_info['created_at'].replace('Z', '+00:00')).timestamp())}:R>",
+            inline=True
+        )
+        
+        embed.set_footer(text="⚠️ Bot Manager Only - Keep this information secure")
+        
+        await interaction.edit_original_response(content="", embed=embed)
+        
+    except Exception as e:
+        logger.error(f"Error in fund house command: {e}")
+        await interaction.edit_original_response(content="❌ Error retrieving deposit address.")
+
+@bot.tree.command(name="record-house-deposit", description="Record a deposit to house wallet (Bot Managers only)")
+@app_commands.describe(
+    currency="Currency deposited (btc or eth)",
+    amount="Amount deposited",
+    transaction_hash="Blockchain transaction hash (optional)",
+    from_address="Source address (optional)"
+)
+async def record_house_deposit_command(interaction: discord.Interaction, currency: str, amount: float, 
+                                     transaction_hash: str = None, from_address: str = None):
+    """Record a manual deposit to house wallet"""
+    await interaction.response.send_message("🔄 Recording deposit...", ephemeral=True)
+    
+    if not is_bot_manager(interaction.user.id):
+        await interaction.edit_original_response(content="❌ Only bot managers can record house deposits.")
+        return
+    
+    try:
+        if currency.lower() not in ['btc', 'eth']:
+            await interaction.edit_original_response(content="❌ Invalid currency. Use 'btc' or 'eth'.")
+            return
+        
+        if amount <= 0:
+            await interaction.edit_original_response(content="❌ Amount must be greater than 0.")
+            return
+        
+        # Record the deposit
+        deposit_id = house_wallet_system.record_deposit(
+            currency=currency.lower(),
+            amount=amount,
+            from_address=from_address,
+            transaction_hash=transaction_hash,
+            deposited_by=interaction.user.id
+        )
+        
+        # Get updated balance
+        balance = house_wallet_system.get_house_balance(currency.lower())
+        
+        embed = discord.Embed(
+            title="✅ House Deposit Recorded",
+            description=f"Successfully recorded deposit to house wallet.",
+            color=0x27ae60
+        )
+        
+        embed.add_field(
+            name="Deposit Details",
+            value=f"**Currency:** {currency.upper()}\n"
+                  f"**Amount:** {amount:.8f} {currency.upper()}\n"
+                  f"**Deposit ID:** `{deposit_id}`",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Updated Balance",
+            value=f"**Total:** {balance['total_balance']:.8f} {currency.upper()}\n"
+                  f"**Available:** {balance['available_balance']:.8f} {currency.upper()}\n"
+                  f"**Reserved:** {balance['reserved_balance']:.8f} {currency.upper()}",
+            inline=True
+        )
+        
+        if transaction_hash:
+            embed.add_field(
+                name="Transaction Hash",
+                value=f"```{transaction_hash}```",
+                inline=False
+            )
+        
+        if from_address:
+            embed.add_field(
+                name="From Address",
+                value=f"```{from_address}```",
+                inline=False
+            )
+        
+        embed.set_footer(text=f"Recorded by {interaction.user.display_name}")
+        
+        await interaction.edit_original_response(content="", embed=embed)
+        
+        # Log to lifecycle channel if configured
+        try:
+            lifecycle_channels = guild_config_db.get_lifecycle_channel_id(interaction.guild.id) if guild_config_db and interaction.guild else None
+            if lifecycle_channels:
+                log_embed = discord.Embed(
+                    title="🏠 House Wallet Deposit",
+                    description=f"New deposit recorded by {interaction.user.mention}",
+                    color=0x27ae60
+                )
+                log_embed.add_field(
+                    name="Details",
+                    value=f"Amount: {amount:.8f} {currency.upper()}\nDeposit ID: {deposit_id}",
+                    inline=False
+                )
+                
+                channel = bot.get_channel(lifecycle_channels)
+                if channel:
+                    await channel.send(embed=log_embed)
+        except Exception as log_error:
+            logger.error(f"Failed to send lifecycle log: {log_error}")
+        
+    except Exception as e:
+        logger.error(f"Error recording house deposit: {e}")
+        await interaction.edit_original_response(content="❌ Error recording deposit.")
+
+@bot.tree.command(name="house-deposit-history", description="View house wallet deposit history (Bot Managers only)")
+@app_commands.describe(currency="Filter by currency (optional)")
+async def house_deposit_history_command(interaction: discord.Interaction, currency: str = None):
+    """View house wallet deposit history"""
+    await interaction.response.defer(ephemeral=True)
+    
+    if not is_bot_manager(interaction.user.id):
+        await interaction.followup.send("❌ Only bot managers can view deposit history.")
+        return
+    
+    try:
+        if currency and currency.lower() not in ['btc', 'eth']:
+            await interaction.followup.send("❌ Invalid currency. Use 'btc' or 'eth'.")
+            return
+        
+        deposits = house_wallet_system.get_deposit_history(currency.lower() if currency else None, 20)
+        
+        embed = discord.Embed(
+            title=f"💰 House Deposit History{f' - {currency.upper()}' if currency else ''}",
+            description="Recent deposits to house wallet",
+            color=0x3498db
+        )
+        
+        if not deposits:
+            embed.add_field(
+                name="No Deposits",
+                value="No deposits found matching the criteria.",
+                inline=False
+            )
+        else:
+            for i, deposit in enumerate(deposits[:10]):
+                status_emoji = {
+                    'pending': '🟡',
+                    'confirmed': '✅',
+                    'failed': '❌'
+                }.get(deposit['status'], '⚪')
+                
+                embed.add_field(
+                    name=f"{status_emoji} {deposit['currency'].upper()} Deposit",
+                    value=f"**Amount:** {deposit['amount']:.8f}\n"
+                          f"**Status:** {deposit['status'].title()}\n"
+                          f"**Date:** <t:{int(datetime.fromisoformat(deposit['created_at']).timestamp())}:R>\n"
+                          f"**ID:** `{deposit['deposit_id']}`",
+                    inline=True
+                )
+        
+        if len(deposits) > 10:
+            embed.set_footer(text=f"Showing 10 of {len(deposits)} total deposits")
+        
+        await interaction.followup.send(embed=embed)
+        
+    except Exception as e:
+        logger.error(f"Error in house deposit history command: {e}")
+        await interaction.followup.send("❌ Error retrieving deposit history.")
+
+@bot.tree.command(name="house-funding-summary", description="View comprehensive house wallet funding summary (Bot Managers only)")
+async def house_funding_summary_command(interaction: discord.Interaction):
+    """View comprehensive house funding summary"""
+    await interaction.response.defer(ephemeral=True)
+    
+    if not is_bot_manager(interaction.user.id):
+        await interaction.followup.send("❌ Only bot managers can view funding summary.")
+        return
+    
+    try:
+        summary = house_wallet_system.get_house_funding_summary()
+        
+        embed = discord.Embed(
+            title="🏠 House Wallet Funding Summary",
+            description="Complete overview of house wallet funding and balances",
+            color=0x2f3136
+        )
+        
+        # Current Balances
+        for currency, data in summary['balances'].items():
+            embed.add_field(
+                name=f"{currency.upper()} Balance",
+                value=f"**Current:** {data['balance']:.8f}\n"
+                      f"**Collected:** {data['collected']:.8f}",
+                inline=True
+            )
+        
+        # Deposit Addresses
+        if summary['addresses']:
+            address_text = ""
+            for currency, address in summary['addresses'].items():
+                address_text += f"**{currency.upper()}:** `{address[:20]}...`\n"
+            
+            embed.add_field(
+                name="Deposit Addresses",
+                value=address_text or "No addresses generated",
+                inline=False
+            )
+        
+        # Recent Activity
+        if summary['recent_deposits']:
+            activity_text = ""
+            for currency, data in summary['recent_deposits'].items():
+                activity_text += f"**{currency.upper()}:** {data['count']} deposits ({data['total']:.8f})\n"
+            
+            embed.add_field(
+                name="Last 30 Days",
+                value=activity_text,
+                inline=True
+            )
+        
+        embed.set_footer(text=f"Generated: {summary['summary_generated'][:19]}")
+        
+        await interaction.followup.send(embed=embed)
+        
+    except Exception as e:
+        logger.error(f"Error in house funding summary command: {e}")
+        await interaction.followup.send("❌ Error generating funding summary.")
+
 # Discord Monetization Event Handlers
 @bot.event
 async def on_entitlement_create(entitlement: discord.Entitlement):

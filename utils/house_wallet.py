@@ -97,6 +97,36 @@ class HouseWalletSystem:
                     )
                 ''')
                 
+                # House funding addresses
+                cursor.execute('''
+                    CREATE TABLE IF NOT EXISTS house_addresses (
+                        id INTEGER PRIMARY KEY,
+                        currency TEXT NOT NULL UNIQUE,
+                        deposit_address TEXT NOT NULL,
+                        private_key TEXT NOT NULL,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        last_used TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    )
+                ''')
+                
+                # House deposit tracking
+                cursor.execute('''
+                    CREATE TABLE IF NOT EXISTS house_deposits (
+                        id INTEGER PRIMARY KEY,
+                        deposit_id TEXT UNIQUE NOT NULL,
+                        currency TEXT NOT NULL,
+                        amount REAL NOT NULL,
+                        from_address TEXT,
+                        transaction_hash TEXT,
+                        block_height INTEGER,
+                        confirmations INTEGER DEFAULT 0,
+                        status TEXT DEFAULT 'pending',
+                        deposited_by INTEGER,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        confirmed_at TIMESTAMP
+                    )
+                ''')
+                
                 # Initialize default configurations
                 cursor.execute('''
                     INSERT OR IGNORE INTO house_config (currency, payout_percentage, min_payout_amount)
@@ -429,6 +459,159 @@ class HouseWalletSystem:
         
         logger.info(f"Added house earning: {amount} {currency.upper()} from {source_type}")
         return transaction_id
+    
+    def generate_deposit_address(self, currency: str) -> Dict:
+        """Generate or retrieve house deposit address for currency"""
+        currency = currency.lower()
+        
+        with sqlite3.connect(self.db_path, timeout=30.0) as conn:
+            cursor = conn.cursor()
+            
+            # Check if address already exists
+            cursor.execute('''
+                SELECT deposit_address, created_at FROM house_addresses WHERE currency = ?
+            ''', (currency,))
+            
+            existing = cursor.fetchone()
+            if existing:
+                return {
+                    'currency': currency.upper(),
+                    'deposit_address': existing[0],
+                    'created_at': existing[1],
+                    'status': 'existing'
+                }
+            
+            # Generate new address (simulation for demonstration)
+            if currency == 'btc':
+                # Bitcoin address format (simulation)
+                address = f"bc1q{secrets.token_hex(32)[:58]}"
+                private_key = f"L{secrets.token_hex(32)}"
+            elif currency == 'eth':
+                # Ethereum address format (simulation)
+                address = f"0x{secrets.token_hex(20)}"
+                private_key = f"0x{secrets.token_hex(32)}"
+            else:
+                raise ValueError(f"Unsupported currency: {currency}")
+            
+            # Store address
+            cursor.execute('''
+                INSERT INTO house_addresses (currency, deposit_address, private_key)
+                VALUES (?, ?, ?)
+            ''', (currency, address, private_key))
+            
+            conn.commit()
+            
+            logger.info(f"Generated new deposit address for {currency.upper()}")
+            return {
+                'currency': currency.upper(),
+                'deposit_address': address,
+                'created_at': datetime.now().isoformat(),
+                'status': 'new'
+            }
+    
+    def record_deposit(self, currency: str, amount: float, from_address: str = None, 
+                      transaction_hash: str = None, deposited_by: int = None) -> str:
+        """Record a deposit to house wallet"""
+        deposit_id = f"dep_{int(time.time())}_{secrets.token_hex(6)}"
+        
+        with sqlite3.connect(self.db_path, timeout=30.0) as conn:
+            cursor = conn.cursor()
+            cursor.execute('''
+                INSERT INTO house_deposits 
+                (deposit_id, currency, amount, from_address, transaction_hash, deposited_by)
+                VALUES (?, ?, ?, ?, ?, ?)
+            ''', (deposit_id, currency.lower(), amount, from_address, transaction_hash, deposited_by))
+            conn.commit()
+        
+        # Add to house balance
+        self.update_house_balance(currency, amount, 'add')
+        
+        # Record as house earning from deposit
+        self.add_house_earning(currency, amount, 'manual_deposit', deposited_by, deposit_id)
+        
+        logger.info(f"Recorded deposit: {amount} {currency.upper()} (ID: {deposit_id})")
+        return deposit_id
+    
+    def confirm_deposit(self, deposit_id: str, transaction_hash: str, confirmations: int = 6) -> bool:
+        """Confirm a deposit with blockchain data"""
+        with sqlite3.connect(self.db_path, timeout=30.0) as conn:
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                UPDATE house_deposits 
+                SET status = 'confirmed', transaction_hash = ?, confirmations = ?, 
+                    confirmed_at = CURRENT_TIMESTAMP
+                WHERE deposit_id = ?
+            ''', (transaction_hash, confirmations, deposit_id))
+            
+            conn.commit()
+            return cursor.rowcount > 0
+    
+    def get_deposit_history(self, currency: str = None, limit: int = 50) -> List[Dict]:
+        """Get house deposit history"""
+        with sqlite3.connect(self.db_path, timeout=30.0) as conn:
+            cursor = conn.cursor()
+            
+            query = '''
+                SELECT deposit_id, currency, amount, from_address, transaction_hash,
+                       status, deposited_by, created_at, confirmed_at
+                FROM house_deposits
+            '''
+            params = []
+            
+            if currency:
+                query += " WHERE currency = ?"
+                params.append(currency.lower())
+            
+            query += " ORDER BY created_at DESC LIMIT ?"
+            params.append(limit)
+            
+            cursor.execute(query, params)
+            
+            results = []
+            for row in cursor.fetchall():
+                results.append({
+                    'deposit_id': row[0],
+                    'currency': row[1],
+                    'amount': row[2],
+                    'from_address': row[3],
+                    'transaction_hash': row[4],
+                    'status': row[5],
+                    'deposited_by': row[6],
+                    'created_at': row[7],
+                    'confirmed_at': row[8]
+                })
+            
+            return results
+    
+    def get_house_funding_summary(self) -> Dict:
+        """Get comprehensive house funding summary"""
+        with sqlite3.connect(self.db_path, timeout=30.0) as conn:
+            cursor = conn.cursor()
+            
+            # Get current balances
+            cursor.execute('SELECT currency, total_balance, total_collected FROM house_balances')
+            balances = {row[0]: {'balance': row[1], 'collected': row[2]} for row in cursor.fetchall()}
+            
+            # Get deposit addresses
+            cursor.execute('SELECT currency, deposit_address FROM house_addresses')
+            addresses = {row[0]: row[1] for row in cursor.fetchall()}
+            
+            # Get recent deposits
+            cursor.execute('''
+                SELECT currency, COUNT(*), SUM(amount) 
+                FROM house_deposits 
+                WHERE created_at > datetime('now', '-30 days')
+                GROUP BY currency
+            ''')
+            recent_deposits = {row[0]: {'count': row[1], 'total': row[2]} for row in cursor.fetchall()}
+            
+            return {
+                'balances': balances,
+                'addresses': addresses,
+                'recent_deposits': recent_deposits,
+                'summary_generated': datetime.now().isoformat()
+            }
 
 # Global instance
 house_wallet_system = HouseWalletSystem()
