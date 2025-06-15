@@ -8235,67 +8235,60 @@ async def casino_authorize_command(interaction: discord.Interaction, user: disco
             await interaction.followup.send("❌ Access denied. Bot managers only.", ephemeral=True)
             return
         
-        success = casino_system.authorize_real_money_gambling(
-            interaction.guild_id, 
-            user.id, 
-            interaction.user.id
+        # Use the corrected authorization method
+        casino_system.authorize_user(user.id, interaction.user.id, notes)
+        
+        # Log the authorization
+        casino_system.log_lifecycle_event(
+            user.id, "real_money_authorization", 
+            f"Authorized for real money gambling by {interaction.user.display_name}",
+            metadata=notes, guild_id=interaction.guild_id, channel_id=interaction.channel_id
         )
         
-        if success:
-            # Log the authorization
-            casino_system.log_lifecycle_event(
-                user.id, "real_money_authorization", 
-                f"Authorized for real money gambling by {interaction.user.display_name}",
-                metadata=notes, guild_id=interaction.guild_id, channel_id=interaction.channel_id
+        embed = discord.Embed(
+            title="✅ Real Money Gambling Authorized",
+            description=f"Successfully authorized {user.mention} for real money gambling.",
+            color=0x00ff00
+        )
+        
+        embed.add_field(
+            name="User",
+            value=f"{user.display_name} ({user.id})",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Authorized By",
+            value=f"{interaction.user.display_name}",
+            inline=True
+        )
+        
+        if notes:
+            embed.add_field(
+                name="Notes",
+                value=notes,
+                inline=False
             )
-            
-            embed = discord.Embed(
-                title="✅ Real Money Gambling Authorized",
-                description=f"Successfully authorized {user.mention} for real money gambling.",
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+        # Notify the user
+        try:
+            user_embed = discord.Embed(
+                title="🎰 Real Money Gambling Authorized!",
+                description="You have been authorized for real money gambling in the casino.",
                 color=0x00ff00
             )
-            
-            embed.add_field(
-                name="User",
-                value=f"{user.display_name} ({user.id})",
-                inline=True
+            user_embed.add_field(
+                name="Next Steps",
+                value="• Use `/casino-mode` to switch between fake and real money modes\n"
+                      "• Use `/casino` to access the casino dashboard\n"
+                      "• Start playing with real cryptocurrency!",
+                inline=False
             )
-            
-            embed.add_field(
-                name="Authorized By",
-                value=f"{interaction.user.display_name}",
-                inline=True
-            )
-            
-            if notes:
-                embed.add_field(
-                    name="Notes",
-                    value=notes,
-                    inline=False
-                )
-            
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            
-            # Notify the user
-            try:
-                user_embed = discord.Embed(
-                    title="🎰 Real Money Gambling Authorized!",
-                    description="You have been authorized for real money gambling in the casino.",
-                    color=0x00ff00
-                )
-                user_embed.add_field(
-                    name="Next Steps",
-                    value="• Use `/casino-mode` to switch between fake and real money modes\n"
-                          "• Use `/casino` to access the casino dashboard\n"
-                          "• Start playing with real cryptocurrency!",
-                    inline=False
-                )
-                await user.send(embed=user_embed)
-            except:
-                pass  # User has DMs disabled
-                
-        else:
-            await interaction.followup.send("❌ Failed to authorize user for real money gambling.", ephemeral=True)
+            await user.send(embed=user_embed)
+        except:
+            pass  # User has DMs disabled
         
     except Exception as e:
         logger.error(f"Error in casino authorize command: {e}")
