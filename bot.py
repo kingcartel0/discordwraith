@@ -149,10 +149,14 @@ except Exception as e:
 
 # Bot startup time for uptime calculation
 import time
+import os
 bot_start_time = time.time()
 
 # Set bot start time attribute for API access
 bot._start_time = bot_start_time
+
+# Set environment variable for API handler access
+os.environ['BOT_START_TIME'] = str(bot_start_time)
 
 # Startup message about potential rate limiting
 logger.info("Starting Discord bot...")
