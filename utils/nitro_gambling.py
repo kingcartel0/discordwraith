@@ -404,8 +404,88 @@ class NitroGamblingSystem:
             return {"total_games": 0, "total_wins": 0, "total_losses": 0, "gifts_claimed": 0, "win_rate": 0}
     
     def check_daily_limit(self, user_id: int, guild_id: int, game_type: str) -> dict:
-        """Check if user has reached daily limit for a specific game type"""
+        """Check if user can play based on daily limits with persistent cooldown tracking"""
         try:
+            from datetime import datetime, timedelta
+            import time
+            
+            conn = sqlite3.connect(self.db_path)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=30000")
+            
+            # Get current date for tracking
+            current_date = datetime.now().strftime('%Y-%m-%d')
+            current_timestamp = time.time()
+            
+            # Get or create daily record
+            cursor = conn.execute(
+                '''SELECT coinflip_attempts, number_guess_attempts, 
+                          last_coinflip_timestamp, last_number_guess_timestamp 
+                   FROM nitro_daily_limits 
+                   WHERE user_id = ? AND guild_id = ? AND date = ?''',
+                (user_id, guild_id, current_date)
+            )
+            
+            result = cursor.fetchone()
+            
+            if not result:
+                # Create new daily record
+                conn.execute(
+                    '''INSERT INTO nitro_daily_limits 
+                       (user_id, guild_id, date, coinflip_attempts, number_guess_attempts) 
+                       VALUES (?, ?, ?, 0, 0)''',
+                    (user_id, guild_id, current_date)
+                )
+                conn.commit()
+                result = (0, 0, None, None)
+            
+            coinflip_attempts, number_guess_attempts, last_coinflip, last_number_guess = result
+            
+            # Check limits (1 per day for each game type)
+            if game_type == "coinflip":
+                attempts_today = coinflip_attempts
+                max_attempts = 1
+                last_attempt_timestamp = last_coinflip
+            elif game_type == "number_guess":
+                attempts_today = number_guess_attempts
+                max_attempts = 1
+                last_attempt_timestamp = last_number_guess
+            else:
+                conn.close()
+                return {"can_play": False, "error": "Invalid game type"}
+            
+            can_play = attempts_today < max_attempts
+            
+            # Calculate reset time (next day at midnight)
+            tomorrow = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+            reset_timestamp = tomorrow.timestamp()
+            hours_until_reset = (reset_timestamp - current_timestamp) / 3600
+            
+            if hours_until_reset < 1:
+                reset_time = f"{int((reset_timestamp - current_timestamp) / 60)} minutes"
+            else:
+                reset_time = f"{int(hours_until_reset)} hours {int(((reset_timestamp - current_timestamp) % 3600) / 60)} minutes"
+            
+            conn.close()
+            
+            return {
+                "can_play": can_play,
+                "attempts_today": attempts_today,
+                "max_attempts": max_attempts,
+                "reset_time": reset_time,
+                "last_attempt": last_attempt_timestamp
+            }
+            
+        except Exception as e:
+            print(f"Error checking daily limit: {e}")
+            return {"can_play": True, "attempts_today": 0, "max_attempts": 1, "reset_time": "Unknown"}
+    
+    def record_daily_attempt(self, user_id: int, guild_id: int, game_type: str):
+        """Record a daily gambling attempt"""
+        try:
+            from datetime import datetime
+            import time
+            
             conn = sqlite3.connect(self.db_path)
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA busy_timeout=30000")
