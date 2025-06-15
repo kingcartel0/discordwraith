@@ -96,6 +96,11 @@ app.get('/health', (req, res) => {
   });
 });
 
+// Simple test endpoint to verify server accessibility
+app.get('/test', (req, res) => {
+  res.send('Server is running and accessible!');
+});
+
 // Trust proxy for HTTPS handling in Replit
 app.set('trust proxy', 1);
 
@@ -483,16 +488,44 @@ async function getBotGuildMember(guildId) {
 app.get('/bot-dashboard', requireAuth, async (req, res) => {
   try {
     console.log('Bot dashboard accessed by user:', req.user?.id);
+    console.log('User access token present:', !!req.user?.accessToken);
+    
+    // Ensure BOT_CONFIG is properly initialized
+    if (!BOT_CONFIG || !BOT_CONFIG.botId) {
+      console.error('BOT_CONFIG not properly initialized');
+      return res.render('error', { 
+        error: 'Configuration Error', 
+        message: 'Bot configuration is not properly initialized.',
+        config: { name: 'whitelist', features: [], all_commands: [] },
+        user: req.user
+      });
+    }
     
     // Fetch bot avatar if not already cached
     if (!BOT_CONFIG.botAvatar) {
-      BOT_CONFIG.botAvatar = await fetchBotAvatar(BOT_CONFIG.botId);
+      try {
+        BOT_CONFIG.botAvatar = await fetchBotAvatar(BOT_CONFIG.botId);
+      } catch (avatarError) {
+        console.warn('Failed to fetch bot avatar:', avatarError.message);
+        BOT_CONFIG.botAvatar = 'https://cdn.discordapp.com/embed/avatars/0.png';
+      }
     }
     
-    // Refresh guild data
-    const guilds = await fetchUserGuilds(req.user.accessToken);
-    req.user.guilds = guilds;
-    console.log('User has access to', guilds.length, 'guilds');
+    // Refresh guild data with error handling
+    let guilds = [];
+    try {
+      guilds = await fetchUserGuilds(req.user.accessToken);
+      req.user.guilds = guilds;
+      console.log('User has access to', guilds.length, 'guilds');
+    } catch (guildError) {
+      console.error('Failed to fetch user guilds:', guildError.message);
+      return res.render('error', { 
+        error: 'Guild Access Error', 
+        message: 'Unable to fetch your Discord servers. Please try logging in again.',
+        config: BOT_CONFIG,
+        user: req.user
+      });
+    }
     
     // Filter guilds where user has manage permissions
     const manageableGuilds = guilds.filter(guild => 
@@ -501,38 +534,53 @@ app.get('/bot-dashboard', requireAuth, async (req, res) => {
     );
     console.log('User can manage', manageableGuilds.length, 'guilds');
     
-    // Check bot membership status for each manageable guild with detailed logging
-    const guildsWithBotStatus = await Promise.all(
+    // Check bot membership status for each manageable guild with error handling
+    const guildsWithBotStatus = await Promise.allSettled(
       manageableGuilds.map(async (guild) => {
-        console.log(`Checking bot presence in guild: ${guild.name} (${guild.id})`);
-        const botInGuild = await checkBotInGuild(guild.id);
-        console.log(`Bot presence result for ${guild.name}: ${botInGuild}`);
-        
-        // Determine permission level for display
-        const isAdmin = (guild.permissions & 0x8) === 0x8;
-        const permissionLevel = isAdmin ? 'admin' : 'manage';
-        
-        return {
-          ...guild,
-          botPresent: botInGuild,
-          permissionLevel: permissionLevel
-        };
+        try {
+          console.log(`Checking bot presence in guild: ${guild.name} (${guild.id})`);
+          const botInGuild = await checkBotInGuild(guild.id);
+          console.log(`Bot presence result for ${guild.name}: ${botInGuild}`);
+          
+          // Determine permission level for display
+          const isAdmin = (guild.permissions & 0x8) === 0x8;
+          const permissionLevel = isAdmin ? 'admin' : 'manage';
+          
+          return {
+            ...guild,
+            botPresent: botInGuild,
+            permissionLevel: permissionLevel
+          };
+        } catch (guildCheckError) {
+          console.warn(`Failed to check bot presence for ${guild.name}:`, guildCheckError.message);
+          return {
+            ...guild,
+            botPresent: false,
+            permissionLevel: (guild.permissions & 0x8) === 0x8 ? 'admin' : 'manage'
+          };
+        }
       })
     );
     
-    console.log('Rendering bot dashboard with', guildsWithBotStatus.length, 'manageable guilds');
+    // Filter successful results
+    const successfulGuilds = guildsWithBotStatus
+      .filter(result => result.status === 'fulfilled')
+      .map(result => result.value);
+    
+    console.log('Rendering bot dashboard with', successfulGuilds.length, 'manageable guilds');
     res.render('bot-dashboard', { 
       user: req.user, 
-      guilds: guildsWithBotStatus,
+      guilds: successfulGuilds,
       config: BOT_CONFIG,
       currentPage: 'bot-dashboard'
     });
   } catch (error) {
     console.error('Bot dashboard error:', error);
+    console.error('Error stack:', error.stack);
     res.render('error', { 
       error: 'Dashboard Error', 
       message: 'Failed to load bot dashboard. Please try again.',
-      config: BOT_CONFIG,
+      config: BOT_CONFIG || { name: 'whitelist', features: [], all_commands: [] },
       user: req.user
     });
   }
@@ -1848,4 +1896,8 @@ const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Local access: http://localhost:${PORT}`);
   console.log(`Server bound to: 0.0.0.0:${PORT}`);
   console.log(`External connectivity: ${process.env.REPLIT_DEV_DOMAIN ? 'enabled' : 'localhost only'}`);
+  
+  // Force port binding confirmation
+  const address = server.address();
+  console.log(`Server address confirmed: ${JSON.stringify(address)}`);
 });
