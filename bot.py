@@ -478,6 +478,8 @@ def register_persistent_views():
         # These views will handle unknown interactions that come from buttons after bot restart
         # Import monetization views
         from utils.monetization import PurchaseNotificationView
+        # Import casino views
+        from utils.casino_views import CasinoMainView, GameSelectionView, DepositView, WithdrawView
         
         views_to_register = [
             PersistentVerificationView(),
@@ -496,7 +498,12 @@ def register_persistent_views():
             RestartConfirmationView(),
             RemoveBotConfirmationView(0, "Persistent Guild"),
             # Add monetization views for purchase notifications
-            PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0)
+            PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0),
+            # Add casino views for persistent button functionality
+            CasinoMainView(0),  # Persistent casino main view
+            GameSelectionView(0),  # Persistent game selection view
+            DepositView(0),  # Persistent deposit view
+            WithdrawView(0)  # Persistent withdraw view
         ]
         
         for view in views_to_register:

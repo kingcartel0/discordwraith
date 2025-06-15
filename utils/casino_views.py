@@ -163,7 +163,7 @@ class GameSelectionView(discord.ui.View):
         super().__init__(timeout=None)  # Persistent view
         self.user_id = user_id
     
-    @discord.ui.button(label="🃏 Blackjack", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="🃏 Blackjack", style=discord.ButtonStyle.primary, custom_id="game_blackjack")
     async def play_blackjack(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only play your own games.", ephemeral=True)
@@ -172,7 +172,7 @@ class GameSelectionView(discord.ui.View):
         modal = BetModal("blackjack", self.user_id)
         await interaction.response.send_modal(modal)
     
-    @discord.ui.button(label="🎰 Slots", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="🎰 Slots", style=discord.ButtonStyle.primary, custom_id="game_slots")
     async def play_slots(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only play your own games.", ephemeral=True)
@@ -181,7 +181,7 @@ class GameSelectionView(discord.ui.View):
         modal = BetModal("slots", self.user_id)
         await interaction.response.send_modal(modal)
     
-    @discord.ui.button(label="🎲 Dice", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="🎲 Dice", style=discord.ButtonStyle.primary, custom_id="game_dice")
     async def play_dice(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only play your own games.", ephemeral=True)
@@ -190,7 +190,7 @@ class GameSelectionView(discord.ui.View):
         modal = DiceModal(self.user_id)
         await interaction.response.send_modal(modal)
     
-    @discord.ui.button(label="🪙 Coinflip", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="🪙 Coinflip", style=discord.ButtonStyle.primary, custom_id="game_coinflip")
     async def play_coinflip(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only play your own games.", ephemeral=True)
@@ -479,10 +479,10 @@ class DepositView(discord.ui.View):
     """View for cryptocurrency deposits"""
     
     def __init__(self, user_id: int):
-        super().__init__(timeout=300)
+        super().__init__(timeout=None)  # Persistent view
         self.user_id = user_id
     
-    @discord.ui.button(label="₿ Bitcoin", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="₿ Bitcoin", style=discord.ButtonStyle.primary, custom_id="deposit_btc")
     async def deposit_btc(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only manage your own deposits.", ephemeral=True)
@@ -512,7 +512,7 @@ class DepositView(discord.ui.View):
         except Exception as e:
             await interaction.response.send_message("Error generating deposit address.", ephemeral=True)
     
-    @discord.ui.button(label="Ξ Ethereum", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="Ξ Ethereum", style=discord.ButtonStyle.primary, custom_id="deposit_eth")
     async def deposit_eth(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only manage your own deposits.", ephemeral=True)
@@ -546,10 +546,10 @@ class WithdrawView(discord.ui.View):
     """View for cryptocurrency withdrawals"""
     
     def __init__(self, user_id: int):
-        super().__init__(timeout=300)
+        super().__init__(timeout=None)  # Persistent view
         self.user_id = user_id
     
-    @discord.ui.button(label="₿ Bitcoin", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="₿ Bitcoin", style=discord.ButtonStyle.danger, custom_id="withdraw_btc")
     async def withdraw_btc(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only manage your own withdrawals.", ephemeral=True)
@@ -558,7 +558,7 @@ class WithdrawView(discord.ui.View):
         modal = WithdrawModal("btc", self.user_id)
         await interaction.response.send_modal(modal)
     
-    @discord.ui.button(label="Ξ Ethereum", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="Ξ Ethereum", style=discord.ButtonStyle.danger, custom_id="withdraw_eth")
     async def withdraw_eth(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only manage your own withdrawals.", ephemeral=True)
