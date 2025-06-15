@@ -33,7 +33,7 @@ class NitroGamblingView(discord.ui.View):
         
         # Check both real and fake balances to determine currency mode
         user_balance_real = self.casino_system.get_balance(interaction.user.id).get("btc", 0.0)
-        user_balance_fake = self.fake_currency_system.get_balance(interaction.user.id)
+        user_balance_fake = self.fake_currency_system.get_balance(interaction.user.id, interaction.guild.id)
         
         # Determine which currency to use (prioritize real money if available)
         use_real_money = user_balance_real >= bet_amount
@@ -205,7 +205,7 @@ class NumberGuessModal(discord.ui.Modal, title="🔢 Number Guessing Game"):
         
         # Check both real and fake balances to determine currency mode
         user_balance_real = self.casino_system.get_balance(interaction.user.id).get("btc", 0.0)
-        user_balance_fake = self.fake_currency_system.get_balance(interaction.user.id)
+        user_balance_fake = self.fake_currency_system.get_balance(interaction.user.id, interaction.guild.id)
         
         # Determine which currency to use (prioritize real money if available)
         use_real_money = user_balance_real >= bet_amount
