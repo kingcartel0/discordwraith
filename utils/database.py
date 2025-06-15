@@ -97,6 +97,23 @@ class UserDatabase:
                     )
                 ''')
                 
+                # Create bot configuration table for persistent settings
+                conn.execute('''
+                    CREATE TABLE IF NOT EXISTS bot_config (
+                        config_key TEXT PRIMARY KEY,
+                        config_value TEXT NOT NULL,
+                        updated_by INTEGER,
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        description TEXT
+                    )
+                ''')
+                
+                # Insert default SKU ID if not exists
+                conn.execute('''
+                    INSERT OR IGNORE INTO bot_config (config_key, config_value, description) 
+                    VALUES ('license_sku_id', '1383613739408035933', 'Discord monetization SKU ID for bot licensing')
+                ''')
+                
                 conn.commit()
                 logger.info("Database initialized successfully")
                 
@@ -1006,4 +1023,118 @@ class UserDatabase:
                     
         except Exception as e:
             logger.error(f"Error getting bot managers: {e}")
+            return []
+    
+    def get_config_value(self, config_key: str) -> Optional[str]:
+        """
+        Get a configuration value from the database
+        
+        Args:
+            config_key: Configuration key to retrieve
+            
+        Returns:
+            Optional[str]: Configuration value if found, None otherwise
+        """
+        try:
+            with sqlite3.connect(self.db_file) as conn:
+                cursor = conn.execute('''
+                    SELECT config_value FROM bot_config WHERE config_key = ?
+                ''', (config_key,))
+                
+                result = cursor.fetchone()
+                return result[0] if result else None
+                
+        except Exception as e:
+            logger.error(f"Error getting config value for {config_key}: {e}")
+            return None
+    
+    def set_config_value(self, config_key: str, config_value: str, updated_by: int = None, description: str = None) -> bool:
+        """
+        Set a configuration value in the database
+        
+        Args:
+            config_key: Configuration key to set
+            config_value: Configuration value to store
+            updated_by: User ID who updated the config (optional)
+            description: Description of the configuration (optional)
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        try:
+            with self._lock:
+                with sqlite3.connect(self.db_file) as conn:
+                    # Use INSERT OR REPLACE to handle existing keys
+                    conn.execute('''
+                        INSERT OR REPLACE INTO bot_config 
+                        (config_key, config_value, updated_by, updated_at, description)
+                        VALUES (?, ?, ?, ?, COALESCE(?, (SELECT description FROM bot_config WHERE config_key = ?)))
+                    ''', (config_key, config_value, updated_by, datetime.now(), description, config_key))
+                    
+                    conn.commit()
+                    logger.info(f"Updated bot config: {config_key} = {config_value}")
+                    return True
+                    
+        except Exception as e:
+            logger.error(f"Error setting config value {config_key}: {e}")
+            return False
+    
+    def get_sku_id(self) -> str:
+        """
+        Get the current SKU ID from database
+        
+        Returns:
+            str: Current SKU ID or default if not found
+        """
+        sku_id = self.get_config_value('license_sku_id')
+        return sku_id if sku_id else '1383613739408035933'  # Default fallback
+    
+    def set_sku_id(self, new_sku_id: str, updated_by: int = None) -> bool:
+        """
+        Set the SKU ID in database
+        
+        Args:
+            new_sku_id: New SKU ID to store
+            updated_by: User ID who updated the SKU ID (optional)
+            
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        return self.set_config_value(
+            'license_sku_id', 
+            new_sku_id, 
+            updated_by, 
+            'Discord monetization SKU ID for bot licensing'
+        )
+    
+    def get_all_config(self) -> List[Dict]:
+        """
+        Get all bot configuration values
+        
+        Returns:
+            List[Dict]: List of configuration entries
+        """
+        try:
+            with sqlite3.connect(self.db_file) as conn:
+                conn.row_factory = sqlite3.Row
+                cursor = conn.execute('''
+                    SELECT config_key, config_value, updated_by, updated_at, description
+                    FROM bot_config 
+                    ORDER BY config_key
+                ''')
+                
+                configs = []
+                for row in cursor.fetchall():
+                    configs.append({
+                        'config_key': row['config_key'],
+                        'config_value': row['config_value'],
+                        'updated_by': row['updated_by'],
+                        'updated_at': row['updated_at'],
+                        'description': row['description']
+                    })
+                
+                return configs
+                
+        except Exception as e:
+            logger.error(f"Error getting all config values: {e}")
             return []

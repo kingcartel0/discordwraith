@@ -26,7 +26,13 @@ class MonetizationSystem:
     """Discord native monetization system for bot licensing"""
     
     def __init__(self):
-        self.license_sku_id = "1383613739408035933"  # CARTEL Bot License SKU ID
+        # Load SKU ID from database, fallback to hardcoded value
+        try:
+            self.license_sku_id = db.get_sku_id()
+            logger.info(f"Loaded SKU ID from database: {self.license_sku_id}")
+        except Exception as e:
+            logger.warning(f"Failed to load SKU ID from database, using fallback: {e}")
+            self.license_sku_id = "1383613739408035933"  # Fallback CARTEL Bot License SKU ID
         
     def generate_license_code(self) -> str:
         """Generate a new CARTEL license code"""
