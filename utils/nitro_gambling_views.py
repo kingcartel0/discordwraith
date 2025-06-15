@@ -134,6 +134,7 @@ class NitroCoinflipView(discord.ui.View):
     
     async def handle_coinflip(self, interaction: discord.Interaction, choice: str):
         """Handle coinflip logic"""
+        await interaction.response.defer()
         
         # Deduct bet amount first
         success = self.casino_system.deduct_balance(interaction.user.id, self.bet_amount, self.currency)
