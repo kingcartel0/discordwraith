@@ -103,19 +103,24 @@ class FakeCasinoMainView(discord.ui.View):
             await interaction.response.send_message("This is not your casino session!", ephemeral=True)
             return
         
-        bonus_result = fake_currency_system.claim_daily_bonus(self.user_id, self.guild_id)
+        success, message, bonus_info = fake_currency_system.claim_daily_bonus(self.user_id, self.guild_id)
         
-        if bonus_result['success']:
+        if success:
             embed = discord.Embed(
                 title="🎁 Daily Bonus Claimed!",
-                description=f"You received {bonus_result['bonus_btc']:.8f} BTC and {bonus_result['bonus_eth']:.8f} ETH!",
+                description=f"You received {bonus_info['btc_amount']:.8f} BTC and {bonus_info['eth_amount']:.8f} ETH!",
                 color=0x00ff00
             )
+            embed.add_field(name="Streak", value=f"{bonus_info['streak_count']} days", inline=True)
+            embed.add_field(name="Multiplier", value=f"{bonus_info['multiplier']:.1f}x", inline=True)
             embed.set_footer(text="Come back tomorrow for another bonus!")
         else:
+            # Check if we can get time remaining
+            can_claim, time_remaining = fake_currency_system.can_claim_daily_bonus(self.user_id, self.guild_id)
+            
             embed = discord.Embed(
                 title="⏰ Daily Bonus Already Claimed",
-                description=f"Next bonus available in: {bonus_result['time_remaining']}",
+                description=f"Next bonus available in: {time_remaining or 'Unknown'}",
                 color=0xff9900
             )
         

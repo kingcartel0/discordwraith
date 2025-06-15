@@ -310,11 +310,27 @@ class FakeLeaderboardView(discord.ui.View):
             )
             
             if not page_data:
-                embed.add_field(
-                    name="📭 No Data",
-                    value="No fake currency users found in this server.",
-                    inline=False
-                )
+                # Try to auto-initialize guild members
+                guild = client.get_guild(self.guild_id)
+                if guild and guild.member_count <= 100:  # Only for smaller servers
+                    user_ids = [member.id for member in guild.members if not member.bot]
+                    initialized_count = fake_currency_system.auto_initialize_guild_users(self.guild_id, user_ids[:50])
+                    
+                    if initialized_count > 0:
+                        # Retry getting leaderboard data
+                        leaderboard = fake_currency_system.get_fake_leaderboard(
+                            self.guild_id, 
+                            self.currency, 
+                            start_rank + self.per_page
+                        )
+                        page_data = leaderboard[start_rank:start_rank + self.per_page]
+                
+                if not page_data:
+                    embed.add_field(
+                        name="📭 No Data",
+                        value="No fake currency users found in this server.\nUse `/fake-wallet` to get started with fake currency!",
+                        inline=False
+                    )
             else:
                 leaderboard_text = ""
                 for entry in page_data:
