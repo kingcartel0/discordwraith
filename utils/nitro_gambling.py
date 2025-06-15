@@ -47,7 +47,21 @@ class NitroGamblingSystem:
             is_used BOOLEAN DEFAULT FALSE
         )''')
         
-        # Guild punishment settings
+        # Guild punishment settings (renamed for compatibility)
+        conn.execute('''CREATE TABLE IF NOT EXISTS guild_settings (
+            guild_id INTEGER PRIMARY KEY,
+            punishment_enabled BOOLEAN DEFAULT FALSE,
+            punishment_type TEXT DEFAULT 'ban',
+            punishment_duration INTEGER NULL,
+            coinflip_cost REAL DEFAULT 0.01,
+            number_guess_cost REAL DEFAULT 0.02,
+            number_range_min INTEGER DEFAULT 1,
+            number_range_max INTEGER DEFAULT 10,
+            updated_by INTEGER NOT NULL,
+            updated_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )''')
+        
+        # Also create the old table name for backward compatibility if it doesn't exist
         conn.execute('''CREATE TABLE IF NOT EXISTS guild_punishment_settings (
             guild_id INTEGER PRIMARY KEY,
             punishment_enabled BOOLEAN DEFAULT FALSE,
@@ -137,6 +151,27 @@ class NitroGamblingSystem:
         except Exception as e:
             print(f"Error marking gift as used: {e}")
     
+    def add_gift_link(self, gift_link: str, added_by: int) -> bool:
+        """Add an encrypted Nitro gift link to the database"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=30000")
+            
+            # Encrypt the gift link
+            encrypted_link = self.fernet.encrypt(gift_link.encode())
+            
+            conn.execute(
+                "INSERT INTO nitro_gifts (encrypted_link, added_by) VALUES (?, ?)",
+                (encrypted_link, added_by)
+            )
+            conn.commit()
+            conn.close()
+            return True
+        except Exception as e:
+            print(f"Error adding gift link: {e}")
+            return False
+    
     def get_guild_settings(self, guild_id: int) -> dict:
         """Get guild punishment settings"""
         try:
@@ -176,26 +211,36 @@ class NitroGamblingSystem:
             print(f"Error getting guild settings: {e}")
             return {}
     
-    def update_guild_settings(self, guild_id: int, settings: dict, updated_by: int) -> bool:
-        """Update guild punishment settings"""
+    def update_guild_settings(self, guild_id: int, updated_by: int = 0, **kwargs) -> bool:
+        """Update guild punishment settings with flexible parameters"""
         try:
             conn = sqlite3.connect(self.db_path)
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA busy_timeout=30000")
+            
+            # Get current settings
+            current = self.get_guild_settings(guild_id)
+            
+            # Update with new values
+            settings = {
+                'punishment_enabled': kwargs.get('punishment_enabled', current.get('punishment_enabled', False)),
+                'punishment_type': kwargs.get('punishment_type', current.get('punishment_type', 'ban')),
+                'punishment_duration': kwargs.get('punishment_duration', current.get('punishment_duration')),
+                'coinflip_cost': kwargs.get('coinflip_cost', current.get('coinflip_cost', 0.01)),
+                'number_guess_cost': kwargs.get('number_guess_cost', current.get('number_guess_cost', 0.02)),
+                'number_range_min': kwargs.get('number_range_min', current.get('number_range_min', 1)),
+                'number_range_max': kwargs.get('number_range_max', current.get('number_range_max', 10))
+            }
             
             conn.execute(
                 '''INSERT OR REPLACE INTO guild_punishment_settings 
                    (guild_id, punishment_enabled, punishment_type, punishment_duration, 
                     coinflip_cost, number_guess_cost, number_range_min, number_range_max, updated_by) 
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
-                (guild_id, settings.get('punishment_enabled', False),
-                 settings.get('punishment_type', 'ban'),
-                 settings.get('punishment_duration'),
-                 settings.get('coinflip_cost', 0.01),
-                 settings.get('number_guess_cost', 0.02),
-                 settings.get('number_range_min', 1),
-                 settings.get('number_range_max', 10),
-                 updated_by)
+                (guild_id, settings['punishment_enabled'], settings['punishment_type'],
+                 settings['punishment_duration'], settings['coinflip_cost'],
+                 settings['number_guess_cost'], settings['number_range_min'],
+                 settings['number_range_max'], updated_by)
             )
             conn.commit()
             conn.close()
