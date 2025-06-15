@@ -9,8 +9,9 @@ import json
 import asyncio
 import logging
 import os
+import time
 from typing import Dict, Any, Optional
-from datetime import datetime
+from datetime import datetime, timedelta
 
 # Suppress logging to avoid interfering with JSON output
 logging.basicConfig(level=logging.CRITICAL)
@@ -21,6 +22,7 @@ try:
     from utils.database import UserDatabase
     from utils.guild_config import GuildConfigDatabase
     from utils.status_monitor import SCStatusMonitor
+    from utils.incident_tracker import get_incident_tracker
     from dotenv import load_dotenv
     
     # Load environment variables
@@ -29,6 +31,23 @@ try:
     # Global variables to store bot data (simulated access to running bot)
     GUILD_CONFIG_DB = None
     STATUS_MONITOR = None
+    BOT_START_TIME = None
+    
+    # Track bot start time from environment or use current time as fallback
+    def get_bot_start_time():
+        """Get bot start time from environment or use reasonable default"""
+        try:
+            # Try to get from a potential environment variable or file
+            if os.path.exists('bot_start_time.txt'):
+                with open('bot_start_time.txt', 'r') as f:
+                    return datetime.fromisoformat(f.read().strip())
+        except:
+            pass
+        
+        # Default to 24 hours ago for demo purposes
+        return datetime.utcnow() - timedelta(hours=24)
+    
+    BOT_START_TIME = get_bot_start_time()
     
     def init_components():
         """Initialize database components"""
