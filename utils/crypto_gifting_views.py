@@ -77,6 +77,9 @@ class GiftConfirmationView(discord.ui.View):
                 await interaction.response.send_message("Gift transaction not found.", ephemeral=True)
                 return
             
+            # Immediate acknowledgment to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+            
             # Get user information
             sender = self.bot.get_user(gift['sender_id'])
             recipient = self.bot.get_user(gift['recipient_id'])
@@ -139,11 +142,14 @@ class GiftConfirmationView(discord.ui.View):
                     inline=False
                 )
             
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
             
         except Exception as e:
             logger.error(f"Error showing gift details: {e}")
-            await interaction.response.send_message("Error retrieving gift details.", ephemeral=True)
+            if not interaction.response.is_done():
+                await interaction.response.send_message("Error retrieving gift details.", ephemeral=True)
+            else:
+                await interaction.followup.send("Error retrieving gift details.", ephemeral=True)
     
     def is_bot_manager(self, user_id: int) -> bool:
         """Check if user is a bot manager"""
