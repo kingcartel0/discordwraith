@@ -123,6 +123,9 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Enhanced AQW search with comprehensive fuzzy matching that finds both specific items like "golden star sword" and "dark caster" as well as similar items using intelligent word combinations, synonym matching, and partial search variations for complete search coverage
+- June 15, 2025. ✓ Implemented comprehensive dropdown navigation system with SearchResultsView showing all search results in organized select menus with proper validation, pagination support, and seamless switching between items and worlds
+- June 15, 2025. ✓ Integrated enhanced matching algorithm with word boundary detection, character difference tolerance, and contextual relevance scoring to improve finding specific real items while maintaining authentic data retrieval
 - June 15, 2025. ✓ Implemented category filtering to prevent showing random categories and only display individual ITEMS, LOCATIONS, and QUEST INFO as requested by user - no more generic category pages
 - June 15, 2025. ✓ Added AQW Indexer background service that continuously scrapes and indexes all AQW Wiki content every 2 hours for building searchable database while preserving optimized real-time search unchanged
 - June 15, 2025. ✓ Enhanced imgur.com URL extraction to display authentic URLs exactly as they appear on wiki pages as full gallery embeds with navigation buttons and source identification for comprehensive image viewing experience

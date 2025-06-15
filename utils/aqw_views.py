@@ -362,7 +362,7 @@ class SearchResultsView(discord.ui.View):
         self.add_navigation_buttons()
         
         # Create select menu with results
-        if results:
+        if results and len(results) > 0:
             self.update_select_menu()
         else:
             # Add disabled select menu for no results
@@ -434,6 +434,10 @@ class SearchResultsView(discord.ui.View):
         end_idx = start_idx + self.items_per_page
         page_results = self.results[start_idx:end_idx]
         
+        if not page_results:
+            self.add_disabled_select_menu()
+            return
+        
         options = []
         for i, result in enumerate(page_results):
             actual_index = start_idx + i
@@ -449,27 +453,35 @@ class SearchResultsView(discord.ui.View):
                 desc = f"{category} • {rarity}"
                 emoji = "🗡️"
             
+            # Ensure we have valid strings and truncate properly
+            label = str(name)[:100] if name else f"Item {i+1}"
+            description = str(desc)[:100] if desc else "No description available"
+            
             options.append(discord.SelectOption(
-                label=name[:100],  # Discord limit
-                description=desc[:100],  # Discord limit
+                label=label,
+                description=description,
                 value=str(actual_index),
                 emoji=emoji
             ))
         
-        # Add the actual select menu
-        total_pages = (len(self.results) + self.items_per_page - 1) // self.items_per_page
-        if total_pages > 1:
-            placeholder = f"Select from page {self.current_page + 1}/{total_pages}..."
+        # Only create select menu if we have valid options
+        if options:
+            # Add the actual select menu
+            total_pages = (len(self.results) + self.items_per_page - 1) // self.items_per_page
+            if total_pages > 1:
+                placeholder = f"Select from page {self.current_page + 1}/{total_pages}..."
+            else:
+                placeholder = "Select an item or world to view details..."
+                
+            select_menu = discord.ui.Select(
+                placeholder=placeholder,
+                options=options,
+                custom_id="aqw_search_select"
+            )
+            select_menu.callback = self.select_menu_callback
+            self.add_item(select_menu)
         else:
-            placeholder = "Select an item or world to view details..."
-            
-        select_menu = discord.ui.Select(
-            placeholder=placeholder,
-            options=options,
-            custom_id="aqw_search_select"
-        )
-        select_menu.callback = self.select_menu_callback
-        self.add_item(select_menu)
+            self.add_disabled_select_menu()
     
     async def select_menu_callback(self, interaction: discord.Interaction):
         """Handle selection from the dropdown menu"""

@@ -93,15 +93,32 @@ class OptimizedAQWWikiScraper:
             important_words = [w for w in words if len(w) > 4]
             variations.extend(important_words)
         
-        # Add common variations
+        # Add common variations and exact term combinations
         if 'sword' in query_lower:
-            variations.extend(['blade', 'katana', 'saber'])
+            variations.extend(['blade', 'katana', 'saber', 'weapon'])
+            # For "golden star sword", try "golden sword", "star sword" 
+            if 'golden' in query_lower and 'star' in query_lower:
+                variations.extend(['golden sword', 'star sword', 'gold star'])
         if 'caster' in query_lower:
-            variations.extend(['mage', 'wizard', 'staff'])
+            variations.extend(['mage', 'wizard', 'staff', 'magic'])
+            # For "dark caster", try "dark mage", "shadow caster"
+            if 'dark' in query_lower:
+                variations.extend(['dark mage', 'shadow caster', 'dark wizard'])
         if 'dark' in query_lower:
-            variations.extend(['shadow', 'black', 'void'])
+            variations.extend(['shadow', 'black', 'void', 'night'])
         if 'golden' in query_lower or 'gold' in query_lower:
-            variations.extend(['golden', 'gold', 'gilded'])
+            variations.extend(['golden', 'gold', 'gilded', 'aureate'])
+        if 'star' in query_lower:
+            variations.extend(['stellar', 'astral', 'cosmic'])
+        
+        # Add partial combinations for multi-word queries
+        if len(query.split()) >= 3:
+            words = query.split()
+            # Try all 2-word combinations
+            for i in range(len(words) - 1):
+                combo = f"{words[i]} {words[i+1]}"
+                if combo not in variations:
+                    variations.append(combo)
         
         # Search for variations
         all_variation_results = []
