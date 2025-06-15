@@ -85,6 +85,12 @@ class CryptoCasinoSystem:
                 )
                 embed.add_field(name="💰 Type", value="Real Money" if currency.lower() in ['btc', 'eth'] else "Fake Currency", inline=True)
                 
+                # Add cryptocurrency thumbnail
+                if currency.lower() == 'btc':
+                    embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
+                elif currency.lower() == 'eth':
+                    embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
+                
             elif event_type == "withdrawal":
                 embed = discord.Embed(
                     title="🏧 Casino Withdrawal",
@@ -94,6 +100,12 @@ class CryptoCasinoSystem:
                 )
                 embed.add_field(name="💰 Type", value="Real Money" if currency.lower() in ['btc', 'eth'] else "Fake Currency", inline=True)
                 
+                # Add cryptocurrency thumbnail
+                if currency.lower() == 'btc':
+                    embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
+                elif currency.lower() == 'eth':
+                    embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
+                
             elif event_type == "game_win":
                 embed = discord.Embed(
                     title="🎉 Casino Win",
@@ -101,6 +113,12 @@ class CryptoCasinoSystem:
                     color=discord.Color.gold(),
                     timestamp=discord.utils.utcnow()
                 )
+                
+                # Add cryptocurrency thumbnail
+                if currency.lower() == 'btc':
+                    embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
+                elif currency.lower() == 'eth':
+                    embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
                 
             elif event_type == "game_loss":
                 embed = discord.Embed(
@@ -110,6 +128,12 @@ class CryptoCasinoSystem:
                     timestamp=discord.utils.utcnow()
                 )
                 
+                # Add cryptocurrency thumbnail
+                if currency.lower() == 'btc':
+                    embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
+                elif currency.lower() == 'eth':
+                    embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
+                
             elif event_type == "balance_change":
                 embed = discord.Embed(
                     title="💱 Balance Update",
@@ -117,6 +141,12 @@ class CryptoCasinoSystem:
                     color=discord.Color.blue(),
                     timestamp=discord.utils.utcnow()
                 )
+                
+                # Add cryptocurrency thumbnail
+                if currency.lower() == 'btc':
+                    embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
+                elif currency.lower() == 'eth':
+                    embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
             
             # Add common fields
             if transaction_id:
