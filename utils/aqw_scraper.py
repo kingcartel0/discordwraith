@@ -275,23 +275,25 @@ class AQWWikiScraper:
                 task = self._search_category_fast(category_url, query_lower, limit)
                 search_tasks.append(task)
             
-            # Execute searches concurrently with aggressive timeout
+            # Execute searches concurrently with reasonable timeout
             try:
                 results_lists = await asyncio.wait_for(
                     asyncio.gather(*search_tasks, return_exceptions=True),
-                    timeout=8.0  # Fast 8-second timeout
+                    timeout=12.0  # More reasonable timeout for quality results
                 )
             except asyncio.TimeoutError:
                 logger.warning("Search timeout - returning partial results")
-                # Get any completed results from finished tasks
+                # Cancel remaining tasks and collect completed ones
                 results_lists = []
                 for task in search_tasks:
-                    if hasattr(task, 'done') and task.done() and not task.exception():
+                    if not task.done():
+                        task.cancel()
+                    elif not task.exception():
                         try:
                             result = task.result()
                             if result:
                                 results_lists.append(result)
-                        except:
+                        except Exception:
                             pass
             
             # Flatten and combine all results
@@ -327,38 +329,45 @@ class AQWWikiScraper:
                 item_tasks = []
                 
                 for link in links[:50]:  # Limit to first 50 links for speed
-                    link_text = link.get_text(strip=True)
-                    href = link.get('href', '')
-                    
-                    if (href and link_text and len(link_text) > 2 and
-                        query_lower in link_text.lower() and
-                        not any(skip in href for skip in ['/category:', '/system:', '/admin:', 'wikidot.com'])):
+                    try:
+                        link_text = link.get_text(strip=True)
+                        href = str(link.get('href', ''))
                         
-                        category = category_url.split('/')[-1].title()
-                        item_url = urljoin(self.base_url, href) if not href.startswith('http') else href
-                        
-                        # Create concurrent task for item details
-                        task = self._get_item_details_fast(item_url, link_text, category)
-                        item_tasks.append(task)
-                        
-                        # Early exit if we have enough potential matches
-                        if len(item_tasks) >= limit:
-                            break
+                        if (href and link_text and len(link_text) > 2 and
+                            query_lower in link_text.lower() and
+                            not any(skip in href for skip in ['/category:', '/system:', '/admin:', 'wikidot.com'])):
+                            
+                            category = category_url.split('/')[-1].title()
+                            item_url = urljoin(self.base_url, href) if not href.startswith('http') else href
+                            
+                            # Create concurrent task for item details
+                            task = asyncio.create_task(self._get_item_details_fast(item_url, link_text, category))
+                            item_tasks.append(task)
+                            
+                            # Early exit if we have enough potential matches
+                            if len(item_tasks) >= limit:
+                                break
+                    except Exception:
+                        continue
                 
-                # Process item details concurrently
+                # Process item details concurrently with timeout control
                 if item_tasks:
                     try:
                         item_results = await asyncio.wait_for(
                             asyncio.gather(*item_tasks, return_exceptions=True),
-                            timeout=5.0  # Fast timeout per category
+                            timeout=3.0  # Shorter timeout for faster response
                         )
                         
                         for result in item_results:
-                            if isinstance(result, dict):
+                            if isinstance(result, dict) and result.get('name'):
                                 matched_items.append(result)
                     except asyncio.TimeoutError:
-                        # Return what we have so far
-                        pass
+                        # Cancel remaining tasks to free resources
+                        for task in item_tasks:
+                            if not task.done():
+                                task.cancel()
+                        # Return any basic results we can construct
+                        logger.warning(f"Search timeout in category {category_url}, returning {len(matched_items)} results")
                 
                 return matched_items
                 
