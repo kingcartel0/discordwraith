@@ -41,7 +41,10 @@ class CryptoCasinoSystem:
         }
         
         # House wallet system integration (will be set in bot.py)
-        self.house_wallet = None  # type: HouseWalletSystem | None
+        from typing import TYPE_CHECKING
+        if TYPE_CHECKING:
+            from utils.house_wallet import HouseWalletSystem
+        self.house_wallet: 'HouseWalletSystem | None' = None
         
     def init_database(self):
         """Initialize casino database with all required tables"""
