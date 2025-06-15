@@ -11733,7 +11733,7 @@ async def slash_nitro_settings(interaction: discord.Interaction):
     
     embed.add_field(
         name="🎯 Number Range",
-        value=f"**Min:** {settings['min_number']}\n**Max:** {settings['max_number']}",
+        value=f"**Min:** {settings['number_range_min']}\n**Max:** {settings['number_range_max']}",
         inline=True
     )
     
