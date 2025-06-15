@@ -2,7 +2,8 @@ import sqlite3
 import asyncio
 import random
 import logging
-from datetime import datetime
+import discord
+from datetime import datetime, timezone
 from typing import Optional, Dict, List, Tuple
 
 logger = logging.getLogger(__name__)
@@ -10,6 +11,8 @@ logger = logging.getLogger(__name__)
 class CoinflipSystem:
     def __init__(self, db_path: str = "coinflip.db"):
         self.db_path = db_path
+        self.bot = None
+        self.guild_config_db = None
         self.init_database()
     
     def init_database(self):
@@ -410,3 +413,117 @@ class CoinflipSystem:
             
         except Exception as e:
             logger.error(f"Error cleaning up expired challenges: {e}")
+    
+    async def _send_coinflip_lifecycle_event(self, challenger_id: int, challenged_id: int, guild_id: int, 
+                                           amount: float, currency: str, mode: str, result: str, 
+                                           winner_id: int, description: str):
+        """Send coinflip lifecycle event to configured lifecycle channels"""
+        try:
+            if not self.bot or not self.guild_config_db:
+                return
+                
+            # Get lifecycle channel for this guild
+            lifecycle_channel_id = self.guild_config_db.get_lifecycle_channel_id(guild_id)
+            if not lifecycle_channel_id:
+                return
+                
+            channel = self.bot.get_channel(lifecycle_channel_id)
+            if not channel:
+                return
+                
+            # Get user info
+            try:
+                challenger = self.bot.get_user(challenger_id) or await self.bot.fetch_user(challenger_id)
+                challenger_name = challenger.display_name if challenger else f"User{challenger_id}"
+            except:
+                challenger_name = f"User{challenger_id}"
+                
+            try:
+                challenged = self.bot.get_user(challenged_id) or await self.bot.fetch_user(challenged_id)
+                challenged_name = challenged.display_name if challenged else f"User{challenged_id}"
+            except:
+                challenged_name = f"User{challenged_id}"
+                
+            try:
+                winner = self.bot.get_user(winner_id) or await self.bot.fetch_user(winner_id)
+                winner_name = winner.display_name if winner else f"User{winner_id}"
+            except:
+                winner_name = f"User{winner_id}"
+            
+            # Determine colors and emojis based on mode
+            if mode == "real":
+                emoji = "🪙" if winner_id == challenger_id else "💰"
+                color = 0x00ff00 if winner_id == challenger_id else 0xff0000  # Green for win, red for loss
+                mode_text = "Real Money"
+            else:
+                emoji = "🎭" if winner_id == challenger_id else "📚"
+                color = 0x00ff88 if winner_id == challenger_id else 0xff6600  # Different colors for fake
+                mode_text = "Practice/Fake Money"
+            
+            embed = discord.Embed(
+                title=f"{emoji} Coinflip Game Completed",
+                description=f"**{winner_name}** won the coinflip!",
+                color=color,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            embed.add_field(
+                name="Challenger",
+                value=challenger_name,
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Challenged",
+                value=challenged_name,
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Winner",
+                value=winner_name,
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Amount",
+                value=f"{amount:.6f} {currency.upper()}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Result",
+                value=result.title(),
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Mode",
+                value=mode_text,
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Challenger ID",
+                value=f"`{challenger_id}`",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Challenged ID",
+                value=f"`{challenged_id}`",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Guild ID",
+                value=f"`{guild_id}`",
+                inline=True
+            )
+            
+            embed.set_footer(text=f"Coinflip System - {mode_text}")
+            
+            await channel.send(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"Error sending coinflip lifecycle event: {e}")

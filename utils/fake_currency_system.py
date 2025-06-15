@@ -612,6 +612,85 @@ class FakeCurrencySystem:
         except Exception as e:
             logger.error(f"Error getting fake stats: {e}")
             return {'total_users': 0, 'total_btc': 0.0, 'total_eth': 0.0, 'total_earned': 0.0, 'total_lost': 0.0}
+    
+    async def _send_fake_gambling_event(self, user_id: int, guild_id: int, currency: str, amount: float, transaction_type: str, description: str):
+        """Send fake gambling lifecycle event to configured lifecycle channels"""
+        try:
+            if not self.bot or not self.guild_config_db:
+                return
+                
+            # Get lifecycle channel for this guild
+            lifecycle_channel_id = self.guild_config_db.get_lifecycle_channel_id(guild_id)
+            if not lifecycle_channel_id:
+                return
+                
+            channel = self.bot.get_channel(lifecycle_channel_id)
+            if not channel:
+                return
+                
+            # Get user info
+            try:
+                user = self.bot.get_user(user_id) or await self.bot.fetch_user(user_id)
+                username = user.display_name if user else f"User{user_id}"
+            except:
+                username = f"User{user_id}"
+            
+            # Determine if it's a win or loss from description
+            is_win = "win" in description.lower() or "won" in description.lower() or amount > 0
+            
+            # Create embed for fake gambling event
+            if is_win:
+                emoji = "🎭"  # Theater mask for fake gambling
+                status = "**Practice Win**"
+                color = 0x00ff88  # Green-ish but different from real gambling
+            else:
+                emoji = "📚"  # Book for practice/learning
+                status = "**Practice Loss**"
+                color = 0xff6600  # Orange-ish but different from real gambling
+            
+            embed = discord.Embed(
+                title=f"{emoji} Fake Currency Gambling Event",
+                description=f"{status} | **{username}** used practice mode",
+                color=color,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            embed.add_field(
+                name="Amount",
+                value=f"{abs(amount):.6f} Fake {currency.upper()}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Activity",
+                value=description,
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Mode",
+                value="🎭 Practice/Fake Money",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="User ID",
+                value=f"`{user_id}`",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Guild ID", 
+                value=f"`{guild_id}`",
+                inline=True
+            )
+            
+            embed.set_footer(text="Fake Currency System - Practice Mode Only")
+            
+            await channel.send(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"Error sending fake gambling lifecycle event: {e}")
 
 # Global instance
 fake_currency_system = FakeCurrencySystem()
