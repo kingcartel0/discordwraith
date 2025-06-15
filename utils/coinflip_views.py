@@ -48,7 +48,7 @@ class CoinflipChallengeView(discord.ui.View):
                 )
                 return
         else:
-            # Check fake currency balance
+            # Check CARTEL Dollars balance
             balance = self.fake_currency_system.get_balance(interaction.user.id, interaction.guild.id)
             if balance < challenge['amount']:
                 await interaction.response.send_message(
@@ -352,10 +352,10 @@ class CoinflipStatsView(discord.ui.View):
         """Show statistics for real money games"""
         await self.update_stats(interaction, 'real')
     
-    @discord.ui.button(label="Fake Currency", style=discord.ButtonStyle.blurple, emoji="🪙")
+    @discord.ui.button(label="CARTEL Dollars", style=discord.ButtonStyle.blurple, emoji="🪙")
     @safe_button_interaction
     async def show_fake_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
-        """Show statistics for fake currency games"""
+        """Show statistics for CARTEL Dollar games"""
         await self.update_stats(interaction, 'fake')
     
     async def update_stats(self, interaction: discord.Interaction, mode: str):
@@ -368,7 +368,7 @@ class CoinflipStatsView(discord.ui.View):
             mode_text = "All Games"
         else:
             stats = self.coinflip_system.get_user_stats(self.user_id, mode)
-            mode_text = "Real Money" if mode == 'real' else "Fake Currency"
+            mode_text = "Real Money" if mode == 'real' else "CARTEL Dollars"
         
         embed = discord.Embed(
             title=f"🪙 Coinflip Statistics - {mode_text}",
@@ -400,7 +400,7 @@ class CoinflipStatsView(discord.ui.View):
             )
         else:
             embed.add_field(
-                name="🪙 Fake Currency",
+                name="🪙 CARTEL Dollars",
                 value=f"**Won:** {stats['total_won']:.2f}\n"
                       f"**Lost:** {stats['total_lost']:.2f}\n"
                       f"**Net:** {stats['net_profit']:.2f}",
@@ -412,7 +412,7 @@ class CoinflipStatsView(discord.ui.View):
             if isinstance(item, discord.ui.Button):
                 if ((mode == 'all' and item.label == "All Games") or
                     (mode == 'real' and item.label == "Real Money") or
-                    (mode == 'fake' and item.label == "Fake Currency")):
+                    (mode == 'fake' and item.label == "CARTEL Dollars")):
                     item.style = discord.ButtonStyle.primary
                 else:
                     item.style = discord.ButtonStyle.secondary
@@ -464,16 +464,16 @@ class CoinflipVersusView(discord.ui.View):
                 await interaction.response.send_message("❌ You no longer have balance to wager.", ephemeral=True)
                 return
         else:
-            # Check fake currency balances
+            # Check CARTEL Dollars balances
             challenger_balance = self.fake_currency_system.get_balance(challenge['challenger_id'], challenge['guild_id'])
             challenged_balance = self.fake_currency_system.get_balance(interaction.user.id, challenge['guild_id'])
             
             if challenger_balance <= 0:
-                await interaction.response.send_message("❌ Challenger no longer has fake currency to wager.", ephemeral=True)
+                await interaction.response.send_message("❌ Challenger no longer has CARTEL Dollars to wager.", ephemeral=True)
                 return
             
             if challenged_balance <= 0:
-                await interaction.response.send_message("❌ You no longer have fake currency to wager.", ephemeral=True)
+                await interaction.response.send_message("❌ You no longer have CARTEL Dollars to wager.", ephemeral=True)
                 return
         
         # Accept the challenge
