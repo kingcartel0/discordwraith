@@ -720,6 +720,12 @@ async def sync_slash_commands():
         casino_system.bot = bot
         logger.info("Casino system audit logging configured with bot reference")
     
+    # Configure fake currency system with bot and guild_config_db references for lifecycle events
+    if fake_currency_system and guild_config_db:
+        fake_currency_system.guild_config_db = guild_config_db
+        fake_currency_system.bot = bot
+        logger.info("Fake currency system lifecycle logging configured with bot reference")
+    
     # Send startup notification
     await send_startup_notification()
 
