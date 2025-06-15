@@ -125,6 +125,20 @@ class CryptoCasinoSystem:
             )
         ''')
         
+        # Casino events configuration table (per guild)
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS casino_events_config (
+                guild_id INTEGER PRIMARY KEY,
+                channel_id INTEGER,
+                events_enabled BOOLEAN DEFAULT TRUE,
+                min_bet_threshold REAL DEFAULT 0.0,
+                track_wins BOOLEAN DEFAULT TRUE,
+                track_losses BOOLEAN DEFAULT TRUE,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        
         # Authorized users table (for real money mode)
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS authorized_users (
@@ -1080,6 +1094,173 @@ class CryptoCasinoSystem:
             })
         
         return leaderboard
+    
+    # Casino Events Configuration Methods
+    def set_events_channel(self, guild_id: int, channel_id: int, min_bet_threshold: float = 0.0) -> bool:
+        """Set the events channel for casino activity logging"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            INSERT OR REPLACE INTO casino_events_config 
+            (guild_id, channel_id, events_enabled, min_bet_threshold, updated_at)
+            VALUES (?, ?, TRUE, ?, CURRENT_TIMESTAMP)
+        ''', (guild_id, channel_id, min_bet_threshold))
+        
+        conn.commit()
+        conn.close()
+        return True
+    
+    def get_events_config(self, guild_id: int) -> Dict:
+        """Get casino events configuration for a guild"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT channel_id, events_enabled, min_bet_threshold, track_wins, track_losses
+            FROM casino_events_config WHERE guild_id = ?
+        ''', (guild_id,))
+        
+        result = cursor.fetchone()
+        conn.close()
+        
+        if result:
+            return {
+                'channel_id': result[0],
+                'events_enabled': bool(result[1]),
+                'min_bet_threshold': result[2],
+                'track_wins': bool(result[3]),
+                'track_losses': bool(result[4])
+            }
+        return None
+    
+    def disable_events_logging(self, guild_id: int) -> bool:
+        """Disable casino events logging for a guild"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            UPDATE casino_events_config 
+            SET events_enabled = FALSE, updated_at = CURRENT_TIMESTAMP
+            WHERE guild_id = ?
+        ''', (guild_id,))
+        
+        conn.commit()
+        conn.close()
+        return True
+    
+    def should_log_event(self, guild_id: int, bet_amount: float, event_type: str) -> tuple[bool, int]:
+        """Check if an event should be logged based on configuration"""
+        config = self.get_events_config(guild_id)
+        
+        if not config or not config['events_enabled']:
+            return False, None
+            
+        # Check minimum bet threshold
+        if bet_amount < config['min_bet_threshold']:
+            return False, None
+            
+        # Check event type preferences
+        if event_type == 'win' and not config['track_wins']:
+            return False, None
+        elif event_type == 'loss' and not config['track_losses']:
+            return False, None
+            
+        return True, config['channel_id']
+    
+    async def send_event_log(self, bot, guild_id: int, user_id: int, username: str, game_result: Dict):
+        """Send casino event log to configured channel"""
+        try:
+            # Check if we should log this event
+            should_log, channel_id = self.should_log_event(
+                guild_id, 
+                game_result.get('bet_amount', 0), 
+                'win' if game_result.get('payout', 0) > game_result.get('bet_amount', 0) else 'loss'
+            )
+            
+            if not should_log or not channel_id:
+                return
+            
+            # Get the events channel
+            channel = bot.get_channel(channel_id)
+            if not channel:
+                return
+            
+            # Determine if it's a win or loss
+            bet_amount = game_result.get('bet_amount', 0)
+            payout = game_result.get('payout', 0)
+            currency = game_result.get('currency', 'BTC').upper()
+            game_type = game_result.get('game_type', 'Unknown').title()
+            result_type = game_result.get('result', 'unknown')
+            
+            # Calculate profit/loss
+            profit_loss = payout - bet_amount
+            
+            # Create event message
+            if payout > bet_amount:
+                # Win
+                emoji = "🎉"
+                status = "**Win**"
+                color = 0x00ff00  # Green
+                profit_text = f"+{profit_loss:.6f} {currency}"
+            elif payout == bet_amount:
+                # Push/Draw
+                emoji = "🤝"
+                status = "**Push**"
+                color = 0xffff00  # Yellow
+                profit_text = f"±0.000000 {currency}"
+            else:
+                # Loss
+                emoji = "💸"
+                status = "**Loss**"
+                color = 0xff0000  # Red
+                profit_text = f"-{abs(profit_loss):.6f} {currency}"
+            
+            # Create embed
+            embed = discord.Embed(
+                title=f"{emoji} Casino Game Result",
+                description=f"{status} | **{username}** played {game_type}",
+                color=color,
+                timestamp=datetime.now()
+            )
+            
+            embed.add_field(
+                name="Bet Amount",
+                value=f"{bet_amount:.6f} {currency}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Payout",
+                value=f"{payout:.6f} {currency}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Profit/Loss",
+                value=profit_text,
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Game Result",
+                value=result_type.title(),
+                inline=True
+            )
+            
+            embed.add_field(
+                name="User ID",
+                value=f"`{user_id}`",
+                inline=True
+            )
+            
+            embed.set_footer(text=f"Casino Events • {game_type}")
+            
+            # Send the embed
+            await channel.send(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"Error sending casino event log: {e}")
     
     def update_leaderboard(self, user_id: int, username: str, game_result: Dict):
         """Update user's leaderboard stats"""
