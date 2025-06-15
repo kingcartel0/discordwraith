@@ -7,6 +7,7 @@ import asyncio
 import sqlite3
 import random
 import logging
+import time
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 import discord
@@ -501,3 +502,92 @@ class GiftDropClaimView(discord.ui.View):
                 
             except Exception as e:
                 logger.error(f"Error handling gift drop timeout: {e}")
+
+    async def start_automated_drops(self):
+        """Start the automated gift drop background task"""
+        logger.info("Starting automated gift drop system")
+        
+        while True:
+            try:
+                # Get all configured drop channels
+                configs = self.get_all_drop_configs()
+                
+                for config in configs:
+                    guild_id = config['guild_id']
+                    channel_id = config['channel_id']
+                    interval_minutes = config['interval_minutes']
+                    enabled = config['enabled']
+                    last_drop = config.get('last_drop_time', 0)
+                    
+                    if not enabled:
+                        continue
+                    
+                    # Check if it's time for a drop
+                    current_time = time.time()
+                    time_since_last = current_time - last_drop
+                    interval_seconds = interval_minutes * 60
+                    
+                    if time_since_last >= interval_seconds:
+                        # Create automated drop
+                        success = await self.create_drop(guild_id)
+                        if success:
+                            logger.info(f"Created automated gift drop for guild {guild_id}")
+                            # Update last drop time
+                            self.update_last_drop_time(guild_id)
+                        else:
+                            logger.warning(f"Failed to create automated drop for guild {guild_id}")
+                
+                # Sleep for 1 minute before checking again
+                await asyncio.sleep(60)
+                
+            except Exception as e:
+                logger.error(f"Error in automated drops task: {e}")
+                await asyncio.sleep(60)
+
+    def get_all_drop_configs(self):
+        """Get all drop configurations from database"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute("""
+                SELECT guild_id, channel_id, interval_minutes, enabled, last_drop_time
+                FROM drop_config
+                WHERE enabled = 1
+            """)
+            
+            configs = []
+            for row in cursor.fetchall():
+                configs.append({
+                    'guild_id': row[0],
+                    'channel_id': row[1],
+                    'interval_minutes': row[2],
+                    'enabled': bool(row[3]),
+                    'last_drop_time': row[4] or 0
+                })
+            
+            conn.close()
+            return configs
+            
+        except Exception as e:
+            logger.error(f"Error getting drop configs: {e}")
+            return []
+
+    def update_last_drop_time(self, guild_id: int):
+        """Update the last drop time for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            current_time = time.time()
+            cursor.execute("""
+                UPDATE drop_config
+                SET last_drop_time = ?
+                WHERE guild_id = ?
+            """, (current_time, guild_id))
+            
+            conn.commit()
+            conn.close()
+            
+        except Exception as e:
+            logger.error(f"Error updating last drop time: {e}")
