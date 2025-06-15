@@ -123,6 +123,7 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Completely fixed Discord UI component width error by removing all explicit row assignments and letting Discord auto-assign component rows, eliminating the "item would not fit at row 0 (10 > 5 width)" error that was preventing AQW search functionality
 - June 15, 2025. ✓ Resolved Discord UI component width error by implementing intelligent row distribution with component counting to prevent exceeding Discord's 5-component-per-row limit in AQW search dropdown navigation
 - June 15, 2025. ✓ Fixed Discord UI component width error "item would not fit at row 0 (10 > 5 width)" by properly distributing buttons across Discord UI component rows with navigation buttons on row 2 and category buttons on row 3
 - June 15, 2025. ✓ Fixed AQW indexer scraping errors for invalid category navigation items by filtering out "Sort By Level", "Misc. Items", and other non-item category links to prevent processing failures

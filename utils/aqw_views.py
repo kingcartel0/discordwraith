@@ -368,7 +368,10 @@ class SearchResultsView(discord.ui.View):
             self.add_disabled_select_menu()
             return
         
-        # Setup select menu first (row 0)
+        # Clear any existing components first
+        self.clear_items()
+        
+        # Add select menu first (auto-assigned to available row)
         try:
             print("DEBUG SearchResultsView: About to call update_select_menu")
             self.update_select_menu()
@@ -382,7 +385,7 @@ class SearchResultsView(discord.ui.View):
             except Exception as fallback_error:
                 print(f"DEBUG SearchResultsView CRITICAL ERROR: Even fallback failed: {fallback_error}")
         
-        # Then setup navigation buttons (rows 1-3)
+        # Then add navigation buttons (auto-assigned to next available rows)
         self.add_navigation_buttons()
     
     def add_navigation_buttons(self):
@@ -390,67 +393,50 @@ class SearchResultsView(discord.ui.View):
         items_count = len(self.all_results.get('items', []))
         worlds_count = len(self.all_results.get('worlds', []))
         
-        current_row = 1  # Start buttons on row 1 (select menu is on row 0)
-        buttons_in_current_row = 0
-        
         # Only add buttons if we have both types or if we have results
         if items_count > 0 or worlds_count > 0:
             if items_count > 0:
                 items_button = discord.ui.Button(
                     label=f"Items ({items_count})",
                     style=discord.ButtonStyle.primary if self.search_type == "items" else discord.ButtonStyle.secondary,
-                    custom_id="aqw_show_items",
-                    row=current_row
+                    custom_id="aqw_show_items"
+                    # Let Discord auto-assign row
                 )
                 items_button.callback = self.show_items
                 self.add_item(items_button)
-                buttons_in_current_row += 1
             
             if worlds_count > 0:
-                # Check if we need to move to next row
-                if buttons_in_current_row >= 5:
-                    current_row += 1
-                    buttons_in_current_row = 0
-                    
                 worlds_button = discord.ui.Button(
                     label=f"Worlds ({worlds_count})",
                     style=discord.ButtonStyle.primary if self.search_type == "worlds" else discord.ButtonStyle.secondary,
-                    custom_id="aqw_show_worlds",
-                    row=current_row
+                    custom_id="aqw_show_worlds"
+                    # Let Discord auto-assign row
                 )
                 worlds_button.callback = self.show_worlds
                 self.add_item(worlds_button)
-                buttons_in_current_row += 1
             
             # Add page navigation if needed
             total_pages = (len(self.results) + self.items_per_page - 1) // self.items_per_page
             if total_pages > 1:
-                # Check if we need to move to next row for pagination buttons
-                if buttons_in_current_row >= 3:  # Leave space for 2 pagination buttons
-                    current_row += 1
-                    buttons_in_current_row = 0
-                
                 if self.current_page > 0:
                     prev_button = discord.ui.Button(
                         label="◀ Previous",
                         style=discord.ButtonStyle.secondary,
-                        custom_id="aqw_prev_page",
-                        row=current_row
+                        custom_id="aqw_prev_page"
+                        # Let Discord auto-assign row
                     )
                     prev_button.callback = self.previous_page
                     self.add_item(prev_button)
-                    buttons_in_current_row += 1
                 
                 if self.current_page < total_pages - 1:
                     next_button = discord.ui.Button(
                         label="Next ▶",
                         style=discord.ButtonStyle.secondary,
-                        custom_id="aqw_next_page",
-                        row=current_row
+                        custom_id="aqw_next_page"
+                        # Let Discord auto-assign row
                     )
                     next_button.callback = self.next_page
                     self.add_item(next_button)
-                    buttons_in_current_row += 1
     
     def add_disabled_select_menu(self):
         """Add disabled select menu for no results"""
@@ -526,8 +512,8 @@ class SearchResultsView(discord.ui.View):
             select_menu = discord.ui.Select(
                 placeholder=placeholder,
                 options=valid_options,
-                custom_id="aqw_search_select",
-                row=0
+                custom_id="aqw_search_select"
+                # Don't specify row - let Discord auto-assign
             )
             select_menu.callback = self.select_menu_callback
             self.add_item(select_menu)
