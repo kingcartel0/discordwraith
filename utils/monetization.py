@@ -466,39 +466,6 @@ class MonetizationSystem:
             return []
 
 
-def is_bot_manager(user_id: int) -> bool:
-    """Check if user is a bot manager"""
-    try:
-        database_url = os.environ.get('DATABASE_URL')
-        BOT_OWNER_ID = 272659147974148096
-        
-        # Always allow bot owner
-        if user_id == BOT_OWNER_ID:
-            return True
-        
-        with psycopg2.connect(database_url) as conn:
-            with conn.cursor() as cursor:
-                # Ensure bot_managers table exists
-                cursor.execute('''
-                    CREATE TABLE IF NOT EXISTS bot_managers (
-                        id SERIAL PRIMARY KEY,
-                        user_id BIGINT UNIQUE NOT NULL,
-                        added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                        added_by BIGINT
-                    )
-                ''')
-                conn.commit()
-                
-                # Check if user is a bot manager
-                cursor.execute(
-                    'SELECT COUNT(*) FROM bot_managers WHERE user_id = %s',
-                    (user_id,)
-                )
-                return cursor.fetchone()[0] > 0
-                
-    except Exception as e:
-        logger.error(f"Error checking bot manager status for {user_id}: {e}")
-        return False
 
 
 class PurchaseNotificationView(discord.ui.View):
