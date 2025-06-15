@@ -5924,8 +5924,9 @@ def get_bot_managers() -> list:
     managers = db.get_all_bot_managers()
     return [manager['user_id'] for manager in managers]
 
-# Import monetization system after is_bot_manager is defined
-from utils.monetization import monetization_system
+# Import and initialize monetization system after is_bot_manager is defined
+from utils.monetization import MonetizationSystem
+monetization_system = MonetizationSystem()
 
 @bot.tree.command(name="add_bot_manager", description="Add a user as bot manager (Bot Manager only)")
 @app_commands.describe(user="User to add as bot manager")
