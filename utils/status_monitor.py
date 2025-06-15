@@ -557,18 +557,34 @@ class SCStatusMonitor:
             all_configs = self.guild_config_db.get_all_guild_configs()
             guilds_with_updates = []
             
+            logger.info(f"Found {len(all_configs)} guild configurations to check for updates channels")
+            
             for config in all_configs:
-                if config.get('updates_channel_id'):
-                    guild = self.bot.get_guild(config['guild_id'])
+                updates_channel_id = config.get('updates_channel_id')
+                guild_id = config.get('guild_id')
+                
+                if updates_channel_id:
+                    guild = self.bot.get_guild(guild_id)
                     if guild:
-                        channel = guild.get_channel(config['updates_channel_id'])
+                        channel = guild.get_channel(updates_channel_id)
                         if channel:
                             guilds_with_updates.append({
                                 'guild': guild,
+                                'guild_name': guild.name,
+                                'guild_id': guild_id,
                                 'channel': channel,
+                                'updates_channel_id': updates_channel_id,
                                 'config': config
                             })
+                            logger.info(f"Added guild '{guild.name}' ({guild_id}) with updates channel #{channel.name} ({updates_channel_id})")
+                        else:
+                            logger.warning(f"Could not find updates channel {updates_channel_id} in guild {guild.name} ({guild_id})")
+                    else:
+                        logger.warning(f"Could not find guild {guild_id} for updates channel {updates_channel_id}")
+                else:
+                    logger.debug(f"Guild {guild_id} has no updates_channel_id configured")
             
+            logger.info(f"Found {len(guilds_with_updates)} guilds with valid updates channels")
             return guilds_with_updates
         except Exception as e:
             logger.error(f"Error getting guilds with updates channels: {e}")
@@ -2173,16 +2189,30 @@ class SCStatusMonitor:
                 try:
                     # Check if updates_channel_id exists and is valid
                     if 'updates_channel_id' not in guild_info or not guild_info['updates_channel_id']:
+                        logger.warning(f"No updates_channel_id configured for guild {guild_info.get('guild_name', 'Unknown')}")
                         continue
                         
-                    channel = self.bot.get_channel(guild_info['updates_channel_id'])
-                    if channel:
-                        await channel.send(embed=embed)
-                        sent_count += 1
-                        logger.info(f"Sent monitoring status embed to updates channel in {guild_info.get('guild_name', 'Unknown Guild')}")
+                    channel_id = guild_info['updates_channel_id']
+                    channel = self.bot.get_channel(channel_id)
+                    
+                    if not channel:
+                        logger.warning(f"Could not find updates channel {channel_id} in guild {guild_info.get('guild_name', 'Unknown')}")
+                        continue
+                        
+                    # Check if bot has permissions to send messages
+                    if hasattr(channel, 'permissions_for'):
+                        bot_permissions = channel.permissions_for(channel.guild.me)
+                        if not bot_permissions.send_messages:
+                            logger.warning(f"No permission to send messages in updates channel {channel_id} ({guild_info.get('guild_name', 'Unknown')})")
+                            continue
+                    
+                    await channel.send(embed=embed)
+                    sent_count += 1
+                    logger.info(f"Sent monitoring status embed to updates channel #{channel.name} in {guild_info.get('guild_name', 'Unknown Guild')}")
+                    
                 except Exception as e:
                     channel_id = guild_info.get('updates_channel_id', 'Unknown')
-                    logger.error(f"Failed to send monitoring embed to updates channel {channel_id}: {e}")
+                    logger.error(f"Failed to send monitoring embed to updates channel {channel_id} in {guild_info.get('guild_name', 'Unknown')}: {e}")
             
             logger.info(f"Monitoring status embed sent to {sent_count}/{len(guilds)} update channels")
             
