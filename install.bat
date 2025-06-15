@@ -130,10 +130,32 @@ echo.
 
 echo ✅ Installation completed successfully!
 echo.
+echo 🔧 CARTEL Bot Features Installed:
+echo - Star Citizen verification system
+echo - Real-time status monitoring (30-second intervals)
+echo - Discord monetization with SKU management
+echo - Web dashboard with live statistics
+echo - Multi-guild configuration management
+echo - Intelligent status determination with throttling
+echo.
 echo Next steps:
-echo 1. Configure your .env file with the required values
+echo 1. Configure your .env file with the required values:
+echo    - DISCORD_BOT_TOKEN (required)
+echo    - DISCORD_CLIENT_ID (required)
+echo    - DISCORD_CLIENT_SECRET (required)
+echo    - DATABASE_URL (required)
+echo    - SESSION_SECRET (required)
+echo    - STARCITIZEN_API_KEY (optional - for enhanced monitoring)
 echo 2. Run 'start.bat' to start both services
 echo 3. Access the web dashboard at http://localhost:5000
+echo 4. Use /setup command in Discord to configure your server
+echo.
+echo Key Bot Commands:
+echo - /setup              - Initial server configuration
+echo - /scstatus           - Enable Star Citizen monitoring
+echo - /verify             - User verification system
+echo - /generate_license   - Create premium licenses
+echo - /botstatus          - Check bot health and statistics
 echo.
 echo Useful commands:
 echo - start.bat           - Start both services
