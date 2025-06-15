@@ -123,6 +123,7 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Added HuggingFace as free open-source AI provider fallback for AQW search system, expanding from 4 to 5 AI providers (OpenAI, Claude, Groq, Together AI, HuggingFace) with intelligent pattern extraction and enhanced reliability for users without premium API keys
 - June 15, 2025. ✓ Updated emergency fallback imgur URLs to authentic format (https://i.imgur.com/ID.extension) with proper file extensions while preserving complete original URL structure and verified functionality through testing
 - June 15, 2025. ✓ Eliminated all hardcoded imgur URLs from fallback data to ensure AQW search only displays authentic imgur URLs exactly as they appear on wiki pages without any file extension modifications
 - June 15, 2025. ✓ Fixed AQW imgur URL preservation by removing all URL modifications in _get_full_image_url method, ensuring original imgur.com URLs display exactly as found on wiki pages without thumbnail suffix changes

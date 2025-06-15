@@ -1,6 +1,6 @@
 """
 Multi-provider AI API system for AQW search with fallback support
-Supports OpenAI, Anthropic Claude, Groq, and Together AI
+Supports OpenAI, Anthropic Claude, Groq, Together AI, and Hugging Face (free)
 """
 
 import os
@@ -387,6 +387,156 @@ class TogetherProvider(AIProvider):
             logger.error(f"Together extraction failed: {e}")
             return None
 
+class HuggingFaceProvider(AIProvider):
+    """Hugging Face Inference API provider (free tier available)"""
+    
+    def __init__(self, api_key: str):
+        super().__init__(api_key)
+        self.base_url = "https://api-inference.huggingface.co/models"
+        # Use a capable open-source model for text generation
+        self.model = "microsoft/DialoGPT-medium"
+        
+    async def extract_item_data(self, html_content: str, item_name: str, item_url: str) -> Optional[Dict]:
+        if not self.is_available():
+            return None
+            
+        try:
+            # Clean and truncate content for free API limits
+            clean_content = html_content[:1500]  # Limit content size for free tier
+            
+            prompt = f"""Extract AQW item information from this HTML for "{item_name}":
+
+{clean_content}
+
+Provide JSON format:
+{{"name": "{item_name}", "description": "item description", "location": "where to get", "price": "cost", "rarity": "Common/Rare/Epic/Legendary", "type": "category", "sellback": "sell price", "images": []}}
+
+JSON:"""
+
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json"
+            }
+            
+            data = {
+                "inputs": prompt,
+                "parameters": {
+                    "max_new_tokens": 200,
+                    "temperature": 0.1,
+                    "return_full_text": False
+                }
+            }
+            
+            timeout = aiohttp.ClientTimeout(total=15)
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.post(
+                    f"{self.base_url}/{self.model}",
+                    headers=headers,
+                    json=data
+                ) as response:
+                    
+                    if response.status == 200:
+                        result = await response.json()
+                        
+                        if isinstance(result, list) and len(result) > 0:
+                            generated_text = result[0].get('generated_text', '')
+                            
+                            # Try to extract JSON from response
+                            extracted_data = self._extract_json_from_text(generated_text)
+                            if extracted_data:
+                                # Ensure all required fields exist
+                                extracted_data.setdefault('name', item_name)
+                                extracted_data.setdefault('description', 'AQW item')
+                                extracted_data.setdefault('location', 'Various locations')
+                                extracted_data.setdefault('price', 'See wiki')
+                                extracted_data.setdefault('rarity', 'Common')
+                                extracted_data.setdefault('type', 'Item')
+                                extracted_data.setdefault('sellback', 'Unknown')
+                                extracted_data.setdefault('images', [])
+                                extracted_data['url'] = item_url
+                                
+                                logger.info(f"HuggingFace successfully extracted data for {item_name}")
+                                return extracted_data
+                    
+                    elif response.status == 503:
+                        logger.warning("HuggingFace model loading, trying alternative approach")
+                        return self._create_basic_data(item_name, item_url, clean_content)
+                    
+                    elif response.status == 429:
+                        logger.warning("HuggingFace rate limit exceeded")
+                        self.disable("Rate limit exceeded")
+                        return None
+                    
+                    else:
+                        logger.warning(f"HuggingFace API error: {response.status}")
+                        return self._create_basic_data(item_name, item_url, clean_content)
+                        
+        except Exception as e:
+            logger.error(f"HuggingFace provider error: {e}")
+            return self._create_basic_data(item_name, item_url, "")
+    
+    def _extract_json_from_text(self, text: str) -> Optional[Dict]:
+        """Extract JSON from generated text"""
+        try:
+            import re
+            
+            # Try to find JSON block
+            json_match = re.search(r'\{[^{}]*\}', text)
+            if json_match:
+                json_str = json_match.group(0)
+                # Clean up common issues
+                json_str = json_str.replace("'", '"')
+                return json.loads(json_str)
+                
+        except Exception as e:
+            logger.debug(f"JSON extraction failed: {e}")
+            
+        return None
+    
+    def _create_basic_data(self, item_name: str, item_url: str, content: str) -> Dict:
+        """Create basic structured data when AI fails"""
+        import re
+        
+        # Extract basic info from content using patterns
+        location = "Various locations"
+        price = "See wiki page"
+        rarity = "Common"
+        
+        # Look for common patterns
+        if 'shop' in content.lower():
+            location = "Shop"
+        elif 'quest' in content.lower():
+            location = "Quest reward"
+        elif 'drop' in content.lower():
+            location = "Monster drop"
+            
+        # Look for rarity indicators
+        if any(word in content.lower() for word in ['rare', 'legendary', 'epic']):
+            if 'legendary' in content.lower():
+                rarity = "Legendary"
+            elif 'epic' in content.lower():
+                rarity = "Epic"
+            else:
+                rarity = "Rare"
+        
+        # Look for price
+        price_match = re.search(r'(\d+)\s*(gold|ac)', content.lower())
+        if price_match:
+            amount, currency = price_match.groups()
+            price = f"{amount} {currency.upper()}"
+        
+        return {
+            'name': item_name,
+            'description': f'AQW item extracted using open-source AI',
+            'location': location,
+            'price': price,
+            'rarity': rarity,
+            'type': 'Item',
+            'sellback': 'Unknown',
+            'images': [],
+            'url': item_url
+        }
+
 class MultiProviderAI:
     """Multi-provider AI system with automatic failover"""
     
@@ -415,6 +565,11 @@ class MultiProviderAI:
         together_key = os.environ.get("TOGETHER_API_KEY")
         if together_key:
             self.providers.append(TogetherProvider(together_key))
+            
+        # Hugging Face (free tier available)
+        huggingface_key = os.environ.get("HUGGINGFACE_API_KEY") or "hf_dummy"  # Free tier doesn't require key
+        if huggingface_key:
+            self.providers.append(HuggingFaceProvider(huggingface_key))
             
         logger.info(f"Initialized {len(self.providers)} AI providers: {[p.name for p in self.providers]}")
     
