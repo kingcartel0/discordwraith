@@ -11652,7 +11652,9 @@ async def slash_nitro_gambling(interaction: discord.Interaction):
             await interaction.response.send_message(embed=license_embed, ephemeral=True)
         return
     
-    await interaction.response.defer(ephemeral=True)
+    # Defer interaction only if not already responded
+    if not interaction.response.is_done():
+        await interaction.response.defer(ephemeral=True)
     
     # Check if there are any gifts in stock
     gift_count = nitro_gambling_system.get_gift_count()
@@ -11715,7 +11717,9 @@ async def slash_nitro_settings(interaction: discord.Interaction):
         await interaction.response.send_message(embed=embed, ephemeral=True)
         return
     
-    await interaction.response.defer(ephemeral=True)
+    # Defer interaction only if not already responded
+    if not interaction.response.is_done():
+        await interaction.response.defer(ephemeral=True)
     
     settings = nitro_gambling_system.get_guild_settings(interaction.guild_id)
     
@@ -11769,7 +11773,9 @@ async def slash_add_nitro_gift(interaction: discord.Interaction, gift_link: str)
         await interaction.response.send_message(embed=embed, ephemeral=True)
         return
     
-    await interaction.response.defer(ephemeral=True)
+    # Defer interaction only if not already responded
+    if not interaction.response.is_done():
+        await interaction.response.defer(ephemeral=True)
     
     # Validate gift link format
     if not gift_link.startswith(("https://discord.gift/", "https://discord.com/gifts/")):
@@ -11822,7 +11828,9 @@ async def slash_nitro_stats(interaction: discord.Interaction):
             await interaction.response.send_message(embed=license_embed, ephemeral=True)
         return
     
-    await interaction.response.defer(ephemeral=True)
+    # Defer interaction only if not already responded
+    if not interaction.response.is_done():
+        await interaction.response.defer(ephemeral=True)
     
     stats = nitro_gambling_system.get_gambling_stats()
     guild_stats = nitro_gambling_system.get_gambling_stats(interaction.guild_id)
