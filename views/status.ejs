@@ -272,8 +272,11 @@
 
             async loadStatus() {
                 try {
-                    const response = await fetch('/api/status');
+                    // Add cache-busting parameter to force fresh data
+                    const timestamp = Date.now();
+                    const response = await fetch(`/api/status?t=${timestamp}&refresh=true`);
                     const data = await response.json();
+                    console.log('Status data received:', data);
                     this.updateStatus(data);
                 } catch (error) {
                     console.error('Failed to load status:', error);
@@ -341,11 +344,27 @@
             }
 
             formatUptime(seconds) {
-                if (!seconds || seconds < 0) return 'Unknown';
+                console.log('Formatting uptime for seconds:', seconds, typeof seconds);
                 
-                const days = Math.floor(seconds / 86400);
-                const hours = Math.floor((seconds % 86400) / 3600);
-                const minutes = Math.floor((seconds % 3600) / 60);
+                // Handle different data types
+                if (seconds === null || seconds === undefined || seconds === '' || seconds === 'Unknown') {
+                    console.log('Uptime data is null/undefined/empty, returning Unknown');
+                    return 'Unknown';
+                }
+                
+                // Convert to number if it's a string
+                const uptimeSeconds = typeof seconds === 'string' ? parseFloat(seconds) : seconds;
+                
+                if (isNaN(uptimeSeconds) || uptimeSeconds < 0) {
+                    console.log('Uptime is NaN or negative:', uptimeSeconds);
+                    return 'Unknown';
+                }
+                
+                const days = Math.floor(uptimeSeconds / 86400);
+                const hours = Math.floor((uptimeSeconds % 86400) / 3600);
+                const minutes = Math.floor((uptimeSeconds % 3600) / 60);
+                
+                console.log('Uptime calculation:', { days, hours, minutes });
                 
                 if (days > 0) return `${days}d ${hours}h`;
                 if (hours > 0) return `${hours}h ${minutes}m`;
@@ -374,9 +393,10 @@
 
             setupAutoRefresh() {
                 this.refreshInterval = setInterval(() => {
+                    console.log('Auto-refresh triggered');
                     this.loadStatus();
                     this.updateChart();
-                }, 30000); // Refresh every 30 seconds
+                }, 10000); // Refresh every 10 seconds
             }
 
             setupRefreshButton() {

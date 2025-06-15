@@ -146,9 +146,9 @@ def test_sku_lifecycle_notifications():
         if sku_command_start != -1:
             sku_command_section = content[sku_command_start:sku_command_start + 8000]
             
-            notification_pos = sku_command_section.find('Send lifecycle notification to all configured channels first')
-            log_pos = sku_command_section.find('Log the change after notifications')
-            success_pos = sku_command_section.find('Send response to user')
+            notification_pos = sku_command_section.find('# Send lifecycle notification to all configured channels first')
+            log_pos = sku_command_section.find('# Log the change after notifications')
+            success_pos = sku_command_section.find('# Send response to user')
             
             if notification_pos < log_pos < success_pos and notification_pos != -1 and log_pos != -1 and success_pos != -1:
                 print("   ✓ Correct order: Notification -> Log -> Response")
