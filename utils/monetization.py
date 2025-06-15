@@ -187,6 +187,19 @@ class MonetizationSystem:
                 None, licensing_system.create_unactivated_license, license_code, entitlement.user_id or 0
             )
             
+            # Automatically authorize user for casino access when they purchase a license
+            try:
+                from utils.casino_system import casino_system
+                casino_system.authorize_user(
+                    entitlement.user_id or 0, 
+                    entitlement.user_id or 0,  # Self-authorization through purchase
+                    f"Automatic authorization through license purchase - License: {license_code}"
+                )
+                logger.info(f"Automatically authorized user {entitlement.user_id} for casino access via license purchase")
+            except Exception as auth_error:
+                logger.error(f"Failed to auto-authorize casino access for user {entitlement.user_id}: {auth_error}")
+                # Continue with license creation even if authorization fails
+            
             # DM the user with their license code
             logger.info(f"Attempting to send license DM to user {entitlement.user_id}")
             await self.send_license_dm(entitlement.user_id or 0, license_code, str(entitlement.id), bot_instance)
@@ -314,6 +327,15 @@ class MonetizationSystem:
                     "2. Use any bot command\n"
                     "3. Click 'Activate License' when prompted\n"
                     "4. Enter your license code above"
+                ),
+                inline=False
+            )
+            
+            embed.add_field(
+                name="🎰 Casino Access Granted",
+                value=(
+                    "✅ You've been automatically authorized for real money gambling!\n"
+                    "Use `/casino` to access Bitcoin and Ethereum gambling features"
                 ),
                 inline=False
             )
