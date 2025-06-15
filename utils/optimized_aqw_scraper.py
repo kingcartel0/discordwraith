@@ -38,51 +38,101 @@ class OptimizedAQWWikiScraper:
             await self.session.close()
 
     async def search_items_fast(self, query: str, limit: int = 10) -> List[Dict]:
-        """Fast search using most reliable methods"""
+        """Enhanced search for both specific and similar items"""
         logger.info(f"Optimized AQW search for: '{query}'")
         
-        # Strategy 1: Direct category search (fastest and most reliable)
-        results = await self._search_categories_direct(query, limit)
-        if results:
-            logger.info(f"Direct category search found {len(results)} results")
-            return results
-            
-        # Strategy 2: Alternative wiki domains
-        results = await self._search_fandom_wiki(query, limit)
-        if results:
-            logger.info(f"Alternative wiki found {len(results)} results")
-            return results
-            
-        # Strategy 3: Fuzzy search for similar items if exact search fails
-        if len(query.split()) > 1:
-            # Try searching for individual words
-            words = [word for word in query.split() if len(word) > 3]
-            for word in words:
-                results = await self._search_categories_direct(word, limit)
-                if results:
-                    logger.info(f"Found {len(results)} results for related term '{word}'")
-                    # Add note that these are related items
-                    for item in results:
-                        item['description'] = f"Related to '{query}' - {item.get('description', '')}"
-                        item['match_score'] = item.get('match_score', 0) // 2  # Lower score for fuzzy match
-                    return results[:limit]
+        all_results = []
+        
+        # Strategy 1: Direct category search with enhanced matching
+        direct_results = await self._search_categories_direct(query, limit * 2)  # Get more results for filtering
+        all_results.extend(direct_results)
+        
+        # Strategy 2: Fuzzy search for variations and similar items
+        fuzzy_results = await self._fuzzy_search_variations(query, limit)
+        all_results.extend(fuzzy_results)
+        
+        # Strategy 3: Alternative wiki domains for comprehensive coverage
+        alt_results = await self._search_fandom_wiki(query, limit)
+        all_results.extend(alt_results)
+        
+        # Remove duplicates and sort by relevance
+        seen_names = set()
+        unique_results = []
+        for item in all_results:
+            name_key = item.get('name', '').lower()
+            if name_key not in seen_names:
+                seen_names.add(name_key)
+                unique_results.append(item)
+        
+        # Sort by match score (highest first)
+        unique_results.sort(key=lambda x: x.get('match_score', 0), reverse=True)
+        
+        if unique_results:
+            logger.info(f"Combined search found {len(unique_results)} unique results")
+            return unique_results[:limit]
         
         logger.warning(f"No authentic results found for '{query}'")
         return []
+    
+    async def _fuzzy_search_variations(self, query: str, limit: int) -> List[Dict]:
+        """Search for variations and similar items"""
+        variations = []
+        query_lower = query.lower()
+        
+        # Generate search variations for better matching
+        if ' ' in query:
+            words = query.split()
+            # Try different word combinations
+            for i in range(len(words)):
+                for j in range(i + 1, len(words) + 1):
+                    variation = ' '.join(words[i:j])
+                    if len(variation) > 3 and variation != query:
+                        variations.append(variation)
+            
+            # Try individual important words
+            important_words = [w for w in words if len(w) > 4]
+            variations.extend(important_words)
+        
+        # Add common variations
+        if 'sword' in query_lower:
+            variations.extend(['blade', 'katana', 'saber'])
+        if 'caster' in query_lower:
+            variations.extend(['mage', 'wizard', 'staff'])
+        if 'dark' in query_lower:
+            variations.extend(['shadow', 'black', 'void'])
+        if 'golden' in query_lower or 'gold' in query_lower:
+            variations.extend(['golden', 'gold', 'gilded'])
+        
+        # Search for variations
+        all_variation_results = []
+        for variation in variations[:5]:  # Limit variations to prevent too many requests
+            results = await self._search_categories_direct(variation, limit // 2)
+            for result in results:
+                # Mark as related and lower the score
+                result['description'] = f"Similar to '{query}' - {result.get('description', '')}"
+                result['match_score'] = result.get('match_score', 0) // 2
+                all_variation_results.append(result)
+        
+        return all_variation_results
 
     async def _search_categories_direct(self, query: str, limit: int) -> List[Dict]:
-        """Direct search through main category pages"""
-        categories = ['weapons', 'swords', 'armors', 'staffs', 'helms']
+        """Direct search through comprehensive category pages"""
+        # Expanded categories for better coverage
+        categories = [
+            'weapons', 'swords', 'armors', 'staffs', 'helms', 'daggers',
+            'bows', 'guns', 'maces', 'axes', 'spears', 'katanas',
+            'cloaks', 'belts', 'necklaces', 'pets', 'classes'
+        ]
         results = []
         
         # Use semaphore to limit concurrent requests
-        semaphore = asyncio.Semaphore(3)
+        semaphore = asyncio.Semaphore(5)  # Increased for better performance
         
         async def search_single_category(category):
             async with semaphore:
                 try:
                     url = f"{self.base_url}/{category}"
-                    async with self.session.get(url, timeout=aiohttp.ClientTimeout(total=6)) as response:
+                    async with self.session.get(url, timeout=aiohttp.ClientTimeout(total=8)) as response:
                         if response.status == 200:
                             html = await response.text()
                             return await self._extract_items_from_page(html, query, category)
@@ -90,16 +140,39 @@ class OptimizedAQWWikiScraper:
                     logger.debug(f"Category {category} failed: {e}")
                     return []
         
-        # Execute category searches concurrently
-        tasks = [search_single_category(cat) for cat in categories]
-        category_results = await asyncio.gather(*tasks, return_exceptions=True)
+        # For specific searches like "golden star sword", prioritize relevant categories
+        query_lower = query.lower()
+        priority_categories = []
         
-        # Combine results
-        for cat_results in category_results:
-            if isinstance(cat_results, list):
-                results.extend(cat_results)
-                if len(results) >= limit:
-                    break
+        if 'sword' in query_lower:
+            priority_categories = ['swords', 'weapons', 'katanas']
+        elif 'caster' in query_lower or 'class' in query_lower:
+            priority_categories = ['classes', 'armors', 'weapons']
+        elif 'armor' in query_lower or 'armour' in query_lower:
+            priority_categories = ['armors', 'helms', 'cloaks']
+        elif 'staff' in query_lower or 'wand' in query_lower:
+            priority_categories = ['staffs', 'weapons']
+        
+        # Search priority categories first
+        if priority_categories:
+            priority_tasks = [search_single_category(cat) for cat in priority_categories]
+            priority_results = await asyncio.gather(*priority_tasks, return_exceptions=True)
+            
+            for cat_results in priority_results:
+                if isinstance(cat_results, list):
+                    results.extend(cat_results)
+        
+        # If we still need more results, search remaining categories
+        if len(results) < limit:
+            remaining_categories = [cat for cat in categories if cat not in priority_categories]
+            remaining_tasks = [search_single_category(cat) for cat in remaining_categories]
+            remaining_results = await asyncio.gather(*remaining_tasks, return_exceptions=True)
+            
+            for cat_results in remaining_results:
+                if isinstance(cat_results, list):
+                    results.extend(cat_results)
+                    if len(results) >= limit * 2:  # Get more results for better filtering
+                        break
         
         return results[:limit]
 
@@ -129,7 +202,7 @@ class OptimizedAQWWikiScraper:
                 if self._is_category_page(href, text):
                     continue
                 
-                # Enhanced matching logic
+                # Enhanced matching logic for specific searches
                 is_match = False
                 match_score = 0
                 
@@ -138,17 +211,45 @@ class OptimizedAQWWikiScraper:
                     is_match = True
                     match_score = 100
                 
-                # All words present (medium priority)
-                elif all(word in text_lower for word in query_words if len(word) > 2):
-                    is_match = True
-                    match_score = 50
-                
-                # Partial word matches for 2+ word queries (lower priority)
+                # All words present in order (very high priority)
                 elif len(query_words) >= 2:
-                    word_matches = sum(1 for word in query_words if len(word) > 2 and word in text_lower)
-                    if word_matches >= len(query_words) // 2:  # At least half the words match
+                    # Check if all query words appear in the text in any order
+                    words_found = [word for word in query_words if len(word) > 2 and word in text_lower]
+                    if len(words_found) == len([w for w in query_words if len(w) > 2]):
                         is_match = True
-                        match_score = 25 + (word_matches * 10)
+                        match_score = 90
+                    # Check for partial matches with important words
+                    elif len(words_found) >= max(2, len(query_words) // 2):
+                        is_match = True
+                        match_score = 40 + (len(words_found) * 15)
+                
+                # Single word exact match
+                elif len(query_words) == 1 and query_lower in text_lower:
+                    is_match = True
+                    match_score = 80
+                
+                # Fuzzy matching for close spellings
+                elif len(query_words) == 1:
+                    # Check for partial word matches (for typos or variations)
+                    query_word = query_words[0]
+                    if len(query_word) > 4:
+                        # Allow one character difference for longer words
+                        for word in text_lower.split():
+                            if len(word) > 4 and abs(len(word) - len(query_word)) <= 2:
+                                # Simple character difference check
+                                diff_count = sum(1 for i, c in enumerate(query_word) if i < len(word) and word[i] != c)
+                                if diff_count <= 2:  # Allow up to 2 character differences
+                                    is_match = True
+                                    match_score = 30
+                                    break
+                
+                # Boost score for exact word boundaries
+                if is_match:
+                    # Check if query words appear as complete words (not just substrings)
+                    import re
+                    for word in query_words:
+                        if len(word) > 2 and re.search(r'\b' + re.escape(word) + r'\b', text_lower):
+                            match_score += 10
                 
                 if is_match:
                     # Create item data

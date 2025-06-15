@@ -7426,19 +7426,39 @@ async def aqw_search_command(interaction: discord.Interaction, query: str, limit
         
         # Import the search functions
         from utils.optimized_aqw_scraper import search_aqw_items_optimized
-        from utils.aqw_views import SearchResultsView, create_search_embed
+        from utils.aqw_views import SearchResultsView
         
-        # Search for items using optimized real-time search
-        results = await search_aqw_items_optimized(query, limit)
+        # Search for items using enhanced optimized search
+        results = await search_aqw_items_optimized(query, limit * 2)  # Get more results for better filtering
         
-        # Create embed and view
-        embed = create_search_embed(results, "items", query)
+        # Separate results by type for comprehensive navigation
+        items = [r for r in results if r.get('type') != 'world']
+        worlds = [r for r in results if r.get('type') == 'world']
         
-        if results:
-            view = SearchResultsView(results, "items", query, interaction.user.id)
+        all_results = {'items': items, 'worlds': worlds}
+        
+        # Start with items if available, otherwise worlds
+        display_results = items if items else worlds
+        display_type = "items" if items else "worlds"
+        
+        if display_results:
+            # Create enhanced search results view with comprehensive navigation
+            view = SearchResultsView(display_results, display_type, query, interaction.user.id, all_results)
+            embed = view.create_comprehensive_embed()
             await interaction.followup.send(embed=embed, view=view)
         else:
-            await interaction.followup.send(embed=embed)
+            # No results found
+            no_results_embed = discord.Embed(
+                title="🔍 No Items Found",
+                description=f"No items found matching '{query}' on AQW Wiki.",
+                color=0xe74c3c
+            )
+            no_results_embed.add_field(
+                name="Suggestions",
+                value="• Try different keywords\n• Check your spelling\n• Try searching for partial names\n• Use `/aqw-worlds` for world searches",
+                inline=False
+            )
+            await interaction.followup.send(embed=no_results_embed)
             
         logger.info(f"AQW item search for '{query}' by {interaction.user.name} returned {len(results)} results")
         
