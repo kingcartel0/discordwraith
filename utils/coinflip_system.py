@@ -361,7 +361,7 @@ class CoinflipSystem:
                 'challenge_id': challenge_id,
                 'challenger_id': challenger_id,
                 'challenged_id': challenged_id,
-                'amount': amount,
+                'amount': transfer_amount,  # Use actual transfer amount instead of original amount
                 'currency': currency,
                 'mode': mode,
                 'challenger_choice': challenger_choice,
