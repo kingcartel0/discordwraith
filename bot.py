@@ -10932,14 +10932,15 @@ async def coinflip_command(interaction: discord.Interaction, user: discord.Membe
             color=0xf39c12
         )
         
-        # Format amount based on mode
-        formatted_amount = f"{amount:.8f}" if mode == 'real' else f"{amount:.2f}"
-        currency_display = currency.upper() if mode == 'real' else 'Currency'
-        mode_display = 'Real' if mode == 'real' else 'Fake'
+        # Format amount based on mode - fix wager display issue
+        if mode == 'real':
+            wager_display = f"{amount:.8f} {currency.upper()}"
+        else:
+            wager_display = f"{amount:.2f} Fake Currency"
         
         embed.add_field(
             name="💰 Wager",
-            value=f"{formatted_amount} {mode_display} {currency_display}",
+            value=wager_display,
             inline=True
         )
         

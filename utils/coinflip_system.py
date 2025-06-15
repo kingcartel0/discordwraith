@@ -449,6 +449,29 @@ class CoinflipSystem:
             logger.error(f"Error cancelling coinflip challenge: {e}")
             return False
     
+    def expire_challenge(self, challenge_id: int) -> bool:
+        """Mark a challenge as expired"""
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=30.0)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=30000")
+            
+            # Update challenge status to expired
+            cursor = conn.execute("""
+                UPDATE coinflip_challenges 
+                SET status = 'expired'
+                WHERE id = ? AND status = 'pending'
+            """, (challenge_id,))
+            
+            success = cursor.rowcount > 0
+            conn.commit()
+            conn.close()
+            return success
+            
+        except Exception as e:
+            logger.error(f"Error expiring coinflip challenge: {e}")
+            return False
+    
     def get_user_stats(self, user_id: int, mode: str = None) -> Dict:
         """Get user's coinflip statistics"""
         try:

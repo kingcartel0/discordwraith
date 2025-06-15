@@ -71,11 +71,20 @@ class CoinflipChallengeView(discord.ui.View):
                 color=0xf39c12
             )
             
+            # Fix wager display for both modes
+            if challenge['amount'] == 0:
+                # Versus mode - show "All Balance" instead of 0.00
+                wager_text = "All Balance (Winner Takes Everything)"
+            else:
+                # Regular wager mode
+                if challenge['mode'] == 'real':
+                    wager_text = f"{challenge['amount']:.8f} {challenge['currency'].upper()}"
+                else:
+                    wager_text = f"{challenge['amount']:.2f} Fake Currency"
+            
             embed.add_field(
                 name="💰 Wager",
-                value=f"{challenge['amount']:.8f if challenge['mode'] == 'real' else challenge['amount']:.2f} "
-                      f"{'Real' if challenge['mode'] == 'real' else 'Fake'} "
-                      f"{challenge['currency'].upper() if challenge['mode'] == 'real' else 'Currency'}",
+                value=wager_text,
                 inline=True
             )
             
