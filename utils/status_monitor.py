@@ -77,9 +77,13 @@ class SCStatusMonitor:
                     logger.error(f"Error in status monitoring: {e}")
                     self.error_count += 1
                     await self.send_error_to_lifecycle_channels(f"Status monitoring error: {e}")
-                    # Recreate session on error
-                    await self.close_session()
-                    await self.create_session()
+                    # Recreate session on error with proper cleanup
+                    try:
+                        await self.close_session()
+                        await asyncio.sleep(0.5)  # Wait for proper cleanup
+                        await self.create_session()
+                    except Exception as session_error:
+                        logger.error(f"Error recreating session: {session_error}")
                 
                 # Wait 2 minutes for real-time monitoring
                 await asyncio.sleep(120)
@@ -111,10 +115,16 @@ class SCStatusMonitor:
         """Properly close aiohttp session and connector"""
         if self.session and not self.session.closed:
             try:
+                # Close the session gracefully
                 await self.session.close()
-                # Give time for the underlying connections to close
+                
+                # Wait for underlying connections to close
+                if hasattr(self.session, '_connector') and self.session._connector:
+                    await self.session._connector.close()
+                
+                # Additional wait to ensure cleanup
                 await asyncio.sleep(0.25)
-                logger.info("Closed aiohttp session properly")
+                logger.info("Closed aiohttp session and connector properly")
             except Exception as e:
                 logger.error(f"Error closing session: {e}")
             finally:

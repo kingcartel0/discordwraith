@@ -362,9 +362,21 @@
 
             setupRefreshButton() {
                 const refreshBtn = document.getElementById('refreshBtn');
-                refreshBtn.addEventListener('click', () => {
-                    this.loadStatus();
-                    this.updateChart();
+                refreshBtn.addEventListener('click', async () => {
+                    refreshBtn.classList.add('loading');
+                    refreshBtn.querySelector('.refresh-text').textContent = 'Refreshing...';
+                    
+                    try {
+                        await this.loadStatus();
+                        this.updateChart();
+                    } catch (error) {
+                        console.error('Refresh failed:', error);
+                    } finally {
+                        setTimeout(() => {
+                            refreshBtn.classList.remove('loading');
+                            refreshBtn.querySelector('.refresh-text').textContent = 'Refresh';
+                        }, 1000);
+                    }
                 });
             }
 
