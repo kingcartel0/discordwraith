@@ -10,7 +10,7 @@ from utils.aqw_scraper import search_aqw_items, search_aqw_worlds
 
 class ImageNavigationView(discord.ui.View):
     def __init__(self, data: Dict, user_id: int):
-        super().__init__(timeout=300)
+        super().__init__(timeout=None)  # Persistent view
         self.data = data
         self.user_id = user_id
         self.current_image = 0
@@ -288,7 +288,7 @@ class ImageNavigationView(discord.ui.View):
         else:
             return 0x34495e  # Dark gray for unknown
     
-    @discord.ui.button(label="◀ Previous", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="◀ Previous", style=discord.ButtonStyle.secondary, custom_id="aqw_prev")
     async def previous_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Navigate to previous image"""
         if self.current_image > 0:
@@ -300,7 +300,7 @@ class ImageNavigationView(discord.ui.View):
         else:
             await interaction.response.defer()
     
-    @discord.ui.button(label="Next ▶", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Next ▶", style=discord.ButtonStyle.secondary, custom_id="aqw_next")
     async def next_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Navigate to next image"""
         if self.current_image < len(self.images) - 1:
@@ -322,7 +322,7 @@ class ImageNavigationView(discord.ui.View):
         )
         return button
     
-    @discord.ui.button(label="🗑️ Close", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="🗑️ Close", style=discord.ButtonStyle.danger, custom_id="aqw_close")
     async def close_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Close the search result"""
         await interaction.response.edit_message(
@@ -334,7 +334,7 @@ class ImageNavigationView(discord.ui.View):
 
 class SearchResultsView(discord.ui.View):
     def __init__(self, results: List[Dict], search_type: str, query: str, user_id: int):
-        super().__init__(timeout=300)
+        super().__init__(timeout=None)  # Persistent view
         self.results = results
         self.search_type = search_type
         self.query = query
