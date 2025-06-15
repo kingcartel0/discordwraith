@@ -123,6 +123,12 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Implemented comprehensive SKU ID management command for bot managers with validation and file updates
+- June 15, 2025. ✓ Added refresh functionality to status page with enhanced JavaScript controls and loading states
+- June 15, 2025. ✓ Fixed unclosed aiohttp client session issues in status monitoring with proper connector cleanup
+- June 15, 2025. ✓ Enhanced incident tracking system with automatic status checking and real-time web integration
+- June 15, 2025. ✓ Added proper uptime tracking with bot start time environment variable management
+- June 15, 2025. ✓ Successfully tested SKU ID management command functionality with complete validation
 - June 15, 2025. ✓ Fixed Discord import error in status monitor module preventing monitoring status embeds from sending
 - June 15, 2025. ✓ Created comprehensive BotAPI system with real-time monitoring data integration for web dashboard
 - June 15, 2025. ✓ Implemented bot_api_handler.py script providing live Star Citizen status and bot statistics to website
