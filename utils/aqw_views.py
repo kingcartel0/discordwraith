@@ -512,7 +512,8 @@ class SearchResultsView(discord.ui.View):
             select_menu = discord.ui.Select(
                 placeholder=placeholder,
                 options=valid_options,
-                custom_id="aqw_search_select"
+                custom_id="aqw_search_select",
+                row=0
             )
             select_menu.callback = self.select_menu_callback
             self.add_item(select_menu)
