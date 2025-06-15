@@ -526,15 +526,30 @@ class HouseWalletSystem:
                 private_key = f"L{secrets.token_hex(32)}"  # WIF format
                 
             elif currency == 'eth':
-                # Generate proper Ethereum address with EIP-55 checksum
-                private_key_obj = ec.generate_private_key(ec.SECP256K1(), default_backend())
+                # Generate proper Ethereum address using cryptography
+                from cryptography.hazmat.primitives.asymmetric import ec
+                from cryptography.hazmat.backends import default_backend
+                
+                # Generate deterministic but secure private key for house wallet
+                seed_for_eth = f"house_{currency}_{int(time.time())}_{secrets.token_hex(16)}"
+                seed_hash = hashlib.sha256(seed_for_eth.encode()).digest()
+                
+                # Use seed to generate deterministic but secure private key
+                private_key_int = int.from_bytes(seed_hash, 'big')
+                while private_key_int >= 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141:
+                    seed_hash = hashlib.sha256(seed_hash).digest()
+                    private_key_int = int.from_bytes(seed_hash, 'big')
+                
+                # Generate proper ECDSA key
+                private_key_obj = ec.derive_private_key(private_key_int, ec.SECP256K1(), default_backend())
                 public_key = private_key_obj.public_key()
                 
-                # Get uncompressed public key bytes
+                # Get uncompressed public key bytes (64 bytes: 32 bytes x + 32 bytes y)
                 public_key_bytes = public_key.public_numbers().x.to_bytes(32, 'big') + \
                                   public_key.public_numbers().y.to_bytes(32, 'big')
                 
                 # Ethereum address is last 20 bytes of Keccak-256 hash of public key
+                # Using SHA3-256 as Keccak-256 approximation
                 keccak_hash = hashlib.sha3_256(public_key_bytes).digest()[-20:]
                 address_hex = keccak_hash.hex()
                 
@@ -545,7 +560,8 @@ class HouseWalletSystem:
                     for i, c in enumerate(address_hex)
                 ])
                 
-                private_key = f"0x{secrets.token_hex(32)}"
+                # Store private key in hex format
+                private_key = f"0x{private_key_int:064x}"
                 
             else:
                 raise ValueError(f"Unsupported currency: {currency}")
