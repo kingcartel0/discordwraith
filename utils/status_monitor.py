@@ -52,12 +52,12 @@ class SCStatusMonitor:
         """Start the status monitoring loop"""
         await self.create_session()
         self.running = True
-        logger.info("Starting Star Citizen status monitoring (every 2 minutes - real-time mode)")
+        logger.info("Starting Star Citizen status monitoring (every 30 seconds - high frequency mode)")
         
-        # Start API health monitoring task (every 5 minutes)
+        # Start API health monitoring task (every 2 minutes)
         self.api_health_task = asyncio.create_task(self.api_health_monitor())
         
-        # Start StarCitizen-API monitoring task (every 2 minutes)
+        # Start StarCitizen-API monitoring task (every 30 seconds)
         self.sc_api_monitor_task = asyncio.create_task(self.sc_api_outage_monitor())
         
         try:
@@ -73,6 +73,8 @@ class SCStatusMonitor:
                     await self.check_status_updates()
                     self.success_count += 1
                     
+                    logger.info(f"Status monitoring check #{self.check_count} completed successfully")
+                    
                 except Exception as e:
                     logger.error(f"Error in status monitoring: {e}")
                     self.error_count += 1
@@ -85,8 +87,8 @@ class SCStatusMonitor:
                     except Exception as session_error:
                         logger.error(f"Error recreating session: {session_error}")
                 
-                # Wait 2 minutes for real-time monitoring
-                await asyncio.sleep(120)
+                # Wait 30 seconds for high frequency monitoring
+                await asyncio.sleep(30)
         finally:
             await self.close_session()
     
