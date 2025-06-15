@@ -288,6 +288,36 @@ class OptimizedAQWWikiScraper:
             
         return []
 
+    def _is_category_page(self, href: str, text: str) -> bool:
+        """Check if this is a category page rather than individual item/location/quest"""
+        href_lower = href.lower()
+        text_lower = text.lower()
+        
+        # Block general category pages
+        category_indicators = [
+            '/weapons', '/armors', '/swords', '/staffs', '/helms', '/accessories',
+            '/locations', '/worlds', '/quests', '/monsters', '/npcs',
+            '/category:', '/tag:', '/list-of-', '/all-'
+        ]
+        
+        # Block if it's a main category page
+        if any(indicator in href_lower for indicator in category_indicators):
+            return True
+            
+        # Block generic category names
+        generic_names = [
+            'weapons', 'armors', 'swords', 'staffs', 'helms', 'accessories',
+            'locations', 'worlds', 'quests', 'monsters', 'npcs', 'items',
+            'all weapons', 'all armors', 'weapon list', 'armor list',
+            'location list', 'quest list', 'categories', 'browse'
+        ]
+        
+        if text_lower in generic_names:
+            return True
+            
+        # Allow specific named items, locations, and quests
+        return False
+
     def _determine_category(self, page_category: str, item_name: str) -> str:
         """Determine item category from context"""
         name_lower = item_name.lower()
