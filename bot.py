@@ -35,7 +35,7 @@ from utils.fake_currency_views import FakeWalletView, FakeLeaderboardView, FakeN
 from utils.fake_casino_views import FakeCasinoMainView
 from utils.monetization import PurchaseNotificationView
 from utils.coinflip_system import CoinflipSystem
-from utils.coinflip_views import CoinflipChallengeView, CoinflipChoiceView, CoinflipStatsView
+from utils.coinflip_views import CoinflipChallengeView, CoinflipChoiceView, CoinflipStatsView, CoinflipVersusView
 import signal
 import atexit
 import time
@@ -10820,9 +10820,9 @@ async def coinflip_vs_command(interaction: discord.Interaction, user: discord.Me
         wager_amount = min(challenger_balance, challenged_balance)
         currency = "fake"  # Use fake currency identifier
     
-    # Create the challenge (using full balance as amount)
+    # Create the challenge (using 0 as amount to signal versus mode - winner takes all)
     challenge_id = coinflip_system.create_challenge(
-        interaction.user.id, interaction.guild.id, wager_amount, currency, mode
+        interaction.user.id, interaction.guild.id, 0, currency, mode
     )
     
     if not challenge_id:
@@ -10868,7 +10868,6 @@ async def coinflip_vs_command(interaction: discord.Interaction, user: discord.Me
     )
     
     # Create view for accepting the challenge
-    from utils.coinflip_views import CoinflipVersusView
     view = CoinflipVersusView(challenge_id, user.id, coinflip_system, casino_system, fake_currency_system)
     
     # Send challenge to the channel
