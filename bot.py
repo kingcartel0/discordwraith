@@ -489,7 +489,7 @@ def register_persistent_views():
         # Import crypto gifting views (basic support)
         # from utils.crypto_gifting_views import CryptoGiftingView  # Skip problematic import
         # Import fake currency views
-        from utils.fake_currency_views import FakeWalletView, FakeLeaderboardView, FakeNotificationPreferencesView
+        from utils.fake_currency_views import FakeWalletView, FakeLeaderboardView, FakeNotificationPreferencesView, PersistentFakeWalletView
         # Import AQW views
         from utils.aqw_views import SearchResultsView, ImageNavigationView
         
@@ -530,7 +530,10 @@ def register_persistent_views():
             HouseWalletView(bot, 0),
             
             # Crypto gift drop views
-            GiftDropClaimView("persistent_drop_id")
+            GiftDropClaimView("persistent_drop_id"),
+            
+            # Fake currency persistent views
+            PersistentFakeWalletView()
         ]
         
         for view in views_to_register:

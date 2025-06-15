@@ -16,7 +16,7 @@ class FakeWalletView(discord.ui.View):
     """View for displaying fake currency wallet information"""
     
     def __init__(self, user_id: int, guild_id: int):
-        super().__init__(timeout=300)
+        super().__init__(timeout=None)
         self.user_id = user_id
         self.guild_id = guild_id
     
@@ -509,3 +509,135 @@ class FakeNotificationPreferencesView(discord.ui.View):
                 description="Failed to load notification preferences.",
                 color=0xff0000
             )
+
+class PersistentFakeWalletView(discord.ui.View):
+    """Persistent view for handling fake currency wallet interactions after bot restarts"""
+    
+    def __init__(self):
+        super().__init__(timeout=None)
+    
+    @discord.ui.button(label='💰 Daily Bonus', style=discord.ButtonStyle.green, custom_id='persistent_fake_daily_bonus')
+    async def daily_bonus_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Handle daily bonus button for persistent view"""
+        try:
+            user_id = interaction.user.id
+            guild_id = interaction.guild.id if interaction.guild else None
+            
+            if not guild_id:
+                await interaction.response.send_message("❌ This command can only be used in a server!", ephemeral=True)
+                return
+            
+            # Check cooldown first
+            can_claim, time_remaining = fake_currency_system.can_claim_daily_bonus(user_id, guild_id)
+            
+            if not can_claim:
+                cooldown_msg = f"You must wait {time_remaining} before claiming your next daily bonus!" if time_remaining else "You have already claimed your daily bonus!"
+                await interaction.response.send_message(f"❌ {cooldown_msg}", ephemeral=True)
+                return
+                
+            success, message, bonus_info = fake_currency_system.claim_daily_bonus(user_id, guild_id)
+            
+            if success:
+                embed = discord.Embed(
+                    title="🎉 Daily Bonus Claimed!",
+                    color=0x00ff00,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                embed.add_field(
+                    name="Bonus Received",
+                    value=f"🟡 **{bonus_info['btc_amount']:.6f} Fake BTC**\n"
+                          f"🔵 **{bonus_info['eth_amount']:.4f} Fake ETH**",
+                    inline=False
+                )
+                embed.add_field(
+                    name="Streak Information",
+                    value=f"📅 **Daily Streak:** {bonus_info['streak_count']} days\n"
+                          f"📈 **Bonus Multiplier:** {bonus_info['multiplier']:.1f}x",
+                    inline=False
+                )
+                embed.set_footer(text="💡 Claim daily bonuses to build your streak and earn more!")
+                
+                # Send updated wallet info
+                wallet = fake_currency_system.get_fake_wallet(user_id, guild_id)
+                new_view = FakeWalletView(user_id, guild_id)
+                new_embed = new_view.create_wallet_embed(wallet)
+                
+                await interaction.response.edit_message(embed=new_embed, view=new_view)
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                await interaction.response.send_message(f"❌ {message}", ephemeral=True)
+                
+        except Exception as e:
+            logger.error(f"Error in persistent daily bonus button: {e}")
+            await interaction.response.send_message("❌ An error occurred while claiming bonus.", ephemeral=True)
+    
+    @discord.ui.button(label='📊 Statistics', style=discord.ButtonStyle.blurple, custom_id='persistent_fake_wallet_stats')
+    async def statistics_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Handle statistics button for persistent view"""
+        try:
+            user_id = interaction.user.id
+            guild_id = interaction.guild.id if interaction.guild else None
+            
+            if not guild_id:
+                await interaction.response.send_message("❌ This command can only be used in a server!", ephemeral=True)
+                return
+            
+            wallet = fake_currency_system.get_fake_wallet(user_id, guild_id)
+            transactions = fake_currency_system.get_fake_transaction_history(user_id, guild_id, 10)
+            
+            embed = discord.Embed(
+                title="📊 Fake Currency Statistics",
+                color=0x3498db,
+                timestamp=datetime.now(timezone.utc)
+            )
+            embed.add_field(
+                name="💰 Current Balance",
+                value=f"🟡 **{wallet['fake_btc']:.6f} Fake BTC**\n"
+                      f"🔵 **{wallet['fake_eth']:.4f} Fake ETH**",
+                inline=True
+            )
+            embed.add_field(
+                name="📈 Lifetime Stats",
+                value=f"✅ **Total Earned:** {wallet['total_earned']:.6f}\n"
+                      f"❌ **Total Lost:** {wallet['total_lost']:.6f}\n"
+                      f"📊 **Net:** {wallet['total_earned'] - wallet['total_lost']:.6f}",
+                inline=True
+            )
+            
+            if transactions:
+                recent_activity = []
+                for tx in transactions[:5]:
+                    tx_type = "+" if tx['amount'] >= 0 else ""
+                    recent_activity.append(f"{tx_type}{tx['amount']:.6f} {tx['currency'].upper()} - {tx['description']}")
+                
+                embed.add_field(
+                    name="📋 Recent Activity",
+                    value="\n".join(recent_activity) if recent_activity else "No recent activity",
+                    inline=False
+                )
+            
+            embed.set_footer(text="⚠️ All values are fake currency for practice only!")
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error in persistent statistics button: {e}")
+            await interaction.response.send_message("❌ An error occurred while loading statistics.", ephemeral=True)
+    
+    @discord.ui.button(label='🔄 Reset Wallet', style=discord.ButtonStyle.red, custom_id='persistent_fake_wallet_reset')
+    async def reset_wallet_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Handle reset wallet button for persistent view"""
+        try:
+            user_id = interaction.user.id
+            guild_id = interaction.guild.id if interaction.guild else None
+            
+            if not guild_id:
+                await interaction.response.send_message("❌ This command can only be used in a server!", ephemeral=True)
+                return
+            
+            # Show confirmation modal
+            modal = FakeWalletResetModal(user_id, guild_id)
+            await interaction.response.send_modal(modal)
+            
+        except Exception as e:
+            logger.error(f"Error in persistent reset button: {e}")
+            await interaction.response.send_message("❌ An error occurred while resetting wallet.", ephemeral=True)
