@@ -809,8 +809,8 @@ class CryptoCasinoSystem:
                 result = "lose"
                 payout = 0
         
-        # Record game
-        self.record_game(user_id, 'blackjack', bet_amount, currency, result, payout)
+        # Record game with audit logging
+        asyncio.create_task(self.record_game(user_id, 'blackjack', bet_amount, currency, result, payout))
         
         return {
             'result': result,
@@ -839,7 +839,7 @@ class CryptoCasinoSystem:
             payout = 0
             result = "lose"
         
-        self.record_game(user_id, 'dice', bet_amount, currency, result, payout)
+        asyncio.create_task(self.record_game(user_id, 'dice', bet_amount, currency, result, payout))
         
         return {
             'result': result,
@@ -861,7 +861,7 @@ class CryptoCasinoSystem:
             result = "lose"
             payout = 0
         
-        self.record_game(user_id, 'coinflip', bet_amount, currency, result, payout)
+        asyncio.create_task(self.record_game(user_id, 'coinflip', bet_amount, currency, result, payout))
         
         return {
             'result': result,
@@ -896,7 +896,7 @@ class CryptoCasinoSystem:
             payout = 0
             result = "lose"
         
-        self.record_game(user_id, 'slots', bet_amount, currency, result, payout)
+        asyncio.create_task(self.record_game(user_id, 'slots', bet_amount, currency, result, payout))
         
         return {
             'result': result,
@@ -904,8 +904,8 @@ class CryptoCasinoSystem:
             'reels': reels
         }
     
-    def record_game(self, user_id: int, game_type: str, bet_amount: float, currency: str, result: str, payout: float):
-        """Record game in database"""
+    async def record_game(self, user_id: int, game_type: str, bet_amount: float, currency: str, result: str, payout: float):
+        """Record game in database with comprehensive audit logging"""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         
@@ -929,10 +929,19 @@ class CryptoCasinoSystem:
         # Update balance
         net_change = payout - bet_amount
         if net_change != 0:
-            self.update_user_balance(user_id, currency.lower(), abs(net_change), 'add' if net_change > 0 else 'subtract')
+            await self.update_user_balance(user_id, currency.lower(), abs(net_change), 'add' if net_change > 0 else 'subtract', f"Game result: {result}")
         
         conn.commit()
         conn.close()
+        
+        # Send comprehensive audit log to lifecycle channels
+        await self.send_audit_log(
+            event_type="game_played",
+            user_id=user_id,
+            amount=bet_amount,
+            currency=currency,
+            details=f"Game: {game_type}, Result: {result}, Payout: {payout}, Net: {net_change:+.6f}"
+        )
     
     def get_user_stats(self, user_id: int) -> Dict:
         """Get comprehensive user statistics"""

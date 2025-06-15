@@ -194,6 +194,9 @@ try:
     casino_system.init_database()
     # Integrate house wallet system with casino for real cryptocurrency transactions
     casino_system.house_wallet = house_wallet_system
+    # Set up audit logging references - will be configured after bot initialization
+    casino_system.bot = None  # Will be set to bot instance later
+    casino_system.guild_config_db = guild_config_db
     logger.info("Casino system database initialized successfully")
     logger.info("House wallet system integrated with casino for real cryptocurrency transactions")
 except Exception as e:
@@ -711,6 +714,11 @@ async def sync_slash_commands():
         logger.error(f"Error registering persistent views: {e}")
         # Continue startup even if view registration fails
         pass
+    
+    # Configure casino system with bot reference for audit logging
+    if casino_system:
+        casino_system.bot = bot
+        logger.info("Casino system audit logging configured with bot reference")
     
     # Send startup notification
     await send_startup_notification()
