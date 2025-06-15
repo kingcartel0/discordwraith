@@ -278,9 +278,20 @@ class MonetizationSystem:
             
             # Use passed bot instance or try to get it from globals
             if bot_instance is None:
-                logger.error("No bot instance provided for DM sending")
-                self.mark_dm_failed(entitlement_id)
-                return
+                # Try to get bot instance from global context
+                try:
+                    import __main__
+                    if hasattr(__main__, 'bot'):
+                        bot_instance = __main__.bot
+                        logger.info("🔍 DM DEBUG: Retrieved bot instance from __main__.bot")
+                    else:
+                        logger.error("No bot instance available in global context")
+                        self.mark_dm_failed(entitlement_id)
+                        return
+                except Exception as e:
+                    logger.error(f"Failed to get bot instance from globals: {e}")
+                    self.mark_dm_failed(entitlement_id)
+                    return
             
             # Check if bot is ready with retry mechanism
             if not bot_instance.is_ready():

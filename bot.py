@@ -10057,7 +10057,7 @@ async def test_purchase_notification_command(interaction: discord.Interaction):
                 # Use a different user ID for testing - NOT the bot manager
                 # This simulates a real purchase from another user
                 self.user_id = 1361945247331913850  # Bot manager ID for testing
-                self.sku_id = "1383613739408035933"
+                self.sku_id = "1383656093900734566"
                 self.guild_id = interaction.guild.id if interaction.guild else None
         
         mock_entitlement = MockEntitlement()
@@ -10574,29 +10574,7 @@ async def fake_casino_command(interaction: discord.Interaction):
 
 # ==================== PERSISTENT VIEW HANDLERS ====================
 
-@bot.event
-async def on_ready():
-    """Bot ready event - register persistent views"""
-    try:
-        # Register only essential persistent views to avoid import conflicts
-        
-        # Core verification views - these are the critical ones for the user's issue
-        bot.add_view(PersistentVerificationPanelView())
-        bot.add_view(PersistentVerificationView())
-        bot.add_view(PersistentCompleteVerificationView(""))
-        bot.add_view(PersistentProfileConfirmationView("", 0))
-        bot.add_view(PersistentWipeConfirmationView())
-        
-        # Essential system views
-        bot.add_view(PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0))
-        bot.add_view(RestartConfirmationView())
-        
-        logger.info("Critical persistent views registered successfully - verification panel buttons should now work after restarts")
-        
-    except Exception as e:
-        logger.error(f"Error registering persistent views: {e}")
-        # Continue startup even if view registration fails
-        pass
+
 
 # ================================================================================
 # COINFLIP SYSTEM COMMANDS
