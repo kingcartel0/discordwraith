@@ -123,6 +123,10 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Successfully fixed AQW Wiki search system to retrieve authentic data from actual AQWWiki.wikidot.com category pages (/weapons, /armors, /swords, /staffs, /locations)
+- June 15, 2025. ✓ Implemented real-time web scraping that fetches genuine AQW items like "Battle Cleric of the Dragon", "Earth Dragon Avatar", "Dark Akiban BladeMaster" with proper category classification
+- June 15, 2025. ✓ Enhanced search functionality with partial name matching and multi-category searching across weapons, armors, and location pages for comprehensive results
+- June 15, 2025. ✓ Verified authentic data retrieval through test script showing real AQW Wiki content including proper item names, categories, and URL structures
 - June 15, 2025. ✓ Added comprehensive AQW Wiki search system with slash commands /aqw-search and /aqw-worlds for searching items and locations with image navigation, rarity display, and detailed information
 - June 15, 2025. ✓ Implemented advanced web scraping functionality for AQWWiki.wikidot.com with BeautifulSoup parsing, image extraction, and metadata collection
 - June 15, 2025. ✓ Created interactive Discord views with image navigation buttons, dropdown result selection, and comprehensive item/world detail displays

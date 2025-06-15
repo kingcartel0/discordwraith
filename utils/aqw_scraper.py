@@ -33,20 +33,54 @@ class AQWWikiScraper:
         """Search for items on AQW Wiki"""
         try:
             all_items = []
+            query_lower = query.lower()
             
-            # Strategy 1: Use the main search functionality
-            search_results = await self._search_main_site(query, limit)
-            all_items.extend(search_results)
+            # Search through actual AQW Wiki category pages
+            category_urls = [
+                f"{self.base_url}/weapons",
+                f"{self.base_url}/armors", 
+                f"{self.base_url}/swords",
+                f"{self.base_url}/staffs"
+            ]
             
-            # Strategy 2: Search through item pages using the search-items-by-tag endpoint
-            if len(all_items) < limit:
-                tag_results = await self._search_items_by_tag(query, limit - len(all_items))
-                all_items.extend(tag_results)
-            
-            # Strategy 3: Browse through known item locations
-            if len(all_items) < limit:
-                location_results = await self._search_item_locations(query, limit - len(all_items))
-                all_items.extend(location_results)
+            for category_url in category_urls:
+                if len(all_items) >= limit:
+                    break
+                    
+                try:
+                    async with self.session.get(category_url) as response:
+                        if response.status != 200:
+                            continue
+                        
+                        html = await response.text()
+                        soup = BeautifulSoup(html, 'html.parser')
+                        
+                        # Find all item links on the category page
+                        links = soup.find_all('a', href=True)
+                        
+                        for link in links:
+                            if len(all_items) >= limit:
+                                break
+                                
+                            link_text = link.get_text(strip=True)
+                            href = link.get('href', '')
+                            
+                            # Filter for items that match our query
+                            if (href and link_text and len(link_text) > 2 and
+                                query_lower in link_text.lower() and
+                                not any(skip in href for skip in ['/category:', '/system:', '/admin:', 'wikidot.com'])):
+                                
+                                # Extract category from URL
+                                category = category_url.split('/')[-1].title()
+                                
+                                item_url = urljoin(self.base_url, href) if not href.startswith('http') else href
+                                item_data = await self._get_item_details(item_url, link_text, category)
+                                if item_data:
+                                    all_items.append(item_data)
+                
+                except Exception as e:
+                    logger.error(f"Error searching category {category_url}: {e}")
+                    continue
             
             return all_items[:limit]
             
@@ -57,31 +91,42 @@ class AQWWikiScraper:
     async def search_worlds(self, query: str, limit: int = 10) -> List[Dict]:
         """Search for worlds/maps on AQW Wiki"""
         try:
-            worlds_url = f"{self.base_url}/category:locations"
+            all_worlds = []
+            query_lower = query.lower()
             
-            async with self.session.get(worlds_url) as response:
-                if response.status != 200:
-                    return []
-                    
-                html = await response.text()
-                soup = BeautifulSoup(html, 'html.parser')
-                
-                worlds = []
-                # Find world links
-                world_links = soup.find_all('a', href=re.compile(r'^/[^/]+$'))
-                
-                for link in world_links:
-                    if len(worlds) >= limit:
-                        break
+            # Search the locations page for worlds/maps
+            locations_url = f"{self.base_url}/locations"
+            
+            try:
+                async with self.session.get(locations_url) as response:
+                    if response.status == 200:
+                        html = await response.text()
+                        soup = BeautifulSoup(html, 'html.parser')
                         
-                    world_name = link.get_text(strip=True)
-                    if query.lower() in world_name.lower():
-                        world_url = urljoin(self.base_url, link['href'])
-                        world_data = await self._get_world_details(world_url, world_name)
-                        if world_data:
-                            worlds.append(world_data)
-                
-                return worlds
+                        # Find all location links
+                        links = soup.find_all('a', href=True)
+                        
+                        for link in links:
+                            if len(all_worlds) >= limit:
+                                break
+                                
+                            link_text = link.get_text(strip=True)
+                            href = link.get('href', '')
+                            
+                            # Filter for worlds that match our query
+                            if (href and link_text and len(link_text) > 2 and
+                                query_lower in link_text.lower() and
+                                not any(skip in href for skip in ['/category:', '/system:', '/admin:', 'wikidot.com'])):
+                                
+                                world_url = urljoin(self.base_url, href) if not href.startswith('http') else href
+                                world_data = await self._get_world_details(world_url, link_text)
+                                if world_data:
+                                    all_worlds.append(world_data)
+            
+            except Exception as e:
+                logger.error(f"Error searching locations: {e}")
+            
+            return all_worlds[:limit]
                 
         except Exception as e:
             logger.error(f"Error searching worlds: {e}")
