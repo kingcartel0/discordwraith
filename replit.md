@@ -123,6 +123,8 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Implemented category filtering to prevent showing random categories and only display individual ITEMS, LOCATIONS, and QUEST INFO as requested by user - no more generic category pages
+- June 15, 2025. ✓ Added AQW Indexer background service that continuously scrapes and indexes all AQW Wiki content every 2 hours for building searchable database while preserving optimized real-time search unchanged
 - June 15, 2025. ✓ Enhanced imgur.com URL extraction to display authentic URLs exactly as they appear on wiki pages as full gallery embeds with navigation buttons and source identification for comprehensive image viewing experience
 - June 15, 2025. ✓ Fixed "No authentic results found" issue by implementing fuzzy search that finds related items when exact matches don't exist (e.g. "star sword" now finds sword items)
 - June 15, 2025. ✓ Removed Wayback Machine functionality - optimized AQW scraper now uses only direct category searches and alternative wiki domains for simplified architecture
