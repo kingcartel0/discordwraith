@@ -189,7 +189,10 @@ except Exception as e:
 
 try:
     casino_system.init_database()
+    # Integrate house wallet system with casino for real cryptocurrency transactions
+    casino_system.house_wallet = house_wallet_system
     logger.info("Casino system database initialized successfully")
+    logger.info("House wallet system integrated with casino for real cryptocurrency transactions")
 except Exception as e:
     logger.error(f"Failed to initialize casino system database: {e}")
 

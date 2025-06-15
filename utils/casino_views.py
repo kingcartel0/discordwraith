@@ -489,7 +489,7 @@ class DepositView(discord.ui.View):
             return
         
         try:
-            address = await casino_system.generate_crypto_address(self.user_id, "btc")
+            address = await casino_system.generate_deposit_address(self.user_id, "btc")
             
             embed = discord.Embed(
                 title="₿ Bitcoin Deposit",
@@ -519,7 +519,7 @@ class DepositView(discord.ui.View):
             return
         
         try:
-            address = await casino_system.generate_crypto_address(self.user_id, "eth")
+            address = await casino_system.generate_deposit_address(self.user_id, "eth")
             
             embed = discord.Embed(
                 title="Ξ Ethereum Deposit",
