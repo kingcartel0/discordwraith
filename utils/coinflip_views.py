@@ -169,7 +169,7 @@ class CoinflipChoiceView(discord.ui.View):
         await self.handle_choice(interaction, "tails")
     
     async def handle_choice(self, interaction: discord.Interaction, choice: str):
-        """Handle user choice selection"""
+        """Handle user choice selection with locking mechanism"""
         challenge = self.coinflip_system.get_challenge(self.challenge_id)
         if not challenge or challenge['status'] != 'accepted':
             await interaction.response.send_message("❌ This challenge is no longer active.", ephemeral=True)
@@ -180,46 +180,299 @@ class CoinflipChoiceView(discord.ui.View):
             await interaction.response.send_message("❌ You are not part of this challenge.", ephemeral=True)
             return
         
-        # Check if user already made a choice
-        if interaction.user.id in self.choices_made:
-            await interaction.response.send_message("❌ You have already made your choice.", ephemeral=True)
+        # Check if user already made a choice (database-level check for reliability)
+        existing_choice = None
+        if interaction.user.id == challenge['challenger_id']:
+            existing_choice = challenge.get('challenger_choice')
+        elif interaction.user.id == challenge['challenged_id']:
+            existing_choice = challenge.get('challenged_choice')
+        
+        if existing_choice:
+            await interaction.response.send_message(
+                f"❌ You have already chosen **{existing_choice.title()}**. Your choice is locked in and cannot be changed.", 
+                ephemeral=True
+            )
             return
         
-        # Set the choice
+        # Lock in the choice (this finalizes the user's decision)
         if self.coinflip_system.set_choice(self.challenge_id, interaction.user.id, choice):
             self.choices_made.add(interaction.user.id)
             
             # Get updated challenge info
             updated_challenge = self.coinflip_system.get_challenge(self.challenge_id)
             
+            # Get conversion rates for display
+            conversion_info = ""
+            if updated_challenge['mode'] == 'real' and updated_challenge['amount'] > 0.01:
+                try:
+                    # Get current crypto prices
+                    from utils.casino_system import CryptoCasinoSystem
+                    temp_casino = CryptoCasinoSystem()
+                    prices = temp_casino.get_crypto_prices()
+                    
+                    currency = updated_challenge['currency'].lower()
+                    if currency in prices:
+                        usd_value = updated_challenge['amount'] * prices[currency]['usd']
+                        eur_value = updated_challenge['amount'] * prices[currency]['eur']
+                        conversion_info = f"\n💱 **Value:** ${usd_value:.2f} USD / €{eur_value:.2f} EUR"
+                except Exception as e:
+                    logger.error(f"Error getting conversion rates: {e}")
+            
             # Check if both players have made their choices
             if updated_challenge['challenger_choice'] and updated_challenge['challenged_choice']:
-                # Execute the flip
-                await self.execute_coinflip(interaction, updated_challenge)
+                # Both choices locked in - finalize balances and execute the flip
+                await self.finalize_and_execute(interaction, updated_challenge, conversion_info)
             else:
-                # Wait for other player
+                # One choice locked in - wait for other player
                 embed = discord.Embed(
-                    title="🪙 Choice Recorded",
-                    description=f"<@{interaction.user.id}> has made their choice. Waiting for the other player...",
+                    title="🔒 Choice Locked In",
+                    description=f"<@{interaction.user.id}> has chosen **{choice.title()}** and it's now locked in!\nWaiting for the other player to make their choice...",
                     color=0x3498db
                 )
                 
+                # Show wager details with conversion
+                wager_text = self.format_wager_display(updated_challenge, conversion_info)
+                embed.add_field(name="💰 Wager Details", value=wager_text, inline=False)
+                
                 choices_status = ""
                 if updated_challenge['challenger_choice']:
-                    choices_status += f"<@{updated_challenge['challenger_id']}>: ✅\n"
+                    choices_status += f"<@{updated_challenge['challenger_id']}>: 🔒 **{updated_challenge['challenger_choice'].title()}**\n"
                 else:
-                    choices_status += f"<@{updated_challenge['challenger_id']}>: ⏳\n"
+                    choices_status += f"<@{updated_challenge['challenger_id']}>: ⏳ Choosing...\n"
                 
                 if updated_challenge['challenged_choice']:
-                    choices_status += f"<@{updated_challenge['challenged_id']}>: ✅"
+                    choices_status += f"<@{updated_challenge['challenged_id']}>: 🔒 **{updated_challenge['challenged_choice'].title()}**"
                 else:
-                    choices_status += f"<@{updated_challenge['challenged_id']}>: ⏳"
+                    choices_status += f"<@{updated_challenge['challenged_id']}>: ⏳ Choosing..."
                 
                 embed.add_field(name="📊 Player Status", value=choices_status, inline=False)
+                embed.set_footer(text="Choices are final and cannot be changed once locked in")
+                
+                # Disable buttons for user who already chose
+                for item in self.children:
+                    if hasattr(item, 'label'):
+                        if (choice.lower() == 'heads' and 'Heads' in item.label) or \
+                           (choice.lower() == 'tails' and 'Tails' in item.label):
+                            item.style = discord.ButtonStyle.success
+                            item.disabled = True
                 
                 await interaction.response.edit_message(embed=embed, view=self)
         else:
             await interaction.response.send_message("❌ Failed to record your choice.", ephemeral=True)
+    
+    def format_wager_display(self, challenge: dict, conversion_info: str = "") -> str:
+        """Format wager display with USD/EUR conversion for larger amounts"""
+        if challenge['amount'] == 0:
+            return "**All Balance** (Winner Takes Everything)"
+        
+        if challenge['mode'] == 'real':
+            base_text = f"**{challenge['amount']:.8f} {challenge['currency'].upper()}**"
+            if conversion_info:
+                return base_text + conversion_info
+            return base_text
+        else:
+            return f"**{challenge['amount']:.2f} CARTEL Dollar{'s' if challenge['amount'] != 1 else ''}**"
+    
+    async def finalize_and_execute(self, interaction: discord.Interaction, challenge: dict, conversion_info: str):
+        """Finalize balances and execute coinflip with both choices locked in"""
+        challenger_id = challenge['challenger_id']
+        challenged_id = challenge['challenged_id']
+        amount = challenge['amount']
+        currency = challenge['currency']
+        mode = challenge['mode']
+        
+        # Create loading embed
+        embed = discord.Embed(
+            title="🔒 Both Choices Locked In!",
+            description="Finalizing balances and flipping coin...",
+            color=0xf39c12
+        )
+        
+        choices_display = f"<@{challenger_id}>: 🔒 **{challenge['challenger_choice'].title()}**\n"
+        choices_display += f"<@{challenged_id}>: 🔒 **{challenge['challenged_choice'].title()}**"
+        embed.add_field(name="📊 Final Choices", value=choices_display, inline=False)
+        
+        wager_text = self.format_wager_display(challenge, conversion_info)
+        embed.add_field(name="💰 Final Wager", value=wager_text, inline=False)
+        
+        # Disable all buttons
+        for item in self.children:
+            item.disabled = True
+        
+        await interaction.response.edit_message(embed=embed, view=self)
+        
+        # Wait a moment for dramatic effect
+        await asyncio.sleep(2)
+        
+        # Now execute the actual coinflip
+        await self.execute_coinflip_final(interaction, challenge, conversion_info)
+    
+    async def execute_coinflip_final(self, interaction: discord.Interaction, challenge: dict, conversion_info: str):
+        """Execute the final coinflip with balance deduction and winner determination"""
+        challenger_id = challenge['challenger_id']
+        challenged_id = challenge['challenged_id']
+        amount = challenge['amount']
+        currency = challenge['currency']
+        mode = challenge['mode']
+        
+        try:
+            # Verify and deduct balances from both players
+            if mode == 'real':
+                challenger_balance = self.casino_system.get_balance(challenger_id)
+                challenged_balance = self.casino_system.get_balance(challenged_id)
+                
+                if amount == 0:  # Balance vs balance mode
+                    challenger_amount = challenger_balance.get(currency, 0)
+                    challenged_amount = challenged_balance.get(currency, 0)
+                    
+                    if challenger_amount <= 0 or challenged_amount <= 0:
+                        await interaction.edit_original_response(
+                            embed=discord.Embed(
+                                title="❌ Coinflip Failed",
+                                description="One player no longer has any balance for versus mode.",
+                                color=0xe74c3c
+                            ),
+                            view=None
+                        )
+                        return
+                    
+                    # Deduct all balances
+                    self.casino_system.subtract_balance(challenger_id, challenger_amount, currency)
+                    self.casino_system.subtract_balance(challenged_id, challenged_amount, currency)
+                    transfer_amount = challenger_amount + challenged_amount
+                else:
+                    # Regular amount mode
+                    if (challenger_balance.get(currency, 0) < amount or 
+                        challenged_balance.get(currency, 0) < amount):
+                        await interaction.edit_original_response(
+                            embed=discord.Embed(
+                                title="❌ Coinflip Failed",
+                                description="One player no longer has sufficient balance.",
+                                color=0xe74c3c
+                            ),
+                            view=None
+                        )
+                        return
+                    
+                    # Deduct amounts
+                    self.casino_system.subtract_balance(challenger_id, amount, currency)
+                    self.casino_system.subtract_balance(challenged_id, amount, currency)
+                    transfer_amount = amount * 2
+            else:
+                # Fake currency mode
+                challenger_balance = self.fake_currency_system.get_balance(challenger_id, challenge['guild_id'])
+                challenged_balance = self.fake_currency_system.get_balance(challenged_id, challenge['guild_id'])
+                
+                if amount == 0:  # Balance vs balance mode
+                    if challenger_balance <= 0 or challenged_balance <= 0:
+                        await interaction.edit_original_response(
+                            embed=discord.Embed(
+                                title="❌ Coinflip Failed",
+                                description="One player no longer has any CARTEL Dollars for versus mode.",
+                                color=0xe74c3c
+                            ),
+                            view=None
+                        )
+                        return
+                    
+                    # Deduct all balances
+                    self.fake_currency_system.subtract_balance(challenger_id, challenge['guild_id'], "btc", challenger_balance, "Coinflip versus challenge")
+                    self.fake_currency_system.subtract_balance(challenged_id, challenge['guild_id'], "btc", challenged_balance, "Coinflip versus challenge")
+                    transfer_amount = challenger_balance + challenged_balance
+                else:
+                    # Regular amount mode
+                    if challenger_balance < amount or challenged_balance < amount:
+                        await interaction.edit_original_response(
+                            embed=discord.Embed(
+                                title="❌ Coinflip Failed",
+                                description="One player no longer has sufficient CARTEL Dollars.",
+                                color=0xe74c3c
+                            ),
+                            view=None
+                        )
+                        return
+                    
+                    # Deduct amounts
+                    self.fake_currency_system.subtract_balance(challenger_id, challenge['guild_id'], "btc", amount, "Coinflip challenge")
+                    self.fake_currency_system.subtract_balance(challenged_id, challenge['guild_id'], "btc", amount, "Coinflip challenge")
+                    transfer_amount = amount * 2
+            
+            # Execute the flip
+            result = self.coinflip_system.execute_flip(self.challenge_id, transfer_amount)
+            if not result:
+                # Refund on failure
+                if mode == 'real':
+                    if amount == 0:
+                        self.casino_system.add_balance(challenger_id, challenger_amount, currency)
+                        self.casino_system.add_balance(challenged_id, challenged_amount, currency)
+                    else:
+                        self.casino_system.add_balance(challenger_id, amount, currency)
+                        self.casino_system.add_balance(challenged_id, amount, currency)
+                else:
+                    if amount == 0:
+                        self.fake_currency_system.add_balance(challenger_id, challenge['guild_id'], "btc", challenger_balance, "Coinflip refund")
+                        self.fake_currency_system.add_balance(challenged_id, challenge['guild_id'], "btc", challenged_balance, "Coinflip refund")
+                    else:
+                        self.fake_currency_system.add_balance(challenger_id, challenge['guild_id'], "btc", amount, "Coinflip refund")
+                        self.fake_currency_system.add_balance(challenged_id, challenge['guild_id'], "btc", amount, "Coinflip refund")
+                
+                await interaction.edit_original_response(
+                    embed=discord.Embed(
+                        title="❌ Coinflip Failed",
+                        description="Failed to execute coinflip. Balances have been refunded.",
+                        color=0xe74c3c
+                    ),
+                    view=None
+                )
+                return
+            
+            # Award winnings to winner
+            if mode == 'real':
+                self.casino_system.add_balance(result['winner_id'], transfer_amount, currency)
+            else:
+                self.fake_currency_system.add_balance(result['winner_id'], challenge['guild_id'], "btc", transfer_amount, "Coinflip win")
+            
+            # Create final result embed
+            coin_emoji = "🔵" if result['coin_result'] == "heads" else "🔴"
+            winner_mention = f"<@{result['winner_id']}>"
+            loser_mention = f"<@{result['loser_id']}>"
+            
+            embed = discord.Embed(
+                title=f"🪙 Coinflip Result: {result['coin_result'].title()}! {coin_emoji}",
+                description=f"**🎉 Winner:** {winner_mention}\n**😔 Loser:** {loser_mention}",
+                color=0x27ae60
+            )
+            
+            # Show final wager with conversion if applicable
+            final_wager_text = self.format_wager_display(challenge, conversion_info)
+            embed.add_field(name="💰 Total Prize", value=final_wager_text, inline=True)
+            
+            # Show player choices
+            choices_text = f"{winner_mention}: **{challenge['challenger_choice' if result['winner_id'] == challenger_id else 'challenged_choice'].title()}** ✅\n"
+            choices_text += f"{loser_mention}: **{challenge['challenged_choice' if result['winner_id'] == challenger_id else 'challenger_choice'].title()}** ❌"
+            embed.add_field(name="🎯 Player Choices", value=choices_text, inline=True)
+            
+            embed.add_field(
+                name="📊 Result",
+                value=f"Coin landed on **{result['coin_result'].title()}** {coin_emoji}",
+                inline=False
+            )
+            
+            if conversion_info and mode == 'real':
+                embed.set_footer(text=f"Conversion rates at time of flip{conversion_info.replace('💱 **Value:**', ' •')}")
+            
+            await interaction.edit_original_response(embed=embed, view=None)
+            
+        except Exception as e:
+            logger.error(f"Error executing coinflip: {e}")
+            await interaction.edit_original_response(
+                embed=discord.Embed(
+                    title="❌ Coinflip Error",
+                    description="An error occurred during the coinflip. Please try again.",
+                    color=0xe74c3c
+                ),
+                view=None
+            )
     
     async def execute_coinflip(self, interaction: discord.Interaction, challenge: dict):
         """Execute the coinflip and determine winner"""

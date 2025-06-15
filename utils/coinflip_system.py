@@ -193,7 +193,7 @@ class CoinflipSystem:
             logger.error(f"Error setting coinflip choice: {e}")
             return False
     
-    async def execute_flip(self, challenge_id: int) -> Optional[Dict]:
+    def execute_flip(self, challenge_id: int, actual_transfer_amount: float = None) -> Optional[Dict]:
         """Execute the coinflip and determine winner with balance transfer"""
         try:
             conn = sqlite3.connect(self.db_path, timeout=30.0)
@@ -234,68 +234,12 @@ class CoinflipSystem:
             # Handle balance transfers based on mode and amount
             transfer_amount = amount
             
-            # For versus mode (amount = 0), transfer entire balance
-            if amount == 0:
-                try:
-                    if mode == 'real':
-                        # Real cryptocurrency - get loser's entire balance
-                        from utils.casino_system import casino_system
-                        
-                        # Get loser's balance
-                        loser_balance = casino_system.get_balance(loser_id)
-                        transfer_amount = loser_balance.get(currency, 0)
-                        
-                        if transfer_amount > 0:
-                            # Transfer entire balance from loser to winner
-                            await casino_system.update_user_balance(
-                                loser_id, currency, -transfer_amount, 'subtract', 
-                                f"Coinflip versus loss - all balance to user {winner_id}"
-                            )
-                            await casino_system.update_user_balance(
-                                winner_id, currency, transfer_amount, 'add', 
-                                f"Coinflip versus win - all balance from user {loser_id}"
-                            )
-                            
-                    else:
-                        # Fake currency - get loser's entire balance
-                        from utils.fake_currency_system import fake_currency_system
-                        
-                        # Get loser's fake currency balance
-                        transfer_amount = fake_currency_system.get_balance(loser_id, guild_id)
-                        
-                        if transfer_amount > 0:
-                            # Transfer entire fake balance from loser to winner
-                            fake_currency_system.update_fake_balance(
-                                loser_id, guild_id, 'fake', -transfer_amount, 
-                                'coinflip_versus_loss', f"Coinflip versus loss - all balance to user {winner_id}"
-                            )
-                            fake_currency_system.update_fake_balance(
-                                winner_id, guild_id, 'fake', transfer_amount, 
-                                'coinflip_versus_win', f"Coinflip versus win - all balance from user {loser_id}"
-                            )
-                            
-                except Exception as e:
-                    logger.error(f"Error transferring versus balances in coinflip: {e}")
-                    conn.close()
-                    return None
+            # Use the actual transfer amount provided (calculated in the view)
+            if actual_transfer_amount:
+                transfer_amount = actual_transfer_amount
             else:
-                # Regular coinflip with specific amount
-                try:
-                    if mode == 'real':
-                        # Real cryptocurrency transfer - use casino system
-                        from utils.casino_system import casino_system
-                        
-                        # Get both users' balances
-                        winner_account = casino_system.get_user_account(winner_id)
-                        loser_account = casino_system.get_user_account(loser_id)
-                        
-                        if not winner_account or not loser_account:
-                            conn.close()
-                            return None
-                        
-                        # Check if loser has enough balance
-                        loser_balance = loser_account.get(f'{currency}_balance', 0)
-                        if loser_balance < transfer_amount:
+                # For regular challenges, double the amount
+                transfer_amount = amount * 2 if amount > 0 else 0
                             transfer_amount = loser_balance  # Transfer all available balance
                         
                         if transfer_amount > 0:
