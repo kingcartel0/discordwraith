@@ -108,21 +108,17 @@ class ClaudeProvider(AIProvider):
                 "anthropic-version": "2023-06-01"
             }
             
-            # Clean HTML content and ensure proper formatting
-            clean_content = html_content[:4000].replace('\n', ' ').replace('\r', '')
+            # Clean and limit HTML content 
+            clean_content = html_content[:2500].replace('\n', ' ').replace('\r', '').replace('"', "'").strip()
             
             payload = {
                 "model": "claude-3-haiku-20240307",
-                "max_tokens": 800,
+                "max_tokens": 600,
+                "system": "You extract AQW item data from HTML. Return only valid JSON.",
                 "messages": [
                     {
                         "role": "user",
-                        "content": f"""Extract AQW item data from HTML. Item name: {item_name}
-
-HTML content: {clean_content}
-
-Return only valid JSON with these exact fields:
-{{"name": "item name", "description": "item description", "location": "where to get it", "price": "cost or N/A", "sellback": "sellback price or N/A", "rarity": "rarity level", "type": "item type", "special_notes": "special info or empty", "images": [], "stats": {{}}}}"""
+                        "content": f"Extract data for '{item_name}' from HTML: {clean_content}\n\nReturn JSON: {{\"name\":\"{item_name}\",\"description\":\"...\",\"location\":\"...\",\"price\":\"...\",\"sellback\":\"...\",\"rarity\":\"...\",\"type\":\"...\",\"special_notes\":\"\",\"images\":[],\"stats\":{{}}}}"
                     }
                 ]
             }
@@ -135,8 +131,12 @@ Return only valid JSON with these exact fields:
                         return None
                     elif response.status == 400:
                         error_text = await response.text()
-                        logger.error(f"Claude API 400 error: {error_text}")
-                        self.disable("Bad request format")
+                        if "credit balance is too low" in error_text.lower():
+                            logger.warning(f"Claude API: Insufficient credits")
+                            self.disable("Insufficient credits")
+                        else:
+                            logger.error(f"Claude API 400 error: {error_text}")
+                            self.disable("Bad request format")
                         return None
                     elif response.status != 200:
                         logger.error(f"Claude API error: {response.status}")
