@@ -11892,15 +11892,29 @@ async def slash_set_drop_channel(interaction: discord.Interaction, channel: disc
     await interaction.response.defer(ephemeral=True)
     
     try:
+        # Check if configuration already exists
+        existing_config = gift_drop_system.get_drop_config(interaction.guild_id)
+        is_update = existing_config is not None
+        
         success = gift_drop_system.set_drop_channel(interaction.guild_id, channel.id, interval_minutes)
         
         if success:
+            title = "✅ Drop Interval Updated" if is_update else "✅ Drop Channel Configured"
+            description = f"Automated gift drop interval updated to {interval_minutes} minutes in {channel.mention}" if is_update else f"Automated gift drops enabled in {channel.mention}"
+            
             embed = discord.Embed(
-                title="✅ Drop Channel Configured",
-                description=f"Automated gift drops enabled in {channel.mention}",
+                title=title,
+                description=description,
                 color=0x00ff00,
                 timestamp=discord.utils.utcnow()
             )
+            
+            if is_update and existing_config:
+                embed.add_field(
+                    name="🔄 Changes Made",
+                    value=f"**Previous Interval:** {existing_config['interval_minutes']} minutes\n**New Interval:** {interval_minutes} minutes",
+                    inline=False
+                )
             
             embed.add_field(
                 name="⏰ Interval",
@@ -11923,7 +11937,10 @@ async def slash_set_drop_channel(interaction: discord.Interaction, channel: disc
             embed.set_footer(text="Gift Drop System • Bot Manager Configuration")
             
             # Send debug log
-            await gift_drop_system.send_debug_log(interaction.guild_id, f"Drop channel configured: {channel.mention} with {interval_minutes} minute intervals")
+            if is_update and existing_config:
+                await gift_drop_system.send_debug_log(interaction.guild_id, f"Drop interval updated: {existing_config['interval_minutes']} → {interval_minutes} minutes in {channel.mention}")
+            else:
+                await gift_drop_system.send_debug_log(interaction.guild_id, f"Drop channel configured: {channel.mention} with {interval_minutes} minute intervals")
             
             await interaction.followup.send(embed=embed, ephemeral=True)
         else:
