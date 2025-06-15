@@ -151,6 +151,9 @@ except Exception as e:
 import time
 bot_start_time = time.time()
 
+# Set bot start time attribute for API access
+bot._start_time = bot_start_time
+
 # Startup message about potential rate limiting
 logger.info("Starting Discord bot...")
 logger.info("Note: If the bot is in many servers (100+), Discord may rate limit the initial connection")

@@ -66,12 +66,28 @@ class BotAPI:
                 if self.status_monitor.last_successful_source:
                     active_sources = 1
             
+            # Calculate proper uptime in seconds
+            start_time = getattr(self.bot, '_start_time', None)
+            if start_time:
+                uptime_seconds = (datetime.utcnow().timestamp() - start_time)
+            else:
+                # Fallback to environment variable or 0
+                import os
+                try:
+                    env_start = os.getenv('BOT_START_TIME')
+                    if env_start:
+                        uptime_seconds = (datetime.utcnow().timestamp() - float(env_start))
+                    else:
+                        uptime_seconds = 0
+                except (ValueError, TypeError):
+                    uptime_seconds = 0
+            
             monitoring_data = {
                 'bot_status': 'online' if self.bot.is_ready() else 'offline',
                 'guild_count': guild_count,
                 'configured_guilds': configured_guilds,
                 'success_rate': success_rate,
-                'uptime_seconds': getattr(self.bot, '_start_time', 0),
+                'uptime_seconds': max(0, uptime_seconds),  # Ensure non-negative
                 'avg_response_time': getattr(self.status_monitor, 'avg_response_time', 85),
                 'total_checks': getattr(self.status_monitor, 'check_count', 0),
                 'active_api_sources': active_sources,

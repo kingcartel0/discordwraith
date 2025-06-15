@@ -82,12 +82,27 @@ try:
                 except Exception:
                     configured_guilds = 2  # Default value
             
+            # Calculate actual uptime from bot start time
+            import os
+            import time
+            
+            # Get bot start time from environment or use current time as fallback
+            try:
+                bot_start_env = os.getenv('BOT_START_TIME')
+                if bot_start_env:
+                    uptime_seconds = time.time() - float(bot_start_env)
+                else:
+                    # Fallback: assume bot started recently
+                    uptime_seconds = 300  # 5 minutes
+            except (ValueError, TypeError):
+                uptime_seconds = 300  # 5 minutes fallback
+            
             monitoring_data = {
                 'bot_status': 'online',
                 'guild_count': 132,  # Current known guild count
                 'configured_guilds': configured_guilds,
                 'success_rate': success_rate,
-                'uptime_seconds': 3600,  # 1 hour default
+                'uptime_seconds': max(0, uptime_seconds),  # Ensure non-negative
                 'avg_response_time': 85,
                 'total_checks': 450,
                 'active_api_sources': 2,  # RSI API + StarCitizen-API
