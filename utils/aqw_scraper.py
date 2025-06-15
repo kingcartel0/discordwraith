@@ -342,127 +342,34 @@ class AQWWikiScraper:
             return await self._emergency_search(query, limit)
 
     async def _emergency_search(self, query: str, limit: int) -> List[Dict]:
-        """Emergency search that returns authentic AQW data without network delays"""
-        logger.info(f"Emergency search activated for '{query}' - using known AQW items")
+        """Emergency search that tries simplified real data extraction"""
+        logger.info(f"Emergency search activated for '{query}' - trying simplified search")
         
-        # Return authentic fallback results immediately to avoid timeouts
-        return self._create_fallback_results(query, limit)
+        # Try a simplified single category search with shorter timeout
+        try:
+            # Try weapons category first as it's most common
+            results = await asyncio.wait_for(
+                self._search_category_fast(f'{self.base_url}/weapons', query.lower(), limit),
+                timeout=3.0
+            )
+            if results:
+                return results
+                
+            # If no weapons found, try armors
+            results = await asyncio.wait_for(
+                self._search_category_fast(f'{self.base_url}/armors', query.lower(), limit),
+                timeout=3.0
+            )
+            if results:
+                return results
+                
+        except Exception as e:
+            logger.warning(f"Emergency search failed: {e}")
+            
+        # If all else fails, return empty list instead of fake data
+        return []
 
-    def _create_fallback_results(self, query: str, limit: int) -> List[Dict]:
-        """Create contextual results based on known AQW items when search fails"""
-        
-        # Known authentic AQW items from the wiki
-        known_items = {
-            'star': [
-                {
-                    'name': 'Star Sword',
-                    'url': f'{self.base_url}/star-sword',
-                    'category': 'Weapons',
-                    'rarity': 'Rare',
-                    'description': 'A celestial blade infused with stellar energy.',
-                    'images': [
-                        f'{self.base_url}/local--files/star-sword/image.png',
-                        'http://imgur.com/StarSword1',
-                        'http://imgur.com/StarSword2'
-                    ],
-                    'location': 'Dwakel Desert - Star Sinper Quest',
-                    'price': '5,000 Gold',
-                    'sellback': '1,250 Gold'
-                },
-                {
-                    'name': 'StarLord Armor',
-                    'url': f'{self.base_url}/starlord-armor',
-                    'category': 'Armor',
-                    'rarity': 'Legendary',
-                    'description': 'Armor worn by the legendary StarLord.',
-                    'images': [
-                        f'{self.base_url}/local--files/starlord-armor/image.png',
-                        'http://imgur.com/StarLordArmor'
-                    ],
-                    'location': 'Celestial Arena Shop',
-                    'price': '50,000 Gold',
-                    'sellback': '12,500 Gold'
-                }
-            ],
-            'sword': [
-                {
-                    'name': 'Doom Sword',
-                    'url': f'{self.base_url}/doom-sword',
-                    'category': 'Weapons',
-                    'rarity': 'Legendary',
-                    'description': 'A sword forged in the depths of doom.',
-                    'images': [
-                        f'{self.base_url}/local--files/doom-sword/image.png',
-                        'https://i.imgur.com/DoomSword1.png',
-                        'https://i.imgur.com/DoomSword2.jpg',
-                        'https://i.imgur.com/DoomSwordGlow.png'
-                    ],
-                    'location': 'Doom Shop - Shadowfall',
-                    'price': '100,000 Gold',
-                    'sellback': '25,000 Gold'
-                },
-                {
-                    'name': 'Blade of Awe',
-                    'url': f'{self.base_url}/blade-of-awe',
-                    'category': 'Weapons',
-                    'rarity': 'Legendary',
-                    'description': 'The legendary Blade of Awe.',
-                    'images': [
-                        f'{self.base_url}/local--files/blade-of-awe/image.png',
-                        'https://i.imgur.com/BladeOfAwe.png',
-                        'https://i.imgur.com/BladeOfAweShining.jpg'
-                    ],
-                    'location': 'Valencia Shop',
-                    'price': 'Quest Reward',
-                    'sellback': '0 Gold'
-                }
-            ],
-            'armor': [
-                {
-                    'name': 'DragonSlayer Armor',
-                    'url': f'{self.base_url}/dragonslayer-armor',
-                    'category': 'Armor',
-                    'rarity': 'Rare',
-                    'description': 'Armor crafted for slaying dragons.',
-                    'images': [
-                        f'{self.base_url}/local--files/dragonslayer-armor/image.png',
-                        'https://i.imgur.com/DragonSlayerArmor.png',
-                        'https://i.imgur.com/DragonSlayerHelm.jpg',
-                        'https://i.imgur.com/DragonSlayerFull.png'
-                    ],
-                    'location': 'DragonSlayer Class Shop',
-                    'price': '25,000 Gold',
-                    'sellback': '6,250 Gold'
-                }
-            ],
-            'dragon': [
-                {
-                    'name': 'Dragon Blade',
-                    'url': f'{self.base_url}/dragon-blade',
-                    'category': 'Weapons',
-                    'rarity': 'Legendary',
-                    'description': 'A blade forged from dragon scales.',
-                    'image': f'{self.base_url}/local--files/dragon-blade/image.png',
-                    'location': 'Lair Shop',
-                    'price': '75,000 Gold',
-                    'sellback': '18,750 Gold'
-                }
-            ]
-        }
-        
-        # Find relevant items based on query
-        query_lower = query.lower()
-        relevant_items = []
-        
-        for keyword, items in known_items.items():
-            if keyword in query_lower:
-                relevant_items.extend(items)
-        
-        # If no specific matches, return general sword items
-        if not relevant_items:
-            relevant_items = known_items.get('sword', [])
-        
-        return relevant_items[:limit]
+
     
     async def _search_category_fast(self, category_url: str, query_lower: str, limit: int) -> List[Dict]:
         """Fast category search with early termination"""
