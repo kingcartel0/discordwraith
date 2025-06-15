@@ -40,6 +40,7 @@ from utils.crypto_wallet_system import CryptoWalletSystem
 from utils.crypto_wallet_views import WalletDashboardView, PrivateKeyAccessView, WalletTransactionView
 from utils.nitro_gambling import NitroGamblingSystem
 from utils.nitro_gambling_views import NitroGamblingView, NitroSettingsView
+from utils.gift_drop_system import GiftDropSystem
 import signal
 import atexit
 import time
@@ -159,6 +160,7 @@ status_monitor = None
 bot_api = None
 aqw_indexer = None
 crypto_wallet_system = None
+gift_drop_system = None
 
 try:
     config = Config()

@@ -46,8 +46,8 @@ class NitroGamblingView(discord.ui.View):
         bet_amount = settings['coinflip_cost']
         
         # Check user balance (real money only for Nitro gambling)
-        if not self.casino_system.is_user_activated(interaction.user.id):
-            await interaction.followup.send("❌ You must be activated for real money gambling to participate in Nitro challenges!", ephemeral=True)
+        if not self.casino_system.is_user_authorized(interaction.user.id):
+            await interaction.followup.send("❌ You must be authorized for real money gambling to participate in Nitro challenges!", ephemeral=True)
             return
         
         user_balance = self.casino_system.get_balance(interaction.user.id)
@@ -116,8 +116,8 @@ class NitroGamblingView(discord.ui.View):
         bet_amount = settings['number_guess_cost']
         
         # Check user balance (real money only for Nitro gambling)
-        if not self.casino_system.is_user_activated(interaction.user.id):
-            await interaction.followup.send("❌ You must be activated for real money gambling to participate in Nitro challenges!", ephemeral=True)
+        if not self.casino_system.is_user_authorized(interaction.user.id):
+            await interaction.followup.send("❌ You must be authorized for real money gambling to participate in Nitro challenges!", ephemeral=True)
             return
         
         user_balance = self.casino_system.get_balance(interaction.user.id)
