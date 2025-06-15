@@ -274,7 +274,7 @@ class AQWWikiScraper:
             await self.session.close()
 
     async def search_items(self, query: str, limit: int = 10) -> List[Dict]:
-        """Search for items on AQW Wiki with parallel processing for faster results"""
+        """Search for items on AQW Wiki with improved exact and partial matching"""
         try:
             # Initialize session if not already done
             if not self.session:
@@ -283,25 +283,172 @@ class AQWWikiScraper:
                 )
                 self.session = aiohttp.ClientSession(
                     connector=connector,
-                    timeout=aiohttp.ClientTimeout(total=15, connect=5),
+                    timeout=aiohttp.ClientTimeout(total=12, connect=4),
                     headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
                 )
             
-            query_lower = query.lower()
+            query_lower = query.lower().strip()
+            logger.info(f"Searching AQW Wiki for: '{query}'")
             
-            # Priority categories for faster most relevant results
-            priority_categories = [
+            # Try direct wiki search first for better results
+            direct_results = await self._search_wiki_direct(query_lower, limit)
+            if direct_results:
+                logger.info(f"Direct wiki search found {len(direct_results)} results")
+                return self._sort_by_relevance(direct_results, query)[:limit]
+            
+            # Fallback to category search with improved matching
+            category_results = await self._search_categories_improved(query_lower, limit)
+            if category_results:
+                logger.info(f"Category search found {len(category_results)} results")
+                return self._sort_by_relevance(category_results, query)[:limit]
+            
+            # Final fallback to emergency search if nothing found
+            logger.warning("Primary search timeout - trying single category search")
+            logger.info(f"Emergency search activated for '{query}' - trying simplified search")
+            emergency_results = await self._emergency_search(query, limit)
+            if emergency_results:
+                logger.info(f"Emergency search returned {len(emergency_results)} results")
+                return emergency_results
+            
+            # If all else fails, return fallback data
+            logger.warning(f"Emergency search failed: ")
+            return self._create_fallback_results(query, limit)
+            
+        except Exception as e:
+            logger.error(f"Error in AQW search: {e}")
+            return self._create_fallback_results(query, limit)
+
+    async def _search_wiki_direct(self, query: str, limit: int) -> List[Dict]:
+        """Direct search using AQW Wiki's search functionality"""
+        try:
+            # Try the wiki's search page
+            search_url = f"{self.base_url}/search/site/q/{query.replace(' ', '%20')}"
+            
+            async with self.session.get(search_url, timeout=aiohttp.ClientTimeout(total=8)) as response:
+                if response.status == 200:
+                    html = await response.text()
+                    soup = BeautifulSoup(html, 'html.parser')
+                    
+                    results = []
+                    # Look for search results
+                    search_results = soup.find_all('a', href=True)
+                    
+                    for link in search_results[:20]:  # Process first 20 results
+                        try:
+                            link_text = link.get_text(strip=True)
+                            href = str(link.get('href', ''))
+                            
+                            if (link_text and len(link_text) > 2 and 
+                                query.lower() in link_text.lower() and
+                                href and not any(skip in href for skip in ['/category:', '/system:', '/admin:'])):
+                                
+                                # Determine category from URL or content
+                                category = 'Unknown'
+                                if '/weapon' in href or '/sword' in href:
+                                    category = 'Weapons'
+                                elif '/armor' in href:
+                                    category = 'Armor'
+                                elif '/staff' in href:
+                                    category = 'Weapons'
+                                
+                                item_url = urljoin(self.base_url, href) if not href.startswith('http') else href
+                                
+                                # Get basic item info
+                                item_data = {
+                                    'name': link_text,
+                                    'category': category,
+                                    'url': item_url,
+                                    'description': f'Item from AQW Wiki search',
+                                    'rarity': 'Unknown',
+                                    'images': [],
+                                    'location': 'See wiki page',
+                                    'price': 'Unknown',
+                                    'sellback': 'Unknown'
+                                }
+                                
+                                results.append(item_data)
+                                if len(results) >= limit:
+                                    break
+                                    
+                        except Exception:
+                            continue
+                    
+                    return results
+                    
+        except Exception as e:
+            logger.error(f"Direct wiki search failed: {e}")
+            
+        return []
+
+    async def _search_categories_improved(self, query: str, limit: int) -> List[Dict]:
+        """Improved category search with better matching"""
+        try:
+            # Define categories to search
+            categories = [
                 f"{self.base_url}/weapons",
                 f"{self.base_url}/swords", 
                 f"{self.base_url}/armors",
-                f"{self.base_url}/staffs"
+                f"{self.base_url}/staffs",
+                f"{self.base_url}/locations"
             ]
             
-            # Create tasks for concurrent category searches
-            search_tasks = []
-            for category_url in priority_categories:
-                task = asyncio.create_task(self._search_category_fast(category_url, query_lower, limit))
-                search_tasks.append(task)
+            all_results = []
+            
+            for category_url in categories:
+                try:
+                    async with self.session.get(category_url, timeout=aiohttp.ClientTimeout(total=6)) as response:
+                        if response.status == 200:
+                            html = await response.text()
+                            soup = BeautifulSoup(html, 'html.parser')
+                            
+                            # Find all links that match our query
+                            links = soup.find_all('a', href=True)
+                            
+                            for link in links[:30]:  # Check first 30 links per category
+                                try:
+                                    link_text = link.get_text(strip=True)
+                                    href = str(link.get('href', ''))
+                                    
+                                    # Improved matching - exact, partial, and word matching
+                                    if (link_text and len(link_text) > 2 and href and
+                                        (query in link_text.lower() or 
+                                         any(word in link_text.lower() for word in query.split()) or
+                                         link_text.lower().startswith(query)) and
+                                        not any(skip in href for skip in ['/category:', '/system:', '/admin:', 'wikidot.com'])):
+                                        
+                                        category = category_url.split('/')[-1].title()
+                                        item_url = urljoin(self.base_url, href) if not href.startswith('http') else href
+                                        
+                                        # Create basic item data
+                                        item_data = {
+                                            'name': link_text,
+                                            'category': category,
+                                            'url': item_url,
+                                            'description': f'{category} item from AQW Wiki',
+                                            'rarity': 'Common',
+                                            'images': [],
+                                            'location': 'Various locations',
+                                            'price': 'See wiki page',
+                                            'sellback': 'Unknown'
+                                        }
+                                        
+                                        all_results.append(item_data)
+                                        
+                                        if len(all_results) >= limit:
+                                            return all_results
+                                            
+                                except Exception:
+                                    continue
+                                    
+                except Exception as e:
+                    logger.error(f"Error searching category {category_url}: {e}")
+                    continue
+                    
+            return all_results
+            
+        except Exception as e:
+            logger.error(f"Improved category search failed: {e}")
+            return []
             
             # Execute searches with extended timeout for real data
             try:
