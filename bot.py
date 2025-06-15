@@ -4303,6 +4303,9 @@ class PersistentVerificationPanelView(discord.ui.View):
 
     @discord.ui.button(label='🚀 Start Verification', style=discord.ButtonStyle.secondary, custom_id='persistent_panel_verification_button')
     async def verification_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        # Enhanced logging for debugging persistence issues
+        logger.info(f"Verification panel button clicked by {interaction.user} (ID: {interaction.user.id}) in guild {interaction.guild.id}")
+        
         # Handle unknown interactions gracefully
         try:
             # Check if interaction is expired before processing
@@ -4312,17 +4315,27 @@ class PersistentVerificationPanelView(discord.ui.View):
                 
             modal = VerificationModal()
             await interaction.response.send_modal(modal)
-            logger.debug(f"Sent verification modal to {interaction.user} from panel")
+            logger.info(f"Successfully sent verification modal to {interaction.user} from persistent panel")
             
         except discord.InteractionResponded:
             logger.warning(f"Interaction already responded for panel verification button from {interaction.user}")
             return
         except discord.NotFound:
-            logger.warning(f"Interaction not found (expired/unknown) for panel verification button from {interaction.user}")
+            logger.error(f"Interaction not found (expired/unknown) for panel verification button from {interaction.user} - this indicates persistence failure")
+            try:
+                # Try to send an error message if possible
+                embed = discord.Embed(
+                    title="❌ Button Expired",
+                    description="This verification panel button has expired. Please ask an admin to create a new panel with `/verification_panel`.",
+                    color=discord.Color.red()
+                )
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+            except:
+                pass
             return
         except discord.HTTPException as e:
             if e.status == 404:
-                logger.warning(f"Unknown interaction for panel verification button from {interaction.user}")
+                logger.error(f"Unknown interaction (404) for panel verification button from {interaction.user} - persistence system failed")
                 return
             logger.error(f"HTTP error in panel verification button: {e}")
         except Exception as e:
@@ -4331,7 +4344,7 @@ class PersistentVerificationPanelView(discord.ui.View):
                 if not interaction.response.is_done():
                     embed = discord.Embed(
                         title="❌ Error",
-                        description="An error occurred. Please try again.",
+                        description="An error occurred. Please try again or contact an administrator.",
                         color=discord.Color.red()
                     )
                     await interaction.response.send_message(embed=embed, ephemeral=True)
@@ -10471,17 +10484,25 @@ async def fake_casino_command(interaction: discord.Interaction):
 async def on_ready():
     """Bot ready event - register persistent views"""
     try:
-        # Register existing persistent views that have proper custom_id settings
+        # Register only essential persistent views to avoid import conflicts
+        
+        # Core verification views - these are the critical ones for the user's issue
+        bot.add_view(PersistentVerificationPanelView())
+        bot.add_view(PersistentVerificationView())
+        bot.add_view(PersistentCompleteVerificationView(""))
+        bot.add_view(PersistentProfileConfirmationView("", 0))
+        bot.add_view(PersistentWipeConfirmationView())
+        
+        # Essential system views
         bot.add_view(PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0))
         bot.add_view(RestartConfirmationView())
         
-        # Note: Fake currency views don't need persistence registration as they are created per-interaction
-        # They will be automatically handled when users interact with the commands
-        
-        logger.info("Persistent views registered successfully")
+        logger.info("Critical persistent views registered successfully - verification panel buttons should now work after restarts")
         
     except Exception as e:
         logger.error(f"Error registering persistent views: {e}")
+        # Continue startup even if view registration fails
+        pass
 
 # ==================== MAIN EXECUTION ====================
 
