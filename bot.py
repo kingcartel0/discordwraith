@@ -1183,24 +1183,36 @@ async def load_guild_configurations():
 def get_guild_organization(guild_id: int) -> str:
     """Get organization for a specific guild, fallback to default"""
     try:
-        # Create fresh database connection to avoid caching issues
-        fresh_guild_db = GuildConfigDatabase()
-        guild_org = fresh_guild_db.get_organization(guild_id)
-        return guild_org if guild_org else config.SC_ORGANIZATION
+        if guild_config_db:
+            guild_org = guild_config_db.get_organization(guild_id)
+            if guild_org:
+                logger.debug(f"Found guild-specific organization for {guild_id}: {guild_org}")
+                return guild_org
+        
+        # Fallback to default if no guild-specific setting
+        fallback = config.SC_ORGANIZATION if config else "CARTEL"
+        logger.debug(f"Using fallback organization for {guild_id}: {fallback}")
+        return fallback
     except Exception as e:
         logger.error(f"Error getting guild organization for {guild_id}: {e}")
-        return config.SC_ORGANIZATION
+        return config.SC_ORGANIZATION if config else "CARTEL"
 
 def get_guild_verified_role(guild_id: int) -> str:
     """Get verified role for a specific guild, fallback to default"""
     try:
-        # Create fresh database connection to avoid caching issues
-        fresh_guild_db = GuildConfigDatabase()
-        guild_role = fresh_guild_db.get_verified_role_name(guild_id)
-        return guild_role if guild_role else config.VERIFIED_ROLE_NAME
+        if guild_config_db:
+            guild_role = guild_config_db.get_verified_role_name(guild_id)
+            if guild_role:
+                logger.debug(f"Found guild-specific verified role for {guild_id}: {guild_role}")
+                return guild_role
+        
+        # Fallback to default if no guild-specific setting
+        fallback = config.VERIFIED_ROLE_NAME if config else "Verified"
+        logger.debug(f"Using fallback verified role for {guild_id}: {fallback}")
+        return fallback
     except Exception as e:
         logger.error(f"Error getting guild verified role for {guild_id}: {e}")
-        return config.VERIFIED_ROLE_NAME
+        return config.VERIFIED_ROLE_NAME if config else "Verified"
 
 def get_guild_log_channel_id(guild_id: int) -> Optional[int]:
     """Get log channel ID for a specific guild, fallback to None"""
