@@ -11743,7 +11743,7 @@ async def slash_nitro_settings(interaction: discord.Interaction):
         inline=False
     )
     
-    view = NitroSettingsView(nitro_gambling_system, interaction.guild_id)
+    view = NitroSettingsView(nitro_gambling_system)
     await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
 @bot.tree.command(name="add-nitro-gift", description="Add encrypted Nitro gift links to the gambling pool (Bot Manager Only)")
