@@ -330,9 +330,14 @@ class NitroSettingsView(discord.ui.View):
         super().__init__(timeout=300)
         self.nitro_system = nitro_system
     
-    @discord.ui.button(label="⚙️ Configure Settings", style=discord.ButtonStyle.secondary, emoji="⚙️")
+    @discord.ui.button(label="⚙️ Basic Settings", style=discord.ButtonStyle.secondary, emoji="⚙️")
     async def configure_settings(self, interaction: discord.Interaction, button: discord.ui.Button):
         modal = NitroSettingsModal(self.nitro_system, interaction.guild.id)
+        await interaction.response.send_modal(modal)
+    
+    @discord.ui.button(label="⏱️ Cooldown Settings", style=discord.ButtonStyle.primary, emoji="⏱️")
+    async def cooldown_settings(self, interaction: discord.Interaction, button: discord.ui.Button):
+        modal = NitroCooldownModal(self.nitro_system, interaction.guild.id)
         await interaction.response.send_modal(modal)
 
 class NitroSettingsModal(discord.ui.Modal, title="⚙️ Nitro Gambling Settings"):
@@ -413,3 +418,87 @@ class NitroSettingsModal(discord.ui.Modal, title="⚙️ Nitro Gambling Settings
             await interaction.followup.send("❌ Invalid number format. Please check your inputs.", ephemeral=True)
         except Exception as e:
             await interaction.followup.send(f"❌ Error updating settings: {str(e)}", ephemeral=True)
+
+class NitroCooldownModal(discord.ui.Modal, title="⏱️ Cooldown & Limits Settings"):
+    def __init__(self, nitro_system, guild_id):
+        super().__init__()
+        self.nitro_system = nitro_system
+        self.guild_id = guild_id
+        
+        # Get current settings to pre-fill
+        settings = nitro_system.get_guild_settings(guild_id)
+    
+    coinflip_daily_limit = discord.ui.TextInput(
+        label="Coinflip Daily Limit",
+        placeholder="1",
+        required=True,
+        max_length=2
+    )
+    
+    number_guess_daily_limit = discord.ui.TextInput(
+        label="Number Guess Daily Limit",
+        placeholder="1", 
+        required=True,
+        max_length=2
+    )
+    
+    cooldown_hours = discord.ui.TextInput(
+        label="Cooldown Hours (between attempts)",
+        placeholder="24",
+        required=True,
+        max_length=3
+    )
+    
+    async def on_submit(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
+        
+        try:
+            # Parse inputs
+            coinflip_limit = int(self.coinflip_daily_limit.value)
+            number_guess_limit = int(self.number_guess_daily_limit.value)
+            cooldown_hrs = int(self.cooldown_hours.value)
+            
+            # Validate ranges
+            if coinflip_limit < 1 or coinflip_limit > 10:
+                await interaction.followup.send("❌ Coinflip daily limit must be between 1-10", ephemeral=True)
+                return
+            
+            if number_guess_limit < 1 or number_guess_limit > 10:
+                await interaction.followup.send("❌ Number guess daily limit must be between 1-10", ephemeral=True)
+                return
+                
+            if cooldown_hrs < 1 or cooldown_hrs > 168:  # Max 1 week
+                await interaction.followup.send("❌ Cooldown hours must be between 1-168 (1 week)", ephemeral=True)
+                return
+            
+            # Update cooldown settings
+            success = self.nitro_system.update_guild_settings(
+                self.guild_id,
+                updated_by=interaction.user.id,
+                coinflip_daily_limit=coinflip_limit,
+                number_guess_daily_limit=number_guess_limit,
+                cooldown_hours=cooldown_hrs
+            )
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Cooldown Settings Updated",
+                    description="Nitro gambling cooldown settings have been updated successfully!",
+                    color=0x00ff00
+                )
+                embed.add_field(name="Coinflip Daily Limit", value=str(coinflip_limit), inline=True)
+                embed.add_field(name="Number Guess Daily Limit", value=str(number_guess_limit), inline=True)
+                embed.add_field(name="Cooldown Period", value=f"{cooldown_hrs} hours", inline=True)
+                embed.add_field(name="How It Works", 
+                              value=f"Users can play each game {coinflip_limit}/{number_guess_limit} times, "
+                                   f"then wait {cooldown_hrs} hours before playing again", 
+                              inline=False)
+                
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                await interaction.followup.send("❌ Failed to update cooldown settings. Please try again.", ephemeral=True)
+                
+        except ValueError:
+            await interaction.followup.send("❌ Invalid number format. Please enter whole numbers only.", ephemeral=True)
+        except Exception as e:
+            await interaction.followup.send(f"❌ Error updating cooldown settings: {str(e)}", ephemeral=True)

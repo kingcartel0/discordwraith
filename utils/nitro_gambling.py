@@ -57,6 +57,9 @@ class NitroGamblingSystem:
             number_guess_cost REAL DEFAULT 0.0025,
             number_range_min INTEGER DEFAULT 1,
             number_range_max INTEGER DEFAULT 10,
+            coinflip_daily_limit INTEGER DEFAULT 1,
+            number_guess_daily_limit INTEGER DEFAULT 1,
+            cooldown_hours INTEGER DEFAULT 24,
             updated_by INTEGER NOT NULL,
             updated_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )''')
@@ -71,6 +74,9 @@ class NitroGamblingSystem:
             number_guess_cost REAL DEFAULT 0.0025,
             number_range_min INTEGER DEFAULT 1,
             number_range_max INTEGER DEFAULT 10,
+            coinflip_daily_limit INTEGER DEFAULT 1,
+            number_guess_daily_limit INTEGER DEFAULT 1,
+            cooldown_hours INTEGER DEFAULT 24,
             updated_by INTEGER NOT NULL,
             updated_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )''')
@@ -208,6 +214,9 @@ class NitroGamblingSystem:
                     "number_guess_cost": result[5],
                     "number_range_min": result[6],
                     "number_range_max": result[7],
+                    "coinflip_daily_limit": result[8] if len(result) > 8 else 1,
+                    "number_guess_daily_limit": result[9] if len(result) > 9 else 1,
+                    "cooldown_hours": result[10] if len(result) > 10 else 24,
                     "currency": "BTC"  # Default currency for display
                 }
             return {
@@ -219,6 +228,9 @@ class NitroGamblingSystem:
                 "number_guess_cost": 0.0025,
                 "number_range_min": 1,
                 "number_range_max": 10,
+                "coinflip_daily_limit": 1,
+                "number_guess_daily_limit": 1,
+                "cooldown_hours": 24,
                 "currency": "BTC"  # Default currency for display
             }
         except Exception as e:
@@ -243,18 +255,23 @@ class NitroGamblingSystem:
                 'coinflip_cost': kwargs.get('coinflip_cost', current.get('coinflip_cost', 0.0025)),
                 'number_guess_cost': kwargs.get('number_guess_cost', current.get('number_guess_cost', 0.0025)),
                 'number_range_min': kwargs.get('number_range_min', current.get('number_range_min', 1)),
-                'number_range_max': kwargs.get('number_range_max', current.get('number_range_max', 10))
+                'number_range_max': kwargs.get('number_range_max', current.get('number_range_max', 10)),
+                'coinflip_daily_limit': kwargs.get('coinflip_daily_limit', current.get('coinflip_daily_limit', 1)),
+                'number_guess_daily_limit': kwargs.get('number_guess_daily_limit', current.get('number_guess_daily_limit', 1)),
+                'cooldown_hours': kwargs.get('cooldown_hours', current.get('cooldown_hours', 24))
             }
             
             conn.execute(
                 '''INSERT OR REPLACE INTO guild_punishment_settings 
                    (guild_id, punishment_enabled, punishment_type, punishment_duration, 
-                    coinflip_cost, number_guess_cost, number_range_min, number_range_max, updated_by) 
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                    coinflip_cost, number_guess_cost, number_range_min, number_range_max,
+                    coinflip_daily_limit, number_guess_daily_limit, cooldown_hours, updated_by) 
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
                 (guild_id, settings['punishment_enabled'], settings['punishment_type'],
                  settings['punishment_duration'], settings['coinflip_cost'],
                  settings['number_guess_cost'], settings['number_range_min'],
-                 settings['number_range_max'], updated_by)
+                 settings['number_range_max'], settings['coinflip_daily_limit'],
+                 settings['number_guess_daily_limit'], settings['cooldown_hours'], updated_by)
             )
             conn.commit()
             conn.close()
@@ -406,7 +423,7 @@ class NitroGamblingSystem:
             return {"total_games": 0, "total_wins": 0, "total_losses": 0, "gifts_claimed": 0, "win_rate": 0}
     
     def check_daily_limit(self, user_id: int, guild_id: int, game_type: str) -> dict:
-        """Check if user can play based on daily limits with persistent cooldown tracking"""
+        """Check if user can play based on 24-hour cooldown with guild-configurable settings"""
         try:
             from datetime import datetime, timedelta
             import time
@@ -415,11 +432,22 @@ class NitroGamblingSystem:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA busy_timeout=30000")
             
-            # Get current date for tracking
-            current_date = datetime.now().strftime('%Y-%m-%d')
-            current_timestamp = time.time()
+            # Get guild settings for cooldown configuration
+            guild_settings = self.get_guild_settings(guild_id)
+            cooldown_hours = guild_settings.get('cooldown_hours', 24)
             
-            # Get or create daily record
+            if game_type == "coinflip":
+                max_attempts = guild_settings.get('coinflip_daily_limit', 1)
+            elif game_type == "number_guess":
+                max_attempts = guild_settings.get('number_guess_daily_limit', 1)
+            else:
+                conn.close()
+                return {"can_play": False, "error": "Invalid game type"}
+            
+            current_timestamp = time.time()
+            current_date = datetime.now().strftime('%Y-%m-%d')
+            
+            # Get user's cooldown record
             cursor = conn.execute(
                 '''SELECT coinflip_attempts, number_guess_attempts, 
                           last_coinflip_timestamp, last_number_guess_timestamp 
@@ -431,7 +459,7 @@ class NitroGamblingSystem:
             result = cursor.fetchone()
             
             if not result:
-                # Create new daily record
+                # Create new record for today
                 conn.execute(
                     '''INSERT INTO nitro_daily_limits 
                        (user_id, guild_id, date, coinflip_attempts, number_guess_attempts) 
@@ -439,34 +467,71 @@ class NitroGamblingSystem:
                     (user_id, guild_id, current_date)
                 )
                 conn.commit()
-                result = (0, 0, None, None)
+                conn.close()
+                return {
+                    "can_play": True,
+                    "attempts_today": 0,
+                    "max_attempts": max_attempts,
+                    "reset_time": f"{cooldown_hours} hours",
+                    "last_attempt": None
+                }
             
             coinflip_attempts, number_guess_attempts, last_coinflip, last_number_guess = result
             
-            # Check limits (1 per day for each game type)
+            # Check specific game type limits and cooldown
             if game_type == "coinflip":
-                attempts_today = coinflip_attempts
-                max_attempts = 1
+                attempts_today = coinflip_attempts or 0
                 last_attempt_timestamp = last_coinflip
-            elif game_type == "number_guess":
-                attempts_today = number_guess_attempts
-                max_attempts = 1
+            else:  # number_guess
+                attempts_today = number_guess_attempts or 0
                 last_attempt_timestamp = last_number_guess
-            else:
-                conn.close()
-                return {"can_play": False, "error": "Invalid game type"}
+            
+            # Check if user has reached max attempts
+            if attempts_today >= max_attempts and last_attempt_timestamp:
+                # Check if cooldown period has passed
+                cooldown_seconds = cooldown_hours * 3600
+                time_since_last = current_timestamp - float(last_attempt_timestamp)
+                
+                if time_since_last < cooldown_seconds:
+                    # Still in cooldown
+                    remaining_seconds = cooldown_seconds - time_since_last
+                    remaining_hours = int(remaining_seconds // 3600)
+                    remaining_minutes = int((remaining_seconds % 3600) // 60)
+                    
+                    if remaining_hours > 0:
+                        reset_time = f"{remaining_hours} hours {remaining_minutes} minutes"
+                    else:
+                        reset_time = f"{remaining_minutes} minutes"
+                    
+                    conn.close()
+                    return {
+                        "can_play": False,
+                        "attempts_today": attempts_today,
+                        "max_attempts": max_attempts,
+                        "reset_time": reset_time,
+                        "last_attempt": last_attempt_timestamp,
+                        "cooldown_active": True
+                    }
+                else:
+                    # Cooldown has expired, reset attempts for new period
+                    if game_type == "coinflip":
+                        conn.execute(
+                            '''UPDATE nitro_daily_limits 
+                               SET coinflip_attempts = 0, last_coinflip_timestamp = NULL
+                               WHERE user_id = ? AND guild_id = ? AND date = ?''',
+                            (user_id, guild_id, current_date)
+                        )
+                    else:
+                        conn.execute(
+                            '''UPDATE nitro_daily_limits 
+                               SET number_guess_attempts = 0, last_number_guess_timestamp = NULL
+                               WHERE user_id = ? AND guild_id = ? AND date = ?''',
+                            (user_id, guild_id, current_date)
+                        )
+                    conn.commit()
+                    attempts_today = 0
             
             can_play = attempts_today < max_attempts
-            
-            # Calculate reset time (next day at midnight)
-            tomorrow = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
-            reset_timestamp = tomorrow.timestamp()
-            hours_until_reset = (reset_timestamp - current_timestamp) / 3600
-            
-            if hours_until_reset < 1:
-                reset_time = f"{int((reset_timestamp - current_timestamp) / 60)} minutes"
-            else:
-                reset_time = f"{int(hours_until_reset)} hours {int(((reset_timestamp - current_timestamp) % 3600) / 60)} minutes"
             
             conn.close()
             
@@ -474,8 +539,9 @@ class NitroGamblingSystem:
                 "can_play": can_play,
                 "attempts_today": attempts_today,
                 "max_attempts": max_attempts,
-                "reset_time": reset_time,
-                "last_attempt": last_attempt_timestamp
+                "reset_time": f"{cooldown_hours} hours after last attempt",
+                "last_attempt": last_attempt_timestamp,
+                "cooldown_active": False
             }
             
         except Exception as e:
