@@ -320,27 +320,30 @@ class ImageNavigationView(discord.ui.View):
         # Combine all text for comprehensive rarity detection
         combined_text = f"{rarity} {description} {name}"
         
-        # Enhanced rarity detection with multiple keywords
-        if any(keyword in combined_text for keyword in ['legend', 'artifact', 'mythic']):
-            return 0xff6b35  # Orange for legendary/artifact
-        elif any(keyword in combined_text for keyword in ['doom', 'doomwood', 'sepulchure']):
+        # Enhanced rarity detection with comprehensive color mapping
+        combined_text_lower = combined_text.lower()
+        
+        # Match the enhanced rarity detection from the scraper
+        if any(keyword in combined_text_lower for keyword in ['legendary', 'legend', 'artifact', 'mythic']):
+            return 0xffd700  # Gold for legendary items
+        elif any(keyword in combined_text_lower for keyword in ['doom', 'doomwood', 'sepulchure', 'undead']):
             return 0x8b0000  # Dark red for doom items
-        elif any(keyword in combined_text for keyword in ['nulgath', 'archfiend', 'void']):
+        elif any(keyword in combined_text_lower for keyword in ['nulgath', 'archfiend', 'void', 'nation']):
             return 0x4b0082  # Indigo for nulgath items
-        elif any(keyword in combined_text for keyword in ['chaos', 'chaorrupted', 'drakath']):
+        elif any(keyword in combined_text_lower for keyword in ['chaos', 'chaorrupted', 'drakath', 'champion']):
             return 0x800080  # Purple for chaos items
-        elif any(keyword in combined_text for keyword in ['epic', 'heroic', 'guardian']):
+        elif any(keyword in combined_text_lower for keyword in ['epic', 'heroic', 'guardian', 'elite']):
             return 0x9b59b6  # Purple for epic
-        elif any(keyword in combined_text for keyword in ['rare', 'limited', 'exclusive']):
+        elif any(keyword in combined_text_lower for keyword in ['rare', 'limited', 'exclusive', 'special edition']):
             return 0x3498db  # Blue for rare
-        elif any(keyword in combined_text for keyword in ['seasonal', 'special', 'event', 'holiday']):
+        elif any(keyword in combined_text_lower for keyword in ['seasonal', 'event', 'holiday', 'limited time']):
             return 0xe67e22  # Orange for seasonal/special
-        elif any(keyword in combined_text for keyword in ['uncommon', 'enhanced']):
+        elif any(keyword in combined_text_lower for keyword in ['uncommon', 'enhanced', 'improved']):
             return 0x2ecc71  # Green for uncommon
-        elif any(keyword in combined_text for keyword in ['common', 'basic', 'starter']):
+        elif any(keyword in combined_text_lower for keyword in ['common', 'basic', 'starter', 'default']):
             return 0x95a5a6  # Gray for common
         else:
-            return 0x34495e  # Dark gray for unknown
+            return 0x34495e  # Dark gray for unknown rarity
     
     @discord.ui.button(label="◀ Previous", style=discord.ButtonStyle.secondary, custom_id="aqw_prev")
     async def previous_button(self, interaction: discord.Interaction, button: discord.ui.Button):
