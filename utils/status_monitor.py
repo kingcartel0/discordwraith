@@ -1581,43 +1581,83 @@ class SCStatusMonitor:
             return None
     
     async def get_api_status_info(self) -> str:
-        """Get current API status information"""
+        """Get current API status information with real-time checks"""
         try:
             api_sources = []
             
-            # Check RSI API status
+            # Check RSI API status with proper headers
             try:
-                timeout = aiohttp.ClientTimeout(total=5)
-                async with self.session.get(self.api_url, timeout=timeout) as response:
+                headers = {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+                }
+                timeout = aiohttp.ClientTimeout(total=8)
+                async with self.session.get(self.api_url, headers=headers, timeout=timeout) as response:
                     if response.status == 200:
-                        api_sources.append("✅ **RSI Status API** - Active")
+                        data = await response.json()
+                        if 'page' in data and 'components' in data:
+                            api_sources.append("🟢 **RSI Status API** - Active & Valid")
+                        else:
+                            api_sources.append("🟡 **RSI Status API** - Connected (Invalid Data)")
                     elif response.status == 403:
-                        api_sources.append("⚠️ **RSI Status API** - Limited (403)")
+                        api_sources.append("🟡 **RSI Status API** - Rate Limited (Using Fallback)")
                     else:
-                        api_sources.append(f"❌ **RSI Status API** - Error ({response.status})")
-            except:
-                api_sources.append("❌ **RSI Status API** - Unavailable")
+                        api_sources.append(f"🔴 **RSI Status API** - Error ({response.status})")
+            except Exception as e:
+                api_sources.append("🔴 **RSI Status API** - Connection Failed")
             
             # Check StarCitizen API status
             if self.sc_api_key:
                 try:
-                    headers = {'Authorization': f'Bearer {self.sc_api_key}'}
-                    timeout = aiohttp.ClientTimeout(total=5)
+                    headers = {
+                        'Authorization': f'Bearer {self.sc_api_key}',
+                        'User-Agent': 'Discord Bot Status Monitor'
+                    }
+                    timeout = aiohttp.ClientTimeout(total=8)
                     async with self.session.get(self.sc_live_endpoint, headers=headers, timeout=timeout) as response:
                         if response.status == 200:
-                            api_sources.append("✅ **StarCitizen-API** - Active")
+                            data = await response.json()
+                            if 'data' in data:
+                                api_sources.append("🟢 **StarCitizen-API** - Active & Authenticated")
+                            else:
+                                api_sources.append("🟡 **StarCitizen-API** - Connected (No Data)")
+                        elif response.status == 401:
+                            api_sources.append("🔴 **StarCitizen-API** - Invalid Key")
                         else:
-                            api_sources.append(f"⚠️ **StarCitizen-API** - Limited ({response.status})")
-                except:
-                    api_sources.append("❌ **StarCitizen-API** - Unavailable")
+                            api_sources.append(f"🟡 **StarCitizen-API** - Limited ({response.status})")
+                except Exception as e:
+                    api_sources.append("🔴 **StarCitizen-API** - Connection Failed")
             else:
-                api_sources.append("🔑 **StarCitizen-API** - No Key")
+                api_sources.append("⚪ **StarCitizen-API** - No Key Configured")
+            
+            # Check web scraping fallback
+            try:
+                headers = {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+                }
+                timeout = aiohttp.ClientTimeout(total=8)
+                async with self.session.get(self.status_url, headers=headers, timeout=timeout) as response:
+                    if response.status == 200:
+                        text = await response.text()
+                        if 'status-page' in text or 'statuspage' in text:
+                            api_sources.append("🟢 **Web Scraping** - Available")
+                        else:
+                            api_sources.append("🟡 **Web Scraping** - Limited")
+                    else:
+                        api_sources.append(f"🔴 **Web Scraping** - Error ({response.status})")
+            except Exception as e:
+                api_sources.append("🔴 **Web Scraping** - Failed")
+            
+            # Add data source summary
+            active_sources = len([s for s in api_sources if s.startswith("🟢")])
+            total_sources = len(api_sources)
+            
+            api_sources.append(f"\n📊 **Active Sources:** {active_sources}/{total_sources}")
             
             return "\n".join(api_sources)
             
         except Exception as e:
             logger.error(f"Error getting API status: {e}")
-            return "❓ **API Status** - Unknown"
+            return "❓ **API Status Check Failed**"
     
     async def get_system_health_summary(self, status_data: Dict) -> str:
         """Get compact system health summary"""

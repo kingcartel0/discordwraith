@@ -5504,6 +5504,14 @@ async def slash_sc_status(interaction: discord.Interaction):
                 value="```yaml\nOperational: ✅ Green\nDegraded:    🟡 Yellow\nOutage:      🔴 Red\nMaintenance: 🔧 Blue```",
                 inline=False
             )
+            
+            # Add real-time API status information
+            api_status = await temp_monitor.get_api_status_info()
+            monitoring_embed.add_field(
+                name="🔌 **Data Sources**",
+                value=api_status,
+                inline=False
+            )
             monitoring_embed.set_footer(
                 text="🛡️ Powered by RSI Status API • Monitoring initiated",
                 icon_url="https://i.imgur.com/8qvl9Zy.png"
