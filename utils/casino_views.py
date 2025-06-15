@@ -262,6 +262,34 @@ class BetModal(discord.ui.Modal):
             
             await interaction.response.send_message(embed=embed, ephemeral=True)
             
+            # Log casino event to configured events channel
+            try:
+                # Get user info for logging
+                user = interaction.user
+                username = user.display_name or user.name
+                
+                # Create game result dict with all necessary info
+                game_result = {
+                    'bet_amount': amount,
+                    'payout': result.get('payout', 0),
+                    'currency': currency,
+                    'game_type': self.game_type,
+                    'result': result.get('result', 'unknown')
+                }
+                
+                # Send event log (async call)
+                if interaction.guild:
+                    await casino_system.send_event_log(
+                        interaction.client, 
+                        interaction.guild.id, 
+                        self.user_id, 
+                        username, 
+                        game_result
+                    )
+            except Exception as e:
+                logger.error(f"Error logging casino event: {e}")
+                # Don't fail the game interaction if logging fails
+            
         except ValueError:
             await interaction.response.send_message("Invalid bet amount. Please enter a valid number.", ephemeral=True)
         except Exception as e:

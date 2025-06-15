@@ -8586,6 +8586,170 @@ async def casino_check_auth_command(interaction: discord.Interaction, user: disc
         logger.error(f"Error checking authorization status: {e}")
         await interaction.followup.send("❌ Error checking authorization status.", ephemeral=True)
 
+@bot.tree.command(name="casino-events", description="Configure casino events logging channel (Bot Managers only)")
+@app_commands.describe(
+    channel="Channel where casino wins/losses will be logged",
+    min_bet="Minimum bet amount to log (default: 0.0)",
+    disable="Disable events logging"
+)
+async def casino_events_command(interaction: discord.Interaction, 
+                               channel: discord.TextChannel = None, 
+                               min_bet: float = 0.0,
+                               disable: bool = False):
+    # Check if user is bot manager
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("❌ Only bot managers can configure casino events.", ephemeral=True)
+        return
+    
+    # Pre-validate inputs to prevent timeouts
+    if disable:
+        await interaction.response.defer()
+        # Disable events logging
+        success = casino_system.disable_events_logging(interaction.guild.id)
+        
+        if success:
+            embed = discord.Embed(
+                title="🔇 Casino Events Disabled",
+                description="Casino events logging has been disabled for this server.",
+                color=discord.Color.orange()
+            )
+        else:
+            embed = discord.Embed(
+                title="❌ Error",
+                description="Failed to disable casino events logging.",
+                color=discord.Color.red()
+            )
+        
+        await interaction.followup.send(embed=embed)
+        return
+    
+    if not channel:
+        await interaction.response.defer()
+        # Show current configuration
+        config = casino_system.get_events_config(interaction.guild.id)
+        
+        if config and config['events_enabled']:
+            try:
+                events_channel = bot.get_channel(config['channel_id'])
+                embed = discord.Embed(
+                    title="🎰 Casino Events Configuration",
+                    description="Current casino events logging settings:",
+                    color=discord.Color.blue()
+                )
+                embed.add_field(
+                    name="Events Channel",
+                    value=events_channel.mention if events_channel else "Channel not found",
+                    inline=False
+                )
+                embed.add_field(
+                    name="Minimum Bet Threshold",
+                    value=f"{config['min_bet_threshold']:.6f} BTC/ETH",
+                    inline=True
+                )
+                embed.add_field(
+                    name="Track Wins",
+                    value="✅ Yes" if config['track_wins'] else "❌ No",
+                    inline=True
+                )
+                embed.add_field(
+                    name="Track Losses",
+                    value="✅ Yes" if config['track_losses'] else "❌ No",
+                    inline=True
+                )
+                embed.add_field(
+                    name="Status",
+                    value="🟢 Active" if config['events_enabled'] else "🔴 Disabled",
+                    inline=False
+                )
+            except Exception as e:
+                embed = discord.Embed(
+                    title="❌ Error",
+                    description="Failed to retrieve events configuration.",
+                    color=discord.Color.red()
+                )
+        else:
+            embed = discord.Embed(
+                title="🎰 Casino Events Not Configured",
+                description="Casino events logging is not set up for this server.",
+                color=discord.Color.orange()
+            )
+            embed.add_field(
+                name="Setup Instructions",
+                value="Use `/casino-events channel:#your-channel` to set up events logging.",
+                inline=False
+            )
+        
+        await interaction.followup.send(embed=embed)
+        return
+    
+    await interaction.response.defer()
+    
+    try:
+        # Set events channel
+        success = casino_system.set_events_channel(interaction.guild.id, channel.id, min_bet)
+        
+        if success:
+            embed = discord.Embed(
+                title="✅ Casino Events Configured",
+                description=f"Casino events will now be logged in {channel.mention}",
+                color=discord.Color.green()
+            )
+            embed.add_field(
+                name="Events Channel",
+                value=channel.mention,
+                inline=False
+            )
+            embed.add_field(
+                name="Minimum Bet Threshold",
+                value=f"{min_bet:.6f} BTC/ETH",
+                inline=True
+            )
+            embed.add_field(
+                name="What gets logged?",
+                value="• Game wins and losses\n• Player names and amounts\n• Timestamps and game types\n• Win/loss amounts and payouts",
+                inline=False
+            )
+            embed.add_field(
+                name="Example Log",
+                value="🎰 **Win** | @Player won **0.005 BTC** playing Blackjack (bet: 0.002 BTC)",
+                inline=False
+            )
+            
+            # Send test message to events channel
+            test_embed = discord.Embed(
+                title="🎰 Casino Events Logging Activated",
+                description="This channel will now receive casino game activity logs.",
+                color=discord.Color.green()
+            )
+            test_embed.add_field(
+                name="What you'll see here:",
+                value="• Player wins and losses\n• Game types and bet amounts\n• Timestamps and payouts\n• Real-time casino activity",
+                inline=False
+            )
+            
+            try:
+                await channel.send(embed=test_embed)
+            except:
+                pass  # Channel permissions might not allow bot to send
+                
+        else:
+            embed = discord.Embed(
+                title="❌ Error",
+                description="Failed to configure casino events logging.",
+                color=discord.Color.red()
+            )
+        
+        await interaction.followup.send(embed=embed)
+        
+    except Exception as e:
+        logger.error(f"Error configuring casino events: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="An error occurred while configuring casino events.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed)
+
 # ========================= CRYPTO GIFTING COMMANDS =========================
 
 @bot.tree.command(name="crypto-gift", description="Send cryptocurrency gifts to players (Bot Managers only)")
