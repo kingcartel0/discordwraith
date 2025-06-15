@@ -196,35 +196,9 @@ class ImageNavigationView(discord.ui.View):
                 full_image_url = self._get_full_image_url(image_url)
                 embed.set_image(url=full_image_url)
                 
-                # Add image source information
-                image_source = "imgur.com" if "imgur.com" in image_url else "AQW Wiki"
-                embed.set_footer(text=f"Image {self.current_image + 1} of {len(self.images)} • {image_source}")
-                
-                # Add current image link and gallery information
-                embed.add_field(
-                    name="🖼️ Current Image",
-                    value=f"**Source:** {image_source}\n**Link:** [View Image]({full_image_url})",
-                    inline=True
-                )
-                
-                # Add image gallery field for multiple images
+                # Simple footer with navigation info if multiple images
                 if len(self.images) > 1:
-                    imgur_count = sum(1 for img in self.images if 'imgur.com' in img.lower())
-                    wiki_count = len(self.images) - imgur_count
-                    
-                    gallery_info = []
-                    if imgur_count > 0:
-                        gallery_info.append(f"{imgur_count} imgur")
-                    if wiki_count > 0:
-                        gallery_info.append(f"{wiki_count} wiki")
-                    
-                    gallery_value = f"**{len(self.images)} total** ({', '.join(gallery_info)})\nUse ◀ ▶ buttons to navigate"
-                    
-                    embed.add_field(
-                        name="📱 Gallery",
-                        value=gallery_value,
-                        inline=True
-                    )
+                    embed.set_footer(text=f"Image {self.current_image + 1} of {len(self.images)} • Use ◀ ▶ to navigate")
             else:
                 embed.set_footer(text=f"Image {self.current_image + 1} unavailable • AQW Wiki")
         else:
@@ -259,11 +233,11 @@ class ImageNavigationView(discord.ui.View):
             return False
     
     def _get_full_image_url(self, url: str) -> str:
-        """Convert thumbnail URLs to full-size image URLs for better display"""
+        """Return original URL without any modifications for imgur.com, only modify wikidot URLs"""
         if not url:
             return url
         
-        # For Wikidot images, remove thumbnail size parameters
+        # Only modify Wikidot images to remove thumbnail parameters
         if 'wikidot.com' in url:
             # Remove size parameters like /resized-images/120
             if '/resized-images/' in url:
@@ -272,12 +246,7 @@ class ImageNavigationView(discord.ui.View):
             if '?thumbnail=' in url:
                 url = url.split('?thumbnail=')[0]
         
-        # For other image hosts, try to get full size
-        elif 'imgur.com' in url:
-            # Imgur: replace thumbnail sizes with full size
-            url = url.replace('b.jpg', '.jpg').replace('m.jpg', '.jpg').replace('s.jpg', '.jpg')
-            url = url.replace('b.png', '.png').replace('m.png', '.png').replace('s.png', '.png')
-        
+        # For imgur.com URLs, return exactly as they are - no modifications
         return url
     
     def get_rarity_color(self) -> int:
