@@ -35,6 +35,9 @@ class FakeWalletView(discord.ui.View):
                 cooldown_msg = f"You must wait {time_remaining} before claiming your next daily bonus!" if time_remaining else "You have already claimed your daily bonus!"
                 await interaction.response.send_message(f"❌ {cooldown_msg}", ephemeral=True)
                 return
+            
+            # Immediate acknowledgment to prevent timeout
+            await interaction.response.defer(ephemeral=True)
                 
             success, message, bonus_info = fake_currency_system.claim_daily_bonus(self.user_id, self.guild_id)
             
@@ -62,14 +65,17 @@ class FakeWalletView(discord.ui.View):
                 wallet = fake_currency_system.get_fake_wallet(self.user_id, self.guild_id)
                 new_embed = self.create_wallet_embed(wallet)
                 
-                await interaction.response.edit_message(embed=new_embed, view=self)
+                await interaction.edit_original_response(embed=new_embed, view=self)
                 await interaction.followup.send(embed=embed, ephemeral=True)
             else:
-                await interaction.response.send_message(f"❌ {message}", ephemeral=True)
+                await interaction.followup.send(f"❌ {message}", ephemeral=True)
                 
         except Exception as e:
             logger.error(f"Error claiming daily bonus: {e}")
-            await interaction.response.send_message("❌ An error occurred while claiming bonus.", ephemeral=True)
+            if not interaction.response.is_done():
+                await interaction.response.send_message("❌ An error occurred while claiming bonus.", ephemeral=True)
+            else:
+                await interaction.followup.send("❌ An error occurred while claiming bonus.", ephemeral=True)
     
     @discord.ui.button(label='📊 Statistics', style=discord.ButtonStyle.blurple, custom_id='fake_wallet_stats')
     async def statistics_button(self, interaction: discord.Interaction, button: discord.ui.Button):

@@ -20,141 +20,181 @@ class CasinoMainView(discord.ui.View):
         
     @discord.ui.button(label="💰 Balance", style=discord.ButtonStyle.green, emoji="💰", custom_id="casino_balance")
     async def check_balance(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("You can only view your own casino dashboard.", ephemeral=True)
-            return
+        try:
+            if interaction.user.id != self.user_id:
+                await interaction.response.send_message("You can only view your own casino dashboard.", ephemeral=True)
+                return
             
-        account = casino_system.get_user_account(self.user_id)
-        
-        embed = discord.Embed(
-            title="🏦 Casino Balance",
-            color=0x00ff00
-        )
-        embed.add_field(
-            name="Bitcoin (BTC)",
-            value=f"{account['btc_balance']:.8f} BTC",
-            inline=True
-        )
-        embed.add_field(
-            name="Ethereum (ETH)",
-            value=f"{account['eth_balance']:.8f} ETH",
-            inline=True
-        )
-        embed.add_field(
-            name="Account Status",
-            value="✅ Activated" if account['is_activated'] else "❌ Not Activated",
-            inline=True
-        )
-        
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+            # Immediate acknowledgment to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+                
+            account = casino_system.get_user_account(self.user_id)
+            
+            embed = discord.Embed(
+                title="🏦 Casino Balance",
+                color=0x00ff00
+            )
+            embed.add_field(
+                name="Bitcoin (BTC)",
+                value=f"{account['btc_balance']:.8f} BTC",
+                inline=True
+            )
+            embed.add_field(
+                name="Ethereum (ETH)",
+                value=f"{account['eth_balance']:.8f} ETH",
+                inline=True
+            )
+            embed.add_field(
+                name="Account Status",
+                value="✅ Activated" if account['is_activated'] else "❌ Not Activated",
+                inline=True
+            )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        except Exception as e:
+            logger.error(f"Error in check_balance: {e}")
+            if not interaction.response.is_done():
+                await interaction.response.send_message("❌ An error occurred while checking balance.", ephemeral=True)
     
     @discord.ui.button(label="🎮 Games", style=discord.ButtonStyle.primary, emoji="🎮", custom_id="casino_games")
     async def show_games(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("You can only access your own casino.", ephemeral=True)
-            return
+        try:
+            if interaction.user.id != self.user_id:
+                await interaction.response.send_message("You can only access your own casino.", ephemeral=True)
+                return
             
-        view = GameSelectionView(self.user_id)
-        
-        embed = discord.Embed(
-            title="🎮 Casino Games",
-            description="Choose a game to play:",
-            color=0x3498db
-        )
-        embed.add_field(
-            name="🃏 Blackjack",
-            value="Beat the dealer to 21",
-            inline=True
-        )
-        embed.add_field(
-            name="🎰 Slots",
-            value="Spin to win big",
-            inline=True
-        )
-        embed.add_field(
-            name="🎲 Dice",
-            value="Roll over or under",
-            inline=True
-        )
-        embed.add_field(
-            name="🪙 Coinflip",
-            value="Heads or tails",
-            inline=True
-        )
-        
-        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+            # Immediate acknowledgment to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+                
+            view = GameSelectionView(self.user_id)
+            
+            embed = discord.Embed(
+                title="🎮 Casino Games",
+                description="Choose a game to play:",
+                color=0x3498db
+            )
+            embed.add_field(
+                name="🃏 Blackjack",
+                value="Beat the dealer to 21",
+                inline=True
+            )
+            embed.add_field(
+                name="🎰 Slots",
+                value="Spin to win big",
+                inline=True
+            )
+            embed.add_field(
+                name="🎲 Dice",
+                value="Roll over or under",
+                inline=True
+            )
+            embed.add_field(
+                name="🪙 Coinflip",
+                value="Heads or tails",
+                inline=True
+            )
+            
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        except Exception as e:
+            logger.error(f"Error in show_games: {e}")
+            if not interaction.response.is_done():
+                await interaction.response.send_message("❌ An error occurred while loading games.", ephemeral=True)
     
     @discord.ui.button(label="💳 Deposit", style=discord.ButtonStyle.secondary, emoji="💳", custom_id="casino_deposit")
     async def show_deposit(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("You can only access your own casino.", ephemeral=True)
-            return
+        try:
+            if interaction.user.id != self.user_id:
+                await interaction.response.send_message("You can only access your own casino.", ephemeral=True)
+                return
             
-        view = DepositView(self.user_id)
-        
-        embed = discord.Embed(
-            title="💳 Cryptocurrency Deposit",
-            description="Select cryptocurrency to deposit:",
-            color=0xf39c12
-        )
-        
-        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+            # Immediate acknowledgment to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+                
+            view = DepositView(self.user_id)
+            
+            embed = discord.Embed(
+                title="💳 Cryptocurrency Deposit",
+                description="Select cryptocurrency to deposit:",
+                color=0xf39c12
+            )
+            
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        except Exception as e:
+            logger.error(f"Error in show_deposit: {e}")
+            if not interaction.response.is_done():
+                await interaction.response.send_message("❌ An error occurred while loading deposit options.", ephemeral=True)
     
     @discord.ui.button(label="💸 Withdraw", style=discord.ButtonStyle.secondary, emoji="💸", custom_id="casino_withdraw")
     async def show_withdraw(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("You can only access your own casino.", ephemeral=True)
-            return
+        try:
+            if interaction.user.id != self.user_id:
+                await interaction.response.send_message("You can only access your own casino.", ephemeral=True)
+                return
             
-        view = WithdrawView(self.user_id)
-        
-        embed = discord.Embed(
-            title="💸 Cryptocurrency Withdrawal",
-            description="Select cryptocurrency to withdraw:",
-            color=0xe74c3c
-        )
-        
-        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+            # Immediate acknowledgment to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+                
+            view = WithdrawView(self.user_id)
+            
+            embed = discord.Embed(
+                title="💸 Cryptocurrency Withdrawal",
+                description="Select cryptocurrency to withdraw:",
+                color=0xe74c3c
+            )
+            
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        except Exception as e:
+            logger.error(f"Error in show_withdraw: {e}")
+            if not interaction.response.is_done():
+                await interaction.response.send_message("❌ An error occurred while loading withdrawal options.", ephemeral=True)
     
     @discord.ui.button(label="📊 Stats", style=discord.ButtonStyle.secondary, emoji="📊", custom_id="casino_stats")
     async def show_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("You can only view your own stats.", ephemeral=True)
-            return
+        try:
+            if interaction.user.id != self.user_id:
+                await interaction.response.send_message("You can only view your own stats.", ephemeral=True)
+                return
             
-        stats = casino_system.get_user_stats(self.user_id)
-        
-        embed = discord.Embed(
-            title="📊 Your Casino Statistics",
-            color=0x9b59b6
-        )
-        embed.add_field(
-            name="Total Games",
-            value=f"{stats['total_games']:,}",
-            inline=True
-        )
-        embed.add_field(
-            name="Total Wagered",
-            value=f"{stats['total_wagered']:.8f}",
-            inline=True
-        )
-        embed.add_field(
-            name="Net Profit/Loss",
-            value=f"{stats['net_profit']:+.8f}",
-            inline=True
-        )
-        
-        if stats['game_breakdown']:
-            game_text = ""
-            for game, data in stats['game_breakdown'].items():
-                game_text += f"**{game.title()}:** {data['games']} games, {data['profit']:+.8f} profit\n"
-            embed.add_field(
-                name="Game Breakdown",
-                value=game_text or "No games played yet",
-                inline=False
+            # Immediate acknowledgment to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+                
+            stats = casino_system.get_user_stats(self.user_id)
+            
+            embed = discord.Embed(
+                title="📊 Your Casino Statistics",
+                color=0x9b59b6
             )
-        
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+            embed.add_field(
+                name="Total Games",
+                value=f"{stats['total_games']:,}",
+                inline=True
+            )
+            embed.add_field(
+                name="Total Wagered",
+                value=f"{stats['total_wagered']:.8f}",
+                inline=True
+            )
+            embed.add_field(
+                name="Net Profit/Loss",
+                value=f"{stats['net_profit']:+.8f}",
+                inline=True
+            )
+            
+            if stats['game_breakdown']:
+                game_text = ""
+                for game, data in stats['game_breakdown'].items():
+                    game_text += f"**{game.title()}:** {data['games']} games, {data['profit']:+.8f} profit\n"
+                embed.add_field(
+                    name="Game Breakdown",
+                    value=game_text or "No games played yet",
+                    inline=False
+                )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        except Exception as e:
+            logger.error(f"Error in show_stats: {e}")
+            if not interaction.response.is_done():
+                await interaction.response.send_message("❌ An error occurred while loading statistics.", ephemeral=True)
 
 class GameSelectionView(discord.ui.View):
     """View for selecting casino games"""
