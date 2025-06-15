@@ -24,6 +24,8 @@ from utils.aqw_indexer import AQWIndexer
 from utils.casino_system import casino_system
 from utils.casino_views import CasinoMainView
 from utils.crypto_gifting import crypto_gifting_system
+from utils.house_wallet import house_wallet_system
+from utils.house_wallet_views import HouseWalletView, WalletLookupModal, show_all_wallets
 from utils.crypto_gifting_views import GiftModal, NotificationPreferencesView
 import signal
 import atexit
