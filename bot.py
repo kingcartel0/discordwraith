@@ -20,6 +20,7 @@ from utils.licensing import licensing_system
 from utils.license_views import LicensePromptView
 from utils.bot_api import BotAPI
 from utils.monetization import monetization_system
+from utils.aqw_indexer import AQWIndexer
 import signal
 import atexit
 import time
@@ -136,6 +137,7 @@ db = None
 guild_config_db = None
 status_monitor = None
 bot_api = None
+aqw_indexer = None
 
 try:
     config = Config()
@@ -162,6 +164,16 @@ except Exception as e:
     logger.error(f"Failed to initialize GuildConfigDatabase: {e}")
     logger.error("Guild configuration persistence will not work without database connection")
 
+try:
+    aqw_indexer = AQWIndexer(
+        db_path="aqw_index.db",
+        index_interval=7200  # 2 hours between full reindex
+    )
+    aqw_indexer.init_database()
+    logger.info("AQW Indexer initialized successfully")
+except Exception as e:
+    logger.error(f"Failed to initialize AQW Indexer: {e}")
+
 if config and verifier and db and guild_config_db:
     logger.info("Core components initialized successfully")
 else:
@@ -182,6 +194,14 @@ os.environ['BOT_START_TIME'] = str(bot_start_time)
 logger.info("Starting Discord bot...")
 logger.info("Note: If the bot is in many servers (100+), Discord may rate limit the initial connection")
 logger.info("This can cause a 60+ second delay during startup - this is normal and will resolve automatically")
+
+async def start_aqw_indexer_task():
+    """Start the AQW indexer background task"""
+    try:
+        async with aqw_indexer:
+            await aqw_indexer.start_continuous_indexing()
+    except Exception as e:
+        logger.error(f"AQW indexer task failed: {e}")
 
 async def send_startup_notification():
     """Send startup notification to all configured lifecycle channels"""
@@ -568,6 +588,11 @@ async def sync_slash_commands():
         
         asyncio.create_task(status_monitor.start_monitoring())
         logger.info("Star Citizen status monitoring started")
+        
+        # Start AQW indexer background task
+        if aqw_indexer:
+            asyncio.create_task(start_aqw_indexer_task())
+            logger.info("AQW indexer background task started")
         
         # Test status API immediately to debug 403 error
         try:
