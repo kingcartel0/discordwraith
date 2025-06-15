@@ -98,6 +98,7 @@ class PersistentViewManager:
                     
                     # Convert to list of dictionaries
                     columns = [desc[0] for desc in cursor.description]
+                    
                     return [dict(zip(columns, row)) for row in rows]
         except Exception as e:
             logger.error(f"Error getting persistent messages: {e}")
@@ -108,11 +109,7 @@ class PersistentViewManager:
         try:
             with psycopg2.connect(self.db_url) as conn:
                 with conn.cursor() as cursor:
-                    cursor.execute("""
-                        DELETE FROM persistent_messages 
-                        WHERE message_id = %s
-                    """, (message_id,))
-                    
+                    cursor.execute("DELETE FROM persistent_messages WHERE message_id = %s", (message_id,))
                     conn.commit()
                     logger.info(f"Removed persistent message {message_id}")
                     return True
