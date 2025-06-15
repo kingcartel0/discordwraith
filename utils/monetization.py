@@ -8,8 +8,22 @@ import psycopg2.extras
 import secrets
 import string
 import os
+import sys
 
 logger = logging.getLogger(__name__)
+
+def is_bot_manager(user_id: int) -> bool:
+    """Check if user is a bot manager by importing from bot module"""
+    try:
+        if 'bot' in sys.modules:
+            bot_module = sys.modules['bot']
+            bot_manager_func = getattr(bot_module, 'is_bot_manager', None)
+            if bot_manager_func:
+                return bot_manager_func(user_id)
+        return False
+    except Exception as e:
+        logger.error(f"Error checking bot manager status for {user_id}: {e}")
+        return False
 
 class MonetizationSystem:
     """Discord native monetization system for bot licensing"""
@@ -651,8 +665,7 @@ class PurchaseNotificationView(discord.ui.View):
                             await bot_module.bot.close()
                         
                         # Exit current process - Replit will automatically restart
-                        import os
-                        os._exit(0)
+                        sys.exit(0)
                 else:
                     await interaction.followup.send(
                         "❌ Could not access bot instance for restart.",
