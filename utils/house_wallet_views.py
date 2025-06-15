@@ -330,68 +330,64 @@ class WalletLookupModal(discord.ui.Modal):
             await interaction.response.send_message("❌ Error looking up wallet", ephemeral=True)
 
 async def show_all_wallets(interaction: discord.Interaction):
-    """Show all user wallets with real/fake distinction"""
+    """Show house wallet funding overview - real cryptocurrency only"""
     try:
-        btc_wallets = house_wallet_system.get_all_user_wallets('btc')
-        eth_wallets = house_wallet_system.get_all_user_wallets('eth')
+        # Get only real cryptocurrency deposits to house wallet (not user gambling balances)
+        house_deposits = house_wallet_system.get_deposit_history(currency=None, limit=100)
         
         embed = discord.Embed(
-            title="👥 All User Wallets",
+            title="🏠 House Wallet Funding Overview",
             color=0x3498db,
-            description="Overview of all user cryptocurrency wallets"
+            description="Real cryptocurrency deposits and house wallet funding status"
         )
         
-        # BTC Summary - Separate real and fake deposits
-        btc_real = len([w for w in btc_wallets if w['wallet_type'] == 'real'])
-        btc_fake = len([w for w in btc_wallets if w['wallet_type'] == 'fake'])
-        btc_real_deposits = sum(w['total_deposits'] for w in btc_wallets if w['wallet_type'] == 'real')
-        btc_fake_deposits = sum(w['total_deposits'] for w in btc_wallets if w['wallet_type'] == 'fake')
+        # Calculate actual house funding deposits by currency
+        btc_deposits = [d for d in house_deposits if d['currency'] == 'btc']
+        eth_deposits = [d for d in house_deposits if d['currency'] == 'eth']
+        
+        btc_total_deposited = sum(d['amount'] for d in btc_deposits)
+        eth_total_deposited = sum(d['amount'] for d in eth_deposits)
         
         embed.add_field(
-            name="₿ Bitcoin Wallets",
-            value=f"🔴 Real: {btc_real} users\n"
-                  f"🟡 Fake: {btc_fake} users\n"
-                  f"💰 Real Deposits: {btc_real_deposits:.8f} BTC\n"
-                  f"🎮 Fake Deposits: {btc_fake_deposits:.8f} BTC",
+            name="₿ Bitcoin House Funding",
+            value=f"💰 Total Deposits: {btc_total_deposited:.8f} BTC\n"
+                  f"📈 Deposit Count: {len(btc_deposits)}\n"
+                  f"🔗 Real Cryptocurrency Only",
             inline=True
         )
         
-        # ETH Summary - Separate real and fake deposits
-        eth_real = len([w for w in eth_wallets if w['wallet_type'] == 'real'])
-        eth_fake = len([w for w in eth_wallets if w['wallet_type'] == 'fake'])
-        eth_real_deposits = sum(w['total_deposits'] for w in eth_wallets if w['wallet_type'] == 'real')
-        eth_fake_deposits = sum(w['total_deposits'] for w in eth_wallets if w['wallet_type'] == 'fake')
-        
         embed.add_field(
-            name="Ξ Ethereum Wallets",
-            value=f"🔴 Real: {eth_real} users\n"
-                  f"🟡 Fake: {eth_fake} users\n"
-                  f"💰 Real Deposits: {eth_real_deposits:.8f} ETH\n"
-                  f"🎮 Fake Deposits: {eth_fake_deposits:.8f} ETH",
+            name="Ξ Ethereum House Funding", 
+            value=f"💰 Total Deposits: {eth_total_deposited:.8f} ETH\n"
+                  f"📈 Deposit Count: {len(eth_deposits)}\n"
+                  f"🔗 Real Cryptocurrency Only",
             inline=True
         )
         
-        # House Balances - Real cryptocurrency only
+        # House Balances - Real cryptocurrency holdings only
         btc_house = house_wallet_system.get_house_balance('btc')
         eth_house = house_wallet_system.get_house_balance('eth')
         
         if btc_house and eth_house:
-            house_info = f"₿ {btc_house['total_balance']:.8f} BTC\nΞ {eth_house['total_balance']:.8f} ETH"
+            house_info = f"₿ Available: {btc_house['total_balance']:.8f} BTC\n"
+            house_info += f"Ξ Available: {eth_house['total_balance']:.8f} ETH\n"
+            house_info += f"💵 Net Earnings: {btc_house['net_earnings']:.8f} BTC + {eth_house['net_earnings']:.8f} ETH"
         else:
-            house_info = "House wallet not initialized"
+            house_info = "House wallet requires funding"
         
-        embed.add_field(name="🏠 House Balance (Real Crypto)", value=house_info, inline=True)
+        embed.add_field(name="🏠 Current House Holdings", value=house_info, inline=True)
         
-        # Recent activity (last 10 wallets)
-        recent_wallets = sorted(btc_wallets + eth_wallets, key=lambda x: x['last_activity'], reverse=True)[:10]
+        # Recent funding activity (last 10 deposits)
+        recent_deposits = sorted(house_deposits, key=lambda x: x['created_at'], reverse=True)[:10]
         
-        if recent_wallets:
+        if recent_deposits:
             recent_text = ""
-            for wallet in recent_wallets:
-                wallet_type_emoji = "🔴" if wallet['wallet_type'] == 'real' else "🟡"
-                recent_text += f"{wallet_type_emoji} <@{wallet['user_id']}> - {wallet['currency'].upper()}\n"
+            for deposit in recent_deposits:
+                status_emoji = "✅" if deposit['status'] == 'confirmed' else "⏳"
+                recent_text += f"{status_emoji} {deposit['amount']:.8f} {deposit['currency'].upper()}\n"
+                recent_text += f"   📅 {deposit['created_at'][:10]} by <@{deposit['deposited_by']}>\n"
             
-            embed.add_field(name="🕒 Recent Activity", value=recent_text, inline=False)
+            embed.add_field(name="💰 Recent House Deposits", value=recent_text[:1024], inline=False)
         
         view = WalletManagementView()
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
