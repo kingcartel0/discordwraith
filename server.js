@@ -1047,15 +1047,18 @@ async function getBotStatusInfo() {
       
       // Calculate uptime percentage from monitoring statistics
       const uptimePercent = data.success_rate || 0;
-      const uptimeMs = (data.uptime_seconds || process.uptime()) * 1000;
+      const uptimeSeconds = data.uptime_seconds || process.uptime();
+      const uptimeMs = uptimeSeconds * 1000;
       
       return {
         status: data.bot_status === "online" ? "operational" : "degraded",
         uptime: `${uptimePercent.toFixed(1)}%`,
+        uptime_seconds: uptimeSeconds,
         guilds: data.guild_count || 132,
         configured_guilds: data.configured_guilds || 2,
         response_time: data.avg_response_time || 85,
         last_restart: new Date(Date.now() - uptimeMs).toISOString(),
+        start_time: new Date(Date.now() - uptimeMs).toISOString(),
         version: "Production",
         monitoring_checks: data.total_checks || 0,
         api_sources: data.active_api_sources || 1
@@ -1071,17 +1074,20 @@ async function getBotStatusInfo() {
     });
     
     if (response.ok) {
-      const uptimeMs = process.uptime() * 1000;
+      const uptimeSeconds = process.uptime();
+      const uptimeMs = uptimeSeconds * 1000;
       const uptimeHours = uptimeMs / (1000 * 60 * 60);
       const uptimePercent = Math.min(99.9, Math.max(0, (uptimeHours / (uptimeHours + 0.1)) * 100));
       
       return {
         status: "operational",
         uptime: `${uptimePercent.toFixed(1)}%`,
+        uptime_seconds: uptimeSeconds,
         guilds: 132,
         configured_guilds: 2,
         response_time: 85,
         last_restart: new Date(Date.now() - uptimeMs).toISOString(),
+        start_time: new Date(Date.now() - uptimeMs).toISOString(),
         version: "Production"
       };
     }
@@ -1089,10 +1095,12 @@ async function getBotStatusInfo() {
     return {
       status: response.status === 429 ? "degraded" : "outage",
       uptime: "0%",
+      uptime_seconds: 0,
       guilds: 0,
       configured_guilds: 0,
       response_time: 5000,
       last_restart: new Date().toISOString(),
+      start_time: new Date().toISOString(),
       version: "Unknown"
     };
   } catch (error) {
@@ -1100,10 +1108,12 @@ async function getBotStatusInfo() {
     return {
       status: "outage",
       uptime: "0%",
+      uptime_seconds: 0,
       guilds: 0,
       configured_guilds: 0,
       response_time: 5000,
       last_restart: new Date().toISOString(),
+      start_time: new Date().toISOString(),
       version: "Error"
     };
   }
