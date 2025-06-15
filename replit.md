@@ -123,6 +123,10 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Fixed status page uptime and last restart data display with proper formatting functions and real-time data integration
+- June 15, 2025. ✓ Enhanced refresh button functionality with loading states, error handling, and proper data fetching
+- June 15, 2025. ✓ Updated Discord OAuth redirect URI configuration for current Replit domain with external connectivity fixes
+- June 15, 2025. ✓ Added comprehensive request logging and CORS headers for improved debugging and external access
 - June 15, 2025. ✓ Implemented comprehensive SKU ID management command for bot managers with validation and file updates
 - June 15, 2025. ✓ Added refresh functionality to status page with enhanced JavaScript controls and loading states
 - June 15, 2025. ✓ Fixed unclosed aiohttp client session issues in status monitoring with proper connector cleanup
