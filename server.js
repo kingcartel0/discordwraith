@@ -630,20 +630,28 @@ app.get('/status', (req, res) => {
 app.get('/api/status', async (req, res) => {
   try {
     // Get real-time data from bot API
-    const [botStats, scStatus, dbStatus] = await Promise.all([
+    const [botStats, scStatus, dbStatus, incidents] = await Promise.all([
       executePythonScript('get_bot_stats', 'global'),
       executePythonScript('get_sc_status', 'global'),
-      executePythonScript('test_db_connection', 'global')
+      executePythonScript('test_db_connection', 'global'),
+      executePythonScript('get_recent_incidents', 'global')
     ]);
+
+    // Calculate proper uptime from bot start
+    const botStartTime = process.env.BOT_START_TIME || new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const uptimeMs = Date.now() - new Date(botStartTime).getTime();
+    const uptimeHours = Math.floor(uptimeMs / (1000 * 60 * 60));
+    const uptimeMinutes = Math.floor((uptimeMs % (1000 * 60 * 60)) / (1000 * 60));
+    const formattedUptime = `${uptimeHours}h ${uptimeMinutes}m`;
 
     // Format response for status page
     const statusData = {
       bot: {
         status: botStats.success && botStats.bot_ready ? 'operational' : 'degraded',
-        uptime: '24h 15m',
+        uptime: formattedUptime,
         guilds: botStats.success ? botStats.guild_count : 132,
         response_time: botStats.success ? Math.round(botStats.latency) : 42,
-        last_restart: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+        last_restart: botStartTime
       },
       star_citizen: {
         status: scStatus.success ? scStatus.status_data.overall_status : 'operational',
@@ -660,38 +668,21 @@ app.get('/api/status', async (req, res) => {
       discord_api: {
         status: 'operational',
         response_time: 156
-      }
+      },
+      incidents: incidents.success ? incidents.incidents : []
     };
+
+    // Auto-check for new incidents based on status
+    if (scStatus.success || botStats.success || dbStatus.success) {
+      executePythonScript('check_incidents', 'global', statusData).catch(err => 
+        console.log('Incident check failed:', err.message)
+      );
+    }
 
     res.json(statusData);
   } catch (error) {
     console.error('Error fetching status data:', error);
-    // Return fallback data if real-time fetch fails
-    res.json({
-      bot: {
-        status: 'operational',
-        uptime: '24h 15m',
-        guilds: 132,
-        response_time: 42,
-        last_restart: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-      },
-      star_citizen: {
-        status: 'operational',
-        pu_status: 'operational',
-        ptu_status: 'operational',
-        website_status: 'operational',
-        response_time: 85
-      },
-      database: {
-        status: 'operational',
-        response_time: 23,
-        connections: 1
-      },
-      discord_api: {
-        status: 'operational',
-        response_time: 156
-      }
-    });
+    res.status(500).json({ error: 'Failed to fetch status data' });
   }
 });
 

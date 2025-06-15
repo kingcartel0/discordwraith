@@ -206,6 +206,67 @@ try:
         except Exception as e:
             return {'success': False, 'error': str(e)}
     
+    async def get_recent_incidents() -> Dict[str, Any]:
+        """Get recent incidents for status page"""
+        try:
+            tracker = get_incident_tracker()
+            incidents = tracker.get_recent_incidents(168)  # Last 7 days
+            
+            formatted_incidents = []
+            for incident in incidents[:5]:  # Limit to 5 most recent
+                formatted_incidents.append({
+                    'id': incident['id'],
+                    'title': incident['title'],
+                    'description': incident['description'],
+                    'status': incident['status'],
+                    'service': incident['service'],
+                    'severity': incident['severity'],
+                    'created_at': incident['created_at'],
+                    'resolved_at': incident.get('resolved_at'),
+                    'time_ago': format_time_ago(incident['created_at'])
+                })
+            
+            return {
+                'success': True,
+                'incidents': formatted_incidents
+            }
+        except Exception as e:
+            return {'success': False, 'error': str(e)}
+    
+    def format_time_ago(timestamp_str: str) -> str:
+        """Format timestamp as time ago"""
+        try:
+            from datetime import datetime
+            timestamp = datetime.fromisoformat(timestamp_str.replace('Z', '+00:00'))
+            now = datetime.utcnow()
+            diff = now - timestamp
+            
+            if diff.days > 0:
+                return f"{diff.days} day{'s' if diff.days != 1 else ''} ago"
+            elif diff.seconds > 3600:
+                hours = diff.seconds // 3600
+                return f"{hours} hour{'s' if hours != 1 else ''} ago"
+            else:
+                minutes = diff.seconds // 60
+                return f"{minutes} minute{'s' if minutes != 1 else ''} ago"
+        except:
+            return "Recently"
+    
+    async def check_incidents(status_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Check for new incidents based on status data"""
+        try:
+            tracker = get_incident_tracker()
+            new_incidents = tracker.check_for_api_incidents(status_data)
+            tracker.auto_resolve_incidents(status_data)
+            
+            return {
+                'success': True,
+                'new_incidents': len(new_incidents),
+                'incident_ids': new_incidents
+            }
+        except Exception as e:
+            return {'success': False, 'error': str(e)}
+
     async def handle_api_request(operation: str, guild_id: str = None, config: dict = None) -> Dict[str, Any]:
         """Handle API requests from web dashboard"""
         try:
@@ -217,6 +278,10 @@ try:
                 return await get_bot_stats()
             elif operation == 'test_db_connection':
                 return await test_db_connection()
+            elif operation == 'get_recent_incidents':
+                return await get_recent_incidents()
+            elif operation == 'check_incidents':
+                return await check_incidents(config or {})
             else:
                 return {'success': False, 'error': f'Unknown operation: {operation}'}
         except Exception as e:
