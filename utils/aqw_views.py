@@ -379,7 +379,8 @@ class SearchResultsView(discord.ui.View):
     @discord.ui.select(
         placeholder="Select an item or world to view details...",
         min_values=1,
-        max_values=1
+        max_values=1,
+        custom_id="aqw_search_select"
     )
     async def select_menu(self, interaction: discord.Interaction, select: discord.ui.Select):
         """Handle selection from the dropdown menu"""
@@ -404,7 +405,7 @@ class SearchResultsView(discord.ui.View):
                 ephemeral=True
             )
     
-    @discord.ui.button(label="🔄 New Search", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="🔄 New Search", style=discord.ButtonStyle.primary, custom_id="aqw_new_search")
     async def new_search_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Button to start a new search"""
         await interaction.response.send_message(
