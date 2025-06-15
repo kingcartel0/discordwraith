@@ -1,0 +1,17 @@
+# Star Citizen Discord Bot - VPS Deployment Requirements
+# Use this file for manual pip installation on VPS
+
+# Core Discord Bot Framework
+discord.py>=2.5.2
+
+# Database Support
+psycopg2-binary>=2.9.10
+
+# Web Scraping and HTTP Requests
+aiohttp>=3.12.12
+requests>=2.32.4
+beautifulsoup4>=4.13.4
+trafilatura>=2.0.0
+
+# Configuration Management
+python-dotenv>=1.1.0
