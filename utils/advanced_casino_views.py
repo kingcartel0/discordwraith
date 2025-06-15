@@ -239,7 +239,15 @@ class GlobalLeaderboardView(discord.ui.View):
         leaderboard_text = ""
         for entry in leaderboard:
             rank = entry['rank'] + (self.page * self.items_per_page)
-            username = entry['username']
+            user_id = entry['user_id']
+            
+            # Get Discord user for better display
+            user = self.bot.get_user(user_id)
+            if user:
+                username_display = f"{user.display_name} (ID: {user_id})"
+            else:
+                username_display = f"User ID: {user_id}"
+            
             net_profit = entry['net_profit']
             total_wagered = entry['total_wagered']
             games_played = entry['games_played']
@@ -250,7 +258,7 @@ class GlobalLeaderboardView(discord.ui.View):
             profit_text = f"+{net_profit:.6f}" if net_profit >= 0 else f"{net_profit:.6f}"
             
             leaderboard_text += (
-                f"**#{rank}** {username}\n"
+                f"**#{rank}** {username_display}\n"
                 f"{profit_emoji} **{profit_text}** {self.currency.upper()} profit\n"
                 f"🎰 {games_played} games • 🔥 {best_streak} win streak\n"
                 f"💰 {total_wagered:.6f} {self.currency.upper()} wagered\n\n"

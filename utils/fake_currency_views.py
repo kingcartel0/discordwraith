@@ -336,12 +336,15 @@ class FakeLeaderboardView(discord.ui.View):
                 for entry in page_data:
                     try:
                         user = client.get_user(entry['user_id'])
-                        username = user.display_name if user else f"User {entry['user_id']}"
+                        if user:
+                            username_display = f"{user.display_name} (ID: {entry['user_id']})"
+                        else:
+                            username_display = f"User ID: {entry['user_id']}"
                         
                         rank_emoji = "🥇" if entry['rank'] == 1 else "🥈" if entry['rank'] == 2 else "🥉" if entry['rank'] == 3 else "🏅"
                         
                         leaderboard_text += (
-                            f"{rank_emoji} **#{entry['rank']}** {username}\n"
+                            f"{rank_emoji} **#{entry['rank']}** {username_display}\n"
                             f"{currency_emoji} **{entry['balance']:.6f}** fake {self.currency.upper()}\n"
                             f"📊 Net: {entry['total_earned'] - entry['total_lost']:+.6f}\n\n"
                         )
