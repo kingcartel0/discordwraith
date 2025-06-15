@@ -7400,11 +7400,11 @@ async def aqw_search_command(interaction: discord.Interaction, query: str, limit
             limit = 10
         
         # Import the search functions
-        from utils.aqw_scraper import search_aqw_items
+        from utils.optimized_aqw_scraper import search_aqw_items_optimized
         from utils.aqw_views import SearchResultsView, create_search_embed
         
-        # Search for items
-        results = await search_aqw_items(query, limit)
+        # Search for items using optimized real-time search
+        results = await search_aqw_items_optimized(query, limit)
         
         # Create embed and view
         embed = create_search_embed(results, "items", query)
