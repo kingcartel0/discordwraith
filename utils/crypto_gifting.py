@@ -448,6 +448,67 @@ class CryptoGiftingSystem:
             'created_at': row[7],
             'completed_at': row[8]
         } for row in results]
+    
+    def reserve_wallet_balance(self, currency: str, amount: float):
+        """Reserve amount from main wallet balance"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Update reserved balance
+            cursor.execute('''
+                UPDATE main_wallet 
+                SET reserved_balance = reserved_balance + ?
+                WHERE currency = ?
+            ''', (amount, currency))
+            
+            conn.commit()
+            conn.close()
+            
+        except Exception as e:
+            logger.error(f"Error reserving wallet balance: {e}")
+    
+    def transfer_to_user_wallet(self, recipient_id: int, currency: str, amount: float, 
+                              gift_type: str = "gift_drop_claim", notes: str = None) -> bool:
+        """Transfer cryptocurrency to user's main wallet"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Add to user's wallet balance
+            cursor.execute('''
+                INSERT OR REPLACE INTO user_wallets 
+                (user_id, currency, balance)
+                VALUES (?, ?, COALESCE((SELECT balance FROM user_wallets WHERE user_id = ? AND currency = ?), 0) + ?)
+            ''', (recipient_id, currency, recipient_id, currency, amount))
+            
+            # Create transaction record
+            import time
+            transaction_id = f"giftdrop_{int(time.time())}_{recipient_id}"
+            
+            cursor.execute('''
+                INSERT INTO gift_transactions 
+                (gift_id, sender_id, recipient_id, currency, amount, status, reason, created_at, completed_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (transaction_id, 0, recipient_id, currency, amount, 'completed', 
+                  notes or gift_type, int(time.time()), int(time.time())))
+            
+            # Reduce reserved balance from main wallet
+            cursor.execute('''
+                UPDATE main_wallet 
+                SET reserved_balance = reserved_balance - ?
+                WHERE currency = ?
+            ''', (amount, currency))
+            
+            conn.commit()
+            conn.close()
+            
+            logger.info(f"Transferred {amount} {currency} to user {recipient_id}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error transferring to user wallet: {e}")
+            return False
 
 # Global instance
 crypto_gifting_system = CryptoGiftingSystem()
