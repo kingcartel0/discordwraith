@@ -169,8 +169,12 @@ class SCStatusMonitor:
             if not guilds_with_updates:
                 return
             
-            # Send comprehensive monitoring embed with throttling (every 5 minutes)
+            # Send comprehensive monitoring embed with throttling (every 2 minutes)
             await self.send_monitoring_status_embed(guilds_with_updates, status_data)
+            
+            # Force send status update every 6th check (3 minutes) regardless of changes
+            if self.check_count % 6 == 0:
+                await self.send_forced_status_update(guilds_with_updates, status_data)
             
             # Check for new incidents/announcements
             incidents = status_data.get('incidents', [])
@@ -1006,6 +1010,130 @@ class SCStatusMonitor:
                     
         except Exception as e:
             logger.error(f"Error creating status change embed: {e}")
+    
+    async def send_forced_status_update(self, guilds: List[Dict], status_data: Dict):
+        """Send forced status update to update channels (ignores throttling)"""
+        try:
+            if not guilds:
+                return
+            
+            # Create comprehensive status embed
+            embed = discord.Embed(
+                title="🌐 Star Citizen Status Update",
+                description="Regular monitoring update",
+                color=0x00d4ff,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            # Parse component status
+            components = status_data.get('components', [])
+            component_status = self.parse_component_status(components)
+            
+            # Categorize services
+            operational_services = []
+            degraded_services = []
+            down_services = []
+            maintenance_services = []
+            
+            for service_name, service_data in component_status.items():
+                status = service_data.get('status', 'unknown')
+                display_name = service_data.get('name', service_name)
+                
+                if status == 'operational':
+                    operational_services.append(display_name)
+                elif status in ['degraded_performance']:
+                    degraded_services.append(display_name)
+                elif status in ['major_outage', 'partial_outage']:
+                    down_services.append(display_name)
+                elif status == 'under_maintenance':
+                    maintenance_services.append(display_name)
+            
+            # Overall status summary
+            if down_services:
+                status_color = 0xFF3B30  # Red
+                status_text = f"🔴 **{len(down_services)} service(s) offline**"
+            elif degraded_services:
+                status_color = 0xFF9500  # Orange
+                status_text = f"🟡 **{len(degraded_services)} service(s) degraded**"
+            elif maintenance_services:
+                status_color = 0x007AFF  # Blue
+                status_text = f"🔧 **{len(maintenance_services)} service(s) in maintenance**"
+            else:
+                status_color = 0x34C759  # Green
+                total_services = len(operational_services)
+                status_text = f"✅ **All {total_services} services operational**"
+            
+            embed.color = status_color
+            embed.add_field(
+                name="System Status",
+                value=status_text,
+                inline=False
+            )
+            
+            # Service breakdown if there are issues
+            if down_services or degraded_services or maintenance_services:
+                status_lines = []
+                
+                if down_services:
+                    status_lines.append(f"🔴 **Offline:** {', '.join(down_services)}")
+                
+                if degraded_services:
+                    status_lines.append(f"🟡 **Degraded:** {', '.join(degraded_services)}")
+                
+                if maintenance_services:
+                    status_lines.append(f"🔧 **Maintenance:** {', '.join(maintenance_services)}")
+                
+                if operational_services:
+                    status_lines.append(f"✅ **Operational:** {len(operational_services)} services")
+                
+                embed.add_field(
+                    name="Service Details",
+                    value="\n".join(status_lines),
+                    inline=False
+                )
+            
+            # Add monitoring info
+            embed.add_field(
+                name="Monitoring Info",
+                value=f"Check #{self.check_count} • Last update: <t:{int(time.time())}:R>",
+                inline=False
+            )
+            
+            embed.set_footer(text="Star Citizen Status Monitor • Forced Update")
+            
+            # Send to all configured update channels
+            sent_count = 0
+            for guild_info in guilds:
+                try:
+                    channel_id = guild_info.get('updates_channel_id')
+                    if not channel_id:
+                        continue
+                        
+                    channel = self.bot.get_channel(channel_id)
+                    if not channel:
+                        logger.warning(f"Could not find updates channel {channel_id} in guild {guild_info.get('guild_name', 'Unknown')}")
+                        continue
+                        
+                    # Check permissions
+                    if hasattr(channel, 'permissions_for'):
+                        bot_permissions = channel.permissions_for(channel.guild.me)
+                        if not bot_permissions.send_messages:
+                            logger.warning(f"No permission to send messages in updates channel {channel_id}")
+                            continue
+                    
+                    await channel.send(embed=embed)
+                    sent_count += 1
+                    logger.info(f"Sent forced status update to updates channel #{channel.name} in {guild_info.get('guild_name', 'Unknown Guild')}")
+                    
+                except Exception as e:
+                    channel_id = guild_info.get('updates_channel_id', 'Unknown')
+                    logger.error(f"Failed to send forced update to updates channel {channel_id}: {e}")
+            
+            if sent_count > 0:
+                logger.info(f"Forced status update sent to {sent_count}/{len(guilds)} update channels")
+                
+        except Exception as e:
+            logger.error(f"Error sending forced status update: {e}")
     
     def parse_timestamp(self, timestamp_str: str) -> Optional[datetime]:
         """Parse ISO timestamp string to datetime object"""
@@ -2117,9 +2245,9 @@ class SCStatusMonitor:
             if not guilds:
                 return
             
-            # Throttle monitoring embeds - only send every 5 minutes (10 checks)
+            # Send monitoring embeds every 2 minutes (4 checks) for regular updates
             current_time = time.time()
-            if self.last_monitoring_embed_time > 0 and (current_time - self.last_monitoring_embed_time) < 300:
+            if self.last_monitoring_embed_time > 0 and (current_time - self.last_monitoring_embed_time) < 120:
                 logger.debug(f"Throttling monitoring embed - last sent {int(current_time - self.last_monitoring_embed_time)} seconds ago")
                 return
             
