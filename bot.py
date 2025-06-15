@@ -6593,6 +6593,61 @@ async def change_sku_id_command(interaction: discord.Interaction, new_sku_id: st
         # Log the change
         logger.info(f"SKU ID changed from {old_sku} to {new_sku_id} by {interaction.user} ({interaction.user.id})")
         
+        # Send lifecycle notification to all configured channels
+        try:
+            if guild_config_db:
+                lifecycle_channels = guild_config_db.get_all_lifecycle_channels()
+                notification_count = 0
+                
+                for guild_id, channel_id in lifecycle_channels:
+                    try:
+                        guild = bot.get_guild(int(guild_id))
+                        if guild:
+                            channel = guild.get_channel(int(channel_id))
+                            if channel and hasattr(channel, 'send'):
+                                # Create lifecycle notification embed
+                                lifecycle_embed = discord.Embed(
+                                    title="🔧 SKU ID Configuration Updated",
+                                    description="Discord monetization SKU ID has been updated by bot manager.",
+                                    color=0x00ff00,
+                                    timestamp=discord.utils.utcnow()
+                                )
+                                
+                                lifecycle_embed.add_field(
+                                    name="📊 Change Details",
+                                    value=f"```yaml\nPrevious SKU: {old_sku}\nNew SKU: {new_sku_id}\nUpdated by: {interaction.user.display_name}\nUser ID: {interaction.user.id}```",
+                                    inline=False
+                                )
+                                
+                                if config_files_updated:
+                                    lifecycle_embed.add_field(
+                                        name="📁 Files Updated",
+                                        value="\n".join([f"• {file}" for file in config_files_updated]),
+                                        inline=False
+                                    )
+                                
+                                lifecycle_embed.add_field(
+                                    name="⚠️ Impact",
+                                    value="• Bot restart recommended for full effect\n• New purchases will use updated SKU ID\n• Existing licenses remain valid",
+                                    inline=False
+                                )
+                                
+                                lifecycle_embed.set_footer(text="Bot Manager Action • Monetization System")
+                                
+                                await channel.send(embed=lifecycle_embed)
+                                notification_count += 1
+                                logger.info(f"Sent SKU ID change notification to {channel.name} in {guild.name}")
+                    except Exception as e:
+                        logger.error(f"Failed to send SKU ID change notification to guild {guild_id}: {e}")
+                        continue
+                
+                if notification_count > 0:
+                    logger.info(f"SKU ID change notifications sent to {notification_count} lifecycle channels")
+                else:
+                    logger.warning("No valid lifecycle channels found for SKU ID change notification")
+        except Exception as e:
+            logger.error(f"Failed to send SKU ID change lifecycle notifications: {e}")
+        
         await interaction.followup.send(embed=embed, ephemeral=True)
         
     except Exception as e:
