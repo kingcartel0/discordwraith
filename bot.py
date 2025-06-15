@@ -7442,10 +7442,33 @@ async def aqw_search_command(interaction: discord.Interaction, query: str, limit
         display_type = "items" if items else "worlds"
         
         if display_results:
+            # Debug logging for search results
+            logger.info(f"Creating view with {len(display_results)} {display_type} results")
+            for i, result in enumerate(display_results[:3]):
+                logger.info(f"  Result {i}: {result.get('name', 'Unknown')} - {result.get('category', 'Unknown')}")
+            
             # Create enhanced search results view with comprehensive navigation
-            view = SearchResultsView(display_results, display_type, query, interaction.user.id, all_results)
-            embed = view.create_comprehensive_embed()
-            await interaction.followup.send(embed=embed, view=view)
+            try:
+                view = SearchResultsView(display_results, display_type, query, interaction.user.id, all_results)
+                embed = view.create_comprehensive_embed()
+                await interaction.followup.send(embed=embed, view=view)
+            except Exception as view_error:
+                logger.error(f"Error creating search view: {view_error}")
+                # Fallback: simple embed without view
+                fallback_embed = discord.Embed(
+                    title=f"🔍 AQW Search Results for '{query}'",
+                    description=f"Found {len(display_results)} results but encountered display issue.",
+                    color=0x3498db
+                )
+                for i, result in enumerate(display_results[:5], 1):
+                    name = result.get('name', 'Unknown')
+                    category = result.get('category', 'Unknown')
+                    fallback_embed.add_field(
+                        name=f"{i}. {name}",
+                        value=f"Category: {category}",
+                        inline=False
+                    )
+                await interaction.followup.send(embed=fallback_embed)
         else:
             # No results found
             no_results_embed = discord.Embed(

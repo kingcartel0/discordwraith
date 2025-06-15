@@ -350,7 +350,7 @@ class ImageNavigationView(discord.ui.View):
 class SearchResultsView(discord.ui.View):
     def __init__(self, results: List[Dict], search_type: str, query: str, user_id: int, all_results: Dict = None):
         super().__init__(timeout=None)  # Persistent view
-        self.results = results
+        self.results = results or []
         self.search_type = search_type
         self.query = query
         self.user_id = user_id
@@ -358,12 +358,32 @@ class SearchResultsView(discord.ui.View):
         self.current_page = 0
         self.items_per_page = 25
         
+        # Debug logging for initialization
+        print(f"DEBUG SearchResultsView: Initializing with {len(self.results)} results")
+        print(f"DEBUG SearchResultsView: Results sample: {[r.get('name', 'No name') for r in self.results[:3]]}")
+        
+        # Validate results data before proceeding
+        if not self.results:
+            print("DEBUG SearchResultsView: No results provided, adding disabled select menu only")
+            self.add_disabled_select_menu()
+            return
+        
         # Setup navigation buttons first
         self.add_navigation_buttons()
         
-        # Create select menu with results
-        if results and len(results) > 0:
+        # Then setup select menu with comprehensive error handling
+        try:
+            print("DEBUG SearchResultsView: About to call update_select_menu")
             self.update_select_menu()
+            print("DEBUG SearchResultsView: Successfully completed update_select_menu")
+        except Exception as e:
+            print(f"DEBUG SearchResultsView ERROR: update_select_menu failed: {e}")
+            # Emergency fallback - add disabled select menu
+            try:
+                self.add_disabled_select_menu()
+                print("DEBUG SearchResultsView: Added fallback disabled select menu")
+            except Exception as fallback_error:
+                print(f"DEBUG SearchResultsView CRITICAL ERROR: Even fallback failed: {fallback_error}")
         else:
             # Add disabled select menu for no results
             self.add_disabled_select_menu()
@@ -422,9 +442,14 @@ class SearchResultsView(discord.ui.View):
         """Add disabled select menu for no results"""
         select_menu = discord.ui.Select(
             placeholder="No results found",
-            options=[discord.SelectOption(label="No results", value="0", description="No items found")],
+            options=[discord.SelectOption(
+                label="No results available",
+                value="no_results",
+                description="Search returned no items"
+            )],
             disabled=True,
-            custom_id="aqw_search_select"
+            custom_id="aqw_search_select",
+            row=0
         )
         self.add_item(select_menu)
     
@@ -454,18 +479,29 @@ class SearchResultsView(discord.ui.View):
                 emoji = "🗡️"
             
             # Ensure we have valid strings and truncate properly
-            label = str(name)[:100] if name else f"Item {i+1}"
-            description = str(desc)[:100] if desc else "No description available"
+            label = str(name)[:100] if name and str(name).strip() else f"Item {actual_index + 1}"
+            description = str(desc)[:100] if desc and str(desc).strip() else f"AQW {category}"
             
-            options.append(discord.SelectOption(
-                label=label,
-                description=description,
-                value=str(actual_index),
-                emoji=emoji
-            ))
+            # Validate that we have non-empty strings
+            if label and description:
+                options.append(discord.SelectOption(
+                    label=label,
+                    description=description,
+                    value=str(actual_index),
+                    emoji=emoji
+                ))
         
-        # Only create select menu if we have valid options
-        if options:
+        # Validate options before creating select menu
+        valid_options = []
+        for opt in options:
+            # Check that all required fields exist and are non-empty
+            if (opt and hasattr(opt, 'label') and opt.label and 
+                hasattr(opt, 'value') and opt.value and 
+                hasattr(opt, 'description') and opt.description):
+                valid_options.append(opt)
+        
+        # Only create select menu if we have at least one valid option
+        if valid_options and len(valid_options) > 0:
             # Add the actual select menu
             total_pages = (len(self.results) + self.items_per_page - 1) // self.items_per_page
             if total_pages > 1:
@@ -475,12 +511,13 @@ class SearchResultsView(discord.ui.View):
                 
             select_menu = discord.ui.Select(
                 placeholder=placeholder,
-                options=options,
+                options=valid_options,
                 custom_id="aqw_search_select"
             )
             select_menu.callback = self.select_menu_callback
             self.add_item(select_menu)
         else:
+            # Add disabled menu if no valid options
             self.add_disabled_select_menu()
     
     async def select_menu_callback(self, interaction: discord.Interaction):
