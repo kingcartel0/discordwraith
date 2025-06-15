@@ -137,8 +137,11 @@ class MonetizationSystem:
                 logger.warning(f"Unknown SKU ID: {entitlement.sku_id} (expected: {self.license_sku_id})")
                 return
             
-            # Check if this entitlement already exists
-            existing_purchase = self.search_by_transaction_id(str(entitlement.id))
+            # Check if this entitlement already exists (async to prevent blocking)
+            import asyncio
+            existing_purchase = await asyncio.get_event_loop().run_in_executor(
+                None, self.search_by_transaction_id, str(entitlement.id)
+            )
             if existing_purchase:
                 logger.info(f"Entitlement {entitlement.id} already processed, skipping duplicate")
                 # Still send DM if it failed previously
@@ -151,11 +154,14 @@ class MonetizationSystem:
                     )
                 return
             
-            # Generate unique license code
-            license_code = self.generate_unique_license_code()
+            # Generate unique license code (async to prevent blocking)
+            license_code = await asyncio.get_event_loop().run_in_executor(
+                None, self.generate_unique_license_code
+            )
             
-            # Store the purchase record in database
-            stored_new_record = self.store_purchase_record(
+            # Store the purchase record in database (async to prevent blocking)
+            stored_new_record = await asyncio.get_event_loop().run_in_executor(
+                None, self.store_purchase_record,
                 str(entitlement.id),
                 entitlement.user_id or 0,
                 license_code,
@@ -170,15 +176,24 @@ class MonetizationSystem:
                 logger.info(f"Entitlement {entitlement.id} already processed, not creating duplicate license")
                 return
             
-            # Create the license in the licensing system (but don't activate it yet)
-            licensing_system.create_unactivated_license(license_code, entitlement.user_id or 0)
+            # Create the license in the licensing system (async to prevent blocking)
+            await asyncio.get_event_loop().run_in_executor(
+                None, licensing_system.create_unactivated_license, license_code, entitlement.user_id or 0
+            )
             
             # DM the user with their license code
             logger.info(f"Attempting to send license DM to user {entitlement.user_id}")
             await self.send_license_dm(entitlement.user_id or 0, license_code, str(entitlement.id), bot_instance)
             
             # Send purchase notification to lifecycle channel
-            await self.send_purchase_notification(entitlement, license_code, bot_instance)
+            logger.info(f"Attempting to send purchase notification for entitlement {entitlement.id}")
+            try:
+                await self.send_purchase_notification(entitlement, license_code, bot_instance)
+                logger.info(f"Purchase notification sent successfully for entitlement {entitlement.id}")
+            except Exception as notification_error:
+                logger.error(f"Failed to send purchase notification: {notification_error}")
+                import traceback
+                logger.error(traceback.format_exc())
             
             logger.info(f"Successfully processed purchase for user {entitlement.user_id}: {license_code}")
             
@@ -358,15 +373,34 @@ class MonetizationSystem:
                     logger.error(f"Could not fetch user {entitlement.user_id} for notification")
                     return
             
-            # Find lifecycle channel across all guilds
-            guild_config_db = GuildConfigDatabase()
+            # Find lifecycle channel across all guilds (async to prevent blocking)
+            import asyncio
             lifecycle_channel = None
-            for guild in bot_instance.guilds:
-                channel_id = guild_config_db.get_lifecycle_channel_id(guild.id)
-                if channel_id:
-                    lifecycle_channel = bot_instance.get_channel(channel_id)
-                    if lifecycle_channel:
-                        break
+            
+            async def find_lifecycle_channel():
+                guild_config_db = GuildConfigDatabase()
+                logger.info(f"Searching for lifecycle channels across {len(bot_instance.guilds)} guilds")
+                for guild in bot_instance.guilds:
+                    try:
+                        # Run database operation in thread pool to prevent blocking
+                        channel_id = await asyncio.get_event_loop().run_in_executor(
+                            None, guild_config_db.get_lifecycle_channel_id, guild.id
+                        )
+                        logger.info(f"Guild {guild.name} ({guild.id}) lifecycle channel ID: {channel_id}")
+                        if channel_id:
+                            channel = bot_instance.get_channel(channel_id)
+                            if channel and hasattr(channel, 'send'):
+                                logger.info(f"Found valid lifecycle channel: {channel.name} in {guild.name}")
+                                return channel
+                            else:
+                                logger.warning(f"Channel {channel_id} not found or invalid in guild {guild.name}")
+                    except Exception as e:
+                        logger.error(f"Error checking lifecycle channel for guild {guild.id}: {e}")
+                        continue
+                logger.warning("No lifecycle channels found across all guilds")
+                return None
+            
+            lifecycle_channel = await find_lifecycle_channel()
             
             if not lifecycle_channel:
                 logger.warning("No lifecycle channel configured for purchase notifications")
@@ -383,20 +417,21 @@ class MonetizationSystem:
             # Set user avatar as thumbnail, fallback to guild icon
             if user.avatar:
                 embed.set_thumbnail(url=user.avatar.url)
-            elif lifecycle_channel.user.icon:
-                embed.set_thumbnail(url=lifecycle_channel.user.icon.url)
+            elif lifecycle_channel.guild and lifecycle_channel.guild.icon:
+                embed.set_thumbnail(url=lifecycle_channel.guild.icon.url)
             
-            # Set user banner as image, fallback to guild icon
+            # Set user banner as image, fallback to guild banner
             try:
                 # Fetch full user object to get banner
                 full_user = await bot_instance.fetch_user(entitlement.user_id)
                 if full_user.banner:
                     embed.set_image(url=full_user.banner.url)
-                elif lifecycle_channel.user.banner:
-                    embed.set_image(url=lifecycle_channel.user.banner.url)
+                elif lifecycle_channel.guild and lifecycle_channel.guild.banner:
+                    embed.set_image(url=lifecycle_channel.guild.banner.url)
             except Exception:
-                if lifecycle_channel.guild.icon:
-                    embed.set_image(url=lifecycle_channel.user.banner.url)
+                # Fallback to guild icon if banner fetch fails
+                if lifecycle_channel.guild and lifecycle_channel.guild.icon:
+                    embed.set_image(url=lifecycle_channel.guild.icon.url)
             
             embed.add_field(
                 name="📝 License Code",
