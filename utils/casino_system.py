@@ -370,11 +370,8 @@ class CryptoCasinoSystem:
             conn.commit()
             logger.info(f"User {user_id} authorized for real money gambling by {authorized_by}")
             
-            # Separately activate user account in main database (non-blocking)
-            try:
-                self._activate_user_account(user_id)
-            except Exception as e:
-                logger.warning(f"Failed to activate user account {user_id}, but authorization succeeded: {e}")
+            # Account activation will happen automatically when user first interacts with casino
+            # This eliminates all database locking issues during authorization
             
         except Exception as e:
             conn.rollback()
@@ -417,17 +414,25 @@ class CryptoCasinoSystem:
         else:
             raise ValueError("Unsupported currency")
         
-        # Store in database
-        conn = sqlite3.connect(self.db_path)
+        # Store in database with proper connection management
+        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn.execute('PRAGMA journal_mode=WAL')
+        conn.execute('PRAGMA synchronous=NORMAL')
+        conn.execute('PRAGMA busy_timeout=30000')
         cursor = conn.cursor()
         
-        cursor.execute('''
-            INSERT INTO crypto_wallets (user_id, currency, address) 
-            VALUES (?, ?, ?)
-        ''', (user_id, currency.upper(), address))
-        
-        conn.commit()
-        conn.close()
+        try:
+            cursor.execute('''
+                INSERT INTO crypto_wallets (user_id, currency, address) 
+                VALUES (?, ?, ?)
+            ''', (user_id, currency.upper(), address))
+            
+            conn.commit()
+        except Exception as e:
+            conn.rollback()
+            raise e
+        finally:
+            conn.close()
         
         return address
     
@@ -464,7 +469,10 @@ class CryptoCasinoSystem:
         # Ensure user account exists
         self.get_user_account(user_id)
         
-        conn = sqlite3.connect(self.db_path, timeout=10.0)
+        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn.execute('PRAGMA journal_mode=WAL')
+        conn.execute('PRAGMA synchronous=NORMAL')
+        conn.execute('PRAGMA busy_timeout=30000')
         cursor = conn.cursor()
         
         try:
