@@ -32,7 +32,7 @@ class MonetizationSystem:
             logger.info(f"Loaded SKU ID from database: {self.license_sku_id}")
         except Exception as e:
             logger.warning(f"Failed to load SKU ID from database, using fallback: {e}")
-            self.license_sku_id = "1383642162326933515"  # Fallback CARTEL Bot License SKU ID
+            self.license_sku_id = "1383644147705053287"  # Fallback CARTEL Bot License SKU ID
         
     def generate_license_code(self) -> str:
         """Generate a new CARTEL license code"""
