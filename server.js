@@ -1825,5 +1825,7 @@ process.on('SIGINT', () => {
 
 const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Star Citizen Bot website running on port ${PORT}`);
-  console.log(`Website accessible at: https://starcitizen-draw08467.replit.app`);
+  console.log(`Website accessible at: https://${process.env.REPLIT_DEV_DOMAIN || 'starcitizen-draw08467.replit.app'}`);
+  console.log(`Environment: ${process.env.REPLIT_ENVIRONMENT || 'development'}`);
+  console.log(`Local access: http://localhost:${PORT}`);
 });
