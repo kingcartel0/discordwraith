@@ -11015,7 +11015,7 @@ async def coinflip_vs_command(interaction: discord.Interaction, user: discord.Me
             await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
             return
     
-    await interaction.response.defer(ephemeral=True)
+    await interaction.response.defer()
     
     if coinflip_system is None:
         await interaction.followup.send("❌ Coinflip system is not available.", ephemeral=True)
@@ -11106,8 +11106,8 @@ async def coinflip_vs_command(interaction: discord.Interaction, user: discord.Me
             embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
     else:
         embed.add_field(
-            name="💰 Wager Details",
-            value=f"**Amount:** {wager_amount:.2f} Fake Currency\n**Mode:** Practice Mode\n**Stakes:** Winner takes loser's entire fake balance!",
+            name="💰 Wager Details", 
+            value=f"**Amount:** {wager_amount:.2f} CARTEL Dollar{'s' if wager_amount != 1 else ''}\n**Mode:** Practice Mode\n**Stakes:** Winner takes loser's entire CARTEL Dollar balance!",
             inline=False
         )
         embed.set_thumbnail(url="https://cdn.discordapp.com/emojis/🎭.png")
@@ -11345,7 +11345,7 @@ async def crypto_info_command(interaction: discord.Interaction):
         
         embed.add_field(
             name="🎮 Practice Mode",
-            value=f"**Fake Currency:** {fake_balance:.2f}",
+            value=f"**CARTEL Dollar{'s' if fake_balance != 1 else ''}:** {fake_balance:.2f}",
             inline=True
         )
         
@@ -11355,6 +11355,219 @@ async def crypto_info_command(interaction: discord.Interaction):
             inline=False
         )
         
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="crypto-search", description="Search for cryptocurrency transactions by hash or user")
+@app_commands.describe(
+    search_type="Type of search to perform",
+    search_value="Transaction hash, user ID, or username to search for"
+)
+@app_commands.choices(search_type=[
+    discord.app_commands.Choice(name="Transaction Hash", value="hash"),
+    discord.app_commands.Choice(name="User ID", value="user_id"),
+    discord.app_commands.Choice(name="Username", value="username")
+])
+async def crypto_search_command(interaction: discord.Interaction, search_type: str, search_value: str):
+    """Search for cryptocurrency transactions with detailed information"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    if not casino_system:
+        embed = discord.Embed(
+            title="❌ System Unavailable",
+            description="The cryptocurrency system is currently unavailable.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    try:
+        transactions = []
+        
+        if search_type == "hash":
+            # Search by transaction hash across casino system
+            try:
+                conn = casino_system.get_db_connection()
+                cursor = conn.cursor()
+                cursor.execute("""
+                    SELECT user_id, transaction_type, amount, currency, timestamp, description, tx_hash
+                    FROM casino_transactions 
+                    WHERE tx_hash = ? OR description LIKE ?
+                    ORDER BY timestamp DESC
+                """, (search_value, f"%{search_value}%"))
+                
+                results = cursor.fetchall()
+                cursor.close()
+                conn.close()
+                
+                for row in results:
+                    transactions.append({
+                        'user_id': row[0],
+                        'type': row[1],
+                        'amount': row[2],
+                        'currency': row[3],
+                        'created_at': row[4],
+                        'description': row[5],
+                        'tx_hash': row[6],
+                        'status': 'confirmed'
+                    })
+            except Exception as e:
+                logger.error(f"Error searching transactions by hash: {e}")
+                
+        elif search_type == "user_id":
+            # Search by user ID
+            try:
+                user_id = int(search_value)
+                conn = casino_system.get_db_connection()
+                cursor = conn.cursor()
+                cursor.execute("""
+                    SELECT user_id, transaction_type, amount, currency, timestamp, description, tx_hash
+                    FROM casino_transactions 
+                    WHERE user_id = ?
+                    ORDER BY timestamp DESC
+                    LIMIT 50
+                """, (user_id,))
+                
+                results = cursor.fetchall()
+                cursor.close()
+                conn.close()
+                
+                for row in results:
+                    transactions.append({
+                        'user_id': row[0],
+                        'type': row[1],
+                        'amount': row[2],
+                        'currency': row[3],
+                        'created_at': row[4],
+                        'description': row[5],
+                        'tx_hash': row[6],
+                        'status': 'confirmed'
+                    })
+            except ValueError:
+                embed = discord.Embed(
+                    title="❌ Invalid User ID",
+                    description="Please provide a valid numeric user ID.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+                
+        elif search_type == "username":
+            # Search by username - find user first
+            target_user = None
+            for member in interaction.guild.members:
+                if member.display_name.lower() == search_value.lower() or member.name.lower() == search_value.lower():
+                    target_user = member
+                    break
+            
+            if not target_user:
+                embed = discord.Embed(
+                    title="❌ User Not Found",
+                    description=f"No user found with username '{search_value}' in this server.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            try:
+                conn = casino_system.get_db_connection()
+                cursor = conn.cursor()
+                cursor.execute("""
+                    SELECT user_id, transaction_type, amount, currency, timestamp, description, tx_hash
+                    FROM casino_transactions 
+                    WHERE user_id = ?
+                    ORDER BY timestamp DESC
+                    LIMIT 50
+                """, (target_user.id,))
+                
+                results = cursor.fetchall()
+                cursor.close()
+                conn.close()
+                
+                for row in results:
+                    transactions.append({
+                        'user_id': row[0],
+                        'type': row[1],
+                        'amount': row[2],
+                        'currency': row[3],
+                        'created_at': row[4],
+                        'description': row[5],
+                        'tx_hash': row[6],
+                        'status': 'confirmed'
+                    })
+            except Exception as e:
+                logger.error(f"Error searching transactions by username: {e}")
+        
+        if not transactions:
+            embed = discord.Embed(
+                title="🔍 No Transactions Found",
+                description=f"No cryptocurrency transactions found for {search_type}: `{search_value}`",
+                color=0xffa500
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Create detailed transaction report
+        embed = discord.Embed(
+            title="💰 Cryptocurrency Transaction Search Results",
+            description=f"Found {len(transactions)} transaction(s) for {search_type}: `{search_value}`",
+            color=0x00ff00
+        )
+        
+        # Show up to 10 most recent transactions
+        for i, tx in enumerate(transactions[:10]):
+            user_info = f"<@{tx['user_id']}> (ID: {tx['user_id']})"
+            
+            # Format transaction details
+            tx_details = []
+            tx_details.append(f"**Type:** {tx.get('type', 'Unknown').title()}")
+            
+            # Format amount with proper currency display
+            amount = tx.get('amount', 0)
+            currency = tx.get('currency', 'unknown').upper()
+            if currency in ['BTC', 'ETH']:
+                tx_details.append(f"**Amount:** {amount:.8f} {currency}")
+            else:
+                tx_details.append(f"**Amount:** {amount:.2f} {currency}")
+            
+            tx_details.append(f"**Status:** {tx.get('status', 'Unknown').title()}")
+            
+            if tx.get('tx_hash'):
+                tx_details.append(f"**Hash:** `{tx['tx_hash']}`")
+            
+            if tx.get('created_at'):
+                try:
+                    timestamp = int(tx['created_at'])
+                    tx_details.append(f"**Date:** <t:{timestamp}:F>")
+                except:
+                    tx_details.append(f"**Date:** {tx['created_at']}")
+            
+            if tx.get('description'):
+                tx_details.append(f"**Details:** {tx['description']}")
+            
+            embed.add_field(
+                name=f"🔗 Transaction #{i+1} - {user_info}",
+                value="\n".join(tx_details),
+                inline=False
+            )
+        
+        if len(transactions) > 10:
+            embed.set_footer(text=f"Showing 10 of {len(transactions)} transactions found")
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in crypto search command: {e}")
+        embed = discord.Embed(
+            title="❌ Search Error",
+            description="An error occurred while searching for transactions.",
+            color=0xff0000
+        )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
 # ==================== MAIN EXECUTION ====================
