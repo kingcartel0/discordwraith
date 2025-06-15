@@ -5465,9 +5465,29 @@ async def slash_sc_status(interaction: discord.Interaction):
             status_embed.set_image(url="https://i.ibb.co/4nBr27ML/BCIch-L0-jpg.webp")
             await updates_channel.send(embed=status_embed)
             
+            # Send monitoring activation notification
+            monitoring_embed = discord.Embed(
+                title="🔍 Star Citizen Status Monitoring Active",
+                description="Real-time monitoring is now active for this server. You'll receive automatic notifications when Star Citizen services experience outages, degraded performance, or when they're restored.",
+                color=discord.Color.blue(),
+                timestamp=discord.utils.utcnow()
+            )
+            monitoring_embed.add_field(
+                name="📊 Monitoring Features",
+                value="• Real-time service status tracking\n• Automatic outage notifications\n• Performance degradation alerts\n• Service restoration updates\n• 2-minute check intervals",
+                inline=False
+            )
+            monitoring_embed.add_field(
+                name="🎯 Monitored Services",
+                value="• Platform (Login/Launcher)\n• Persistent Universe\n• Electronic Access\n• Arena Commander\n• Star Marine\n• Website & RSI Services",
+                inline=False
+            )
+            monitoring_embed.set_footer(text="Status monitoring powered by RSI Status API")
+            await updates_channel.send(embed=monitoring_embed)
+            
             embed = discord.Embed(
-                title="✅ Status Update Sent",
-                description=f"Comprehensive Star Citizen status has been sent to {updates_channel.mention}",
+                title="✅ Status Update & Monitoring Activated",
+                description=f"Current status and monitoring notification sent to {updates_channel.mention}",
                 color=discord.Color.green()
             )
             embed.add_field(
