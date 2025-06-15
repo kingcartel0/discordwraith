@@ -11788,6 +11788,7 @@ async def slash_nitro_stats(interaction: discord.Interaction):
     stats = nitro_gambling_system.get_gambling_stats()
     guild_stats = nitro_gambling_system.get_gambling_stats(interaction.guild_id)
     gift_count = nitro_gambling_system.get_gift_count()
+    daily_stats = nitro_gambling_system.get_daily_stats(interaction.user.id, interaction.guild_id)
     
     embed = discord.Embed(
         title="📊 Nitro Gambling Statistics",
@@ -11805,6 +11806,13 @@ async def slash_nitro_stats(interaction: discord.Interaction):
         name=f"🏠 {interaction.guild.name}",
         value=f"**Server Games:** {guild_stats.get('total_games', 0)}\n**Server Wins:** {guild_stats.get('total_gifts_won', 0)}\n**Win Rate:** {(guild_stats.get('total_gifts_won', 0) / max(guild_stats.get('total_games', 1), 1) * 100):.1f}%",
         inline=True
+    )
+    
+    # Add daily limit information
+    embed.add_field(
+        name="📅 Daily Limits (Per User)",
+        value=f"**Your Coinflip Attempts:** {daily_stats.get('coinflip_attempts', 0)}/1\n**Your Number Guess Attempts:** {daily_stats.get('number_guess_attempts', 0)}/1\n**Reset Time:** {daily_stats.get('reset_time', 'Unknown')}",
+        inline=False
     )
     
     if stats.get('total_games', 0) > 0:
