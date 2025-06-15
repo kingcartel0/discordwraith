@@ -8405,6 +8405,12 @@ async def casino_admin_command(interaction: discord.Interaction):
 @app_commands.describe(currency="Currency to display (btc or eth)")
 async def casino_leaderboard_command(interaction: discord.Interaction, currency: str = "btc"):
     """Display the global casino leaderboard"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     try:
@@ -8429,6 +8435,12 @@ async def casino_leaderboard_command(interaction: discord.Interaction, currency:
 @bot.tree.command(name="casino-mode", description="Manage fake/real money gambling mode")
 async def casino_mode_command(interaction: discord.Interaction):
     """Casino mode management"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     try:
@@ -8478,6 +8490,12 @@ async def casino_mode_command(interaction: discord.Interaction):
 @bot.tree.command(name="casino-notifications", description="Configure your casino notification preferences")
 async def casino_notifications_command(interaction: discord.Interaction):
     """Manage casino notification preferences"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     try:
@@ -8502,6 +8520,12 @@ async def casino_notifications_command(interaction: discord.Interaction):
 )
 async def casino_lifecycle_command(interaction: discord.Interaction, user: discord.User = None, event_type: str = None):
     """View casino lifecycle logs"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     try:
@@ -8534,6 +8558,12 @@ async def casino_lifecycle_command(interaction: discord.Interaction, user: disco
 )
 async def casino_authorize_command(interaction: discord.Interaction, user: discord.User, notes: str = ""):
     """Authorize user for real money gambling"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     try:
@@ -8882,6 +8912,12 @@ async def casino_events_command(interaction: discord.Interaction,
 
 @bot.tree.command(name="crypto-gift", description="Send cryptocurrency gifts to players (Bot Managers only)")
 async def crypto_gift(interaction: discord.Interaction):
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     if not is_bot_manager(interaction.user.id):
         await interaction.response.send_message("Only bot managers can send crypto gifts.", ephemeral=True)
         return
@@ -8940,6 +8976,12 @@ async def crypto_gift(interaction: discord.Interaction):
 
 @bot.tree.command(name="crypto-wallet", description="Manage main cryptocurrency wallet (Bot Managers only)")
 async def crypto_wallet(interaction: discord.Interaction):
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     if not is_bot_manager(interaction.user.id):
         await interaction.response.send_message("Only bot managers can access the main wallet.", ephemeral=True)
         return
