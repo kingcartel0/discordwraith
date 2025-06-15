@@ -44,9 +44,11 @@ class CasinoMainView(discord.ui.View):
                 value=f"{account['eth_balance']:.8f} ETH",
                 inline=True
             )
+            # Check authorization status instead of activation
+            is_authorized = casino_system.is_user_authorized(self.user_id)
             embed.add_field(
                 name="Account Status",
-                value="✅ Activated" if account['is_activated'] else "❌ Not Activated",
+                value="✅ Authorized" if is_authorized else "❌ Not Authorized",
                 inline=True
             )
             
