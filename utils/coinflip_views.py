@@ -52,7 +52,7 @@ class CoinflipChallengeView(discord.ui.View):
             balance = self.fake_currency_system.get_balance(interaction.user.id, interaction.guild.id)
             if balance < challenge['amount']:
                 await interaction.response.send_message(
-                    f"❌ Insufficient fake currency balance. You need {challenge['amount']:.2f} "
+                    f"❌ Insufficient CARTEL Dollar balance. You need {challenge['amount']:.2f} "
                     f"but only have {balance:.2f}.", 
                     ephemeral=True
                 )
@@ -79,7 +79,7 @@ class CoinflipChallengeView(discord.ui.View):
                 if challenge['mode'] == 'real':
                     wager_text = f"{challenge['amount']:.8f} {challenge['currency'].upper()}"
                 else:
-                    wager_text = f"{challenge['amount']:.2f} Fake Currency"
+                    wager_text = f"{challenge['amount']:.2f} CARTEL Dollar{'s' if challenge['amount'] != 1 else ''}"
             
             embed.add_field(
                 name="💰 Wager",
@@ -125,7 +125,7 @@ class CoinflipChallengeView(discord.ui.View):
                 if challenge['mode'] == 'real':
                     wager_text = f"{challenge['amount']:.8f} {challenge['currency'].upper()}"
                 else:
-                    wager_text = f"{challenge['amount']:.2f} Fake Currency"
+                    wager_text = f"{challenge['amount']:.2f} CARTEL Dollar{'s' if challenge['amount'] != 1 else ''}"
             
             embed.add_field(
                 name="💰 Cancelled Wager",
@@ -252,7 +252,7 @@ class CoinflipChoiceView(discord.ui.View):
                 
                 if challenger_balance < amount or challenged_balance < amount:
                     await interaction.response.send_message(
-                        "❌ One of the players no longer has sufficient fake currency balance.", ephemeral=True)
+                        "❌ One of the players no longer has sufficient CARTEL Dollar balance.", ephemeral=True)
                     return
                 
                 # Deduct amounts
