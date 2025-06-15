@@ -267,9 +267,10 @@ class MonetizationSystem:
             return False
     
     async def send_license_dm(self, user_id: int, license_code: str, entitlement_id: str, bot_instance=None):
-        """Send license code to user via DM"""
+        """Send license code to user via DM with enhanced delivery and fallback options"""
         try:
             import discord
+            import asyncio
             
             # Enhanced logging for debugging
             logger.info(f"🔍 DM DEBUG: Function called with user_id={user_id}, entitlement_id={entitlement_id}")
@@ -281,29 +282,57 @@ class MonetizationSystem:
                 self.mark_dm_failed(entitlement_id)
                 return
             
-            # Check if bot is ready
+            # Check if bot is ready with retry mechanism
             if not bot_instance.is_ready():
-                logger.warning("Bot is not ready, marking DM as failed for retry")
-                self.mark_dm_failed(entitlement_id)
-                return
-            
-            # Enhanced user fetching with debugging
-            logger.info(f"🔍 DM DEBUG: Attempting to get user with ID {user_id}")
-            user = bot_instance.get_user(user_id)
-            if not user:
-                logger.info(f"🔍 DM DEBUG: get_user({user_id}) returned None, trying fetch_user")
-                try:
-                    user = await bot_instance.fetch_user(user_id)
-                    logger.info(f"🔍 DM DEBUG: fetch_user({user_id}) successful: {user.display_name} ({user.id})")
-                except Exception as fetch_error:
-                    logger.error(f"Could not fetch user {user_id}: {fetch_error}")
+                logger.warning("Bot is not ready, waiting up to 10 seconds...")
+                for attempt in range(10):
+                    await asyncio.sleep(1)
+                    if bot_instance.is_ready():
+                        logger.info(f"Bot became ready after {attempt + 1} seconds")
+                        break
+                else:
+                    logger.error("Bot still not ready after 10 seconds, marking DM as failed for retry")
                     self.mark_dm_failed(entitlement_id)
                     return
-            else:
-                logger.info(f"🔍 DM DEBUG: get_user({user_id}) successful: {user.display_name} ({user.id})")
+            
+            # Enhanced user fetching with multiple attempts
+            user = None
+            max_attempts = 3
+            
+            for attempt in range(max_attempts):
+                try:
+                    logger.info(f"🔍 DM DEBUG: Attempt {attempt + 1}/{max_attempts} to get user {user_id}")
+                    
+                    # Try get_user first (faster, cached)
+                    user = bot_instance.get_user(user_id)
+                    if user:
+                        logger.info(f"🔍 DM DEBUG: get_user({user_id}) successful: {user.display_name} ({user.id})")
+                        break
+                    
+                    # If not found, try fetch_user (API call)
+                    logger.info(f"🔍 DM DEBUG: get_user({user_id}) returned None, trying fetch_user")
+                    user = await bot_instance.fetch_user(user_id)
+                    if user:
+                        logger.info(f"🔍 DM DEBUG: fetch_user({user_id}) successful: {user.display_name} ({user.id})")
+                        break
+                        
+                except discord.NotFound:
+                    logger.error(f"User {user_id} not found on Discord")
+                    self.mark_dm_failed(entitlement_id)
+                    return
+                except discord.HTTPException as e:
+                    logger.warning(f"HTTP error fetching user {user_id} (attempt {attempt + 1}): {e}")
+                    if attempt < max_attempts - 1:
+                        await asyncio.sleep(2 ** attempt)  # Exponential backoff
+                    continue
+                except Exception as fetch_error:
+                    logger.warning(f"Error fetching user {user_id} (attempt {attempt + 1}): {fetch_error}")
+                    if attempt < max_attempts - 1:
+                        await asyncio.sleep(2 ** attempt)  # Exponential backoff
+                    continue
             
             if not user:
-                logger.error(f"User {user_id} not found")
+                logger.error(f"Failed to fetch user {user_id} after {max_attempts} attempts")
                 self.mark_dm_failed(entitlement_id)
                 return
             
