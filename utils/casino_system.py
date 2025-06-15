@@ -48,6 +48,106 @@ class CryptoCasinoSystem:
             from utils.house_wallet import HouseWalletSystem
         self.house_wallet: 'HouseWalletSystem | None' = None
         
+        # Bot and guild config for lifecycle notifications (will be set in bot.py)
+        self.bot = None
+        self.guild_config_db = None
+    
+    async def send_audit_log(self, event_type: str, user_id: int, amount: float, currency: str, transaction_id: str = None, details: str = None):
+        """Send comprehensive audit logs to lifecycle channels for casino transactions"""
+        if not self.bot or not self.guild_config_db:
+            return
+            
+        try:
+            import discord
+            
+            # Get all lifecycle channels
+            lifecycle_channels = self.guild_config_db.get_all_lifecycle_channels()
+            
+            if not lifecycle_channels:
+                return
+            
+            # Get user information
+            try:
+                user = await self.bot.fetch_user(user_id)
+                user_display = f"{user.display_name} ({user.mention})"
+                avatar_url = user.avatar.url if user.avatar else None
+            except:
+                user_display = f"User ID: {user_id}"
+                avatar_url = None
+            
+            # Create audit embed based on event type
+            if event_type == "deposit":
+                embed = discord.Embed(
+                    title="🏦 Casino Deposit",
+                    description=f"**User:** {user_display}\n**Amount:** {amount:.8f} {currency.upper()}\n**Status:** Completed",
+                    color=discord.Color.green(),
+                    timestamp=discord.utils.utcnow()
+                )
+                embed.add_field(name="💰 Type", value="Real Money" if currency.lower() in ['btc', 'eth'] else "Fake Currency", inline=True)
+                
+            elif event_type == "withdrawal":
+                embed = discord.Embed(
+                    title="🏧 Casino Withdrawal",
+                    description=f"**User:** {user_display}\n**Amount:** {amount:.8f} {currency.upper()}\n**Status:** Processed",
+                    color=discord.Color.orange(),
+                    timestamp=discord.utils.utcnow()
+                )
+                embed.add_field(name="💰 Type", value="Real Money" if currency.lower() in ['btc', 'eth'] else "Fake Currency", inline=True)
+                
+            elif event_type == "game_win":
+                embed = discord.Embed(
+                    title="🎉 Casino Win",
+                    description=f"**User:** {user_display}\n**Winnings:** {amount:.8f} {currency.upper()}",
+                    color=discord.Color.gold(),
+                    timestamp=discord.utils.utcnow()
+                )
+                
+            elif event_type == "game_loss":
+                embed = discord.Embed(
+                    title="🎲 Casino Loss",
+                    description=f"**User:** {user_display}\n**Loss:** {amount:.8f} {currency.upper()}",
+                    color=discord.Color.red(),
+                    timestamp=discord.utils.utcnow()
+                )
+                
+            elif event_type == "balance_change":
+                embed = discord.Embed(
+                    title="💱 Balance Update",
+                    description=f"**User:** {user_display}\n**Change:** {amount:+.8f} {currency.upper()}",
+                    color=discord.Color.blue(),
+                    timestamp=discord.utils.utcnow()
+                )
+            
+            # Add common fields
+            if transaction_id:
+                embed.add_field(name="🆔 Transaction ID", value=f"`{transaction_id}`", inline=False)
+                
+            if details:
+                embed.add_field(name="📝 Details", value=details, inline=False)
+            
+            embed.add_field(name="🏪 System", value="Casino System", inline=True)
+            embed.add_field(name="🔗 Currency", value=currency.upper(), inline=True)
+            
+            if avatar_url:
+                embed.set_thumbnail(url=avatar_url)
+            
+            embed.set_footer(text=f"User ID: {user_id} • Casino Audit Log")
+            
+            # Send to all lifecycle channels
+            for channel_info in lifecycle_channels:
+                try:
+                    guild = self.bot.get_guild(channel_info['guild_id'])
+                    if guild:
+                        channel = guild.get_channel(channel_info['lifecycle_channel_id'])
+                        if channel and hasattr(channel, 'send'):
+                            await channel.send(embed=embed)
+                            logger.info(f"Sent casino audit log ({event_type}) to lifecycle channel in {guild.name}")
+                except Exception as e:
+                    logger.error(f"Failed to send casino audit log to guild {channel_info['guild_id']}: {e}")
+                    
+        except Exception as e:
+            logger.error(f"Error sending casino audit log: {e}")
+        
     def init_database(self):
         """Initialize casino database with all required tables"""
         conn = sqlite3.connect(self.db_path)
@@ -314,8 +414,8 @@ class CryptoCasinoSystem:
             }
         return None
     
-    def update_user_balance(self, user_id: int, currency: str, amount: float, operation: str = 'add'):
-        """Update user balance for specified currency"""
+    async def update_user_balance(self, user_id: int, currency: str, amount: float, operation: str = 'add', reason: str = "Manual balance update"):
+        """Update user balance for specified currency with audit logging"""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         
@@ -336,6 +436,15 @@ class CryptoCasinoSystem:
         
         conn.commit()
         conn.close()
+        
+        # Send audit log to lifecycle channels
+        await self.send_audit_log(
+            event_type="balance_change",
+            user_id=user_id,
+            amount=amount if operation == 'add' else -amount,
+            currency=currency,
+            details=reason
+        )
     
     def is_user_authorized(self, user_id: int) -> bool:
         """Check if user is authorized for real money gambling"""
@@ -498,6 +607,16 @@ class CryptoCasinoSystem:
             conn.commit()
             logger.info(f"Processed {currency} deposit of {amount} for user {user_id}")
             
+            # Send audit log to lifecycle channels
+            await self.send_audit_log(
+                event_type="deposit",
+                user_id=user_id,
+                amount=amount,
+                currency=currency,
+                transaction_id=tx_hash,
+                details=f"Blockchain deposit confirmed"
+            )
+            
         except Exception as e:
             conn.rollback()
             raise e
@@ -560,6 +679,17 @@ class CryptoCasinoSystem:
             
             conn.commit()
             logger.info(f"Processed {currency} withdrawal of {amount} for user {user_id}")
+            
+            # Send audit log to lifecycle channels
+            await self.send_audit_log(
+                event_type="withdrawal",
+                user_id=user_id,
+                amount=amount,
+                currency=currency,
+                transaction_id=tx_hash,
+                details=f"Withdrawal to address: {address[:10]}...{address[-8:]}"
+            )
+            
             return tx_hash
             
         except Exception as e:
