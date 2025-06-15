@@ -1,0 +1,347 @@
+import sqlite3
+import random
+import asyncio
+import discord
+from datetime import datetime
+from cryptography.fernet import Fernet
+import os
+import base64
+import requests
+import json
+
+class NitroGamblingSystem:
+    def __init__(self, bot=None, guild_config_db=None):
+        self.bot = bot
+        self.guild_config_db = guild_config_db
+        self.db_path = "nitro_gambling.db"
+        self.encryption_key = self._get_or_create_encryption_key()
+        self.fernet = Fernet(self.encryption_key)
+        self._init_database()
+    
+    def _get_or_create_encryption_key(self):
+        """Get or create encryption key for gift links"""
+        key_file = ".nitro_encryption_key"
+        if os.path.exists(key_file):
+            with open(key_file, 'rb') as f:
+                return f.read()
+        else:
+            key = Fernet.generate_key()
+            with open(key_file, 'wb') as f:
+                f.write(key)
+            return key
+    
+    def _init_database(self):
+        """Initialize the nitro gambling database"""
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=30000")
+        
+        # Nitro gift storage
+        conn.execute('''CREATE TABLE IF NOT EXISTS nitro_gifts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            encrypted_link TEXT NOT NULL,
+            added_by INTEGER NOT NULL,
+            added_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            claimed_by INTEGER NULL,
+            claimed_date TIMESTAMP NULL,
+            is_used BOOLEAN DEFAULT FALSE
+        )''')
+        
+        # Guild punishment settings
+        conn.execute('''CREATE TABLE IF NOT EXISTS guild_punishment_settings (
+            guild_id INTEGER PRIMARY KEY,
+            punishment_enabled BOOLEAN DEFAULT FALSE,
+            punishment_type TEXT DEFAULT 'ban',
+            punishment_duration INTEGER NULL,
+            coinflip_cost REAL DEFAULT 0.01,
+            number_guess_cost REAL DEFAULT 0.02,
+            number_range_min INTEGER DEFAULT 1,
+            number_range_max INTEGER DEFAULT 10,
+            updated_by INTEGER NOT NULL,
+            updated_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )''')
+        
+        # Gambling history
+        conn.execute('''CREATE TABLE IF NOT EXISTS nitro_gambling_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            guild_id INTEGER NOT NULL,
+            game_type TEXT NOT NULL,
+            bet_amount REAL NOT NULL,
+            currency TEXT NOT NULL,
+            user_choice TEXT NOT NULL,
+            winning_choice TEXT NOT NULL,
+            won BOOLEAN NOT NULL,
+            gift_claimed INTEGER NULL,
+            punishment_applied BOOLEAN DEFAULT FALSE,
+            timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )''')
+        
+        conn.commit()
+        conn.close()
+    
+    def add_nitro_gift(self, gift_link: str, added_by: int) -> bool:
+        """Add encrypted nitro gift to database"""
+        try:
+            encrypted_link = self.fernet.encrypt(gift_link.encode())
+            conn = sqlite3.connect(self.db_path)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=30000")
+            
+            conn.execute(
+                "INSERT INTO nitro_gifts (encrypted_link, added_by) VALUES (?, ?)",
+                (encrypted_link, added_by)
+            )
+            conn.commit()
+            conn.close()
+            return True
+        except Exception as e:
+            print(f"Error adding nitro gift: {e}")
+            return False
+    
+    def get_random_unused_gift(self) -> dict:
+        """Get a random unused nitro gift"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=30000")
+            
+            cursor = conn.execute(
+                "SELECT id, encrypted_link FROM nitro_gifts WHERE is_used = FALSE ORDER BY RANDOM() LIMIT 1"
+            )
+            result = cursor.fetchone()
+            conn.close()
+            
+            if result:
+                gift_id, encrypted_link = result
+                decrypted_link = self.fernet.decrypt(encrypted_link).decode()
+                return {"id": gift_id, "link": decrypted_link}
+            return None
+        except Exception as e:
+            print(f"Error getting nitro gift: {e}")
+            return None
+    
+    def mark_gift_as_used(self, gift_id: int, claimed_by: int):
+        """Mark a gift as used"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=30000")
+            
+            conn.execute(
+                "UPDATE nitro_gifts SET is_used = TRUE, claimed_by = ?, claimed_date = CURRENT_TIMESTAMP WHERE id = ?",
+                (claimed_by, gift_id)
+            )
+            conn.commit()
+            conn.close()
+        except Exception as e:
+            print(f"Error marking gift as used: {e}")
+    
+    def get_guild_settings(self, guild_id: int) -> dict:
+        """Get guild punishment settings"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=30000")
+            
+            cursor = conn.execute(
+                "SELECT * FROM guild_punishment_settings WHERE guild_id = ?",
+                (guild_id,)
+            )
+            result = cursor.fetchone()
+            conn.close()
+            
+            if result:
+                return {
+                    "guild_id": result[0],
+                    "punishment_enabled": bool(result[1]),
+                    "punishment_type": result[2],
+                    "punishment_duration": result[3],
+                    "coinflip_cost": result[4],
+                    "number_guess_cost": result[5],
+                    "number_range_min": result[6],
+                    "number_range_max": result[7]
+                }
+            return {
+                "guild_id": guild_id,
+                "punishment_enabled": False,
+                "punishment_type": "ban",
+                "punishment_duration": None,
+                "coinflip_cost": 0.01,
+                "number_guess_cost": 0.02,
+                "number_range_min": 1,
+                "number_range_max": 10
+            }
+        except Exception as e:
+            print(f"Error getting guild settings: {e}")
+            return {}
+    
+    def update_guild_settings(self, guild_id: int, settings: dict, updated_by: int) -> bool:
+        """Update guild punishment settings"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=30000")
+            
+            conn.execute(
+                '''INSERT OR REPLACE INTO guild_punishment_settings 
+                   (guild_id, punishment_enabled, punishment_type, punishment_duration, 
+                    coinflip_cost, number_guess_cost, number_range_min, number_range_max, updated_by) 
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                (guild_id, settings.get('punishment_enabled', False),
+                 settings.get('punishment_type', 'ban'),
+                 settings.get('punishment_duration'),
+                 settings.get('coinflip_cost', 0.01),
+                 settings.get('number_guess_cost', 0.02),
+                 settings.get('number_range_min', 1),
+                 settings.get('number_range_max', 10),
+                 updated_by)
+            )
+            conn.commit()
+            conn.close()
+            return True
+        except Exception as e:
+            print(f"Error updating guild settings: {e}")
+            return False
+    
+    def record_gambling_attempt(self, user_id: int, guild_id: int, game_type: str, 
+                               bet_amount: float, currency: str, user_choice: str, 
+                               winning_choice: str, won: bool, gift_claimed: int = None) -> int:
+        """Record gambling attempt in history"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=30000")
+            
+            cursor = conn.execute(
+                '''INSERT INTO nitro_gambling_history 
+                   (user_id, guild_id, game_type, bet_amount, currency, user_choice, 
+                    winning_choice, won, gift_claimed) 
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+                (user_id, guild_id, game_type, bet_amount, currency, user_choice, 
+                 winning_choice, won, gift_claimed)
+            )
+            record_id = cursor.lastrowid
+            conn.commit()
+            conn.close()
+            return record_id
+        except Exception as e:
+            print(f"Error recording gambling attempt: {e}")
+            return None
+    
+    def get_crypto_prices(self) -> dict:
+        """Get current cryptocurrency prices in USD and EUR"""
+        try:
+            response = requests.get(
+                "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd,eur",
+                timeout=10
+            )
+            if response.status_code == 200:
+                return response.json()
+            return {}
+        except Exception as e:
+            print(f"Error fetching crypto prices: {e}")
+            return {}
+    
+    def calculate_usd_eur_value(self, amount: float, currency: str) -> dict:
+        """Calculate USD and EUR value of cryptocurrency amount"""
+        prices = self.get_crypto_prices()
+        
+        if currency.upper() == "BTC" and "bitcoin" in prices:
+            btc_usd = prices["bitcoin"]["usd"]
+            btc_eur = prices["bitcoin"]["eur"]
+            return {
+                "usd": amount * btc_usd,
+                "eur": amount * btc_eur
+            }
+        elif currency.upper() == "ETH" and "ethereum" in prices:
+            eth_usd = prices["ethereum"]["usd"]
+            eth_eur = prices["ethereum"]["eur"]
+            return {
+                "usd": amount * eth_usd,
+                "eur": amount * eth_eur
+            }
+        return {"usd": 0, "eur": 0}
+    
+    async def apply_punishment(self, guild: discord.Guild, user: discord.Member, punishment_type: str, duration: int = None):
+        """Apply punishment to user for losing"""
+        try:
+            if punishment_type == "ban":
+                await user.ban(reason="Lost Nitro gambling challenge")
+                return True
+            elif punishment_type == "kick":
+                await user.kick(reason="Lost Nitro gambling challenge")
+                return True
+            elif punishment_type == "timeout" and duration:
+                await user.timeout(discord.utils.utcnow() + discord.timedelta(minutes=duration), 
+                                 reason="Lost Nitro gambling challenge")
+                return True
+            return False
+        except Exception as e:
+            print(f"Error applying punishment: {e}")
+            return False
+    
+    async def send_lifecycle_event(self, guild_id: int, embed: discord.Embed):
+        """Send lifecycle event to configured channel"""
+        try:
+            if not self.guild_config_db or not self.bot:
+                return
+            
+            lifecycle_channel_id = self.guild_config_db.get_lifecycle_channel_id(guild_id)
+            if not lifecycle_channel_id:
+                return
+            
+            channel = self.bot.get_channel(lifecycle_channel_id)
+            if channel:
+                await channel.send(embed=embed)
+        except Exception as e:
+            print(f"Error sending lifecycle event: {e}")
+    
+    def get_gift_count(self) -> int:
+        """Get count of unused gifts"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=30000")
+            
+            cursor = conn.execute("SELECT COUNT(*) FROM nitro_gifts WHERE is_used = FALSE")
+            count = cursor.fetchone()[0]
+            conn.close()
+            return count
+        except Exception:
+            return 0
+    
+    def get_gambling_stats(self, guild_id: int = None) -> dict:
+        """Get gambling statistics"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA busy_timeout=30000")
+            
+            where_clause = "WHERE guild_id = ?" if guild_id else ""
+            params = (guild_id,) if guild_id else ()
+            
+            # Total games
+            cursor = conn.execute(f"SELECT COUNT(*) FROM nitro_gambling_history {where_clause}", params)
+            total_games = cursor.fetchone()[0]
+            
+            # Wins
+            cursor = conn.execute(f"SELECT COUNT(*) FROM nitro_gambling_history {where_clause} {'AND' if guild_id else 'WHERE'} won = TRUE", params)
+            total_wins = cursor.fetchone()[0]
+            
+            # Gifts claimed
+            cursor = conn.execute(f"SELECT COUNT(*) FROM nitro_gambling_history {where_clause} {'AND' if guild_id else 'WHERE'} gift_claimed IS NOT NULL", params)
+            gifts_claimed = cursor.fetchone()[0]
+            
+            conn.close()
+            
+            return {
+                "total_games": total_games,
+                "total_wins": total_wins,
+                "total_losses": total_games - total_wins,
+                "gifts_claimed": gifts_claimed,
+                "win_rate": (total_wins / total_games * 100) if total_games > 0 else 0
+            }
+        except Exception as e:
+            print(f"Error getting gambling stats: {e}")
+            return {"total_games": 0, "total_wins": 0, "total_losses": 0, "gifts_claimed": 0, "win_rate": 0}

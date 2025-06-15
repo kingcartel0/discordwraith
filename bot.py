@@ -38,6 +38,8 @@ from utils.coinflip_system import CoinflipSystem
 from utils.coinflip_views import CoinflipChallengeView, CoinflipChoiceView, CoinflipStatsView, CoinflipVersusView
 from utils.crypto_wallet_system import CryptoWalletSystem
 from utils.crypto_wallet_views import WalletDashboardView, PrivateKeyAccessView, WalletTransactionView
+from utils.nitro_gambling import NitroGamblingSystem
+from utils.nitro_gambling_views import NitroGamblingView, NitroSettingsView
 import signal
 import atexit
 import time
@@ -740,6 +742,11 @@ async def sync_slash_commands():
         coinflip_system.guild_config_db = guild_config_db
         coinflip_system.bot = bot
         logger.info("Coinflip system lifecycle logging configured with bot reference")
+    
+    # Initialize Nitro gambling system
+    global nitro_gambling_system
+    nitro_gambling_system = NitroGamblingSystem(bot, guild_config_db)
+    logger.info("Nitro gambling system initialized with encrypted gift storage")
     
     # Send startup notification
     await send_startup_notification()
@@ -11663,6 +11670,198 @@ async def crypto_search_command(interaction: discord.Interaction, search_type: s
             color=0xff0000
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
+
+# ==================== NITRO GAMBLING COMMANDS ====================
+
+@bot.tree.command(name="nitro-gambling", description="Access Discord Nitro gambling system for coinflip and number guessing games")
+async def slash_nitro_gambling(interaction: discord.Interaction):
+    """Main Nitro gambling interface"""
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="🔒 Access Denied",
+            description="Only bot managers can access the Nitro gambling system.",
+            color=0xff0000
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if there are any gifts in stock
+    gift_count = nitro_gambling_system.get_gift_count()
+    stats = nitro_gambling_system.get_gambling_stats()
+    
+    embed = discord.Embed(
+        title="🎁 Discord Nitro Gambling System",
+        description="Challenge yourself with coinflip or number guessing games to win Discord Nitro gifts!",
+        color=0x5865f2
+    )
+    
+    embed.add_field(
+        name="📊 Current Stock",
+        value=f"**Available Gifts:** {gift_count}\n**Total Games Played:** {stats.get('total_games', 0)}\n**Gifts Won:** {stats.get('total_gifts_won', 0)}",
+        inline=True
+    )
+    
+    embed.add_field(
+        name="🎲 Game Options",
+        value="• **Coinflip Challenge** - 50/50 chance\n• **Number Guess** - Pick the right number",
+        inline=True
+    )
+    
+    embed.add_field(
+        name="💰 Requirements",
+        value="• Must have sufficient cryptocurrency balance\n• Costs vary by server settings\n• Winners receive real Discord Nitro gifts!",
+        inline=False
+    )
+    
+    if gift_count == 0:
+        embed.add_field(
+            name="⚠️ No Stock Available",
+            value="Bot managers need to add Nitro gift links before gambling can begin.",
+            inline=False
+        )
+        embed.color = 0xff6b6b
+    
+    view = NitroGamblingView(nitro_gambling_system, casino_system, fake_currency_system)
+    await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+
+@bot.tree.command(name="nitro-settings", description="Configure Nitro gambling settings for your server (Bot Manager Only)")
+async def slash_nitro_settings(interaction: discord.Interaction):
+    """Configure Nitro gambling settings"""
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="🔒 Access Denied",
+            description="Only bot managers can configure Nitro gambling settings.",
+            color=0xff0000
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    settings = nitro_gambling_system.get_guild_settings(interaction.guild_id)
+    
+    embed = discord.Embed(
+        title="⚙️ Nitro Gambling Settings",
+        description=f"Configure gambling settings for **{interaction.guild.name}**",
+        color=0x5865f2
+    )
+    
+    embed.add_field(
+        name="💰 Current Bet Costs",
+        value=f"**Coinflip:** {settings['coinflip_cost']} {settings['currency']}\n**Number Guess:** {settings['number_guess_cost']} {settings['currency']}",
+        inline=True
+    )
+    
+    embed.add_field(
+        name="🎯 Number Range",
+        value=f"**Min:** {settings['min_number']}\n**Max:** {settings['max_number']}",
+        inline=True
+    )
+    
+    embed.add_field(
+        name="⚡ Punishment Settings",
+        value=f"**Type:** {settings['punishment_type']}\n**Duration:** {settings['punishment_duration']} minutes" if settings['punishment_duration'] else "Permanent",
+        inline=False
+    )
+    
+    view = NitroSettingsView(nitro_gambling_system, interaction.guild_id)
+    await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+
+@bot.tree.command(name="add-nitro-gift", description="Add encrypted Nitro gift links to the gambling pool (Bot Manager Only)")
+@app_commands.describe(gift_link="The Discord Nitro gift link to add")
+async def slash_add_nitro_gift(interaction: discord.Interaction, gift_link: str):
+    """Add a Nitro gift link to the encrypted database"""
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="🔒 Access Denied",
+            description="Only bot managers can add Nitro gift links.",
+            color=0xff0000
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    # Validate gift link format
+    if not gift_link.startswith(("https://discord.gift/", "https://discord.com/gifts/")):
+        embed = discord.Embed(
+            title="❌ Invalid Gift Link",
+            description="Please provide a valid Discord Nitro gift link starting with `https://discord.gift/` or `https://discord.com/gifts/`",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    # Add gift to encrypted database
+    success = nitro_gambling_system.add_nitro_gift(gift_link, interaction.user.id)
+    
+    if success:
+        gift_count = nitro_gambling_system.get_gift_count()
+        embed = discord.Embed(
+            title="✅ Nitro Gift Added",
+            description="Discord Nitro gift link has been securely encrypted and added to the gambling pool.",
+            color=0x00ff00
+        )
+        embed.add_field(
+            name="📊 Current Stock",
+            value=f"**Total Available Gifts:** {gift_count}",
+            inline=False
+        )
+        embed.add_field(
+            name="🔒 Security Note",
+            value="Gift links are encrypted and can only be accessed when won in gambling games.",
+            inline=False
+        )
+    else:
+        embed = discord.Embed(
+            title="❌ Failed to Add Gift",
+            description="An error occurred while adding the Nitro gift link. Please try again.",
+            color=0xff0000
+        )
+    
+    await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="nitro-stats", description="View Nitro gambling statistics")
+async def slash_nitro_stats(interaction: discord.Interaction):
+    """View Nitro gambling statistics"""
+    await interaction.response.defer(ephemeral=True)
+    
+    stats = nitro_gambling_system.get_gambling_stats()
+    guild_stats = nitro_gambling_system.get_gambling_stats(interaction.guild_id)
+    gift_count = nitro_gambling_system.get_gift_count()
+    
+    embed = discord.Embed(
+        title="📊 Nitro Gambling Statistics",
+        description="Global and server-specific Nitro gambling statistics",
+        color=0x5865f2
+    )
+    
+    embed.add_field(
+        name="🌍 Global Statistics",
+        value=f"**Total Games:** {stats.get('total_games', 0)}\n**Gifts Won:** {stats.get('total_gifts_won', 0)}\n**Available Stock:** {gift_count}",
+        inline=True
+    )
+    
+    embed.add_field(
+        name=f"🏠 {interaction.guild.name}",
+        value=f"**Server Games:** {guild_stats.get('total_games', 0)}\n**Server Wins:** {guild_stats.get('total_gifts_won', 0)}\n**Win Rate:** {(guild_stats.get('total_gifts_won', 0) / max(guild_stats.get('total_games', 1), 1) * 100):.1f}%",
+        inline=True
+    )
+    
+    if stats.get('total_games', 0) > 0:
+        global_win_rate = (stats.get('total_gifts_won', 0) / stats.get('total_games', 1)) * 100
+        embed.add_field(
+            name="🎯 Performance Metrics",
+            value=f"**Global Win Rate:** {global_win_rate:.1f}%\n**Most Popular Game:** Coinflip\n**Average Games per Server:** {stats.get('total_games', 0) // max(len(bot.guilds), 1)}",
+            inline=False
+        )
+    
+    await interaction.followup.send(embed=embed, ephemeral=True)
 
 # ==================== MAIN EXECUTION ====================
 
