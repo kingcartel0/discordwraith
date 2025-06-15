@@ -16,6 +16,19 @@ class NitroGamblingView(discord.ui.View):
     async def coinflip_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Start a coinflip challenge for Nitro"""
         
+        # Check daily limit first
+        limit_check = self.nitro_system.check_daily_limit(interaction.user.id, interaction.guild_id, "coinflip")
+        if not limit_check["can_play"]:
+            attempts = limit_check["attempts_today"]
+            reset_time = limit_check["reset_time"]
+            await interaction.followup.send(
+                f"❌ **Daily Limit Reached!**\n"
+                f"You've already played {attempts}/1 coinflip challenge today.\n"
+                f"Reset time: `{reset_time}`", 
+                ephemeral=True
+            )
+            return
+        
         # Check if there are any gifts available in stock
         gift_count = self.nitro_system.get_gift_count()
         if gift_count == 0:
@@ -71,6 +84,20 @@ class NitroGamblingView(discord.ui.View):
     @discord.ui.button(label="🎯 Number Guess", style=discord.ButtonStyle.secondary, emoji="🔢")
     async def number_guess_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Start a number guessing challenge for Nitro"""
+        await interaction.response.defer(ephemeral=True)
+        
+        # Check daily limit first
+        limit_check = self.nitro_system.check_daily_limit(interaction.user.id, interaction.guild_id, "number_guess")
+        if not limit_check["can_play"]:
+            attempts = limit_check["attempts_today"]
+            reset_time = limit_check["reset_time"]
+            await interaction.followup.send(
+                f"❌ **Daily Limit Reached!**\n"
+                f"You've already played {attempts}/1 number guess challenge today.\n"
+                f"Reset time: `{reset_time}`", 
+                ephemeral=True
+            )
+            return
         
         # Check if there are any gifts available in stock
         gift_count = self.nitro_system.get_gift_count()
@@ -135,6 +162,9 @@ class NitroCoinflipView(discord.ui.View):
     async def handle_coinflip(self, interaction: discord.Interaction, choice: str):
         """Handle coinflip logic"""
         await interaction.response.defer()
+        
+        # Record daily attempt first (before any processing)
+        self.nitro_system.record_daily_attempt(interaction.user.id, interaction.guild_id, "coinflip")
         
         # Deduct bet amount first
         success = self.casino_system.deduct_balance(interaction.user.id, self.bet_amount, self.currency)
@@ -286,6 +316,9 @@ class NumberGuessModal(discord.ui.Modal):
     
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
+        
+        # Record daily attempt first (before any processing)
+        self.nitro_system.record_daily_attempt(interaction.user.id, interaction.guild_id, "number_guess")
         
         try:
             user_guess = int(self.number_input.value)
