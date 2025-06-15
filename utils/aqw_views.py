@@ -16,13 +16,9 @@ class ImageNavigationView(discord.ui.View):
         self.current_image = 0
         self.images = data.get('images', [])
         
-        # Set the wiki link URL if available
-        if data.get('url'):
-            # Find the wiki link button and set its URL
-            for item in self.children:
-                if isinstance(item, discord.ui.Button) and item.style == discord.ButtonStyle.link:
-                    item.url = data.get('url')
-                    break
+        # Add the link button with proper URL
+        link_button = self.create_link_button()
+        self.add_item(link_button)
         
         # Update button states
         self.update_buttons()
@@ -189,10 +185,15 @@ class ImageNavigationView(discord.ui.View):
         else:
             await interaction.response.defer()
     
-    @discord.ui.button(label="🔗 Open Wiki Page", style=discord.ButtonStyle.link)
-    async def wiki_link_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        """Button to open the wiki page - this is handled by Discord"""
-        pass
+    def create_link_button(self):
+        """Create a link button with proper URL"""
+        url = self.data.get('url', 'http://aqwwiki.wikidot.com')
+        button = discord.ui.Button(
+            label="🔗 Open Wiki Page", 
+            style=discord.ButtonStyle.link,
+            url=url
+        )
+        return button
     
     @discord.ui.button(label="🗑️ Close", style=discord.ButtonStyle.danger)
     async def close_button(self, interaction: discord.Interaction, button: discord.ui.Button):

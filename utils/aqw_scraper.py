@@ -32,6 +32,13 @@ class AQWWikiScraper:
     async def search_items(self, query: str, limit: int = 10) -> List[Dict]:
         """Search for items on AQW Wiki"""
         try:
+            # Initialize session if not already done
+            if not self.session:
+                self.session = aiohttp.ClientSession(
+                    timeout=aiohttp.ClientTimeout(total=30),
+                    headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
+                )
+            
             all_items = []
             query_lower = query.lower()
             
@@ -50,10 +57,18 @@ class AQWWikiScraper:
                 try:
                     async with self.session.get(category_url) as response:
                         if response.status != 200:
+                            print(f"Error accessing {category_url}: HTTP {response.status}")
                             continue
                         
                         html = await response.text()
+                        if not html:
+                            print(f"Empty response from {category_url}")
+                            continue
+                            
                         soup = BeautifulSoup(html, 'html.parser')
+                        if not soup:
+                            print(f"Failed to parse HTML from {category_url}")
+                            continue
                         
                         # Find all item links on the category page
                         links = soup.find_all('a', href=True)

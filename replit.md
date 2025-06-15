@@ -123,6 +123,8 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Fixed Discord button custom_id and URL conflict error in AQW search views by creating proper link buttons without custom_id assignments
+- June 15, 2025. ✓ Resolved "A custom id and url cannot both be specified" error by implementing dedicated link button creation method
 - June 15, 2025. ✓ Fixed AQW search button error by correcting Discord button URL parameter syntax and implementing proper button initialization
 - June 15, 2025. ✓ Enhanced AQW views to properly set wiki link URLs during button creation instead of attempting runtime assignment
 - June 15, 2025. ✓ Fixed Discord interaction acknowledgment error in set_lifecycle_channel command by adding interaction state validation before deferring
