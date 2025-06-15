@@ -5467,23 +5467,49 @@ async def slash_sc_status(interaction: discord.Interaction):
             
             # Send monitoring activation notification
             monitoring_embed = discord.Embed(
-                title="🔍 Star Citizen Status Monitoring Active",
-                description="Real-time monitoring is now active for this server. You'll receive automatic notifications when Star Citizen services experience outages, degraded performance, or when they're restored.",
-                color=discord.Color.blue(),
+                title="⚡ Star Citizen Status Monitoring",
+                description="**Real-time monitoring is now ACTIVE for this server**\n\n🚀 You'll receive instant notifications for service changes, outages, and restorations across all Star Citizen infrastructure.",
+                color=0x00d4ff,  # Star Citizen blue
                 timestamp=discord.utils.utcnow()
             )
+            
+            # Add thumbnail image
+            monitoring_embed.set_thumbnail(url="https://i.imgur.com/Qr4nQJ6.png")  # Star Citizen logo
+            
             monitoring_embed.add_field(
-                name="📊 Monitoring Features",
-                value="• Real-time service status tracking\n• Automatic outage notifications\n• Performance degradation alerts\n• Service restoration updates\n• 2-minute check intervals",
-                inline=False
+                name="⚙️ **Monitoring Features**",
+                value="""
+                🔹 **Real-time tracking** - 2-minute intervals
+                🔹 **Instant alerts** - Outage notifications
+                🔹 **Performance monitoring** - Degradation detection
+                🔹 **Recovery updates** - Service restoration alerts
+                🔹 **Multi-source data** - RSI + fallback APIs
+                """,
+                inline=True
             )
             monitoring_embed.add_field(
-                name="🎯 Monitored Services",
-                value="• Platform (Login/Launcher)\n• Persistent Universe\n• Electronic Access\n• Arena Commander\n• Star Marine\n• Website & RSI Services",
+                name="🎮 **Tracked Services**",
+                value="""
+                🌐 **Platform** - Login/Launcher
+                🚀 **Persistent Universe** - Live servers
+                🎯 **Electronic Access** - Game access
+                ⚔️ **Arena Commander** - Combat module
+                🏃 **Star Marine** - FPS module
+                📡 **RSI Website** - Web services
+                """,
+                inline=True
+            )
+            monitoring_embed.add_field(
+                name="📈 **Status Coverage**",
+                value="```yaml\nOperational: ✅ Green\nDegraded:    🟡 Yellow\nOutage:      🔴 Red\nMaintenance: 🔧 Blue```",
                 inline=False
             )
-            monitoring_embed.set_footer(text="Status monitoring powered by RSI Status API")
-            await updates_channel.send(embed=monitoring_embed)
+            monitoring_embed.set_footer(
+                text="🛡️ Powered by RSI Status API • Monitoring initiated",
+                icon_url="https://i.imgur.com/8qvl9Zy.png"
+            )
+            monitoring_msg = await updates_channel.send(embed=monitoring_embed)
+            logger.info(f"Successfully sent monitoring activation message (ID: {monitoring_msg.id}) to {updates_channel.name} in {interaction.guild.name}")
             
             embed = discord.Embed(
                 title="✅ Status Update & Monitoring Activated",

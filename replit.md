@@ -145,6 +145,8 @@ STARCITIZEN_API_KEY=optional
 - June 15, 2025. Resolved TextChannel attribute errors in purchase notification system
 - June 15, 2025. Enhanced lifecycle channel debugging to identify why purchase notifications aren't being sent
 - June 15, 2025. Fixed /scstatus command to include comprehensive "Star Citizen Status Monitoring Active" notification with monitoring features and tracked services
+- June 15, 2025. Added enhanced logging for monitoring activation messages to track successful delivery and message IDs
+- June 15, 2025. Enhanced Star Citizen monitoring activation message with improved visual design, Star Citizen branding colors, thumbnails, and professional formatting
 - June 15, 2025. Diagnosed and resolved DM delivery issue - bot successfully sends DMs but Discord privacy settings cause delivery to Message Requests folder
 - June 15, 2025. Enhanced purchase notifications with clear instructions for users to check both DMs and Message Requests folder
 - June 15, 2025. Added comprehensive DM delivery troubleshooting documentation and enhanced logging system
