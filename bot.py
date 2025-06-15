@@ -6500,14 +6500,13 @@ async def change_sku_id_command(interaction: discord.Interaction, new_sku_id: st
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
         
-        # Import monetization module to get current SKU ID
-        try:
-            from utils import monetization
-            current_sku = getattr(monetization, 'license_sku_id', 'Not found')
-            old_sku = current_sku
-        except ImportError:
-            current_sku = 'Not found'
-            old_sku = 'Unknown'
+        # Get current SKU ID from monetization system
+        old_sku = monetization_system.license_sku_id if monetization_system else 'Unknown'
+        
+        # Update monetization system instance in memory
+        if monetization_system:
+            monetization_system.license_sku_id = new_sku_id
+            logger.info(f"Updated monetization_system SKU ID in memory: {old_sku} -> {new_sku_id}")
         
         # Update in utils/licensing.py if it exists
         try:
@@ -6548,8 +6547,8 @@ async def change_sku_id_command(interaction: discord.Interaction, new_sku_id: st
             if 'license_sku_id' in monetization_content:
                 import re
                 updated_content = re.sub(
-                    r'license_sku_id\s*=\s*[\'"]?\d+[\'"]?',
-                    f'license_sku_id = "{new_sku_id}"',
+                    r'self\.license_sku_id\s*=\s*[\'"]?\d+[\'"]?',
+                    f'self.license_sku_id = "{new_sku_id}"',
                     monetization_content
                 )
                 
