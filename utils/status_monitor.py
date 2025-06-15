@@ -31,12 +31,17 @@ class SCStatusMonitor:
         self.success_count = 0
         self.error_count = 0
         self.running = False
+        self.api_health_task = None
+        self.last_api_status = {}
+        self.heartbeat_count = 0
         self.monitoring_stats = {
             'rsi_api_attempts': 0,
             'rsi_api_success': 0,
             'sc_api_attempts': 0,
             'sc_api_success': 0,
-            'fallback_usage': 0
+            'fallback_usage': 0,
+            'api_health_checks': 0,
+            'heartbeat_sent': 0
         }
         
     async def start_monitoring(self):
@@ -58,6 +63,9 @@ class SCStatusMonitor:
         self.running = True
         logger.info("Starting Star Citizen status monitoring (every 2 minutes - real-time mode)")
         
+        # Start API health monitoring task (every 5 minutes)
+        self.api_health_task = asyncio.create_task(self.api_health_monitor())
+        
         while self.running:
             try:
                 import time
@@ -70,6 +78,7 @@ class SCStatusMonitor:
             except Exception as e:
                 logger.error(f"Error in status monitoring: {e}")
                 self.error_count += 1
+                await self.send_error_to_lifecycle_channels(f"Status monitoring error: {e}")
                 # Close and recreate session on error to prevent leaks
                 if self.session and not self.session.closed:
                     try:
@@ -85,6 +94,15 @@ class SCStatusMonitor:
     async def stop_monitoring(self):
         """Stop the monitoring and close session"""
         self.running = False
+        
+        # Cancel API health monitoring task
+        if self.api_health_task and not self.api_health_task.done():
+            self.api_health_task.cancel()
+            try:
+                await self.api_health_task
+            except asyncio.CancelledError:
+                pass
+        
         if self.session and not self.session.closed:
             try:
                 await self.session.close()
@@ -1658,6 +1676,376 @@ class SCStatusMonitor:
         except Exception as e:
             logger.error(f"Error getting API status: {e}")
             return "❓ **API Status Check Failed**"
+    
+    async def api_health_monitor(self):
+        """Monitor API health every 5 minutes and send lifecycle notifications"""
+        logger.info("Starting API health monitoring (every 5 minutes)")
+        
+        while self.running:
+            try:
+                await asyncio.sleep(300)  # 5 minutes
+                if not self.running:
+                    break
+                    
+                self.heartbeat_count += 1
+                self.monitoring_stats['api_health_checks'] += 1
+                
+                # Perform comprehensive API health check
+                api_status = await self.perform_comprehensive_api_check()
+                
+                # Send heartbeat every 6 checks (30 minutes)
+                if self.heartbeat_count % 6 == 0:
+                    await self.send_heartbeat_to_lifecycle_channels(api_status)
+                
+                # Check for status changes and send alerts if needed
+                await self.check_api_status_changes(api_status)
+                
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.error(f"Error in API health monitoring: {e}")
+                await self.send_error_to_lifecycle_channels(f"API health monitoring error: {e}")
+                await asyncio.sleep(60)  # Wait 1 minute before retrying
+    
+    async def perform_comprehensive_api_check(self) -> Dict:
+        """Perform comprehensive API health check and return detailed status"""
+        api_status = {
+            'timestamp': datetime.utcnow().isoformat(),
+            'rsi_api': {'status': 'unknown', 'response_time': None, 'error': None},
+            'sc_api': {'status': 'unknown', 'response_time': None, 'error': None},
+            'web_scraping': {'status': 'unknown', 'response_time': None, 'error': None},
+            'overall_health': 'unknown'
+        }
+        
+        # Check RSI API
+        start_time = time.time()
+        try:
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+            }
+            timeout = aiohttp.ClientTimeout(total=10)
+            async with self.session.get(self.api_url, headers=headers, timeout=timeout) as response:
+                response_time = time.time() - start_time
+                if response.status == 200:
+                    data = await response.json()
+                    if 'page' in data and 'components' in data:
+                        api_status['rsi_api'] = {'status': 'operational', 'response_time': response_time, 'error': None}
+                    else:
+                        api_status['rsi_api'] = {'status': 'degraded', 'response_time': response_time, 'error': 'Invalid data format'}
+                elif response.status == 403:
+                    api_status['rsi_api'] = {'status': 'rate_limited', 'response_time': response_time, 'error': 'Rate limited (403)'}
+                else:
+                    api_status['rsi_api'] = {'status': 'error', 'response_time': response_time, 'error': f'HTTP {response.status}'}
+        except Exception as e:
+            response_time = time.time() - start_time
+            api_status['rsi_api'] = {'status': 'failed', 'response_time': response_time, 'error': str(e)}
+        
+        # Check StarCitizen API
+        if self.sc_api_key:
+            start_time = time.time()
+            try:
+                headers = {
+                    'Authorization': f'Bearer {self.sc_api_key}',
+                    'User-Agent': 'Discord Bot Status Monitor'
+                }
+                timeout = aiohttp.ClientTimeout(total=10)
+                async with self.session.get(self.sc_live_endpoint, headers=headers, timeout=timeout) as response:
+                    response_time = time.time() - start_time
+                    if response.status == 200:
+                        data = await response.json()
+                        if 'data' in data:
+                            api_status['sc_api'] = {'status': 'operational', 'response_time': response_time, 'error': None}
+                        else:
+                            api_status['sc_api'] = {'status': 'degraded', 'response_time': response_time, 'error': 'No data field'}
+                    elif response.status == 401:
+                        api_status['sc_api'] = {'status': 'auth_failed', 'response_time': response_time, 'error': 'Invalid API key'}
+                    else:
+                        api_status['sc_api'] = {'status': 'error', 'response_time': response_time, 'error': f'HTTP {response.status}'}
+            except Exception as e:
+                response_time = time.time() - start_time
+                api_status['sc_api'] = {'status': 'failed', 'response_time': response_time, 'error': str(e)}
+        else:
+            api_status['sc_api'] = {'status': 'not_configured', 'response_time': None, 'error': 'No API key'}
+        
+        # Check web scraping fallback
+        start_time = time.time()
+        try:
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+            }
+            timeout = aiohttp.ClientTimeout(total=10)
+            async with self.session.get(self.status_url, headers=headers, timeout=timeout) as response:
+                response_time = time.time() - start_time
+                if response.status == 200:
+                    text = await response.text()
+                    if 'status-page' in text or 'statuspage' in text:
+                        api_status['web_scraping'] = {'status': 'operational', 'response_time': response_time, 'error': None}
+                    else:
+                        api_status['web_scraping'] = {'status': 'degraded', 'response_time': response_time, 'error': 'Limited content'}
+                else:
+                    api_status['web_scraping'] = {'status': 'error', 'response_time': response_time, 'error': f'HTTP {response.status}'}
+        except Exception as e:
+            response_time = time.time() - start_time
+            api_status['web_scraping'] = {'status': 'failed', 'response_time': response_time, 'error': str(e)}
+        
+        # Determine overall health
+        operational_count = sum(1 for source in ['rsi_api', 'sc_api', 'web_scraping'] 
+                               if api_status[source]['status'] == 'operational')
+        
+        if operational_count >= 2:
+            api_status['overall_health'] = 'healthy'
+        elif operational_count >= 1:
+            api_status['overall_health'] = 'degraded'
+        else:
+            api_status['overall_health'] = 'critical'
+        
+        return api_status
+    
+    async def send_heartbeat_to_lifecycle_channels(self, api_status: Dict):
+        """Send heartbeat notification to lifecycle channels"""
+        try:
+            self.monitoring_stats['heartbeat_sent'] += 1
+            
+            # Get lifecycle channels
+            lifecycle_channels = await self.get_all_lifecycle_channels()
+            if not lifecycle_channels:
+                return
+            
+            # Create heartbeat embed
+            embed = discord.Embed(
+                title="💓 Star Citizen API Health Heartbeat",
+                color=0x00d4ff,
+                timestamp=datetime.utcnow()
+            )
+            
+            # Add overall health status
+            health_emoji = {
+                'healthy': '🟢',
+                'degraded': '🟡', 
+                'critical': '🔴'
+            }
+            embed.add_field(
+                name="Overall System Health",
+                value=f"{health_emoji.get(api_status['overall_health'], '❓')} **{api_status['overall_health'].title()}**",
+                inline=False
+            )
+            
+            # Add detailed API status
+            api_details = []
+            for api_name, api_info in api_status.items():
+                if api_name in ['rsi_api', 'sc_api', 'web_scraping']:
+                    status_emoji = {
+                        'operational': '🟢',
+                        'degraded': '🟡',
+                        'rate_limited': '🟡',
+                        'error': '🔴',
+                        'failed': '🔴',
+                        'auth_failed': '🔴',
+                        'not_configured': '⚪'
+                    }
+                    
+                    api_display_name = {
+                        'rsi_api': 'RSI Status API',
+                        'sc_api': 'StarCitizen-API',
+                        'web_scraping': 'Web Scraping'
+                    }
+                    
+                    emoji = status_emoji.get(api_info['status'], '❓')
+                    status_text = api_info['status'].replace('_', ' ').title()
+                    
+                    if api_info['response_time']:
+                        response_time = f" ({api_info['response_time']:.2f}s)"
+                    else:
+                        response_time = ""
+                    
+                    api_details.append(f"{emoji} **{api_display_name[api_name]}**: {status_text}{response_time}")
+            
+            embed.add_field(
+                name="Data Sources Status",
+                value="\n".join(api_details),
+                inline=False
+            )
+            
+            # Add monitoring statistics
+            embed.add_field(
+                name="Monitoring Statistics",
+                value=f"```yaml\nHealth Checks: {self.monitoring_stats['api_health_checks']}\nHeartbeats Sent: {self.monitoring_stats['heartbeat_sent']}\nUptime Checks: {self.check_count}\nSuccess Rate: {(self.success_count/max(self.check_count, 1)*100):.1f}%```",
+                inline=False
+            )
+            
+            embed.set_footer(text="API Health Monitor • Next heartbeat in 30 minutes")
+            
+            # Send to all lifecycle channels
+            sent_count = 0
+            for channel_info in lifecycle_channels:
+                try:
+                    channel = self.bot.get_channel(channel_info['lifecycle_channel_id'])
+                    if channel:
+                        await channel.send(embed=embed)
+                        sent_count += 1
+                        logger.info(f"Sent API health heartbeat to lifecycle channel in {channel_info['guild_name']}")
+                except Exception as e:
+                    logger.error(f"Failed to send heartbeat to lifecycle channel {channel_info['lifecycle_channel_id']}: {e}")
+            
+            logger.info(f"API health heartbeat sent to {sent_count}/{len(lifecycle_channels)} lifecycle channels")
+            
+        except Exception as e:
+            logger.error(f"Error sending heartbeat to lifecycle channels: {e}")
+    
+    async def send_error_to_lifecycle_channels(self, error_message: str):
+        """Send error notification to lifecycle channels"""
+        try:
+            # Get lifecycle channels
+            lifecycle_channels = await self.get_all_lifecycle_channels()
+            if not lifecycle_channels:
+                return
+            
+            # Create error embed
+            embed = discord.Embed(
+                title="⚠️ Star Citizen Monitoring Error",
+                description=f"```{error_message}```",
+                color=0xff6b6b,
+                timestamp=datetime.utcnow()
+            )
+            
+            embed.add_field(
+                name="Error Details",
+                value="An error occurred in the Star Citizen status monitoring system. The system will attempt to recover automatically.",
+                inline=False
+            )
+            
+            embed.set_footer(text="Error Notification • Monitoring System")
+            
+            # Send to all lifecycle channels
+            sent_count = 0
+            for channel_info in lifecycle_channels:
+                try:
+                    channel = self.bot.get_channel(channel_info['lifecycle_channel_id'])
+                    if channel:
+                        await channel.send(embed=embed)
+                        sent_count += 1
+                        logger.info(f"Sent error notification to lifecycle channel in {channel_info['guild_name']}")
+                except Exception as e:
+                    logger.error(f"Failed to send error to lifecycle channel {channel_info['lifecycle_channel_id']}: {e}")
+            
+            logger.info(f"Error notification sent to {sent_count}/{len(lifecycle_channels)} lifecycle channels")
+            
+        except Exception as e:
+            logger.error(f"Error sending error notification to lifecycle channels: {e}")
+    
+    async def check_api_status_changes(self, current_status: Dict):
+        """Check for significant API status changes and alert if needed"""
+        try:
+            # Compare with last known status
+            if self.last_api_status:
+                changes = []
+                
+                for api_name in ['rsi_api', 'sc_api', 'web_scraping']:
+                    old_status = self.last_api_status.get(api_name, {}).get('status', 'unknown')
+                    new_status = current_status.get(api_name, {}).get('status', 'unknown')
+                    
+                    if old_status != new_status:
+                        api_display_name = {
+                            'rsi_api': 'RSI Status API',
+                            'sc_api': 'StarCitizen-API', 
+                            'web_scraping': 'Web Scraping'
+                        }
+                        changes.append({
+                            'api': api_display_name[api_name],
+                            'old_status': old_status,
+                            'new_status': new_status
+                        })
+                
+                # Send alert if there are significant changes
+                if changes:
+                    await self.send_status_change_alert(changes, current_status)
+            
+            # Update last known status
+            self.last_api_status = current_status.copy()
+            
+        except Exception as e:
+            logger.error(f"Error checking API status changes: {e}")
+    
+    async def send_status_change_alert(self, changes: List[Dict], current_status: Dict):
+        """Send alert for API status changes to lifecycle channels"""
+        try:
+            # Get lifecycle channels
+            lifecycle_channels = await self.get_all_lifecycle_channels()
+            if not lifecycle_channels:
+                return
+            
+            # Determine alert color based on severity
+            critical_changes = any(change['new_status'] in ['failed', 'error', 'critical'] for change in changes)
+            warning_changes = any(change['new_status'] in ['degraded', 'rate_limited'] for change in changes)
+            
+            if critical_changes:
+                color = 0xff6b6b  # Red
+                title = "🚨 Critical API Status Change Alert"
+            elif warning_changes:
+                color = 0xffa500  # Orange
+                title = "⚠️ API Status Change Alert"
+            else:
+                color = 0x00d4ff  # Blue
+                title = "📊 API Status Change Notification"
+            
+            embed = discord.Embed(
+                title=title,
+                color=color,
+                timestamp=datetime.utcnow()
+            )
+            
+            # Add change details
+            change_text = []
+            for change in changes:
+                old_emoji = {'operational': '🟢', 'degraded': '🟡', 'failed': '🔴', 'error': '🔴'}.get(change['old_status'], '❓')
+                new_emoji = {'operational': '🟢', 'degraded': '🟡', 'failed': '🔴', 'error': '🔴'}.get(change['new_status'], '❓')
+                
+                change_text.append(f"**{change['api']}**: {old_emoji} {change['old_status'].title()} → {new_emoji} {change['new_status'].title()}")
+            
+            embed.add_field(
+                name="Status Changes Detected",
+                value="\n".join(change_text),
+                inline=False
+            )
+            
+            # Add current overall health
+            health_emoji = {'healthy': '🟢', 'degraded': '🟡', 'critical': '🔴'}
+            embed.add_field(
+                name="Current System Health",
+                value=f"{health_emoji.get(current_status['overall_health'], '❓')} **{current_status['overall_health'].title()}**",
+                inline=False
+            )
+            
+            embed.set_footer(text="Status Change Alert • API Health Monitor")
+            
+            # Send to all lifecycle channels
+            sent_count = 0
+            for channel_info in lifecycle_channels:
+                try:
+                    channel = self.bot.get_channel(channel_info['lifecycle_channel_id'])
+                    if channel:
+                        await channel.send(embed=embed)
+                        sent_count += 1
+                        logger.info(f"Sent status change alert to lifecycle channel in {channel_info['guild_name']}")
+                except Exception as e:
+                    logger.error(f"Failed to send alert to lifecycle channel {channel_info['lifecycle_channel_id']}: {e}")
+            
+            logger.info(f"Status change alert sent to {sent_count}/{len(lifecycle_channels)} lifecycle channels")
+            
+        except Exception as e:
+            logger.error(f"Error sending status change alert: {e}")
+    
+    async def get_all_lifecycle_channels(self) -> List[Dict]:
+        """Get all configured lifecycle channels across all guilds"""
+        try:
+            if hasattr(self.guild_config_db, 'get_all_lifecycle_channels'):
+                return await self.guild_config_db.get_all_lifecycle_channels()
+            else:
+                logger.warning("Guild config database doesn't have get_all_lifecycle_channels method")
+                return []
+        except Exception as e:
+            logger.error(f"Error getting lifecycle channels: {e}")
+            return []
     
     async def get_system_health_summary(self, status_data: Dict) -> str:
         """Get compact system health summary"""
