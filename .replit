@@ -2,7 +2,7 @@ modules = ["python-3.11", "postgresql-16", "python3", "nodejs-20"]
 
 [nix]
 channel = "stable-24_05"
-packages = ["geckodriver", "sqlite", "xcodebuild", "zlib"]
+packages = ["cargo", "geckodriver", "libiconv", "libxcrypt", "openssl", "pkg-config", "rustc", "sqlite", "xcodebuild", "zlib"]
 
 [workflows]
 runButton = "Project"

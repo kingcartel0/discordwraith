@@ -36,6 +36,8 @@ from utils.fake_casino_views import FakeCasinoMainView
 from utils.monetization import PurchaseNotificationView
 from utils.coinflip_system import CoinflipSystem
 from utils.coinflip_views import CoinflipChallengeView, CoinflipChoiceView, CoinflipStatsView, CoinflipVersusView
+from utils.crypto_wallet_system import CryptoWalletSystem
+from utils.crypto_wallet_views import WalletDashboardView, PrivateKeyAccessView, WalletTransactionView
 import signal
 import atexit
 import time
@@ -154,6 +156,7 @@ guild_config_db = None
 status_monitor = None
 bot_api = None
 aqw_indexer = None
+crypto_wallet_system = None
 
 try:
     config = Config()
@@ -189,6 +192,12 @@ try:
     logger.info("AQW Indexer initialized successfully")
 except Exception as e:
     logger.error(f"Failed to initialize AQW Indexer: {e}")
+
+try:
+    crypto_wallet_system = CryptoWalletSystem()
+    logger.info("Cryptocurrency wallet system initialized successfully")
+except Exception as e:
+    logger.error(f"Failed to initialize cryptocurrency wallet system: {e}")
 
 try:
     casino_system.init_database()
@@ -3289,6 +3298,220 @@ async def slash_generate_code(interaction: discord.Interaction, sc_handle: str):
     await interaction.followup.send(embed=embed, view=view, ephemeral=True)
     
     logger.info(f"Generated verification code for {interaction.user} ({interaction.user.id}) with SC handle {sc_handle}")
+
+# =============================================
+# CRYPTOCURRENCY WALLET SYSTEM COMMANDS
+# =============================================
+
+@bot.tree.command(name="wallet-dashboard", description="Access your cryptocurrency wallet dashboard")
+async def slash_wallet_dashboard(interaction: discord.Interaction):
+    """Main cryptocurrency wallet dashboard"""
+    await interaction.response.defer(ephemeral=True)
+    
+    if not crypto_wallet_system:
+        embed = discord.Embed(
+            title="❌ System Unavailable",
+            description="The cryptocurrency wallet system is currently unavailable.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    embed = discord.Embed(
+        title="💎 Cryptocurrency Wallet Dashboard",
+        description="Manage your real Bitcoin and Ethereum wallets",
+        color=0xffd700
+    )
+    
+    embed.add_field(
+        name="🛡️ Security Notice",
+        value="• These are real cryptocurrency wallets\n"
+              "• You have full control of your private keys\n"
+              "• Private keys are encrypted and stored securely\n"
+              "• Never share your private keys with anyone",
+        inline=False
+    )
+    
+    embed.add_field(
+        name="🔧 Available Actions",
+        value="• Create Bitcoin or Ethereum wallets\n"
+              "• View wallet statistics and balances\n"
+              "• Refresh balances from blockchain\n"
+              "• Access private keys securely via DM",
+        inline=False
+    )
+    
+    embed.set_footer(text="Use buttons below to manage your wallets")
+    
+    view = WalletDashboardView(crypto_wallet_system)
+    await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+
+@bot.tree.command(name="wallet-private-keys", description="Access your wallet private keys securely")
+async def slash_wallet_private_keys(interaction: discord.Interaction):
+    """Secure private key access interface"""
+    await interaction.response.defer(ephemeral=True)
+    
+    if not crypto_wallet_system:
+        embed = discord.Embed(
+            title="❌ System Unavailable",
+            description="The cryptocurrency wallet system is currently unavailable.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    embed = discord.Embed(
+        title="🔐 Private Key Access",
+        description="**⚠️ CRITICAL SECURITY WARNING ⚠️**\n\n"
+                   "You are about to access your cryptocurrency private keys.\n"
+                   "These keys give COMPLETE CONTROL over your wallets!",
+        color=0xff0000
+    )
+    
+    embed.add_field(
+        name="🛡️ Security Guidelines",
+        value="• Private keys will be sent via DM only\n"
+              "• Messages auto-delete after 5 minutes\n"
+              "• Never share keys with anyone\n"
+              "• Store keys securely offline\n"
+              "• Anyone with your keys can steal your crypto",
+        inline=False
+    )
+    
+    embed.add_field(
+        name="🔑 Available Keys",
+        value="• Bitcoin wallet private key\n"
+              "• Ethereum wallet private key",
+        inline=False
+    )
+    
+    view = PrivateKeyAccessView(crypto_wallet_system, bot)
+    await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+
+@bot.tree.command(name="wallet-transactions", description="View your wallet transaction history")
+async def slash_wallet_transactions(interaction: discord.Interaction):
+    """View wallet transaction history and addresses"""
+    await interaction.response.defer(ephemeral=True)
+    
+    if not crypto_wallet_system:
+        embed = discord.Embed(
+            title="❌ System Unavailable",
+            description="The cryptocurrency wallet system is currently unavailable.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    embed = discord.Embed(
+        title="📊 Wallet Transaction Management",
+        description="View your transaction history and wallet addresses",
+        color=0x0099ff
+    )
+    
+    embed.add_field(
+        name="📋 Available Information",
+        value="• Recent transaction history\n"
+              "• Wallet deposit addresses\n"
+              "• Transaction status and confirmations\n"
+              "• Balance information",
+        inline=False
+    )
+    
+    view = WalletTransactionView(crypto_wallet_system)
+    await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+
+@bot.tree.command(name="wallet-deposit", description="Get your cryptocurrency deposit addresses")
+async def slash_wallet_deposit(interaction: discord.Interaction):
+    """Get deposit addresses for cryptocurrency wallets"""
+    await interaction.response.defer(ephemeral=True)
+    
+    if not crypto_wallet_system:
+        embed = discord.Embed(
+            title="❌ System Unavailable",
+            description="The cryptocurrency wallet system is currently unavailable.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    stats = crypto_wallet_system.get_wallet_statistics(interaction.user.id)
+    
+    embed = discord.Embed(
+        title="💰 Cryptocurrency Deposit Addresses",
+        description="Use these addresses to receive cryptocurrency deposits",
+        color=0x00ff00
+    )
+    
+    if not stats['wallets']:
+        embed.description = "You don't have any wallets yet. Use `/wallet-dashboard` to create wallets first."
+        embed.color = 0xffaa00
+    else:
+        for wallet in stats['wallets']:
+            embed.add_field(
+                name=f"{wallet['currency'].upper()} Deposit Address",
+                value=f"`{wallet['address']}`\n"
+                      f"Current Balance: {wallet['balance']:.8f} {wallet['currency'].upper()}",
+                inline=False
+            )
+        
+        embed.add_field(
+            name="⚠️ Important Security Information",
+            value="• These are your DEPOSIT addresses - safe to share\n"
+                  "• Double-check addresses before sending funds\n"
+                  "• These are real wallets on live blockchain networks\n"
+                  "• Never share your private keys\n"
+                  "• Transactions are irreversible",
+            inline=False
+        )
+    
+    await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="wallet-balance", description="Check your cryptocurrency wallet balances")
+async def slash_wallet_balance(interaction: discord.Interaction):
+    """Check current wallet balances"""
+    await interaction.response.defer(ephemeral=True)
+    
+    if not crypto_wallet_system:
+        embed = discord.Embed(
+            title="❌ System Unavailable",
+            description="The cryptocurrency wallet system is currently unavailable.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    stats = crypto_wallet_system.get_wallet_statistics(interaction.user.id)
+    
+    embed = discord.Embed(
+        title="💳 Wallet Balance Summary",
+        color=0x00ff00
+    )
+    
+    if not stats['wallets']:
+        embed.description = "You don't have any wallets yet. Use `/wallet-dashboard` to create wallets first."
+        embed.color = 0xffaa00
+    else:
+        total_value_info = "Balances shown are live from blockchain networks"
+        
+        for wallet in stats['wallets']:
+            embed.add_field(
+                name=f"{wallet['currency'].upper()} Balance",
+                value=f"**{wallet['balance']:.8f} {wallet['currency'].upper()}**\n"
+                      f"Address: `{wallet['address'][:20]}...`",
+                inline=True
+            )
+        
+        embed.add_field(
+            name="📊 Wallet Overview",
+            value=f"Total Wallets: {len(stats['wallets'])}\n"
+                  f"Total Transactions: {stats['total_transactions']}\n"
+                  f"Currencies: {', '.join([w['currency'].upper() for w in stats['wallets']])}",
+            inline=False
+        )
+        
+        embed.set_footer(text="Use /wallet-dashboard to refresh balances from blockchain")
+    
+    await interaction.followup.send(embed=embed, ephemeral=True)
 
 
 
