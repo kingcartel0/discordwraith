@@ -171,6 +171,7 @@ class MonetizationSystem:
             licensing_system.create_unactivated_license(license_code, entitlement.user_id or 0)
             
             # DM the user with their license code
+            logger.info(f"Attempting to send license DM to user {entitlement.user_id}")
             await self.send_license_dm(entitlement.user_id or 0, license_code, str(entitlement.id), bot_instance)
             
             # Send purchase notification to lifecycle channel
@@ -306,20 +307,25 @@ class MonetizationSystem:
             )
             
             # Send DM
+            logger.info(f"Sending DM to {user.display_name} ({user.id}) - User found: {user is not None}")
             await user.send(embed=embed)
             
             # Update database to mark DM as sent
             self.mark_dm_sent(entitlement_id)
             
-            logger.info(f"Successfully sent license DM to user {user_id}")
+            logger.info(f"✅ Successfully sent license DM to {user.display_name} ({user_id})")
+            logger.info(f"📱 IMPORTANT: User should check their DM inbox AND message requests folder!")
             
         except discord.Forbidden:
-            logger.warning(f"Could not DM user {user_id} - DMs disabled")
+            logger.warning(f"Could not DM user {user_id} - DMs disabled or bot blocked")
             # Store that DM failed for manual follow-up
             self.mark_dm_failed(entitlement_id)
             
         except Exception as e:
             logger.error(f"Error sending license DM to user {user_id}: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
+            self.mark_dm_failed(entitlement_id)
     
     async def send_purchase_notification(self, entitlement, license_code: str, bot_instance):
         """Send purchase notification to lifecycle events channel"""
@@ -413,6 +419,16 @@ class MonetizationSystem:
                 name="💰 Purchase Type",
                 value="One-time Purchase",
                 inline=True
+            )
+            
+            embed.add_field(
+                name="📨 License Delivery",
+                value=(
+                    f"License code sent via DM to {user.mention}\n"
+                    "⚠️ **Check DMs AND Message Requests folder**\n"
+                    "DMs from bots may appear in Message Requests"
+                ),
+                inline=False
             )
             
             embed.set_footer(
