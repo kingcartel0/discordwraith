@@ -11643,14 +11643,13 @@ async def crypto_search_command(interaction: discord.Interaction, search_type: s
 @bot.tree.command(name="nitro-gambling", description="Access Discord Nitro gambling system for coinflip and number guessing games")
 async def slash_nitro_gambling(interaction: discord.Interaction):
     """Main Nitro gambling interface"""
-    # Check if user is a bot manager
-    if not is_bot_manager(interaction.user.id):
-        embed = discord.Embed(
-            title="🔒 Access Denied",
-            description="Only bot managers can access the Nitro gambling system.",
-            color=0xff0000
-        )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+    # Check license enforcement first
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
         return
     
     await interaction.response.defer(ephemeral=True)
@@ -11697,6 +11696,15 @@ async def slash_nitro_gambling(interaction: discord.Interaction):
 @bot.tree.command(name="nitro-settings", description="Configure Nitro gambling settings for your server (Bot Manager Only)")
 async def slash_nitro_settings(interaction: discord.Interaction):
     """Configure Nitro gambling settings"""
+    # Check license enforcement first
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
     # Check if user is a bot manager
     if not is_bot_manager(interaction.user.id):
         embed = discord.Embed(
@@ -11742,6 +11750,15 @@ async def slash_nitro_settings(interaction: discord.Interaction):
 @app_commands.describe(gift_link="The Discord Nitro gift link to add")
 async def slash_add_nitro_gift(interaction: discord.Interaction, gift_link: str):
     """Add a Nitro gift link to the encrypted database"""
+    # Check license enforcement first
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
     # Check if user is a bot manager
     if not is_bot_manager(interaction.user.id):
         embed = discord.Embed(
@@ -11796,6 +11813,15 @@ async def slash_add_nitro_gift(interaction: discord.Interaction, gift_link: str)
 @bot.tree.command(name="nitro-stats", description="View Nitro gambling statistics")
 async def slash_nitro_stats(interaction: discord.Interaction):
     """View Nitro gambling statistics"""
+    # Check license enforcement first
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     stats = nitro_gambling_system.get_gambling_stats()
