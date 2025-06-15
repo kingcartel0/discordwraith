@@ -32,29 +32,21 @@ class AQWWikiScraper:
     async def search_items(self, query: str, limit: int = 10) -> List[Dict]:
         """Search for items on AQW Wiki"""
         try:
-            # First try direct search on main pages
             all_items = []
             
-            # Try searching specific item pages directly
-            search_urls = [
-                f"{self.base_url}/category:items",
-                f"{self.base_url}/category:weapons", 
-                f"{self.base_url}/category:armors",
-                f"{self.base_url}/category:helms",
-                f"{self.base_url}/category:cloaks",
-                f"{self.base_url}/category:pets"
-            ]
+            # Strategy 1: Use the main search functionality
+            search_results = await self._search_main_site(query, limit)
+            all_items.extend(search_results)
             
-            for url in search_urls:
-                if len(all_items) >= limit:
-                    break
-                    
-                items = await self._search_category_enhanced(url.split(':')[-1], query, limit - len(all_items))
-                all_items.extend(items)
+            # Strategy 2: Search through item pages using the search-items-by-tag endpoint
+            if len(all_items) < limit:
+                tag_results = await self._search_items_by_tag(query, limit - len(all_items))
+                all_items.extend(tag_results)
             
-            # If no results, try broader search
-            if not all_items:
-                all_items = await self._search_site_wide(query, limit)
+            # Strategy 3: Browse through known item locations
+            if len(all_items) < limit:
+                location_results = await self._search_item_locations(query, limit - len(all_items))
+                all_items.extend(location_results)
             
             return all_items[:limit]
             
@@ -286,6 +278,162 @@ class AQWWikiScraper:
                 
         except Exception as e:
             logger.error(f"Error searching page content: {e}")
+            return []
+
+    async def _search_main_site(self, query: str, limit: int) -> List[Dict]:
+        """Search using the main site search functionality"""
+        try:
+            # Use the main search endpoint
+            search_url = f"{self.base_url}/search:main"
+            params = {'q': query}
+            
+            async with self.session.get(search_url, params=params) as response:
+                if response.status != 200:
+                    return []
+                
+                html = await response.text()
+                soup = BeautifulSoup(html, 'html.parser')
+                
+                results = []
+                query_lower = query.lower()
+                
+                # Find all links that might be items
+                all_links = soup.find_all('a', href=True)
+                
+                for link in all_links[:limit * 3]:  # Get more to filter
+                    if len(results) >= limit:
+                        break
+                        
+                    link_text = link.get_text(strip=True)
+                    href = link.get('href', '')
+                    
+                    # Check if this looks like an item and matches our query
+                    if (href and link_text and len(link_text) > 2 and 
+                        query_lower in link_text.lower() and
+                        not any(skip in href for skip in ['/search', '/category:', '/system:', '/admin:'])):
+                        
+                        item_url = urljoin(self.base_url, href)
+                        item_data = await self._get_item_details(item_url, link_text, "search")
+                        if item_data:
+                            results.append(item_data)
+                
+                return results
+                
+        except Exception as e:
+            logger.error(f"Error in main site search: {e}")
+            return []
+
+    async def _search_items_by_tag(self, query: str, limit: int) -> List[Dict]:
+        """Search using the search-items-by-tag endpoint"""
+        try:
+            search_url = f"{self.base_url}/search-items-by-tag"
+            
+            async with self.session.get(search_url) as response:
+                if response.status != 200:
+                    return []
+                
+                html = await response.text()
+                soup = BeautifulSoup(html, 'html.parser')
+                
+                results = []
+                query_lower = query.lower()
+                query_words = query_lower.split()
+                
+                # Find all links that could be items
+                all_links = soup.find_all('a', href=True)
+                
+                for link in all_links:
+                    if len(results) >= limit:
+                        break
+                        
+                    link_text = link.get_text(strip=True)
+                    href = link.get('href', '')
+                    
+                    if not href or not link_text or len(link_text) < 3:
+                        continue
+                    
+                    link_text_lower = link_text.lower()
+                    
+                    # Enhanced matching
+                    match_found = False
+                    
+                    # Exact substring match
+                    if query_lower in link_text_lower:
+                        match_found = True
+                    
+                    # Word-based matching
+                    elif any(word in link_text_lower for word in query_words if len(word) > 2):
+                        match_found = True
+                    
+                    # Starting match
+                    elif link_text_lower.startswith(query_lower):
+                        match_found = True
+                    
+                    if match_found and not any(skip in href for skip in ['/search', '/category:', '/system:']):
+                        item_url = urljoin(self.base_url, href)
+                        item_data = await self._get_item_details(item_url, link_text, "items")
+                        if item_data:
+                            results.append(item_data)
+                
+                return results
+                
+        except Exception as e:
+            logger.error(f"Error in items by tag search: {e}")
+            return []
+
+    async def _search_item_locations(self, query: str, limit: int) -> List[Dict]:
+        """Search through known item locations and shops"""
+        try:
+            # Known item-rich locations from AQW Wiki
+            location_urls = [
+                f"{self.base_url}/shops",
+                f"{self.base_url}/merge-shops", 
+                f"{self.base_url}/hair-shops",
+                f"{self.base_url}/locations"
+            ]
+            
+            results = []
+            query_lower = query.lower()
+            
+            for location_url in location_urls:
+                if len(results) >= limit:
+                    break
+                    
+                try:
+                    async with self.session.get(location_url) as response:
+                        if response.status != 200:
+                            continue
+                        
+                        html = await response.text()
+                        soup = BeautifulSoup(html, 'html.parser')
+                        
+                        # Find all links
+                        links = soup.find_all('a', href=True)
+                        
+                        for link in links:
+                            if len(results) >= limit:
+                                break
+                                
+                            link_text = link.get_text(strip=True)
+                            href = link.get('href', '')
+                            
+                            if (href and link_text and len(link_text) > 2 and
+                                query_lower in link_text.lower() and
+                                not any(skip in href for skip in ['/search', '/category:', '/system:'])):
+                                
+                                item_url = urljoin(self.base_url, href)
+                                item_data = await self._get_item_details(item_url, link_text, "location")
+                                if item_data:
+                                    results.append(item_data)
+                
+                except Exception as e:
+                    logger.error(f"Error searching location {location_url}: {e}")
+                    continue
+            
+            return results
+            
+        except Exception as e:
+            logger.error(f"Error in item location search: {e}")
             return []
 
     async def _get_item_details(self, item_url: str, item_name: str, category: str) -> Optional[Dict]:
