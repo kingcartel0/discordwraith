@@ -499,67 +499,91 @@ class CasinoModeView(discord.ui.View):
     @discord.ui.button(label="💰 Switch to Real Money", style=discord.ButtonStyle.danger, custom_id="mode_real")
     async def switch_to_real(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Switch to real money mode"""
-        # Check if user is authorized for real money gambling
-        is_authorized = casino_system.is_user_authorized(self.user_id)
-        
-        if not is_authorized:
-            await interaction.response.send_message(
-                "❌ You are not authorized for real money gambling. Contact bot managers for authorization.",
-                ephemeral=True
-            )
-            return
-        
-        success = casino_system.toggle_fake_money_mode(self.guild_id, self.user_id, False)
-        
-        if success:
-            casino_system.log_lifecycle_event(
-                self.user_id, "mode_switch", "Switched to real money mode",
-                guild_id=self.guild_id, channel_id=interaction.channel_id
-            )
+        try:
+            # Check if user is authorized for real money gambling
+            is_authorized = casino_system.is_user_authorized(self.user_id)
             
-            embed = await self.get_mode_embed()
-            await interaction.response.edit_message(embed=embed, view=self)
-        else:
-            await interaction.response.send_message(
-                "❌ Failed to switch to real money mode. Please try again.",
-                ephemeral=True
-            )
+            if not is_authorized:
+                await interaction.response.send_message(
+                    "❌ You are not authorized for real money gambling. Contact bot managers for authorization.",
+                    ephemeral=True
+                )
+                return
+            
+            # Immediate acknowledgment to prevent timeout
+            await interaction.response.defer()
+            
+            success = casino_system.toggle_fake_money_mode(self.guild_id, self.user_id, False)
+            
+            if success:
+                casino_system.log_lifecycle_event(
+                    self.user_id, "mode_switch", "Switched to real money mode",
+                    guild_id=self.guild_id, channel_id=interaction.channel_id
+                )
+                
+                embed = await self.get_mode_embed()
+                await interaction.followup.edit_message(interaction.message.id, embed=embed, view=self)
+            else:
+                await interaction.followup.send(
+                    "❌ Failed to switch to real money mode. Please try again.",
+                    ephemeral=True
+                )
+        except Exception as e:
+            logger.error(f"Error in switch_to_real: {e}")
+            if not interaction.response.is_done():
+                await interaction.response.send_message(
+                    "❌ An error occurred while switching modes.", ephemeral=True
+                )
     
     @discord.ui.button(label="🎁 Claim Daily Bonus", style=discord.ButtonStyle.primary, custom_id="mode_bonus")
     async def claim_bonus(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Claim daily fake money bonus"""
-        result = casino_system.claim_daily_fake_bonus(self.guild_id, self.user_id)
-        
-        if result['success']:
-            casino_system.log_lifecycle_event(
-                self.user_id, "bonus_claim", 
-                f"Claimed daily bonus: {result['btc_bonus']:.6f} BTC, {result['eth_bonus']:.6f} ETH",
-                guild_id=self.guild_id, channel_id=interaction.channel_id
-            )
+        try:
+            # Immediate acknowledgment to prevent timeout
+            await interaction.response.defer(ephemeral=True)
             
-            embed = discord.Embed(
-                title="🎁 Daily Bonus Claimed!",
-                description=f"You received:\n"
-                           f"₿ **{result['btc_bonus']:.6f} BTC**\n"
-                           f"⧫ **{result['eth_bonus']:.6f} ETH**",
-                color=0x00FF00
-            )
-            embed.add_field(
-                name="New Balances",
-                value=f"₿ {result['new_btc_balance']:.6f} BTC\n"
-                      f"⧫ {result['new_eth_balance']:.6f} ETH",
-                inline=True
-            )
+            result = casino_system.claim_daily_fake_bonus(self.guild_id, self.user_id)
             
-            await interaction.response.send_message(embed=embed, ephemeral=True)
-            
-            # Update main embed
-            main_embed = await self.get_mode_embed()
-            await interaction.edit_original_response(embed=main_embed, view=self)
-        else:
-            await interaction.response.send_message(
-                f"⏰ {result['message']}", ephemeral=True
-            )
+            if result['success']:
+                casino_system.log_lifecycle_event(
+                    self.user_id, "bonus_claim", 
+                    f"Claimed daily bonus: {result['btc_bonus']:.6f} BTC, {result['eth_bonus']:.6f} ETH",
+                    guild_id=self.guild_id, channel_id=interaction.channel_id
+                )
+                
+                embed = discord.Embed(
+                    title="🎁 Daily Bonus Claimed!",
+                    description=f"You received:\n"
+                               f"₿ **{result['btc_bonus']:.6f} BTC**\n"
+                               f"⧫ **{result['eth_bonus']:.6f} ETH**",
+                    color=0x00FF00
+                )
+                embed.add_field(
+                    name="New Balances",
+                    value=f"₿ {result['new_btc_balance']:.6f} BTC\n"
+                          f"⧫ {result['new_eth_balance']:.6f} ETH",
+                    inline=True
+                )
+                
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                
+                # Update main embed
+                main_embed = await self.get_mode_embed()
+                try:
+                    await interaction.edit_original_response(embed=main_embed, view=self)
+                except:
+                    # If original message edit fails, try via message ID
+                    await interaction.followup.edit_message(interaction.message.id, embed=main_embed, view=self)
+            else:
+                await interaction.followup.send(
+                    f"⏰ {result['message']}", ephemeral=True
+                )
+        except Exception as e:
+            logger.error(f"Error in claim_bonus: {e}")
+            if not interaction.response.is_done():
+                await interaction.response.send_message(
+                    "❌ An error occurred while claiming bonus.", ephemeral=True
+                )
 
 class NotificationPreferencesView(discord.ui.View):
     """Casino notification preferences management"""
