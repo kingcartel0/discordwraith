@@ -144,16 +144,16 @@ def test_sku_lifecycle_notifications():
         # Find the change_sku_id command and check order of operations
         sku_command_start = content.find('async def change_sku_id_command')
         if sku_command_start != -1:
-            sku_command_section = content[sku_command_start:sku_command_start + 5000]
+            sku_command_section = content[sku_command_start:sku_command_start + 8000]
             
-            log_pos = sku_command_section.find('Log the change')
-            notification_pos = sku_command_section.find('Send lifecycle notification')
-            success_pos = sku_command_section.find('await interaction.followup.send(embed=embed')
+            notification_pos = sku_command_section.find('Send lifecycle notification to all configured channels first')
+            log_pos = sku_command_section.find('Log the change after notifications')
+            success_pos = sku_command_section.find('Send response to user')
             
-            if log_pos < notification_pos < success_pos:
-                print("   ✓ Correct order: Log -> Notification -> Response")
+            if notification_pos < log_pos < success_pos and notification_pos != -1 and log_pos != -1 and success_pos != -1:
+                print("   ✓ Correct order: Notification -> Log -> Response")
             else:
-                print("   ✗ Incorrect operation order")
+                print(f"   ✗ Incorrect operation order (notification: {notification_pos}, log: {log_pos}, response: {success_pos})")
         else:
             print("   ✗ change_sku_id command not found")
             
