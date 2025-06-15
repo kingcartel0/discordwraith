@@ -871,43 +871,20 @@ class CryptoCasinoSystem:
     # ===============================
     
     def get_casino_mode_settings(self, guild_id: int, user_id: int) -> Dict:
-        """Get casino mode settings for user in guild"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        cursor.execute('''
-            SELECT fake_money_mode, real_money_authorized, fake_btc_balance, fake_eth_balance,
-                   daily_fake_bonus, last_bonus_claim
-            FROM casino_mode_settings 
-            WHERE guild_id = ? AND user_id = ?
-        ''', (guild_id, user_id))
-        
-        result = cursor.fetchone()
-        conn.close()
-        
-        # Check actual authorization status from authorization database
+        """Get casino mode settings for user - simplified to use unified authorization system"""
+        # Check authorization status from unified authorization database
         is_authorized = self.is_user_authorized(user_id)
         
-        if result:
-            return {
-                'fake_money_mode': bool(result[0]),
-                'real_money_authorized': is_authorized,  # Use actual authorization status
-                'fake_btc_balance': result[2],
-                'fake_eth_balance': result[3],
-                'daily_fake_bonus': result[4],
-                'last_bonus_claim': result[5]
-            }
-        else:
-            # Create default settings
-            self.initialize_casino_mode(guild_id, user_id)
-            return {
-                'fake_money_mode': True,
-                'real_money_authorized': is_authorized,  # Use actual authorization status
-                'fake_btc_balance': 1.0,
-                'fake_eth_balance': 10.0,
-                'daily_fake_bonus': 0.1,
-                'last_bonus_claim': None
-            }
+        # Mode is determined by authorization - authorized users can use real money
+        # All users can use fake money mode (handled by fake currency system)
+        return {
+            'fake_money_mode': not is_authorized,  # Default to fake unless authorized
+            'real_money_authorized': is_authorized,
+            'fake_btc_balance': 1.0,  # Default fake balances (fake currency system handles actual values)
+            'fake_eth_balance': 10.0,
+            'daily_fake_bonus': 0.1,
+            'last_bonus_claim': None
+        }
     
     def initialize_casino_mode(self, guild_id: int, user_id: int):
         """Initialize casino account for user - simplified to just ensure account exists"""
@@ -927,7 +904,7 @@ class CryptoCasinoSystem:
     def authorize_real_money_gambling(self, guild_id: int, user_id: int, authorized_by: int) -> bool:
         """Authorize user for real money gambling - now uses the unified authorization system"""
         # Use the existing authorization system
-        success = self.authorize_user_for_real_money(user_id, authorized_by)
+        success = self.authorize_user(user_id, authorized_by)
         
         if success:
             # Log authorization
@@ -940,62 +917,11 @@ class CryptoCasinoSystem:
         return success
     
     def claim_daily_fake_bonus(self, guild_id: int, user_id: int) -> Dict:
-        """Claim daily fake money bonus"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        cursor.execute('''
-            SELECT fake_btc_balance, fake_eth_balance, daily_fake_bonus, last_bonus_claim
-            FROM casino_mode_settings 
-            WHERE guild_id = ? AND user_id = ?
-        ''', (guild_id, user_id))
-        
-        result = cursor.fetchone()
-        
-        if not result:
-            self.initialize_casino_mode(guild_id, user_id)
-            result = (1.0, 10.0, 0.1, None)
-        
-        # Check if 24 hours have passed since last claim
-        last_claim = result[3]
-        current_time = datetime.now()
-        
-        if last_claim:
-            last_claim_time = datetime.fromisoformat(last_claim)
-            time_diff = current_time - last_claim_time
-            if time_diff.total_seconds() < 86400:  # 24 hours
-                time_remaining = 86400 - time_diff.total_seconds()
-                hours = int(time_remaining // 3600)
-                minutes = int((time_remaining % 3600) // 60)
-                conn.close()
-                return {
-                    'success': False,
-                    'message': f"Bonus available in {hours}h {minutes}m",
-                    'time_remaining': time_remaining
-                }
-        
-        # Award bonus
-        bonus_btc = result[2] * 0.1  # 10% of daily bonus in BTC
-        bonus_eth = result[2]        # Full daily bonus in ETH
-        
-        new_btc = result[0] + bonus_btc
-        new_eth = result[1] + bonus_eth
-        
-        cursor.execute('''
-            UPDATE casino_mode_settings 
-            SET fake_btc_balance = ?, fake_eth_balance = ?, last_bonus_claim = ?
-            WHERE guild_id = ? AND user_id = ?
-        ''', (new_btc, new_eth, current_time.isoformat(), guild_id, user_id))
-        
-        conn.commit()
-        conn.close()
-        
+        """Claim daily fake money bonus - redirected to fake currency system"""
+        # This functionality is now handled by the fake currency system
         return {
-            'success': True,
-            'btc_bonus': bonus_btc,
-            'eth_bonus': bonus_eth,
-            'new_btc_balance': new_btc,
-            'new_eth_balance': new_eth
+            'success': False,
+            'message': 'Use the fake currency system for daily bonuses (/fake-wallet command)'
         }
     
     def get_global_leaderboard(self, limit: int = 10, currency: str = 'btc') -> List[Dict]:
