@@ -123,6 +123,8 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Fixed Discord UI component width error "item would not fit at row 0 (10 > 5 width)" by properly distributing buttons across Discord UI component rows with navigation buttons on row 2 and category buttons on row 3
+- June 15, 2025. ✓ Fixed AQW indexer scraping errors for invalid category navigation items by filtering out "Sort By Level", "Misc. Items", and other non-item category links to prevent processing failures
 - June 15, 2025. ✓ Fixed Discord select menu validation error (400 Bad Request error code 50035) with comprehensive option validation ensuring empty options arrays never reach Discord API preventing form validation failures
 - June 15, 2025. ✓ Added extensive debugging system for AQW search troubleshooting with detailed logging for SearchResultsView initialization, option creation, and error handling with emergency fallback mechanisms
 - June 15, 2025. ✓ Enhanced AQW search with comprehensive fuzzy matching that finds both specific items like "golden star sword" and "dark caster" as well as similar items using intelligent word combinations, synonym matching, and partial search variations for complete search coverage

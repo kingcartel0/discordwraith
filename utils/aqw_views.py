@@ -397,20 +397,20 @@ class SearchResultsView(discord.ui.View):
         if items_count > 0 or worlds_count > 0:
             if items_count > 0:
                 items_button = discord.ui.Button(
-                    label=f"🗡️ Items ({items_count})",
+                    label=f"Items ({items_count})",
                     style=discord.ButtonStyle.primary if self.search_type == "items" else discord.ButtonStyle.secondary,
                     custom_id="aqw_show_items",
-                    row=1
+                    row=3
                 )
                 items_button.callback = self.show_items
                 self.add_item(items_button)
             
             if worlds_count > 0:
                 worlds_button = discord.ui.Button(
-                    label=f"🌍 Worlds ({worlds_count})",
+                    label=f"Worlds ({worlds_count})",
                     style=discord.ButtonStyle.primary if self.search_type == "worlds" else discord.ButtonStyle.secondary,
                     custom_id="aqw_show_worlds",
-                    row=1
+                    row=3
                 )
                 worlds_button.callback = self.show_worlds
                 self.add_item(worlds_button)
