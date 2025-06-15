@@ -7,7 +7,202 @@ import discord
 from discord.ext import commands
 from typing import Dict, List, Optional
 import asyncio
+import sqlite3
+import logging
 from utils.casino_system import casino_system
+
+logger = logging.getLogger(__name__)
+
+class UnifiedNotificationSystem:
+    """Unified notification system for both real and fake money gambling"""
+    
+    def __init__(self):
+        self.db_path = "unified_notifications.db"
+        self.init_database()
+    
+    def init_database(self):
+        """Initialize unified notification preferences database"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS unified_notification_preferences (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    guild_id INTEGER NOT NULL,
+                    
+                    -- Real money gambling notifications
+                    real_big_win_notifications BOOLEAN DEFAULT 1,
+                    real_deposit_notifications BOOLEAN DEFAULT 1,
+                    real_withdrawal_notifications BOOLEAN DEFAULT 1,
+                    real_game_result_notifications BOOLEAN DEFAULT 0,
+                    real_leaderboard_notifications BOOLEAN DEFAULT 1,
+                    real_promotional_notifications BOOLEAN DEFAULT 1,
+                    real_security_notifications BOOLEAN DEFAULT 1,
+                    real_minimum_notification_amount REAL DEFAULT 0.001,
+                    
+                    -- Fake money gambling notifications
+                    fake_daily_bonus_reminders BOOLEAN DEFAULT 0,
+                    fake_balance_updates BOOLEAN DEFAULT 0,
+                    fake_game_results BOOLEAN DEFAULT 1,
+                    fake_leaderboard_notifications BOOLEAN DEFAULT 1,
+                    fake_achievement_notifications BOOLEAN DEFAULT 1,
+                    fake_streak_notifications BOOLEAN DEFAULT 1,
+                    
+                    -- Crypto gifting notifications
+                    crypto_gift_received BOOLEAN DEFAULT 1,
+                    crypto_gift_approved BOOLEAN DEFAULT 1,
+                    crypto_gift_denied BOOLEAN DEFAULT 1,
+                    crypto_gift_drop_claims BOOLEAN DEFAULT 1,
+                    
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(user_id, guild_id)
+                )
+            ''')
+            
+            conn.commit()
+            conn.close()
+            logger.info("Unified notification database initialized successfully")
+        except Exception as e:
+            logger.error(f"Error initializing unified notification database: {e}")
+    
+    def get_notification_preferences(self, user_id: int, guild_id: int) -> Dict:
+        """Get user's unified notification preferences"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT real_big_win_notifications, real_deposit_notifications, real_withdrawal_notifications,
+                       real_game_result_notifications, real_leaderboard_notifications, real_promotional_notifications,
+                       real_security_notifications, real_minimum_notification_amount,
+                       fake_daily_bonus_reminders, fake_balance_updates, fake_game_results,
+                       fake_leaderboard_notifications, fake_achievement_notifications, fake_streak_notifications,
+                       crypto_gift_received, crypto_gift_approved, crypto_gift_denied, crypto_gift_drop_claims
+                FROM unified_notification_preferences 
+                WHERE user_id = ? AND guild_id = ?
+            ''', (user_id, guild_id))
+            
+            result = cursor.fetchone()
+            conn.close()
+            
+            if result:
+                return {
+                    # Real money gambling
+                    'real_big_win_notifications': bool(result[0]),
+                    'real_deposit_notifications': bool(result[1]),
+                    'real_withdrawal_notifications': bool(result[2]),
+                    'real_game_result_notifications': bool(result[3]),
+                    'real_leaderboard_notifications': bool(result[4]),
+                    'real_promotional_notifications': bool(result[5]),
+                    'real_security_notifications': bool(result[6]),
+                    'real_minimum_notification_amount': result[7],
+                    
+                    # Fake money gambling
+                    'fake_daily_bonus_reminders': bool(result[8]),
+                    'fake_balance_updates': bool(result[9]),
+                    'fake_game_results': bool(result[10]),
+                    'fake_leaderboard_notifications': bool(result[11]),
+                    'fake_achievement_notifications': bool(result[12]),
+                    'fake_streak_notifications': bool(result[13]),
+                    
+                    # Crypto gifting
+                    'crypto_gift_received': bool(result[14]),
+                    'crypto_gift_approved': bool(result[15]),
+                    'crypto_gift_denied': bool(result[16]),
+                    'crypto_gift_drop_claims': bool(result[17]),
+                }
+            else:
+                # Return defaults
+                return {
+                    # Real money gambling defaults
+                    'real_big_win_notifications': True,
+                    'real_deposit_notifications': True,
+                    'real_withdrawal_notifications': True,
+                    'real_game_result_notifications': False,
+                    'real_leaderboard_notifications': True,
+                    'real_promotional_notifications': True,
+                    'real_security_notifications': True,
+                    'real_minimum_notification_amount': 0.001,
+                    
+                    # Fake money gambling defaults
+                    'fake_daily_bonus_reminders': False,
+                    'fake_balance_updates': False,
+                    'fake_game_results': True,
+                    'fake_leaderboard_notifications': True,
+                    'fake_achievement_notifications': True,
+                    'fake_streak_notifications': True,
+                    
+                    # Crypto gifting defaults
+                    'crypto_gift_received': True,
+                    'crypto_gift_approved': True,
+                    'crypto_gift_denied': True,
+                    'crypto_gift_drop_claims': True,
+                }
+        except Exception as e:
+            logger.error(f"Error getting notification preferences: {e}")
+            return {}
+    
+    def update_notification_preference(self, user_id: int, guild_id: int, preference_key: str, value: bool) -> bool:
+        """Update a specific notification preference"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # First, ensure the user has a record
+            cursor.execute('''
+                INSERT OR IGNORE INTO unified_notification_preferences (user_id, guild_id) 
+                VALUES (?, ?)
+            ''', (user_id, guild_id))
+            
+            # Update the specific preference
+            cursor.execute(f'''
+                UPDATE unified_notification_preferences 
+                SET {preference_key} = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE user_id = ? AND guild_id = ?
+            ''', (value, user_id, guild_id))
+            
+            conn.commit()
+            conn.close()
+            return True
+        except Exception as e:
+            logger.error(f"Error updating notification preference: {e}")
+            return False
+    
+    def update_notification_preferences(self, user_id: int, guild_id: int, preferences: Dict) -> bool:
+        """Update multiple notification preferences"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Build dynamic update query
+            set_clauses = []
+            values = []
+            
+            for key, value in preferences.items():
+                set_clauses.append(f"{key} = ?")
+                values.append(value)
+            
+            set_clauses.append("updated_at = CURRENT_TIMESTAMP")
+            values.extend([user_id, guild_id])
+            
+            cursor.execute(f'''
+                INSERT OR REPLACE INTO unified_notification_preferences 
+                (user_id, guild_id, {', '.join(preferences.keys())}, updated_at)
+                VALUES ({', '.join(['?'] * (len(preferences) + 3))})
+            ''', [user_id, guild_id] + list(preferences.values()) + ['CURRENT_TIMESTAMP'])
+            
+            conn.commit()
+            conn.close()
+            return True
+        except Exception as e:
+            logger.error(f"Error updating notification preferences: {e}")
+            return False
+
+# Global notification system instance
+notification_system = UnifiedNotificationSystem()
 
 class GlobalLeaderboardView(discord.ui.View):
     """Interactive global casino leaderboard with navigation"""
