@@ -53,6 +53,20 @@ class OptimizedAQWWikiScraper:
             logger.info(f"Alternative wiki found {len(results)} results")
             return results
             
+        # Strategy 3: Fuzzy search for similar items if exact search fails
+        if len(query.split()) > 1:
+            # Try searching for individual words
+            words = [word for word in query.split() if len(word) > 3]
+            for word in words:
+                results = await self._search_categories_direct(word, limit)
+                if results:
+                    logger.info(f"Found {len(results)} results for related term '{word}'")
+                    # Add note that these are related items
+                    for item in results:
+                        item['description'] = f"Related to '{query}' - {item.get('description', '')}"
+                        item['match_score'] = item.get('match_score', 0) // 2  # Lower score for fuzzy match
+                    return results[:limit]
+        
         logger.warning(f"No authentic results found for '{query}'")
         return []
 
@@ -94,6 +108,7 @@ class OptimizedAQWWikiScraper:
         soup = BeautifulSoup(html, 'html.parser')
         results = []
         query_lower = query.lower()
+        query_words = query_lower.split()
         
         # Find all links that might be items
         links = soup.find_all('a', href=True)
@@ -102,12 +117,36 @@ class OptimizedAQWWikiScraper:
             try:
                 text = link.get_text(strip=True)
                 href = str(link.get('href', ''))
+                text_lower = text.lower()
                 
-                # Check if this looks like an item and matches our query
-                if (text and len(text) > 2 and 
-                    query_lower in text.lower() and
-                    href and not any(skip in href for skip in ['/system:', '/admin:', '/category:'])):
-                    
+                # Skip system links
+                if not text or len(text) < 3 or not href:
+                    continue
+                if any(skip in href for skip in ['/system:', '/admin:', '/category:', '/tag:']):
+                    continue
+                
+                # Enhanced matching logic
+                is_match = False
+                match_score = 0
+                
+                # Exact phrase match (highest priority)
+                if query_lower in text_lower:
+                    is_match = True
+                    match_score = 100
+                
+                # All words present (medium priority)
+                elif all(word in text_lower for word in query_words if len(word) > 2):
+                    is_match = True
+                    match_score = 50
+                
+                # Partial word matches for 2+ word queries (lower priority)
+                elif len(query_words) >= 2:
+                    word_matches = sum(1 for word in query_words if len(word) > 2 and word in text_lower)
+                    if word_matches >= len(query_words) // 2:  # At least half the words match
+                        is_match = True
+                        match_score = 25 + (word_matches * 10)
+                
+                if is_match:
                     # Create item data
                     item_data = {
                         'name': text,
@@ -120,20 +159,23 @@ class OptimizedAQWWikiScraper:
                         'sellback': 'Unknown',
                         'images': [],
                         'authentic': True,
-                        'source': 'AQW Wiki Direct'
+                        'source': 'AQW Wiki Direct',
+                        'match_score': match_score
                     }
                     
                     # Try to get additional details from the item page
                     item_data = await self._enhance_item_data(item_data)
                     results.append(item_data)
                     
-                    if len(results) >= 10:  # Limit per category
+                    if len(results) >= 15:  # Increased limit for better results
                         break
                         
             except Exception:
                 continue
         
-        return results
+        # Sort by match score (highest first) and return top results
+        results.sort(key=lambda x: x.get('match_score', 0), reverse=True)
+        return results[:10]
 
     async def _enhance_item_data(self, item_data: Dict) -> Dict:
         """Enhance item data with additional details from the item page"""
