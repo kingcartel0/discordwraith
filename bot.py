@@ -21,6 +21,8 @@ from utils.license_views import LicensePromptView
 from utils.bot_api import BotAPI
 from utils.monetization import monetization_system
 from utils.aqw_indexer import AQWIndexer
+from utils.casino_system import casino_system
+from utils.casino_views import CasinoMainView
 import signal
 import atexit
 import time
@@ -173,6 +175,12 @@ try:
     logger.info("AQW Indexer initialized successfully")
 except Exception as e:
     logger.error(f"Failed to initialize AQW Indexer: {e}")
+
+try:
+    casino_system.init_database()
+    logger.info("Casino system database initialized successfully")
+except Exception as e:
+    logger.error(f"Failed to initialize casino system database: {e}")
 
 if config and verifier and db and guild_config_db:
     logger.info("Core components initialized successfully")
@@ -7612,6 +7620,483 @@ async def aqw_worlds_command(interaction: discord.Interaction, query: str, limit
             inline=False
         )
         await interaction.followup.send(embed=error_embed)
+
+# Casino System Commands
+@bot.tree.command(name="casino", description="Access the cryptocurrency casino")
+async def casino_command(interaction: discord.Interaction):
+    """Main casino dashboard command"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        user_id = interaction.user.id
+        
+        # Get or create user account
+        account = casino_system.get_user_account(user_id)
+        
+        if not account:
+            embed = discord.Embed(
+                title="❌ Casino Error",
+                description="Failed to create casino account. Please try again later.",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Create main casino view
+        view = CasinoMainView(user_id)
+        
+        embed = discord.Embed(
+            title="🎰 Cryptocurrency Casino",
+            description="Welcome to the premium cryptocurrency casino!",
+            color=0xffd700
+        )
+        
+        embed.add_field(
+            name="💰 Your Balance",
+            value=f"₿ {account['btc_balance']:.8f} BTC\nΞ {account['eth_balance']:.8f} ETH",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="📊 Stats",
+            value=f"Games Played: {account['games_played']}\nTotal Wagered: {account['total_wagered']:.8f}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🎮 Available Games",
+            value="🃏 Blackjack • 🎰 Slots • 🎲 Dice • 🪙 Coinflip",
+            inline=False
+        )
+        
+        status_text = "✅ Activated" if account['is_activated'] else "❌ Not Activated"
+        embed.add_field(
+            name="Account Status",
+            value=status_text,
+            inline=True
+        )
+        
+        if not account['is_activated']:
+            embed.add_field(
+                name="⚠️ Activation Required",
+                value="Contact a bot manager to activate your account for real money gambling.",
+                inline=False
+            )
+        
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in casino command: {e}")
+        error_embed = discord.Embed(
+            title="❌ Casino Error",
+            description="An error occurred while accessing the casino.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
+
+@bot.tree.command(name="casino-balance", description="Check your casino cryptocurrency balance")
+async def casino_balance_command(interaction: discord.Interaction):
+    """Check casino balance"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        account = casino_system.get_user_account(interaction.user.id)
+        
+        embed = discord.Embed(
+            title="💰 Casino Balance",
+            color=0x00ff00
+        )
+        
+        embed.add_field(
+            name="Bitcoin (BTC)",
+            value=f"{account['btc_balance']:.8f} BTC",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Ethereum (ETH)",
+            value=f"{account['eth_balance']:.8f} ETH",
+            inline=True
+        )
+        
+        total_usd = 0  # Would need real-time price data
+        embed.add_field(
+            name="Total Value",
+            value="Enable price API for USD value",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Account Status",
+            value="✅ Activated" if account['is_activated'] else "❌ Not Activated",
+            inline=False
+        )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error checking casino balance: {e}")
+        await interaction.followup.send("Error checking balance.", ephemeral=True)
+
+@bot.tree.command(name="casino-deposit", description="Get cryptocurrency deposit addresses")
+@app_commands.describe(currency="Cryptocurrency to deposit (btc or eth)")
+async def casino_deposit_command(interaction: discord.Interaction, currency: str):
+    """Generate deposit address"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        currency = currency.lower()
+        if currency not in ['btc', 'eth']:
+            await interaction.followup.send("Invalid currency. Use 'btc' or 'eth'.", ephemeral=True)
+            return
+        
+        address = await casino_system.generate_crypto_address(interaction.user.id, currency)
+        
+        currency_names = {'btc': 'Bitcoin', 'eth': 'Ethereum'}
+        currency_symbols = {'btc': '₿', 'eth': 'Ξ'}
+        currency_colors = {'btc': 0xf7931a, 'eth': 0x627eea}
+        
+        embed = discord.Embed(
+            title=f"{currency_symbols[currency]} {currency_names[currency]} Deposit",
+            description=f"Send {currency_names[currency]} to this address:",
+            color=currency_colors[currency]
+        )
+        
+        embed.add_field(
+            name="Deposit Address",
+            value=f"`{address}`",
+            inline=False
+        )
+        
+        min_deposits = {'btc': '0.0001 BTC', 'eth': '0.001 ETH'}
+        confirmations = {'btc': '3', 'eth': '12'}
+        
+        embed.add_field(
+            name="Important Information",
+            value=f"• Minimum deposit: {min_deposits[currency]}\n"
+                  f"• Deposits credited after {confirmations[currency]} confirmations\n"
+                  f"• Only send {currency_names[currency]} to this address\n"
+                  f"• Deposits are automatically credited to your account",
+            inline=False
+        )
+        
+        embed.set_footer(text="⚠️ Double-check the address before sending funds")
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error generating deposit address: {e}")
+        await interaction.followup.send("Error generating deposit address.", ephemeral=True)
+
+@bot.tree.command(name="casino-withdraw", description="Withdraw cryptocurrency from casino")
+@app_commands.describe(
+    currency="Cryptocurrency to withdraw (btc or eth)",
+    amount="Amount to withdraw",
+    address="Your cryptocurrency address"
+)
+async def casino_withdraw_command(interaction: discord.Interaction, currency: str, amount: float, address: str):
+    """Process cryptocurrency withdrawal"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        currency = currency.lower()
+        if currency not in ['btc', 'eth']:
+            await interaction.followup.send("Invalid currency. Use 'btc' or 'eth'.", ephemeral=True)
+            return
+        
+        if amount <= 0:
+            await interaction.followup.send("Amount must be greater than 0.", ephemeral=True)
+            return
+        
+        account = casino_system.get_user_account(interaction.user.id)
+        balance_key = f"{currency}_balance"
+        
+        if account[balance_key] < amount:
+            await interaction.followup.send(
+                f"Insufficient balance. You have {account[balance_key]:.8f} {currency.upper()}",
+                ephemeral=True
+            )
+            return
+        
+        tx_hash = await casino_system.process_withdrawal(interaction.user.id, currency, amount, address.strip())
+        
+        embed = discord.Embed(
+            title=f"✅ {currency.upper()} Withdrawal Initiated",
+            color=0x00ff00
+        )
+        
+        embed.add_field(
+            name="Amount",
+            value=f"{amount:.8f} {currency.upper()}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Destination Address",
+            value=f"`{address}`",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="Transaction Hash",
+            value=f"`{tx_hash}`",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="Status",
+            value="⏳ Processing - Allow 10-30 minutes for completion",
+            inline=False
+        )
+        
+        embed.set_footer(text="You will receive a confirmation when the transaction is complete")
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except ValueError as e:
+        await interaction.followup.send(f"Error: {str(e)}", ephemeral=True)
+    except Exception as e:
+        logger.error(f"Error processing withdrawal: {e}")
+        await interaction.followup.send("Error processing withdrawal.", ephemeral=True)
+
+@bot.tree.command(name="casino-stats", description="View your casino gaming statistics")
+async def casino_stats_command(interaction: discord.Interaction):
+    """Display user casino statistics"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        stats = casino_system.get_user_stats(interaction.user.id)
+        account = casino_system.get_user_account(interaction.user.id)
+        
+        embed = discord.Embed(
+            title="📊 Your Casino Statistics",
+            color=0x9b59b6
+        )
+        
+        embed.add_field(
+            name="Overall Stats",
+            value=f"Total Games: {stats['total_games']:,}\n"
+                  f"Total Wagered: {stats['total_wagered']:.8f}\n"
+                  f"Total Won: {stats['total_won']:.8f}\n"
+                  f"Net Profit/Loss: {stats['net_profit']:+.8f}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Account Info",
+            value=f"VIP Level: {account['vip_level']}\n"
+                  f"Member Since: {account['created_at'][:10]}\n"
+                  f"Status: {'✅ Active' if account['is_activated'] else '❌ Inactive'}",
+            inline=True
+        )
+        
+        if stats['game_breakdown']:
+            game_text = ""
+            for game, data in stats['game_breakdown'].items():
+                win_rate = (data['won'] / data['wagered'] * 100) if data['wagered'] > 0 else 0
+                game_text += f"**{game.title()}**\n"
+                game_text += f"  Games: {data['games']}\n"
+                game_text += f"  Profit: {data['profit']:+.8f}\n"
+                game_text += f"  Win Rate: {win_rate:.1f}%\n\n"
+            
+            embed.add_field(
+                name="Game Breakdown",
+                value=game_text or "No games played yet",
+                inline=False
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error getting casino stats: {e}")
+        await interaction.followup.send("Error retrieving statistics.", ephemeral=True)
+
+@bot.tree.command(name="casino-transactions", description="View your recent casino transactions")
+@app_commands.describe(limit="Number of transactions to show (1-20)")
+async def casino_transactions_command(interaction: discord.Interaction, limit: int = 10):
+    """Display recent transactions"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        if limit < 1 or limit > 20:
+            limit = 10
+        
+        transactions = casino_system.get_transaction_history(interaction.user.id, limit)
+        
+        embed = discord.Embed(
+            title="💳 Recent Transactions",
+            color=0x3498db
+        )
+        
+        if not transactions:
+            embed.description = "No transactions found."
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        for i, tx in enumerate(transactions, 1):
+            status_emoji = {"completed": "✅", "pending": "⏳", "failed": "❌"}.get(tx['status'], "❓")
+            type_emoji = {"deposit": "📥", "withdrawal": "📤"}.get(tx['type'], "💸")
+            
+            embed.add_field(
+                name=f"{i}. {type_emoji} {tx['type'].title()}",
+                value=f"Amount: {tx['amount']:.8f} {tx['currency']}\n"
+                      f"Status: {status_emoji} {tx['status'].title()}\n"
+                      f"Date: {tx['created_at'][:16]}\n"
+                      f"Hash: `{tx['tx_hash'][:16]}...`",
+                inline=True
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error getting transactions: {e}")
+        await interaction.followup.send("Error retrieving transactions.", ephemeral=True)
+
+# Casino Administration Commands
+@bot.tree.command(name="casino-activate", description="Activate user for real money gambling (Bot Managers only)")
+@app_commands.describe(
+    user="User to activate",
+    notes="Optional notes about activation"
+)
+async def casino_activate_command(interaction: discord.Interaction, user: discord.User, notes: str = ""):
+    """Activate user for real money gambling"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        if not is_bot_manager(interaction.user.id):
+            embed = discord.Embed(
+                title="❌ Access Denied",
+                description="Only bot managers can activate casino accounts.",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        casino_system.authorize_user(user.id, interaction.user.id, notes)
+        
+        embed = discord.Embed(
+            title="✅ Casino Account Activated",
+            description=f"Successfully activated casino account for {user.mention}",
+            color=0x00ff00
+        )
+        
+        embed.add_field(
+            name="User",
+            value=f"{user.display_name} ({user.id})",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Activated By",
+            value=f"{interaction.user.display_name}",
+            inline=True
+        )
+        
+        if notes:
+            embed.add_field(
+                name="Notes",
+                value=notes,
+                inline=False
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+        # Notify the user
+        try:
+            user_embed = discord.Embed(
+                title="🎰 Casino Account Activated!",
+                description="Your casino account has been activated for real money gambling.",
+                color=0x00ff00
+            )
+            user_embed.add_field(
+                name="Next Steps",
+                value="• Use `/casino` to access the casino dashboard\n"
+                      "• Use `/casino-deposit` to fund your account\n"
+                      "• Start playing with real cryptocurrency!",
+                inline=False
+            )
+            await user.send(embed=user_embed)
+        except:
+            pass  # User has DMs disabled
+        
+    except Exception as e:
+        logger.error(f"Error activating casino account: {e}")
+        await interaction.followup.send("Error activating casino account.", ephemeral=True)
+
+@bot.tree.command(name="casino-admin", description="Casino administration panel (Bot Managers only)")
+async def casino_admin_command(interaction: discord.Interaction):
+    """Casino admin dashboard"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        if not is_bot_manager(interaction.user.id):
+            await interaction.followup.send("Access denied. Bot managers only.", ephemeral=True)
+            return
+        
+        # Get casino statistics
+        import sqlite3
+        conn = sqlite3.connect(casino_system.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('SELECT COUNT(*) FROM casino_users')
+        total_users = cursor.fetchone()[0]
+        
+        cursor.execute('SELECT COUNT(*) FROM casino_users WHERE is_activated = TRUE')
+        active_users = cursor.fetchone()[0]
+        
+        cursor.execute('SELECT SUM(btc_balance), SUM(eth_balance) FROM casino_users')
+        balances = cursor.fetchone()
+        total_btc = balances[0] or 0
+        total_eth = balances[1] or 0
+        
+        cursor.execute('SELECT COUNT(*) FROM transactions WHERE status = "pending"')
+        pending_txs = cursor.fetchone()[0]
+        
+        cursor.execute('SELECT COUNT(*) FROM game_history WHERE created_at > datetime("now", "-24 hours")')
+        games_24h = cursor.fetchone()[0]
+        
+        conn.close()
+        
+        embed = discord.Embed(
+            title="🎰 Casino Administration Panel",
+            color=0xffd700
+        )
+        
+        embed.add_field(
+            name="User Statistics",
+            value=f"Total Users: {total_users:,}\n"
+                  f"Active Users: {active_users:,}\n"
+                  f"Activation Rate: {(active_users/max(total_users,1)*100):.1f}%",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Platform Balances",
+            value=f"Total BTC: {total_btc:.8f}\n"
+                  f"Total ETH: {total_eth:.8f}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Activity",
+            value=f"Pending Transactions: {pending_txs:,}\n"
+                  f"Games (24h): {games_24h:,}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Available Commands",
+            value="• `/casino-activate` - Activate user accounts\n"
+                  "• `/casino-transactions` - View transaction history\n"
+                  "• `/casino-stats` - Platform statistics",
+            inline=False
+        )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in casino admin: {e}")
+        await interaction.followup.send("Error accessing admin panel.", ephemeral=True)
 
 # Discord Monetization Event Handlers
 @bot.event

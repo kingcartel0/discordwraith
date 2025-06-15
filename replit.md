@@ -123,6 +123,9 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Implemented comprehensive cryptocurrency casino system with Bitcoin/Ethereum support including real-money gambling features, deposit/withdrawal capabilities, interactive Discord UI with games (blackjack, slots, dice, coinflip), admin controls, user activation requirements, and complete transaction tracking
+- June 15, 2025. ✓ Added 8 new casino slash commands: /casino (main dashboard), /casino-balance, /casino-deposit, /casino-withdraw, /casino-stats, /casino-transactions, /casino-activate (admin), /casino-admin (admin panel)
+- June 15, 2025. ✓ Created interactive Discord views with game modals, cryptocurrency deposit/withdrawal interfaces, balance checking, statistics display, and comprehensive security features for real-money gambling operations
 - June 15, 2025. ✓ Enhanced aqw-worlds slash command to use the same optimized search functionality as aqw-search with comprehensive fuzzy matching, world-specific category searching, and integrated dropdown navigation for finding all real locations using both specific and enhanced search methods
 - June 15, 2025. ✓ Added search_worlds_fast method to optimized AQW scraper with world-specific categories (locations, worlds, towns, maps, dungeons) and relevance scoring for better location search results
 - June 15, 2025. ✓ Implemented comprehensive world search with fallback to item results when no direct world matches found, ensuring users always get relevant AQW content through enhanced search system
