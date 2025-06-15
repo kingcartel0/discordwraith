@@ -692,6 +692,26 @@ async def sync_slash_commands():
     # Restore persistent views
     await restore_persistent_views()
     
+    # Register critical persistent views to prevent duplicate on_ready handlers
+    try:
+        # Core verification views - these are the critical ones for the user's issue
+        bot.add_view(PersistentVerificationPanelView())
+        bot.add_view(PersistentVerificationView())
+        bot.add_view(PersistentCompleteVerificationView(""))
+        bot.add_view(PersistentProfileConfirmationView("", 0))
+        bot.add_view(PersistentWipeConfirmationView())
+        
+        # Essential system views
+        bot.add_view(PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0))
+        bot.add_view(RestartConfirmationView())
+        
+        logger.info("Critical persistent views registered successfully - verification panel buttons should now work after restarts")
+        
+    except Exception as e:
+        logger.error(f"Error registering persistent views: {e}")
+        # Continue startup even if view registration fails
+        pass
+    
     # Send startup notification
     await send_startup_notification()
 
