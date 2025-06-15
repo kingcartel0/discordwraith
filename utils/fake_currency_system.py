@@ -350,6 +350,65 @@ class FakeCurrencySystem:
             logger.error(f"Error getting fake transaction history: {e}")
             return []
     
+    def get_user_stats(self, user_id: int, guild_id: int) -> Dict:
+        """Get user's fake currency gambling statistics"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Get game-related transactions
+            cursor.execute('''
+                SELECT transaction_type, currency, amount, description
+                FROM fake_transactions
+                WHERE user_id = ? AND guild_id = ? AND transaction_type = 'game_result'
+            ''', (user_id, guild_id))
+            
+            transactions = cursor.fetchall()
+            
+            # Calculate statistics
+            total_games = len(transactions)
+            games_won = 0
+            total_wagered = 0.0
+            total_won = 0.0
+            
+            for tx in transactions:
+                amount = tx[2]
+                description = tx[3] or ""
+                
+                if "fake" in description.lower():
+                    if amount > 0:
+                        # Positive amount means winnings
+                        games_won += 1
+                        total_won += amount
+                    else:
+                        # Negative amount means losses
+                        total_wagered += abs(amount)
+            
+            win_rate = (games_won / total_games * 100) if total_games > 0 else 0.0
+            net_profit = total_won - total_wagered
+            
+            conn.close()
+            
+            return {
+                'total_games': total_games,
+                'games_won': games_won,
+                'win_rate': win_rate,
+                'total_wagered': total_wagered,
+                'total_won': total_won,
+                'net_profit': net_profit
+            }
+            
+        except Exception as e:
+            logger.error(f"Error getting user stats: {e}")
+            return {
+                'total_games': 0,
+                'games_won': 0,
+                'win_rate': 0.0,
+                'total_wagered': 0.0,
+                'total_won': 0.0,
+                'net_profit': 0.0
+            }
+    
     def get_fake_leaderboard(self, guild_id: int, currency: str = 'btc', limit: int = 10) -> List[Dict]:
         """Get fake currency leaderboard for guild"""
         try:
