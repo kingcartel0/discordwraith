@@ -167,6 +167,11 @@ class FakeCurrencySystem:
             logger.error(f"Error getting fake wallet for user {user_id}: {e}")
             return {'fake_btc': 0.0, 'fake_eth': 0.0, 'last_daily_bonus': None, 'total_earned': 0.0, 'total_lost': 0.0}
     
+    def get_balance(self, user_id: int, guild_id: int) -> float:
+        """Get total fake currency balance for user (BTC + ETH combined)"""
+        wallet = self.get_fake_wallet(user_id, guild_id)
+        return wallet['fake_btc'] + wallet['fake_eth']
+    
     def update_fake_balance(self, user_id: int, guild_id: int, currency: str, amount: float, 
                           transaction_type: str, description: str = None) -> bool:
         """Update user's fake currency balance"""
