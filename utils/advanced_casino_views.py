@@ -471,20 +471,30 @@ class CasinoModeView(discord.ui.View):
     @discord.ui.button(label="🎮 Switch to Fake Money", style=discord.ButtonStyle.success, custom_id="mode_fake")
     async def switch_to_fake(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Switch to fake money mode"""
-        success = casino_system.toggle_fake_money_mode(self.guild_id, self.user_id, True)
-        
-        if success:
-            casino_system.log_lifecycle_event(
-                self.user_id, "mode_switch", "Switched to fake money mode",
-                guild_id=self.guild_id, channel_id=interaction.channel_id
-            )
+        try:
+            # Immediate acknowledgment to prevent timeout
+            await interaction.response.defer()
             
-            embed = await self.get_mode_embed()
-            await interaction.response.edit_message(embed=embed, view=self)
-        else:
-            await interaction.response.send_message(
-                "❌ Failed to switch to fake money mode.", ephemeral=True
-            )
+            success = casino_system.toggle_fake_money_mode(self.guild_id, self.user_id, True)
+            
+            if success:
+                casino_system.log_lifecycle_event(
+                    self.user_id, "mode_switch", "Switched to fake money mode",
+                    guild_id=self.guild_id, channel_id=interaction.channel_id
+                )
+                
+                embed = await self.get_mode_embed()
+                await interaction.followup.edit_message(interaction.message.id, embed=embed, view=self)
+            else:
+                await interaction.followup.send(
+                    "❌ Failed to switch to fake money mode.", ephemeral=True
+                )
+        except Exception as e:
+            logger.error(f"Error in switch_to_fake: {e}")
+            if not interaction.response.is_done():
+                await interaction.response.send_message(
+                    "❌ An error occurred while switching modes.", ephemeral=True
+                )
     
     @discord.ui.button(label="💰 Switch to Real Money", style=discord.ButtonStyle.danger, custom_id="mode_real")
     async def switch_to_real(self, interaction: discord.Interaction, button: discord.ui.Button):

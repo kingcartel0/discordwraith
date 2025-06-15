@@ -430,18 +430,6 @@ class OptimizedAQWWikiScraper:
                         combined_locations = ', '.join(set(locations[:3]))  # Remove duplicates, limit to 3
                         formatted_location = self._format_locations(combined_locations)
                         item_data['location'] = formatted_location
-                        matches = re.finditer(pattern, content_lower, re.IGNORECASE)
-                        for match in matches:
-                            location = match.group(1).strip()
-                            # Clean up location text
-                            location = re.sub(r'\s+', ' ', location)  # Remove extra whitespace
-                            location = location.replace('\n', ' ').replace('\r', ' ')
-                            if len(location) > 3 and location not in locations:
-                                locations.append(location.title())
-                    
-                    # Format locations on separate lines
-                    if locations:
-                        item_data['location'] = '\n'.join(locations[:3])  # Max 3 locations
                     else:
                         item_data['location'] = 'See wiki page for details'
                     
