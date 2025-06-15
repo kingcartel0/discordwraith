@@ -309,33 +309,66 @@ class GlobalLeaderboardView(discord.ui.View):
     @discord.ui.button(label="📊 My Stats", style=discord.ButtonStyle.success, custom_id="leaderboard_stats")
     async def my_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Show user's personal statistics"""
-        user_stats = casino_system.get_user_stats(interaction.user.id)
-        
-        embed = discord.Embed(
-            title=f"📊 {interaction.user.display_name}'s Casino Stats",
-            color=0x00FF00
-        )
-        
-        if user_stats['games_played'] == 0:
-            embed.description = "You haven't played any casino games yet!"
-        else:
-            embed.add_field(
-                name="🎰 Games Played",
-                value=f"{user_stats['games_played']} total",
-                inline=True
+        try:
+            user_stats = casino_system.get_user_stats(interaction.user.id)
+            
+            embed = discord.Embed(
+                title=f"📊 {interaction.user.display_name}'s Casino Stats",
+                color=0x00FF00
             )
-            embed.add_field(
-                name="💰 Total Wagered",
-                value=f"{user_stats['total_wagered']:.6f} BTC/ETH",
-                inline=True
+            
+            # Use correct field name from the stats data structure
+            total_games = user_stats.get('total_games', 0)
+            
+            if total_games == 0:
+                embed.description = "You haven't played any casino games yet!"
+                embed.add_field(
+                    name="Getting Started",
+                    value="Use `/casino` to access games and start gambling!",
+                    inline=False
+                )
+            else:
+                embed.add_field(
+                    name="🎰 Games Played",
+                    value=f"{total_games} total",
+                    inline=True
+                )
+                embed.add_field(
+                    name="💰 Total Wagered",
+                    value=f"{user_stats.get('total_wagered', 0):.6f} BTC/ETH",
+                    inline=True
+                )
+                embed.add_field(
+                    name="📈 Net Profit",
+                    value=f"{user_stats.get('net_profit', 0):.6f} BTC/ETH",
+                    inline=True
+                )
+                embed.add_field(
+                    name="💸 Total Won",
+                    value=f"{user_stats.get('total_won', 0):.6f} BTC/ETH",
+                    inline=True
+                )
+                
+                # Add game breakdown if available
+                game_breakdown = user_stats.get('game_breakdown', {})
+                if game_breakdown:
+                    breakdown_text = "\n".join([f"• {game}: {count} games" for game, count in game_breakdown.items()])
+                    embed.add_field(
+                        name="🎮 Game Breakdown",
+                        value=breakdown_text,
+                        inline=False
+                    )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error showing user stats: {e}")
+            error_embed = discord.Embed(
+                title="❌ Stats Error",
+                description="Unable to retrieve your casino statistics. Please try again later.",
+                color=0xFF0000
             )
-            embed.add_field(
-                name="📈 Net Profit",
-                value=f"{user_stats['net_profit']:.6f} BTC/ETH",
-                inline=True
-            )
-        
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.response.send_message(embed=error_embed, ephemeral=True)
     
     @discord.ui.button(label="❌ Close", style=discord.ButtonStyle.danger, custom_id="leaderboard_close")
     async def close_leaderboard(self, interaction: discord.Interaction, button: discord.ui.Button):

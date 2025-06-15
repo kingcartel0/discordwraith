@@ -123,6 +123,7 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Fixed casino leaderboard stats button functionality by correcting field name mismatch (games_played to total_games), added comprehensive error handling, enhanced stats display with additional fields, and implemented proper getting started guidance for new users
 - June 15, 2025. ✓ Enhanced casino authorization system with comprehensive duplicate prevention and status checking - added /casino-check-auth command for detailed authorization status lookup, implemented authorization checking before allowing new authorizations, and fixed Discord interaction timeout issues for reliable real money gambling user management
 - June 15, 2025. ✓ Completely resolved casino authorization database locking errors by implementing separate authorization database isolation (casino_auth.db) and comprehensive database connection management with WAL mode, extended timeouts, and proper error handling - casino authorization system now fully operational for real money gambling access with Bitcoin/Ethereum support
 - June 15, 2025. ✓ Fixed critical casino authorization database locking errors by implementing proper database connection management with timeouts, adding missing database columns (authorization_date, real_money_enabled), and comprehensive error handling - casino authorization system now fully operational for real money gambling access
