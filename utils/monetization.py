@@ -3,27 +3,24 @@ import discord
 from discord.ext import commands
 import logging
 from utils.licensing import licensing_system
+from utils.database import UserDatabase
 import psycopg2
 import psycopg2.extras
 import secrets
 import string
 import os
-import sys
 
 logger = logging.getLogger(__name__)
 
+# Initialize database connection for bot manager checks
+BOT_OWNER_ID = 1361945247331913850  # Your Discord user ID
+db = UserDatabase()
+
 def is_bot_manager(user_id: int) -> bool:
-    """Check if user is a bot manager by importing from bot module"""
-    try:
-        if 'bot' in sys.modules:
-            bot_module = sys.modules['bot']
-            bot_manager_func = getattr(bot_module, 'is_bot_manager', None)
-            if bot_manager_func:
-                return bot_manager_func(user_id)
-        return False
-    except Exception as e:
-        logger.error(f"Error checking bot manager status for {user_id}: {e}")
-        return False
+    """Check if user is a bot manager or bot owner"""
+    if user_id == BOT_OWNER_ID:
+        return True
+    return db.is_bot_manager(user_id)
 
 class MonetizationSystem:
     """Discord native monetization system for bot licensing"""
