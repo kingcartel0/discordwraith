@@ -226,64 +226,6 @@ class NitroGamblingView(discord.ui.View):
             interaction.guild_id
         )
         await interaction.response.send_modal(modal)
-        return
-        
-        if won:
-            # Player wins - give them a Nitro gift
-            gift = self.nitro_system.get_random_unused_gift()
-            if gift:
-                # Mark gift as used and send to user
-                self.nitro_system.mark_gift_used(gift['id'], interaction.user.id)
-                
-                # Send DM with gift link
-                try:
-                    dm_embed = discord.Embed(
-                        title="🎉 Number Guess Victory!",
-                        description=f"Congratulations! You won Discord Nitro!\n\n**Your Gift Link:**\n{gift['gift_link']}",
-                        color=0x5865F2
-                    )
-                    dm_embed.add_field(name="Winning Number", value=f"🎯 {winning_number}", inline=True)
-                    dm_embed.add_field(name="Your Guess", value=f"🔢 {user_guess}", inline=True)
-                    dm_embed.add_field(name="Bet Amount", value=currency_display, inline=True)
-                    dm_embed.set_footer(text="Redeem this gift link in Discord to claim your Nitro!")
-                    
-                    await interaction.user.send(embed=dm_embed)
-                    dm_status = "✅ Gift sent via DM"
-                except:
-                    dm_status = "⚠️ Could not send DM - check your privacy settings"
-                
-                result_embed = discord.Embed(
-                    title="🎉 Number Guess Victory!",
-                    description=f"**Winner:** {interaction.user.mention}\n**Winning Number:** {winning_number}\n**Your Guess:** {user_guess}\n\n{dm_status}",
-                    color=0x00FF00
-                )
-            else:
-                # No gift available - refund bet
-                if use_real_money:
-                    self.casino_system.add_balance(interaction.user.id, "BTC", bet_amount)
-                else:
-                    self.fake_currency_system.add_balance(interaction.user.id, bet_amount)
-                
-                result_embed = discord.Embed(
-                    title="⚠️ Gift Unavailable",
-                    description=f"You won the number guess but no gifts are available! Your bet has been refunded.",
-                    color=0xFFFF00
-                )
-        else:
-            # Player loses - no refund
-            result_embed = discord.Embed(
-                title="💸 Number Guess Loss",
-                description=f"**Player:** {interaction.user.mention}\n**Winning Number:** {winning_number}\n**Your Guess:** {user_guess}\n\nBetter luck next time!",
-                color=0xFF0000
-            )
-        
-        result_embed.add_field(name="Bet Amount", value=currency_display, inline=True)
-        result_embed.add_field(name="Game Mode", value="Real Money" if use_real_money else "Practice Mode", inline=True)
-        
-        # Record daily limit usage
-        self.nitro_system.record_daily_play(interaction.user.id, interaction.guild_id, "number_guess")
-        
-        await interaction.followup.send(embed=result_embed)
 
 class NitroCoinflipView(discord.ui.View):
     def __init__(self, nitro_system, casino_system, bet_amount: float, currency: str, conversion: dict):
