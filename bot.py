@@ -7843,6 +7843,12 @@ async def aqw_worlds_command(interaction: discord.Interaction, query: str, limit
 async def casino_command(interaction: discord.Interaction):
     """Main casino dashboard command"""
     try:
+        # Check license status first
+        is_licensed, license_embed, license_view = check_license_status(interaction)
+        if not is_licensed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+            return
+        
         user_id = interaction.user.id
         
         # Early validation before deferring
@@ -7966,6 +7972,12 @@ async def casino_command(interaction: discord.Interaction):
 @bot.tree.command(name="casino-balance", description="Check your casino cryptocurrency balance")
 async def casino_balance_command(interaction: discord.Interaction):
     """Check casino balance"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     try:
@@ -8013,6 +8025,12 @@ async def casino_balance_command(interaction: discord.Interaction):
 @app_commands.describe(currency="Cryptocurrency to deposit (btc or eth)")
 async def casino_deposit_command(interaction: discord.Interaction, currency: str):
     """Generate deposit address"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     try:
@@ -8086,6 +8104,12 @@ async def casino_deposit_command(interaction: discord.Interaction, currency: str
 )
 async def casino_withdraw_command(interaction: discord.Interaction, currency: str, amount: float, address: str):
     """Process cryptocurrency withdrawal"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     try:
@@ -8171,6 +8195,12 @@ async def casino_withdraw_command(interaction: discord.Interaction, currency: st
 @bot.tree.command(name="casino-stats", description="View your casino gaming statistics")
 async def casino_stats_command(interaction: discord.Interaction):
     """Display user casino statistics"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     try:
@@ -8236,6 +8266,12 @@ async def casino_stats_command(interaction: discord.Interaction):
 @app_commands.describe(limit="Number of transactions to show (1-20)")
 async def casino_transactions_command(interaction: discord.Interaction, limit: int = 10):
     """Display recent transactions"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     try:
