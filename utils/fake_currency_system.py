@@ -17,6 +17,8 @@ class FakeCurrencySystem:
     
     def __init__(self):
         self.db_path = "fake_currency.db"
+        self.bot = None  # Will be set by main bot
+        self.guild_config_db = None  # Will be set by main bot
         self.init_database()
     
     def init_database(self):
@@ -218,6 +220,16 @@ class FakeCurrencySystem:
             
             conn.commit()
             conn.close()
+            
+            # Send lifecycle event for fake gambling activity
+            if self.bot and self.guild_config_db and description and "game" in description.lower():
+                try:
+                    import asyncio
+                    loop = asyncio.get_event_loop()
+                    loop.create_task(self._send_fake_gambling_event(user_id, guild_id, currency, amount, transaction_type, description))
+                except Exception as e:
+                    logger.error(f"Error sending fake gambling lifecycle event: {e}")
+            
             return True
             
         except Exception as e:
