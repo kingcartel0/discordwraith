@@ -173,16 +173,28 @@ class OptimizedAQWWikiScraper:
                                 item_data['price'] = f"{amount} AC"
                             break
                     
-                    # Extract images
+                    # Extract all imgur.com images without modification
                     images = []
+                    imgur_images = []
+                    wiki_images = []
+                    
                     img_tags = soup.find_all('img', src=True)
                     for img in img_tags:
                         src = str(img.get('src', ''))
-                        if 'imgur.com' in src or 'aqwwiki' in src:
-                            images.append(src)
+                        
+                        # Extract imgur.com URLs exactly as they appear
+                        if 'imgur.com' in src:
+                            # Don't modify the URL - use it exactly as found
+                            imgur_images.append(src)
+                        elif 'aqwwiki' in src:
+                            wiki_images.append(src)
                     
-                    if images:
-                        item_data['images'] = images[:3]  # Limit to 3 images
+                    # Prioritize imgur.com images for gallery display
+                    all_images = imgur_images + wiki_images
+                    if all_images:
+                        item_data['images'] = all_images[:5]  # Up to 5 images for gallery
+                        item_data['imgur_count'] = len(imgur_images)
+                        item_data['wiki_count'] = len(wiki_images)
                         
         except Exception:
             pass  # Use basic data if enhancement fails
