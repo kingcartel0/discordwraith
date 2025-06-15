@@ -3,6 +3,7 @@ import aiohttp
 import json
 import logging
 import os
+import time
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Any
 from bs4 import BeautifulSoup
@@ -46,50 +47,73 @@ class SCStatusMonitor:
         
     async def start_monitoring(self):
         """Start the status monitoring loop"""
-        # Create session with proper connector settings to prevent leaks
-        connector = aiohttp.TCPConnector(
-            limit=10,
-            limit_per_host=5,
-            ttl_dns_cache=300,
-            use_dns_cache=True,
-            keepalive_timeout=30,
-            enable_cleanup_closed=True
-        )
-        timeout = aiohttp.ClientTimeout(total=30, connect=10)
-        self.session = aiohttp.ClientSession(
-            connector=connector,
-            timeout=timeout
-        )
+        await self.create_session()
         self.running = True
         logger.info("Starting Star Citizen status monitoring (every 2 minutes - real-time mode)")
         
         # Start API health monitoring task (every 5 minutes)
         self.api_health_task = asyncio.create_task(self.api_health_monitor())
         
-        while self.running:
+        try:
+            while self.running:
+                try:
+                    self.last_check_time = time.time()
+                    self.check_count += 1
+                    
+                    # Ensure session exists and is open
+                    if not self.session or self.session.closed:
+                        await self.create_session()
+                    
+                    await self.check_status_updates()
+                    self.success_count += 1
+                    
+                except Exception as e:
+                    logger.error(f"Error in status monitoring: {e}")
+                    self.error_count += 1
+                    await self.send_error_to_lifecycle_channels(f"Status monitoring error: {e}")
+                    # Recreate session on error
+                    await self.close_session()
+                    await self.create_session()
+                
+                # Wait 2 minutes for real-time monitoring
+                await asyncio.sleep(120)
+        finally:
+            await self.close_session()
+    
+    async def create_session(self):
+        """Create new aiohttp session with proper connector settings"""
+        if self.session and not self.session.closed:
+            await self.close_session()
+        
+        connector = aiohttp.TCPConnector(
+            limit=10,
+            limit_per_host=3,
+            ttl_dns_cache=300,
+            use_dns_cache=True,
+            keepalive_timeout=30,
+            enable_cleanup_closed=True,
+            force_close=True
+        )
+        
+        timeout = aiohttp.ClientTimeout(total=30, connect=10)
+        self.session = aiohttp.ClientSession(
+            connector=connector,
+            timeout=timeout
+        )
+        logger.info("Created new aiohttp session for status monitoring")
+    
+    async def close_session(self):
+        """Properly close aiohttp session and connector"""
+        if self.session and not self.session.closed:
             try:
-                import time
-                self.last_check_time = time.time()
-                self.check_count += 1
-                
-                await self.check_status_updates()
-                self.success_count += 1
-                
+                await self.session.close()
+                # Give time for the underlying connections to close
+                await asyncio.sleep(0.25)
+                logger.info("Closed aiohttp session properly")
             except Exception as e:
-                logger.error(f"Error in status monitoring: {e}")
-                self.error_count += 1
-                await self.send_error_to_lifecycle_channels(f"Status monitoring error: {e}")
-                # Close and recreate session on error to prevent leaks
-                if self.session and not self.session.closed:
-                    try:
-                        await self.session.close()
-                        await asyncio.sleep(0.1)
-                    except:
-                        pass
-                    self.session = None
-            
-            # Wait 2 minutes for real-time monitoring (reduced from 5 minutes)
-            await asyncio.sleep(120)
+                logger.error(f"Error closing session: {e}")
+            finally:
+                self.session = None
     
     async def stop_monitoring(self):
         """Stop the monitoring and close session"""
@@ -103,16 +127,7 @@ class SCStatusMonitor:
             except asyncio.CancelledError:
                 pass
         
-        if self.session and not self.session.closed:
-            try:
-                await self.session.close()
-                # Wait for underlying connections to close
-                await asyncio.sleep(0.25)
-            except Exception as e:
-                logger.error(f"Error closing session: {e}")
-            finally:
-                self.session = None
-                logger.info("Status monitoring session closed properly")
+        await self.close_session()
     
     async def check_status_updates(self):
         """Check for status updates and send to configured channels"""
@@ -127,6 +142,9 @@ class SCStatusMonitor:
             
             if not guilds_with_updates:
                 return
+            
+            # Send comprehensive monitoring embed on each check
+            await self.send_monitoring_status_embed(guilds_with_updates, status_data)
             
             # Check for new incidents/announcements
             incidents = status_data.get('incidents', [])
@@ -2046,6 +2064,96 @@ class SCStatusMonitor:
         except Exception as e:
             logger.error(f"Error getting lifecycle channels: {e}")
             return []
+    
+    async def send_monitoring_status_embed(self, guilds: List[Dict], status_data: Dict):
+        """Send comprehensive monitoring status embed to update channels"""
+        try:
+            if not guilds:
+                return
+            
+            # Create comprehensive status embed
+            embed = discord.Embed(
+                title="🛡️ Star Citizen Status Monitor Update",
+                color=0x00d4ff,
+                timestamp=datetime.utcnow()
+            )
+            
+            # Add overall status
+            page_status = status_data.get('page', {}).get('status_indicator', 'unknown')
+            status_emoji = {
+                'none': '🟢',
+                'minor': '🟡',
+                'major': '🔴',
+                'critical': '🔴'
+            }
+            
+            embed.add_field(
+                name="🌐 Overall Star Citizen Status",
+                value=f"{status_emoji.get(page_status, '❓')} **{page_status.title() if page_status != 'none' else 'Operational'}**",
+                inline=False
+            )
+            
+            # Add component status
+            components = status_data.get('components', [])
+            if components:
+                component_status = self.parse_component_status(components)
+                service_groups = {
+                    'Platform Services': ['Platform', 'API', 'Launcher'],
+                    'Game Services': ['Universe', 'Electronic Access', 'Arena Commander'],
+                    'Web Services': ['Website', 'Spectrum', 'Issue Council']
+                }
+                
+                for group_name, keywords in service_groups.items():
+                    group_services = []
+                    for comp_name, comp_data in component_status.items():
+                        if any(keyword.lower() in comp_name.lower() for keyword in keywords):
+                            status_text = self.get_status_display(comp_data['status'])
+                            group_services.append(f"{status_text} {comp_name}")
+                    
+                    if group_services:
+                        embed.add_field(
+                            name=f"🔧 {group_name}",
+                            value="\n".join(group_services[:5]),  # Limit to 5 services per group
+                            inline=True
+                        )
+            
+            # Add API status information
+            api_status = await self.get_api_status_info()
+            embed.add_field(
+                name="🔌 Data Sources",
+                value=api_status,
+                inline=False
+            )
+            
+            # Add monitoring statistics
+            uptime_percentage = (self.success_count / max(self.check_count, 1)) * 100
+            embed.add_field(
+                name="📊 Monitoring Stats",
+                value=f"```yaml\nChecks: {self.check_count}\nSuccess Rate: {uptime_percentage:.1f}%\nLast Check: {datetime.utcnow().strftime('%H:%M:%S UTC')}```",
+                inline=False
+            )
+            
+            embed.set_footer(
+                text="🛡️ Powered by RSI Status API • Next check in 2 minutes",
+                icon_url="https://i.imgur.com/8qvl9Zy.png"
+            )
+            
+            # Send to all configured update channels
+            sent_count = 0
+            for guild_info in guilds:
+                try:
+                    channel = self.bot.get_channel(guild_info['updates_channel_id'])
+                    if channel:
+                        await channel.send(embed=embed)
+                        sent_count += 1
+                        logger.info(f"Sent monitoring status embed to updates channel in {guild_info['guild_name']}")
+                except Exception as e:
+                    logger.error(f"Failed to send monitoring embed to updates channel {guild_info['updates_channel_id']}: {e}")
+            
+            logger.info(f"Monitoring status embed sent to {sent_count}/{len(guilds)} update channels")
+            
+        except Exception as e:
+            logger.error(f"Error sending monitoring status embed: {e}")
     
     async def get_system_health_summary(self, status_data: Dict) -> str:
         """Get compact system health summary"""

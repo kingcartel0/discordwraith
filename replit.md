@@ -148,6 +148,9 @@ STARCITIZEN_API_KEY=optional
 - June 15, 2025. Added enhanced logging for monitoring activation messages to track successful delivery and message IDs
 - June 15, 2025. Enhanced Star Citizen monitoring activation message with improved visual design, Star Citizen branding colors, thumbnails, and professional formatting
 - June 15, 2025. Improved API status tracking with real-time validation, comprehensive source checking (RSI API, StarCitizen-API, web scraping), and accurate status reporting in both status and monitoring embeds
+- June 15, 2025. Implemented 5-minute API health monitoring with comprehensive lifecycle channel notifications, heartbeat messages every 30 minutes, and detailed error tracking
+- June 15, 2025. Fixed unclosed connector errors by implementing proper aiohttp session management with force_close and cleanup_closed options
+- June 15, 2025. Added comprehensive monitoring status embeds sent to update channels on every 2-minute check cycle with detailed service status breakdown and API health information
 - June 15, 2025. Diagnosed and resolved DM delivery issue - bot successfully sends DMs but Discord privacy settings cause delivery to Message Requests folder
 - June 15, 2025. Enhanced purchase notifications with clear instructions for users to check both DMs and Message Requests folder
 - June 15, 2025. Added comprehensive DM delivery troubleshooting documentation and enhanced logging system
