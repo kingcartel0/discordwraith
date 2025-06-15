@@ -6500,65 +6500,44 @@ async def change_sku_id_command(interaction: discord.Interaction, new_sku_id: st
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
         
-        # Get current SKU ID from monetization system
-        old_sku = monetization_system.license_sku_id if monetization_system else 'Unknown'
+        # Get current SKU ID from database (more reliable than instance)
+        old_sku = db.get_sku_id() if db else 'Unknown'
+        
+        # Store new SKU ID in database (primary storage)
+        database_updated = False
+        if db:
+            database_updated = db.set_sku_id(new_sku_id, interaction.user.id)
+            if database_updated:
+                logger.info(f"Updated SKU ID in database: {old_sku} -> {new_sku_id}")
         
         # Update monetization system instance in memory
         if monetization_system:
             monetization_system.license_sku_id = new_sku_id
             logger.info(f"Updated monetization_system SKU ID in memory: {old_sku} -> {new_sku_id}")
         
-        # Update in utils/licensing.py if it exists
-        try:
-            import utils.licensing as licensing
-            if hasattr(licensing, 'SKU_ID'):
-                licensing.SKU_ID = new_sku_id
-        except ImportError:
-            pass
-        
-        # Update in config files if they exist
+        # Keep file updates as backup (for compatibility with existing code)
         config_files_updated = []
         
-        # Check config.py
-        try:
-            with open('config.py', 'r') as f:
-                config_content = f.read()
-            
-            if 'SKU_ID' in config_content:
-                # Replace SKU ID in config.py
-                import re
-                updated_content = re.sub(
-                    r'SKU_ID\s*=\s*[\'"]?\d+[\'"]?',
-                    f'SKU_ID = "{new_sku_id}"',
-                    config_content
-                )
-                
-                with open('config.py', 'w') as f:
-                    f.write(updated_content)
-                config_files_updated.append('config.py')
-        except FileNotFoundError:
-            pass
-        
-        # Check utils/monetization.py
+        # Update utils/monetization.py fallback value
         try:
             with open('utils/monetization.py', 'r') as f:
                 monetization_content = f.read()
             
-            if 'license_sku_id' in monetization_content:
+            if 'Fallback CARTEL Bot License SKU ID' in monetization_content:
                 import re
                 updated_content = re.sub(
-                    r'self\.license_sku_id\s*=\s*[\'"]?\d+[\'"]?',
-                    f'self.license_sku_id = "{new_sku_id}"',
+                    r'self\.license_sku_id\s*=\s*[\'"]?\d+[\'"]?\s*#\s*Fallback CARTEL Bot License SKU ID',
+                    f'self.license_sku_id = "{new_sku_id}"  # Fallback CARTEL Bot License SKU ID',
                     monetization_content
                 )
                 
                 with open('utils/monetization.py', 'w') as f:
                     f.write(updated_content)
-                config_files_updated.append('utils/monetization.py')
+                config_files_updated.append('utils/monetization.py (fallback)')
         except FileNotFoundError:
             pass
         
-        # Check utils/licensing.py
+        # Update utils/licensing.py if it exists
         try:
             with open('utils/licensing.py', 'r') as f:
                 licensing_content = f.read()
@@ -6587,20 +6566,28 @@ async def change_sku_id_command(interaction: discord.Interaction, new_sku_id: st
         
         embed.add_field(
             name="📊 Update Details",
-            value=f"```yaml\nPrevious SKU: {old_sku}\nNew SKU: {new_sku_id}\nUpdated by: {interaction.user.display_name}```",
+            value=f"```yaml\nPrevious SKU: {old_sku}\nNew SKU: {new_sku_id}\nUpdated by: {interaction.user.display_name}\nStorage: {'Database ✓' if database_updated else 'Database ✗'}```",
             inline=False
         )
         
+        storage_info = []
+        if database_updated:
+            storage_info.append("• Database (primary) ✓")
+        if monetization_system:
+            storage_info.append("• Memory instance ✓")
         if config_files_updated:
+            storage_info.extend([f"• {file}" for file in config_files_updated])
+        
+        if storage_info:
             embed.add_field(
-                name="📁 Files Updated",
-                value="\n".join([f"• {file}" for file in config_files_updated]),
+                name="💾 Storage Updated",
+                value="\n".join(storage_info),
                 inline=False
             )
         
         embed.add_field(
             name="⚠️ Important Note",
-            value="Bot restart recommended to fully apply changes. Use `/restart_bot` to restart safely.",
+            value="Database-based SKU ID persists across restarts. Bot restart recommended for full synchronization.",
             inline=False
         )
         
