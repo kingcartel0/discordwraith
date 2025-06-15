@@ -2497,7 +2497,7 @@ async def slash_setorg(interaction: discord.Interaction, org_name: str):
 @app_commands.default_permissions(administrator=True)
 async def slash_setrole(interaction: discord.Interaction, role: discord.Role):
     """Slash command version of setrole"""
-    # Check license enforcement
+    # Check license enforcement first
     licensed, license_embed, license_view = check_license_status(interaction)
     if not licensed:
         if license_view and license_embed:
@@ -2506,39 +2506,60 @@ async def slash_setrole(interaction: discord.Interaction, role: discord.Role):
             await interaction.response.send_message(embed=license_embed, ephemeral=True)
         return
     
+    # Pre-validate inputs to catch errors early
+    if not role:
+        await interaction.response.send_message("❌ Invalid role provided.", ephemeral=True)
+        return
+        
+    # Check if guild_config_db is available
+    if not guild_config_db:
+        await interaction.response.send_message("❌ Database not available. Please try again later.", ephemeral=True)
+        return
+        
+    # Defer after validation to prevent timeouts
     await interaction.response.defer()
     
-    role_name = role.name
-    
-    # Save to guild configuration database
-    success = guild_config_db.set_verified_role(interaction.guild.id, role_name)
-    
-    if success:
-        # Update the config for current session
-        config.VERIFIED_ROLE_NAME = role_name
+    try:
+        role_name = role.name
         
-        embed = discord.Embed(
-            title="✅ Verified Role Set",
-            description=f"Verified role has been set to: {role.mention}\n\n💾 This setting will persist across bot restarts.",
-            color=discord.Color.green()
-        )
-        embed.add_field(
-            name="Role Details",
-            value=f"**Name:** {role.name}\n**ID:** `{role.id}`\n**Color:** {role.color}\n**Position:** {role.position}",
-            inline=False
-        )
-        embed.add_field(
-            name="What happens next?",
-            value="• Users who verify will automatically receive this role\n• Existing verified users can re-verify to get the new role\n• Use `/setup` if you need to adjust role permissions",
-            inline=False
-        )
+        # Save to guild configuration database
+        success = guild_config_db.set_verified_role(interaction.guild.id, role_name)
         
-        logger.info(f"Verified role set to {role_name} by {interaction.user}")
-        await interaction.followup.send(embed=embed)
-    else:
+        if success:
+            # Update the config for current session
+            config.VERIFIED_ROLE_NAME = role_name
+            
+            embed = discord.Embed(
+                title="✅ Verified Role Set",
+                description=f"Verified role has been set to: {role.mention}\n\n💾 This setting will persist across bot restarts.",
+                color=discord.Color.green()
+            )
+            embed.add_field(
+                name="Role Details",
+                value=f"**Name:** {role.name}\n**ID:** `{role.id}`\n**Color:** {role.color}\n**Position:** {role.position}",
+                inline=False
+            )
+            embed.add_field(
+                name="What happens next?",
+                value="• Users who verify will automatically receive this role\n• Existing verified users can re-verify to get the new role\n• Use `/setup` if you need to adjust role permissions",
+                inline=False
+            )
+            
+            logger.info(f"Verified role set to {role_name} by {interaction.user}")
+            await interaction.followup.send(embed=embed)
+        else:
+            embed = discord.Embed(
+                title="❌ Error",
+                description="Failed to save verified role setting. Please try again.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed)
+            
+    except Exception as e:
+        logger.error(f"Error in setrole command: {e}")
         embed = discord.Embed(
             title="❌ Error",
-            description="Failed to save verified role setting. Please try again.",
+            description="An error occurred while setting the role. Please try again.",
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed)
