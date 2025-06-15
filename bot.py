@@ -676,6 +676,9 @@ async def sync_slash_commands():
     except Exception as e:
         logger.error(f"Failed to start status monitor: {type(e).__name__}: {e}")
     
+    # Restore persistent views
+    await restore_persistent_views()
+    
     # Send startup notification
     await send_startup_notification()
 
@@ -1135,7 +1138,7 @@ async def restore_persistent_views():
                 # Create and attach the appropriate view
                 view = None
                 if view_type == 'verification_panel':
-                    view = PersistentVerificationView()
+                    view = PersistentVerificationPanelView()
                 elif view_type == 'complete_verification':
                     # Extract SC handle from embed or database
                     sc_handle = extract_sc_handle_from_message(message)
@@ -5283,7 +5286,28 @@ async def slash_verification_panel(interaction: discord.Interaction):
         view = PersistentVerificationPanelView()
         
         # Send the embed directly to the channel without showing who triggered it
-        await interaction.channel.send(embed=embed, view=view)
+        panel_message = await interaction.channel.send(embed=embed, view=view)
+        
+        # Store the persistent message in the database
+        embed_data = {
+            'title': embed.title,
+            'description': embed.description,
+            'color': embed.color.value if embed.color else None,
+            'fields': [{'name': f.name, 'value': f.value, 'inline': f.inline} for f in embed.fields],
+            'footer': {'text': embed.footer.text} if embed.footer else None,
+            'image': {'url': embed.image.url} if embed.image else None,
+            'thumbnail': {'url': embed.thumbnail.url} if embed.thumbnail else None
+        }
+        
+        persistent_view_manager.store_persistent_message(
+            panel_message.id,
+            panel_message.channel.id,
+            interaction.guild.id,
+            'verification_panel',
+            embed_data
+        )
+        
+        logger.info(f"Stored verification panel message {panel_message.id} in persistent database")
         
         # Send ephemeral confirmation to admin only
         confirmation_embed = discord.Embed(
