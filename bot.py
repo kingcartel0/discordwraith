@@ -11025,55 +11025,90 @@ async def coinflip_command(interaction: discord.Interaction, user: discord.Membe
         await interaction.followup.send("❌ You cannot challenge bots.", ephemeral=True)
         return
     
-    # Check balance and authorization for real money mode
-    if mode == "real":
-        # Check if both users are authorized for real money gambling
-        if not casino_system.is_user_authorized(interaction.user.id):
-            await interaction.followup.send("❌ You are not authorized for real money gambling. Contact a bot manager.", ephemeral=True)
-            return
-        
-        if not casino_system.is_user_authorized(user.id):
-            await interaction.followup.send(f"❌ {user.display_name} is not authorized for real money gambling.", ephemeral=True)
-            return
-        
-        # Get both users' balances
-        challenger_balance = casino_system.get_balance(interaction.user.id)
-        challenged_balance = casino_system.get_balance(user.id)
-        
-        challenger_amount = challenger_balance.get(currency, 0)
-        challenged_amount = challenged_balance.get(currency, 0)
-        
-        if challenger_amount <= 0:
-            await interaction.followup.send(f"❌ You have no {currency.upper()} balance to wager.", ephemeral=True)
-            return
-        
-        if challenged_amount <= 0:
-            await interaction.followup.send(f"❌ {user.display_name} has no {currency.upper()} balance to wager.", ephemeral=True)
-            return
-        
-        # Use the smaller balance as the wager amount
-        wager_amount = min(challenger_amount, challenged_amount)
-        
-    else:
-        # Check fake currency balances
-        challenger_balance = fake_currency_system.get_balance(interaction.user.id, interaction.guild.id)
-        challenged_balance = fake_currency_system.get_balance(user.id, interaction.guild.id)
-        
-        if challenger_balance <= 0:
-            await interaction.followup.send("❌ You have no fake currency balance to wager.", ephemeral=True)
-            return
-        
-        if challenged_balance <= 0:
-            await interaction.followup.send(f"❌ {user.display_name} has no fake currency balance to wager.", ephemeral=True)
-            return
-        
-        # Use the smaller balance as the wager amount
-        wager_amount = min(challenger_balance, challenged_balance)
-        currency = "fake"  # Use fake currency identifier
+    # Determine if this is versus mode (balance vs balance) or regular mode
+    is_versus_mode = amount == 0.0
     
-    # Create the challenge (using 0 as amount to signal versus mode - winner takes all)
+    if is_versus_mode:
+        # Balance vs Balance Mode - check both users' balances
+        if mode == "real":
+            # Check if both users are authorized for real money gambling
+            if not casino_system.is_user_authorized(interaction.user.id):
+                await interaction.followup.send("❌ You are not authorized for real money gambling. Contact a bot manager.", ephemeral=True)
+                return
+            
+            if not casino_system.is_user_authorized(user.id):
+                await interaction.followup.send(f"❌ {user.display_name} is not authorized for real money gambling.", ephemeral=True)
+                return
+            
+            # Get both users' balances
+            challenger_balance = casino_system.get_balance(interaction.user.id)
+            challenged_balance = casino_system.get_balance(user.id)
+            
+            challenger_amount = challenger_balance.get(currency, 0)
+            challenged_amount = challenged_balance.get(currency, 0)
+            
+            if challenger_amount <= 0:
+                await interaction.followup.send(f"❌ You have no {currency.upper()} balance to wager.", ephemeral=True)
+                return
+            
+            if challenged_amount <= 0:
+                await interaction.followup.send(f"❌ {user.display_name} has no {currency.upper()} balance to wager.", ephemeral=True)
+                return
+            
+        else:
+            # Check fake currency balances
+            challenger_balance = fake_currency_system.get_balance(interaction.user.id, interaction.guild.id)
+            challenged_balance = fake_currency_system.get_balance(user.id, interaction.guild.id)
+            
+            if challenger_balance <= 0:
+                await interaction.followup.send("❌ You have no CARTEL Dollars balance to wager.", ephemeral=True)
+                return
+            
+            if challenged_balance <= 0:
+                await interaction.followup.send(f"❌ {user.display_name} has no CARTEL Dollars balance to wager.", ephemeral=True)
+                return
+            
+            currency = "fake"  # Use fake currency identifier
+    
+    else:
+        # Regular Mode - check if challenger has enough balance for specified amount
+        if amount <= 0:
+            await interaction.followup.send("❌ Amount must be greater than 0 for regular coinflip.", ephemeral=True)
+            return
+        
+        if mode == "real":
+            # Check if user is authorized for real money gambling
+            if not casino_system.is_user_authorized(interaction.user.id):
+                await interaction.followup.send("❌ You are not authorized for real money gambling. Contact a bot manager.", ephemeral=True)
+                return
+            
+            # Check challenger's balance
+            balance = casino_system.get_balance(interaction.user.id)
+            currency_balance = balance.get(currency, 0)
+            if currency_balance < amount:
+                await interaction.followup.send(
+                    f"❌ Insufficient balance. You need {amount:.8f} {currency.upper()} but only have {currency_balance:.8f}.", 
+                    ephemeral=True
+                )
+                return
+        else:
+            # Check fake currency balance
+            balance = fake_currency_system.get_balance(interaction.user.id, interaction.guild.id)
+            if balance < amount:
+                await interaction.followup.send(
+                    f"❌ Insufficient CARTEL Dollars. You need {amount:.2f} but only have {balance:.2f}.", 
+                    ephemeral=True
+                )
+                return
+            currency = "fake"
+    
+    # Create the challenge
     challenge_id = coinflip_system.create_challenge(
-        interaction.user.id, interaction.guild.id, 0, currency, mode
+        interaction.user.id, 
+        interaction.guild.id, 
+        amount,  # Use actual amount (0 for versus mode)
+        currency, 
+        mode
     )
     
     if not challenge_id:
@@ -11081,58 +11116,93 @@ async def coinflip_command(interaction: discord.Interaction, user: discord.Membe
         return
     
     # Create embed for the challenge
-    embed = discord.Embed(
-        title="🪙 Balance vs Balance Coinflip Challenge",
-        description=f"{interaction.user.display_name} challenges {user.display_name} to a coinflip where **winner takes all**!",
-        color=discord.Color.gold()
-    )
-    
-    if mode == "real":
-        embed.add_field(
-            name="💰 Wager Details",
-            value=f"**Amount:** {wager_amount:.8f} {currency.upper()}\n**Mode:** Real Cryptocurrency\n**Stakes:** Winner takes loser's entire balance!",
-            inline=False
+    if is_versus_mode:
+        embed = discord.Embed(
+            title="🪙 Balance vs Balance Coinflip Challenge",
+            description=f"{interaction.user.display_name} challenges {user.display_name} to a coinflip where **winner takes all**!",
+            color=discord.Color.gold()
         )
-        # Add Bitcoin/Ethereum logo based on currency
-        if currency == "btc":
-            embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
-        elif currency == "eth":
-            embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
+        
+        if mode == "real":
+            embed.add_field(
+                name="💰 Wager Details",
+                value=f"**Challenger Balance:** {challenger_amount:.8f} {currency.upper()}\n**Challenged Balance:** {challenged_amount:.8f} {currency.upper()}\n**Winner Takes:** All {currency.upper()} from loser",
+                inline=False
+            )
+            embed.add_field(
+                name="💱 Mode",
+                value="Real Money 💎",
+                inline=True
+            )
+            # Add Bitcoin/Ethereum logo based on currency
+            if currency == "btc":
+                embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
+            elif currency == "eth":
+                embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
+        else:
+            embed.add_field(
+                name="💰 Wager Details", 
+                value=f"**Challenger Balance:** {challenger_balance:.2f} CARTEL Dollars\n**Challenged Balance:** {challenged_balance:.2f} CARTEL Dollars\n**Winner Takes:** All CARTEL Dollars from loser",
+                inline=False
+            )
+            embed.add_field(
+                name="💱 Mode",
+                value="Practice Mode 🎭",
+                inline=True
+            )
+        
+        embed.set_footer(text=f"Challenge ID: {challenge_id} • Versus Mode: Winner Takes Everything!")
+        
+        # Create versus view
+        view = CoinflipVersusView(challenge_id, user.id, coinflip_system, casino_system, fake_currency_system)
+        
     else:
-        embed.add_field(
-            name="💰 Wager Details", 
-            value=f"**Amount:** {wager_amount:.2f} CARTEL Dollar{'s' if wager_amount != 1 else ''}\n**Mode:** Practice Mode\n**Stakes:** Winner takes loser's entire CARTEL Dollar balance!",
-            inline=False
+        embed = discord.Embed(
+            title="🪙 Coinflip Challenge",
+            description=f"{interaction.user.display_name} challenges {user.display_name} to a coinflip!",
+            color=0xf39c12
         )
-        embed.set_thumbnail(url="https://cdn.discordapp.com/emojis/🎭.png")
+        
+        if mode == "real":
+            embed.add_field(
+                name="💰 Wager",
+                value=f"{amount:.8f} {currency.upper()}",
+                inline=True
+            )
+            embed.add_field(
+                name="💱 Mode",
+                value="Real Money 💎",
+                inline=True
+            )
+            # Add Bitcoin/Ethereum logo based on currency
+            if currency == "btc":
+                embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
+            elif currency == "eth":
+                embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
+        else:
+            embed.add_field(
+                name="💰 Wager",
+                value=f"{amount:.2f} CARTEL Dollars",
+                inline=True
+            )
+            embed.add_field(
+                name="💱 Mode",
+                value="Practice Mode 🎭",
+                inline=True
+            )
+        
+        embed.set_footer(text=f"Challenge ID: {challenge_id} • {user.display_name} can accept or challenger can cancel")
+        
+        # Create regular challenge view
+        view = CoinflipChallengeView(challenge_id, coinflip_system, casino_system, fake_currency_system)
     
     embed.add_field(
-        name="⏰ Challenge Status",
-        value="⏳ Waiting for acceptance...\n⚠️ Challenge expires in 5 minutes",
-        inline=False
+        name="⏰ Expires",
+        value="<t:" + str(int(datetime.now().timestamp()) + 300) + ":R>",
+        inline=True
     )
     
-    embed.add_field(
-        name="🎯 How it works",
-        value="1. Challenged user accepts the challenge\n2. Both players choose heads or tails\n3. Winner takes the loser's entire balance!",
-        inline=False
-    )
-    
-    # Create view for accepting the challenge
-    view = CoinflipVersusView(challenge_id, user.id, coinflip_system, casino_system, fake_currency_system)
-    
-    # Send challenge to the channel
-    challenge_message = await interaction.followup.send(
-        content=f"{user.mention} - You've been challenged to a high-stakes coinflip!",
-        embed=embed,
-        view=view
-    )
-    
-    # Send confirmation to challenger
-    await interaction.followup.send(
-        f"✅ Challenge sent to {user.display_name}! They have 5 minutes to accept.",
-        ephemeral=True
-    )
+    await interaction.followup.send(f"{user.mention}", embed=embed, view=view)
 
 @bot.tree.command(name="coinflip-stats", description="View your coinflip statistics")
 @app_commands.describe(mode="Filter statistics by mode")
