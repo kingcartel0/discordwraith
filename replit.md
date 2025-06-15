@@ -123,6 +123,10 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Fixed "Overall Star Citizen Status Unknown" display issue by implementing intelligent component status evaluation that analyzes operational vs degraded services
+- June 15, 2025. ✓ Implemented 5-minute throttling system for monitoring status embeds to prevent duplicate sends while maintaining real-time status checking every 30 seconds
+- June 15, 2025. ✓ Enhanced status determination logic to properly evaluate component health when page status is unknown, defaulting to operational when all services are functional
+- June 15, 2025. ✓ Verified monitoring system operational with 132 guilds managed and proper embed delivery throttling working correctly
 - June 15, 2025. ✓ Implemented high-frequency status monitoring system with 30-second check intervals instead of 2-minute intervals for real-time responsiveness
 - June 15, 2025. ✓ Enhanced status page to display live data from Discord bot and database instead of cached mock values with real-time guild counts, uptime, and monitoring statistics
 - June 15, 2025. ✓ Updated monitoring_history_handler.py to fetch actual bot statistics and Star Citizen status data for web dashboard integration
