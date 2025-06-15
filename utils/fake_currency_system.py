@@ -1,5 +1,5 @@
 """
-Fake Currency System for Casino Fake Money Mode
+CARTEL Dollars System for Casino Practice Mode
 Completely separate from real cryptocurrency systems
 """
 
