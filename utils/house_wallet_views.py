@@ -360,7 +360,7 @@ async def show_all_wallets(interaction: discord.Interaction):
         eth_real = len([w for w in eth_wallets if w['wallet_type'] == 'real'])
         eth_fake = len([w for w in eth_wallets if w['wallet_type'] == 'fake'])
         eth_real_deposits = sum(w['total_deposits'] for w in eth_wallets if w['wallet_type'] == 'real')
-        eth_fake_deposits = sum(w['total_deposits'] for w in eth_wallets if w['wallet_type'] == 'fake'])
+        eth_fake_deposits = sum(w['total_deposits'] for w in eth_wallets if w['wallet_type'] == 'fake')
         
         embed.add_field(
             name="Ξ Ethereum Wallets",
