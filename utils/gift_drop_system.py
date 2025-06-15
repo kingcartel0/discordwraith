@@ -52,10 +52,21 @@ class GiftDropSystem:
                 min_amount REAL DEFAULT 0.01,
                 max_amount REAL DEFAULT 0.05,
                 enabled BOOLEAN DEFAULT 1,
+                last_drop_time REAL DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
+        
+        # Add missing columns if they don't exist (migration)
+        try:
+            cursor.execute('ALTER TABLE drop_configs ADD COLUMN last_drop_time REAL DEFAULT 0')
+            logger.info("Added last_drop_time column to drop_configs table")
+        except sqlite3.OperationalError as e:
+            if "duplicate column name" in str(e):
+                pass  # Column already exists
+            else:
+                logger.warning(f"Error adding last_drop_time column: {e}")
         
         # Active drops table
         cursor.execute('''
@@ -466,7 +477,7 @@ class GiftDropSystem:
             
             cursor.execute("""
                 SELECT guild_id, channel_id, interval_minutes, enabled, last_drop_time
-                FROM drop_config
+                FROM drop_configs
                 WHERE enabled = 1
             """)
             
@@ -495,7 +506,7 @@ class GiftDropSystem:
             
             current_time = time.time()
             cursor.execute("""
-                UPDATE drop_config
+                UPDATE drop_configs
                 SET last_drop_time = ?
                 WHERE guild_id = ?
             """, (current_time, guild_id))
