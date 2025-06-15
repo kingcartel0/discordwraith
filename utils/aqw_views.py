@@ -53,8 +53,10 @@ class ImageNavigationView(discord.ui.View):
         name = self.data.get('name', 'Unknown')
         
         if item_type == 'item':
+            category = self.data.get('category', 'Unknown')
+            title = f"🗡️ {name} - {category}" if category != 'Unknown' else f"🗡️ {name}"
             embed = discord.Embed(
-                title=f"🗡️ {name}",
+                title=title,
                 url=self.data.get('url', ''),
                 color=self.get_rarity_color()
             )
@@ -141,8 +143,10 @@ class ImageNavigationView(discord.ui.View):
                     )
                 
         else:  # world
+            location_type = self.data.get('type', 'Location')
+            title = f"🌍 {name} - {location_type}" if location_type != 'Location' else f"🌍 {name}"
             embed = discord.Embed(
-                title=f"🌍 {name}",
+                title=title,
                 url=self.data.get('url', ''),
                 color=0x3498db
             )
@@ -191,7 +195,27 @@ class ImageNavigationView(discord.ui.View):
                 # Use full size image URL for better display
                 full_image_url = self._get_full_image_url(image_url)
                 embed.set_image(url=full_image_url)
-                embed.set_footer(text=f"Image {self.current_image + 1} of {len(self.images)} • AQW Wiki")
+                
+                # Add image source information
+                image_source = "imgur.com" if "imgur.com" in image_url else "AQW Wiki"
+                embed.set_footer(text=f"Image {self.current_image + 1} of {len(self.images)} • {image_source}")
+                
+                # Add image gallery field for multiple images
+                if len(self.images) > 1:
+                    imgur_count = sum(1 for img in self.images if 'imgur.com' in img.lower())
+                    wiki_count = len(self.images) - imgur_count
+                    
+                    gallery_info = []
+                    if imgur_count > 0:
+                        gallery_info.append(f"{imgur_count} imgur")
+                    if wiki_count > 0:
+                        gallery_info.append(f"{wiki_count} wiki")
+                    
+                    embed.add_field(
+                        name="🖼️ Image Gallery",
+                        value=f"**{len(self.images)} images total** ({', '.join(gallery_info)})\nUse ◀ ▶ buttons to navigate",
+                        inline=False
+                    )
             else:
                 embed.set_footer(text=f"Image {self.current_image + 1} unavailable • AQW Wiki")
         else:
