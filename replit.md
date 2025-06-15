@@ -123,6 +123,9 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Implemented comprehensive house wallet management system with 4 new slash commands (/house-wallet, /wallet-lookup, /all-wallets, /payout-history) for bot managers to configure cryptocurrency payout settings, distinguish real vs fake gambling operations, and monitor house balance earnings with Bitcoin/Ethereum support
+- June 15, 2025. ✓ Added house wallet database system with configurable payout percentages, minimum payout amounts, automatic payout scheduling, and individual user wallet tracking to support regulatory compliance for real-money gambling operations
+- June 15, 2025. ✓ Integrated house wallet system with existing casino and crypto gifting systems, providing complete cryptocurrency transaction management including house earnings tracking, user wallet classification (real/fake), and payout history with approval workflows
 - June 15, 2025. ✓ Implemented comprehensive cryptocurrency gifting system for bot managers with real-money transfers, confirmation workflows, and user notification preferences - allowing bot managers to send Bitcoin/Ethereum directly to players from main wallet with approve/deny workflows, lifecycle event logging, and complete transaction audit trails
 - June 15, 2025. ✓ Added 4 new crypto gifting slash commands: /crypto-gift (send gifts), /crypto-wallet (main wallet management), /gift-history (transaction history), /notification-preferences (user settings for crypto notifications)
 - June 15, 2025. ✓ Created advanced confirmation system with approve/deny embeds, modal interfaces for gift creation, notification preference toggles, and comprehensive lifecycle channel logging for all cryptocurrency transactions and administrative actions
