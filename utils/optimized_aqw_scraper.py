@@ -307,9 +307,70 @@ class OptimizedAQWWikiScraper:
                     html = await response.text()
                     soup = BeautifulSoup(html, 'html.parser')
                     
-                    # Extract description
                     content = soup.get_text()
-                    if 'description' in content.lower():
+                    content_lower = content.lower()
+                    
+                    # Extract actual rarity from wiki page content
+                    rarity_patterns = [
+                        r'rarity[:\s]*([a-zA-Z]+)',
+                        r'rare[:\s]*([a-zA-Z]+)',
+                        r'type[:\s]*([a-zA-Z]+\s*rare)',
+                        r'(legendary|artifact|rare|epic|common|seasonal|special)',
+                        r'(doom|nulgath|chaos|evil|rare|common)',
+                    ]
+                    
+                    found_rarity = None
+                    for pattern in rarity_patterns:
+                        match = re.search(pattern, content_lower, re.IGNORECASE)
+                        if match:
+                            found_rarity = match.group(1).strip().title()
+                            # Clean up common rarity variations
+                            if 'rare' in found_rarity.lower():
+                                found_rarity = 'Rare'
+                            elif 'legend' in found_rarity.lower():
+                                found_rarity = 'Legendary'
+                            elif 'artifact' in found_rarity.lower():
+                                found_rarity = 'Artifact'
+                            elif 'doom' in found_rarity.lower():
+                                found_rarity = 'Doom'
+                            elif 'nulgath' in found_rarity.lower():
+                                found_rarity = 'Nulgath'
+                            elif 'chaos' in found_rarity.lower():
+                                found_rarity = 'Chaos'
+                            break
+                    
+                    if found_rarity:
+                        item_data['rarity'] = found_rarity
+                    
+                    # Extract location information with better formatting
+                    location_patterns = [
+                        r'location[:\s]*([^.]{5,100})',
+                        r'found\s+(?:in|at)[:\s]*([^.]{5,100})',
+                        r'drops?\s+from[:\s]*([^.]{5,100})',
+                        r'obtained?\s+(?:from|in|at)[:\s]*([^.]{5,100})',
+                        r'quest[:\s]*([^.]{5,100})',
+                        r'shop[:\s]*([^.]{5,100})',
+                    ]
+                    
+                    locations = []
+                    for pattern in location_patterns:
+                        matches = re.finditer(pattern, content_lower, re.IGNORECASE)
+                        for match in matches:
+                            location = match.group(1).strip()
+                            # Clean up location text
+                            location = re.sub(r'\s+', ' ', location)  # Remove extra whitespace
+                            location = location.replace('\n', ' ').replace('\r', ' ')
+                            if len(location) > 3 and location not in locations:
+                                locations.append(location.title())
+                    
+                    # Format locations on separate lines
+                    if locations:
+                        item_data['location'] = '\n'.join(locations[:3])  # Max 3 locations
+                    else:
+                        item_data['location'] = 'See wiki page for details'
+                    
+                    # Extract description
+                    if 'description' in content_lower:
                         desc_match = re.search(r'description[:\s]*([^.]{10,100})', content, re.IGNORECASE)
                         if desc_match:
                             item_data['description'] = desc_match.group(1).strip()
@@ -329,6 +390,18 @@ class OptimizedAQWWikiScraper:
                                 item_data['price'] = f"{amount} Gold"
                             else:
                                 item_data['price'] = f"{amount} AC"
+                            break
+                    
+                    # Extract sellback price
+                    sellback_patterns = [
+                        r'sellback[:\s]*(\d+)\s*gold',
+                        r'sells?\s+for[:\s]*(\d+)\s*gold',
+                    ]
+                    
+                    for pattern in sellback_patterns:
+                        match = re.search(pattern, content, re.IGNORECASE)
+                        if match:
+                            item_data['sellback'] = f"{match.group(1)} Gold"
                             break
                     
                     # Extract all imgur.com images without modification
