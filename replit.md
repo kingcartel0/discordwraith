@@ -123,6 +123,11 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Implemented comprehensive database-based configuration management system with bot_config table for persistent SKU ID storage
+- June 15, 2025. ✓ Enhanced MonetizationSystem to load SKU ID from database on initialization ensuring persistence across restarts
+- June 15, 2025. ✓ Updated change_sku_id command to use efficient database operations instead of multiple file modifications for better performance
+- June 15, 2025. ✓ Fixed SKU ID mismatch by updating to correct value 1383640297375924265 that matches actual Discord entitlements
+- June 15, 2025. ✓ Added comprehensive database configuration methods with get_config_value, set_config_value, get_sku_id, and set_sku_id functions
 - June 15, 2025. ✓ Fixed SKU ID command error by properly importing monetization module and using correct variable names (license_sku_id)
 - June 15, 2025. ✓ Fixed Star Citizen status embeds to always fetch fresh data by clearing cached status and forcing new API calls
 - June 15, 2025. ✓ Added SKU ID change lifecycle notifications sent to all configured lifecycle channels when bot managers update monetization configuration with proper operation sequencing
