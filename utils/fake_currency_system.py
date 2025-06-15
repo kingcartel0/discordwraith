@@ -297,27 +297,45 @@ class FakeCurrencySystem:
             logger.error(f"Error claiming daily bonus for user {user_id}: {e}")
             return False, "An error occurred while claiming your daily bonus.", {}
     
-    def can_claim_daily_bonus(self, user_id: int, guild_id: int) -> bool:
-        """Check if user can claim daily bonus"""
+    def can_claim_daily_bonus(self, user_id: int, guild_id: int) -> Tuple[bool, Optional[str]]:
+        """Check if user can claim daily bonus and return time remaining if not"""
         try:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
             
-            today = datetime.now(timezone.utc).date().isoformat()
-            
+            # Get the last bonus timestamp from wallet
             cursor.execute('''
-                SELECT COUNT(*) FROM daily_bonuses
-                WHERE user_id = ? AND guild_id = ? AND bonus_date = ?
-            ''', (user_id, guild_id, today))
+                SELECT last_daily_bonus FROM fake_wallets
+                WHERE user_id = ? AND guild_id = ?
+            ''', (user_id, guild_id))
             
-            count = cursor.fetchone()[0]
+            result = cursor.fetchone()
+            
+            if not result or not result[0]:
+                conn.close()
+                return True, None  # No previous bonus, can claim
+            
+            last_bonus_time = datetime.fromisoformat(result[0])
+            current_time = datetime.now(timezone.utc)
+            time_diff = current_time - last_bonus_time
+            
+            # 24 hours = 86400 seconds
+            if time_diff.total_seconds() >= 86400:
+                conn.close()
+                return True, None  # 24 hours have passed, can claim
+            
+            # Calculate remaining time
+            remaining_seconds = 86400 - time_diff.total_seconds()
+            hours = int(remaining_seconds // 3600)
+            minutes = int((remaining_seconds % 3600) // 60)
+            
+            time_remaining = f"{hours}h {minutes}m"
             conn.close()
-            
-            return count == 0
+            return False, time_remaining
             
         except Exception as e:
             logger.error(f"Error checking daily bonus eligibility: {e}")
-            return False
+            return False, None
     
     def get_fake_transaction_history(self, user_id: int, guild_id: int, limit: int = 20) -> List[Dict]:
         """Get user's fake currency transaction history"""
