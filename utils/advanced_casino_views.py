@@ -670,6 +670,9 @@ class NotificationPreferencesView(discord.ui.View):
     async def test_notifications(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Send test notifications"""
         try:
+            # Immediate acknowledgment to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+            
             # Send test notification to user
             embed = discord.Embed(
                 title="🧪 Test Notification",
@@ -678,13 +681,19 @@ class NotificationPreferencesView(discord.ui.View):
             )
             
             await interaction.user.send(embed=embed)
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 "✅ Test notification sent! Check your DMs.", ephemeral=True
             )
         except discord.Forbidden:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 "❌ Could not send DM. Please enable DMs from server members.", ephemeral=True
             )
+        except Exception as e:
+            logger.error(f"Error in test_notifications: {e}")
+            if not interaction.response.is_done():
+                await interaction.response.send_message("❌ Error sending test notification", ephemeral=True)
+            else:
+                await interaction.followup.send("❌ Error sending test notification", ephemeral=True)
 
 class LifecycleLogView(discord.ui.View):
     """Casino lifecycle event log viewer"""
