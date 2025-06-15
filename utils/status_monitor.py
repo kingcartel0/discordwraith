@@ -38,6 +38,7 @@ class SCStatusMonitor:
         self.last_api_status = {}
         self.last_sc_api_check = None
         self.heartbeat_count = 0
+        self.last_monitoring_embed_time = 0
         self.monitoring_stats = {
             'rsi_api_attempts': 0,
             'rsi_api_success': 0,
@@ -168,7 +169,7 @@ class SCStatusMonitor:
             if not guilds_with_updates:
                 return
             
-            # Send comprehensive monitoring embed on each check
+            # Send comprehensive monitoring embed with throttling (every 5 minutes)
             await self.send_monitoring_status_embed(guilds_with_updates, status_data)
             
             # Check for new incidents/announcements
@@ -2116,6 +2117,12 @@ class SCStatusMonitor:
             if not guilds:
                 return
             
+            # Throttle monitoring embeds - only send every 5 minutes (10 checks)
+            current_time = time.time()
+            if self.last_monitoring_embed_time > 0 and (current_time - self.last_monitoring_embed_time) < 300:
+                logger.debug(f"Throttling monitoring embed - last sent {int(current_time - self.last_monitoring_embed_time)} seconds ago")
+                return
+            
             # Create comprehensive status embed
             embed = discord.Embed(
                 title="🛡️ Star Citizen Status Monitor Update",
@@ -2123,18 +2130,38 @@ class SCStatusMonitor:
                 timestamp=datetime.utcnow()
             )
             
-            # Add overall status
+            # Add overall status - check multiple data sources
             page_status = status_data.get('page', {}).get('status_indicator', 'unknown')
+            
+            # If page status is unknown, check component statuses to determine overall health
+            if page_status == 'unknown':
+                components = status_data.get('components', [])
+                if components:
+                    operational_count = sum(1 for comp in components if comp.get('status') == 'operational')
+                    total_count = len(components)
+                    
+                    if operational_count == total_count:
+                        page_status = 'none'  # All operational
+                    elif operational_count > total_count * 0.7:
+                        page_status = 'minor'  # Most operational
+                    else:
+                        page_status = 'major'  # Many issues
+                else:
+                    page_status = 'none'  # Default to operational if no component data
+            
             status_emoji = {
                 'none': '🟢',
                 'minor': '🟡',
                 'major': '🔴',
-                'critical': '🔴'
+                'critical': '🔴',
+                'unknown': '❓'
             }
+            
+            status_text = page_status.title() if page_status not in ['none', 'unknown'] else ('Operational' if page_status == 'none' else 'Unknown')
             
             embed.add_field(
                 name="🌐 Overall Star Citizen Status",
-                value=f"{status_emoji.get(page_status, '❓')} **{page_status.title() if page_status != 'none' else 'Operational'}**",
+                value=f"{status_emoji.get(page_status, '❓')} **{status_text}**",
                 inline=False
             )
             
@@ -2214,7 +2241,12 @@ class SCStatusMonitor:
                     channel_id = guild_info.get('updates_channel_id', 'Unknown')
                     logger.error(f"Failed to send monitoring embed to updates channel {channel_id} in {guild_info.get('guild_name', 'Unknown')}: {e}")
             
-            logger.info(f"Monitoring status embed sent to {sent_count}/{len(guilds)} update channels")
+            # Update last embed time after successful sends
+            if sent_count > 0:
+                self.last_monitoring_embed_time = current_time
+                logger.info(f"Monitoring status embed sent to {sent_count}/{len(guilds)} update channels (throttled for 5 minutes)")
+            else:
+                logger.info(f"Monitoring status embed sent to {sent_count}/{len(guilds)} update channels")
             
         except Exception as e:
             logger.error(f"Error sending monitoring status embed: {e}")
