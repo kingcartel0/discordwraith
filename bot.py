@@ -741,7 +741,9 @@ async def on_interaction(interaction: discord.Interaction):
                         embed = discord.Embed(title="🏦 Casino Balance", color=0x00ff00)
                         embed.add_field(name="Bitcoin (BTC)", value=f"{account['btc_balance']:.8f} BTC", inline=True)
                         embed.add_field(name="Ethereum (ETH)", value=f"{account['eth_balance']:.8f} ETH", inline=True)
-                        embed.add_field(name="Account Status", value="✅ Activated" if account['is_activated'] else "❌ Not Activated", inline=True)
+                        # Check authorization status instead of activation (which was removed)
+                        is_authorized = casino_system.is_user_authorized(interaction.user.id)
+                        embed.add_field(name="Account Status", value="✅ Authorized" if is_authorized else "❌ Not Authorized", inline=True)
                         
                         await interaction.response.send_message(embed=embed, ephemeral=True)
                         return
@@ -7856,15 +7858,15 @@ async def casino_command(interaction: discord.Interaction):
             
         await interaction.response.defer(ephemeral=True)
         
-        # Check if user is already activated in casino system
+        # Check if user has casino account
         account = casino_system.get_user_account(user_id)
-        is_activated = account is not None
+        has_account = account is not None
         
         # Check authorization for real money gambling
         is_authorized = casino_system.is_user_authorized(user_id)
         
-        # Create account if not activated
-        if not is_activated:
+        # Create account if doesn't exist
+        if not has_account:
             account = casino_system.get_user_account(user_id)  # This creates if doesn't exist
             if not account:
                 embed = discord.Embed(
@@ -7926,14 +7928,13 @@ async def casino_command(interaction: discord.Interaction):
             inline=False
         )
         
-        # Authorization and activation status
+        # Authorization status only (activation system removed)
         auth_status = "✅ Authorized" if is_authorized else "❌ Not Authorized"
-        activation_status = "✅ Activated" if is_activated else "❌ Not Activated"
         mode_status = "🎮 Practice Mode" if is_fake_mode else "💰 Real Money Mode"
         
         embed.add_field(
             name="Account Status",
-            value=f"{activation_status}\n{auth_status}",
+            value=auth_status,
             inline=True
         )
         
@@ -8000,9 +8001,11 @@ async def casino_balance_command(interaction: discord.Interaction):
             inline=True
         )
         
+        # Check authorization status instead of activation (which was removed)
+        is_authorized = casino_system.is_user_authorized(interaction.user.id)
         embed.add_field(
             name="Account Status",
-            value="✅ Activated" if account['is_activated'] else "❌ Not Activated",
+            value="✅ Authorized" if is_authorized else "❌ Not Authorized",
             inline=False
         )
         
@@ -8204,11 +8207,13 @@ async def casino_stats_command(interaction: discord.Interaction):
             inline=True
         )
         
+        # Check authorization status instead of activation (which was removed)
+        is_authorized = casino_system.is_user_authorized(interaction.user.id)
         embed.add_field(
             name="Account Info",
             value=f"VIP Level: {account['vip_level']}\n"
                   f"Member Since: {account['created_at'][:10]}\n"
-                  f"Status: {'✅ Active' if account['is_activated'] else '❌ Inactive'}",
+                  f"Status: {'✅ Authorized' if is_authorized else '❌ Not Authorized'}",
             inline=True
         )
         
@@ -8306,8 +8311,9 @@ async def casino_admin_command(interaction: discord.Interaction):
         cursor.execute('SELECT COUNT(*) FROM casino_users')
         total_users = cursor.fetchone()[0]
         
-        cursor.execute('SELECT COUNT(*) FROM casino_users WHERE is_activated = TRUE')
-        active_users = cursor.fetchone()[0]
+        # Count authorized users instead of activated (activation system removed)
+        cursor.execute('SELECT COUNT(*) FROM casino_auth')
+        authorized_users = cursor.fetchone()[0]
         
         cursor.execute('SELECT SUM(btc_balance), SUM(eth_balance) FROM casino_users')
         balances = cursor.fetchone()
