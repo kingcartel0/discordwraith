@@ -9422,17 +9422,14 @@ async def fake_stats_command(interaction: discord.Interaction):
 async def on_ready():
     """Bot ready event - register persistent views"""
     try:
-        # Register existing persistent views
-        bot.add_view(PurchaseNotificationView())
+        # Register existing persistent views that have proper custom_id settings
+        bot.add_view(PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0))
         bot.add_view(RestartConfirmationView())
-        bot.add_view(LicenseActivationView())
         
-        # Register fake currency persistent views
-        bot.add_view(FakeWalletView(0, 0))  # Template view for persistence
-        bot.add_view(FakeLeaderboardView(0))  # Template view for persistence
-        bot.add_view(FakeNotificationPreferencesView(0, 0))  # Template view for persistence
+        # Note: Fake currency views don't need persistence registration as they are created per-interaction
+        # They will be automatically handled when users interact with the commands
         
-        logger.info("All persistent views registered successfully including fake currency views")
+        logger.info("Persistent views registered successfully")
         
     except Exception as e:
         logger.error(f"Error registering persistent views: {e}")
