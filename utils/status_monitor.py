@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional, Any
 from bs4 import BeautifulSoup
 import re
+import discord
 
 logger = logging.getLogger(__name__)
 
@@ -2069,7 +2070,11 @@ class SCStatusMonitor:
         """Get all configured lifecycle channels across all guilds"""
         try:
             if hasattr(self.guild_config_db, 'get_all_lifecycle_channels'):
-                return await self.guild_config_db.get_all_lifecycle_channels()
+                result = self.guild_config_db.get_all_lifecycle_channels()
+                if asyncio.iscoroutine(result):
+                    return await result
+                else:
+                    return result
             else:
                 logger.warning("Guild config database doesn't have get_all_lifecycle_channels method")
                 return []
@@ -2154,13 +2159,18 @@ class SCStatusMonitor:
             sent_count = 0
             for guild_info in guilds:
                 try:
+                    # Check if updates_channel_id exists and is valid
+                    if 'updates_channel_id' not in guild_info or not guild_info['updates_channel_id']:
+                        continue
+                        
                     channel = self.bot.get_channel(guild_info['updates_channel_id'])
                     if channel:
                         await channel.send(embed=embed)
                         sent_count += 1
-                        logger.info(f"Sent monitoring status embed to updates channel in {guild_info['guild_name']}")
+                        logger.info(f"Sent monitoring status embed to updates channel in {guild_info.get('guild_name', 'Unknown Guild')}")
                 except Exception as e:
-                    logger.error(f"Failed to send monitoring embed to updates channel {guild_info['updates_channel_id']}: {e}")
+                    channel_id = guild_info.get('updates_channel_id', 'Unknown')
+                    logger.error(f"Failed to send monitoring embed to updates channel {channel_id}: {e}")
             
             logger.info(f"Monitoring status embed sent to {sent_count}/{len(guilds)} update channels")
             
