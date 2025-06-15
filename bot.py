@@ -9565,6 +9565,12 @@ async def payout_history(interaction: discord.Interaction):
 @app_commands.describe(currency="Currency to fund (btc or eth)")
 async def fund_house_command(interaction: discord.Interaction, currency: str):
     """Get deposit addresses for funding house wallet"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.send_message("🔄 Retrieving deposit address...", ephemeral=True)
     
     if not is_bot_manager(interaction.user.id):
@@ -9637,6 +9643,12 @@ async def fund_house_command(interaction: discord.Interaction, currency: str):
 async def record_house_deposit_command(interaction: discord.Interaction, currency: str, amount: float, 
                                      transaction_hash: str = None, from_address: str = None):
     """Record a manual deposit to house wallet"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.send_message("🔄 Recording deposit...", ephemeral=True)
     
     if not is_bot_manager(interaction.user.id):
@@ -9733,6 +9745,12 @@ async def record_house_deposit_command(interaction: discord.Interaction, currenc
 @app_commands.describe(currency="Filter by currency (optional)")
 async def house_deposit_history_command(interaction: discord.Interaction, currency: str = None):
     """View house wallet deposit history"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     if not is_bot_manager(interaction.user.id):
@@ -9787,6 +9805,12 @@ async def house_deposit_history_command(interaction: discord.Interaction, curren
 @bot.tree.command(name="house-funding-summary", description="View comprehensive house wallet funding summary (Bot Managers only)")
 async def house_funding_summary_command(interaction: discord.Interaction):
     """View comprehensive house funding summary"""
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     if not is_bot_manager(interaction.user.id):
