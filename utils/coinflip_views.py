@@ -433,7 +433,6 @@ class CoinflipVersusView(discord.ui.View):
         self.fake_currency_system = fake_currency_system
     
     @discord.ui.button(label="Accept Challenge", style=discord.ButtonStyle.green, emoji="✅")
-    @safe_button_interaction
     async def accept_versus_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Accept the versus coinflip challenge"""
         # Only the challenged user can accept
@@ -524,7 +523,6 @@ class CoinflipVersusView(discord.ui.View):
         await interaction.response.edit_message(embed=embed, view=choice_view)
     
     @discord.ui.button(label="Decline Challenge", style=discord.ButtonStyle.red, emoji="❌")
-    @safe_button_interaction
     async def decline_versus_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Decline the versus coinflip challenge"""
         # Only the challenged user can decline
@@ -559,13 +557,11 @@ class CoinflipVersusChoiceView(discord.ui.View):
         self.choices_made = set()
     
     @discord.ui.button(label="Choose Heads", style=discord.ButtonStyle.primary, emoji="🔵")
-    @safe_button_interaction
     async def choose_heads_versus(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Choose heads in versus challenge"""
         await self.handle_versus_choice(interaction, "heads")
     
     @discord.ui.button(label="Choose Tails", style=discord.ButtonStyle.primary, emoji="🔴")
-    @safe_button_interaction
     async def choose_tails_versus(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Choose tails in versus challenge"""
         await self.handle_versus_choice(interaction, "tails")
