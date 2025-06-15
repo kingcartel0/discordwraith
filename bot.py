@@ -18,7 +18,7 @@ from utils.persistent_views import persistent_view_manager
 from utils.status_monitor import SCStatusMonitor
 from utils.licensing import licensing_system
 from utils.license_views import LicensePromptView
-# Bot API integration handled separately
+from utils.bot_api import BotAPI
 import signal
 import atexit
 import time
@@ -135,6 +135,7 @@ try:
     db = UserDatabase()
     guild_config_db = GuildConfigDatabase()
     status_monitor = None  # Will be initialized when bot is ready
+    bot_api = None  # Will be initialized when bot is ready
     logger.info("Core components initialized successfully")
 except Exception as e:
     logger.error(f"Failed to initialize core components: {e}")
@@ -531,8 +532,12 @@ async def sync_slash_commands():
     
     # Initialize and start status monitor with debugging
     try:
-        global status_monitor
+        global status_monitor, bot_api
         status_monitor = SCStatusMonitor(bot, guild_config_db)
+        
+        # Initialize Bot API for web dashboard integration
+        bot_api = BotAPI(bot, guild_config_db, status_monitor)
+        
         asyncio.create_task(status_monitor.start_monitoring())
         logger.info("Star Citizen status monitoring started")
         

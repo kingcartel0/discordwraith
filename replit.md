@@ -123,6 +123,14 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Fixed Discord import error in status monitor module preventing monitoring status embeds from sending
+- June 15, 2025. ✓ Created comprehensive BotAPI system with real-time monitoring data integration for web dashboard
+- June 15, 2025. ✓ Implemented bot_api_handler.py script providing live Star Citizen status and bot statistics to website
+- June 15, 2025. ✓ Updated website status functions to display real-time monitoring data instead of mock values
+- June 15, 2025. ✓ Fixed lifecycle channels await error and added proper key validation for monitoring status embeds
+- June 15, 2025. ✓ Integrated BotAPI class into main bot with status_monitor and guild_config_db access
+- June 15, 2025. ✓ Enhanced executePythonScript function to route monitoring operations to real-time bot API endpoints
+- June 15, 2025. ✓ Verified API handler functionality with successful real-time status data retrieval
 - June 15, 2025. Created comprehensive installation system with automated dependency management and startup scripts for Linux/macOS/Windows
 - June 15, 2025. Added cross-platform installation scripts (install.sh, install.bat) with intelligent environment detection
 - June 15, 2025. Created automated startup scripts (start.sh, start.bat) for concurrent bot and web server execution
@@ -153,14 +161,6 @@ STARCITIZEN_API_KEY=optional
 - June 15, 2025. Added comprehensive monitoring status embeds sent to update channels on every 2-minute check cycle with detailed service status breakdown and API health information
 - June 15, 2025. Fixed keepalive_timeout connector error by removing conflicting parameter when force_close is enabled
 - June 15, 2025. Implemented dedicated StarCitizen-API outage monitoring every 2 minutes with lifecycle channel notifications for API status changes
-- June 15, 2025. Diagnosed and resolved DM delivery issue - bot successfully sends DMs but Discord privacy settings cause delivery to Message Requests folder
-- June 15, 2025. Enhanced purchase notifications with clear instructions for users to check both DMs and Message Requests folder
-- June 15, 2025. Added comprehensive DM delivery troubleshooting documentation and enhanced logging system
-- June 15, 2025. Fixed RestartConfirmationView persistence warning by removing timeout and implementing proper persistent view configuration
-- June 15, 2025. Fixed purchase notification system by enabling monetization intents for real-time Discord entitlement events
-- June 15, 2025. Fixed bot manager permission checks in purchase notification buttons by removing circular import issues
-- June 15, 2025. Implemented comprehensive duplicate prevention system for license generation and purchase processing
-- June 15, 2025. Enhanced real-time monitoring system with 2-minute check intervals
 - June 13, 2025. Initial setup
 
 ## User Preferences
