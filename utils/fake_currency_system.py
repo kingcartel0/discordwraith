@@ -1,0 +1,460 @@
+"""
+Fake Currency System for Casino Fake Money Mode
+Completely separate from real cryptocurrency systems
+"""
+
+import sqlite3
+import discord
+import logging
+from datetime import datetime, timezone, timedelta
+from typing import Dict, List, Optional, Tuple
+import random
+
+logger = logging.getLogger(__name__)
+
+class FakeCurrencySystem:
+    """System for managing fake currency in casino fake money mode"""
+    
+    def __init__(self):
+        self.db_path = "fake_currency.db"
+        self.init_database()
+    
+    def init_database(self):
+        """Initialize fake currency database"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Fake currency wallets table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS fake_wallets (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    guild_id INTEGER NOT NULL,
+                    fake_btc REAL DEFAULT 0.0,
+                    fake_eth REAL DEFAULT 0.0,
+                    last_daily_bonus TEXT,
+                    total_earned REAL DEFAULT 0.0,
+                    total_lost REAL DEFAULT 0.0,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    UNIQUE(user_id, guild_id)
+                )
+            ''')
+            
+            # Fake currency transactions table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS fake_transactions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    guild_id INTEGER NOT NULL,
+                    transaction_type TEXT NOT NULL,
+                    currency TEXT NOT NULL,
+                    amount REAL NOT NULL,
+                    balance_before REAL NOT NULL,
+                    balance_after REAL NOT NULL,
+                    description TEXT,
+                    created_at TEXT NOT NULL
+                )
+            ''')
+            
+            # Daily bonus tracking
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS daily_bonuses (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    guild_id INTEGER NOT NULL,
+                    bonus_date TEXT NOT NULL,
+                    btc_amount REAL NOT NULL,
+                    eth_amount REAL NOT NULL,
+                    streak_count INTEGER DEFAULT 1,
+                    created_at TEXT NOT NULL,
+                    UNIQUE(user_id, guild_id, bonus_date)
+                )
+            ''')
+            
+            # Fake currency casino sessions
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS fake_casino_sessions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    guild_id INTEGER NOT NULL,
+                    session_start TEXT NOT NULL,
+                    session_end TEXT,
+                    starting_balance_btc REAL NOT NULL,
+                    starting_balance_eth REAL NOT NULL,
+                    ending_balance_btc REAL,
+                    ending_balance_eth REAL,
+                    total_wagered_btc REAL DEFAULT 0.0,
+                    total_wagered_eth REAL DEFAULT 0.0,
+                    games_played INTEGER DEFAULT 0,
+                    games_won INTEGER DEFAULT 0,
+                    biggest_win_btc REAL DEFAULT 0.0,
+                    biggest_win_eth REAL DEFAULT 0.0,
+                    is_active BOOLEAN DEFAULT TRUE
+                )
+            ''')
+            
+            # Create indexes for performance
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_fake_wallets_user_guild ON fake_wallets(user_id, guild_id)')
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_fake_transactions_user ON fake_transactions(user_id, guild_id)')
+            cursor.execute('CREATE INDEX IF NOT EXISTS idx_daily_bonuses_user_date ON daily_bonuses(user_id, guild_id, bonus_date)')
+            
+            conn.commit()
+            conn.close()
+            logger.info("Fake currency database initialized successfully")
+        except Exception as e:
+            logger.error(f"Error initializing fake currency database: {e}")
+            raise
+    
+    def get_fake_wallet(self, user_id: int, guild_id: int) -> Dict:
+        """Get user's fake currency wallet"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT fake_btc, fake_eth, last_daily_bonus, total_earned, total_lost
+                FROM fake_wallets
+                WHERE user_id = ? AND guild_id = ?
+            ''', (user_id, guild_id))
+            
+            result = cursor.fetchone()
+            
+            if result:
+                wallet = {
+                    'fake_btc': result[0],
+                    'fake_eth': result[1], 
+                    'last_daily_bonus': result[2],
+                    'total_earned': result[3],
+                    'total_lost': result[4]
+                }
+            else:
+                # Create new wallet with starting balance
+                starting_btc = 0.001  # Starting fake BTC
+                starting_eth = 0.01   # Starting fake ETH
+                now = datetime.now(timezone.utc).isoformat()
+                
+                cursor.execute('''
+                    INSERT INTO fake_wallets 
+                    (user_id, guild_id, fake_btc, fake_eth, total_earned, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                ''', (user_id, guild_id, starting_btc, starting_eth, starting_btc + starting_eth, now, now))
+                
+                wallet = {
+                    'fake_btc': starting_btc,
+                    'fake_eth': starting_eth,
+                    'last_daily_bonus': None,
+                    'total_earned': starting_btc + starting_eth,
+                    'total_lost': 0.0
+                }
+            
+            conn.commit()
+            conn.close()
+            return wallet
+            
+        except Exception as e:
+            logger.error(f"Error getting fake wallet for user {user_id}: {e}")
+            return {'fake_btc': 0.0, 'fake_eth': 0.0, 'last_daily_bonus': None, 'total_earned': 0.0, 'total_lost': 0.0}
+    
+    def update_fake_balance(self, user_id: int, guild_id: int, currency: str, amount: float, 
+                          transaction_type: str, description: str = None) -> bool:
+        """Update user's fake currency balance"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Get current balance
+            current_wallet = self.get_fake_wallet(user_id, guild_id)
+            current_balance = current_wallet.get(f'fake_{currency}', 0.0)
+            
+            # Calculate new balance
+            new_balance = current_balance + amount
+            
+            # Prevent negative balances
+            if new_balance < 0:
+                new_balance = 0.0
+                amount = -current_balance  # Adjust amount to actual change
+            
+            # Update wallet
+            now = datetime.now(timezone.utc).isoformat()
+            cursor.execute(f'''
+                UPDATE fake_wallets 
+                SET fake_{currency} = ?, updated_at = ?
+                WHERE user_id = ? AND guild_id = ?
+            ''', (new_balance, now, user_id, guild_id))
+            
+            # Record transaction
+            cursor.execute('''
+                INSERT INTO fake_transactions
+                (user_id, guild_id, transaction_type, currency, amount, balance_before, balance_after, description, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (user_id, guild_id, transaction_type, currency, amount, current_balance, new_balance, description, now))
+            
+            # Update totals
+            if amount > 0:
+                cursor.execute('''
+                    UPDATE fake_wallets 
+                    SET total_earned = total_earned + ?
+                    WHERE user_id = ? AND guild_id = ?
+                ''', (amount, user_id, guild_id))
+            else:
+                cursor.execute('''
+                    UPDATE fake_wallets 
+                    SET total_lost = total_lost + ?
+                    WHERE user_id = ? AND guild_id = ?
+                ''', (abs(amount), user_id, guild_id))
+            
+            conn.commit()
+            conn.close()
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error updating fake balance for user {user_id}: {e}")
+            return False
+    
+    def claim_daily_bonus(self, user_id: int, guild_id: int) -> Tuple[bool, str, Dict]:
+        """Claim daily bonus for fake currency"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            today = datetime.now(timezone.utc).date().isoformat()
+            
+            # Check if already claimed today
+            cursor.execute('''
+                SELECT streak_count FROM daily_bonuses
+                WHERE user_id = ? AND guild_id = ? AND bonus_date = ?
+            ''', (user_id, guild_id, today))
+            
+            if cursor.fetchone():
+                conn.close()
+                return False, "You have already claimed your daily bonus today!", {}
+            
+            # Get current streak
+            cursor.execute('''
+                SELECT bonus_date, streak_count FROM daily_bonuses
+                WHERE user_id = ? AND guild_id = ?
+                ORDER BY created_at DESC LIMIT 1
+            ''', (user_id, guild_id))
+            
+            last_bonus = cursor.fetchone()
+            streak_count = 1
+            
+            if last_bonus:
+                last_date = datetime.fromisoformat(last_bonus[0]).date()
+                yesterday = datetime.now(timezone.utc).date() - timedelta(days=1)
+                
+                if last_date == yesterday:
+                    streak_count = last_bonus[1] + 1
+                elif last_date < yesterday:
+                    streak_count = 1  # Reset streak
+            
+            # Calculate bonus amounts (increases with streak)
+            base_btc = 0.0001
+            base_eth = 0.001
+            
+            streak_multiplier = min(1 + (streak_count - 1) * 0.1, 3.0)  # Max 3x multiplier
+            bonus_btc = base_btc * streak_multiplier
+            bonus_eth = base_eth * streak_multiplier
+            
+            # Add some randomness (±20%)
+            bonus_btc *= random.uniform(0.8, 1.2)
+            bonus_eth *= random.uniform(0.8, 1.2)
+            
+            # Record bonus
+            now = datetime.now(timezone.utc).isoformat()
+            cursor.execute('''
+                INSERT INTO daily_bonuses
+                (user_id, guild_id, bonus_date, btc_amount, eth_amount, streak_count, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            ''', (user_id, guild_id, today, bonus_btc, bonus_eth, streak_count, now))
+            
+            # Update wallet balances
+            self.update_fake_balance(user_id, guild_id, 'btc', bonus_btc, 'daily_bonus', f'Daily bonus (streak: {streak_count})')
+            self.update_fake_balance(user_id, guild_id, 'eth', bonus_eth, 'daily_bonus', f'Daily bonus (streak: {streak_count})')
+            
+            # Update last daily bonus timestamp
+            cursor.execute('''
+                UPDATE fake_wallets
+                SET last_daily_bonus = ?
+                WHERE user_id = ? AND guild_id = ?
+            ''', (now, user_id, guild_id))
+            
+            conn.commit()
+            conn.close()
+            
+            bonus_info = {
+                'btc_amount': bonus_btc,
+                'eth_amount': bonus_eth,
+                'streak_count': streak_count,
+                'multiplier': streak_multiplier
+            }
+            
+            return True, "Daily bonus claimed successfully!", bonus_info
+            
+        except Exception as e:
+            logger.error(f"Error claiming daily bonus for user {user_id}: {e}")
+            return False, "An error occurred while claiming your daily bonus.", {}
+    
+    def can_claim_daily_bonus(self, user_id: int, guild_id: int) -> bool:
+        """Check if user can claim daily bonus"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            today = datetime.now(timezone.utc).date().isoformat()
+            
+            cursor.execute('''
+                SELECT COUNT(*) FROM daily_bonuses
+                WHERE user_id = ? AND guild_id = ? AND bonus_date = ?
+            ''', (user_id, guild_id, today))
+            
+            count = cursor.fetchone()[0]
+            conn.close()
+            
+            return count == 0
+            
+        except Exception as e:
+            logger.error(f"Error checking daily bonus eligibility: {e}")
+            return False
+    
+    def get_fake_transaction_history(self, user_id: int, guild_id: int, limit: int = 20) -> List[Dict]:
+        """Get user's fake currency transaction history"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT transaction_type, currency, amount, balance_before, balance_after, description, created_at
+                FROM fake_transactions
+                WHERE user_id = ? AND guild_id = ?
+                ORDER BY created_at DESC
+                LIMIT ?
+            ''', (user_id, guild_id, limit))
+            
+            results = cursor.fetchall()
+            conn.close()
+            
+            return [{
+                'transaction_type': row[0],
+                'currency': row[1],
+                'amount': row[2],
+                'balance_before': row[3],
+                'balance_after': row[4],
+                'description': row[5],
+                'created_at': row[6]
+            } for row in results]
+            
+        except Exception as e:
+            logger.error(f"Error getting fake transaction history: {e}")
+            return []
+    
+    def get_fake_leaderboard(self, guild_id: int, currency: str = 'btc', limit: int = 10) -> List[Dict]:
+        """Get fake currency leaderboard for guild"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            cursor.execute(f'''
+                SELECT user_id, fake_{currency}, total_earned, total_lost
+                FROM fake_wallets
+                WHERE guild_id = ?
+                ORDER BY fake_{currency} DESC
+                LIMIT ?
+            ''', (guild_id, limit))
+            
+            results = cursor.fetchall()
+            conn.close()
+            
+            return [{
+                'user_id': row[0],
+                'balance': row[1],
+                'total_earned': row[2],
+                'total_lost': row[3],
+                'rank': i + 1
+            } for i, row in enumerate(results)]
+            
+        except Exception as e:
+            logger.error(f"Error getting fake leaderboard: {e}")
+            return []
+    
+    def reset_fake_wallet(self, user_id: int, guild_id: int) -> bool:
+        """Reset user's fake wallet to starting balances"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            starting_btc = 0.001
+            starting_eth = 0.01
+            now = datetime.now(timezone.utc).isoformat()
+            
+            cursor.execute('''
+                UPDATE fake_wallets
+                SET fake_btc = ?, fake_eth = ?, total_earned = ?, total_lost = 0.0, updated_at = ?
+                WHERE user_id = ? AND guild_id = ?
+            ''', (starting_btc, starting_eth, starting_btc + starting_eth, now, user_id, guild_id))
+            
+            # Record reset transaction
+            cursor.execute('''
+                INSERT INTO fake_transactions
+                (user_id, guild_id, transaction_type, currency, amount, balance_before, balance_after, description, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (user_id, guild_id, 'reset', 'btc', starting_btc, 0.0, starting_btc, 'Wallet reset', now))
+            
+            cursor.execute('''
+                INSERT INTO fake_transactions
+                (user_id, guild_id, transaction_type, currency, amount, balance_before, balance_after, description, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (user_id, guild_id, 'reset', 'eth', starting_eth, 0.0, starting_eth, 'Wallet reset', now))
+            
+            conn.commit()
+            conn.close()
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error resetting fake wallet: {e}")
+            return False
+    
+    def get_fake_stats(self, guild_id: int = None) -> Dict:
+        """Get fake currency statistics"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            if guild_id:
+                cursor.execute('''
+                    SELECT COUNT(*) as total_users,
+                           SUM(fake_btc) as total_btc,
+                           SUM(fake_eth) as total_eth,
+                           SUM(total_earned) as total_earned,
+                           SUM(total_lost) as total_lost
+                    FROM fake_wallets WHERE guild_id = ?
+                ''', (guild_id,))
+            else:
+                cursor.execute('''
+                    SELECT COUNT(*) as total_users,
+                           SUM(fake_btc) as total_btc,
+                           SUM(fake_eth) as total_eth,
+                           SUM(total_earned) as total_earned,
+                           SUM(total_lost) as total_lost
+                    FROM fake_wallets
+                ''')
+            
+            row = cursor.fetchone()
+            conn.close()
+            
+            return {
+                'total_users': row[0] or 0,
+                'total_btc': row[1] or 0.0,
+                'total_eth': row[2] or 0.0,
+                'total_earned': row[3] or 0.0,
+                'total_lost': row[4] or 0.0
+            }
+            
+        except Exception as e:
+            logger.error(f"Error getting fake stats: {e}")
+            return {'total_users': 0, 'total_btc': 0.0, 'total_eth': 0.0, 'total_earned': 0.0, 'total_lost': 0.0}
+
+# Global instance
+fake_currency_system = FakeCurrencySystem()

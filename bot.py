@@ -30,6 +30,9 @@ from utils.crypto_gifting_views import GiftModal, NotificationPreferencesView
 from utils.advanced_casino_views import GlobalLeaderboardView, CasinoModeView, NotificationPreferencesView as CasinoNotificationView, LifecycleLogView
 from utils.crypto_gift_drops import crypto_gift_drop_system
 from utils.crypto_gift_drop_views import GiftDropCreateModal, GiftDropClaimView, GiftDropManagementView
+from utils.fake_currency_system import fake_currency_system
+from utils.fake_currency_views import FakeWalletView, FakeLeaderboardView, FakeNotificationPreferencesView
+from utils.monetization import PurchaseNotificationView
 import signal
 import atexit
 import time
@@ -9234,6 +9237,207 @@ class WipeAllPurchasesConfirmationView(discord.ui.View):
     async def on_timeout(self):
         """Handle view timeout"""
         self.clear_items()
+
+# ==================== FAKE CURRENCY SLASH COMMANDS ====================
+# Completely separate from real money gambling operations
+
+@bot.tree.command(name="fake-wallet", description="View your fake currency wallet for practice gambling")
+async def fake_wallet_command(interaction: discord.Interaction):
+    """Display fake currency wallet with daily bonus and statistics"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        wallet = fake_currency_system.get_fake_wallet(interaction.user.id, interaction.guild.id)
+        view = FakeWalletView(interaction.user.id, interaction.guild.id)
+        embed = view.create_wallet_embed(wallet)
+        
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in fake-wallet command: {e}")
+        error_embed = discord.Embed(
+            title="❌ Wallet Error",
+            description="An error occurred while accessing your fake currency wallet.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
+
+@bot.tree.command(name="fake-leaderboard", description="View fake currency leaderboard for this server")
+@app_commands.describe(currency="Currency to display leaderboard for")
+@app_commands.choices(currency=[
+    app_commands.Choice(name="Fake Bitcoin", value="btc"),
+    app_commands.Choice(name="Fake Ethereum", value="eth")
+])
+async def fake_leaderboard_command(interaction: discord.Interaction, currency: str = "btc"):
+    """Display fake currency leaderboard"""
+    await interaction.response.defer()
+    
+    try:
+        view = FakeLeaderboardView(interaction.guild.id, currency)
+        embed = await view.create_leaderboard_embed(interaction.client)
+        
+        await interaction.followup.send(embed=embed, view=view)
+        
+    except Exception as e:
+        logger.error(f"Error in fake-leaderboard command: {e}")
+        error_embed = discord.Embed(
+            title="❌ Leaderboard Error",
+            description="An error occurred while loading the fake currency leaderboard.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed)
+
+@bot.tree.command(name="fake-transactions", description="View your fake currency transaction history")
+async def fake_transactions_command(interaction: discord.Interaction):
+    """Display fake currency transaction history"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        transactions = fake_currency_system.get_fake_transaction_history(interaction.user.id, interaction.guild.id)
+        
+        embed = discord.Embed(
+            title="📋 Fake Currency Transaction History",
+            description="*Recent fake currency transactions for practice gambling*",
+            color=0x3498db,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        if not transactions:
+            embed.add_field(
+                name="📭 No Transactions",
+                value="You haven't made any fake currency transactions yet.\nUse `/fake-wallet` to claim your daily bonus!",
+                inline=False
+            )
+        else:
+            transaction_text = ""
+            for tx in transactions[:15]:  # Show last 15 transactions
+                amount_str = f"+{tx['amount']:.6f}" if tx['amount'] >= 0 else f"{tx['amount']:.6f}"
+                transaction_text += f"**{tx['transaction_type'].replace('_', ' ').title()}**\n"
+                transaction_text += f"{'📈' if tx['amount'] >= 0 else '📉'} {amount_str} fake {tx['currency'].upper()}\n"
+                if tx['description']:
+                    transaction_text += f"*{tx['description']}*\n"
+                transaction_text += f"<t:{int(datetime.fromisoformat(tx['created_at']).timestamp())}:R>\n\n"
+            
+            embed.add_field(
+                name="💰 Recent Transactions",
+                value=transaction_text[:1024] if transaction_text else "No transactions found",
+                inline=False
+            )
+            
+            # Get wallet summary
+            wallet = fake_currency_system.get_fake_wallet(interaction.user.id, interaction.guild.id)
+            embed.add_field(
+                name="📊 Current Balance",
+                value=f"🟡 **{wallet['fake_btc']:.6f} Fake BTC**\n🔵 **{wallet['fake_eth']:.4f} Fake ETH**",
+                inline=True
+            )
+            embed.add_field(
+                name="📈 Lifetime Stats",
+                value=f"✅ **Earned:** {wallet['total_earned']:.6f}\n❌ **Lost:** {wallet['total_lost']:.6f}",
+                inline=True
+            )
+        
+        embed.set_footer(text="⚠️ This is fake currency for practice gambling only!")
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in fake-transactions command: {e}")
+        error_embed = discord.Embed(
+            title="❌ Transaction Error",
+            description="An error occurred while loading your transaction history.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
+
+@bot.tree.command(name="fake-notifications", description="Configure fake currency notification preferences")
+async def fake_notifications_command(interaction: discord.Interaction):
+    """Manage fake currency notification preferences"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        view = FakeNotificationPreferencesView(interaction.user.id, interaction.guild.id)
+        embed = await view.create_preferences_embed()
+        
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in fake-notifications command: {e}")
+        error_embed = discord.Embed(
+            title="❌ Notification Error",
+            description="An error occurred while loading notification preferences.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
+
+@bot.tree.command(name="fake-stats", description="View fake currency statistics for this server")
+async def fake_stats_command(interaction: discord.Interaction):
+    """Display fake currency server statistics"""
+    await interaction.response.defer()
+    
+    try:
+        stats = fake_currency_system.get_fake_stats(interaction.guild.id)
+        
+        embed = discord.Embed(
+            title="📊 Fake Currency Server Statistics",
+            description=f"*Statistics for {interaction.guild.name}*",
+            color=0xf39c12,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        embed.add_field(
+            name="👥 User Statistics",
+            value=f"**Total Users:** {stats['total_users']}\n**Active Wallets:** {stats['total_users']}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="💰 Currency Totals",
+            value=f"🟡 **Total Fake BTC:** {stats['total_btc']:.6f}\n🔵 **Total Fake ETH:** {stats['total_eth']:.4f}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="📈 Economic Activity",
+            value=f"✅ **Total Earned:** {stats['total_earned']:.6f}\n❌ **Total Lost:** {stats['total_lost']:.6f}\n📊 **Net Activity:** {stats['total_earned'] - stats['total_lost']:+.6f}",
+            inline=True
+        )
+        
+        embed.set_footer(text="⚠️ All values are fake currency for practice gambling only!")
+        
+        await interaction.followup.send(embed=embed)
+        
+    except Exception as e:
+        logger.error(f"Error in fake-stats command: {e}")
+        error_embed = discord.Embed(
+            title="❌ Statistics Error",
+            description="An error occurred while loading server statistics.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed)
+
+# ==================== PERSISTENT VIEW HANDLERS ====================
+
+@bot.event
+async def on_ready():
+    """Bot ready event - register persistent views"""
+    try:
+        # Register existing persistent views
+        bot.add_view(PurchaseNotificationView())
+        bot.add_view(RestartConfirmationView())
+        bot.add_view(LicenseActivationView())
+        
+        # Register fake currency persistent views
+        bot.add_view(FakeWalletView(0, 0))  # Template view for persistence
+        bot.add_view(FakeLeaderboardView(0))  # Template view for persistence
+        bot.add_view(FakeNotificationPreferencesView(0, 0))  # Template view for persistence
+        
+        logger.info("All persistent views registered successfully including fake currency views")
+        
+    except Exception as e:
+        logger.error(f"Error registering persistent views: {e}")
+
+# ==================== MAIN EXECUTION ====================
 
 if __name__ == "__main__":
     # Get bot token from environment
