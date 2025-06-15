@@ -23,7 +23,9 @@ class CryptoCasinoSystem:
     
     def __init__(self):
         self.db_path = "casino.db"
+        self.auth_db_path = "casino_auth.db"  # Separate database for authorization
         self.init_database()
+        self.init_auth_database()
         
         # Game settings
         self.games = {
@@ -222,25 +224,81 @@ class CryptoCasinoSystem:
         conn.close()
         logger.info("Casino database initialized successfully")
     
-    def get_user_account(self, user_id: int) -> Optional[Dict]:
-        """Get user casino account or create if doesn't exist"""
-        conn = sqlite3.connect(self.db_path)
+    def init_auth_database(self):
+        """Initialize separate authorization database to prevent locking conflicts"""
+        conn = sqlite3.connect(self.auth_db_path, timeout=30.0)
+        conn.execute('PRAGMA journal_mode=WAL')
+        conn.execute('PRAGMA synchronous=NORMAL')
+        conn.execute('PRAGMA busy_timeout=30000')
         cursor = conn.cursor()
         
-        cursor.execute('SELECT * FROM casino_users WHERE user_id = ?', (user_id,))
-        account = cursor.fetchone()
+        # Authorized users table (isolated from main casino database)
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS authorized_users (
+                user_id INTEGER PRIMARY KEY,
+                authorized_by INTEGER,
+                authorization_level TEXT DEFAULT 'basic',
+                real_money_enabled BOOLEAN DEFAULT TRUE,
+                authorization_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                notes TEXT
+            )
+        ''')
         
-        if not account:
-            # Create new account
-            cursor.execute('''
-                INSERT INTO casino_users (user_id) VALUES (?)
-            ''', (user_id,))
-            conn.commit()
-            
-            cursor.execute('SELECT * FROM casino_users WHERE user_id = ?', (user_id,))
-            account = cursor.fetchone()
-        
+        conn.commit()
         conn.close()
+        logger.info("Casino authorization database initialized successfully")
+    
+    def get_user_account(self, user_id: int) -> Optional[Dict]:
+        """Get user casino account or create if doesn't exist with retry mechanism"""
+        import time
+        import random
+        
+        max_retries = 5
+        base_delay = 0.1
+        
+        for attempt in range(max_retries):
+            try:
+                conn = sqlite3.connect(self.db_path, timeout=20.0)
+                conn.execute('PRAGMA journal_mode=WAL')
+                conn.execute('PRAGMA synchronous=NORMAL')
+                conn.execute('PRAGMA busy_timeout=30000')
+                cursor = conn.cursor()
+                
+                try:
+                    cursor.execute('SELECT * FROM casino_users WHERE user_id = ?', (user_id,))
+                    account = cursor.fetchone()
+                    
+                    if not account:
+                        # Create new account
+                        cursor.execute('''
+                            INSERT INTO casino_users (user_id) VALUES (?)
+                        ''', (user_id,))
+                        conn.commit()
+                        
+                        cursor.execute('SELECT * FROM casino_users WHERE user_id = ?', (user_id,))
+                        account = cursor.fetchone()
+                    
+                    break  # Success, exit retry loop
+                    
+                except Exception as e:
+                    conn.rollback()
+                    raise e
+                finally:
+                    conn.close()
+                    
+            except sqlite3.OperationalError as e:
+                if "database is locked" in str(e) and attempt < max_retries - 1:
+                    # Exponential backoff with jitter
+                    delay = base_delay * (2 ** attempt) + random.uniform(0, 0.1)
+                    logger.warning(f"Database locked in get_user_account, retrying in {delay:.2f}s (attempt {attempt + 1}/{max_retries})")
+                    time.sleep(delay)
+                    continue
+                else:
+                    logger.error(f"Failed to get user account {user_id} after {max_retries} attempts: {e}")
+                    raise e
+            except Exception as e:
+                logger.error(f"Failed to get user account {user_id}: {e}")
+                raise e
         
         if account:
             return {
@@ -282,7 +340,10 @@ class CryptoCasinoSystem:
     
     def is_user_authorized(self, user_id: int) -> bool:
         """Check if user is authorized for real money gambling"""
-        conn = sqlite3.connect(self.db_path)
+        conn = sqlite3.connect(self.auth_db_path, timeout=30.0)
+        conn.execute('PRAGMA journal_mode=WAL')
+        conn.execute('PRAGMA synchronous=NORMAL')
+        conn.execute('PRAGMA busy_timeout=30000')
         cursor = conn.cursor()
         
         cursor.execute('SELECT user_id FROM authorized_users WHERE user_id = ?', (user_id,))
@@ -292,11 +353,12 @@ class CryptoCasinoSystem:
         return result is not None
     
     def authorize_user(self, user_id: int, authorized_by: int, notes: str = ""):
-        """Authorize user for real money gambling"""
-        # Ensure user account exists first
-        self.get_user_account(user_id)
-        
-        conn = sqlite3.connect(self.db_path, timeout=10.0)
+        """Authorize user for real money gambling using separate authorization database"""
+        # Use separate authorization database to prevent locking conflicts
+        conn = sqlite3.connect(self.auth_db_path, timeout=30.0)
+        conn.execute('PRAGMA journal_mode=WAL')
+        conn.execute('PRAGMA synchronous=NORMAL')
+        conn.execute('PRAGMA busy_timeout=30000')
         cursor = conn.cursor()
         
         try:
@@ -305,18 +367,38 @@ class CryptoCasinoSystem:
                 VALUES (?, ?, ?, CURRENT_TIMESTAMP, TRUE)
             ''', (user_id, authorized_by, notes))
             
-            # Activate user account
-            cursor.execute('''
-                UPDATE casino_users SET is_activated = TRUE, last_active = CURRENT_TIMESTAMP 
-                WHERE user_id = ?
-            ''', (user_id,))
-            
             conn.commit()
             logger.info(f"User {user_id} authorized for real money gambling by {authorized_by}")
+            
+            # Separately activate user account in main database (non-blocking)
+            try:
+                self._activate_user_account(user_id)
+            except Exception as e:
+                logger.warning(f"Failed to activate user account {user_id}, but authorization succeeded: {e}")
             
         except Exception as e:
             conn.rollback()
             logger.error(f"Failed to authorize user {user_id}: {e}")
+            raise e
+        finally:
+            conn.close()
+    
+    def _activate_user_account(self, user_id: int):
+        """Activate user account in main database"""
+        # Ensure user account exists first
+        self.get_user_account(user_id)
+        
+        conn = sqlite3.connect(self.db_path, timeout=10.0)
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute('''
+                UPDATE casino_users SET is_activated = TRUE, last_active = CURRENT_TIMESTAMP 
+                WHERE user_id = ?
+            ''', (user_id,))
+            conn.commit()
+        except Exception as e:
+            conn.rollback()
             raise e
         finally:
             conn.close()
