@@ -40,6 +40,9 @@ class CryptoCasinoSystem:
             'eth': 'https://api.etherscan.io/api'
         }
         
+        # House wallet system integration (will be set in bot.py)
+        self.house_wallet = None  # type: HouseWalletSystem | None
+        
     def init_database(self):
         """Initialize casino database with all required tables"""
         conn = sqlite3.connect(self.db_path)
@@ -346,32 +349,45 @@ class CryptoCasinoSystem:
     
     async def process_deposit(self, user_id: int, currency: str, amount: float, tx_hash: str):
         """Process cryptocurrency deposit - integrates with house wallet system"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
         # Verify transaction exists on blockchain (simplified validation)
         if not self.verify_blockchain_transaction(tx_hash, currency, amount):
             raise ValueError("Invalid or unconfirmed transaction")
         
-        # Record transaction
-        cursor.execute('''
-            INSERT INTO transactions (user_id, transaction_type, currency, amount, tx_hash, status) 
-            VALUES (?, 'deposit', ?, ?, ?, 'completed')
-        ''', (user_id, currency.upper(), amount, tx_hash))
+        # Ensure user account exists
+        self.get_user_account(user_id)
         
-        # Update user balance
-        self.update_user_balance(user_id, currency.lower(), amount, 'add')
+        conn = sqlite3.connect(self.db_path, timeout=10.0)
+        cursor = conn.cursor()
         
-        # Update house wallet system
-        if hasattr(self, 'house_wallet'):
-            self.house_wallet.update_house_balance(currency.lower(), amount * 0.05, 'add')  # 5% house edge
-            self.house_wallet.update_user_wallet_activity(user_id, currency.lower(), 
-                                                         deposit_amount=amount, balance_change=amount)
-        
-        conn.commit()
-        conn.close()
-        
-        logger.info(f"Processed {currency} deposit of {amount} for user {user_id}")
+        try:
+            # Record transaction
+            cursor.execute('''
+                INSERT INTO transactions (user_id, transaction_type, currency, amount, tx_hash, status) 
+                VALUES (?, 'deposit', ?, ?, ?, 'completed')
+            ''', (user_id, currency.upper(), amount, tx_hash))
+            
+            # Update user balance
+            cursor.execute(f'''
+                UPDATE casino_users 
+                SET {currency.lower()}_balance = {currency.lower()}_balance + ?, 
+                    last_active = CURRENT_TIMESTAMP 
+                WHERE user_id = ?
+            ''', (amount, user_id))
+            
+            # Update house wallet system
+            if self.house_wallet:
+                self.house_wallet.update_house_balance(currency.lower(), amount * 0.05, 'add')  # 5% house edge
+                self.house_wallet.update_user_wallet_activity(user_id, currency.lower(), 
+                                                             deposit_amount=amount, balance_change=amount)
+            
+            conn.commit()
+            logger.info(f"Processed {currency} deposit of {amount} for user {user_id}")
+            
+        except Exception as e:
+            conn.rollback()
+            raise e
+        finally:
+            conn.close()
     
     def verify_blockchain_transaction(self, tx_hash: str, currency: str, amount: float) -> bool:
         """Verify transaction exists on blockchain"""
@@ -403,29 +419,39 @@ class CryptoCasinoSystem:
         # Execute real blockchain transaction
         tx_hash = await self.execute_blockchain_withdrawal(currency, amount, address)
         
-        conn = sqlite3.connect(self.db_path)
+        conn = sqlite3.connect(self.db_path, timeout=10.0)
         cursor = conn.cursor()
         
-        # Record withdrawal transaction
-        cursor.execute('''
-            INSERT INTO transactions (user_id, transaction_type, currency, amount, address, tx_hash, status) 
-            VALUES (?, 'withdrawal', ?, ?, ?, ?, 'pending')
-        ''', (user_id, currency.upper(), amount, address, tx_hash))
-        
-        # Subtract from user balance
-        self.update_user_balance(user_id, currency.lower(), amount, 'subtract')
-        
-        # Update house wallet system
-        if hasattr(self, 'house_wallet'):
-            self.house_wallet.update_house_balance(currency.lower(), amount, 'subtract')
-            self.house_wallet.update_user_wallet_activity(user_id, currency.lower(), 
-                                                         withdrawal_amount=amount, balance_change=-amount)
-        
-        conn.commit()
-        conn.close()
-        
-        logger.info(f"Processed {currency} withdrawal of {amount} for user {user_id}")
-        return tx_hash
+        try:
+            # Record withdrawal transaction
+            cursor.execute('''
+                INSERT INTO transactions (user_id, transaction_type, currency, amount, address, tx_hash, status) 
+                VALUES (?, 'withdrawal', ?, ?, ?, ?, 'pending')
+            ''', (user_id, currency.upper(), amount, address, tx_hash))
+            
+            # Subtract from user balance
+            cursor.execute(f'''
+                UPDATE casino_users 
+                SET {currency.lower()}_balance = {currency.lower()}_balance - ?, 
+                    last_active = CURRENT_TIMESTAMP 
+                WHERE user_id = ? AND {currency.lower()}_balance >= ?
+            ''', (amount, user_id, amount))
+            
+            # Update house wallet system
+            if self.house_wallet:
+                self.house_wallet.update_house_balance(currency.lower(), amount, 'subtract')
+                self.house_wallet.update_user_wallet_activity(user_id, currency.lower(), 
+                                                             withdrawal_amount=amount, balance_change=-amount)
+            
+            conn.commit()
+            logger.info(f"Processed {currency} withdrawal of {amount} for user {user_id}")
+            return tx_hash
+            
+        except Exception as e:
+            conn.rollback()
+            raise e
+        finally:
+            conn.close()
     
     def validate_crypto_address(self, address: str, currency: str) -> bool:
         """Validate cryptocurrency address format"""

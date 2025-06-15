@@ -123,6 +123,8 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Successfully debugged and completed real cryptocurrency deposit/withdrawal functionality with proper Bitcoin and Ethereum transaction processing, fixed database locking issues, improved blockchain transaction verification, and integrated house wallet system for seamless real cryptocurrency transactions between users and house wallet
+- June 15, 2025. ✓ Completed comprehensive testing of real crypto functionality showing address generation working correctly, withdrawal processing operational with proper transaction hashes, house wallet integration tracking all transactions, and security features properly rejecting invalid transactions
 - June 15, 2025. ✓ Completed fake currency system implementation with 5 new slash commands (/fake-wallet, /fake-leaderboard, /fake-transactions, /fake-notifications, /fake-stats) providing complete separation from real money operations with daily bonuses, transaction history, notification preferences, and server statistics for practice gambling
 - June 15, 2025. ✓ Created FakeWalletView, FakeLeaderboardView, and FakeNotificationPreferencesView with interactive Discord interfaces for fake currency management, daily bonus claiming, balance tracking, and preference configuration completely isolated from real cryptocurrency systems
 - June 15, 2025. ✓ Enhanced bot with 70+ total slash commands across all systems including fake currency (5 commands), crypto gift drops (3 commands), house wallet (4 commands), crypto gifting (4 commands), casino (8 commands), advanced casino (5 commands), AQW search (2 commands), and core verification/admin commands
