@@ -31,10 +31,10 @@ const sessionConfig = {
   resave: false,
   saveUninitialized: false,
   cookie: {
-    secure: true, // Always use secure cookies in Replit
+    secure: true, // Always secure in Replit HTTPS environment
     httpOnly: true,
     maxAge: 24 * 60 * 60 * 1000, // 24 hours
-    sameSite: 'lax' // Allow cross-site for OAuth flow
+    sameSite: 'none' // Required for cross-origin OAuth in iframe/embed contexts
   }
 };
 
@@ -69,15 +69,18 @@ passport.deserializeUser((user, done) => {
 // Middleware to check if user is authenticated
 const requireAuth = (req, res, next) => {
   console.log('RequireAuth check - Authenticated:', req.isAuthenticated());
+  console.log('RequireAuth check - User:', req.user ? req.user.id : 'none');
+  console.log('RequireAuth check - Session ID:', req.sessionID);
   console.log('RequireAuth check - Original URL:', req.originalUrl);
   
-  if (req.isAuthenticated()) {
+  if (req.isAuthenticated() && req.user) {
     return next();
   }
   
   // Store the original URL they were trying to access
   req.session.returnTo = req.originalUrl;
   console.log('Storing return URL in session:', req.originalUrl);
+  console.log('Redirecting to Discord OAuth');
   res.redirect('/auth/discord');
 };
 
