@@ -354,6 +354,7 @@ app.get('/auth/discord/callback',
     try {
       console.log('Auth callback - User authenticated:', req.user ? 'Yes' : 'No');
       console.log('Auth callback - User ID:', req.user?.id);
+      console.log('Auth callback - Session ID:', req.sessionID);
       console.log('Auth callback - Host:', req.get('host'));
       
       if (!req.user) {
@@ -367,15 +368,22 @@ app.get('/auth/discord/callback',
       req.user.guilds = guilds;
       console.log('Fetched guilds count:', guilds.length);
       
-      // Ensure HTTPS redirect URL
-      const protocol = req.get('x-forwarded-proto') || 'https';
-      const host = req.get('host');
-      const returnTo = req.session.returnTo || '/bot-dashboard';
-      const fullReturnUrl = returnTo.startsWith('http') ? returnTo : `${protocol}://${host}${returnTo}`;
-      
-      console.log('Redirecting to:', fullReturnUrl);
-      delete req.session.returnTo;
-      res.redirect(fullReturnUrl);
+      // Save session explicitly to ensure persistence
+      req.session.save((err) => {
+        if (err) {
+          console.error('Session save error:', err);
+        }
+        
+        // Ensure HTTPS redirect URL
+        const protocol = req.get('x-forwarded-proto') || 'https';
+        const host = req.get('host');
+        const returnTo = req.session.returnTo || '/bot-dashboard';
+        const fullReturnUrl = returnTo.startsWith('http') ? returnTo : `${protocol}://${host}${returnTo}`;
+        
+        console.log('Session saved, redirecting to:', fullReturnUrl);
+        delete req.session.returnTo;
+        res.redirect(fullReturnUrl);
+      });
     } catch (error) {
       console.error('Error in auth callback:', error);
       res.redirect('/auth/error');
