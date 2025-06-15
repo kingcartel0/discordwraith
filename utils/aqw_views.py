@@ -188,17 +188,54 @@ class ImageNavigationView(discord.ui.View):
         if description:
             embed.description = description[:500] + "..." if len(description) > 500 else description
         
-        # Set main image if available with URL validation - show full image size
+        # Set main image if available with URL validation - display imgur.com as full gallery
         if self.images and self.current_image < len(self.images):
             image_url = self.images[self.current_image]
             if self._is_valid_image_url(image_url):
-                # Use full size image URL for better display
-                full_image_url = self._get_full_image_url(image_url)
-                embed.set_image(url=full_image_url)
+                # Use imgur.com URLs exactly as they appear without modification
+                if 'imgur.com' in image_url:
+                    # Display imgur.com images at full size without changing URLs
+                    embed.set_image(url=image_url)
+                else:
+                    # For other images, use the full URL method
+                    full_image_url = self._get_full_image_url(image_url)
+                    embed.set_image(url=full_image_url)
                 
-                # Simple footer with navigation info if multiple images
+                # Add comprehensive gallery information for multiple images
                 if len(self.images) > 1:
-                    embed.set_footer(text=f"Image {self.current_image + 1} of {len(self.images)} • Use ◀ ▶ to navigate")
+                    # Count imgur.com vs wiki images
+                    imgur_count = self.data.get('imgur_count', 0)
+                    wiki_count = self.data.get('wiki_count', 0)
+                    
+                    # Create gallery field with image source breakdown
+                    gallery_info = f"**Total Images:** {len(self.images)}\n"
+                    if imgur_count > 0:
+                        gallery_info += f"📸 Imgur.com: {imgur_count}\n"
+                    if wiki_count > 0:
+                        gallery_info += f"🌐 Wiki Images: {wiki_count}\n"
+                    
+                    # Show current image source
+                    current_image_url = self.images[self.current_image]
+                    if 'imgur.com' in current_image_url:
+                        gallery_info += f"\n**Current:** Imgur.com Gallery Image"
+                    else:
+                        gallery_info += f"\n**Current:** Wiki Image"
+                    
+                    embed.add_field(
+                        name="🖼️ Image Gallery",
+                        value=gallery_info,
+                        inline=False
+                    )
+                    
+                    embed.set_footer(text=f"Image {self.current_image + 1} of {len(self.images)} • Use ◀ ▶ to navigate gallery")
+                else:
+                    # Single image - show source information
+                    if self.images:
+                        current_image_url = self.images[0]
+                        if 'imgur.com' in current_image_url:
+                            embed.set_footer(text="Imgur.com Gallery Image • AQW Wiki")
+                        else:
+                            embed.set_footer(text="Wiki Image • AQW Wiki")
             else:
                 embed.set_footer(text=f"Image {self.current_image + 1} unavailable • AQW Wiki")
         else:

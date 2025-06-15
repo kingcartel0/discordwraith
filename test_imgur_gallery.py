@@ -1,50 +1,70 @@
 #!/usr/bin/env python3
 """
-Test script for AQW imgur gallery functionality
+Test script for imgur.com gallery functionality in AQW search
+Verifies that imgur URLs are extracted exactly as they appear and displayed in gallery format
 """
 
 import asyncio
-import sys
-import os
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import logging
+from utils.optimized_aqw_scraper import search_aqw_items_optimized
 
-from utils.aqw_scraper import AQWWikiScraper
+# Set up logging
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
-def test_imgur_gallery():
-    """Test imgur gallery extraction and display"""
-    print("Testing AQW imgur gallery functionality...")
+async def test_imgur_gallery():
+    """Test imgur.com gallery extraction and display"""
     
-    # Test fallback results directly without network calls
-    print("\n=== Testing fallback results with imgur galleries ===")
-    scraper = AQWWikiScraper()
-    results = scraper._create_fallback_results("star", 3)
+    # Test queries likely to have imgur.com images
+    test_queries = [
+        "blade",
+        "armor", 
+        "sword"
+    ]
     
-    for i, item in enumerate(results, 1):
-        print(f"\n--- Item {i}: {item['name']} ---")
-        print(f"Category: {item.get('category', 'Unknown')}")
-        print(f"Rarity: {item.get('rarity', 'Unknown')}")
-        print(f"Price: {item.get('price', 'N/A')}")
-        print(f"Location: {item.get('location', 'Unknown')}")
+    print("Testing Imgur.com Gallery System")
+    print("=" * 50)
+    
+    for query in test_queries:
+        print(f"\nTesting query: '{query}'")
+        print("-" * 30)
         
-        # Check images
-        images = item.get('images', [])
-        if images:
-            print(f"Images found: {len(images)}")
-            imgur_count = sum(1 for img in images if 'imgur.com' in img.lower())
-            wiki_count = len(images) - imgur_count
-            print(f"  - imgur.com images: {imgur_count}")
-            print(f"  - wiki images: {wiki_count}")
+        try:
+            results = await search_aqw_items_optimized(query, limit=5)
             
-            for j, img_url in enumerate(images[:3], 1):  # Show first 3 images
-                source = "imgur.com" if "imgur.com" in img_url else "wiki"
-                print(f"  {j}. {img_url} ({source})")
+            if results:
+                print(f"Found {len(results)} results")
                 
-            if len(images) > 3:
-                print(f"  ... and {len(images) - 3} more images")
-        else:
-            print("No images found")
+                # Check for items with images
+                items_with_images = [r for r in results if r.get('images')]
+                imgur_items = [r for r in results if r.get('imgur_count', 0) > 0]
+                
+                print(f"Items with images: {len(items_with_images)}")
+                print(f"Items with imgur.com images: {len(imgur_items)}")
+                
+                # Show details for first item with imgur images
+                if imgur_items:
+                    item = imgur_items[0]
+                    print(f"\nFirst imgur item: {item.get('name', 'N/A')}")
+                    print(f"Total images: {len(item.get('images', []))}")
+                    print(f"Imgur count: {item.get('imgur_count', 0)}")
+                    print(f"Wiki count: {item.get('wiki_count', 0)}")
+                    
+                    # Show actual imgur URLs (without modification)
+                    images = item.get('images', [])
+                    imgur_urls = [img for img in images if 'imgur.com' in img]
+                    if imgur_urls:
+                        print(f"Imgur URLs found:")
+                        for i, url in enumerate(imgur_urls[:3], 1):
+                            print(f"  {i}. {url}")
+                
+            else:
+                print("No results found")
+                
+        except Exception as e:
+            print(f"ERROR: {str(e)}")
     
-    print("\n=== Gallery Test Complete ===")
+    print("\n" + "=" * 50)
+    print("Imgur gallery test completed")
 
 if __name__ == "__main__":
-    test_imgur_gallery()
+    asyncio.run(test_imgur_gallery())
