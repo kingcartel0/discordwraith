@@ -119,10 +119,14 @@ class OptimizedAQWWikiScraper:
                 href = str(link.get('href', ''))
                 text_lower = text.lower()
                 
-                # Skip system links
+                # Skip system links and category pages - only show individual items/locations/quests
                 if not text or len(text) < 3 or not href:
                     continue
-                if any(skip in href for skip in ['/system:', '/admin:', '/category:', '/tag:']):
+                if any(skip in href for skip in ['/system:', '/admin:', '/category:', '/tag:', '/talk:', '/help:']):
+                    continue
+                
+                # Only allow individual item/location/quest pages, not general category listings
+                if self._is_category_page(href, text):
                     continue
                 
                 # Enhanced matching logic
