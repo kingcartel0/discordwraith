@@ -7774,6 +7774,25 @@ async def casino_deposit_command(interaction: discord.Interaction, currency: str
     await interaction.response.defer(ephemeral=True)
     
     try:
+        # Check if user is authorized for real money gambling
+        is_authorized = casino_system.is_user_authorized(interaction.user.id)
+        
+        if not is_authorized:
+            embed = discord.Embed(
+                title="❌ Authorization Required",
+                description="You must be authorized for real money gambling to deposit cryptocurrency.",
+                color=0xff0000
+            )
+            embed.add_field(
+                name="What You Can Do",
+                value="• Use `/casino` to access fake money gambling\n"
+                      "• Contact bot managers for real money authorization\n"
+                      "• Practice with fake currency while waiting for authorization",
+                inline=False
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
         currency = currency.lower()
         if currency not in ['btc', 'eth']:
             await interaction.followup.send("Invalid currency. Use 'btc' or 'eth'.", ephemeral=True)
@@ -7828,6 +7847,25 @@ async def casino_withdraw_command(interaction: discord.Interaction, currency: st
     await interaction.response.defer(ephemeral=True)
     
     try:
+        # Check if user is authorized for real money gambling
+        is_authorized = casino_system.is_user_authorized(interaction.user.id)
+        
+        if not is_authorized:
+            embed = discord.Embed(
+                title="❌ Authorization Required",
+                description="You must be authorized for real money gambling to withdraw cryptocurrency.",
+                color=0xff0000
+            )
+            embed.add_field(
+                name="What You Can Do",
+                value="• Use `/casino` to access fake money gambling\n"
+                      "• Contact bot managers for real money authorization\n"
+                      "• Only authorized users can withdraw real cryptocurrency",
+                inline=False
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
         currency = currency.lower()
         if currency not in ['btc', 'eth']:
             await interaction.followup.send("Invalid currency. Use 'btc' or 'eth'.", ephemeral=True)
@@ -8160,7 +8198,33 @@ async def casino_mode_command(interaction: discord.Interaction):
     await interaction.response.defer(ephemeral=True)
     
     try:
-        # Initialize casino mode if needed
+        # Check if user is authorized for real money gambling
+        is_authorized = casino_system.is_user_authorized(interaction.user.id)
+        
+        if not is_authorized:
+            # User is not authorized - they can only use fake money mode
+            embed = discord.Embed(
+                title="🎰 Casino Mode - Fake Money Only",
+                description="You are currently **not authorized** for real money gambling.\n\n"
+                           "You can only use **fake money mode** until authorized by bot managers.",
+                color=0xffa500
+            )
+            embed.add_field(
+                name="Current Status",
+                value="❌ **Not Authorized** for real money\n✅ **Fake money mode** available",
+                inline=False
+            )
+            embed.add_field(
+                name="What You Can Do",
+                value="• Use `/casino` to access fake money casino\n"
+                      "• Practice with fake currency\n"
+                      "• Contact bot managers for real money authorization",
+                inline=False
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # User is authorized - show full mode management
         casino_system.initialize_casino_mode(interaction.guild_id, interaction.user.id)
         
         view = CasinoModeView(bot, interaction.guild_id, interaction.user.id)
