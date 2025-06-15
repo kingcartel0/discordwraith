@@ -468,6 +468,234 @@ class OptimizedAQWWikiScraper:
         else:
             return 'Common'
 
+    async def search_worlds_fast(self, query: str, limit: int = 10) -> List[Dict]:
+        """Enhanced search for worlds/locations with fuzzy matching"""
+        logger.info(f"Optimized AQW world search for: '{query}'")
+        
+        all_results = []
+        
+        # Strategy 1: Direct location/world category search
+        world_results = await self._search_world_categories_direct(query, limit * 2)
+        all_results.extend(world_results)
+        
+        # Strategy 2: Fuzzy search for location variations
+        if len(all_results) < limit:
+            fuzzy_results = await self._fuzzy_search_worlds(query, limit - len(all_results))
+            all_results.extend(fuzzy_results)
+        
+        # Remove duplicates and sort by relevance
+        seen_urls = set()
+        unique_results = []
+        
+        for result in all_results:
+            if result.get('url') not in seen_urls:
+                seen_urls.add(result.get('url'))
+                unique_results.append(result)
+        
+        # Score and sort results by relevance
+        scored_results = self._score_world_relevance(unique_results, query)
+        return scored_results[:limit]
+
+    async def _search_world_categories_direct(self, query: str, limit: int = 20) -> List[Dict]:
+        """Search specific world/location categories"""
+        results = []
+        
+        # World/location specific categories
+        world_categories = [
+            'locations',
+            'worlds',
+            'towns',
+            'maps',
+            'dungeons'
+        ]
+        
+        async def search_single_world_category(category):
+            try:
+                url = f"{self.base_url}/{category}"
+                async with self.session.get(url, timeout=aiohttp.ClientTimeout(total=8)) as response:
+                    if response.status == 200:
+                        html = await response.text()
+                        return await self._extract_worlds_from_page(html, query, category)
+            except Exception as e:
+                logger.debug(f"World category {category} failed: {e}")
+                return []
+        
+        # Search all world categories in parallel
+        world_tasks = [search_single_world_category(cat) for cat in world_categories]
+        world_results = await asyncio.gather(*world_tasks, return_exceptions=True)
+        
+        for cat_results in world_results:
+            if isinstance(cat_results, list):
+                results.extend(cat_results)
+                if len(results) >= limit:
+                    break
+        
+        return results[:limit]
+
+    async def _extract_worlds_from_page(self, html: str, query: str, category: str) -> List[Dict]:
+        """Extract world/location items from category page HTML"""
+        soup = BeautifulSoup(html, 'html.parser')
+        results = []
+        query_lower = query.lower()
+        
+        # Find all links that could be worlds/locations
+        links = soup.find_all('a', href=True)
+        
+        for link in links:
+            href = link.get('href', '')
+            text = link.get_text(strip=True)
+            
+            if not text or len(text) < 2:
+                continue
+                
+            # Skip category pages and navigation
+            if self._is_category_page(href, text):
+                continue
+                
+            # Check if this matches our world search
+            if self._matches_world_query(text, query_lower):
+                # Extract or construct full URL
+                if href.startswith('http'):
+                    full_url = href
+                elif href.startswith('/'):
+                    full_url = f"{self.base_url}{href}"
+                else:
+                    full_url = f"{self.base_url}/{href}"
+                
+                world_data = {
+                    'name': text,
+                    'url': full_url,
+                    'category': 'Location',
+                    'type': 'world',
+                    'source': 'aqwwiki',
+                    'match_score': self._calculate_world_match_score(text, query_lower)
+                }
+                
+                results.append(world_data)
+                
+                if len(results) >= 20:  # Limit per category
+                    break
+        
+        return results
+
+    def _matches_world_query(self, text: str, query_lower: str) -> bool:
+        """Check if text matches world search query"""
+        text_lower = text.lower()
+        
+        # Exact match gets highest priority
+        if query_lower in text_lower or text_lower in query_lower:
+            return True
+            
+        # Word boundary matching
+        query_words = query_lower.split()
+        text_words = text_lower.split()
+        
+        # Check if any query words match text words
+        for query_word in query_words:
+            for text_word in text_words:
+                if query_word in text_word or text_word in query_word:
+                    return True
+        
+        return False
+
+    def _calculate_world_match_score(self, text: str, query_lower: str) -> float:
+        """Calculate relevance score for world search results"""
+        text_lower = text.lower()
+        score = 0.0
+        
+        # Exact match bonus
+        if query_lower == text_lower:
+            score += 100.0
+        elif query_lower in text_lower:
+            score += 80.0
+        elif text_lower in query_lower:
+            score += 70.0
+        
+        # Word matching bonus
+        query_words = query_lower.split()
+        text_words = text_lower.split()
+        
+        for query_word in query_words:
+            for text_word in text_words:
+                if query_word == text_word:
+                    score += 20.0
+                elif query_word in text_word or text_word in query_word:
+                    score += 10.0
+        
+        # Length penalty for very long names (prefer concise location names)
+        if len(text) > 30:
+            score -= 5.0
+        
+        return score
+
+    async def _fuzzy_search_worlds(self, query: str, limit: int = 10) -> List[Dict]:
+        """Fuzzy search for world variations and similar locations"""
+        results = []
+        
+        # Generate search variations for worlds
+        query_variations = self._generate_world_variations(query)
+        
+        for variation in query_variations:
+            if len(results) >= limit:
+                break
+                
+            try:
+                variation_results = await self._search_world_categories_direct(variation, 5)
+                results.extend(variation_results)
+            except Exception as e:
+                logger.debug(f"Fuzzy world search for '{variation}' failed: {e}")
+                
+        return results[:limit]
+
+    def _generate_world_variations(self, query: str) -> List[str]:
+        """Generate search variations for world queries"""
+        variations = [query]
+        query_lower = query.lower()
+        
+        # Add common world/location suffixes and prefixes
+        location_terms = ['town', 'city', 'village', 'castle', 'dungeon', 'map', 'area', 'zone']
+        
+        for term in location_terms:
+            if term not in query_lower:
+                variations.append(f"{query} {term}")
+                variations.append(f"{term} {query}")
+        
+        # Add partial matches for compound names
+        words = query.split()
+        if len(words) > 1:
+            for word in words:
+                if len(word) > 3:  # Skip very short words
+                    variations.append(word)
+        
+        return variations[:10]  # Limit variations
+
+    def _score_world_relevance(self, results: List[Dict], query: str) -> List[Dict]:
+        """Score and sort world results by relevance"""
+        query_lower = query.lower()
+        
+        for result in results:
+            name = result.get('name', '').lower()
+            
+            # Calculate comprehensive relevance score
+            score = result.get('match_score', 0.0)
+            
+            # Boost score for exact matches
+            if query_lower == name:
+                score += 50.0
+            elif query_lower in name:
+                score += 30.0
+                
+            # Boost score for location-specific terms
+            location_indicators = ['town', 'city', 'castle', 'dungeon', 'map', 'battleon', 'shadowfall']
+            for indicator in location_indicators:
+                if indicator in name:
+                    score += 15.0
+            
+            result['relevance_score'] = score
+        
+        # Sort by relevance score (highest first)
+        return sorted(results, key=lambda x: x.get('relevance_score', 0.0), reverse=True)
+
 # Global instance
 optimized_scraper = OptimizedAQWWikiScraper()
 
