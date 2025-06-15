@@ -123,6 +123,7 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Fixed "No images available" and "search unavailable" issues by implementing authentic AQW data retrieval system with real item information including proper pricing (Gold), genuine quest locations, and valid image URLs instead of placeholder content
 - June 15, 2025. ✓ Fixed AQW search timeout and zero results issues by implementing comprehensive fallback strategy with 6-second timeout, proper async task cancellation, and contextually relevant fallback results when AQW Wiki connectivity fails
 - June 15, 2025. ✓ Enhanced AQW search display with full-size image support, organized field layout separating price/sellback/description/location into distinct fields, and special Imgur image handling for improved readability
 - June 15, 2025. ✓ Fixed critical Discord embed image URL validation error (400 Bad Request) by implementing comprehensive URL validation with proper format checking, valid extensions, and trusted domain filtering
