@@ -34,6 +34,8 @@ from utils.fake_currency_system import fake_currency_system
 from utils.fake_currency_views import FakeWalletView, FakeLeaderboardView, FakeNotificationPreferencesView
 from utils.fake_casino_views import FakeCasinoMainView
 from utils.monetization import PurchaseNotificationView
+from utils.coinflip_system import CoinflipSystem
+from utils.coinflip_views import CoinflipChallengeView, CoinflipChoiceView, CoinflipStatsView
 import signal
 import atexit
 import time
@@ -196,6 +198,14 @@ try:
     logger.info("House wallet system integrated with casino for real cryptocurrency transactions")
 except Exception as e:
     logger.error(f"Failed to initialize casino system database: {e}")
+
+# Initialize coinflip system
+coinflip_system = None
+try:
+    coinflip_system = CoinflipSystem()
+    logger.info("Coinflip system initialized successfully")
+except Exception as e:
+    logger.error(f"Failed to initialize coinflip system: {e}")
 
 if config and verifier and db and guild_config_db:
     logger.info("Core components initialized successfully")
@@ -10587,6 +10597,144 @@ async def on_ready():
         logger.error(f"Error registering persistent views: {e}")
         # Continue startup even if view registration fails
         pass
+
+# ================================================================================
+# COINFLIP SYSTEM COMMANDS
+# ================================================================================
+
+@bot.tree.command(name="coinflip", description="Challenge another user to a coinflip")
+@app_commands.describe(
+    user="The user to challenge",
+    amount="Amount to wager",
+    mode="Choose between real money or fake currency",
+    currency="Currency type for real money mode (btc or eth)"
+)
+@app_commands.choices(mode=[
+    app_commands.Choice(name="Real Money", value="real"),
+    app_commands.Choice(name="Fake Currency", value="fake")
+])
+@app_commands.choices(currency=[
+    app_commands.Choice(name="Bitcoin (BTC)", value="btc"),
+    app_commands.Choice(name="Ethereum (ETH)", value="eth")
+])
+async def coinflip_command(interaction: discord.Interaction, user: discord.Member, amount: float, mode: str, currency: str = "btc"):
+    """Create a coinflip challenge"""
+    # Check license status first for real money mode
+    if mode == "real":
+        is_licensed, license_embed, license_view = check_license_status(interaction)
+        if not is_licensed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+            return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    if coinflip_system is None:
+        await interaction.followup.send("❌ Coinflip system is not available.", ephemeral=True)
+        return
+    
+    # Validate amount
+    if amount <= 0:
+        await interaction.followup.send("❌ Amount must be greater than 0.", ephemeral=True)
+        return
+    
+    # Can't challenge yourself
+    if user.id == interaction.user.id:
+        await interaction.followup.send("❌ You cannot challenge yourself.", ephemeral=True)
+        return
+    
+    # Check balance for real money mode
+    if mode == "real":
+        # Check if both users are authorized for real money gambling
+        if not casino_system.is_user_authorized(interaction.user.id):
+            await interaction.followup.send("❌ You are not authorized for real money gambling. Contact a bot manager.", ephemeral=True)
+            return
+        
+        if not casino_system.is_user_authorized(user.id):
+            await interaction.followup.send(f"❌ {user.mention} is not authorized for real money gambling.", ephemeral=True)
+            return
+        
+        # Check challenger's balance
+        balance = casino_system.get_balance(interaction.user.id)
+        currency_balance = balance.get(currency, 0)
+        if currency_balance < amount:
+            await interaction.followup.send(
+                f"❌ Insufficient balance. You need {amount:.8f} {currency.upper()} but only have {currency_balance:.8f}.", 
+                ephemeral=True
+            )
+            return
+    else:
+        # Check fake currency balance
+        balance = fake_currency_system.get_balance(interaction.user.id, interaction.guild.id)
+        if balance < amount:
+            await interaction.followup.send(
+                f"❌ Insufficient fake currency balance. You need {amount:.2f} but only have {balance:.2f}.", 
+                ephemeral=True
+            )
+            return
+    
+    # Create challenge
+    challenge_id = coinflip_system.create_challenge(
+        interaction.user.id, 
+        interaction.guild.id, 
+        amount, 
+        currency if mode == "real" else "fake", 
+        mode
+    )
+    
+    if challenge_id:
+        # Create challenge view
+        view = CoinflipChallengeView(challenge_id, coinflip_system, casino_system, fake_currency_system)
+        
+        embed = discord.Embed(
+            title="🪙 Coinflip Challenge Created!",
+            description=f"{interaction.user.mention} challenges {user.mention} to a coinflip!",
+            color=0xf39c12
+        )
+        
+        embed.add_field(
+            name="💰 Wager",
+            value=f"{amount:.8f if mode == 'real' else amount:.2f} "
+                  f"{'Real' if mode == 'real' else 'Fake'} "
+                  f"{currency.upper() if mode == 'real' else 'Currency'}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🎯 Mode",
+            value="Real Money" if mode == "real" else "Practice Mode",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="⏰ Expires",
+            value="<t:{}:R>".format(int(coinflip_system.get_challenge(challenge_id)['expires_at'])),
+            inline=True
+        )
+        
+        embed.set_footer(text=f"Challenge ID: {challenge_id} • {user.display_name} can accept or challenger can cancel")
+        
+        await interaction.followup.send(f"{user.mention}", embed=embed, view=view)
+    else:
+        await interaction.followup.send("❌ Failed to create coinflip challenge.", ephemeral=True)
+
+@bot.tree.command(name="coinflip-stats", description="View your coinflip statistics")
+@app_commands.describe(mode="Filter statistics by mode")
+@app_commands.choices(mode=[
+    app_commands.Choice(name="All Games", value="all"),
+    app_commands.Choice(name="Real Money Only", value="real"),
+    app_commands.Choice(name="Fake Currency Only", value="fake")
+])
+async def coinflip_stats_command(interaction: discord.Interaction, mode: str = "all"):
+    """View coinflip statistics"""
+    await interaction.response.defer(ephemeral=True)
+    
+    if coinflip_system is None:
+        await interaction.followup.send("❌ Coinflip system is not available.", ephemeral=True)
+        return
+    
+    # Create stats view
+    view = CoinflipStatsView(interaction.user.id, coinflip_system)
+    await view.update_stats(interaction, mode)
 
 # ==================== MAIN EXECUTION ====================
 
