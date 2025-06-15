@@ -7505,7 +7505,7 @@ async def aqw_search_command(interaction: discord.Interaction, query: str, limit
     limit="Number of results to show (1-25, default: 10)"
 )
 async def aqw_worlds_command(interaction: discord.Interaction, query: str, limit: int = 10):
-    """Search for worlds/locations on AQW Wiki with detailed information and image navigation"""
+    """Search for worlds/locations on AQW Wiki with enhanced fuzzy matching and comprehensive search"""
     await interaction.response.defer()
     
     try:
@@ -7513,23 +7513,91 @@ async def aqw_worlds_command(interaction: discord.Interaction, query: str, limit
         if limit < 1 or limit > 25:
             limit = 10
         
-        # Import the search functions
-        from utils.aqw_scraper import search_aqw_worlds
+        # Import the optimized search functions and views
+        from utils.optimized_aqw_scraper import optimized_scraper
         from utils.aqw_views import SearchResultsView, create_search_embed
         
-        # Search for worlds
-        results = await search_aqw_worlds(query, limit)
+        logger.info(f"Starting optimized AQW world search for: '{query}'")
         
-        # Create embed and view
-        embed = create_search_embed(results, "worlds", query)
-        
-        if results:
-            view = SearchResultsView(results, "worlds", query, interaction.user.id)
-            await interaction.followup.send(embed=embed, view=view)
-        else:
-            await interaction.followup.send(embed=embed)
+        # Use the optimized scraper for comprehensive search
+        async with optimized_scraper as scraper:
+            # Search worlds using the enhanced fuzzy matching system
+            world_results = await scraper.search_worlds_fast(query, limit)
             
-        logger.info(f"AQW world search for '{query}' by {interaction.user.name} returned {len(results)} results")
+            # Also search items to provide comprehensive results like aqw-search
+            item_results = await scraper.search_items_fast(query, min(limit, 10))
+            
+            # Combine results with worlds prioritized
+            all_results = {
+                'worlds': world_results,
+                'items': item_results
+            }
+            
+            # Filter for world-specific results but include related items
+            primary_results = world_results
+            
+            # If no world results but item results exist, show some items
+            if not world_results and item_results:
+                # Take a few items as fallback but maintain world search context
+                primary_results = item_results[:5]
+                for item in primary_results:
+                    item['search_context'] = 'world_fallback'
+        
+        logger.info(f"Optimized world search found {len(world_results)} worlds and {len(item_results)} related items")
+        
+        # Create enhanced embed for world search
+        if primary_results:
+            try:
+                logger.info("Creating view with combined world and item results")
+                logger.info(f"  World results: {len(world_results)}")
+                logger.info(f"  Item results: {len(item_results)}")
+                
+                # Create the comprehensive search results view
+                view = SearchResultsView(primary_results, "worlds", query, interaction.user.id, all_results)
+                
+                # Create enhanced embed
+                embed = create_search_embed(primary_results, "worlds", query)
+                embed.add_field(
+                    name="Search Results",
+                    value=f"Found {len(world_results)} worlds and {len(item_results)} related items",
+                    inline=False
+                )
+                
+                await interaction.followup.send(embed=embed, view=view)
+                logger.info(f"Successfully sent world search results for '{query}'")
+                
+            except Exception as view_error:
+                logger.error(f"Error creating search view: {view_error}")
+                # Fallback to simple display
+                fallback_embed = discord.Embed(
+                    title="🗺️ AQW World Search Results",
+                    description=f"Found {len(primary_results)} results for '{query}'",
+                    color=0x3498db
+                )
+                for i, result in enumerate(primary_results[:10], 1):
+                    name = result.get('name', 'Unknown')
+                    category = result.get('category', 'Unknown')
+                    fallback_embed.add_field(
+                        name=f"{i}. {name}",
+                        value=f"Category: {category}",
+                        inline=False
+                    )
+                await interaction.followup.send(embed=fallback_embed)
+        else:
+            # No results found
+            no_results_embed = discord.Embed(
+                title="🔍 No Worlds Found",
+                description=f"No worlds found matching '{query}' on AQW Wiki.",
+                color=0xe74c3c
+            )
+            no_results_embed.add_field(
+                name="Suggestions",
+                value="• Try different keywords\n• Check your spelling\n• Try searching for partial names\n• Use `/aqw-search` for item searches",
+                inline=False
+            )
+            await interaction.followup.send(embed=no_results_embed)
+            
+        logger.info(f"AQW world search for '{query}' by {interaction.user.name} returned {len(primary_results)} results")
         
     except Exception as e:
         logger.error(f"Error in AQW world search: {e}")

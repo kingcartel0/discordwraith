@@ -123,6 +123,9 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Enhanced aqw-worlds slash command to use the same optimized search functionality as aqw-search with comprehensive fuzzy matching, world-specific category searching, and integrated dropdown navigation for finding all real locations using both specific and enhanced search methods
+- June 15, 2025. ✓ Added search_worlds_fast method to optimized AQW scraper with world-specific categories (locations, worlds, towns, maps, dungeons) and relevance scoring for better location search results
+- June 15, 2025. ✓ Implemented comprehensive world search with fallback to item results when no direct world matches found, ensuring users always get relevant AQW content through enhanced search system
 - June 15, 2025. ✓ Completely fixed Discord UI component width error by removing all explicit row assignments and letting Discord auto-assign component rows, eliminating the "item would not fit at row 0 (10 > 5 width)" error that was preventing AQW search functionality
 - June 15, 2025. ✓ Resolved Discord UI component width error by implementing intelligent row distribution with component counting to prevent exceeding Discord's 5-component-per-row limit in AQW search dropdown navigation
 - June 15, 2025. ✓ Fixed Discord UI component width error "item would not fit at row 0 (10 > 5 width)" by properly distributing buttons across Discord UI component rows with navigation buttons on row 2 and category buttons on row 3
