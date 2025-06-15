@@ -123,6 +123,8 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Fixed Discord select menu validation error (400 Bad Request error code 50035) with comprehensive option validation ensuring empty options arrays never reach Discord API preventing form validation failures
+- June 15, 2025. ✓ Added extensive debugging system for AQW search troubleshooting with detailed logging for SearchResultsView initialization, option creation, and error handling with emergency fallback mechanisms
 - June 15, 2025. ✓ Enhanced AQW search with comprehensive fuzzy matching that finds both specific items like "golden star sword" and "dark caster" as well as similar items using intelligent word combinations, synonym matching, and partial search variations for complete search coverage
 - June 15, 2025. ✓ Implemented comprehensive dropdown navigation system with SearchResultsView showing all search results in organized select menus with proper validation, pagination support, and seamless switching between items and worlds
 - June 15, 2025. ✓ Integrated enhanced matching algorithm with word boundary detection, character difference tolerance, and contextual relevance scoring to improve finding specific real items while maintaining authentic data retrieval
