@@ -403,7 +403,7 @@ class CoinflipChoiceView(discord.ui.View):
             
             # Execute the flip
             result = self.coinflip_system.execute_flip(self.challenge_id, transfer_amount)
-            if not result:
+            if result is None:
                 # Refund on failure
                 if mode == 'real':
                     if amount == 0:
