@@ -7659,18 +7659,12 @@ async def aqw_search_command(interaction: discord.Interaction, query: str, limit
         from utils.optimized_aqw_scraper import search_aqw_items_optimized
         from utils.aqw_views import SearchResultsView
         
-        # Search for items using enhanced optimized search
-        results = await search_aqw_items_optimized(query, limit * 2)  # Get more results for better filtering
+        # Search for items using optimized search
+        results = await search_aqw_items_optimized(query, limit)
         
-        # Separate results by type for comprehensive navigation
-        items = [r for r in results if r.get('type') != 'world']
-        worlds = [r for r in results if r.get('type') == 'world']
-        
-        all_results = {'items': items, 'worlds': worlds}
-        
-        # Start with items if available, otherwise worlds
-        display_results = items if items else worlds
-        display_type = "items" if items else "worlds"
+        # Filter and process results
+        display_results = results[:limit] if results else []
+        display_type = "items"
         
         if display_results:
             # Debug logging for search results
@@ -7678,10 +7672,10 @@ async def aqw_search_command(interaction: discord.Interaction, query: str, limit
             for i, result in enumerate(display_results[:3]):
                 logger.info(f"  Result {i}: {result.get('name', 'Unknown')} - {result.get('category', 'Unknown')}")
             
-            # Create enhanced search results view with comprehensive navigation
+            # Create search results view
             try:
-                view = SearchResultsView(display_results, display_type, query, interaction.user.id, all_results)
-                embed = view.create_comprehensive_embed()
+                view = SearchResultsView(display_results, display_type, query, interaction.user.id)
+                embed = view.create_embed()
                 await interaction.followup.send(embed=embed, view=view)
             except Exception as view_error:
                 logger.error(f"Error creating search view: {view_error}")

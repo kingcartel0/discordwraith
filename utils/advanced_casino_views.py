@@ -484,7 +484,7 @@ class CasinoModeView(discord.ui.View):
                 )
                 
                 embed = await self.get_mode_embed()
-                await interaction.followup.edit_message(interaction.message.id, embed=embed, view=self)
+                await interaction.edit_original_response(embed=embed, view=self)
             else:
                 await interaction.followup.send(
                     "❌ Failed to switch to fake money mode.", ephemeral=True
@@ -522,7 +522,7 @@ class CasinoModeView(discord.ui.View):
                 )
                 
                 embed = await self.get_mode_embed()
-                await interaction.followup.edit_message(interaction.message.id, embed=embed, view=self)
+                await interaction.edit_original_response(embed=embed, view=self)
             else:
                 await interaction.followup.send(
                     "❌ Failed to switch to real money mode. Please try again.",
