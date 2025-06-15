@@ -294,6 +294,13 @@ class CoinflipChoiceView(discord.ui.View):
             
             await interaction.response.edit_message(embed=embed, view=self)
             
+            # Send lifecycle event
+            await self.coinflip_system._send_coinflip_lifecycle_event(
+                result['challenger_id'], result['challenged_id'], challenge['guild_id'],
+                result['amount'], result['currency'], result['mode'], result['coin_result'],
+                result['winner_id'], f"Regular coinflip completed - {result['amount']:.8f if mode == 'real' else result['amount']:.2f} {currency.upper() if mode == 'real' else 'Currency'} won"
+            )
+            
         except Exception as e:
             logger.error(f"Error executing coinflip: {e}")
             await interaction.response.send_message("❌ An error occurred during the coinflip.", ephemeral=True)
