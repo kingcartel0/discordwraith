@@ -123,7 +123,8 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
-- June 15, 2025. ✓ Enhanced AQW image display with direct image links in embed fields, showing current image source and clickable link alongside gallery navigation information for better user access
+- June 15, 2025. ✓ Modified AQW image extraction to preserve original imgur.com URLs exactly as they appear on wiki pages without modifying file extensions or URL structure for authentic display
+- June 15, 2025. ✓ Simplified AQW image display to show only the actual image in embeds with clean navigation footer, removing extra source links and count fields for cleaner presentation
 - June 15, 2025. ✓ Fixed AQW image gallery display redundancy by separating main embed image from gallery field content, showing available other images with source identification instead of duplicating the current image
 - June 15, 2025. ✓ Enhanced all AQW Wiki embed buttons with persistent custom IDs (aqw_previous, aqw_next, aqw_close, aqw_search_select, aqw_new_search) ensuring functionality survives bot restarts
 - June 15, 2025. ✓ Implemented imgur.com image gallery system that extracts and prioritizes imgur.com URLs from AQW Wiki pages, displays multiple images with interactive navigation buttons, and provides gallery information showing image source counts (imgur vs wiki images)

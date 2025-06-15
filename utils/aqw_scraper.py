@@ -105,36 +105,47 @@ class AQWWikiScraper:
         }
         
         try:
-            # Extract images with imgur.com prioritization and better filtering
+            # Extract imgur.com images preserving original URLs
             img_tags = soup.find_all('img')
             imgur_images = []
-            other_images = []
             
             for img in img_tags:
                 src = img.get('src', '')
-                if src:
+                if src and 'imgur.com' in src.lower():
                     # Convert relative URLs to absolute
                     if not src.startswith('http'):
                         src = urljoin('http://aqwwiki.wikidot.com', src)
                     
-                    # Filter out tracking/counter images
-                    if all(skip not in src.lower() for skip in ['statcounter', 'tracker', 'analytics', 'counter.php']):
-                        if any(ext in src.lower() for ext in ['.jpg', '.jpeg', '.png', '.gif', '.webp']):
-                            # Prioritize imgur.com images
-                            if 'imgur.com' in src.lower():
-                                # Convert imgur thumbnails to full size
-                                if 'm.imgur.com' in src or 'i.imgur.com' in src:
-                                    # Remove size suffixes for full images
-                                    src = src.replace('m.imgur.com', 'i.imgur.com')
-                                    src = src.replace('b.jpg', '.jpg').replace('b.png', '.png')
-                                    src = src.replace('s.jpg', '.jpg').replace('s.png', '.png')
-                                    src = src.replace('t.jpg', '.jpg').replace('t.png', '.png')
-                                imgur_images.append(src)
-                            else:
-                                other_images.append(src)
+                    # Add all imgur URLs exactly as they appear
+                    imgur_images.append(src)
             
-            # Prioritize imgur images first, then other images
-            data['images'] = imgur_images + other_images
+            # Also check for imgur links in the page content
+            content_div = soup.find('div', {'id': 'page-content'})
+            if content_div:
+                # Look for imgur links in href attributes
+                links = content_div.find_all('a', href=True)
+                for link in links:
+                    href = link.get('href', '')
+                    if href and 'imgur.com' in href.lower():
+                        # Convert relative URLs to absolute
+                        if not href.startswith('http'):
+                            href = urljoin('http://aqwwiki.wikidot.com', href)
+                        
+                        # Add imgur URLs exactly as they appear
+                        if href not in imgur_images:
+                            imgur_images.append(href)
+                
+                # Also scan text content for imgur URLs
+                import re
+                text_content = content_div.get_text()
+                imgur_pattern = r'https?://[^\s]*imgur\.com/[^\s]*'
+                found_urls = re.findall(imgur_pattern, text_content)
+                for url in found_urls:
+                    if url not in imgur_images:
+                        imgur_images.append(url)
+            
+            # Only use imgur.com images, preserving original URLs
+            data['images'] = imgur_images
             
             # Remove duplicates while preserving order
             data['images'] = list(dict.fromkeys(data['images']))
