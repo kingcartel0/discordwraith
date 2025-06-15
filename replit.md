@@ -123,12 +123,13 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. Created comprehensive VPS installation guide with complete deployment instructions
+- June 15, 2025. Updated SKU ID from 1383605020389277777 to 1383610301186048020 across all components
 - June 15, 2025. Diagnosed and resolved DM delivery issue - bot successfully sends DMs but Discord privacy settings cause delivery to Message Requests folder
 - June 15, 2025. Enhanced purchase notifications with clear instructions for users to check both DMs and Message Requests folder
 - June 15, 2025. Added comprehensive DM delivery troubleshooting documentation and enhanced logging system
 - June 15, 2025. Fixed RestartConfirmationView persistence warning by removing timeout and implementing proper persistent view configuration
 - June 15, 2025. Fixed purchase notification system by enabling monetization intents for real-time Discord entitlement events
-- June 15, 2025. Updated SKU ID from 1383605020389277777 to 1383610301186048020 across all components  
 - June 15, 2025. Fixed bot manager permission checks in purchase notification buttons by removing circular import issues
 - June 15, 2025. Implemented comprehensive duplicate prevention system for license generation and purchase processing
 - June 15, 2025. Enhanced real-time monitoring system with 2-minute check intervals
