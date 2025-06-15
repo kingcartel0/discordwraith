@@ -283,15 +283,16 @@ class AQWWikiScraper:
                 )
             except asyncio.TimeoutError:
                 logger.warning("Search timeout - returning partial results")
-                # Get any completed results
-                completed_results = []
+                # Get any completed results from finished tasks
+                results_lists = []
                 for task in search_tasks:
-                    if task.done() and not task.exception():
+                    if hasattr(task, 'done') and task.done() and not task.exception():
                         try:
-                            completed_results.append(await task)
+                            result = task.result()
+                            if result:
+                                results_lists.append(result)
                         except:
                             pass
-                results_lists = completed_results
             
             # Flatten and combine all results
             all_items = []
@@ -447,9 +448,10 @@ class AQWWikiScraper:
         query_lower = query.lower()
         
         def relevance_score(item):
-            name = item.get('name', '').lower()
-            description = item.get('description', '').lower()
-            category = item.get('category', '').lower()
+            # Ensure all string fields are properly handled
+            name = str(item.get('name', '')).lower()
+            description = str(item.get('description', '')).lower()
+            category = str(item.get('category', '')).lower()
             
             score = 0
             
@@ -474,7 +476,7 @@ class AQWWikiScraper:
                 score += 10
             
             # Boost score for rare items
-            rarity = item.get('rarity', '').lower()
+            rarity = str(item.get('rarity', '')).lower()
             if 'legendary' in rarity:
                 score += 15
             elif 'rare' in rarity:
@@ -482,10 +484,16 @@ class AQWWikiScraper:
             elif 'epic' in rarity:
                 score += 8
             
-            return score
+            # Ensure we return an integer score
+            return int(score)
         
-        # Sort by relevance score in descending order
-        return sorted(items, key=relevance_score, reverse=True)
+        try:
+            # Sort by relevance score in descending order
+            return sorted(items, key=relevance_score, reverse=True)
+        except Exception as e:
+            logger.error(f"Error sorting items by relevance: {e}")
+            # Return items as-is if sorting fails
+            return items
 
     async def search_worlds(self, query: str, limit: int = 10) -> List[Dict]:
         """Search for worlds/maps on AQW Wiki"""
