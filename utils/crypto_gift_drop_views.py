@@ -228,11 +228,12 @@ class GiftDropClaimView(discord.ui.View):
         
         return embed
     
-    @discord.ui.button(label="🎁 Claim Gift", style=discord.ButtonStyle.success, custom_id="claim_gift")
+    @discord.ui.button(label="🎁 Claim Gift", style=discord.ButtonStyle.success)
     async def claim_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Handle gift claim button"""
         try:
-            await interaction.response.defer(ephemeral=True)
+            # Respond immediately to prevent timeout
+            await interaction.response.send_message("🔄 Processing your claim...", ephemeral=True)
             
             # Attempt to claim the gift
             success, message, amount_claimed = crypto_gift_drop_system.claim_gift(
@@ -273,9 +274,9 @@ class GiftDropClaimView(discord.ui.View):
                         color=0xFFAA00
                     )
                 
-                await interaction.followup.send(embed=embed, ephemeral=True)
+                await interaction.edit_original_response(content="", embed=embed)
                 
-                # Update the main message
+                # Update the main message in background
                 try:
                     updated_embed = await self.get_drop_embed()
                     
@@ -288,9 +289,11 @@ class GiftDropClaimView(discord.ui.View):
                         updated_embed.color = 0x808080
                         updated_embed.title = "🎁 Gift Drop Completed"
                     
-                    await interaction.edit_original_response(embed=updated_embed, view=self)
-                except:
-                    pass  # Message might be deleted or inaccessible
+                    # Get the original message and update it
+                    if hasattr(interaction, 'message') and interaction.message:
+                        await interaction.message.edit(embed=updated_embed, view=self)
+                except Exception as update_error:
+                    logger.error(f"Failed to update gift drop message: {update_error}")
                 
             else:
                 embed = discord.Embed(
@@ -298,7 +301,7 @@ class GiftDropClaimView(discord.ui.View):
                     description=message,
                     color=0xFF0000
                 )
-                await interaction.followup.send(embed=embed, ephemeral=True)
+                await interaction.edit_original_response(content="", embed=embed)
                 
         except Exception as e:
             logger.error(f"Error in gift claim: {e}")
