@@ -7984,8 +7984,18 @@ async def casino_stats_command(interaction: discord.Interaction):
     await interaction.response.defer(ephemeral=True)
     
     try:
-        stats = casino_system.get_user_stats(interaction.user.id)
+        # Check if user has casino account
         account = casino_system.get_user_account(interaction.user.id)
+        if not account:
+            embed = discord.Embed(
+                title="❌ No Casino Account",
+                description="You don't have a casino account yet. Use `/casino` to create one.",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        stats = casino_system.get_user_stats(interaction.user.id)
         
         embed = discord.Embed(
             title="📊 Your Casino Statistics",
@@ -8037,6 +8047,17 @@ async def casino_transactions_command(interaction: discord.Interaction, limit: i
     await interaction.response.defer(ephemeral=True)
     
     try:
+        # Check if user has casino account
+        account = casino_system.get_user_account(interaction.user.id)
+        if not account:
+            embed = discord.Embed(
+                title="❌ No Casino Account",
+                description="You don't have a casino account yet. Use `/casino` to create one.",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
         if limit < 1 or limit > 20:
             limit = 10
         
