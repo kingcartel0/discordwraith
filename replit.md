@@ -123,6 +123,11 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Fixed critical guild configuration persistence issue where settings weren't saving between bot restarts due to database initialization failures
+- June 15, 2025. ✓ Resolved guild_config_db being set to None during startup by implementing individual component initialization with proper error handling
+- June 15, 2025. ✓ Enhanced bot startup process to prevent database connection failures from disabling guild configuration functionality entirely
+- June 15, 2025. ✓ Fixed Discord button error in AQW views by properly configuring link buttons with URL parameters instead of conflicting custom_id assignments
+- June 15, 2025. ✓ Verified guild configuration database operations working correctly with successful read/write operations and proper data persistence
 - June 15, 2025. ✓ Successfully fixed AQW Wiki search system to retrieve authentic data from actual AQWWiki.wikidot.com category pages (/weapons, /armors, /swords, /staffs, /locations)
 - June 15, 2025. ✓ Implemented real-time web scraping that fetches genuine AQW items like "Battle Cleric of the Dragon", "Earth Dragon Avatar", "Dark Akiban BladeMaster" with proper category classification
 - June 15, 2025. ✓ Enhanced search functionality with partial name matching and multi-category searching across weapons, armors, and location pages for comprehensive results
