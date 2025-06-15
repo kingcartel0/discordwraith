@@ -11159,6 +11159,204 @@ async def coinflip_stats_command(interaction: discord.Interaction, mode: str = "
     view = CoinflipStatsView(interaction.user.id, coinflip_system)
     await view.update_stats(interaction, mode)
 
+@bot.tree.command(name="crypto-info", description="Get current Bitcoin and Ethereum information with prices and balances")
+async def crypto_info_command(interaction: discord.Interaction):
+    """Display comprehensive cryptocurrency information including prices and user balances"""
+    await interaction.response.defer(ephemeral=True)
+    
+    import aiohttp
+    import json
+    from datetime import datetime, timezone
+    
+    try:
+        # Fetch real-time cryptocurrency data from CoinGecko API
+        async with aiohttp.ClientSession() as session:
+            # Get Bitcoin data
+            async with session.get('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true&include_market_cap=true&include_24hr_vol=true') as btc_response:
+                btc_data = await btc_response.json()
+            
+            # Get Ethereum data
+            async with session.get('https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd&include_24hr_change=true&include_market_cap=true&include_24hr_vol=true') as eth_response:
+                eth_data = await eth_response.json()
+        
+        # Get user's real cryptocurrency balances
+        real_btc_balance = 0.0
+        real_eth_balance = 0.0
+        if casino_system:
+            user_balance = casino_system.get_balance(interaction.user.id)
+            real_btc_balance = user_balance.get('btc', 0.0)
+            real_eth_balance = user_balance.get('eth', 0.0)
+        
+        # Get user's fake currency balance
+        fake_balance = 0.0
+        if fake_currency_system:
+            fake_balance = fake_currency_system.get_balance(interaction.user.id, interaction.guild.id)
+        
+        # Create comprehensive embed
+        embed = discord.Embed(
+            title="📊 Cryptocurrency Market Information",
+            description="Live market data and your portfolio overview",
+            color=0xf7931a,  # Bitcoin orange
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        # Bitcoin information
+        btc_info = btc_data.get('bitcoin', {})
+        btc_price = btc_info.get('usd', 0)
+        btc_change = btc_info.get('usd_24h_change', 0)
+        btc_market_cap = btc_info.get('usd_market_cap', 0)
+        btc_volume = btc_info.get('usd_24h_vol', 0)
+        
+        change_emoji = "📈" if btc_change >= 0 else "📉"
+        change_color = "+" if btc_change >= 0 else ""
+        
+        embed.add_field(
+            name="₿ Bitcoin (BTC)",
+            value=f"**Price:** ${btc_price:,.2f}\n"
+                  f"**24h Change:** {change_emoji} {change_color}{btc_change:.2f}%\n"
+                  f"**Market Cap:** ${btc_market_cap:,.0f}\n"
+                  f"**24h Volume:** ${btc_volume:,.0f}",
+            inline=True
+        )
+        
+        # Ethereum information
+        eth_info = eth_data.get('ethereum', {})
+        eth_price = eth_info.get('usd', 0)
+        eth_change = eth_info.get('usd_24h_change', 0)
+        eth_market_cap = eth_info.get('usd_market_cap', 0)
+        eth_volume = eth_info.get('usd_24h_vol', 0)
+        
+        change_emoji = "📈" if eth_change >= 0 else "📉"
+        change_color = "+" if eth_change >= 0 else ""
+        
+        embed.add_field(
+            name="Ξ Ethereum (ETH)",
+            value=f"**Price:** ${eth_price:,.2f}\n"
+                  f"**24h Change:** {change_emoji} {change_color}{eth_change:.2f}%\n"
+                  f"**Market Cap:** ${eth_market_cap:,.0f}\n"
+                  f"**24h Volume:** ${eth_volume:,.0f}",
+            inline=True
+        )
+        
+        # User's portfolio value
+        btc_usd_value = real_btc_balance * btc_price
+        eth_usd_value = real_eth_balance * eth_price
+        total_portfolio_value = btc_usd_value + eth_usd_value
+        
+        embed.add_field(
+            name="💼 Your Portfolio",
+            value=f"**Real BTC:** {real_btc_balance:.8f}\n"
+                  f"**Real ETH:** {real_eth_balance:.8f}\n"
+                  f"**Portfolio Value:** ${total_portfolio_value:.2f}\n"
+                  f"**Fake Currency:** {fake_balance:.2f}",
+            inline=True
+        )
+        
+        # Recent transactions from casino system
+        transaction_info = "No recent transactions"
+        if casino_system:
+            try:
+                # Get recent transactions from database
+                conn = casino_system.get_db_connection()
+                cursor = conn.cursor()
+                cursor.execute("""
+                    SELECT transaction_type, amount, currency, timestamp, description
+                    FROM casino_transactions 
+                    WHERE user_id = ? 
+                    ORDER BY timestamp DESC 
+                    LIMIT 5
+                """, (interaction.user.id,))
+                
+                recent_transactions = cursor.fetchall()
+                cursor.close()
+                conn.close()
+                
+                if recent_transactions:
+                    transaction_lines = []
+                    for tx in recent_transactions:
+                        tx_type, amount, currency, timestamp, description = tx
+                        # Format timestamp
+                        tx_time = datetime.fromtimestamp(timestamp).strftime("%m/%d %H:%M")
+                        # Format amount
+                        amount_str = f"{amount:.8f}" if currency in ['btc', 'eth'] else f"{amount:.2f}"
+                        transaction_lines.append(f"• {tx_time}: {tx_type} {amount_str} {currency.upper()}")
+                    
+                    transaction_info = "\n".join(transaction_lines)
+            except Exception as e:
+                logger.error(f"Error fetching transactions: {e}")
+                transaction_info = "Error loading transactions"
+        
+        embed.add_field(
+            name="📝 Recent Transactions",
+            value=transaction_info,
+            inline=False
+        )
+        
+        # Market insights
+        if btc_change > 5:
+            market_sentiment = "🚀 Bitcoin is surging!"
+        elif btc_change < -5:
+            market_sentiment = "⚠️ Bitcoin is declining"
+        elif eth_change > 5:
+            market_sentiment = "🌟 Ethereum is rising!"
+        elif eth_change < -5:
+            market_sentiment = "⚠️ Ethereum is falling"
+        else:
+            market_sentiment = "📊 Markets are stable"
+        
+        embed.add_field(
+            name="📈 Market Sentiment",
+            value=market_sentiment,
+            inline=False
+        )
+        
+        embed.set_footer(text="Data from CoinGecko API • Prices update in real-time")
+        embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in crypto_info_command: {e}")
+        
+        # Fallback with database balances only
+        embed = discord.Embed(
+            title="💳 Your Cryptocurrency Balances",
+            description="Current balances from database",
+            color=0xf7931a
+        )
+        
+        # Get balances from database
+        real_btc_balance = 0.0
+        real_eth_balance = 0.0
+        if casino_system:
+            user_balance = casino_system.get_balance(interaction.user.id)
+            real_btc_balance = user_balance.get('btc', 0.0)
+            real_eth_balance = user_balance.get('eth', 0.0)
+        
+        fake_balance = 0.0
+        if fake_currency_system:
+            fake_balance = fake_currency_system.get_balance(interaction.user.id, interaction.guild.id)
+        
+        embed.add_field(
+            name="💰 Real Cryptocurrency",
+            value=f"**Bitcoin:** {real_btc_balance:.8f} BTC\n**Ethereum:** {real_eth_balance:.8f} ETH",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🎮 Practice Mode",
+            value=f"**Fake Currency:** {fake_balance:.2f}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="⚠️ Note",
+            value="Live market data temporarily unavailable",
+            inline=False
+        )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
 # ==================== MAIN EXECUTION ====================
 
 if __name__ == "__main__":
