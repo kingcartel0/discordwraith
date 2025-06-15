@@ -266,12 +266,16 @@ class CoinflipChoiceView(discord.ui.View):
             return "**All Balance** (Winner Takes Everything)"
         
         if challenge['mode'] == 'real':
-            base_text = f"**{challenge['amount']:.8f} {challenge['currency'].upper()}**"
+            # Format with proper precision for real money
+            amount = float(challenge['amount'])
+            base_text = f"**{amount:.8f} {challenge['currency'].upper()}**"
             if conversion_info:
                 return base_text + conversion_info
             return base_text
         else:
-            return f"**{challenge['amount']:.2f} CARTEL Dollar{'s' if challenge['amount'] != 1 else ''}**"
+            # Format for fake currency (CARTEL Dollars)
+            amount = float(challenge['amount'])
+            return f"**{amount:.2f} CARTEL Dollar{'s' if amount != 1 else ''}**"
     
     async def finalize_and_execute(self, interaction: discord.Interaction, challenge: dict, conversion_info: str):
         """Finalize balances and execute coinflip with both choices locked in"""

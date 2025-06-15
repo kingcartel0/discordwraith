@@ -46,8 +46,9 @@ class NitroGamblingView(discord.ui.View):
         bet_amount = settings['coinflip_cost']
         
         # Check if user wants to use real money or fake money
-        user_balance_real = self.casino_system.get_balance(interaction.user.id, "BTC")
-        user_balance_fake = self.fake_currency_system.get_balance(interaction.user.id)
+        user_balance_real_dict = self.casino_system.get_balance(interaction.user.id)
+        user_balance_real = user_balance_real_dict.get("btc", 0)
+        user_balance_fake = self.fake_currency_system.get_balance(interaction.user.id, interaction.guild_id)
         
         # Determine gambling mode - allow both real and fake money
         use_real_money = False
@@ -176,8 +177,9 @@ class NitroGamblingView(discord.ui.View):
         bet_amount = settings['number_guess_cost']
         
         # Check if user wants to use real money or fake money
-        user_balance_real = self.casino_system.get_balance(interaction.user.id, "BTC")
-        user_balance_fake = self.fake_currency_system.get_balance(interaction.user.id)
+        user_balance_real_dict = self.casino_system.get_balance(interaction.user.id)
+        user_balance_real = user_balance_real_dict.get("btc", 0)
+        user_balance_fake = self.fake_currency_system.get_balance(interaction.user.id, interaction.guild_id)
         
         # Determine gambling mode - allow both real and fake money
         use_real_money = False
