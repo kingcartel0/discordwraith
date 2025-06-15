@@ -6281,6 +6281,11 @@ async def test_guild_notifications(interaction: discord.Interaction):
 @app_commands.describe(channel="Channel to receive bot startup/shutdown notifications")
 async def set_lifecycle_channel(interaction: discord.Interaction, channel: discord.TextChannel):
     """Set channel for bot lifecycle notifications"""
+    # Check if interaction is already responded to
+    if interaction.response.is_done():
+        logger.warning("Interaction already acknowledged in set_lifecycle_channel")
+        return
+    
     await interaction.response.defer(ephemeral=True)
     
     # Check if user is a bot manager
