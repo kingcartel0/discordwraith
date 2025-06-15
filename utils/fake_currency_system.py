@@ -100,6 +100,11 @@ class FakeCurrencySystem:
             cursor.execute('CREATE INDEX IF NOT EXISTS idx_fake_transactions_user ON fake_transactions(user_id, guild_id)')
             cursor.execute('CREATE INDEX IF NOT EXISTS idx_daily_bonuses_user_date ON daily_bonuses(user_id, guild_id, bonus_date)')
             
+            # Enable WAL mode for better concurrency
+            cursor.execute('PRAGMA journal_mode=WAL')
+            cursor.execute('PRAGMA synchronous=NORMAL')
+            cursor.execute('PRAGMA busy_timeout=30000')
+            
             conn.commit()
             conn.close()
             logger.info("Fake currency database initialized successfully")
@@ -161,7 +166,10 @@ class FakeCurrencySystem:
                           transaction_type: str, description: str = None) -> bool:
         """Update user's fake currency balance"""
         try:
-            conn = sqlite3.connect(self.db_path)
+            conn = sqlite3.connect(self.db_path, timeout=30.0)
+            conn.execute('PRAGMA journal_mode=WAL')
+            conn.execute('PRAGMA synchronous=NORMAL')
+            conn.execute('PRAGMA busy_timeout=30000')
             cursor = conn.cursor()
             
             # Get current balance
@@ -430,7 +438,10 @@ class FakeCurrencySystem:
     def get_fake_leaderboard(self, guild_id: int, currency: str = 'btc', limit: int = 10) -> List[Dict]:
         """Get fake currency leaderboard for guild"""
         try:
-            conn = sqlite3.connect(self.db_path)
+            conn = sqlite3.connect(self.db_path, timeout=30.0)
+            conn.execute('PRAGMA journal_mode=WAL')
+            conn.execute('PRAGMA synchronous=NORMAL')
+            conn.execute('PRAGMA busy_timeout=30000')
             cursor = conn.cursor()
             
             cursor.execute(f'''
@@ -455,6 +466,51 @@ class FakeCurrencySystem:
         except Exception as e:
             logger.error(f"Error getting fake leaderboard: {e}")
             return []
+    
+    def auto_initialize_guild_users(self, guild_id: int, user_ids: List[int]) -> int:
+        """Auto-initialize fake currency wallets for guild members"""
+        try:
+            conn = sqlite3.connect(self.db_path, timeout=30.0)
+            conn.execute('PRAGMA journal_mode=WAL')
+            conn.execute('PRAGMA synchronous=NORMAL')
+            conn.execute('PRAGMA busy_timeout=30000')
+            cursor = conn.cursor()
+            
+            initialized_count = 0
+            now = datetime.now(timezone.utc).isoformat()
+            
+            for user_id in user_ids:
+                # Check if user already exists
+                cursor.execute('''
+                    SELECT user_id FROM fake_wallets 
+                    WHERE user_id = ? AND guild_id = ?
+                ''', (user_id, guild_id))
+                
+                if not cursor.fetchone():
+                    # Initialize new user with starting balance
+                    starting_btc = 0.001
+                    starting_eth = 0.01
+                    
+                    cursor.execute('''
+                        INSERT INTO fake_wallets 
+                        (user_id, guild_id, fake_btc, fake_eth, total_earned, total_lost, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ''', (user_id, guild_id, starting_btc, starting_eth, 
+                          starting_btc + starting_eth, 0.0, now, now))
+                    
+                    initialized_count += 1
+            
+            conn.commit()
+            conn.close()
+            
+            if initialized_count > 0:
+                logger.info(f"Auto-initialized {initialized_count} fake currency wallets for guild {guild_id}")
+            
+            return initialized_count
+            
+        except Exception as e:
+            logger.error(f"Error auto-initializing guild users: {e}")
+            return 0
     
     def reset_fake_wallet(self, user_id: int, guild_id: int) -> bool:
         """Reset user's fake wallet to starting balances"""
