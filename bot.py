@@ -750,6 +750,17 @@ async def sync_slash_commands():
     nitro_gambling_system = NitroGamblingSystem(bot, guild_config_db)
     logger.info("Nitro gambling system initialized with encrypted gift storage")
     
+    # Initialize gift drop system
+    global gift_drop_system
+    gift_drop_system = GiftDropSystem()
+    gift_drop_system.bot = bot
+    gift_drop_system.guild_config_db = guild_config_db
+    gift_drop_system.fake_currency_system = fake_currency_system
+    logger.info("Gift drop system initialized with automated scheduling")
+    
+    # Start automated gift drop background task
+    bot.loop.create_task(gift_drop_system.start_automated_drops())
+    
     # Send startup notification
     await send_startup_notification()
 
@@ -11817,6 +11828,13 @@ async def slash_nitro_stats(interaction: discord.Interaction):
         inline=False
     )
     
+    # Add minimum bet requirements information
+    embed.add_field(
+        name="💰 Minimum Bet Requirements",
+        value="**Coinflip:** 0.001 BTC or 0.01 ETH\n**Number Guess:** 0.001 BTC or 0.01 ETH\n**Range:** 1-10 (Number Guessing)",
+        inline=False
+    )
+    
     if stats.get('total_games', 0) > 0:
         global_win_rate = (stats.get('total_gifts_won', 0) / stats.get('total_games', 1)) * 100
         embed.add_field(
@@ -11826,6 +11844,195 @@ async def slash_nitro_stats(interaction: discord.Interaction):
         )
     
     await interaction.followup.send(embed=embed, ephemeral=True)
+
+# ==================== GIFT DROP SYSTEM COMMANDS ====================
+
+@bot.tree.command(name="set-drop-channel", description="[Bot Manager] Set automated gift drop channel")
+async def slash_set_drop_channel(interaction: discord.Interaction, channel: discord.TextChannel, interval_minutes: int = 30):
+    """Set drop channel configuration for automated gift drops"""
+    # Check bot manager permissions
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("❌ This command is restricted to bot managers only.", ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        success = gift_drop_system.set_drop_channel(interaction.guild_id, channel.id, interval_minutes)
+        
+        if success:
+            embed = discord.Embed(
+                title="✅ Drop Channel Configured",
+                description=f"Automated gift drops enabled in {channel.mention}",
+                color=0x00ff00,
+                timestamp=discord.utils.utcnow()
+            )
+            
+            embed.add_field(
+                name="⏰ Interval",
+                value=f"{interval_minutes} minutes",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="💰 Amount Range",
+                value="0.01 - 0.05 CARTEL Dollars",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🎯 Rules",
+                value="• First person to claim gets the reward\n• One claim per drop\n• Expires in 10 minutes",
+                inline=False
+            )
+            
+            embed.set_footer(text="Gift Drop System • Bot Manager Configuration")
+            
+            # Send debug log
+            await gift_drop_system.send_debug_log(interaction.guild_id, f"Drop channel configured: {channel.mention} with {interval_minutes} minute intervals")
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        else:
+            await interaction.followup.send("❌ Failed to configure drop channel. Please try again.", ephemeral=True)
+            
+    except Exception as e:
+        logger.error(f"Error setting drop channel: {e}")
+        await interaction.followup.send("❌ An error occurred while configuring the drop channel.", ephemeral=True)
+
+@bot.tree.command(name="toggle-drops", description="[Bot Manager] Enable or disable gift drops")
+async def slash_toggle_drops(interaction: discord.Interaction, enabled: bool):
+    """Toggle gift drops on/off for the server"""
+    # Check bot manager permissions
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("❌ This command is restricted to bot managers only.", ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        success = gift_drop_system.toggle_drops(interaction.guild_id, enabled)
+        
+        if success:
+            status = "enabled" if enabled else "disabled"
+            color = 0x00ff00 if enabled else 0xff0000
+            emoji = "✅" if enabled else "❌"
+            
+            embed = discord.Embed(
+                title=f"{emoji} Gift Drops {status.title()}",
+                description=f"Automated gift drops have been {status} for this server",
+                color=color,
+                timestamp=discord.utils.utcnow()
+            )
+            
+            config = gift_drop_system.get_drop_config(interaction.guild_id)
+            if config and enabled:
+                channel = interaction.guild.get_channel(config['channel_id'])
+                if channel:
+                    embed.add_field(
+                        name="📍 Drop Channel",
+                        value=channel.mention,
+                        inline=True
+                    )
+                    embed.add_field(
+                        name="⏰ Interval",
+                        value=f"{config['interval_minutes']} minutes",
+                        inline=True
+                    )
+            
+            embed.set_footer(text="Gift Drop System • Bot Manager Configuration")
+            
+            # Send debug log
+            await gift_drop_system.send_debug_log(interaction.guild_id, f"Gift drops {status} by bot manager")
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        else:
+            await interaction.followup.send("❌ Failed to toggle gift drops. Please configure a drop channel first.", ephemeral=True)
+            
+    except Exception as e:
+        logger.error(f"Error toggling drops: {e}")
+        await interaction.followup.send("❌ An error occurred while toggling gift drops.", ephemeral=True)
+
+@bot.tree.command(name="drop-stats", description="View gift drop statistics")
+async def slash_drop_stats(interaction: discord.Interaction):
+    """View gift drop statistics for the server"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        stats = gift_drop_system.get_drop_stats(interaction.guild_id)
+        config = gift_drop_system.get_drop_config(interaction.guild_id)
+        
+        embed = discord.Embed(
+            title="📊 Gift Drop Statistics",
+            description=f"Statistics for {interaction.guild.name}",
+            color=0x3498db,
+            timestamp=discord.utils.utcnow()
+        )
+        
+        embed.add_field(
+            name="📈 Drop Statistics",
+            value=f"**Total Drops:** {stats.get('total_drops', 0)}\n**Claimed Drops:** {stats.get('claimed_drops', 0)}\n**Unclaimed:** {stats.get('unclaimed_drops', 0)}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="💰 Currency Statistics",
+            value=f"**Total Amount:** {stats.get('total_amount', 0):.4f}\n**Claimed Amount:** {stats.get('claimed_amount', 0):.4f}\n**Claim Rate:** {stats.get('claim_rate', 0):.1f}%",
+            inline=True
+        )
+        
+        if config:
+            channel = interaction.guild.get_channel(config['channel_id'])
+            status = "🟢 Enabled" if config['enabled'] else "🔴 Disabled"
+            
+            embed.add_field(
+                name="⚙️ Configuration",
+                value=f"**Status:** {status}\n**Channel:** {channel.mention if channel else 'Not found'}\n**Interval:** {config['interval_minutes']} minutes",
+                inline=False
+            )
+        else:
+            embed.add_field(
+                name="⚙️ Configuration",
+                value="**Status:** Not configured\nUse `/set-drop-channel` to enable drops",
+                inline=False
+            )
+        
+        embed.set_footer(text="Gift Drop System • Server Statistics")
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error getting drop stats: {e}")
+        await interaction.followup.send("❌ An error occurred while retrieving drop statistics.", ephemeral=True)
+
+@bot.tree.command(name="manual-drop", description="[Bot Manager] Create a manual gift drop")
+async def slash_manual_drop(interaction: discord.Interaction):
+    """Manually create a gift drop in the configured channel"""
+    # Check bot manager permissions
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("❌ This command is restricted to bot managers only.", ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        success = await gift_drop_system.create_drop(interaction.guild_id)
+        
+        if success:
+            embed = discord.Embed(
+                title="✅ Manual Drop Created",
+                description="A gift drop has been manually created in the configured channel",
+                color=0x00ff00,
+                timestamp=discord.utils.utcnow()
+            )
+            embed.set_footer(text="Gift Drop System • Manual Drop")
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        else:
+            await interaction.followup.send("❌ Failed to create manual drop. Please ensure drops are configured and enabled.", ephemeral=True)
+            
+    except Exception as e:
+        logger.error(f"Error creating manual drop: {e}")
+        await interaction.followup.send("❌ An error occurred while creating the manual drop.", ephemeral=True)
 
 # ==================== MAIN EXECUTION ====================
 
