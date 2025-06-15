@@ -73,20 +73,52 @@ class ImageNavigationView(discord.ui.View):
                 inline=True
             )
             
-            location = self.data.get('location', 'Unknown')
-            if location != 'Unknown':
+            # Add price information
+            price = self.data.get('price', 'N/A')
+            sellback = self.data.get('sellback', 'N/A')
+            if price != 'N/A' or sellback != 'N/A':
+                price_text = f"**Price**: {price}\n**Sellback**: {sellback}"
                 embed.add_field(
-                    name="Location/How to Get",
-                    value=location[:100] + "..." if len(location) > 100 else location,
+                    name="💰 Cost",
+                    value=price_text,
+                    inline=True
+                )
+            
+            location = self.data.get('location', 'Unknown')
+            if location and location != 'Unknown':
+                embed.add_field(
+                    name="📍 Location/How to Get",
+                    value=location[:150] + "..." if len(location) > 150 else location,
+                    inline=False
+                )
+            
+            # Add description
+            description = self.data.get('description', '')
+            if description and description != 'N/A':
+                embed.add_field(
+                    name="📖 Description",
+                    value=description[:200] + "..." if len(description) > 200 else description,
+                    inline=False
+                )
+            
+            # Add special notes
+            special_notes = self.data.get('special_notes', '')
+            if special_notes and special_notes != 'N/A':
+                embed.add_field(
+                    name="⚠️ Special Notes",
+                    value=special_notes[:150] + "..." if len(special_notes) > 150 else special_notes,
                     inline=False
                 )
             
             # Add stats if available
-            stats = self.data.get('stats', {})
-            if stats:
-                stats_text = "\n".join([f"**{k}**: {v}" for k, v in stats.items()][:3])
+            stats = self.data.get('stats', '')
+            if stats and stats != 'N/A':
+                if isinstance(stats, dict):
+                    stats_text = "\n".join([f"**{k}**: {v}" for k, v in stats.items()][:3])
+                else:
+                    stats_text = str(stats)[:200]
                 embed.add_field(
-                    name="Stats/Requirements",
+                    name="⚔️ Stats/Requirements",
                     value=stats_text,
                     inline=False
                 )

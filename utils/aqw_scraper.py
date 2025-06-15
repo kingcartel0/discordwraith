@@ -10,6 +10,9 @@ from bs4 import BeautifulSoup
 from typing import List, Dict, Optional, Tuple
 import logging
 from urllib.parse import urljoin, quote
+import json
+import os
+from openai import OpenAI
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +20,8 @@ class AQWWikiScraper:
     def __init__(self):
         self.base_url = "http://aqwwiki.wikidot.com"
         self.session = None
+        self.openai_client = None
+        self._init_openai()
         
     async def __aenter__(self):
         self.session = aiohttp.ClientSession(
@@ -25,6 +30,101 @@ class AQWWikiScraper:
         )
         return self
         
+    def _init_openai(self):
+        """Initialize OpenAI client for intelligent content extraction"""
+        try:
+            openai_key = os.environ.get("OPENAI_API_KEY")
+            if openai_key:
+                self.openai_client = OpenAI(api_key=openai_key)
+                logger.info("OpenAI client initialized for intelligent scraping")
+            else:
+                logger.warning("OpenAI API key not found - falling back to basic scraping")
+        except Exception as e:
+            logger.error(f"Failed to initialize OpenAI client: {e}")
+            self.openai_client = None
+    
+    async def _extract_item_data_with_ai(self, html_content: str, item_name: str, item_url: str) -> Dict:
+        """Use OpenAI to intelligently extract item data from HTML content"""
+        if not self.openai_client:
+            return self._extract_item_data_basic(html_content, item_name, item_url)
+        
+        try:
+            # the newest OpenAI model is "gpt-4o" which was released May 13, 2024.
+            # do not change this unless explicitly requested by the user
+            response = self.openai_client.chat.completions.create(
+                model="gpt-4o",
+                messages=[
+                    {
+                        "role": "system", 
+                        "content": """You are an expert at extracting structured data from AQW Wiki HTML pages. 
+                        Extract item information and return it as JSON with these exact fields:
+                        - name: item name
+                        - description: item description or lore
+                        - location: where to get the item (shop, drop, quest, etc.)
+                        - price: cost in gold/AC/etc (use "N/A" if not applicable)
+                        - sellback: sellback price (use "N/A" if not applicable) 
+                        - rarity: item rarity level
+                        - type: item type/category (weapon, armor, etc.)
+                        - special_notes: any special notes, requirements, or effects
+                        - images: array of image URLs found on the page
+                        - stats: any stat information (damage, defense, etc.)
+                        
+                        Return only valid JSON. If a field cannot be determined, use "Unknown" or "N/A" as appropriate."""
+                    },
+                    {
+                        "role": "user", 
+                        "content": f"Extract data for item '{item_name}' from this HTML:\n\n{html_content[:8000]}"
+                    }
+                ],
+                response_format={"type": "json_object"},
+                max_tokens=1000
+            )
+            
+            result = json.loads(response.choices[0].message.content)
+            
+            # Add URL and ensure all required fields
+            result['url'] = item_url
+            result['category'] = result.get('type', 'Unknown')
+            
+            # Ensure images is a list
+            if 'images' not in result or not isinstance(result['images'], list):
+                result['images'] = []
+                
+            return result
+            
+        except Exception as e:
+            logger.warning(f"AI extraction failed for {item_name}: {e}")
+            return self._extract_item_data_basic(html_content, item_name, item_url)
+    
+    def _extract_item_data_basic(self, html_content: str, item_name: str, item_url: str) -> Dict:
+        """Basic fallback extraction method"""
+        soup = BeautifulSoup(html_content, 'html.parser')
+        
+        # Extract basic information
+        data = {
+            'name': item_name,
+            'url': item_url,
+            'category': 'Unknown',
+            'description': 'N/A',
+            'location': 'Unknown',
+            'price': 'N/A',
+            'sellback': 'N/A',
+            'rarity': 'Unknown',
+            'type': 'Unknown',
+            'special_notes': 'N/A',
+            'images': [],
+            'stats': 'N/A'
+        }
+        
+        # Try to extract images
+        img_tags = soup.find_all('img')
+        for img in img_tags:
+            src = img.get('src', '')
+            if src and 'http' in src:
+                data['images'].append(src)
+        
+        return data
+
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         if self.session:
             await self.session.close()
@@ -497,56 +597,24 @@ class AQWWikiScraper:
             return []
 
     async def _get_item_details(self, item_url: str, item_name: str, category: str) -> Optional[Dict]:
-        """Get detailed information about a specific item"""
+        """Get detailed information about a specific item using AI-powered extraction"""
         try:
             async with self.session.get(item_url) as response:
                 if response.status != 200:
                     return None
                     
                 html = await response.text()
-                soup = BeautifulSoup(html, 'html.parser')
                 
-                # Extract item information
-                item_data = {
-                    'name': item_name,
-                    'url': item_url,
-                    'category': category.title(),
-                    'type': 'item',
-                    'images': [],
-                    'rarity': 'Unknown',
-                    'description': '',
-                    'stats': {},
-                    'location': 'Unknown'
-                }
+                # Use AI-powered extraction for better data quality
+                item_data = await self._extract_item_data_with_ai(html, item_name, item_url)
                 
-                # Extract images
-                images = soup.find_all('img')
-                for img in images:
-                    src = img.get('src')
-                    if src and ('/local--files/' in src or '/local--resized-images/' in src):
-                        full_url = urljoin(self.base_url, src)
-                        item_data['images'].append(full_url)
+                # Ensure category is set
+                if 'category' not in item_data or not item_data['category']:
+                    item_data['category'] = category.title()
                 
-                # Extract rarity
-                rarity_patterns = [
-                    r'rarity[:\s]*([^<\n]+)',
-                    r'rare[:\s]*([^<\n]+)',
-                    r'(legend|legendary|rare|common|uncommon|epic)',
-                ]
-                
-                page_text = soup.get_text()
-                for pattern in rarity_patterns:
-                    match = re.search(pattern, page_text, re.IGNORECASE)
-                    if match:
-                        item_data['rarity'] = match.group(1).strip().title()
-                        break
-                
-                # Extract description
-                content_div = soup.find('div', {'id': 'page-content'})
-                if content_div:
-                    paragraphs = content_div.find_all('p')
-                    if paragraphs:
-                        item_data['description'] = paragraphs[0].get_text(strip=True)[:500]
+                # Set type if not present
+                if 'type' not in item_data:
+                    item_data['type'] = 'item'
                 
                 # Extract stats/requirements
                 stats_patterns = [
