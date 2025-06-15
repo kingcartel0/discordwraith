@@ -108,18 +108,21 @@ class ClaudeProvider(AIProvider):
                 "anthropic-version": "2023-06-01"
             }
             
+            # Clean HTML content and ensure proper formatting
+            clean_content = html_content[:4000].replace('\n', ' ').replace('\r', '')
+            
             payload = {
                 "model": "claude-3-haiku-20240307",
                 "max_tokens": 800,
                 "messages": [
                     {
                         "role": "user",
-                        "content": f"""Extract AQW item data from this HTML and return only valid JSON:
-                        
-Item: {item_name}
-HTML: {html_content[:6000]}
+                        "content": f"""Extract AQW item data from HTML. Item name: {item_name}
 
-Return JSON with: name, description, location, price, sellback, rarity, type, special_notes, images (array), stats (object)"""
+HTML content: {clean_content}
+
+Return only valid JSON with these exact fields:
+{{"name": "item name", "description": "item description", "location": "where to get it", "price": "cost or N/A", "sellback": "sellback price or N/A", "rarity": "rarity level", "type": "item type", "special_notes": "special info or empty", "images": [], "stats": {{}}}}"""
                     }
                 ]
             }
@@ -130,6 +133,11 @@ Return JSON with: name, description, location, price, sellback, rarity, type, sp
                     if response.status == 429:
                         self.disable("Rate limited")
                         return None
+                    elif response.status == 400:
+                        error_text = await response.text()
+                        logger.error(f"Claude API 400 error: {error_text}")
+                        self.disable("Bad request format")
+                        return None
                     elif response.status != 200:
                         logger.error(f"Claude API error: {response.status}")
                         return None
@@ -137,21 +145,45 @@ Return JSON with: name, description, location, price, sellback, rarity, type, sp
                     data = await response.json()
                     content = data['content'][0]['text'].strip()
                     
-                    # Extract JSON from response
-                    if content.startswith('```json'):
-                        content = content[7:-3]
-                    elif content.startswith('{'):
-                        pass
-                    else:
-                        # Find JSON in response
-                        start = content.find('{')
-                        end = content.rfind('}') + 1
-                        if start >= 0 and end > start:
-                            content = content[start:end]
+                    # Robust JSON extraction
+                    json_content = None
                     
-                    result = json.loads(content)
-                    result['url'] = item_url
-                    return result
+                    # Strategy 1: Remove markdown code blocks
+                    if '```json' in content:
+                        start = content.find('```json') + 7
+                        end = content.find('```', start)
+                        if end > start:
+                            json_content = content[start:end].strip()
+                    
+                    # Strategy 2: Find JSON object
+                    if not json_content:
+                        start = content.find('{')
+                        if start >= 0:
+                            # Find matching closing brace
+                            brace_count = 0
+                            end = start
+                            for i, char in enumerate(content[start:], start):
+                                if char == '{':
+                                    brace_count += 1
+                                elif char == '}':
+                                    brace_count -= 1
+                                    if brace_count == 0:
+                                        end = i + 1
+                                        break
+                            if brace_count == 0:
+                                json_content = content[start:end]
+                    
+                    # Strategy 3: Use entire content if it looks like JSON
+                    if not json_content and content.startswith('{') and content.endswith('}'):
+                        json_content = content
+                    
+                    if json_content:
+                        result = json.loads(json_content)
+                        result['url'] = item_url
+                        return result
+                    else:
+                        logger.warning(f"Claude: Could not extract JSON from response for {item_name}")
+                        return None
                     
         except Exception as e:
             logger.error(f"Claude extraction failed: {e}")
@@ -174,20 +206,23 @@ class GroqProvider(AIProvider):
                 "Content-Type": "application/json"
             }
             
+            # Clean and truncate content
+            clean_content = html_content[:3000].replace('\n', ' ').replace('\r', '').strip()
+            
             payload = {
                 "model": "llama3-8b-8192",
                 "messages": [
                     {
                         "role": "system",
-                        "content": "Extract AQW item data from HTML. Return only valid JSON with: name, description, location, price, sellback, rarity, type, special_notes, images, stats"
+                        "content": "You extract AQW item data from HTML. Always respond with valid JSON only."
                     },
                     {
                         "role": "user",
-                        "content": f"Item: {item_name}\nHTML: {html_content[:5000]}"
+                        "content": f"Extract data for AQW item '{item_name}' from this HTML: {clean_content}\n\nRespond with JSON: {{\"name\":\"{item_name}\",\"description\":\"...\",\"location\":\"...\",\"price\":\"...\",\"sellback\":\"...\",\"rarity\":\"...\",\"type\":\"...\",\"special_notes\":\"\",\"images\":[],\"stats\":{{}}}}"
                     }
                 ],
-                "max_tokens": 800,
-                "temperature": 0.1
+                "max_tokens": 600,
+                "temperature": 0.0
             }
             
             async with aiohttp.ClientSession() as session:
@@ -201,17 +236,47 @@ class GroqProvider(AIProvider):
                         return None
                         
                     data = await response.json()
-                    content = data['choices'][0]['message']['content']
+                    content = data['choices'][0]['message']['content'].strip()
                     
-                    # Clean and parse JSON
+                    # Multiple JSON extraction strategies
+                    json_content = None
+                    
+                    # Strategy 1: Extract from code blocks
                     if '```json' in content:
                         start = content.find('```json') + 7
                         end = content.find('```', start)
-                        content = content[start:end].strip()
+                        if end > start:
+                            json_content = content[start:end].strip()
                     
-                    result = json.loads(content)
-                    result['url'] = item_url
-                    return result
+                    # Strategy 2: Find JSON object boundaries
+                    if not json_content:
+                        start = content.find('{')
+                        if start >= 0:
+                            # Find matching closing brace
+                            brace_count = 0
+                            end = start
+                            for i, char in enumerate(content[start:], start):
+                                if char == '{':
+                                    brace_count += 1
+                                elif char == '}':
+                                    brace_count -= 1
+                                    if brace_count == 0:
+                                        end = i + 1
+                                        break
+                            if brace_count == 0:
+                                json_content = content[start:end]
+                    
+                    # Strategy 3: Use the entire content if it looks like JSON
+                    if not json_content and content.startswith('{') and content.endswith('}'):
+                        json_content = content
+                    
+                    if json_content:
+                        result = json.loads(json_content)
+                        result['url'] = item_url
+                        return result
+                    else:
+                        logger.warning(f"Groq: Could not extract JSON from response for {item_name}")
+                        return None
                     
         except Exception as e:
             logger.error(f"Groq extraction failed: {e}")
@@ -234,26 +299,33 @@ class TogetherProvider(AIProvider):
                 "Content-Type": "application/json"
             }
             
+            # Clean content and limit size
+            clean_content = html_content[:3500].replace('\n', ' ').replace('\r', '').strip()
+            
             payload = {
                 "model": "mistralai/Mixtral-8x7B-Instruct-v0.1",
                 "messages": [
                     {
                         "role": "system",
-                        "content": "Extract AQW item information from HTML. Return valid JSON only."
+                        "content": "You are an AQW item data extractor. Always return complete JSON with all fields filled."
                     },
                     {
                         "role": "user",
-                        "content": f"Extract data for AQW item '{item_name}' from HTML: {html_content[:5000]}\n\nReturn JSON with: name, description, location, price, sellback, rarity, type, special_notes, images, stats"
+                        "content": f"Extract complete data for AQW item '{item_name}' from this HTML: {clean_content}\n\nReturn valid JSON with ALL fields: {{\"name\":\"{item_name}\",\"description\":\"detailed description\",\"location\":\"where to get\",\"price\":\"cost or N/A\",\"sellback\":\"sell price or N/A\",\"rarity\":\"rarity level\",\"type\":\"item type\",\"special_notes\":\"notes or empty\",\"images\":[],\"stats\":{{}}}}"
                     }
                 ],
-                "max_tokens": 800,
-                "temperature": 0.1
+                "max_tokens": 700,
+                "temperature": 0.0
             }
             
             async with aiohttp.ClientSession() as session:
                 async with session.post(f"{self.base_url}/chat/completions", 
                                       headers=headers, json=payload) as response:
-                    if response.status == 429:
+                    if response.status == 500:
+                        logger.error(f"Together API server error: 500")
+                        self.disable("Server error")
+                        return None
+                    elif response.status == 429:
                         self.disable("Rate limited")
                         return None
                     elif response.status != 200:
@@ -261,17 +333,55 @@ class TogetherProvider(AIProvider):
                         return None
                         
                     data = await response.json()
-                    content = data['choices'][0]['message']['content']
+                    content = data['choices'][0]['message']['content'].strip()
                     
-                    # Extract JSON from response
-                    start = content.find('{')
-                    end = content.rfind('}') + 1
-                    if start >= 0 and end > start:
-                        content = content[start:end]
+                    # Robust JSON extraction
+                    json_content = None
                     
-                    result = json.loads(content)
-                    result['url'] = item_url
-                    return result
+                    # Strategy 1: Extract from code blocks
+                    if '```json' in content:
+                        start = content.find('```json') + 7
+                        end = content.find('```', start)
+                        if end > start:
+                            json_content = content[start:end].strip()
+                    
+                    # Strategy 2: Find JSON object boundaries
+                    if not json_content:
+                        start = content.find('{')
+                        if start >= 0:
+                            # Find matching closing brace
+                            brace_count = 0
+                            end = start
+                            for i, char in enumerate(content[start:], start):
+                                if char == '{':
+                                    brace_count += 1
+                                elif char == '}':
+                                    brace_count -= 1
+                                    if brace_count == 0:
+                                        end = i + 1
+                                        break
+                            if brace_count == 0:
+                                json_content = content[start:end]
+                    
+                    # Strategy 3: Use entire content if it looks like JSON
+                    if not json_content and content.startswith('{') and content.endswith('}'):
+                        json_content = content
+                    
+                    if json_content:
+                        result = json.loads(json_content)
+                        
+                        # Validate completeness - require meaningful content
+                        required_fields = ['name', 'description', 'location', 'rarity', 'type']
+                        for field in required_fields:
+                            if field not in result or not str(result[field]).strip() or str(result[field]).strip() in ['...', 'N/A', '', 'null', 'None']:
+                                logger.warning(f"TogetherProvider returned incomplete data for {item_name} - missing {field}")
+                                return None
+                        
+                        result['url'] = item_url
+                        return result
+                    else:
+                        logger.warning(f"Together: Could not extract JSON from response for {item_name}")
+                        return None
                     
         except Exception as e:
             logger.error(f"Together extraction failed: {e}")
