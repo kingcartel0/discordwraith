@@ -444,6 +444,17 @@ class CryptoCasinoSystem:
             }
         return None
     
+    def get_balance(self, user_id: int) -> Dict[str, float]:
+        """Get user cryptocurrency balances for real money gambling"""
+        account = self.get_user_account(user_id)
+        if not account:
+            return {'btc': 0.0, 'eth': 0.0}
+        
+        return {
+            'btc': account['btc_balance'],
+            'eth': account['eth_balance']
+        }
+    
     async def update_user_balance(self, user_id: int, currency: str, amount: float, operation: str = 'add', reason: str = "Manual balance update"):
         """Update user balance for specified currency with audit logging"""
         conn = sqlite3.connect(self.db_path)
