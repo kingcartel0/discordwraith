@@ -258,6 +258,11 @@ class UserDatabase:
                     
                     total_removed = 0
                     for table in tables_to_clean:
+                        # Validate table name to prevent SQL injection
+                        if table not in ['verified_users', 'verification_codes', 'verification_states', 'verification_attempts']:
+                            logger.error(f"Invalid table name: {table}")
+                            continue
+                        
                         cursor = conn.execute(f'''
                             DELETE FROM {table}
                             WHERE discord_id = ?
