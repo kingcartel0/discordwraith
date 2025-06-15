@@ -383,3 +383,257 @@ class CoinflipStatsView(discord.ui.View):
                     item.style = discord.ButtonStyle.secondary
         
         await interaction.response.edit_message(embed=embed, view=self)
+
+class CoinflipVersusView(discord.ui.View):
+    def __init__(self, challenge_id: int, challenged_user_id: int, coinflip_system, casino_system, fake_currency_system):
+        super().__init__(timeout=300)  # 5 minutes timeout
+        self.challenge_id = challenge_id
+        self.challenged_user_id = challenged_user_id
+        self.coinflip_system = coinflip_system
+        self.casino_system = casino_system
+        self.fake_currency_system = fake_currency_system
+    
+    @discord.ui.button(label="Accept Challenge", style=discord.ButtonStyle.green, emoji="✅")
+    @safe_button_interaction
+    async def accept_versus_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Accept the versus coinflip challenge"""
+        # Only the challenged user can accept
+        if interaction.user.id != self.challenged_user_id:
+            await interaction.response.send_message("❌ Only the challenged user can accept this challenge.", ephemeral=True)
+            return
+        
+        # Get challenge info
+        challenge = self.coinflip_system.get_challenge(self.challenge_id)
+        if not challenge or challenge['status'] != 'pending':
+            await interaction.response.send_message("❌ This challenge is no longer available.", ephemeral=True)
+            return
+        
+        # Check if challenge has expired
+        if datetime.now().timestamp() > challenge['expires_at']:
+            await interaction.response.send_message("❌ This challenge has expired.", ephemeral=True)
+            return
+        
+        # Final balance checks before accepting
+        if challenge['mode'] == 'real':
+            # Check both users still have enough balance
+            challenger_balance = self.casino_system.get_balance(challenge['challenger_id'])
+            challenged_balance = self.casino_system.get_balance(interaction.user.id)
+            
+            challenger_amount = challenger_balance.get(challenge['currency'], 0)
+            challenged_amount = challenged_balance.get(challenge['currency'], 0)
+            
+            if challenger_amount <= 0:
+                await interaction.response.send_message("❌ Challenger no longer has balance to wager.", ephemeral=True)
+                return
+            
+            if challenged_amount <= 0:
+                await interaction.response.send_message("❌ You no longer have balance to wager.", ephemeral=True)
+                return
+        else:
+            # Check fake currency balances
+            challenger_balance = self.fake_currency_system.get_balance(challenge['challenger_id'], challenge['guild_id'])
+            challenged_balance = self.fake_currency_system.get_balance(interaction.user.id, challenge['guild_id'])
+            
+            if challenger_balance <= 0:
+                await interaction.response.send_message("❌ Challenger no longer has fake currency to wager.", ephemeral=True)
+                return
+            
+            if challenged_balance <= 0:
+                await interaction.response.send_message("❌ You no longer have fake currency to wager.", ephemeral=True)
+                return
+        
+        # Accept the challenge
+        success = self.coinflip_system.accept_challenge(self.challenge_id, interaction.user.id)
+        if not success:
+            await interaction.response.send_message("❌ Failed to accept challenge.", ephemeral=True)
+            return
+        
+        # Create choice view for both players
+        choice_view = CoinflipVersusChoiceView(self.challenge_id, self.coinflip_system, self.casino_system, self.fake_currency_system)
+        
+        # Update embed
+        embed = discord.Embed(
+            title="🪙 Balance vs Balance Coinflip - Choose Your Side!",
+            description=f"Both players must choose heads or tails. Winner takes all!",
+            color=discord.Color.blue()
+        )
+        
+        if challenge['mode'] == 'real':
+            embed.add_field(
+                name="💰 Stakes",
+                value=f"**Winner takes:** All {challenge['currency'].upper()} from loser\n**Mode:** Real Cryptocurrency",
+                inline=False
+            )
+            # Add Bitcoin/Ethereum logo based on currency
+            if challenge['currency'] == "btc":
+                embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
+            elif challenge['currency'] == "eth":
+                embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
+        else:
+            embed.add_field(
+                name="💰 Stakes",
+                value=f"**Winner takes:** All fake currency from loser\n**Mode:** Practice Mode",
+                inline=False
+            )
+        
+        embed.add_field(
+            name="🎯 Next Step",
+            value="Both players must choose heads or tails using the buttons below",
+            inline=False
+        )
+        
+        await interaction.response.edit_message(embed=embed, view=choice_view)
+    
+    @discord.ui.button(label="Decline Challenge", style=discord.ButtonStyle.red, emoji="❌")
+    @safe_button_interaction
+    async def decline_versus_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Decline the versus coinflip challenge"""
+        # Only the challenged user can decline
+        if interaction.user.id != self.challenged_user_id:
+            await interaction.response.send_message("❌ Only the challenged user can decline this challenge.", ephemeral=True)
+            return
+        
+        # Cancel the challenge
+        success = self.coinflip_system.cancel_challenge(self.challenge_id, interaction.user.id)
+        if success:
+            embed = discord.Embed(
+                title="❌ Challenge Declined",
+                description=f"{interaction.user.display_name} declined the coinflip challenge.",
+                color=discord.Color.red()
+            )
+            
+            # Disable all buttons
+            for item in self.children:
+                item.disabled = True
+            
+            await interaction.response.edit_message(embed=embed, view=self)
+        else:
+            await interaction.response.send_message("❌ Failed to decline challenge.", ephemeral=True)
+
+class CoinflipVersusChoiceView(discord.ui.View):
+    def __init__(self, challenge_id: int, coinflip_system, casino_system, fake_currency_system):
+        super().__init__(timeout=120)  # 2 minutes timeout
+        self.challenge_id = challenge_id
+        self.coinflip_system = coinflip_system
+        self.casino_system = casino_system
+        self.fake_currency_system = fake_currency_system
+        self.choices_made = set()
+    
+    @discord.ui.button(label="Choose Heads", style=discord.ButtonStyle.primary, emoji="🔵")
+    @safe_button_interaction
+    async def choose_heads_versus(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Choose heads in versus challenge"""
+        await self.handle_versus_choice(interaction, "heads")
+    
+    @discord.ui.button(label="Choose Tails", style=discord.ButtonStyle.primary, emoji="🔴")
+    @safe_button_interaction
+    async def choose_tails_versus(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Choose tails in versus challenge"""
+        await self.handle_versus_choice(interaction, "tails")
+    
+    async def handle_versus_choice(self, interaction: discord.Interaction, choice: str):
+        """Handle user choice selection in versus challenge"""
+        challenge = self.coinflip_system.get_challenge(self.challenge_id)
+        if not challenge or challenge['status'] != 'accepted':
+            await interaction.response.send_message("❌ This challenge is no longer active.", ephemeral=True)
+            return
+        
+        # Check if user is part of this challenge
+        if interaction.user.id not in [challenge['challenger_id'], challenge['challenged_id']]:
+            await interaction.response.send_message("❌ You are not part of this challenge.", ephemeral=True)
+            return
+        
+        # Check if user already made a choice
+        if interaction.user.id in self.choices_made:
+            await interaction.response.send_message("❌ You have already made your choice.", ephemeral=True)
+            return
+        
+        # Set the choice
+        success = self.coinflip_system.set_choice(self.challenge_id, interaction.user.id, choice)
+        if not success:
+            await interaction.response.send_message("❌ Failed to set choice.", ephemeral=True)
+            return
+        
+        self.choices_made.add(interaction.user.id)
+        
+        await interaction.response.send_message(f"✅ You chose {choice.title()}!", ephemeral=True)
+        
+        # Check if both users have made their choices
+        updated_challenge = self.coinflip_system.get_challenge(self.challenge_id)
+        if updated_challenge['challenger_choice'] and updated_challenge['challenged_choice']:
+            # Execute the flip with balance transfer
+            result = await self.coinflip_system.execute_flip(self.challenge_id)
+            
+            if result:
+                # Get user objects for display
+                try:
+                    bot = interaction.client
+                    challenger = await bot.fetch_user(result['challenger_id'])
+                    challenged = await bot.fetch_user(result['challenged_id'])
+                    winner = await bot.fetch_user(result['winner_id'])
+                    loser = await bot.fetch_user(result['loser_id'])
+                except:
+                    challenger = f"User {result['challenger_id']}"
+                    challenged = f"User {result['challenged_id']}"
+                    winner = f"User {result['winner_id']}"
+                    loser = f"User {result['loser_id']}"
+                
+                # Create result embed
+                embed = discord.Embed(
+                    title="🪙 Coinflip Results - Winner Takes All!",
+                    color=discord.Color.gold()
+                )
+                
+                embed.add_field(
+                    name="🎯 Choices",
+                    value=f"{challenger.display_name if hasattr(challenger, 'display_name') else challenger}: {result['challenger_choice'].title()}\n"
+                          f"{challenged.display_name if hasattr(challenged, 'display_name') else challenged}: {result['challenged_choice'].title()}",
+                    inline=True
+                )
+                
+                embed.add_field(
+                    name="🪙 Coin Result",
+                    value=f"**{result['coin_result'].title()}**",
+                    inline=True
+                )
+                
+                embed.add_field(
+                    name="🏆 Winner",
+                    value=f"**{winner.display_name if hasattr(winner, 'display_name') else winner}**\nTakes all balance!",
+                    inline=True
+                )
+                
+                if result['mode'] == 'real':
+                    embed.add_field(
+                        name="💰 Balance Transfer",
+                        value=f"**{result['amount']:.8f} {result['currency'].upper()}** transferred from {loser.display_name if hasattr(loser, 'display_name') else loser} to {winner.display_name if hasattr(winner, 'display_name') else winner}",
+                        inline=False
+                    )
+                    # Add Bitcoin/Ethereum logo based on currency
+                    if result['currency'] == "btc":
+                        embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
+                    elif result['currency'] == "eth":
+                        embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
+                else:
+                    embed.add_field(
+                        name="💰 Balance Transfer",
+                        value=f"**{result['amount']:.2f} Fake Currency** transferred from {loser.display_name if hasattr(loser, 'display_name') else loser} to {winner.display_name if hasattr(winner, 'display_name') else winner}",
+                        inline=False
+                    )
+                
+                embed.set_footer(text=f"Challenge ID: {result['challenge_id']}")
+                
+                # Disable all buttons
+                for item in self.children:
+                    item.disabled = True
+                
+                await interaction.edit_original_response(embed=embed, view=self)
+                
+                # Send lifecycle event
+                await self.coinflip_system._send_coinflip_lifecycle_event(
+                    result['challenger_id'], result['challenged_id'], updated_challenge['guild_id'],
+                    result['amount'], result['currency'], result['mode'], result['coin_result'],
+                    result['winner_id'], f"Balance vs Balance coinflip completed - {winner.display_name if hasattr(winner, 'display_name') else winner} wins all!"
+                )
+            else:
+                await interaction.followup.send("❌ Failed to execute coinflip.", ephemeral=True)
