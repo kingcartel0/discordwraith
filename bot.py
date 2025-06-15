@@ -4097,6 +4097,109 @@ class VerificationModal(discord.ui.Modal, title='Star Citizen Verification'):
                 logger.error(f"Failed to edit loading message: {edit_error}")
                 await interaction.followup.send(embed=error_embed, ephemeral=True)
 
+class CryptoInfoView(discord.ui.View):
+    def __init__(self, user_id: int):
+        super().__init__(timeout=300)
+        self.user_id = user_id
+    
+    @discord.ui.button(label="₿ Bitcoin Transactions", style=discord.ButtonStyle.primary, emoji="₿")
+    async def view_btc_transactions(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """View Bitcoin transactions only"""
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message("You can only view your own transactions.", ephemeral=True)
+            return
+        
+        await interaction.response.defer(ephemeral=True)
+        
+        if not casino_system:
+            await interaction.followup.send("Casino system is not available.", ephemeral=True)
+            return
+        
+        try:
+            # Get Bitcoin transactions only
+            btc_transactions = casino_system.get_transaction_history(self.user_id, limit=10, currency='BTC')
+            
+            embed = discord.Embed(
+                title="₿ Bitcoin Transaction History",
+                color=0xf7931a,
+                timestamp=discord.utils.utcnow()
+            )
+            
+            if btc_transactions:
+                transaction_text = ""
+                for tx in btc_transactions:
+                    tx_type = tx['type']
+                    amount = tx['amount']
+                    status = tx['status']
+                    created_at = tx['created_at']
+                    tx_hash = tx.get('tx_hash', 'N/A')
+                    
+                    transaction_text += f"**{tx_type.title()}** - {amount:.8f} BTC\n"
+                    transaction_text += f"Status: {status} | Date: {created_at}\n"
+                    if tx_hash != 'N/A':
+                        transaction_text += f"Hash: `{tx_hash[:16]}...`\n"
+                    transaction_text += "\n"
+                
+                embed.description = transaction_text
+            else:
+                embed.description = "No Bitcoin transactions found."
+            
+            embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error fetching Bitcoin transactions: {e}")
+            await interaction.followup.send("Error loading Bitcoin transactions.", ephemeral=True)
+    
+    @discord.ui.button(label="Ξ Ethereum Transactions", style=discord.ButtonStyle.secondary, emoji="Ξ")
+    async def view_eth_transactions(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """View Ethereum transactions only"""
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message("You can only view your own transactions.", ephemeral=True)
+            return
+        
+        await interaction.response.defer(ephemeral=True)
+        
+        if not casino_system:
+            await interaction.followup.send("Casino system is not available.", ephemeral=True)
+            return
+        
+        try:
+            # Get Ethereum transactions only
+            eth_transactions = casino_system.get_transaction_history(self.user_id, limit=10, currency='ETH')
+            
+            embed = discord.Embed(
+                title="Ξ Ethereum Transaction History",
+                color=0x627eea,
+                timestamp=discord.utils.utcnow()
+            )
+            
+            if eth_transactions:
+                transaction_text = ""
+                for tx in eth_transactions:
+                    tx_type = tx['type']
+                    amount = tx['amount']
+                    status = tx['status']
+                    created_at = tx['created_at']
+                    tx_hash = tx.get('tx_hash', 'N/A')
+                    
+                    transaction_text += f"**{tx_type.title()}** - {amount:.8f} ETH\n"
+                    transaction_text += f"Status: {status} | Date: {created_at}\n"
+                    if tx_hash != 'N/A':
+                        transaction_text += f"Hash: `{tx_hash[:16]}...`\n"
+                    transaction_text += "\n"
+                
+                embed.description = transaction_text
+            else:
+                embed.description = "No Ethereum transactions found."
+            
+            embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error fetching Ethereum transactions: {e}")
+            await interaction.followup.send("Error loading Ethereum transactions.", ephemeral=True)
+
 # View for profile confirmation with Yes/No buttons
 class ProfileConfirmationView(discord.ui.View):
     def __init__(self, sc_handle: str, discord_user_id: int):
