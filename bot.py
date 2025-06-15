@@ -130,22 +130,42 @@ def check_license_status(interaction: discord.Interaction) -> tuple[bool, discor
         return False, None, None
 
 # Initialize components with error handling
+config = None
+verifier = None
+db = None
+guild_config_db = None
+status_monitor = None
+bot_api = None
+
 try:
     config = Config()
-    verifier = StarCitizenVerifier()
-    db = UserDatabase()
-    guild_config_db = GuildConfigDatabase()
-    status_monitor = None  # Will be initialized when bot is ready
-    bot_api = None  # Will be initialized when bot is ready
-    logger.info("Core components initialized successfully")
+    logger.info("Config initialized successfully")
 except Exception as e:
-    logger.error(f"Failed to initialize core components: {e}")
-    # Create fallback components to prevent crashes
-    config = None
-    verifier = None
-    db = None
-    guild_config_db = None
-    status_monitor = None
+    logger.error(f"Failed to initialize Config: {e}")
+
+try:
+    verifier = StarCitizenVerifier()
+    logger.info("StarCitizenVerifier initialized successfully")
+except Exception as e:
+    logger.error(f"Failed to initialize StarCitizenVerifier: {e}")
+
+try:
+    db = UserDatabase()
+    logger.info("UserDatabase initialized successfully")
+except Exception as e:
+    logger.error(f"Failed to initialize UserDatabase: {e}")
+
+try:
+    guild_config_db = GuildConfigDatabase()
+    logger.info("GuildConfigDatabase initialized successfully")
+except Exception as e:
+    logger.error(f"Failed to initialize GuildConfigDatabase: {e}")
+    logger.error("Guild configuration persistence will not work without database connection")
+
+if config and verifier and db and guild_config_db:
+    logger.info("Core components initialized successfully")
+else:
+    logger.warning("Some core components failed to initialize - bot functionality may be limited")
 
 # Bot startup time for uptime calculation
 import time
