@@ -207,7 +207,8 @@ import os
 bot_start_time = time.time()
 
 # Set bot start time attribute for API access
-bot._start_time = bot_start_time
+# Note: This is a dynamic attribute for the Bot class
+setattr(bot, '_start_time', bot_start_time)
 
 # Set environment variable for API handler access
 os.environ['BOT_START_TIME'] = str(bot_start_time)
@@ -220,8 +221,11 @@ logger.info("This can cause a 60+ second delay during startup - this is normal a
 async def start_aqw_indexer_task():
     """Start the AQW indexer background task"""
     try:
-        async with aqw_indexer:
-            await aqw_indexer.start_continuous_indexing()
+        if aqw_indexer is not None:
+            async with aqw_indexer:
+                await aqw_indexer.start_continuous_indexing()
+        else:
+            logger.warning("AQW indexer not initialized, skipping background task")
     except Exception as e:
         logger.error(f"AQW indexer task failed: {e}")
 
@@ -234,9 +238,12 @@ async def send_startup_notification():
     except Exception as e:
         logger.error(f"Failed to send startup notification: {e}")
 
-async def send_lifecycle_notification(event_type: str, initiator_name: str = None):
+async def send_lifecycle_notification(event_type: str, initiator_name: str | None = None):
     """Send lifecycle notifications to all configured channels"""
     try:
+        if guild_config_db is None:
+            logger.warning("Guild config database not initialized, skipping lifecycle notification")
+            return
         lifecycle_channels = guild_config_db.get_all_lifecycle_channels()
         
         if not lifecycle_channels:
