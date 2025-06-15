@@ -9041,6 +9041,12 @@ async def crypto_wallet(interaction: discord.Interaction):
 
 @bot.tree.command(name="gift-history", description="View cryptocurrency gift history")
 async def gift_history(interaction: discord.Interaction):
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     try:
         # Get user's gift history
         history = crypto_gifting_system.get_gift_history(interaction.user.id, 10)
@@ -9080,6 +9086,12 @@ async def gift_history(interaction: discord.Interaction):
 
 @bot.tree.command(name="notification-preferences", description="Manage your cryptocurrency notification settings")
 async def notification_preferences(interaction: discord.Interaction):
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     try:
         # Pre-load preferences to check if database is accessible
         prefs = crypto_gifting_system.get_user_notification_preferences(interaction.user.id)
@@ -9140,6 +9152,12 @@ async def notification_preferences(interaction: discord.Interaction):
 async def drop_gift_command(interaction: discord.Interaction, currency: str, amount: float, max_claims: int, duration: int = 60, message: str = None):
     """Create a cryptocurrency gift drop in the current channel"""
     try:
+        # Check license status first
+        is_licensed, license_embed, license_view = check_license_status(interaction)
+        if not is_licensed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+            return
+        
         # Validate bot manager permission before any interaction response
         if not is_bot_manager(interaction.user.id):
             await interaction.response.send_message("❌ Only bot managers can create crypto gift drops.", ephemeral=True)
@@ -9372,6 +9390,12 @@ async def my_claims_command(interaction: discord.Interaction):
 
 @bot.tree.command(name="house-wallet", description="Manage house cryptocurrency wallet configuration (Bot Managers only)")
 async def house_wallet(interaction: discord.Interaction):
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     if not is_bot_manager(interaction.user.id):
         await interaction.response.send_message("Only bot managers can access house wallet management.", ephemeral=True)
         return
@@ -9449,6 +9473,12 @@ async def house_wallet(interaction: discord.Interaction):
 
 @bot.tree.command(name="wallet-lookup", description="Look up individual user wallet information (Bot Managers only)")
 async def wallet_lookup(interaction: discord.Interaction):
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     if not is_bot_manager(interaction.user.id):
         await interaction.response.send_message("Only bot managers can lookup user wallets.", ephemeral=True)
         return
@@ -9463,6 +9493,12 @@ async def wallet_lookup(interaction: discord.Interaction):
 
 @bot.tree.command(name="all-wallets", description="View all user wallets with real/fake distinction (Bot Managers only)")
 async def all_wallets(interaction: discord.Interaction):
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     if not is_bot_manager(interaction.user.id):
         await interaction.response.send_message("Only bot managers can view all wallets.", ephemeral=True)
         return
@@ -9476,6 +9512,12 @@ async def all_wallets(interaction: discord.Interaction):
 
 @bot.tree.command(name="payout-history", description="View house wallet payout history (Bot Managers only)")
 async def payout_history(interaction: discord.Interaction):
+    # Check license status first
+    is_licensed, license_embed, license_view = check_license_status(interaction)
+    if not is_licensed:
+        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        return
+    
     if not is_bot_manager(interaction.user.id):
         await interaction.response.send_message("Only bot managers can view payout history.", ephemeral=True)
         return
