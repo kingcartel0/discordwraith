@@ -115,7 +115,10 @@ class FakeCurrencySystem:
     def get_fake_wallet(self, user_id: int, guild_id: int) -> Dict:
         """Get user's fake currency wallet"""
         try:
-            conn = sqlite3.connect(self.db_path)
+            conn = sqlite3.connect(self.db_path, timeout=30.0)
+            conn.execute('PRAGMA journal_mode=WAL')
+            conn.execute('PRAGMA synchronous=NORMAL')
+            conn.execute('PRAGMA busy_timeout=30000')
             cursor = conn.cursor()
             
             cursor.execute('''
@@ -224,7 +227,10 @@ class FakeCurrencySystem:
     def claim_daily_bonus(self, user_id: int, guild_id: int) -> Tuple[bool, str, Dict]:
         """Claim daily bonus for fake currency"""
         try:
-            conn = sqlite3.connect(self.db_path)
+            conn = sqlite3.connect(self.db_path, timeout=30.0)
+            conn.execute('PRAGMA journal_mode=WAL')
+            conn.execute('PRAGMA synchronous=NORMAL')
+            conn.execute('PRAGMA busy_timeout=30000')
             cursor = conn.cursor()
             
             today = datetime.now(timezone.utc).date().isoformat()
@@ -308,7 +314,10 @@ class FakeCurrencySystem:
     def can_claim_daily_bonus(self, user_id: int, guild_id: int) -> Tuple[bool, Optional[str]]:
         """Check if user can claim daily bonus and return time remaining if not"""
         try:
-            conn = sqlite3.connect(self.db_path)
+            conn = sqlite3.connect(self.db_path, timeout=30.0)
+            conn.execute('PRAGMA journal_mode=WAL')
+            conn.execute('PRAGMA synchronous=NORMAL')
+            conn.execute('PRAGMA busy_timeout=30000')
             cursor = conn.cursor()
             
             # Get the last bonus timestamp from wallet
@@ -348,7 +357,10 @@ class FakeCurrencySystem:
     def get_fake_transaction_history(self, user_id: int, guild_id: int, limit: int = 20) -> List[Dict]:
         """Get user's fake currency transaction history"""
         try:
-            conn = sqlite3.connect(self.db_path)
+            conn = sqlite3.connect(self.db_path, timeout=30.0)
+            conn.execute('PRAGMA journal_mode=WAL')
+            conn.execute('PRAGMA synchronous=NORMAL')
+            conn.execute('PRAGMA busy_timeout=30000')
             cursor = conn.cursor()
             
             cursor.execute('''
