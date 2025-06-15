@@ -101,6 +101,15 @@ app.get('/test', (req, res) => {
   res.send('Server is running and accessible!');
 });
 
+// Root route for basic connectivity test
+app.get('/', (req, res) => {
+  res.render('index', { 
+    config: BOT_CONFIG || { name: 'whitelist', features: [], all_commands: [] },
+    user: req.user,
+    currentPage: 'home'
+  });
+});
+
 // Trust proxy for HTTPS handling in Replit
 app.set('trust proxy', 1);
 
