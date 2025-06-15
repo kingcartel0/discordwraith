@@ -480,6 +480,8 @@ def register_persistent_views():
         from utils.monetization import PurchaseNotificationView
         # Import casino views
         from utils.casino_views import CasinoMainView, GameSelectionView, DepositView, WithdrawView
+        # Import crypto gift drop views
+        from utils.crypto_gift_drop_views import GiftDropClaimView
         
         views_to_register = [
             PersistentVerificationView(),
@@ -503,7 +505,9 @@ def register_persistent_views():
             CasinoMainView(0),  # Persistent casino main view
             GameSelectionView(0),  # Persistent game selection view
             DepositView(0),  # Persistent deposit view
-            WithdrawView(0)  # Persistent withdraw view
+            WithdrawView(0),  # Persistent withdraw view
+            # Add crypto gift drop views for persistent button functionality
+            GiftDropClaimView("persistent_drop_id")  # Persistent gift drop claim view
         ]
         
         for view in views_to_register:
