@@ -124,7 +124,8 @@ STARCITIZEN_API_KEY=optional
 
 ## Changelog
 - June 15, 2025. ✓ Enhanced imgur.com URL extraction to display authentic URLs exactly as they appear on wiki pages as full gallery embeds with navigation buttons and source identification for comprehensive image viewing experience
-- June 15, 2025. ✓ Implemented optimized real-time AQW Wiki scraper that eliminates all fallback systems by using direct category searches, Wayback Machine snapshots, and alternative wiki domains for authentic data retrieval without emergency search dependencies
+- June 15, 2025. ✓ Removed Wayback Machine functionality - optimized AQW scraper now uses only direct category searches and alternative wiki domains for simplified architecture
+- June 15, 2025. ✓ Implemented optimized real-time AQW Wiki scraper that eliminates all fallback systems by using direct category searches and alternative wiki domains for authentic data retrieval without emergency search dependencies
 - June 15, 2025. ✓ Added HuggingFace as free open-source AI provider fallback for AQW search system, expanding from 4 to 5 AI providers (OpenAI, Claude, Groq, Together AI, HuggingFace) with intelligent pattern extraction and enhanced reliability for users without premium API keys
 - June 15, 2025. ✓ Updated emergency fallback imgur URLs to authentic format (https://i.imgur.com/ID.extension) with proper file extensions while preserving complete original URL structure and verified functionality through testing
 - June 15, 2025. ✓ Eliminated all hardcoded imgur URLs from fallback data to ensure AQW search only displays authentic imgur URLs exactly as they appear on wiki pages without any file extension modifications

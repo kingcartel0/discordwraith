@@ -47,13 +47,7 @@ class OptimizedAQWWikiScraper:
             logger.info(f"Direct category search found {len(results)} results")
             return results
             
-        # Strategy 2: Wayback Machine recent snapshots
-        results = await self._search_wayback_recent(query, limit)
-        if results:
-            logger.info(f"Wayback Machine found {len(results)} results")
-            return results
-            
-        # Strategy 3: Alternative wiki domains
+        # Strategy 2: Alternative wiki domains
         results = await self._search_fandom_wiki(query, limit)
         if results:
             logger.info(f"Alternative wiki found {len(results)} results")
@@ -201,30 +195,7 @@ class OptimizedAQWWikiScraper:
         
         return item_data
 
-    async def _search_wayback_recent(self, query: str, limit: int) -> List[Dict]:
-        """Search recent Wayback Machine snapshots"""
-        try:
-            # Get recent snapshots from CDX API
-            cdx_url = f"https://web.archive.org/cdx/search/cdx?url={self.base_url}/weapons&output=json&limit=5"
-            
-            async with self.session.get(cdx_url, timeout=aiohttp.ClientTimeout(total=8)) as response:
-                if response.status == 200:
-                    cdx_data = await response.json()
-                    
-                    if len(cdx_data) > 1:
-                        # Use the most recent snapshot
-                        timestamp = cdx_data[-1][1]  # Latest timestamp
-                        wayback_url = f"https://web.archive.org/web/{timestamp}/{self.base_url}/weapons"
-                        
-                        async with self.session.get(wayback_url, timeout=aiohttp.ClientTimeout(total=10)) as wb_response:
-                            if wb_response.status == 200:
-                                html = await wb_response.text()
-                                return await self._extract_items_from_page(html, query, 'weapons')
-                                
-        except Exception as e:
-            logger.debug(f"Wayback Machine search failed: {e}")
-            
-        return []
+
 
     async def _search_fandom_wiki(self, query: str, limit: int) -> List[Dict]:
         """Search Fandom wiki as alternative source"""
