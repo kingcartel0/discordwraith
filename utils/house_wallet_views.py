@@ -233,12 +233,12 @@ class HouseWalletView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=300)
     
-    @discord.ui.button(label="Configure BTC", style=discord.ButtonStyle.primary, emoji="₿")
+    @discord.ui.button(label="Configure BTC", style=discord.ButtonStyle.primary, emoji="🟨")
     async def configure_btc(self, interaction: discord.Interaction, button: discord.ui.Button):
         modal = HouseConfigModal("btc")
         await interaction.response.send_modal(modal)
     
-    @discord.ui.button(label="Configure ETH", style=discord.ButtonStyle.primary, emoji="Ξ")
+    @discord.ui.button(label="Configure ETH", style=discord.ButtonStyle.primary, emoji="🔷")
     async def configure_eth(self, interaction: discord.Interaction, button: discord.ui.Button):
         modal = HouseConfigModal("eth")
         await interaction.response.send_modal(modal)

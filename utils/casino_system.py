@@ -927,22 +927,35 @@ class CryptoCasinoSystem:
     
     def toggle_fake_money_mode(self, guild_id: int, user_id: int, enable_fake: bool) -> bool:
         """Toggle fake money mode for user"""
-        # If switching to real money, check authorization first
-        if not enable_fake and not self.is_user_authorized(user_id):
+        try:
+            # If switching to real money, check authorization first
+            if not enable_fake and not self.is_user_authorized(user_id):
+                return False
+            
+            conn = sqlite3.connect(self.db_path, timeout=10.0)
+            cursor = conn.cursor()
+            
+            # First ensure user exists in casino_mode_settings
+            cursor.execute('''
+                INSERT OR IGNORE INTO casino_mode_settings 
+                (guild_id, user_id, fake_money_mode, real_money_authorized, 
+                 fake_btc_balance, fake_eth_balance, daily_fake_bonus)
+                VALUES (?, ?, TRUE, FALSE, 1.0, 10.0, 0.1)
+            ''', (guild_id, user_id))
+            
+            # Now update the mode
+            cursor.execute('''
+                UPDATE casino_mode_settings 
+                SET fake_money_mode = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE guild_id = ? AND user_id = ?
+            ''', (enable_fake, guild_id, user_id))
+            
+            conn.commit()
+            conn.close()
+            return True
+        except Exception as e:
+            logger.error(f"Error toggling casino mode: {e}")
             return False
-        
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        cursor.execute('''
-            INSERT OR REPLACE INTO casino_mode_settings 
-            (guild_id, user_id, fake_money_mode, updated_at)
-            VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-        ''', (guild_id, user_id, enable_fake))
-        
-        conn.commit()
-        conn.close()
-        return True
     
     def authorize_real_money_gambling(self, guild_id: int, user_id: int, authorized_by: int) -> bool:
         """Authorize user for real money gambling"""
