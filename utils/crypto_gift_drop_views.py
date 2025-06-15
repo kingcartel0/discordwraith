@@ -318,13 +318,13 @@ class GiftDropClaimView(discord.ui.View):
     async def info_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Show detailed gift drop information"""
         try:
-            drop = crypto_gift_drop_system.get_gift_drop(self.drop_id)
-            if not drop:
-                await interaction.response.send_message("❌ Gift drop not found.", ephemeral=True)
-                return
-            
             # Immediate acknowledgment to prevent timeout
             await interaction.response.defer(ephemeral=True)
+            
+            drop = crypto_gift_drop_system.get_gift_drop(self.drop_id)
+            if not drop:
+                await interaction.followup.send("❌ Gift drop not found.", ephemeral=True)
+                return
             
             # Get claims for this drop
             import sqlite3
