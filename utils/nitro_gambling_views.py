@@ -209,10 +209,24 @@ class NitroGamblingView(discord.ui.View):
             self.fake_currency_system.subtract_balance(interaction.user.id, bet_amount)
             currency_display = f"{bet_amount:.4f} CARTEL Dollars"
         
-        # Generate random winning number (1-10)
-        winning_number = random.randint(1, 10)
-        user_guess = random.randint(1, 10)  # For now, random guess - in real implementation, user would input
-        won = user_guess == winning_number
+        # Get USD/EUR conversion for display
+        conversion = self.nitro_system.calculate_usd_eur_value(bet_amount, "BTC" if use_real_money else "CARTEL")
+        
+        # Show number guessing modal for user input
+        modal = NumberGuessModal(
+            self.nitro_system, 
+            self.casino_system, 
+            self.fake_currency_system,
+            bet_amount, 
+            "BTC" if use_real_money else "CARTEL", 
+            conversion, 
+            settings,
+            use_real_money,
+            interaction.user.id,
+            interaction.guild_id
+        )
+        await interaction.response.send_modal(modal)
+        return
         
         if won:
             # Player wins - give them a Nitro gift
@@ -430,14 +444,18 @@ class NitroCoinflipView(discord.ui.View):
         await self.nitro_system.send_lifecycle_event(interaction.guild_id, embed)
 
 class NumberGuessModal(discord.ui.Modal):
-    def __init__(self, nitro_system, casino_system, bet_amount: float, currency: str, conversion: dict, settings: dict):
+    def __init__(self, nitro_system, casino_system, fake_currency_system, bet_amount: float, currency: str, conversion: dict, settings: dict, use_real_money: bool, user_id: int, guild_id: int):
         super().__init__(title="🎯 Guess the Number")
         self.nitro_system = nitro_system
         self.casino_system = casino_system
+        self.fake_currency_system = fake_currency_system
         self.bet_amount = bet_amount
         self.currency = currency
         self.conversion = conversion
         self.settings = settings
+        self.use_real_money = use_real_money
+        self.user_id = user_id
+        self.guild_id = guild_id
         
         self.number_input = discord.ui.TextInput(
             label=f"Guess a number ({settings['number_range_min']}-{settings['number_range_max']})",
@@ -451,7 +469,7 @@ class NumberGuessModal(discord.ui.Modal):
         await interaction.response.defer(ephemeral=True)
         
         # Record daily attempt first (before any processing)
-        self.nitro_system.record_daily_attempt(interaction.user.id, interaction.guild_id, "number_guess")
+        self.nitro_system.record_daily_attempt(self.user_id, self.guild_id, "number_guess")
         
         try:
             user_guess = int(self.number_input.value)
@@ -465,11 +483,21 @@ class NumberGuessModal(discord.ui.Modal):
             await interaction.followup.send("❌ Please enter a valid number!", ephemeral=True)
             return
         
-        # Deduct bet amount first
-        success = self.casino_system.deduct_balance(interaction.user.id, self.bet_amount, self.currency)
-        if not success:
-            await interaction.followup.send("❌ Failed to deduct bet amount!", ephemeral=True)
-            return
+        # Deduct bet amount from appropriate system
+        if self.use_real_money:
+            # Deduct from real cryptocurrency balance
+            current_balance = self.casino_system.get_balance(self.user_id, "BTC")
+            if current_balance < self.bet_amount:
+                await interaction.followup.send("❌ Insufficient Bitcoin balance!", ephemeral=True)
+                return
+            self.casino_system.subtract_balance(self.user_id, "BTC", self.bet_amount)
+        else:
+            # Deduct from fake currency balance
+            current_balance = self.fake_currency_system.get_balance(self.user_id)
+            if current_balance < self.bet_amount:
+                await interaction.followup.send("❌ Insufficient CARTEL Dollars balance!", ephemeral=True)
+                return
+            self.fake_currency_system.subtract_balance(self.user_id, self.bet_amount)
         
         # Generate random winning number
         winning_number = random.randint(self.settings['number_range_min'], self.settings['number_range_max'])
@@ -484,8 +512,8 @@ class NumberGuessModal(discord.ui.Modal):
                 self.nitro_system.mark_gift_as_used(gift_id, interaction.user.id)
         
         record_id = self.nitro_system.record_gambling_attempt(
-            interaction.user.id, interaction.guild_id, "number_guess",
-            self.bet_amount, self.currency, str(user_guess), str(winning_number), won, gift_id
+            self.user_id, self.guild_id, "number_guess",
+            self.bet_amount, "BTC" if self.use_real_money else "CARTEL", str(user_guess), str(winning_number), won, gift_id
         )
         
         # Create result embed
