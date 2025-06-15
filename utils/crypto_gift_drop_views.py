@@ -323,6 +323,9 @@ class GiftDropClaimView(discord.ui.View):
                 await interaction.response.send_message("❌ Gift drop not found.", ephemeral=True)
                 return
             
+            # Immediate acknowledgment to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+            
             # Get claims for this drop
             import sqlite3
             conn = sqlite3.connect(crypto_gift_drop_system.db_path)
@@ -387,7 +390,7 @@ class GiftDropClaimView(discord.ui.View):
                     inline=False
                 )
             
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
             
         except Exception as e:
             logger.error(f"Error showing gift info: {e}")

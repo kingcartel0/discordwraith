@@ -85,6 +85,9 @@ class FakeWalletView(discord.ui.View):
                 await interaction.response.send_message("❌ This is not your wallet!", ephemeral=True)
                 return
             
+            # Immediate acknowledgment to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+            
             wallet = fake_currency_system.get_fake_wallet(self.user_id, self.guild_id)
             transactions = fake_currency_system.get_fake_transaction_history(self.user_id, self.guild_id, 10)
             
@@ -120,11 +123,14 @@ class FakeWalletView(discord.ui.View):
             
             embed.set_footer(text="💡 This is fake currency for practice gambling only!")
             
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
             
         except Exception as e:
             logger.error(f"Error showing statistics: {e}")
-            await interaction.response.send_message("❌ An error occurred while loading statistics.", ephemeral=True)
+            if not interaction.response.is_done():
+                await interaction.response.send_message("❌ An error occurred while loading statistics.", ephemeral=True)
+            else:
+                await interaction.followup.send("❌ An error occurred while loading statistics.", ephemeral=True)
     
     @discord.ui.button(label='🔄 Reset Wallet', style=discord.ButtonStyle.red, custom_id='fake_wallet_reset')
     async def reset_wallet_button(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -134,13 +140,14 @@ class FakeWalletView(discord.ui.View):
                 await interaction.response.send_message("❌ This is not your wallet!", ephemeral=True)
                 return
             
-            # Show confirmation modal
+            # Show confirmation modal (modals don't need defer)
             modal = FakeWalletResetModal(self.user_id, self.guild_id)
             await interaction.response.send_modal(modal)
             
         except Exception as e:
             logger.error(f"Error resetting wallet: {e}")
-            await interaction.response.send_message("❌ An error occurred while resetting wallet.", ephemeral=True)
+            if not interaction.response.is_done():
+                await interaction.response.send_message("❌ An error occurred while resetting wallet.", ephemeral=True)
     
     def create_wallet_embed(self, wallet: Dict) -> discord.Embed:
         """Create wallet display embed"""
