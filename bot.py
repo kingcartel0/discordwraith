@@ -8286,75 +8286,7 @@ async def casino_transactions_command(interaction: discord.Interaction, limit: i
         await interaction.followup.send("Error retrieving transactions.", ephemeral=True)
 
 # Casino Administration Commands
-@bot.tree.command(name="casino-activate", description="Activate user for real money gambling (Bot Managers only)")
-@app_commands.describe(
-    user="User to activate",
-    notes="Optional notes about activation"
-)
-async def casino_activate_command(interaction: discord.Interaction, user: discord.User, notes: str = ""):
-    """Activate user for real money gambling"""
-    await interaction.response.defer(ephemeral=True)
-    
-    try:
-        if not is_bot_manager(interaction.user.id):
-            embed = discord.Embed(
-                title="❌ Access Denied",
-                description="Only bot managers can activate casino accounts.",
-                color=0xff0000
-            )
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            return
-        
-        casino_system.authorize_user(user.id, interaction.user.id, notes)
-        
-        embed = discord.Embed(
-            title="✅ Casino Account Activated",
-            description=f"Successfully activated casino account for {user.mention}",
-            color=0x00ff00
-        )
-        
-        embed.add_field(
-            name="User",
-            value=f"{user.display_name} ({user.id})",
-            inline=True
-        )
-        
-        embed.add_field(
-            name="Activated By",
-            value=f"{interaction.user.display_name}",
-            inline=True
-        )
-        
-        if notes:
-            embed.add_field(
-                name="Notes",
-                value=notes,
-                inline=False
-            )
-        
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        
-        # Notify the user
-        try:
-            user_embed = discord.Embed(
-                title="🎰 Casino Account Activated!",
-                description="Your casino account has been activated for real money gambling.",
-                color=0x00ff00
-            )
-            user_embed.add_field(
-                name="Next Steps",
-                value="• Use `/casino` to access the casino dashboard\n"
-                      "• Use `/casino-deposit` to fund your account\n"
-                      "• Start playing with real cryptocurrency!",
-                inline=False
-            )
-            await user.send(embed=user_embed)
-        except:
-            pass  # User has DMs disabled
-        
-    except Exception as e:
-        logger.error(f"Error activating casino account: {e}")
-        await interaction.followup.send("Error activating casino account.", ephemeral=True)
+
 
 @bot.tree.command(name="casino-admin", description="Casino administration panel (Bot Managers only)")
 async def casino_admin_command(interaction: discord.Interaction):
@@ -8419,7 +8351,7 @@ async def casino_admin_command(interaction: discord.Interaction):
         
         embed.add_field(
             name="Available Commands",
-            value="• `/casino-activate` - Activate user accounts\n"
+            value="• `/casino-authorize` - Authorize users for real money gambling\n"
                   "• `/casino-transactions` - View transaction history\n"
                   "• `/casino-stats` - Platform statistics",
             inline=False
