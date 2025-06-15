@@ -39,6 +39,8 @@ class SCStatusMonitor:
         self.last_sc_api_check = None
         self.heartbeat_count = 0
         self.last_monitoring_embed_time = 0
+        self.last_status_state = None  # Track last meaningful status
+        self.status_change_threshold = 300  # Only send updates every 5 minutes minimum
         self.monitoring_stats = {
             'rsi_api_attempts': 0,
             'rsi_api_success': 0,
