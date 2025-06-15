@@ -7663,20 +7663,24 @@ async def casino_command(interaction: discord.Interaction):
     try:
         user_id = interaction.user.id
         
+        # Check if user is already activated in casino system
+        account = casino_system.get_user_account(user_id)
+        is_activated = account is not None
+        
         # Check authorization for real money gambling
         is_authorized = casino_system.is_user_authorized(user_id)
         
-        # Get or create user account
-        account = casino_system.get_user_account(user_id)
-        
-        if not account:
-            embed = discord.Embed(
-                title="❌ Casino Error",
-                description="Failed to create casino account. Please try again later.",
-                color=0xff0000
-            )
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            return
+        # Create account if not activated
+        if not is_activated:
+            account = casino_system.get_user_account(user_id)  # This creates if doesn't exist
+            if not account:
+                embed = discord.Embed(
+                    title="❌ Casino Error",
+                    description="Failed to create casino account. Please try again later.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
         
         # Get casino mode settings
         mode_settings = casino_system.get_casino_mode_settings(interaction.guild_id if interaction.guild else 0, user_id)
@@ -7731,11 +7735,12 @@ async def casino_command(interaction: discord.Interaction):
         
         # Authorization and activation status
         auth_status = "✅ Authorized" if is_authorized else "❌ Not Authorized"
+        activation_status = "✅ Activated" if is_activated else "❌ Not Activated"
         mode_status = "🎮 Practice Mode" if is_fake_mode else "💰 Real Money Mode"
         
         embed.add_field(
-            name="Authorization Status",
-            value=auth_status,
+            name="Account Status",
+            value=f"{activation_status}\n{auth_status}",
             inline=True
         )
         
@@ -8746,43 +8751,40 @@ async def notification_preferences(interaction: discord.Interaction):
 )
 async def drop_gift_command(interaction: discord.Interaction, currency: str, amount: float, max_claims: int, duration: int = 60, message: str = None):
     """Create a cryptocurrency gift drop in the current channel"""
-    # CRITICAL: Respond immediately to prevent Discord timeout
-    await interaction.response.send_message("🔄 Processing gift drop request...", ephemeral=True)
-    
-    # Validate bot manager permission first
-    if not is_bot_manager(interaction.user.id):
-        await interaction.edit_original_response(content="❌ Only bot managers can create crypto gift drops.")
-        return
-    
     try:
-        # Validate inputs after responding
+        # Validate bot manager permission before any interaction response
+        if not is_bot_manager(interaction.user.id):
+            await interaction.response.send_message("❌ Only bot managers can create crypto gift drops.", ephemeral=True)
+            return
+        
+        # Pre-validate inputs to catch errors early
         if currency.lower() not in ['btc', 'eth']:
-            await interaction.edit_original_response(content="❌ Invalid currency. Use 'btc' or 'eth'.")
+            await interaction.response.send_message("❌ Invalid currency. Use 'btc' or 'eth'.", ephemeral=True)
             return
         
         if amount <= 0 or max_claims <= 0 or duration <= 0:
-            await interaction.edit_original_response(content="❌ All values must be greater than 0.")
+            await interaction.response.send_message("❌ All values must be greater than 0.", ephemeral=True)
             return
         
         if max_claims > 50:
-            await interaction.edit_original_response(content="❌ Maximum claims cannot exceed 50.")
+            await interaction.response.send_message("❌ Maximum claims cannot exceed 50.", ephemeral=True)
             return
         
         if duration > 1440:  # 24 hours
-            await interaction.edit_original_response(content="❌ Duration cannot exceed 1440 minutes (24 hours).")
+            await interaction.response.send_message("❌ Duration cannot exceed 1440 minutes (24 hours).", ephemeral=True)
             return
         
-        # Check wallet balance
-        await interaction.edit_original_response(content="🔄 Checking wallet balance...")
+        # Check wallet balance before responding
         wallet_balance = crypto_gifting_system.get_main_wallet_balance(currency.lower())
         if wallet_balance['available_balance'] < amount:
-            await interaction.edit_original_response(
-                content=f"❌ Insufficient wallet balance. Available: {wallet_balance['available_balance']:.8f} {currency.upper()}"
+            await interaction.response.send_message(
+                f"❌ Insufficient wallet balance. Available: {wallet_balance['available_balance']:.8f} {currency.upper()}",
+                ephemeral=True
             )
             return
         
-        # Update status before creating
-        await interaction.edit_original_response(content="🔄 Creating gift drop...")
+        # Now defer for the longer operations
+        await interaction.response.defer(ephemeral=True)
         
         # Create gift drop
         drop_id = crypto_gift_drop_system.create_gift_drop(
