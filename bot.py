@@ -6510,16 +6510,17 @@ async def restart_bot_command(interaction: discord.Interaction):
     await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
 async def restart_bot_process(initiator_name: str = None):
-    """Properly restart the bot process"""
+    """Properly restart the bot process in Replit environment"""
     try:
         logger.info(f"Bot restart initiated by {initiator_name}")
         
         # Send restart notification
         await send_lifecycle_notification("restart", initiator_name)
         
-        # Stop status monitoring
+        # Stop status monitoring gracefully
         global status_monitor
         if status_monitor:
+            logger.info("Stopping status monitoring...")
             await status_monitor.stop_monitoring()
         
         # Close any test sessions
@@ -6529,36 +6530,24 @@ async def restart_bot_process(initiator_name: str = None):
         # Give time for notifications to send
         await asyncio.sleep(2)
         
-        # Close bot connection
+        logger.info("Closing bot connection...")
+        # Close bot connection gracefully
         await bot.close()
         
-        # Wait a moment for cleanup
+        # Wait for cleanup to complete
         await asyncio.sleep(1)
         
-        # Use os.execv to replace the current process
-        import os
+        logger.info("Bot restart complete - Replit will automatically restart the workflow")
+        
+        # In Replit, we should exit cleanly and let the workflow restart automatically
         import sys
-        logger.info("Restarting bot process using execv...")
-        
-        # Get the current Python executable and script path
-        python_executable = sys.executable
-        script_path = os.path.abspath("bot.py")
-        
-        # Replace current process with new bot instance
-        os.execv(python_executable, [python_executable, script_path])
+        sys.exit(0)
         
     except Exception as e:
         logger.error(f"Error during bot restart: {e}")
-        try:
-            # Fallback: Force exit and let Replit restart
-            logger.info("Using fallback restart method - exiting process")
-            import os
-            os._exit(0)
-        except Exception as restart_error:
-            logger.error(f"Failed to restart bot: {restart_error}")
-            # Force exit if restart fails
-            import os
-            os._exit(1)
+        # Force exit if graceful restart fails
+        import sys
+        sys.exit(1)
 
 class GuildManagementView(discord.ui.View):
     def __init__(self, guild_id: int, guild_name: str):
