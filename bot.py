@@ -19,6 +19,7 @@ from utils.status_monitor import SCStatusMonitor
 from utils.licensing import licensing_system
 from utils.license_views import LicensePromptView
 from utils.bot_api import BotAPI
+from utils.monetization import monetization_system
 import signal
 import atexit
 import time
@@ -6485,12 +6486,12 @@ async def change_sku_id_command(interaction: discord.Interaction, new_sku_id: st
             return
         
         # Get current SKU ID
-        current_sku = getattr(monetization, 'SKU_ID', 'Not found')
+        current_sku = getattr(monetization_system, 'SKU_ID', 'Not found')
         
         # Update SKU ID in monetization module
-        if hasattr(monetization, 'SKU_ID'):
-            old_sku = monetization.SKU_ID
-            monetization.SKU_ID = new_sku_id
+        if hasattr(monetization_system, 'SKU_ID'):
+            old_sku = monetization_system.SKU_ID
+            monetization_system.SKU_ID = new_sku_id
         else:
             old_sku = 'Unknown'
         
@@ -6590,10 +6591,7 @@ async def change_sku_id_command(interaction: discord.Interaction, new_sku_id: st
             inline=False
         )
         
-        # Log the change
-        logger.info(f"SKU ID changed from {old_sku} to {new_sku_id} by {interaction.user} ({interaction.user.id})")
-        
-        # Send lifecycle notification to all configured channels
+        # Send lifecycle notification to all configured channels first
         try:
             if guild_config_db:
                 lifecycle_channels = guild_config_db.get_all_lifecycle_channels()
@@ -6648,6 +6646,10 @@ async def change_sku_id_command(interaction: discord.Interaction, new_sku_id: st
         except Exception as e:
             logger.error(f"Failed to send SKU ID change lifecycle notifications: {e}")
         
+        # Log the change after notifications
+        logger.info(f"SKU ID changed from {old_sku} to {new_sku_id} by {interaction.user} ({interaction.user.id})")
+        
+        # Send response to user
         await interaction.followup.send(embed=embed, ephemeral=True)
         
     except Exception as e:
