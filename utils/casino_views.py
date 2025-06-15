@@ -488,6 +488,25 @@ class DepositView(discord.ui.View):
             await interaction.response.send_message("You can only manage your own deposits.", ephemeral=True)
             return
         
+        # Check if user is authorized for real money gambling
+        is_authorized = casino_system.is_user_authorized(self.user_id)
+        
+        if not is_authorized:
+            embed = discord.Embed(
+                title="❌ Authorization Required",
+                description="You must be authorized for real money gambling to deposit cryptocurrency.",
+                color=0xff0000
+            )
+            embed.add_field(
+                name="What You Can Do",
+                value="• Use `/casino` to access fake money gambling\n"
+                      "• Contact bot managers for real money authorization\n"
+                      "• Practice with fake currency while waiting for authorization",
+                inline=False
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
         try:
             address = await casino_system.generate_deposit_address(self.user_id, "btc")
             
@@ -516,6 +535,25 @@ class DepositView(discord.ui.View):
     async def deposit_eth(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only manage your own deposits.", ephemeral=True)
+            return
+        
+        # Check if user is authorized for real money gambling
+        is_authorized = casino_system.is_user_authorized(self.user_id)
+        
+        if not is_authorized:
+            embed = discord.Embed(
+                title="❌ Authorization Required",
+                description="You must be authorized for real money gambling to deposit cryptocurrency.",
+                color=0xff0000
+            )
+            embed.add_field(
+                name="What You Can Do",
+                value="• Use `/casino` to access fake money gambling\n"
+                      "• Contact bot managers for real money authorization\n"
+                      "• Practice with fake currency while waiting for authorization",
+                inline=False
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
             return
         
         try:
@@ -553,6 +591,25 @@ class WithdrawView(discord.ui.View):
     async def withdraw_btc(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only manage your own withdrawals.", ephemeral=True)
+            return
+        
+        # Check if user is authorized for real money gambling
+        is_authorized = casino_system.is_user_authorized(self.user_id)
+        
+        if not is_authorized:
+            embed = discord.Embed(
+                title="❌ Authorization Required",
+                description="You must be authorized for real money gambling to withdraw cryptocurrency.",
+                color=0xff0000
+            )
+            embed.add_field(
+                name="What You Can Do",
+                value="• Use `/casino` to access fake money gambling\n"
+                      "• Contact bot managers for real money authorization\n"
+                      "• Only authorized users can withdraw real cryptocurrency",
+                inline=False
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
             return
         
         modal = WithdrawModal("btc", self.user_id)

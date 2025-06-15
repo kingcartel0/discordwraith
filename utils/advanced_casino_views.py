@@ -481,6 +481,16 @@ class CasinoModeView(discord.ui.View):
     @discord.ui.button(label="💰 Switch to Real Money", style=discord.ButtonStyle.danger, custom_id="mode_real")
     async def switch_to_real(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Switch to real money mode"""
+        # Check if user is authorized for real money gambling
+        is_authorized = casino_system.is_user_authorized(self.user_id)
+        
+        if not is_authorized:
+            await interaction.response.send_message(
+                "❌ You are not authorized for real money gambling. Contact bot managers for authorization.",
+                ephemeral=True
+            )
+            return
+        
         success = casino_system.toggle_fake_money_mode(self.guild_id, self.user_id, False)
         
         if success:
@@ -493,7 +503,7 @@ class CasinoModeView(discord.ui.View):
             await interaction.response.edit_message(embed=embed, view=self)
         else:
             await interaction.response.send_message(
-                "❌ You are not authorized for real money gambling. Contact an administrator.",
+                "❌ Failed to switch to real money mode. Please try again.",
                 ephemeral=True
             )
     
