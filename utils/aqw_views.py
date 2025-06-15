@@ -92,12 +92,37 @@ class ImageNavigationView(discord.ui.View):
                     inline=True
                 )
             
-            # Add location/how to get (full width field)
+            # Add location/how to get (full width field) with proper line formatting
             location = self.data.get('location', 'Unknown')
             if location and location != 'Unknown' and location != 'N/A':
+                # Format locations properly - each location on its own line
+                if '\n' in location:
+                    # Already formatted with newlines, just clean up
+                    formatted_location = location.strip()
+                else:
+                    # Single location, keep as is
+                    formatted_location = location
+                
+                # Limit total length but preserve line breaks
+                if len(formatted_location) > 300:
+                    lines = formatted_location.split('\n')
+                    truncated_lines = []
+                    total_length = 0
+                    
+                    for line in lines:
+                        if total_length + len(line) + 1 <= 300:  # +1 for newline
+                            truncated_lines.append(line)
+                            total_length += len(line) + 1
+                        else:
+                            break
+                    
+                    formatted_location = '\n'.join(truncated_lines)
+                    if len(lines) > len(truncated_lines):
+                        formatted_location += '\n...'
+                
                 embed.add_field(
                     name="📍 Location/How to Get",
-                    value=location[:300] + "..." if len(location) > 300 else location,
+                    value=formatted_location,
                     inline=False
                 )
             
@@ -290,12 +315,20 @@ class ImageNavigationView(discord.ui.View):
         """Get embed color based on item rarity"""
         rarity = self.data.get('rarity', '').lower()
         
-        if 'legend' in rarity:
-            return 0xff6b35  # Orange for legendary
+        if 'legend' in rarity or 'artifact' in rarity:
+            return 0xff6b35  # Orange for legendary/artifact
+        elif 'doom' in rarity:
+            return 0x8b0000  # Dark red for doom items
+        elif 'nulgath' in rarity:
+            return 0x4b0082  # Indigo for nulgath items
+        elif 'chaos' in rarity:
+            return 0x800080  # Purple for chaos items
         elif 'epic' in rarity:
             return 0x9b59b6  # Purple for epic
         elif 'rare' in rarity:
             return 0x3498db  # Blue for rare
+        elif 'seasonal' in rarity or 'special' in rarity:
+            return 0xe67e22  # Orange for seasonal/special
         elif 'uncommon' in rarity:
             return 0x2ecc71  # Green for uncommon
         elif 'common' in rarity:
