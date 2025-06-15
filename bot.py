@@ -531,6 +531,7 @@ async def sync_slash_commands():
     
     # Initialize and start status monitor with debugging
     try:
+        global status_monitor
         status_monitor = SCStatusMonitor(bot, guild_config_db)
         asyncio.create_task(status_monitor.start_monitoring())
         logger.info("Star Citizen status monitoring started")
