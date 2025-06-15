@@ -123,6 +123,8 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Fixed SKU ID command error by properly importing monetization module and using correct variable names (license_sku_id)
+- June 15, 2025. ✓ Fixed Star Citizen status embeds to always fetch fresh data by clearing cached status and forcing new API calls
 - June 15, 2025. ✓ Added SKU ID change lifecycle notifications sent to all configured lifecycle channels when bot managers update monetization configuration with proper operation sequencing
 - June 15, 2025. ✓ Fixed status page uptime and last restart data display with proper formatting functions and real-time data integration
 - June 15, 2025. ✓ Enhanced refresh button functionality with loading states, error handling, and proper data fetching
