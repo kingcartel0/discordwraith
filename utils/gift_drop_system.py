@@ -416,93 +416,7 @@ class GiftDropSystem:
         except Exception as e:
             logger.error(f"Error getting drop stats: {e}")
             return {}
-
-
-class GiftDropClaimView(discord.ui.View):
-    """View for claiming gift drops"""
     
-    def __init__(self, gift_drop_system, amount: float, guild_id: int):
-        super().__init__(timeout=600)  # 10 minutes
-        self.gift_drop_system = gift_drop_system
-        self.amount = amount
-        self.guild_id = guild_id
-        self.claimed = False
-    
-    @discord.ui.button(label="💰 Claim Gift", style=discord.ButtonStyle.success, emoji="🎁")
-    async def claim_gift(self, interaction: discord.Interaction, button: discord.ui.Button):
-        """Claim the gift drop"""
-        await interaction.response.defer(ephemeral=True)
-        
-        if self.claimed:
-            await interaction.followup.send("❌ This drop has already been claimed!", ephemeral=True)
-            return
-        
-        # Attempt to claim
-        result = await self.gift_drop_system.claim_drop(interaction.message.id, interaction.user.id)
-        
-        if result['success']:
-            self.claimed = True
-            
-            # Update embed to show claimed status
-            embed = discord.Embed(
-                title="✅ Gift Claimed!",
-                description=f"**{result['amount']:.4f} {result['currency']}** claimed by {interaction.user.mention}!",
-                color=0x00ff00,
-                timestamp=discord.utils.utcnow()
-            )
-            
-            embed.add_field(
-                name="🎉 Congratulations!",
-                value=f"{interaction.user.mention} was the first to claim this drop!",
-                inline=False
-            )
-            
-            embed.set_footer(text="Gift Drop System • Claimed")
-            
-            # Disable all buttons
-            for item in self.children:
-                item.disabled = True
-            
-            await interaction.message.edit(embed=embed, view=self)
-            await interaction.followup.send(
-                f"🎉 Congratulations! You claimed **{result['amount']:.4f} {result['currency']}**!",
-                ephemeral=True
-            )
-            
-        else:
-            await interaction.followup.send(f"❌ {result['reason']}", ephemeral=True)
-    
-    async def on_timeout(self):
-        """Handle view timeout"""
-        if not self.claimed:
-            # Update embed to show expired status
-            embed = discord.Embed(
-                title="⏰ Gift Expired",
-                description="This gift drop has expired and can no longer be claimed.",
-                color=0xff0000,
-                timestamp=discord.utils.utcnow()
-            )
-            embed.set_footer(text="Gift Drop System • Expired")
-            
-            # Disable all buttons
-            for item in self.children:
-                item.disabled = True
-            
-            try:
-                # Get the message and update it
-                message = None
-                for guild_id, task in self.gift_drop_system.drop_tasks.items():
-                    if guild_id == self.guild_id:
-                        # Find the message (this is a simplified approach)
-                        break
-                
-                # Note: In a real implementation, you'd need to track the message reference
-                # For now, we'll just log the timeout
-                logger.info(f"Gift drop expired: {self.amount:.4f} CARTEL Dollars")
-                
-            except Exception as e:
-                logger.error(f"Error handling gift drop timeout: {e}")
-
     async def start_automated_drops(self):
         """Start the automated gift drop background task"""
         logger.info("Starting automated gift drop system")
@@ -591,3 +505,89 @@ class GiftDropClaimView(discord.ui.View):
             
         except Exception as e:
             logger.error(f"Error updating last drop time: {e}")
+
+
+class GiftDropClaimView(discord.ui.View):
+    """View for claiming gift drops"""
+    
+    def __init__(self, gift_drop_system, amount: float, guild_id: int):
+        super().__init__(timeout=600)  # 10 minutes
+        self.gift_drop_system = gift_drop_system
+        self.amount = amount
+        self.guild_id = guild_id
+        self.claimed = False
+    
+    @discord.ui.button(label="💰 Claim Gift", style=discord.ButtonStyle.success, emoji="🎁")
+    async def claim_gift(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Claim the gift drop"""
+        await interaction.response.defer(ephemeral=True)
+        
+        if self.claimed:
+            await interaction.followup.send("❌ This drop has already been claimed!", ephemeral=True)
+            return
+        
+        # Attempt to claim
+        result = await self.gift_drop_system.claim_drop(interaction.message.id, interaction.user.id)
+        
+        if result['success']:
+            self.claimed = True
+            
+            # Update embed to show claimed status
+            embed = discord.Embed(
+                title="✅ Gift Claimed!",
+                description=f"**{result['amount']:.4f} {result['currency']}** claimed by {interaction.user.mention}!",
+                color=0x00ff00,
+                timestamp=discord.utils.utcnow()
+            )
+            
+            embed.add_field(
+                name="🎉 Congratulations!",
+                value=f"{interaction.user.mention} was the first to claim this drop!",
+                inline=False
+            )
+            
+            embed.set_footer(text="Gift Drop System • Claimed")
+            
+            # Disable all buttons
+            for item in self.children:
+                item.disabled = True
+            
+            await interaction.message.edit(embed=embed, view=self)
+            await interaction.followup.send(
+                f"🎉 Congratulations! You claimed **{result['amount']:.4f} {result['currency']}**!",
+                ephemeral=True
+            )
+            
+        else:
+            await interaction.followup.send(f"❌ {result['reason']}", ephemeral=True)
+    
+    async def on_timeout(self):
+        """Handle view timeout"""
+        if not self.claimed:
+            # Update embed to show expired status
+            embed = discord.Embed(
+                title="⏰ Gift Expired",
+                description="This gift drop has expired and can no longer be claimed.",
+                color=0xff0000,
+                timestamp=discord.utils.utcnow()
+            )
+            embed.set_footer(text="Gift Drop System • Expired")
+            
+            # Disable all buttons
+            for item in self.children:
+                item.disabled = True
+            
+            try:
+                # Get the message and update it
+                message = None
+                for guild_id, task in self.gift_drop_system.drop_tasks.items():
+                    if guild_id == self.guild_id:
+                        # Find the message (this is a simplified approach)
+                        break
+                
+                # Note: In a real implementation, you'd need to track the message reference
+                # For now, we'll just log the timeout
+                logger.info(f"Gift drop expired: {self.amount:.4f} CARTEL Dollars")
+                
+            except Exception as e:
+                logger.error(f"Error handling gift drop timeout: {e}")
