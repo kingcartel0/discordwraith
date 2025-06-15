@@ -7101,30 +7101,7 @@ async def on_entitlement_create(entitlement: discord.Entitlement):
         logger.info(f"🔥 ENTITLEMENT EVENT RECEIVED: {entitlement.id} for user {entitlement.user_id}")
         logger.info(f"SKU ID: {entitlement.sku_id}, Expected: {monetization_system.license_sku_id}")
         
-        # Send immediate notification that purchase was detected
-        try:
-            from utils.guild_config import GuildConfigDatabase
-            guild_config_db = GuildConfigDatabase()
-            
-            # Find lifecycle channel for immediate feedback
-            for guild in bot.guilds:
-                channel_id = guild_config_db.get_lifecycle_channel_id(guild.id)
-                if channel_id:
-                    lifecycle_channel = bot.get_channel(channel_id)
-                    if lifecycle_channel:
-                        embed = discord.Embed(
-                            title="⚡ Purchase Detected",
-                            description=f"Processing license purchase for user {entitlement.user_id}...",
-                            color=discord.Color.orange()
-                        )
-                        embed.add_field(name="Entitlement ID", value=entitlement.id, inline=True)
-                        embed.add_field(name="SKU ID", value=entitlement.sku_id, inline=True)
-                        await lifecycle_channel.send(embed=embed)
-                        break
-        except Exception as notification_error:
-            logger.error(f"Failed to send immediate purchase notification: {notification_error}")
-        
-        # Process the entitlement
+        # Process the entitlement directly without duplicate notifications
         await monetization_system.handle_entitlement_create(entitlement, bot)
         logger.info(f"✅ Successfully processed entitlement {entitlement.id}")
         
