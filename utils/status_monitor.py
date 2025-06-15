@@ -41,6 +41,8 @@ class SCStatusMonitor:
         self.last_monitoring_embed_time = 0
         self.last_status_state = None  # Track last meaningful status
         self.status_change_threshold = 300  # Only send updates every 5 minutes minimum
+        self.check_count = 0
+        self.success_count = 0
         self.monitoring_stats = {
             'rsi_api_attempts': 0,
             'rsi_api_success': 0,
@@ -2225,6 +2227,32 @@ class SCStatusMonitor:
         except Exception as e:
             logger.error(f"Error sending status change alert: {e}")
     
+    def get_status_summary(self, status_data: Dict) -> str:
+        """Get a summary of current status for comparison"""
+        try:
+            components = status_data.get('components', [])
+            component_status = self.parse_component_status(components)
+            
+            # Count services by status
+            operational = degraded = down = maintenance = 0
+            for _, data in component_status.items():
+                status = data.get('status', 'unknown')
+                if status == 'operational':
+                    operational += 1
+                elif status == 'degraded_performance':
+                    degraded += 1
+                elif status in ['major_outage', 'partial_outage']:
+                    down += 1
+                elif status == 'under_maintenance':
+                    maintenance += 1
+            
+            # Get overall indicator
+            page_indicator = status_data.get('page', {}).get('indicator', 'unknown')
+            
+            return f"{page_indicator}:{operational}:{degraded}:{down}:{maintenance}"
+        except:
+            return "unknown:0:0:0:0"
+
     async def get_all_lifecycle_channels(self) -> List[Dict]:
         """Get all configured lifecycle channels across all guilds"""
         try:
@@ -2247,11 +2275,21 @@ class SCStatusMonitor:
             if not guilds:
                 return
             
-            # Send monitoring embeds every 2 minutes (4 checks) for regular updates
-            current_time = time.time()
-            if self.last_monitoring_embed_time > 0 and (current_time - self.last_monitoring_embed_time) < 120:
-                logger.debug(f"Throttling monitoring embed - last sent {int(current_time - self.last_monitoring_embed_time)} seconds ago")
+            # Check if status has meaningfully changed
+            current_status_summary = self.get_status_summary(status_data)
+            if self.last_status_state == current_status_summary:
+                logger.debug("No meaningful status change - skipping embed")
                 return
+            
+            # Only send if enough time has passed or there's a real change
+            current_time = time.time()
+            if current_time - self.last_monitoring_embed_time < self.status_change_threshold:
+                if self.last_status_state is not None:
+                    logger.debug("Throttling monitoring status embed - no significant change")
+                    return
+            
+            self.last_monitoring_embed_time = current_time
+            self.last_status_state = current_status_summary
             
             # Create comprehensive status embed
             embed = discord.Embed(
