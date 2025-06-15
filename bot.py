@@ -7663,6 +7663,9 @@ async def casino_command(interaction: discord.Interaction):
     try:
         user_id = interaction.user.id
         
+        # Check authorization for real money gambling
+        is_authorized = casino_system.is_user_authorized(user_id)
+        
         # Get or create user account
         account = casino_system.get_user_account(user_id)
         
@@ -7675,24 +7678,48 @@ async def casino_command(interaction: discord.Interaction):
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
         
+        # Get casino mode settings
+        mode_settings = casino_system.get_casino_mode_settings(interaction.guild_id if interaction.guild else 0, user_id)
+        is_fake_mode = mode_settings.get('fake_money_mode', True)
+        
         # Create main casino view
         view = CasinoMainView(user_id)
         
+        # Set embed color and title based on mode and authorization
+        if is_authorized and not is_fake_mode:
+            embed_color = 0xFF6B00  # Orange for real money mode
+            title = "🎰 Cryptocurrency Casino - Real Money Mode"
+            description = "Welcome to real cryptocurrency gambling!"
+        else:
+            embed_color = 0x00FF00  # Green for fake money mode
+            title = "🎰 Cryptocurrency Casino - Practice Mode"
+            description = "Welcome to the practice casino!"
+        
         embed = discord.Embed(
-            title="🎰 Cryptocurrency Casino",
-            description="Welcome to the premium cryptocurrency casino!",
-            color=0xffd700
+            title=title,
+            description=description,
+            color=embed_color
         )
         
-        embed.add_field(
-            name="💰 Your Balance",
-            value=f"₿ {account['btc_balance']:.8f} BTC\nΞ {account['eth_balance']:.8f} ETH",
-            inline=True
-        )
+        # Show appropriate balance based on mode
+        if is_fake_mode:
+            fake_btc = mode_settings.get('fake_btc_balance', 1.0)
+            fake_eth = mode_settings.get('fake_eth_balance', 10.0)
+            embed.add_field(
+                name="💰 Your Practice Balance",
+                value=f"₿ {fake_btc:.6f} BTC (Fake)\nΞ {fake_eth:.6f} ETH (Fake)",
+                inline=True
+            )
+        else:
+            embed.add_field(
+                name="💰 Your Real Balance",
+                value=f"₿ {account['btc_balance']:.8f} BTC\nΞ {account['eth_balance']:.8f} ETH",
+                inline=True
+            )
         
         embed.add_field(
             name="📊 Stats",
-            value=f"Games Played: {account['games_played']}\nTotal Wagered: {account['total_wagered']:.8f}",
+            value=f"Games Played: {account.get('games_played', 0)}\nTotal Wagered: {account.get('total_wagered', 0):.8f}",
             inline=True
         )
         
@@ -7702,17 +7729,33 @@ async def casino_command(interaction: discord.Interaction):
             inline=False
         )
         
-        status_text = "✅ Activated" if account['is_activated'] else "❌ Not Activated"
+        # Authorization and activation status
+        auth_status = "✅ Authorized" if is_authorized else "❌ Not Authorized"
+        mode_status = "🎮 Practice Mode" if is_fake_mode else "💰 Real Money Mode"
+        
         embed.add_field(
-            name="Account Status",
-            value=status_text,
+            name="Authorization Status",
+            value=auth_status,
             inline=True
         )
         
-        if not account['is_activated']:
+        embed.add_field(
+            name="Current Mode",
+            value=mode_status,
+            inline=True
+        )
+        
+        # Add warnings and instructions
+        if not is_authorized:
             embed.add_field(
-                name="⚠️ Activation Required",
-                value="Contact a bot manager to activate your account for real money gambling.",
+                name="⚠️ Authorization Required",
+                value="Contact a bot manager to get authorized for real money gambling. You can practice with fake money in the meantime.",
+                inline=False
+            )
+        elif is_fake_mode and is_authorized:
+            embed.add_field(
+                name="💡 Ready for Real Money",
+                value="You're authorized! Use `/casino-mode` to switch to real cryptocurrency gambling.",
                 inline=False
             )
         
@@ -8645,6 +8688,9 @@ async def gift_history(interaction: discord.Interaction):
 @bot.tree.command(name="notification-preferences", description="Manage your cryptocurrency notification settings")
 async def notification_preferences(interaction: discord.Interaction):
     try:
+        # Defer the interaction first to prevent timeout
+        await interaction.response.defer(ephemeral=True)
+        
         prefs = crypto_gifting_system.get_user_notification_preferences(interaction.user.id)
         
         embed = discord.Embed(
@@ -8670,11 +8716,14 @@ async def notification_preferences(interaction: discord.Interaction):
         )
         
         view = NotificationPreferencesView(interaction.user.id)
-        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
         
     except Exception as e:
         logger.error(f"Error in notification preferences command: {e}")
-        await interaction.response.send_message("Error accessing notification preferences.", ephemeral=True)
+        if not interaction.response.is_done():
+            await interaction.response.send_message("Error accessing notification preferences.", ephemeral=True)
+        else:
+            await interaction.followup.send("Error accessing notification preferences.", ephemeral=True)
 
 # ========================= CRYPTO GIFT DROP COMMANDS =========================
 
