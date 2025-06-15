@@ -1,0 +1,494 @@
+"""
+Advanced Casino Views with Real Gambling Features
+Features: Global leaderboard, fake money mode, notification preferences, lifecycle logging
+"""
+
+import discord
+from discord.ext import commands
+from typing import Dict, List, Optional
+import asyncio
+from utils.casino_system import casino_system
+
+class GlobalLeaderboardView(discord.ui.View):
+    """Interactive global casino leaderboard with navigation"""
+    
+    def __init__(self, bot, currency: str = 'btc', page: int = 0):
+        super().__init__(timeout=300)
+        self.bot = bot
+        self.currency = currency.lower()
+        self.page = page
+        self.items_per_page = 10
+    
+    async def get_leaderboard_embed(self) -> discord.Embed:
+        """Generate leaderboard embed for current page"""
+        start_rank = self.page * self.items_per_page + 1
+        leaderboard = casino_system.get_global_leaderboard(
+            limit=self.items_per_page, 
+            currency=self.currency
+        )
+        
+        if not leaderboard:
+            embed = discord.Embed(
+                title=f"🏆 Global Casino Leaderboard ({self.currency.upper()})",
+                description="No players found. Start gambling to appear on the leaderboard!",
+                color=0xFFD700
+            )
+            return embed
+        
+        embed = discord.Embed(
+            title=f"🏆 Global Casino Leaderboard ({self.currency.upper()})",
+            description=f"Top players ranked by net profit",
+            color=0xFFD700
+        )
+        
+        leaderboard_text = ""
+        for entry in leaderboard:
+            rank = entry['rank'] + (self.page * self.items_per_page)
+            username = entry['username']
+            net_profit = entry['net_profit']
+            total_wagered = entry['total_wagered']
+            games_played = entry['games_played']
+            best_streak = entry['best_streak']
+            
+            # Format profit with appropriate emoji
+            profit_emoji = "📈" if net_profit >= 0 else "📉"
+            profit_text = f"+{net_profit:.6f}" if net_profit >= 0 else f"{net_profit:.6f}"
+            
+            leaderboard_text += (
+                f"**#{rank}** {username}\n"
+                f"{profit_emoji} **{profit_text}** {self.currency.upper()} profit\n"
+                f"🎰 {games_played} games • 🔥 {best_streak} win streak\n"
+                f"💰 {total_wagered:.6f} {self.currency.upper()} wagered\n\n"
+            )
+        
+        embed.description = leaderboard_text
+        
+        # Add footer with navigation info
+        total_pages = max(1, (len(leaderboard) + self.items_per_page - 1) // self.items_per_page)
+        embed.set_footer(text=f"Page {self.page + 1}/{total_pages} • Updated live")
+        
+        return embed
+    
+    @discord.ui.button(label="◀️ Previous", style=discord.ButtonStyle.secondary, disabled=True, custom_id="leaderboard_prev")
+    async def previous_page(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Navigate to previous page"""
+        if self.page > 0:
+            self.page -= 1
+            
+        # Update button states
+        self.update_button_states()
+        
+        embed = await self.get_leaderboard_embed()
+        await interaction.response.edit_message(embed=embed, view=self)
+    
+    @discord.ui.button(label="▶️ Next", style=discord.ButtonStyle.secondary, custom_id="leaderboard_next")
+    async def next_page(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Navigate to next page"""
+        # Check if there are more entries
+        next_leaderboard = casino_system.get_global_leaderboard(
+            limit=self.items_per_page, 
+            currency=self.currency
+        )
+        
+        if len(next_leaderboard) == self.items_per_page:
+            self.page += 1
+        
+        # Update button states
+        self.update_button_states()
+        
+        embed = await self.get_leaderboard_embed()
+        await interaction.response.edit_message(embed=embed, view=self)
+    
+    @discord.ui.button(label="🔄 Switch Currency", style=discord.ButtonStyle.primary, custom_id="leaderboard_switch")
+    async def switch_currency(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Switch between BTC and ETH leaderboards"""
+        self.currency = 'eth' if self.currency == 'btc' else 'btc'
+        self.page = 0  # Reset to first page
+        
+        # Update button states
+        self.update_button_states()
+        
+        embed = await self.get_leaderboard_embed()
+        await interaction.response.edit_message(embed=embed, view=self)
+    
+    @discord.ui.button(label="📊 My Stats", style=discord.ButtonStyle.success, custom_id="leaderboard_stats")
+    async def my_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Show user's personal statistics"""
+        user_stats = casino_system.get_user_stats(interaction.user.id)
+        
+        embed = discord.Embed(
+            title=f"📊 {interaction.user.display_name}'s Casino Stats",
+            color=0x00FF00
+        )
+        
+        if user_stats['games_played'] == 0:
+            embed.description = "You haven't played any casino games yet!"
+        else:
+            embed.add_field(
+                name="🎰 Games Played",
+                value=f"{user_stats['games_played']} total",
+                inline=True
+            )
+            embed.add_field(
+                name="💰 Total Wagered",
+                value=f"{user_stats['total_wagered']:.6f} BTC/ETH",
+                inline=True
+            )
+            embed.add_field(
+                name="📈 Net Profit",
+                value=f"{user_stats['net_profit']:.6f} BTC/ETH",
+                inline=True
+            )
+        
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+    
+    @discord.ui.button(label="❌ Close", style=discord.ButtonStyle.danger, custom_id="leaderboard_close")
+    async def close_leaderboard(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Close the leaderboard"""
+        embed = discord.Embed(
+            title="🏆 Casino Leaderboard Closed",
+            description="Use `/casino` to access the leaderboard again.",
+            color=0xFF0000
+        )
+        await interaction.response.edit_message(embed=embed, view=None)
+    
+    def update_button_states(self):
+        """Update button enabled/disabled states"""
+        # Previous button
+        self.previous_page.disabled = (self.page == 0)
+        
+        # Next button - check if there are more entries
+        next_leaderboard = casino_system.get_global_leaderboard(
+            limit=self.items_per_page + 1, 
+            currency=self.currency
+        )
+        self.next_page.disabled = (len(next_leaderboard) <= self.items_per_page)
+
+class CasinoModeView(discord.ui.View):
+    """Casino mode management view for fake/real money toggle"""
+    
+    def __init__(self, bot, guild_id: int, user_id: int):
+        super().__init__(timeout=300)
+        self.bot = bot
+        self.guild_id = guild_id
+        self.user_id = user_id
+    
+    async def get_mode_embed(self) -> discord.Embed:
+        """Generate casino mode embed"""
+        settings = casino_system.get_casino_mode_settings(self.guild_id, self.user_id)
+        
+        embed = discord.Embed(
+            title="🎰 Casino Mode Settings",
+            color=0x00FF00 if settings['fake_money_mode'] else 0xFF6B00
+        )
+        
+        # Current mode
+        mode_text = "🎮 **FAKE MONEY MODE**" if settings['fake_money_mode'] else "💰 **REAL MONEY MODE**"
+        embed.add_field(
+            name="Current Mode",
+            value=mode_text,
+            inline=False
+        )
+        
+        # Balances
+        if settings['fake_money_mode']:
+            embed.add_field(
+                name="🪙 Fake Balances",
+                value=f"₿ {settings['fake_btc_balance']:.6f} BTC\n"
+                      f"⧫ {settings['fake_eth_balance']:.6f} ETH",
+                inline=True
+            )
+            embed.add_field(
+                name="🎁 Daily Bonus",
+                value=f"{settings['daily_fake_bonus']:.6f} ETH\n"
+                      f"Available every 24h",
+                inline=True
+            )
+        else:
+            user_account = casino_system.get_user_account(self.user_id)
+            if user_account:
+                embed.add_field(
+                    name="💰 Real Balances",
+                    value=f"₿ {user_account['btc_balance']:.6f} BTC\n"
+                          f"⧫ {user_account['eth_balance']:.6f} ETH",
+                    inline=True
+                )
+        
+        # Authorization status
+        auth_status = "✅ Authorized" if settings['real_money_authorized'] else "❌ Not Authorized"
+        embed.add_field(
+            name="Real Money Authorization",
+            value=auth_status,
+            inline=True
+        )
+        
+        # Warning for real money mode
+        if not settings['fake_money_mode']:
+            embed.add_field(
+                name="⚠️ Warning",
+                value="You are using REAL cryptocurrency. Losses are permanent!",
+                inline=False
+            )
+        
+        return embed
+    
+    @discord.ui.button(label="🎮 Switch to Fake Money", style=discord.ButtonStyle.success, custom_id="mode_fake")
+    async def switch_to_fake(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Switch to fake money mode"""
+        success = casino_system.toggle_fake_money_mode(self.guild_id, self.user_id, True)
+        
+        if success:
+            casino_system.log_lifecycle_event(
+                self.user_id, "mode_switch", "Switched to fake money mode",
+                guild_id=self.guild_id, channel_id=interaction.channel_id
+            )
+            
+            embed = await self.get_mode_embed()
+            await interaction.response.edit_message(embed=embed, view=self)
+        else:
+            await interaction.response.send_message(
+                "❌ Failed to switch to fake money mode.", ephemeral=True
+            )
+    
+    @discord.ui.button(label="💰 Switch to Real Money", style=discord.ButtonStyle.danger, custom_id="mode_real")
+    async def switch_to_real(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Switch to real money mode"""
+        success = casino_system.toggle_fake_money_mode(self.guild_id, self.user_id, False)
+        
+        if success:
+            casino_system.log_lifecycle_event(
+                self.user_id, "mode_switch", "Switched to real money mode",
+                guild_id=self.guild_id, channel_id=interaction.channel_id
+            )
+            
+            embed = await self.get_mode_embed()
+            await interaction.response.edit_message(embed=embed, view=self)
+        else:
+            await interaction.response.send_message(
+                "❌ You are not authorized for real money gambling. Contact an administrator.",
+                ephemeral=True
+            )
+    
+    @discord.ui.button(label="🎁 Claim Daily Bonus", style=discord.ButtonStyle.primary, custom_id="mode_bonus")
+    async def claim_bonus(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Claim daily fake money bonus"""
+        result = casino_system.claim_daily_fake_bonus(self.guild_id, self.user_id)
+        
+        if result['success']:
+            casino_system.log_lifecycle_event(
+                self.user_id, "bonus_claim", 
+                f"Claimed daily bonus: {result['btc_bonus']:.6f} BTC, {result['eth_bonus']:.6f} ETH",
+                guild_id=self.guild_id, channel_id=interaction.channel_id
+            )
+            
+            embed = discord.Embed(
+                title="🎁 Daily Bonus Claimed!",
+                description=f"You received:\n"
+                           f"₿ **{result['btc_bonus']:.6f} BTC**\n"
+                           f"⧫ **{result['eth_bonus']:.6f} ETH**",
+                color=0x00FF00
+            )
+            embed.add_field(
+                name="New Balances",
+                value=f"₿ {result['new_btc_balance']:.6f} BTC\n"
+                      f"⧫ {result['new_eth_balance']:.6f} ETH",
+                inline=True
+            )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            
+            # Update main embed
+            main_embed = await self.get_mode_embed()
+            await interaction.edit_original_response(embed=main_embed, view=self)
+        else:
+            await interaction.response.send_message(
+                f"⏰ {result['message']}", ephemeral=True
+            )
+
+class NotificationPreferencesView(discord.ui.View):
+    """Casino notification preferences management"""
+    
+    def __init__(self, bot, user_id: int):
+        super().__init__(timeout=300)
+        self.bot = bot
+        self.user_id = user_id
+        self.preferences = casino_system.get_notification_preferences(user_id)
+    
+    async def get_preferences_embed(self) -> discord.Embed:
+        """Generate notification preferences embed"""
+        embed = discord.Embed(
+            title="🔔 Casino Notification Preferences",
+            description="Configure which casino notifications you want to receive",
+            color=0x0099FF
+        )
+        
+        # Notification types
+        notifications = [
+            ("🎉 Big Win Notifications", "big_win_notifications"),
+            ("💰 Deposit Notifications", "deposit_notifications"),
+            ("🏦 Withdrawal Notifications", "withdrawal_notifications"),
+            ("🎰 Game Result Notifications", "game_result_notifications"),
+            ("🏆 Leaderboard Notifications", "leaderboard_notifications"),
+            ("📢 Promotional Notifications", "promotional_notifications"),
+            ("🔒 Security Notifications", "security_notifications")
+        ]
+        
+        prefs_text = ""
+        for name, key in notifications:
+            status = "✅" if self.preferences.get(key, True) else "❌"
+            prefs_text += f"{status} {name}\n"
+        
+        embed.add_field(
+            name="Notification Settings",
+            value=prefs_text,
+            inline=False
+        )
+        
+        # Minimum notification amount
+        min_amount = self.preferences.get('minimum_notification_amount', 0.001)
+        embed.add_field(
+            name="💰 Minimum Notification Amount",
+            value=f"{min_amount:.6f} BTC/ETH",
+            inline=True
+        )
+        
+        return embed
+    
+    @discord.ui.select(
+        placeholder="Toggle notification types...",
+        options=[
+            discord.SelectOption(label="Big Win Notifications", value="big_win_notifications", emoji="🎉"),
+            discord.SelectOption(label="Deposit Notifications", value="deposit_notifications", emoji="💰"),
+            discord.SelectOption(label="Withdrawal Notifications", value="withdrawal_notifications", emoji="🏦"),
+            discord.SelectOption(label="Game Result Notifications", value="game_result_notifications", emoji="🎰"),
+            discord.SelectOption(label="Leaderboard Notifications", value="leaderboard_notifications", emoji="🏆"),
+            discord.SelectOption(label="Promotional Notifications", value="promotional_notifications", emoji="📢"),
+            discord.SelectOption(label="Security Notifications", value="security_notifications", emoji="🔒"),
+        ],
+        custom_id="notification_toggle"
+    )
+    async def toggle_notification(self, interaction: discord.Interaction, select: discord.ui.Select):
+        """Toggle notification preferences"""
+        for value in select.values:
+            current = self.preferences.get(value, True)
+            self.preferences[value] = not current
+        
+        # Update preferences in database
+        casino_system.update_notification_preferences(self.user_id, self.preferences)
+        
+        # Log the change
+        casino_system.log_lifecycle_event(
+            self.user_id, "notification_update", 
+            f"Updated notification preferences: {', '.join(select.values)}",
+            guild_id=interaction.guild_id, channel_id=interaction.channel_id
+        )
+        
+        embed = await self.get_preferences_embed()
+        await interaction.response.edit_message(embed=embed, view=self)
+    
+    @discord.ui.button(label="📊 Test Notifications", style=discord.ButtonStyle.secondary, custom_id="test_notifications")
+    async def test_notifications(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Send test notifications"""
+        try:
+            # Send test notification to user
+            embed = discord.Embed(
+                title="🧪 Test Notification",
+                description="This is a test casino notification. Your preferences are working!",
+                color=0x00FF00
+            )
+            
+            await interaction.user.send(embed=embed)
+            await interaction.response.send_message(
+                "✅ Test notification sent! Check your DMs.", ephemeral=True
+            )
+        except discord.Forbidden:
+            await interaction.response.send_message(
+                "❌ Could not send DM. Please enable DMs from server members.", ephemeral=True
+            )
+
+class LifecycleLogView(discord.ui.View):
+    """Casino lifecycle event log viewer"""
+    
+    def __init__(self, bot, guild_id: int, user_id: int = None):
+        super().__init__(timeout=300)
+        self.bot = bot
+        self.guild_id = guild_id
+        self.user_id = user_id
+        self.page = 0
+        self.items_per_page = 10
+        self.event_filter = None
+    
+    async def get_log_embed(self) -> discord.Embed:
+        """Generate lifecycle log embed"""
+        events = casino_system.get_lifecycle_events(
+            user_id=self.user_id,
+            event_type=self.event_filter,
+            guild_id=self.guild_id,
+            limit=self.items_per_page
+        )
+        
+        embed = discord.Embed(
+            title="📋 Casino Lifecycle Log",
+            color=0x9932CC
+        )
+        
+        if not events:
+            embed.description = "No casino events found."
+            return embed
+        
+        log_text = ""
+        for event in events:
+            timestamp = event['created_at'][:19]  # Remove microseconds
+            user_mention = f"<@{event['user_id']}>"
+            event_type = event['event_type'].replace('_', ' ').title()
+            description = event['description']
+            
+            log_text += f"**{timestamp}** - {event_type}\n"
+            log_text += f"{user_mention}: {description}\n\n"
+        
+        embed.description = log_text
+        
+        # Add filter info
+        filter_text = f"User: {'All' if not self.user_id else f'<@{self.user_id}>'}"
+        if self.event_filter:
+            filter_text += f" • Type: {self.event_filter.replace('_', ' ').title()}"
+        
+        embed.set_footer(text=f"Filters: {filter_text} • Page {self.page + 1}")
+        
+        return embed
+    
+    @discord.ui.select(
+        placeholder="Filter by event type...",
+        options=[
+            discord.SelectOption(label="All Events", value="all", emoji="📋"),
+            discord.SelectOption(label="Mode Switches", value="mode_switch", emoji="🔄"),
+            discord.SelectOption(label="Bonus Claims", value="bonus_claim", emoji="🎁"),
+            discord.SelectOption(label="Real Money Auth", value="real_money_authorization", emoji="💰"),
+            discord.SelectOption(label="Notification Updates", value="notification_update", emoji="🔔"),
+            discord.SelectOption(label="Game Events", value="game_event", emoji="🎰"),
+        ],
+        custom_id="log_filter"
+    )
+    async def filter_events(self, interaction: discord.Interaction, select: discord.ui.Select):
+        """Filter lifecycle events"""
+        filter_value = select.values[0]
+        self.event_filter = None if filter_value == "all" else filter_value
+        self.page = 0  # Reset to first page
+        
+        embed = await self.get_log_embed()
+        await interaction.response.edit_message(embed=embed, view=self)
+    
+    @discord.ui.button(label="◀️ Previous", style=discord.ButtonStyle.secondary, custom_id="log_prev")
+    async def previous_page(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Navigate to previous page"""
+        if self.page > 0:
+            self.page -= 1
+            embed = await self.get_log_embed()
+            await interaction.response.edit_message(embed=embed, view=self)
+    
+    @discord.ui.button(label="▶️ Next", style=discord.ButtonStyle.secondary, custom_id="log_next")
+    async def next_page(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Navigate to next page"""
+        self.page += 1
+        embed = await self.get_log_embed()
+        await interaction.response.edit_message(embed=embed, view=self)

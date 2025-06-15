@@ -122,8 +122,82 @@ class CryptoCasinoSystem:
             CREATE TABLE IF NOT EXISTS authorized_users (
                 user_id INTEGER PRIMARY KEY,
                 authorized_by INTEGER,
-                authorized_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                authorization_level TEXT DEFAULT 'basic',
+                real_money_enabled BOOLEAN DEFAULT FALSE,
+                authorization_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 notes TEXT
+            )
+        ''')
+        
+        # Global leaderboard table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS leaderboard (
+                user_id INTEGER PRIMARY KEY,
+                username TEXT,
+                total_wagered_btc REAL DEFAULT 0.0,
+                total_wagered_eth REAL DEFAULT 0.0,
+                total_won_btc REAL DEFAULT 0.0,
+                total_won_eth REAL DEFAULT 0.0,
+                net_profit_btc REAL DEFAULT 0.0,
+                net_profit_eth REAL DEFAULT 0.0,
+                biggest_win_btc REAL DEFAULT 0.0,
+                biggest_win_eth REAL DEFAULT 0.0,
+                win_streak INTEGER DEFAULT 0,
+                best_win_streak INTEGER DEFAULT 0,
+                games_played INTEGER DEFAULT 0,
+                last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES casino_users (user_id)
+            )
+        ''')
+        
+        # Notification preferences table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS casino_notifications (
+                user_id INTEGER PRIMARY KEY,
+                big_win_notifications BOOLEAN DEFAULT TRUE,
+                deposit_notifications BOOLEAN DEFAULT TRUE,
+                withdrawal_notifications BOOLEAN DEFAULT TRUE,
+                game_result_notifications BOOLEAN DEFAULT FALSE,
+                leaderboard_notifications BOOLEAN DEFAULT TRUE,
+                promotional_notifications BOOLEAN DEFAULT TRUE,
+                security_notifications BOOLEAN DEFAULT TRUE,
+                minimum_notification_amount REAL DEFAULT 0.001,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES casino_users (user_id)
+            )
+        ''')
+        
+        # Lifecycle logging table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS casino_lifecycle_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                event_type TEXT,
+                event_description TEXT,
+                amount REAL,
+                currency TEXT,
+                game_type TEXT,
+                metadata TEXT,
+                guild_id INTEGER,
+                channel_id INTEGER,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        
+        # Casino mode settings table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS casino_mode_settings (
+                guild_id INTEGER,
+                user_id INTEGER,
+                fake_money_mode BOOLEAN DEFAULT TRUE,
+                real_money_authorized BOOLEAN DEFAULT FALSE,
+                fake_btc_balance REAL DEFAULT 1.0,
+                fake_eth_balance REAL DEFAULT 10.0,
+                daily_fake_bonus REAL DEFAULT 0.1,
+                last_bonus_claim TIMESTAMP,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (guild_id, user_id)
             )
         ''')
         
@@ -558,6 +632,446 @@ class CryptoCasinoSystem:
         
         conn.close()
         return transactions
+    
+    # ===============================
+    # ADVANCED REAL GAMBLING FEATURES
+    # ===============================
+    
+    def get_casino_mode_settings(self, guild_id: int, user_id: int) -> Dict:
+        """Get casino mode settings for user in guild"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT fake_money_mode, real_money_authorized, fake_btc_balance, fake_eth_balance,
+                   daily_fake_bonus, last_bonus_claim
+            FROM casino_mode_settings 
+            WHERE guild_id = ? AND user_id = ?
+        ''', (guild_id, user_id))
+        
+        result = cursor.fetchone()
+        conn.close()
+        
+        if result:
+            return {
+                'fake_money_mode': bool(result[0]),
+                'real_money_authorized': bool(result[1]),
+                'fake_btc_balance': result[2],
+                'fake_eth_balance': result[3],
+                'daily_fake_bonus': result[4],
+                'last_bonus_claim': result[5]
+            }
+        else:
+            # Create default settings
+            self.initialize_casino_mode(guild_id, user_id)
+            return {
+                'fake_money_mode': True,
+                'real_money_authorized': False,
+                'fake_btc_balance': 1.0,
+                'fake_eth_balance': 10.0,
+                'daily_fake_bonus': 0.1,
+                'last_bonus_claim': None
+            }
+    
+    def initialize_casino_mode(self, guild_id: int, user_id: int):
+        """Initialize casino mode settings for user"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            INSERT OR REPLACE INTO casino_mode_settings 
+            (guild_id, user_id, fake_money_mode, real_money_authorized, 
+             fake_btc_balance, fake_eth_balance, daily_fake_bonus)
+            VALUES (?, ?, TRUE, FALSE, 1.0, 10.0, 0.1)
+        ''', (guild_id, user_id))
+        
+        conn.commit()
+        conn.close()
+    
+    def toggle_fake_money_mode(self, guild_id: int, user_id: int, enable_fake: bool) -> bool:
+        """Toggle fake money mode for user"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        # Check if user is authorized for real money
+        cursor.execute('''
+            SELECT real_money_authorized FROM casino_mode_settings 
+            WHERE guild_id = ? AND user_id = ?
+        ''', (guild_id, user_id))
+        
+        result = cursor.fetchone()
+        
+        # If switching to real money but not authorized, deny
+        if not enable_fake and (not result or not result[0]):
+            conn.close()
+            return False
+        
+        cursor.execute('''
+            INSERT OR REPLACE INTO casino_mode_settings 
+            (guild_id, user_id, fake_money_mode, updated_at)
+            VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+        ''', (guild_id, user_id, enable_fake))
+        
+        conn.commit()
+        conn.close()
+        return True
+    
+    def authorize_real_money_gambling(self, guild_id: int, user_id: int, authorized_by: int) -> bool:
+        """Authorize user for real money gambling"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            INSERT OR REPLACE INTO casino_mode_settings 
+            (guild_id, user_id, real_money_authorized, fake_money_mode, updated_at)
+            VALUES (?, ?, TRUE, FALSE, CURRENT_TIMESTAMP)
+        ''', (guild_id, user_id))
+        
+        # Log authorization
+        self.log_lifecycle_event(
+            user_id, "real_money_authorization", 
+            f"User authorized for real money gambling by {authorized_by}",
+            guild_id=guild_id
+        )
+        
+        conn.commit()
+        conn.close()
+        return True
+    
+    def claim_daily_fake_bonus(self, guild_id: int, user_id: int) -> Dict:
+        """Claim daily fake money bonus"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT fake_btc_balance, fake_eth_balance, daily_fake_bonus, last_bonus_claim
+            FROM casino_mode_settings 
+            WHERE guild_id = ? AND user_id = ?
+        ''', (guild_id, user_id))
+        
+        result = cursor.fetchone()
+        
+        if not result:
+            self.initialize_casino_mode(guild_id, user_id)
+            result = (1.0, 10.0, 0.1, None)
+        
+        # Check if 24 hours have passed since last claim
+        last_claim = result[3]
+        current_time = datetime.now()
+        
+        if last_claim:
+            last_claim_time = datetime.fromisoformat(last_claim)
+            time_diff = current_time - last_claim_time
+            if time_diff.total_seconds() < 86400:  # 24 hours
+                time_remaining = 86400 - time_diff.total_seconds()
+                hours = int(time_remaining // 3600)
+                minutes = int((time_remaining % 3600) // 60)
+                conn.close()
+                return {
+                    'success': False,
+                    'message': f"Bonus available in {hours}h {minutes}m",
+                    'time_remaining': time_remaining
+                }
+        
+        # Award bonus
+        bonus_btc = result[2] * 0.1  # 10% of daily bonus in BTC
+        bonus_eth = result[2]        # Full daily bonus in ETH
+        
+        new_btc = result[0] + bonus_btc
+        new_eth = result[1] + bonus_eth
+        
+        cursor.execute('''
+            UPDATE casino_mode_settings 
+            SET fake_btc_balance = ?, fake_eth_balance = ?, last_bonus_claim = ?
+            WHERE guild_id = ? AND user_id = ?
+        ''', (new_btc, new_eth, current_time.isoformat(), guild_id, user_id))
+        
+        conn.commit()
+        conn.close()
+        
+        return {
+            'success': True,
+            'btc_bonus': bonus_btc,
+            'eth_bonus': bonus_eth,
+            'new_btc_balance': new_btc,
+            'new_eth_balance': new_eth
+        }
+    
+    def get_global_leaderboard(self, limit: int = 10, currency: str = 'btc') -> List[Dict]:
+        """Get global casino leaderboard"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        if currency.lower() == 'btc':
+            cursor.execute('''
+                SELECT l.user_id, l.username, l.total_wagered_btc, l.total_won_btc, 
+                       l.net_profit_btc, l.biggest_win_btc, l.best_win_streak, l.games_played
+                FROM leaderboard l
+                WHERE l.total_wagered_btc > 0
+                ORDER BY l.net_profit_btc DESC, l.total_wagered_btc DESC
+                LIMIT ?
+            ''', (limit,))
+        else:  # ETH
+            cursor.execute('''
+                SELECT l.user_id, l.username, l.total_wagered_eth, l.total_won_eth, 
+                       l.net_profit_eth, l.biggest_win_eth, l.best_win_streak, l.games_played
+                FROM leaderboard l
+                WHERE l.total_wagered_eth > 0
+                ORDER BY l.net_profit_eth DESC, l.total_wagered_eth DESC
+                LIMIT ?
+            ''', (limit,))
+        
+        results = cursor.fetchall()
+        conn.close()
+        
+        leaderboard = []
+        for i, row in enumerate(results, 1):
+            leaderboard.append({
+                'rank': i,
+                'user_id': row[0],
+                'username': row[1] or f"User{row[0]}",
+                'total_wagered': row[2],
+                'total_won': row[3],
+                'net_profit': row[4],
+                'biggest_win': row[5],
+                'best_streak': row[6],
+                'games_played': row[7]
+            })
+        
+        return leaderboard
+    
+    def update_leaderboard(self, user_id: int, username: str, game_result: Dict):
+        """Update user's leaderboard stats"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        # Get current stats
+        cursor.execute('''
+            SELECT total_wagered_btc, total_wagered_eth, total_won_btc, total_won_eth,
+                   net_profit_btc, net_profit_eth, biggest_win_btc, biggest_win_eth,
+                   win_streak, best_win_streak, games_played
+            FROM leaderboard WHERE user_id = ?
+        ''', (user_id,))
+        
+        result = cursor.fetchone()
+        
+        if not result:
+            # Initialize new leaderboard entry
+            cursor.execute('''
+                INSERT INTO leaderboard 
+                (user_id, username, total_wagered_btc, total_wagered_eth, total_won_btc, total_won_eth,
+                 net_profit_btc, net_profit_eth, biggest_win_btc, biggest_win_eth,
+                 win_streak, best_win_streak, games_played)
+                VALUES (?, ?, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+            ''', (user_id, username))
+            result = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        
+        # Extract game result data
+        bet_amount = game_result.get('bet_amount', 0)
+        payout = game_result.get('payout', 0)
+        currency = game_result.get('currency', 'btc').lower()
+        won = game_result.get('result') == 'win'
+        
+        # Update stats
+        if currency == 'btc':
+            new_wagered_btc = result[0] + bet_amount
+            new_won_btc = result[2] + payout
+            new_profit_btc = result[4] + (payout - bet_amount)
+            new_biggest_btc = max(result[6], payout if won else 0)
+            
+            cursor.execute('''
+                UPDATE leaderboard SET 
+                total_wagered_btc = ?, total_won_btc = ?, net_profit_btc = ?, 
+                biggest_win_btc = ?, username = ?, games_played = ?, last_updated = CURRENT_TIMESTAMP
+                WHERE user_id = ?
+            ''', (new_wagered_btc, new_won_btc, new_profit_btc, new_biggest_btc, 
+                  username, result[10] + 1, user_id))
+        else:  # ETH
+            new_wagered_eth = result[1] + bet_amount
+            new_won_eth = result[3] + payout
+            new_profit_eth = result[5] + (payout - bet_amount)
+            new_biggest_eth = max(result[7], payout if won else 0)
+            
+            cursor.execute('''
+                UPDATE leaderboard SET 
+                total_wagered_eth = ?, total_won_eth = ?, net_profit_eth = ?, 
+                biggest_win_eth = ?, username = ?, games_played = ?, last_updated = CURRENT_TIMESTAMP
+                WHERE user_id = ?
+            ''', (new_wagered_eth, new_won_eth, new_profit_eth, new_biggest_eth, 
+                  username, result[10] + 1, user_id))
+        
+        # Update win streak
+        current_streak = result[8]
+        best_streak = result[9]
+        
+        if won:
+            new_streak = current_streak + 1
+            new_best = max(best_streak, new_streak)
+        else:
+            new_streak = 0
+            new_best = best_streak
+        
+        cursor.execute('''
+            UPDATE leaderboard SET win_streak = ?, best_win_streak = ?
+            WHERE user_id = ?
+        ''', (new_streak, new_best, user_id))
+        
+        conn.commit()
+        conn.close()
+    
+    def get_notification_preferences(self, user_id: int) -> Dict:
+        """Get user notification preferences"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT big_win_notifications, deposit_notifications, withdrawal_notifications,
+                   game_result_notifications, leaderboard_notifications, promotional_notifications,
+                   security_notifications, minimum_notification_amount
+            FROM casino_notifications WHERE user_id = ?
+        ''', (user_id,))
+        
+        result = cursor.fetchone()
+        conn.close()
+        
+        if result:
+            return {
+                'big_win_notifications': bool(result[0]),
+                'deposit_notifications': bool(result[1]),
+                'withdrawal_notifications': bool(result[2]),
+                'game_result_notifications': bool(result[3]),
+                'leaderboard_notifications': bool(result[4]),
+                'promotional_notifications': bool(result[5]),
+                'security_notifications': bool(result[6]),
+                'minimum_notification_amount': result[7]
+            }
+        else:
+            # Return defaults
+            return {
+                'big_win_notifications': True,
+                'deposit_notifications': True,
+                'withdrawal_notifications': True,
+                'game_result_notifications': False,
+                'leaderboard_notifications': True,
+                'promotional_notifications': True,
+                'security_notifications': True,
+                'minimum_notification_amount': 0.001
+            }
+    
+    def update_notification_preferences(self, user_id: int, preferences: Dict) -> bool:
+        """Update user notification preferences"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            INSERT OR REPLACE INTO casino_notifications 
+            (user_id, big_win_notifications, deposit_notifications, withdrawal_notifications,
+             game_result_notifications, leaderboard_notifications, promotional_notifications,
+             security_notifications, minimum_notification_amount, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ''', (
+            user_id,
+            preferences.get('big_win_notifications', True),
+            preferences.get('deposit_notifications', True),
+            preferences.get('withdrawal_notifications', True),
+            preferences.get('game_result_notifications', False),
+            preferences.get('leaderboard_notifications', True),
+            preferences.get('promotional_notifications', True),
+            preferences.get('security_notifications', True),
+            preferences.get('minimum_notification_amount', 0.001)
+        ))
+        
+        conn.commit()
+        conn.close()
+        return True
+    
+    def log_lifecycle_event(self, user_id: int, event_type: str, description: str, 
+                           amount: float = None, currency: str = None, game_type: str = None,
+                           metadata: str = None, guild_id: int = None, channel_id: int = None):
+        """Log casino lifecycle event"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            INSERT INTO casino_lifecycle_log 
+            (user_id, event_type, event_description, amount, currency, game_type, 
+             metadata, guild_id, channel_id, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+        ''', (user_id, event_type, description, amount, currency, game_type, 
+              metadata, guild_id, channel_id))
+        
+        conn.commit()
+        conn.close()
+    
+    def get_lifecycle_events(self, user_id: int = None, event_type: str = None, 
+                           guild_id: int = None, limit: int = 50) -> List[Dict]:
+        """Get casino lifecycle events"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        query = '''
+            SELECT user_id, event_type, event_description, amount, currency, 
+                   game_type, metadata, guild_id, channel_id, created_at
+            FROM casino_lifecycle_log
+        '''
+        params = []
+        conditions = []
+        
+        if user_id:
+            conditions.append("user_id = ?")
+            params.append(user_id)
+        
+        if event_type:
+            conditions.append("event_type = ?")
+            params.append(event_type)
+        
+        if guild_id:
+            conditions.append("guild_id = ?")
+            params.append(guild_id)
+        
+        if conditions:
+            query += " WHERE " + " AND ".join(conditions)
+        
+        query += " ORDER BY created_at DESC LIMIT ?"
+        params.append(limit)
+        
+        cursor.execute(query, params)
+        results = cursor.fetchall()
+        conn.close()
+        
+        events = []
+        for row in results:
+            events.append({
+                'user_id': row[0],
+                'event_type': row[1],
+                'description': row[2],
+                'amount': row[3],
+                'currency': row[4],
+                'game_type': row[5],
+                'metadata': row[6],
+                'guild_id': row[7],
+                'channel_id': row[8],
+                'created_at': row[9]
+            })
+        
+        return events
+    
+    def should_notify_user(self, user_id: int, notification_type: str, 
+                          amount: float = None) -> bool:
+        """Check if user should receive notification"""
+        preferences = self.get_notification_preferences(user_id)
+        
+        # Check if notification type is enabled
+        if not preferences.get(f"{notification_type}_notifications", True):
+            return False
+        
+        # Check minimum amount threshold for relevant notifications
+        if amount and notification_type in ['big_win', 'deposit', 'withdrawal']:
+            min_amount = preferences.get('minimum_notification_amount', 0.001)
+            if amount < min_amount:
+                return False
+        
+        return True
 
 # Global casino system instance
 casino_system = CryptoCasinoSystem()

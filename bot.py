@@ -27,6 +27,7 @@ from utils.crypto_gifting import crypto_gifting_system
 from utils.house_wallet import house_wallet_system
 from utils.house_wallet_views import HouseWalletView, WalletLookupModal, show_all_wallets
 from utils.crypto_gifting_views import GiftModal, NotificationPreferencesView
+from utils.advanced_casino_views import GlobalLeaderboardView, CasinoModeView, NotificationPreferencesView as CasinoNotificationView, LifecycleLogView
 import signal
 import atexit
 import time
