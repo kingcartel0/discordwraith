@@ -101,17 +101,23 @@ app.get('/test', (req, res) => {
   res.send('Server is running and accessible!');
 });
 
-// Root route for basic connectivity test
-app.get('/', (req, res) => {
-  res.render('index', { 
-    config: BOT_CONFIG || { name: 'whitelist', features: [], all_commands: [] },
-    user: req.user,
-    currentPage: 'home'
-  });
-});
+
 
 // Trust proxy for HTTPS handling in Replit
 app.set('trust proxy', 1);
+
+// CORS headers for external access
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+  
+  if (req.method === 'OPTIONS') {
+    res.sendStatus(200);
+  } else {
+    next();
+  }
+});
 
 // Session middleware (must be before passport)
 app.use(require('express-session')(sessionConfig));
@@ -119,6 +125,12 @@ app.use(require('express-session')(sessionConfig));
 // Passport middleware
 app.use(passport.initialize());
 app.use(passport.session());
+
+// Request logging for debugging
+app.use((req, res, next) => {
+  console.log(`${new Date().toISOString()} - ${req.method} ${req.url} from ${req.ip}`);
+  next();
+});
 
 // HTTPS redirect middleware for Replit (disabled for local testing)
 app.use((req, res, next) => {
