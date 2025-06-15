@@ -35,6 +35,28 @@ class MonetizationSystem:
         """Generate a new CARTEL license code"""
         digits = ''.join(secrets.choice(string.digits) for _ in range(15))
         return f"CARTEL-{digits}"
+    
+    def generate_unique_license_code(self) -> str:
+        """Generate a unique CARTEL license code that doesn't exist in database"""
+        max_attempts = 100  # Prevent infinite loops
+        attempts = 0
+        
+        while attempts < max_attempts:
+            license_code = self.generate_license_code()
+            
+            # Check if this license code already exists
+            existing = self.search_by_license_code(license_code)
+            if not existing:
+                return license_code
+                
+            attempts += 1
+            logger.warning(f"License code collision detected, regenerating (attempt {attempts})")
+        
+        # If we somehow hit max attempts, add timestamp to ensure uniqueness
+        import time
+        timestamp = str(int(time.time()))[-6:]  # Last 6 digits of timestamp
+        remaining_digits = ''.join(secrets.choice(string.digits) for _ in range(9))
+        return f"CARTEL-{timestamp}{remaining_digits}"
 
     def search_by_license_code(self, license_code):
         """Search for a purchase record by license code."""
@@ -115,19 +137,37 @@ class MonetizationSystem:
                 logger.warning(f"Unknown SKU ID: {entitlement.sku_id} (expected: {self.license_sku_id})")
                 return
             
-            # Generate new license code
-            license_code = self.generate_license_code()
+            # Check if this entitlement already exists
+            existing_purchase = self.search_by_transaction_id(str(entitlement.id))
+            if existing_purchase:
+                logger.info(f"Entitlement {entitlement.id} already processed, skipping duplicate")
+                # Still send DM if it failed previously
+                if not existing_purchase.get('dm_sent', False):
+                    await self.send_license_dm(
+                        entitlement.user_id or 0, 
+                        existing_purchase['license_code'], 
+                        str(entitlement.id), 
+                        bot_instance
+                    )
+                return
+            
+            # Generate unique license code
+            license_code = self.generate_unique_license_code()
             
             # Store the purchase record in database
-            success = self.store_purchase_record(
+            stored_new_record = self.store_purchase_record(
                 str(entitlement.id),
                 entitlement.user_id or 0,
                 license_code,
                 str(entitlement.sku_id)
             )
             
-            if not success:
+            # Handle storage result
+            if stored_new_record is False:
                 logger.error(f"Failed to store purchase record for entitlement {entitlement.id}")
+                return
+            elif stored_new_record is None:
+                logger.info(f"Entitlement {entitlement.id} already processed, not creating duplicate license")
                 return
             
             # Create the license in the licensing system (but don't activate it yet)
@@ -145,7 +185,7 @@ class MonetizationSystem:
             logger.error(f"Error processing entitlement creation: {e}")
     
     def store_purchase_record(self, entitlement_id: str, user_id: int, license_code: str, sku_id: str) -> bool:
-        """Store purchase record in database"""
+        """Store purchase record in database with duplicate handling"""
         try:
             database_url = os.environ.get('DATABASE_URL')
             with psycopg2.connect(database_url) as conn:
@@ -156,21 +196,37 @@ class MonetizationSystem:
                             id SERIAL PRIMARY KEY,
                             entitlement_id TEXT UNIQUE NOT NULL,
                             user_id BIGINT NOT NULL,
-                            license_code TEXT NOT NULL,
+                            license_code TEXT UNIQUE NOT NULL,
                             sku_id TEXT NOT NULL,
                             purchased_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                             dm_sent BOOLEAN DEFAULT FALSE
                         )
                     ''')
                     
-                    # Insert purchase record
+                    # Insert purchase record with conflict handling
                     cursor.execute('''
                         INSERT INTO purchases (entitlement_id, user_id, license_code, sku_id)
                         VALUES (%s, %s, %s, %s)
+                        ON CONFLICT (entitlement_id) DO NOTHING
+                        RETURNING id
                     ''', (entitlement_id, user_id, license_code, sku_id))
+                    
+                    result = cursor.fetchone()
                     conn.commit()
-            return True
+                    
+                    if result:
+                        logger.info(f"Successfully stored new purchase record for entitlement {entitlement_id}")
+                        return True
+                    else:
+                        logger.info(f"Entitlement {entitlement_id} already exists in database, skipping")
+                        return None  # Not an error, just already exists
             
+        except psycopg2.IntegrityError as e:
+            if "license_code" in str(e):
+                logger.error(f"License code collision detected: {e}")
+            else:
+                logger.error(f"Database integrity error: {e}")
+            return False
         except Exception as e:
             logger.error(f"Database error storing purchase: {e}")
             return False
