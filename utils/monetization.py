@@ -127,7 +127,10 @@ class MonetizationSystem:
     async def handle_entitlement_create(self, entitlement: discord.Entitlement, bot_instance=None):
         """Handle when user purchases a license through Discord monetization"""
         try:
-            logger.info(f"Processing entitlement creation: {entitlement.id} for user {entitlement.user_id}")
+            logger.info(f"🔥 ENTITLEMENT DEBUG: Processing entitlement creation: {entitlement.id}")
+            logger.info(f"🔥 ENTITLEMENT DEBUG: Purchaser user_id: {entitlement.user_id} (type: {type(entitlement.user_id)})")
+            logger.info(f"🔥 ENTITLEMENT DEBUG: SKU ID: {entitlement.sku_id}")
+            logger.info(f"🔥 ENTITLEMENT DEBUG: Guild ID: {getattr(entitlement, 'guild_id', 'None')}")
             
             # Check if this is our license SKU
             if str(entitlement.sku_id) != self.license_sku_id:
@@ -234,6 +237,10 @@ class MonetizationSystem:
         try:
             import discord
             
+            # Enhanced logging for debugging
+            logger.info(f"🔍 DM DEBUG: Function called with user_id={user_id}, entitlement_id={entitlement_id}")
+            logger.info(f"🔍 DM DEBUG: user_id type: {type(user_id)}, value: {user_id}")
+            
             # Use passed bot instance or try to get it from globals
             if bot_instance is None:
                 logger.error("No bot instance provided for DM sending")
@@ -246,14 +253,20 @@ class MonetizationSystem:
                 self.mark_dm_failed(entitlement_id)
                 return
             
+            # Enhanced user fetching with debugging
+            logger.info(f"🔍 DM DEBUG: Attempting to get user with ID {user_id}")
             user = bot_instance.get_user(user_id)
             if not user:
+                logger.info(f"🔍 DM DEBUG: get_user({user_id}) returned None, trying fetch_user")
                 try:
                     user = await bot_instance.fetch_user(user_id)
+                    logger.info(f"🔍 DM DEBUG: fetch_user({user_id}) successful: {user.display_name} ({user.id})")
                 except Exception as fetch_error:
                     logger.error(f"Could not fetch user {user_id}: {fetch_error}")
                     self.mark_dm_failed(entitlement_id)
                     return
+            else:
+                logger.info(f"🔍 DM DEBUG: get_user({user_id}) successful: {user.display_name} ({user.id})")
             
             if not user:
                 logger.error(f"User {user_id} not found")

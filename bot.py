@@ -7293,7 +7293,9 @@ async def test_purchase_notification_command(interaction: discord.Interaction):
         class MockEntitlement:
             def __init__(self):
                 self.id = f"test_entitlement_{int(time.time())}"
-                self.user_id = interaction.user.id
+                # Use a different user ID for testing - NOT the bot manager
+                # This simulates a real purchase from another user
+                self.user_id = 987654321  # Mock purchaser ID for testing (different from bot manager)
                 self.sku_id = "1383610301186048020"
                 self.guild_id = interaction.guild.id if interaction.guild else None
         
