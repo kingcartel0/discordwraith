@@ -391,26 +391,137 @@ class MonetizationSystem:
                 icon_url="https://cdn.discordapp.com/emojis/1234567890123456789.png"
             )
             
-            # Send DM
-            logger.info(f"Sending DM to {user.display_name} ({user.id}) - User found: {user is not None}")
-            await user.send(embed=embed)
+            # Enhanced DM sending with multiple attempts and better error handling
+            max_dm_attempts = 3
+            dm_sent = False
             
-            # Update database to mark DM as sent
-            self.mark_dm_sent(entitlement_id)
+            for dm_attempt in range(max_dm_attempts):
+                try:
+                    logger.info(f"DM attempt {dm_attempt + 1}/{max_dm_attempts} to {user.display_name} ({user.id})")
+                    
+                    # Check if user allows DMs from server members
+                    await user.send(embed=embed)
+                    dm_sent = True
+                    logger.info(f"✅ Successfully sent license DM to {user.display_name} ({user_id})")
+                    logger.info(f"📱 IMPORTANT: User should check their DM inbox AND message requests folder!")
+                    break
+                    
+                except discord.Forbidden as forbidden_error:
+                    logger.warning(f"DM forbidden for user {user_id} (attempt {dm_attempt + 1}): {forbidden_error}")
+                    if dm_attempt == max_dm_attempts - 1:
+                        # Last attempt failed
+                        logger.error(f"All DM attempts failed for user {user_id} - DMs disabled or bot blocked")
+                        break
+                    else:
+                        # Wait before retry
+                        await asyncio.sleep(2 ** dm_attempt)
+                        
+                except discord.HTTPException as http_error:
+                    logger.warning(f"HTTP error sending DM to user {user_id} (attempt {dm_attempt + 1}): {http_error}")
+                    if dm_attempt == max_dm_attempts - 1:
+                        logger.error(f"All DM attempts failed for user {user_id} - HTTP errors")
+                        break
+                    else:
+                        await asyncio.sleep(2 ** dm_attempt)
+                        
+                except Exception as dm_error:
+                    logger.error(f"Unexpected error sending DM to user {user_id} (attempt {dm_attempt + 1}): {dm_error}")
+                    if dm_attempt == max_dm_attempts - 1:
+                        break
+                    else:
+                        await asyncio.sleep(2 ** dm_attempt)
             
-            logger.info(f"✅ Successfully sent license DM to {user.display_name} ({user_id})")
-            logger.info(f"📱 IMPORTANT: User should check their DM inbox AND message requests folder!")
-            
-        except discord.Forbidden:
-            logger.warning(f"Could not DM user {user_id} - DMs disabled or bot blocked")
-            # Store that DM failed for manual follow-up
-            self.mark_dm_failed(entitlement_id)
+            # Update database based on success/failure
+            if dm_sent:
+                self.mark_dm_sent(entitlement_id)
+                logger.info(f"✅ DM delivery confirmed for user {user_id}")
+            else:
+                self.mark_dm_failed(entitlement_id)
+                logger.error(f"❌ DM delivery failed for user {user_id} after {max_dm_attempts} attempts")
+                
+                # Try sending notification to lifecycle channels as fallback
+                try:
+                    await self.send_dm_failure_notification(user_id, license_code, entitlement_id, bot_instance)
+                except Exception as notif_error:
+                    logger.error(f"Failed to send DM failure notification: {notif_error}")
             
         except Exception as e:
-            logger.error(f"Error sending license DM to user {user_id}: {e}")
+            logger.error(f"Critical error in DM sending process for user {user_id}: {e}")
             import traceback
             logger.error(traceback.format_exc())
             self.mark_dm_failed(entitlement_id)
+    
+    async def send_dm_failure_notification(self, user_id: int, license_code: str, entitlement_id: str, bot_instance):
+        """Send notification to lifecycle channels when DM delivery fails"""
+        try:
+            from utils.guild_config import GuildConfigDatabase
+            import asyncio
+            
+            if not bot_instance or not bot_instance.is_ready():
+                logger.warning("Bot not ready for DM failure notification")
+                return
+            
+            # Get user details
+            user = bot_instance.get_user(user_id)
+            if not user:
+                try:
+                    user = await bot_instance.fetch_user(user_id)
+                except Exception:
+                    logger.error(f"Could not fetch user {user_id} for DM failure notification")
+                    return
+            
+            # Find lifecycle channels
+            guild_config_db = GuildConfigDatabase()
+            for guild in bot_instance.guilds:
+                try:
+                    channel_id = await asyncio.get_event_loop().run_in_executor(
+                        None, guild_config_db.get_lifecycle_channel_id, guild.id
+                    )
+                    if channel_id:
+                        channel = bot_instance.get_channel(channel_id)
+                        if channel and hasattr(channel, 'send'):
+                            # Create DM failure notification embed
+                            embed = discord.Embed(
+                                title="⚠️ License DM Delivery Failed",
+                                description=f"Failed to deliver license code to {user.display_name}",
+                                color=discord.Color.orange(),
+                                timestamp=discord.utils.utcnow()
+                            )
+                            
+                            embed.add_field(
+                                name="👤 User",
+                                value=f"{user.display_name} (`{user.id}`)",
+                                inline=True
+                            )
+                            
+                            embed.add_field(
+                                name="📝 License Code",
+                                value=f"```{license_code}```",
+                                inline=False
+                            )
+                            
+                            embed.add_field(
+                                name="🆔 Transaction ID",
+                                value=f"`{entitlement_id}`",
+                                inline=True
+                            )
+                            
+                            embed.add_field(
+                                name="📱 Manual Action Required",
+                                value="User needs to be contacted manually with their license code",
+                                inline=False
+                            )
+                            
+                            await channel.send(embed=embed)
+                            logger.info(f"Sent DM failure notification for user {user_id} to {guild.name}")
+                            break
+                            
+                except Exception as e:
+                    logger.error(f"Error sending DM failure notification to guild {guild.id}: {e}")
+                    continue
+                    
+        except Exception as e:
+            logger.error(f"Critical error in DM failure notification: {e}")
     
     async def send_purchase_notification(self, entitlement, license_code: str, bot_instance):
         """Send purchase notification to lifecycle events channel"""
