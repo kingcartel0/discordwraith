@@ -80,7 +80,7 @@ class AQWWikiScraper:
                 max_tokens=1000
             )
             
-            result = json.loads(response.choices[0].message.content)
+            result = json.loads(response.choices[0].message.content or "{}")
             
             # Add URL and ensure all required fields
             result['url'] = item_url
@@ -93,7 +93,12 @@ class AQWWikiScraper:
             return result
             
         except Exception as e:
-            logger.warning(f"AI extraction failed for {item_name}: {e}")
+            # Disable AI extraction for quota errors to prevent repeated failures
+            if "insufficient_quota" in str(e) or "quota" in str(e).lower():
+                logger.warning(f"OpenAI quota exceeded, disabling AI extraction")
+                self.openai_client = None
+            else:
+                logger.warning(f"AI extraction failed for {item_name}: {e}")
             return self._extract_item_data_basic(html_content, item_name, item_url)
     
     def _extract_item_data_basic(self, html_content: str, item_name: str, item_url: str) -> Dict:
@@ -616,35 +621,7 @@ class AQWWikiScraper:
                 if 'type' not in item_data:
                     item_data['type'] = 'item'
                 
-                # Extract stats/requirements
-                stats_patterns = [
-                    r'level[:\s]*(\d+)',
-                    r'damage[:\s]*([0-9\-\s]+)',
-                    r'defense[:\s]*([0-9\-\s]+)',
-                    r'required[:\s]*([^<\n]+)',
-                ]
-                
-                for pattern in stats_patterns:
-                    match = re.search(pattern, page_text, re.IGNORECASE)
-                    if match:
-                        key = pattern.split('[')[0].title()
-                        item_data['stats'][key] = match.group(1).strip()
-                
-                # Extract location/how to get
-                location_patterns = [
-                    r'location[:\s]*([^<\n]+)',
-                    r'dropped by[:\s]*([^<\n]+)',
-                    r'shop[:\s]*([^<\n]+)',
-                    r'quest[:\s]*([^<\n]+)',
-                ]
-                
-                for pattern in location_patterns:
-                    match = re.search(pattern, page_text, re.IGNORECASE)
-                    if match:
-                        item_data['location'] = match.group(1).strip()[:200]
-                        break
-                
-                return item_data if item_data['images'] else None
+                return item_data
                 
         except Exception as e:
             logger.error(f"Error getting item details for {item_url}: {e}")
