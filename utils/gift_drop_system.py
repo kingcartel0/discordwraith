@@ -1,0 +1,503 @@
+"""
+Automated Gift Drop System with Bot Manager Controls
+Features: Scheduled drops, fake currency claiming, database persistence
+"""
+
+import asyncio
+import sqlite3
+import random
+import logging
+from datetime import datetime, timedelta
+from typing import Dict, List, Optional
+import discord
+
+logger = logging.getLogger(__name__)
+
+class GiftDropSystem:
+    """Automated gift drop system with fake currency rewards"""
+    
+    def __init__(self):
+        self.db_path = "gift_drops.db"
+        self.init_database()
+        self.active_drops = {}  # Track active drops by message ID
+        
+        # Bot and guild config for lifecycle notifications (will be set in bot.py)
+        self.bot = None
+        self.guild_config_db = None
+        self.fake_currency_system = None
+        
+        # Drop task tracking
+        self.drop_tasks = {}  # guild_id -> asyncio.Task
+    
+    def get_db_connection(self):
+        """Get database connection with proper configuration"""
+        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn.execute('PRAGMA journal_mode=WAL')
+        conn.execute('PRAGMA synchronous=NORMAL')
+        conn.execute('PRAGMA busy_timeout=30000')
+        return conn
+    
+    def init_database(self):
+        """Initialize gift drop database"""
+        conn = self.get_db_connection()
+        cursor = conn.cursor()
+        
+        # Drop configurations table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS drop_configs (
+                guild_id INTEGER PRIMARY KEY,
+                channel_id INTEGER NOT NULL,
+                interval_minutes INTEGER DEFAULT 30,
+                min_amount REAL DEFAULT 0.01,
+                max_amount REAL DEFAULT 0.05,
+                enabled BOOLEAN DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        
+        # Active drops table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS active_drops (
+                message_id INTEGER PRIMARY KEY,
+                guild_id INTEGER NOT NULL,
+                channel_id INTEGER NOT NULL,
+                amount REAL NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                claimed_by INTEGER DEFAULT NULL,
+                claimed_at TIMESTAMP DEFAULT NULL,
+                expires_at TIMESTAMP NOT NULL
+            )
+        ''')
+        
+        # Drop history table for analytics
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS drop_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                guild_id INTEGER NOT NULL,
+                channel_id INTEGER NOT NULL,
+                amount REAL NOT NULL,
+                claimed_by INTEGER,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                claimed_at TIMESTAMP,
+                expired BOOLEAN DEFAULT 0
+            )
+        ''')
+        
+        conn.commit()
+        conn.close()
+        logger.info("Gift drop database initialized successfully")
+    
+    def set_drop_channel(self, guild_id: int, channel_id: int, interval_minutes: int = 30) -> bool:
+        """Set or update drop channel configuration for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT OR REPLACE INTO drop_configs 
+                (guild_id, channel_id, interval_minutes, updated_at)
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+            ''', (guild_id, channel_id, interval_minutes))
+            
+            conn.commit()
+            conn.close()
+            
+            # Restart drop task for this guild
+            self.restart_drop_task(guild_id)
+            
+            return True
+        except Exception as e:
+            logger.error(f"Error setting drop channel: {e}")
+            return False
+    
+    def get_drop_config(self, guild_id: int) -> Optional[Dict]:
+        """Get drop configuration for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT guild_id, channel_id, interval_minutes, min_amount, max_amount, enabled
+                FROM drop_configs WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            row = cursor.fetchone()
+            conn.close()
+            
+            if row:
+                return {
+                    'guild_id': row[0],
+                    'channel_id': row[1],
+                    'interval_minutes': row[2],
+                    'min_amount': row[3],
+                    'max_amount': row[4],
+                    'enabled': bool(row[5])
+                }
+            return None
+        except Exception as e:
+            logger.error(f"Error getting drop config: {e}")
+            return None
+    
+    def toggle_drops(self, guild_id: int, enabled: bool) -> bool:
+        """Enable or disable drops for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                UPDATE drop_configs SET enabled = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE guild_id = ?
+            ''', (enabled, guild_id))
+            
+            conn.commit()
+            conn.close()
+            
+            if enabled:
+                self.restart_drop_task(guild_id)
+            else:
+                self.stop_drop_task(guild_id)
+            
+            return True
+        except Exception as e:
+            logger.error(f"Error toggling drops: {e}")
+            return False
+    
+    async def create_drop(self, guild_id: int) -> bool:
+        """Create a new gift drop in the configured channel"""
+        if not self.bot or not self.fake_currency_system:
+            return False
+        
+        config = self.get_drop_config(guild_id)
+        if not config or not config['enabled']:
+            return False
+        
+        try:
+            guild = self.bot.get_guild(guild_id)
+            if not guild:
+                return False
+            
+            channel = guild.get_channel(config['channel_id'])
+            if not channel:
+                return False
+            
+            # Generate random amount below 0.05
+            amount = round(random.uniform(config['min_amount'], config['max_amount']), 4)
+            
+            # Create drop embed
+            embed = discord.Embed(
+                title="💰 CARTEL Dollar Drop!",
+                description=f"**{amount:.4f} CARTEL Dollars** have been dropped!\n\nClick the button below to claim them!",
+                color=0x00ff00,
+                timestamp=discord.utils.utcnow()
+            )
+            
+            embed.add_field(
+                name="⏰ Expires",
+                value="<t:" + str(int((datetime.now() + timedelta(minutes=10)).timestamp())) + ":R>",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🎯 Rules",
+                value="• First person to claim gets the reward\n• One claim per drop\n• Expires in 10 minutes",
+                inline=False
+            )
+            
+            embed.set_footer(text="Gift Drop System • Practice Currency")
+            
+            # Create claim button
+            view = GiftDropClaimView(self, amount, guild_id)
+            
+            # Send drop message
+            message = await channel.send(embed=embed, view=view)
+            
+            # Store drop in database
+            expires_at = datetime.now() + timedelta(minutes=10)
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT INTO active_drops (message_id, guild_id, channel_id, amount, expires_at)
+                VALUES (?, ?, ?, ?, ?)
+            ''', (message.id, guild_id, channel.id, amount, expires_at))
+            
+            conn.commit()
+            conn.close()
+            
+            # Track active drop
+            self.active_drops[message.id] = {
+                'amount': amount,
+                'guild_id': guild_id,
+                'expires_at': expires_at
+            }
+            
+            # Send debug log to lifecycle
+            await self.send_debug_log(guild_id, f"Gift drop created: {amount:.4f} CARTEL Dollars in {channel.mention}")
+            
+            logger.info(f"Created gift drop of {amount:.4f} CARTEL Dollars in {guild.name}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error creating gift drop: {e}")
+            return False
+    
+    async def claim_drop(self, message_id: int, user_id: int) -> Dict:
+        """Claim a gift drop"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Check if drop exists and is unclaimed
+            cursor.execute('''
+                SELECT amount, guild_id, channel_id, claimed_by, expires_at
+                FROM active_drops WHERE message_id = ?
+            ''', (message_id,))
+            
+            row = cursor.fetchone()
+            if not row:
+                return {'success': False, 'reason': 'Drop not found'}
+            
+            amount, guild_id, channel_id, claimed_by, expires_at = row
+            
+            # Check if already claimed
+            if claimed_by:
+                return {'success': False, 'reason': 'Already claimed'}
+            
+            # Check if expired
+            if datetime.now() > datetime.fromisoformat(expires_at):
+                return {'success': False, 'reason': 'Expired'}
+            
+            # Claim the drop
+            cursor.execute('''
+                UPDATE active_drops SET claimed_by = ?, claimed_at = CURRENT_TIMESTAMP
+                WHERE message_id = ?
+            ''', (user_id, message_id))
+            
+            # Add to drop history
+            cursor.execute('''
+                INSERT INTO drop_history (guild_id, channel_id, amount, claimed_by, claimed_at)
+                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ''', (guild_id, channel_id, amount, user_id))
+            
+            conn.commit()
+            conn.close()
+            
+            # Add fake currency to user
+            if self.fake_currency_system:
+                self.fake_currency_system.add_balance(user_id, guild_id, amount)
+            
+            # Remove from active tracking
+            if message_id in self.active_drops:
+                del self.active_drops[message_id]
+            
+            # Send debug log to lifecycle
+            await self.send_debug_log(guild_id, f"Gift drop claimed: {amount:.4f} CARTEL Dollars by <@{user_id}>")
+            
+            return {
+                'success': True,
+                'amount': amount,
+                'currency': 'CARTEL Dollars'
+            }
+            
+        except Exception as e:
+            logger.error(f"Error claiming gift drop: {e}")
+            return {'success': False, 'reason': 'Database error'}
+    
+    async def send_debug_log(self, guild_id: int, message: str):
+        """Send debug log to lifecycle channels"""
+        if not self.bot or not self.guild_config_db:
+            return
+        
+        try:
+            import discord
+            
+            # Get lifecycle channels
+            lifecycle_channels = self.guild_config_db.get_all_lifecycle_channels()
+            
+            for channel_info in lifecycle_channels:
+                if channel_info['guild_id'] == guild_id:
+                    try:
+                        guild = self.bot.get_guild(guild_id)
+                        if guild:
+                            channel = guild.get_channel(channel_info['lifecycle_channel_id'])
+                            if channel and hasattr(channel, 'send'):
+                                embed = discord.Embed(
+                                    title="🎁 Gift Drop Debug",
+                                    description=message,
+                                    color=0x00ff00,
+                                    timestamp=discord.utils.utcnow()
+                                )
+                                embed.set_footer(text="Gift Drop System Debug Log")
+                                await channel.send(embed=embed)
+                                logger.info(f"Sent gift drop debug log to lifecycle channel in {guild.name}")
+                    except Exception as e:
+                        logger.error(f"Failed to send debug log to guild {guild_id}: {e}")
+                        
+        except Exception as e:
+            logger.error(f"Error sending debug log: {e}")
+    
+    async def start_drop_task(self, guild_id: int):
+        """Start automated drop task for a guild"""
+        config = self.get_drop_config(guild_id)
+        if not config or not config['enabled']:
+            return
+        
+        async def drop_loop():
+            while True:
+                try:
+                    await asyncio.sleep(config['interval_minutes'] * 60)
+                    await self.create_drop(guild_id)
+                except asyncio.CancelledError:
+                    break
+                except Exception as e:
+                    logger.error(f"Error in drop loop for guild {guild_id}: {e}")
+                    await asyncio.sleep(60)  # Wait before retrying
+        
+        if guild_id in self.drop_tasks:
+            self.drop_tasks[guild_id].cancel()
+        
+        self.drop_tasks[guild_id] = asyncio.create_task(drop_loop())
+        logger.info(f"Started drop task for guild {guild_id}")
+    
+    def restart_drop_task(self, guild_id: int):
+        """Restart drop task for a guild"""
+        if guild_id in self.drop_tasks:
+            self.drop_tasks[guild_id].cancel()
+        
+        if self.bot:
+            asyncio.create_task(self.start_drop_task(guild_id))
+    
+    def stop_drop_task(self, guild_id: int):
+        """Stop drop task for a guild"""
+        if guild_id in self.drop_tasks:
+            self.drop_tasks[guild_id].cancel()
+            del self.drop_tasks[guild_id]
+    
+    def get_drop_stats(self, guild_id: int) -> Dict:
+        """Get drop statistics for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT 
+                    COUNT(*) as total_drops,
+                    COUNT(claimed_by) as claimed_drops,
+                    SUM(amount) as total_amount,
+                    SUM(CASE WHEN claimed_by IS NOT NULL THEN amount ELSE 0 END) as claimed_amount
+                FROM drop_history WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            row = cursor.fetchone()
+            conn.close()
+            
+            if row:
+                total_drops, claimed_drops, total_amount, claimed_amount = row
+                return {
+                    'total_drops': total_drops or 0,
+                    'claimed_drops': claimed_drops or 0,
+                    'unclaimed_drops': (total_drops or 0) - (claimed_drops or 0),
+                    'total_amount': total_amount or 0,
+                    'claimed_amount': claimed_amount or 0,
+                    'claim_rate': (claimed_drops / max(total_drops, 1)) * 100 if total_drops else 0
+                }
+            
+            return {
+                'total_drops': 0,
+                'claimed_drops': 0,
+                'unclaimed_drops': 0,
+                'total_amount': 0,
+                'claimed_amount': 0,
+                'claim_rate': 0
+            }
+            
+        except Exception as e:
+            logger.error(f"Error getting drop stats: {e}")
+            return {}
+
+
+class GiftDropClaimView(discord.ui.View):
+    """View for claiming gift drops"""
+    
+    def __init__(self, gift_drop_system, amount: float, guild_id: int):
+        super().__init__(timeout=600)  # 10 minutes
+        self.gift_drop_system = gift_drop_system
+        self.amount = amount
+        self.guild_id = guild_id
+        self.claimed = False
+    
+    @discord.ui.button(label="💰 Claim Gift", style=discord.ButtonStyle.success, emoji="🎁")
+    async def claim_gift(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Claim the gift drop"""
+        await interaction.response.defer(ephemeral=True)
+        
+        if self.claimed:
+            await interaction.followup.send("❌ This drop has already been claimed!", ephemeral=True)
+            return
+        
+        # Attempt to claim
+        result = await self.gift_drop_system.claim_drop(interaction.message.id, interaction.user.id)
+        
+        if result['success']:
+            self.claimed = True
+            
+            # Update embed to show claimed status
+            embed = discord.Embed(
+                title="✅ Gift Claimed!",
+                description=f"**{result['amount']:.4f} {result['currency']}** claimed by {interaction.user.mention}!",
+                color=0x00ff00,
+                timestamp=discord.utils.utcnow()
+            )
+            
+            embed.add_field(
+                name="🎉 Congratulations!",
+                value=f"{interaction.user.mention} was the first to claim this drop!",
+                inline=False
+            )
+            
+            embed.set_footer(text="Gift Drop System • Claimed")
+            
+            # Disable all buttons
+            for item in self.children:
+                item.disabled = True
+            
+            await interaction.message.edit(embed=embed, view=self)
+            await interaction.followup.send(
+                f"🎉 Congratulations! You claimed **{result['amount']:.4f} {result['currency']}**!",
+                ephemeral=True
+            )
+            
+        else:
+            await interaction.followup.send(f"❌ {result['reason']}", ephemeral=True)
+    
+    async def on_timeout(self):
+        """Handle view timeout"""
+        if not self.claimed:
+            # Update embed to show expired status
+            embed = discord.Embed(
+                title="⏰ Gift Expired",
+                description="This gift drop has expired and can no longer be claimed.",
+                color=0xff0000,
+                timestamp=discord.utils.utcnow()
+            )
+            embed.set_footer(text="Gift Drop System • Expired")
+            
+            # Disable all buttons
+            for item in self.children:
+                item.disabled = True
+            
+            try:
+                # Get the message and update it
+                message = None
+                for guild_id, task in self.gift_drop_system.drop_tasks.items():
+                    if guild_id == self.guild_id:
+                        # Find the message (this is a simplified approach)
+                        break
+                
+                # Note: In a real implementation, you'd need to track the message reference
+                # For now, we'll just log the timeout
+                logger.info(f"Gift drop expired: {self.amount:.4f} CARTEL Dollars")
+                
+            except Exception as e:
+                logger.error(f"Error handling gift drop timeout: {e}")
