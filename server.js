@@ -86,6 +86,16 @@ async function fetchWithRateLimit(url, options = {}, cacheKey = null) {
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Add health check endpoint for external connectivity verification
+app.get('/health', (req, res) => {
+  res.status(200).json({ 
+    status: 'ok', 
+    timestamp: new Date().toISOString(),
+    port: PORT,
+    environment: process.env.NODE_ENV || 'development'
+  });
+});
+
 // Trust proxy for HTTPS handling in Replit
 app.set('trust proxy', 1);
 
@@ -1833,7 +1843,9 @@ process.on('SIGINT', () => {
 
 const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Star Citizen Bot website running on port ${PORT}`);
-  console.log(`Website accessible at: https://${process.env.REPLIT_DEV_DOMAIN || 'starcitizen-draw08467.replit.app'}`);
+  console.log(`Website accessible at: https://${process.env.REPLIT_DEV_DOMAIN || 'localhost:5000'}`);
   console.log(`Environment: ${process.env.REPLIT_ENVIRONMENT || 'development'}`);
   console.log(`Local access: http://localhost:${PORT}`);
+  console.log(`Server bound to: 0.0.0.0:${PORT}`);
+  console.log(`External connectivity: ${process.env.REPLIT_DEV_DOMAIN ? 'enabled' : 'localhost only'}`);
 });
