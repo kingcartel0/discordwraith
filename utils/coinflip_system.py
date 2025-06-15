@@ -467,6 +467,12 @@ class CoinflipSystem:
                 timestamp=datetime.now(timezone.utc)
             )
             
+            # Add cryptocurrency thumbnail
+            if currency.lower() == 'btc':
+                embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
+            elif currency.lower() == 'eth':
+                embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
+            
             embed.add_field(
                 name="Challenger",
                 value=challenger_name,
