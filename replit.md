@@ -124,7 +124,7 @@ STARCITIZEN_API_KEY=optional
 
 ## Changelog
 - June 15, 2025. Implemented comprehensive duplicate prevention system for license generation and purchase processing
-- June 15, 2025. Updated SKU ID from 1383301263688601702 to 1383554328878387332 across all components
+- June 15, 2025. Updated SKU ID from 1383554328878387332 to 1383605020389277777 across all components
 - June 15, 2025. Fixed bot manager permission checks in purchase notification buttons by removing duplicate function definitions
 - June 15, 2025. Enhanced real-time monitoring system with 2-minute check intervals
 - June 13, 2025. Initial setup
