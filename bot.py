@@ -6455,6 +6455,155 @@ class RestartConfirmationView(discord.ui.View):
     
 
 
+@bot.tree.command(name="change_sku_id", description="Change SKU ID across all monetization configs (Bot Manager only)")
+@app_commands.describe(new_sku_id="New Discord SKU ID for monetization")
+async def change_sku_id_command(interaction: discord.Interaction, new_sku_id: str):
+    """Change SKU ID across all monetization configurations"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can change the SKU ID.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    try:
+        # Validate SKU ID format (should be numeric)
+        try:
+            int(new_sku_id)
+        except ValueError:
+            embed = discord.Embed(
+                title="❌ Invalid SKU ID",
+                description="SKU ID must be a valid numeric Discord SKU ID.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Get current SKU ID
+        current_sku = getattr(monetization, 'SKU_ID', 'Not found')
+        
+        # Update SKU ID in monetization module
+        if hasattr(monetization, 'SKU_ID'):
+            old_sku = monetization.SKU_ID
+            monetization.SKU_ID = new_sku_id
+        else:
+            old_sku = 'Unknown'
+        
+        # Update in utils/licensing.py if it exists
+        try:
+            import utils.licensing as licensing
+            if hasattr(licensing, 'SKU_ID'):
+                licensing.SKU_ID = new_sku_id
+        except ImportError:
+            pass
+        
+        # Update in config files if they exist
+        config_files_updated = []
+        
+        # Check config.py
+        try:
+            with open('config.py', 'r') as f:
+                config_content = f.read()
+            
+            if 'SKU_ID' in config_content:
+                # Replace SKU ID in config.py
+                import re
+                updated_content = re.sub(
+                    r'SKU_ID\s*=\s*[\'"]?\d+[\'"]?',
+                    f'SKU_ID = "{new_sku_id}"',
+                    config_content
+                )
+                
+                with open('config.py', 'w') as f:
+                    f.write(updated_content)
+                config_files_updated.append('config.py')
+        except FileNotFoundError:
+            pass
+        
+        # Check utils/monetization.py
+        try:
+            with open('utils/monetization.py', 'r') as f:
+                monetization_content = f.read()
+            
+            if 'SKU_ID' in monetization_content:
+                import re
+                updated_content = re.sub(
+                    r'SKU_ID\s*=\s*[\'"]?\d+[\'"]?',
+                    f'SKU_ID = "{new_sku_id}"',
+                    monetization_content
+                )
+                
+                with open('utils/monetization.py', 'w') as f:
+                    f.write(updated_content)
+                config_files_updated.append('utils/monetization.py')
+        except FileNotFoundError:
+            pass
+        
+        # Check utils/licensing.py
+        try:
+            with open('utils/licensing.py', 'r') as f:
+                licensing_content = f.read()
+            
+            if 'SKU_ID' in licensing_content:
+                import re
+                updated_content = re.sub(
+                    r'SKU_ID\s*=\s*[\'"]?\d+[\'"]?',
+                    f'SKU_ID = "{new_sku_id}"',
+                    licensing_content
+                )
+                
+                with open('utils/licensing.py', 'w') as f:
+                    f.write(updated_content)
+                config_files_updated.append('utils/licensing.py')
+        except FileNotFoundError:
+            pass
+        
+        # Create success embed
+        embed = discord.Embed(
+            title="✅ SKU ID Updated Successfully",
+            description=f"Discord SKU ID has been updated across all monetization configurations.",
+            color=discord.Color.green(),
+            timestamp=discord.utils.utcnow()
+        )
+        
+        embed.add_field(
+            name="📊 Update Details",
+            value=f"```yaml\nPrevious SKU: {old_sku}\nNew SKU: {new_sku_id}\nUpdated by: {interaction.user.display_name}```",
+            inline=False
+        )
+        
+        if config_files_updated:
+            embed.add_field(
+                name="📁 Files Updated",
+                value="\n".join([f"• {file}" for file in config_files_updated]),
+                inline=False
+            )
+        
+        embed.add_field(
+            name="⚠️ Important Note",
+            value="Bot restart recommended to fully apply changes. Use `/restart_bot` to restart safely.",
+            inline=False
+        )
+        
+        # Log the change
+        logger.info(f"SKU ID changed from {old_sku} to {new_sku_id} by {interaction.user} ({interaction.user.id})")
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Failed to change SKU ID: {e}")
+        embed = discord.Embed(
+            title="❌ Update Failed",
+            description=f"Failed to update SKU ID: {str(e)[:100]}",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
 @bot.tree.command(name="force_sync", description="Force sync all slash commands (Bot Manager only)")
 async def force_sync_command(interaction: discord.Interaction):
     """Force sync all slash commands globally"""
