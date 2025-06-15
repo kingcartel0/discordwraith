@@ -167,14 +167,44 @@ class ImageNavigationView(discord.ui.View):
         if description:
             embed.description = description[:500] + "..." if len(description) > 500 else description
         
-        # Set image if available
+        # Set image if available with URL validation
         if self.images and self.current_image < len(self.images):
-            embed.set_image(url=self.images[self.current_image])
-            embed.set_footer(text=f"Image {self.current_image + 1} of {len(self.images)} • AQW Wiki")
+            image_url = self.images[self.current_image]
+            if self._is_valid_image_url(image_url):
+                embed.set_image(url=image_url)
+                embed.set_footer(text=f"Image {self.current_image + 1} of {len(self.images)} • AQW Wiki")
+            else:
+                embed.set_footer(text=f"Image {self.current_image + 1} unavailable • AQW Wiki")
         else:
             embed.set_footer(text="No images available • AQW Wiki")
         
         return embed
+    
+    def _is_valid_image_url(self, url: str) -> bool:
+        """Validate image URL for Discord embed compatibility"""
+        if not url or not isinstance(url, str):
+            return False
+        
+        # Check if URL is properly formatted
+        if not url.startswith(('http://', 'https://')):
+            return False
+        
+        # Check for common image extensions
+        valid_extensions = ('.jpg', '.jpeg', '.png', '.gif', '.webp')
+        url_lower = url.lower()
+        
+        # Allow URLs with image extensions or common image hosting patterns
+        if (any(url_lower.endswith(ext) for ext in valid_extensions) or
+            any(host in url_lower for host in ['imgur.com', 'i.redd.it', 'cdn.discord', 'wikidot.com'])):
+            return True
+        
+        # Additional check for valid URL format
+        try:
+            from urllib.parse import urlparse
+            parsed = urlparse(url)
+            return bool(parsed.scheme and parsed.netloc)
+        except:
+            return False
     
     def get_rarity_color(self) -> int:
         """Get embed color based on item rarity"""

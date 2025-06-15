@@ -123,6 +123,9 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Fixed critical Discord embed image URL validation error (400 Bad Request) by implementing comprehensive URL validation with proper format checking, valid extensions, and trusted domain filtering
+- June 15, 2025. ✓ Enhanced AQW search performance with relevance scoring system that prioritizes exact matches, partial matches, and boosts rare items for better search result ranking
+- June 15, 2025. ✓ Optimized AQW search speed with parallel processing for concurrent category searches and improved error handling for malformed image URLs
 - June 15, 2025. ✓ Resolved Claude API 400 errors by implementing proper credit balance detection and enhanced error handling to distinguish between API credit issues and request format problems
 - June 15, 2025. ✓ Fixed critical Claude API 400 errors by improving request format, content cleaning, and robust JSON extraction with multiple parsing strategies
 - June 15, 2025. ✓ Resolved Groq JSON parsing failures through enhanced error handling, multiple extraction strategies, and improved response validation

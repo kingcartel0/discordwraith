@@ -24,8 +24,16 @@ class AQWWikiScraper:
         self._init_openai()
         
     async def __aenter__(self):
+        # Optimized session with faster timeouts and connection pooling
+        connector = aiohttp.TCPConnector(
+            limit=100,  # Connection pool size
+            limit_per_host=30,  # Connections per host
+            keepalive_timeout=5,  # Faster connection reuse
+            enable_cleanup_closed=True
+        )
         self.session = aiohttp.ClientSession(
-            timeout=aiohttp.ClientTimeout(total=30),
+            connector=connector,
+            timeout=aiohttp.ClientTimeout(total=15, connect=5),  # Faster timeouts
             headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
         )
         return self
@@ -238,78 +246,246 @@ class AQWWikiScraper:
             await self.session.close()
 
     async def search_items(self, query: str, limit: int = 10) -> List[Dict]:
-        """Search for items on AQW Wiki"""
+        """Search for items on AQW Wiki with parallel processing for faster results"""
         try:
             # Initialize session if not already done
             if not self.session:
+                connector = aiohttp.TCPConnector(
+                    limit=100, limit_per_host=30, keepalive_timeout=5, enable_cleanup_closed=True
+                )
                 self.session = aiohttp.ClientSession(
-                    timeout=aiohttp.ClientTimeout(total=30),
+                    connector=connector,
+                    timeout=aiohttp.ClientTimeout(total=15, connect=5),
                     headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
                 )
             
-            all_items = []
             query_lower = query.lower()
             
-            # Search through actual AQW Wiki category pages
-            category_urls = [
+            # Priority categories for faster most relevant results
+            priority_categories = [
                 f"{self.base_url}/weapons",
-                f"{self.base_url}/armors", 
-                f"{self.base_url}/swords",
+                f"{self.base_url}/swords", 
+                f"{self.base_url}/armors",
                 f"{self.base_url}/staffs"
             ]
             
-            for category_url in category_urls:
-                if len(all_items) >= limit:
-                    break
-                    
-                try:
-                    async with self.session.get(category_url) as response:
-                        if response.status != 200:
-                            print(f"Error accessing {category_url}: HTTP {response.status}")
-                            continue
-                        
-                        html = await response.text()
-                        if not html:
-                            print(f"Empty response from {category_url}")
-                            continue
-                            
-                        soup = BeautifulSoup(html, 'html.parser')
-                        if not soup:
-                            print(f"Failed to parse HTML from {category_url}")
-                            continue
-                        
-                        # Find all item links on the category page
-                        links = soup.find_all('a', href=True)
-                        
-                        for link in links:
-                            if len(all_items) >= limit:
-                                break
-                                
-                            link_text = link.get_text(strip=True)
-                            href = link.get('href', '')
-                            
-                            # Filter for items that match our query
-                            if (href and link_text and len(link_text) > 2 and
-                                query_lower in link_text.lower() and
-                                not any(skip in href for skip in ['/category:', '/system:', '/admin:', 'wikidot.com'])):
-                                
-                                # Extract category from URL
-                                category = category_url.split('/')[-1].title()
-                                
-                                item_url = urljoin(self.base_url, href) if not href.startswith('http') else href
-                                item_data = await self._get_item_details(item_url, link_text, category)
-                                if item_data:
-                                    all_items.append(item_data)
-                
-                except Exception as e:
-                    logger.error(f"Error searching category {category_url}: {e}")
-                    continue
+            # Create tasks for concurrent category searches
+            search_tasks = []
+            for category_url in priority_categories:
+                task = self._search_category_fast(category_url, query_lower, limit)
+                search_tasks.append(task)
             
-            return all_items[:limit]
+            # Execute searches concurrently with aggressive timeout
+            try:
+                results_lists = await asyncio.wait_for(
+                    asyncio.gather(*search_tasks, return_exceptions=True),
+                    timeout=8.0  # Fast 8-second timeout
+                )
+            except asyncio.TimeoutError:
+                logger.warning("Search timeout - returning partial results")
+                # Get any completed results
+                completed_results = []
+                for task in search_tasks:
+                    if task.done() and not task.exception():
+                        try:
+                            completed_results.append(await task)
+                        except:
+                            pass
+                results_lists = completed_results
+            
+            # Flatten and combine all results
+            all_items = []
+            for result in results_lists:
+                if isinstance(result, list):
+                    all_items.extend(result)
+                    # Early exit if we have enough results
+                    if len(all_items) >= limit * 2:
+                        break
+            
+            # Sort by relevance and return top results
+            sorted_items = self._sort_by_relevance(all_items, query)
+            return sorted_items[:limit]
             
         except Exception as e:
             logger.error(f"Error searching items: {e}")
             return []
+    
+    async def _search_category_fast(self, category_url: str, query_lower: str, limit: int) -> List[Dict]:
+        """Fast category search with early termination"""
+        try:
+            async with self.session.get(category_url) as response:
+                if response.status != 200:
+                    return []
+                
+                html = await response.text()
+                soup = BeautifulSoup(html, 'html.parser')
+                
+                # Find matching items quickly
+                links = soup.find_all('a', href=True)
+                matched_items = []
+                item_tasks = []
+                
+                for link in links[:50]:  # Limit to first 50 links for speed
+                    link_text = link.get_text(strip=True)
+                    href = link.get('href', '')
+                    
+                    if (href and link_text and len(link_text) > 2 and
+                        query_lower in link_text.lower() and
+                        not any(skip in href for skip in ['/category:', '/system:', '/admin:', 'wikidot.com'])):
+                        
+                        category = category_url.split('/')[-1].title()
+                        item_url = urljoin(self.base_url, href) if not href.startswith('http') else href
+                        
+                        # Create concurrent task for item details
+                        task = self._get_item_details_fast(item_url, link_text, category)
+                        item_tasks.append(task)
+                        
+                        # Early exit if we have enough potential matches
+                        if len(item_tasks) >= limit:
+                            break
+                
+                # Process item details concurrently
+                if item_tasks:
+                    try:
+                        item_results = await asyncio.wait_for(
+                            asyncio.gather(*item_tasks, return_exceptions=True),
+                            timeout=5.0  # Fast timeout per category
+                        )
+                        
+                        for result in item_results:
+                            if isinstance(result, dict):
+                                matched_items.append(result)
+                    except asyncio.TimeoutError:
+                        # Return what we have so far
+                        pass
+                
+                return matched_items
+                
+        except Exception as e:
+            logger.error(f"Error searching category {category_url}: {e}")
+            return []
+    
+    async def _get_item_details_fast(self, item_url: str, name: str, category: str) -> Dict:
+        """Fast item detail extraction with reduced processing"""
+        try:
+            async with self.session.get(item_url) as response:
+                if response.status != 200:
+                    # Return basic info if page fails
+                    return {
+                        'name': name,
+                        'category': category,
+                        'url': item_url,
+                        'description': 'Item details unavailable',
+                        'rarity': 'Unknown',
+                        'images': []
+                    }
+                
+                html = await response.text()
+                soup = BeautifulSoup(html, 'html.parser')
+                
+                # Fast basic extraction
+                item_data = {
+                    'name': name,
+                    'category': category,
+                    'url': item_url,
+                    'description': '',
+                    'location': '',
+                    'price': '',
+                    'sellback': '',
+                    'rarity': 'Common',
+                    'type': category,
+                    'special_notes': None,
+                    'images': [],
+                    'stats': {}
+                }
+                
+                # Quick text extraction
+                page_text = soup.get_text().lower()
+                
+                # Fast pattern matching for key info
+                import re
+                
+                # Rarity detection
+                for rarity in ['legendary', 'rare', 'epic', 'artifact']:
+                    if rarity in page_text:
+                        item_data['rarity'] = rarity.title()
+                        break
+                
+                # Quick price extraction
+                price_match = re.search(r'(\d+)\s*(gold|ac)', page_text)
+                if price_match:
+                    item_data['price'] = f"{price_match.group(1)} {price_match.group(2).upper()}"
+                
+                # Basic description from first paragraph
+                first_p = soup.find('p')
+                if first_p:
+                    desc = first_p.get_text(strip=True)[:200]
+                    if desc and len(desc) > 10:
+                        item_data['description'] = desc
+                
+                # Fast image extraction (first image only)
+                img = soup.find('img', src=True)
+                if img and img.get('src'):
+                    img_url = urljoin(item_url, img.get('src'))
+                    item_data['images'] = [img_url]
+                
+                return item_data
+                
+        except Exception as e:
+            # Return basic data on error
+            return {
+                'name': name,
+                'category': category,
+                'url': item_url,
+                'description': 'Details unavailable',
+                'rarity': 'Unknown',
+                'images': []
+            }
+    
+    def _sort_by_relevance(self, items: List[Dict], query: str) -> List[Dict]:
+        """Sort items by relevance to the search query"""
+        query_lower = query.lower()
+        
+        def relevance_score(item):
+            name = item.get('name', '').lower()
+            description = item.get('description', '').lower()
+            category = item.get('category', '').lower()
+            
+            score = 0
+            
+            # Exact name match gets highest score
+            if name == query_lower:
+                score += 100
+            
+            # Name starts with query
+            elif name.startswith(query_lower):
+                score += 80
+            
+            # Query words in name
+            elif query_lower in name:
+                score += 60
+            
+            # Query in description
+            if query_lower in description:
+                score += 20
+            
+            # Query in category
+            if query_lower in category:
+                score += 10
+            
+            # Boost score for rare items
+            rarity = item.get('rarity', '').lower()
+            if 'legendary' in rarity:
+                score += 15
+            elif 'rare' in rarity:
+                score += 10
+            elif 'epic' in rarity:
+                score += 8
+            
+            return score
+        
+        # Sort by relevance score in descending order
+        return sorted(items, key=relevance_score, reverse=True)
 
     async def search_worlds(self, query: str, limit: int = 10) -> List[Dict]:
         """Search for worlds/maps on AQW Wiki"""
