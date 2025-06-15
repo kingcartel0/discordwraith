@@ -125,11 +125,12 @@ class AQWIndexer:
                     href = link.get('href', '')
                     text = link.get_text(strip=True)
                     
-                    # Filter valid item links
+                    # Filter valid item links and skip category navigation items
                     if (href and text and len(text) > 2 and 
                         not any(skip in href for skip in ['/system:', '/admin:', '/category:', '/tag:', '/forum:', '/user:']) and
                         not href.startswith('javascript:') and
-                        not href.startswith('mailto:')):
+                        not href.startswith('mailto:') and
+                        not any(nav_item in text.lower() for nav_item in ['sort by level', 'misc. items', 'misc items', 'categories', 'all items', 'view all'])):
                         
                         full_url = urljoin(self.base_url, href)
                         items.append({
