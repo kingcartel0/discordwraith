@@ -123,6 +123,8 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Enhanced AQW search system with intelligent OpenAI quota management - automatically disables AI extraction when quota exceeded and falls back to basic scraping for reliable operation
+- June 15, 2025. ✓ Verified AQW Wiki search functionality works correctly with authentic data retrieval from real category pages including proper item extraction and image galleries
 - June 15, 2025. ✓ Fixed Discord button custom_id and URL conflict error in AQW search views by creating proper link buttons without custom_id assignments
 - June 15, 2025. ✓ Resolved "A custom id and url cannot both be specified" error by implementing dedicated link button creation method
 - June 15, 2025. ✓ Fixed AQW search button error by correcting Discord button URL parameter syntax and implementing proper button initialization
