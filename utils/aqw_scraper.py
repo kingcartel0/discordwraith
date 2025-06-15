@@ -31,104 +31,207 @@ class AQWWikiScraper:
         return self
         
     def _init_openai(self):
-        """Initialize OpenAI client for intelligent content extraction"""
+        """Initialize multi-provider AI system for intelligent content extraction"""
         try:
-            openai_key = os.environ.get("OPENAI_API_KEY")
-            if openai_key:
-                self.openai_client = OpenAI(api_key=openai_key)
-                logger.info("OpenAI client initialized for intelligent scraping")
+            from utils.ai_providers import ai_system
+            self.ai_system = ai_system
+            
+            available_providers = self.ai_system.get_available_providers()
+            if available_providers:
+                logger.info(f"AI providers initialized: {', '.join(available_providers)}")
+                self.openai_client = True  # Compatibility flag
             else:
-                logger.warning("OpenAI API key not found - falling back to basic scraping")
+                logger.warning("No AI providers available - using basic extraction only")
+                self.openai_client = None
+                self.ai_system = None
         except Exception as e:
-            logger.error(f"Failed to initialize OpenAI client: {e}")
+            logger.error(f"Failed to initialize AI providers: {e}")
             self.openai_client = None
+            self.ai_system = None
     
     async def _extract_item_data_with_ai(self, html_content: str, item_name: str, item_url: str) -> Dict:
-        """Use OpenAI to intelligently extract item data from HTML content"""
-        if not self.openai_client:
+        """Use multi-provider AI system to intelligently extract item data from HTML content"""
+        if not self.openai_client or not hasattr(self, 'ai_system') or not self.ai_system:
             return self._extract_item_data_basic(html_content, item_name, item_url)
         
         try:
-            # the newest OpenAI model is "gpt-4o" which was released May 13, 2024.
-            # do not change this unless explicitly requested by the user
-            response = self.openai_client.chat.completions.create(
-                model="gpt-4o",
-                messages=[
-                    {
-                        "role": "system", 
-                        "content": """You are an expert at extracting structured data from AQW Wiki HTML pages. 
-                        Extract item information and return it as JSON with these exact fields:
-                        - name: item name
-                        - description: item description or lore
-                        - location: where to get the item (shop, drop, quest, etc.)
-                        - price: cost in gold/AC/etc (use "N/A" if not applicable)
-                        - sellback: sellback price (use "N/A" if not applicable) 
-                        - rarity: item rarity level
-                        - type: item type/category (weapon, armor, etc.)
-                        - special_notes: any special notes, requirements, or effects
-                        - images: array of image URLs found on the page
-                        - stats: any stat information (damage, defense, etc.)
-                        
-                        Return only valid JSON. If a field cannot be determined, use "Unknown" or "N/A" as appropriate."""
-                    },
-                    {
-                        "role": "user", 
-                        "content": f"Extract data for item '{item_name}' from this HTML:\n\n{html_content[:8000]}"
-                    }
-                ],
-                response_format={"type": "json_object"},
-                max_tokens=1000
-            )
+            # Use the multi-provider AI system
+            result = await self.ai_system.extract_item_data(html_content, item_name, item_url)
             
-            result = json.loads(response.choices[0].message.content or "{}")
-            
-            # Add URL and ensure all required fields
-            result['url'] = item_url
-            result['category'] = result.get('type', 'Unknown')
-            
-            # Ensure images is a list
-            if 'images' not in result or not isinstance(result['images'], list):
-                result['images'] = []
-                
-            return result
-            
-        except Exception as e:
-            # Disable AI extraction for quota errors to prevent repeated failures
-            if "insufficient_quota" in str(e) or "quota" in str(e).lower():
-                logger.warning(f"OpenAI quota exceeded, disabling AI extraction")
-                self.openai_client = None
+            if result:
+                # Validate required fields
+                required_fields = ['name', 'description', 'location', 'price', 'rarity', 'type', 'images']
+                if all(field in result for field in required_fields):
+                    result['category'] = result.get('type', 'Unknown')
+                    logger.info(f"AI extraction successful for {item_name}")
+                    return result
+                else:
+                    logger.warning(f"AI returned incomplete data for {item_name}, using basic extraction")
             else:
-                logger.warning(f"AI extraction failed for {item_name}: {e}")
-            return self._extract_item_data_basic(html_content, item_name, item_url)
+                logger.warning(f"All AI providers failed for {item_name}, using basic extraction")
+                
+        except Exception as e:
+            logger.warning(f"AI extraction error for {item_name}: {e}")
+            
+        # Fall back to enhanced basic extraction
+        return self._extract_item_data_basic(html_content, item_name, item_url)
     
     def _extract_item_data_basic(self, html_content: str, item_name: str, item_url: str) -> Dict:
-        """Basic fallback extraction method"""
+        """Enhanced basic extraction method for better AQW data parsing"""
         soup = BeautifulSoup(html_content, 'html.parser')
         
-        # Extract basic information
+        # Initialize with better defaults
         data = {
             'name': item_name,
             'url': item_url,
             'category': 'Unknown',
-            'description': 'N/A',
-            'location': 'Unknown',
+            'description': f'AQW Wiki item: {item_name}',
+            'location': 'See wiki page for details',
             'price': 'N/A',
             'sellback': 'N/A',
             'rarity': 'Unknown',
-            'type': 'Unknown',
-            'special_notes': 'N/A',
+            'type': 'Item',
+            'special_notes': '',
             'images': [],
-            'stats': 'N/A'
+            'stats': {}
         }
         
-        # Try to extract images
-        img_tags = soup.find_all('img')
-        for img in img_tags:
-            src = img.get('src', '')
-            if src and 'http' in src:
-                data['images'].append(src)
-        
-        return data
+        try:
+            # Extract images with better filtering
+            img_tags = soup.find_all('img')
+            for img in img_tags:
+                src = img.get('src', '')
+                if src:
+                    # Convert relative URLs to absolute
+                    if not src.startswith('http'):
+                        src = urljoin('http://aqwwiki.wikidot.com', src)
+                    
+                    # Filter out tracking/counter images
+                    if all(skip not in src.lower() for skip in ['statcounter', 'tracker', 'analytics', 'counter.php']):
+                        if any(ext in src.lower() for ext in ['.jpg', '.jpeg', '.png', '.gif', '.webp']):
+                            data['images'].append(src)
+            
+            # Remove duplicates while preserving order
+            data['images'] = list(dict.fromkeys(data['images']))
+            
+            # Extract description from page content
+            content_div = soup.find('div', {'id': 'page-content'})
+            if content_div:
+                # Look for actual content paragraphs
+                paragraphs = content_div.find_all('p')
+                for p in paragraphs:
+                    text = p.get_text(strip=True)
+                    if text and len(text) > 20 and not text.startswith('Wiki'):
+                        data['description'] = text[:300]
+                        break
+            
+            # Enhanced category detection
+            url_lower = item_url.lower()
+            name_lower = item_name.lower()
+            page_text = soup.get_text().lower()
+            
+            # Category mapping based on URL and content
+            if any(term in url_lower for term in ['sword', '/swords']):
+                data['category'] = 'Swords'
+                data['type'] = 'Weapon'
+            elif any(term in url_lower for term in ['armor', '/armors']):
+                data['category'] = 'Armors'
+                data['type'] = 'Armor'
+            elif any(term in url_lower for term in ['weapon', '/weapons']):
+                data['category'] = 'Weapons'
+                data['type'] = 'Weapon'
+            elif any(term in url_lower for term in ['staff', '/staffs']):
+                data['category'] = 'Staffs'
+                data['type'] = 'Weapon'
+            elif any(term in name_lower for term in ['helm', 'helmet', 'hat']):
+                data['category'] = 'Helms'
+                data['type'] = 'Armor'
+            elif any(term in name_lower for term in ['cape', 'cloak', 'wings']):
+                data['category'] = 'Capes'
+                data['type'] = 'Armor'
+            elif any(term in name_lower for term in ['axe', 'blade', 'dagger']):
+                data['category'] = 'Weapons'
+                data['type'] = 'Weapon'
+            
+            # Enhanced rarity detection
+            rarity_keywords = {
+                'legendary': ['legendary', 'legend'],
+                'rare': ['rare', 'rarity'],
+                'artifact': ['artifact'],
+                'seasonal': ['seasonal', 'holiday', 'event'],
+                'special': ['special', 'limited', 'exclusive'],
+                'common': ['common', 'basic']
+            }
+            
+            for rarity, keywords in rarity_keywords.items():
+                if any(keyword in page_text for keyword in keywords):
+                    data['rarity'] = rarity.title()
+                    break
+            
+            # Location/acquisition detection
+            if 'shop' in page_text:
+                data['location'] = 'Shop'
+            elif 'quest' in page_text:
+                data['location'] = 'Quest Reward'
+            elif 'drop' in page_text:
+                data['location'] = 'Monster Drop'
+            elif 'merge' in page_text:
+                data['location'] = 'Merge Shop'
+            elif 'seasonal' in page_text:
+                data['location'] = 'Seasonal Event'
+            
+            # Extract price information
+            import re
+            price_patterns = [
+                r'(\d+)\s*gold',
+                r'(\d+)\s*ac',
+                r'(\d+)\s*adventure\s*coins'
+            ]
+            
+            for pattern in price_patterns:
+                match = re.search(pattern, page_text, re.IGNORECASE)
+                if match:
+                    amount = match.group(1)
+                    if 'gold' in pattern:
+                        data['price'] = f"{amount} Gold"
+                    else:
+                        data['price'] = f"{amount} AC"
+                    break
+            
+            # Extract sellback price
+            sellback_match = re.search(r'sells?\s*(?:for|back)\s*(\d+)', page_text, re.IGNORECASE)
+            if sellback_match:
+                data['sellback'] = f"{sellback_match.group(1)} Gold"
+            
+            # Extract basic stats
+            stat_patterns = [
+                (r'damage[:\s]*(\d+(?:-\d+)?)', 'Damage'),
+                (r'defense[:\s]*(\d+(?:-\d+)?)', 'Defense'),
+                (r'level[:\s]*(?:required[:\s]*)?(\d+)', 'Level Required')
+            ]
+            
+            for pattern, stat_name in stat_patterns:
+                match = re.search(pattern, page_text, re.IGNORECASE)
+                if match:
+                    data['stats'][stat_name] = match.group(1)
+            
+            # Add special notes for notable features
+            special_features = []
+            if 'member' in page_text:
+                special_features.append('Member Only')
+            if data['rarity'].lower() in ['rare', 'legendary', 'artifact']:
+                special_features.append(f"{data['rarity']} Item")
+            if 'seasonal' in page_text or 'event' in page_text:
+                special_features.append('Limited Availability')
+            
+            if special_features:
+                data['special_notes'] = ', '.join(special_features)
+            
+            return data
+            
+        except Exception as e:
+            logger.error(f"Error in enhanced basic extraction for {item_url}: {e}")
+            return data
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         if self.session:
