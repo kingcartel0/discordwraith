@@ -312,26 +312,32 @@ class ImageNavigationView(discord.ui.View):
         return url
     
     def get_rarity_color(self) -> int:
-        """Get embed color based on item rarity"""
+        """Get embed color based on item rarity with enhanced detection"""
         rarity = self.data.get('rarity', '').lower()
+        description = self.data.get('description', '').lower()
+        name = self.data.get('name', '').lower()
         
-        if 'legend' in rarity or 'artifact' in rarity:
+        # Combine all text for comprehensive rarity detection
+        combined_text = f"{rarity} {description} {name}"
+        
+        # Enhanced rarity detection with multiple keywords
+        if any(keyword in combined_text for keyword in ['legend', 'artifact', 'mythic']):
             return 0xff6b35  # Orange for legendary/artifact
-        elif 'doom' in rarity:
+        elif any(keyword in combined_text for keyword in ['doom', 'doomwood', 'sepulchure']):
             return 0x8b0000  # Dark red for doom items
-        elif 'nulgath' in rarity:
+        elif any(keyword in combined_text for keyword in ['nulgath', 'archfiend', 'void']):
             return 0x4b0082  # Indigo for nulgath items
-        elif 'chaos' in rarity:
+        elif any(keyword in combined_text for keyword in ['chaos', 'chaorrupted', 'drakath']):
             return 0x800080  # Purple for chaos items
-        elif 'epic' in rarity:
+        elif any(keyword in combined_text for keyword in ['epic', 'heroic', 'guardian']):
             return 0x9b59b6  # Purple for epic
-        elif 'rare' in rarity:
+        elif any(keyword in combined_text for keyword in ['rare', 'limited', 'exclusive']):
             return 0x3498db  # Blue for rare
-        elif 'seasonal' in rarity or 'special' in rarity:
+        elif any(keyword in combined_text for keyword in ['seasonal', 'special', 'event', 'holiday']):
             return 0xe67e22  # Orange for seasonal/special
-        elif 'uncommon' in rarity:
+        elif any(keyword in combined_text for keyword in ['uncommon', 'enhanced']):
             return 0x2ecc71  # Green for uncommon
-        elif 'common' in rarity:
+        elif any(keyword in combined_text for keyword in ['common', 'basic', 'starter']):
             return 0x95a5a6  # Gray for common
         else:
             return 0x34495e  # Dark gray for unknown
