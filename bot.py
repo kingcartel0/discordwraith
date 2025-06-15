@@ -8613,39 +8613,43 @@ async def notification_preferences(interaction: discord.Interaction):
 )
 async def drop_gift_command(interaction: discord.Interaction, currency: str, amount: float, max_claims: int, duration: int = 60, message: str = None):
     """Create a cryptocurrency gift drop in the current channel"""
+    # CRITICAL: Respond immediately to prevent Discord timeout
+    await interaction.response.send_message("🔄 Processing gift drop request...", ephemeral=True)
+    
+    # Validate bot manager permission first
     if not is_bot_manager(interaction.user.id):
-        await interaction.response.send_message("Only bot managers can create crypto gift drops.", ephemeral=True)
+        await interaction.edit_original_response(content="❌ Only bot managers can create crypto gift drops.")
         return
     
     try:
-        # Validate inputs
+        # Validate inputs after responding
         if currency.lower() not in ['btc', 'eth']:
-            await interaction.response.send_message("❌ Invalid currency. Use 'btc' or 'eth'.", ephemeral=True)
+            await interaction.edit_original_response(content="❌ Invalid currency. Use 'btc' or 'eth'.")
             return
         
         if amount <= 0 or max_claims <= 0 or duration <= 0:
-            await interaction.response.send_message("❌ All values must be greater than 0.", ephemeral=True)
+            await interaction.edit_original_response(content="❌ All values must be greater than 0.")
             return
         
         if max_claims > 50:
-            await interaction.response.send_message("❌ Maximum claims cannot exceed 50.", ephemeral=True)
+            await interaction.edit_original_response(content="❌ Maximum claims cannot exceed 50.")
             return
         
         if duration > 1440:  # 24 hours
-            await interaction.response.send_message("❌ Duration cannot exceed 1440 minutes (24 hours).", ephemeral=True)
+            await interaction.edit_original_response(content="❌ Duration cannot exceed 1440 minutes (24 hours).")
             return
         
-        # Check main wallet balance
+        # Check wallet balance
+        await interaction.edit_original_response(content="🔄 Checking wallet balance...")
         wallet_balance = crypto_gifting_system.get_main_wallet_balance(currency.lower())
         if wallet_balance['available_balance'] < amount:
-            await interaction.response.send_message(
-                f"❌ Insufficient wallet balance. Available: {wallet_balance['available_balance']:.8f} {currency.upper()}",
-                ephemeral=True
+            await interaction.edit_original_response(
+                content=f"❌ Insufficient wallet balance. Available: {wallet_balance['available_balance']:.8f} {currency.upper()}"
             )
             return
         
-        # Respond immediately to prevent timeout
-        await interaction.response.send_message("🔄 Creating gift drop...", ephemeral=True)
+        # Update status before creating
+        await interaction.edit_original_response(content="🔄 Creating gift drop...")
         
         # Create gift drop
         drop_id = crypto_gift_drop_system.create_gift_drop(
