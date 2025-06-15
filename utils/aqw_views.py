@@ -73,55 +73,72 @@ class ImageNavigationView(discord.ui.View):
                 inline=True
             )
             
-            # Add price information
+            # Add price information in separate fields
             price = self.data.get('price', 'N/A')
-            sellback = self.data.get('sellback', 'N/A')
-            if price != 'N/A' or sellback != 'N/A':
-                price_text = f"**Price**: {price}\n**Sellback**: {sellback}"
+            if price != 'N/A' and price != 'Unknown':
                 embed.add_field(
-                    name="💰 Cost",
-                    value=price_text,
+                    name="💰 Price",
+                    value=price,
                     inline=True
                 )
             
+            sellback = self.data.get('sellback', 'N/A')
+            if sellback != 'N/A' and sellback != 'Unknown':
+                embed.add_field(
+                    name="💵 Sellback",
+                    value=sellback,
+                    inline=True
+                )
+            
+            # Add location/how to get (full width field)
             location = self.data.get('location', 'Unknown')
-            if location and location != 'Unknown':
+            if location and location != 'Unknown' and location != 'N/A':
                 embed.add_field(
                     name="📍 Location/How to Get",
-                    value=location[:150] + "..." if len(location) > 150 else location,
+                    value=location[:300] + "..." if len(location) > 300 else location,
                     inline=False
                 )
             
-            # Add description
+            # Add description (full width field)
             description = self.data.get('description', '')
-            if description and description != 'N/A':
+            if description and description != 'N/A' and description.strip():
                 embed.add_field(
                     name="📖 Description",
-                    value=description[:200] + "..." if len(description) > 200 else description,
+                    value=description[:400] + "..." if len(description) > 400 else description,
                     inline=False
                 )
             
-            # Add special notes
+            # Add special notes (full width field)
             special_notes = self.data.get('special_notes', '')
-            if special_notes and special_notes != 'N/A':
+            if special_notes and special_notes != 'N/A' and special_notes.strip():
                 embed.add_field(
                     name="⚠️ Special Notes",
-                    value=special_notes[:150] + "..." if len(special_notes) > 150 else special_notes,
+                    value=special_notes[:250] + "..." if len(special_notes) > 250 else special_notes,
                     inline=False
                 )
             
-            # Add stats if available
+            # Add stats if available (full width field)
             stats = self.data.get('stats', '')
-            if stats and stats != 'N/A':
+            if stats and stats != 'N/A' and stats != 'Unknown':
                 if isinstance(stats, dict):
-                    stats_text = "\n".join([f"**{k}**: {v}" for k, v in stats.items()][:3])
+                    stats_text = "\n".join([f"**{k}**: {v}" for k, v in stats.items()][:4])
                 else:
-                    stats_text = str(stats)[:200]
+                    stats_text = str(stats)[:300]
                 embed.add_field(
                     name="⚔️ Stats/Requirements",
                     value=stats_text,
                     inline=False
                 )
+            
+            # Show additional info only for Imgur images as requested
+            if self.images and any('imgur.com' in img for img in self.images):
+                additional_info = self.data.get('additional_info', '')
+                if additional_info and additional_info != 'N/A' and additional_info.strip():
+                    embed.add_field(
+                        name="ℹ️ Additional Information",
+                        value=additional_info[:200] + "..." if len(additional_info) > 200 else additional_info,
+                        inline=False
+                    )
                 
         else:  # world
             embed = discord.Embed(
@@ -167,11 +184,13 @@ class ImageNavigationView(discord.ui.View):
         if description:
             embed.description = description[:500] + "..." if len(description) > 500 else description
         
-        # Set image if available with URL validation
+        # Set main image if available with URL validation - show full image size
         if self.images and self.current_image < len(self.images):
             image_url = self.images[self.current_image]
             if self._is_valid_image_url(image_url):
-                embed.set_image(url=image_url)
+                # Use full size image URL for better display
+                full_image_url = self._get_full_image_url(image_url)
+                embed.set_image(url=full_image_url)
                 embed.set_footer(text=f"Image {self.current_image + 1} of {len(self.images)} • AQW Wiki")
             else:
                 embed.set_footer(text=f"Image {self.current_image + 1} unavailable • AQW Wiki")
@@ -205,6 +224,28 @@ class ImageNavigationView(discord.ui.View):
             return bool(parsed.scheme and parsed.netloc)
         except:
             return False
+    
+    def _get_full_image_url(self, url: str) -> str:
+        """Convert thumbnail URLs to full-size image URLs for better display"""
+        if not url:
+            return url
+        
+        # For Wikidot images, remove thumbnail size parameters
+        if 'wikidot.com' in url:
+            # Remove size parameters like /resized-images/120
+            if '/resized-images/' in url:
+                url = url.replace('/resized-images/120', '').replace('/resized-images/150', '').replace('/resized-images/200', '')
+            # Remove thumbnail parameters
+            if '?thumbnail=' in url:
+                url = url.split('?thumbnail=')[0]
+        
+        # For other image hosts, try to get full size
+        elif 'imgur.com' in url:
+            # Imgur: replace thumbnail sizes with full size
+            url = url.replace('b.jpg', '.jpg').replace('m.jpg', '.jpg').replace('s.jpg', '.jpg')
+            url = url.replace('b.png', '.png').replace('m.png', '.png').replace('s.png', '.png')
+        
+        return url
     
     def get_rarity_color(self) -> int:
         """Get embed color based on item rarity"""
