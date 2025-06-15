@@ -241,6 +241,14 @@ class FakeCurrencySystem:
             logger.error(f"Error updating fake balance for user {user_id}: {e}")
             return False
     
+    def subtract_balance(self, user_id: int, guild_id: int, currency: str, amount: float, description: str = "Balance deduction") -> bool:
+        """Subtract balance from user's fake currency account"""
+        return self.update_fake_balance(user_id, guild_id, currency, -amount, "debit", description)
+    
+    def add_balance(self, user_id: int, guild_id: int, currency: str, amount: float, description: str = "Balance addition") -> bool:
+        """Add balance to user's fake currency account"""
+        return self.update_fake_balance(user_id, guild_id, currency, amount, "credit", description)
+    
     def claim_daily_bonus(self, user_id: int, guild_id: int) -> Tuple[bool, str, Dict]:
         """Claim daily bonus for fake currency"""
         try:
