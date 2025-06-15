@@ -867,6 +867,71 @@ async def on_interaction(interaction: discord.Interaction):
                 except Exception as verify_error:
                     logger.error(f"Error handling verification interaction {custom_id}: {verify_error}")
             
+            # Manual routing for gift drop interactions
+            elif custom_id == 'gift_drop_claim':
+                try:
+                    # Handle gift drop claiming directly
+                    message_id = interaction.message.id
+                    user_id = interaction.user.id
+                    
+                    # Claim the drop
+                    claim_result = await gift_drop_system.claim_drop(message_id, user_id)
+                    
+                    await interaction.response.defer(ephemeral=True)
+                    
+                    if claim_result['success']:
+                        # Update embed to show successful claim
+                        embed = discord.Embed(
+                            title="✅ Gift Claimed Successfully!",
+                            description=f"**{claim_result['amount']:.4f} {claim_result['currency']}** claimed by {interaction.user.mention}!",
+                            color=0x00ff00,
+                            timestamp=discord.utils.utcnow()
+                        )
+                        
+                        embed.add_field(
+                            name="🎉 Congratulations!",
+                            value=f"{interaction.user.mention} was the first to claim this drop!",
+                            inline=False
+                        )
+                        
+                        embed.add_field(
+                            name="💰 Balance Updated",
+                            value=f"+{claim_result['amount']:.4f} CARTEL Dollars added to your wallet!",
+                            inline=False
+                        )
+                        
+                        embed.set_footer(text="Gift Drop System • Successfully Claimed")
+                        
+                        # Disable the button
+                        view = discord.ui.View()
+                        button = discord.ui.Button(label="💰 Claimed", style=discord.ButtonStyle.success, emoji="✅", disabled=True)
+                        view.add_item(button)
+                        
+                        try:
+                            await interaction.message.edit(embed=embed, view=view)
+                        except discord.NotFound:
+                            logger.warning("Gift drop message not found during claim")
+                        
+                        await interaction.followup.send(
+                            f"🎉 Congratulations! You claimed **{claim_result['amount']:.4f} {claim_result['currency']}**!",
+                            ephemeral=True
+                        )
+                    else:
+                        await interaction.followup.send(f"❌ {claim_result['reason']}", ephemeral=True)
+                    
+                    return
+                    
+                except Exception as gift_error:
+                    logger.error(f"Error handling gift drop claim: {gift_error}")
+                    try:
+                        if not interaction.response.is_done():
+                            await interaction.response.send_message("❌ An error occurred while processing your claim.", ephemeral=True)
+                        else:
+                            await interaction.followup.send("❌ An error occurred while processing your claim.", ephemeral=True)
+                    except:
+                        pass
+                    return
+            
             # Manual routing for other persistent interactions
             elif custom_id:
                 logger.warning(f"Unhandled interaction with custom_id: {custom_id}")
