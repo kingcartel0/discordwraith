@@ -8643,7 +8643,8 @@ async def drop_gift_command(interaction: discord.Interaction, currency: str, amo
             )
             return
         
-        await interaction.response.defer()
+        # Respond immediately to prevent timeout
+        await interaction.response.send_message("🔄 Creating gift drop...", ephemeral=True)
         
         # Create gift drop
         drop_id = crypto_gift_drop_system.create_gift_drop(
@@ -8657,27 +8658,52 @@ async def drop_gift_command(interaction: discord.Interaction, currency: str, amo
             claim_message=message
         )
         
-        # Create gift drop view and embed
-        view = GiftDropClaimView(drop_id)
-        embed = await view.get_drop_embed()
+        if not drop_id:
+            await interaction.edit_original_response(content="❌ Failed to create gift drop. Please try again.")
+            return
         
-        # Send the gift drop message
-        message = await interaction.followup.send(embed=embed, view=view)
-        
-        # Update the drop with message ID
-        crypto_gift_drop_system.update_message_id(drop_id, message.id)
-        
-        # Reserve the amount from main wallet
-        crypto_gifting_system.reserve_wallet_balance(currency.lower(), amount)
-        
-        logger.info(f"Created gift drop {drop_id} by {interaction.user.id} for {amount} {currency}")
+        # Create gift drop view and embed with error handling
+        try:
+            view = GiftDropClaimView(drop_id)
+            embed = await view.get_drop_embed()
+            
+            if not embed:
+                await interaction.edit_original_response(content="❌ Failed to generate gift drop display. Please try again.")
+                return
+            
+            # Send the gift drop message to the channel
+            channel = interaction.channel
+            drop_message = await channel.send(embed=embed, view=view)
+            
+            # Update the drop with message ID
+            crypto_gift_drop_system.update_message_id(drop_id, drop_message.id)
+            
+            # Reserve the amount from main wallet
+            crypto_gifting_system.reserve_wallet_balance(currency.lower(), amount)
+            
+            # Notify success
+            await interaction.edit_original_response(
+                content=f"✅ Gift drop created successfully! Drop ID: `{drop_id}`\n"
+                       f"💰 Amount: {amount:.8f} {currency.upper()}\n"
+                       f"👥 Max Claims: {max_claims}\n"
+                       f"⏰ Duration: {duration} minutes"
+            )
+            
+            logger.info(f"Created gift drop {drop_id} by {interaction.user.id} for {amount} {currency}")
+            
+        except Exception as view_error:
+            logger.error(f"Error creating gift drop view: {view_error}")
+            await interaction.edit_original_response(content="❌ Gift drop created but failed to display. Please contact support.")
         
     except Exception as e:
         logger.error(f"Error in drop gift command: {e}")
         try:
-            await interaction.response.send_message("❌ An error occurred while creating the gift drop.", ephemeral=True)
-        except:
-            await interaction.followup.send("❌ An error occurred while creating the gift drop.", ephemeral=True)
+            if interaction.response.is_done():
+                await interaction.edit_original_response(content="❌ An error occurred while creating the gift drop.")
+            else:
+                await interaction.response.send_message("❌ An error occurred while creating the gift drop.", ephemeral=True)
+        except Exception as response_error:
+            logger.error(f"Failed to send error response: {response_error}")
 
 @bot.tree.command(name="gift-drops", description="View active gift drops in this server")
 async def gift_drops_command(interaction: discord.Interaction):
