@@ -1107,7 +1107,15 @@ app.get('/api/status/history', (req, res) => {
 // Helper function to execute Python database operations
 async function executePythonScript(operation, guildId, config = null) {
   return new Promise((resolve, reject) => {
-    const args = ['database_handler.py', operation, guildId];
+    // Determine which script to use based on operation
+    let scriptName = 'database_handler.py';
+    
+    // Use bot API handler for monitoring operations
+    if (['get_monitoring_stats', 'get_sc_status', 'get_bot_stats', 'test_db_connection'].includes(operation)) {
+      scriptName = 'bot_api_handler.py';
+    }
+    
+    const args = [scriptName, operation, guildId || 'global'];
     if (config) {
       args.push(JSON.stringify(config));
     }
