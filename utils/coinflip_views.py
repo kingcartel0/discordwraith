@@ -506,7 +506,7 @@ class CoinflipVersusView(discord.ui.View):
         else:
             embed.add_field(
                 name="💰 Stakes",
-                value=f"**Winner takes:** All fake currency from loser\n**Mode:** Practice Mode",
+                value=f"**Winner takes:** All CARTEL Dollars from loser\n**Mode:** Practice Mode",
                 inline=False
             )
         
@@ -648,7 +648,7 @@ class CoinflipVersusChoiceView(discord.ui.View):
                 else:
                     embed.add_field(
                         name="💰 Balance Transfer",
-                        value=f"**{result['amount']:.2f} Fake Currency** transferred from {loser.display_name if hasattr(loser, 'display_name') else loser} to {winner.display_name if hasattr(winner, 'display_name') else winner}",
+                        value=f"**{result['amount']:.2f} CARTEL Dollars** transferred from {loser.display_name if hasattr(loser, 'display_name') else loser} to {winner.display_name if hasattr(winner, 'display_name') else winner}",
                         inline=False
                     )
                 
