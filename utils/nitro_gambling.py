@@ -207,7 +207,8 @@ class NitroGamblingSystem:
                     "coinflip_cost": result[4],
                     "number_guess_cost": result[5],
                     "number_range_min": result[6],
-                    "number_range_max": result[7]
+                    "number_range_max": result[7],
+                    "currency": "BTC"  # Default currency for display
                 }
             return {
                 "guild_id": guild_id,
@@ -217,7 +218,8 @@ class NitroGamblingSystem:
                 "coinflip_cost": 0.01,
                 "number_guess_cost": 0.02,
                 "number_range_min": 1,
-                "number_range_max": 10
+                "number_range_max": 10,
+                "currency": "BTC"  # Default currency for display
             }
         except Exception as e:
             print(f"Error getting guild settings: {e}")
