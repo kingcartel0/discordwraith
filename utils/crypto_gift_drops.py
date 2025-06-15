@@ -325,6 +325,28 @@ class CryptoGiftDropSystem:
         except Exception as e:
             logger.error(f"Error cleaning up expired drops: {e}")
     
+    def delete_gift_drop(self, drop_id: str) -> bool:
+        """Delete a gift drop (for cleanup purposes)"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Delete claims first (foreign key constraint)
+            cursor.execute('DELETE FROM gift_claims WHERE drop_id = ?', (drop_id,))
+            
+            # Delete the drop
+            cursor.execute('DELETE FROM gift_drops WHERE drop_id = ?', (drop_id,))
+            
+            conn.commit()
+            conn.close()
+            
+            logger.info(f"Deleted gift drop {drop_id}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error deleting gift drop {drop_id}: {e}")
+            return False
+    
     def get_drop_stats(self, creator_id: int = None) -> Dict:
         """Get gift drop statistics"""
         try:

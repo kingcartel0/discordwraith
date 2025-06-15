@@ -32,6 +32,7 @@ from utils.crypto_gift_drops import crypto_gift_drop_system
 from utils.crypto_gift_drop_views import GiftDropCreateModal, GiftDropClaimView, GiftDropManagementView
 from utils.fake_currency_system import fake_currency_system
 from utils.fake_currency_views import FakeWalletView, FakeLeaderboardView, FakeNotificationPreferencesView
+from utils.fake_casino_views import FakeCasinoMainView
 from utils.monetization import PurchaseNotificationView
 import signal
 import atexit
@@ -8751,15 +8752,28 @@ async def drop_gift_command(interaction: discord.Interaction, currency: str, amo
             
         except Exception as view_error:
             logger.error(f"Error creating gift drop view: {view_error}")
-            await interaction.edit_original_response(content=f"❌ Gift drop creation failed: {str(view_error)}")
+            import traceback
+            logger.error(f"View error traceback: {traceback.format_exc()}")
+            
+            # Try to clean up the failed drop
+            try:
+                crypto_gift_drop_system.delete_gift_drop(drop_id)
+                logger.info(f"Cleaned up failed gift drop {drop_id}")
+            except:
+                pass
+            
+            await interaction.edit_original_response(content=f"❌ Gift drop display failed: {str(view_error)}")
         
     except Exception as e:
         logger.error(f"Error in drop gift command: {e}")
+        import traceback
+        logger.error(f"Drop gift command traceback: {traceback.format_exc()}")
+        
         try:
             if interaction.response.is_done():
-                await interaction.edit_original_response(content="❌ An error occurred while creating the gift drop.")
+                await interaction.edit_original_response(content=f"❌ Gift drop error: {str(e)}")
             else:
-                await interaction.response.send_message("❌ An error occurred while creating the gift drop.", ephemeral=True)
+                await interaction.response.send_message(f"❌ Gift drop error: {str(e)}", ephemeral=True)
         except Exception as response_error:
             logger.error(f"Failed to send error response: {response_error}")
 
@@ -9616,6 +9630,62 @@ async def fake_stats_command(interaction: discord.Interaction):
             color=0xff0000
         )
         await interaction.followup.send(embed=error_embed)
+
+@bot.tree.command(name="fake-casino", description="Practice gambling with fake cryptocurrency - completely safe!")
+async def fake_casino_command(interaction: discord.Interaction):
+    """Open the fake money casino for practice gambling"""
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        # Get user's fake wallet to display current balance
+        wallet = fake_currency_system.get_fake_wallet(interaction.user.id, interaction.guild.id)
+        
+        # Create the main casino view
+        view = FakeCasinoMainView(interaction.user.id, interaction.guild.id)
+        
+        # Create embed for fake casino
+        embed = discord.Embed(
+            title="🎰 Practice Cryptocurrency Casino",
+            description="Welcome to the safe practice casino! All currency here is **completely fake** - no real money involved.",
+            color=0x00ff99
+        )
+        
+        embed.add_field(
+            name="💰 Your Fake Balance",
+            value=f"₿ {wallet['fake_btc']:.8f} BTC\nΞ {wallet['fake_eth']:.8f} ETH",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="📊 Practice Stats",
+            value=f"Total Earned: {wallet['total_earned']:.8f}\nTotal Lost: {wallet['total_lost']:.8f}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🎮 Available Games",
+            value="🃏 Blackjack • 🎰 Slots • 🎲 Dice • 🪙 Coinflip",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="🎁 Free Features",
+            value="• Daily bonus claim\n• Unlimited practice\n• No real money risk\n• Perfect for learning",
+            inline=False
+        )
+        
+        embed.set_footer(text="⚠️ This is practice mode with fake currency - no real cryptocurrency involved!")
+        
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in fake-casino command: {e}")
+        error_embed = discord.Embed(
+            title="❌ Casino Error",
+            description="An error occurred while opening the practice casino.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
 
 # ==================== PERSISTENT VIEW HANDLERS ====================
 
