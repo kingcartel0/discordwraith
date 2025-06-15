@@ -6337,7 +6337,7 @@ class RestartConfirmationView(discord.ui.View):
     """View for bot restart confirmation"""
     
     def __init__(self):
-        super().__init__(timeout=30)  # 30 second timeout
+        super().__init__(timeout=None)  # No timeout for persistence
         self.restart_confirmed = False
     
     @discord.ui.button(label='Restart Bot', style=discord.ButtonStyle.danger, emoji='🔄', custom_id='confirm_restart_bot')
@@ -6394,11 +6394,7 @@ class RestartConfirmationView(discord.ui.View):
         await interaction.response.edit_message(embed=embed, view=None)
         self.stop()
     
-    async def on_timeout(self):
-        """Handle view timeout"""
-        if not self.restart_confirmed:
-            logger.info("Restart confirmation timed out")
-            self.stop()
+
 
 @bot.tree.command(name="force_sync", description="Force sync all slash commands (Bot Manager only)")
 async def force_sync_command(interaction: discord.Interaction):
