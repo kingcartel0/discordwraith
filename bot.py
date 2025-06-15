@@ -8688,10 +8688,11 @@ async def gift_history(interaction: discord.Interaction):
 @bot.tree.command(name="notification-preferences", description="Manage your cryptocurrency notification settings")
 async def notification_preferences(interaction: discord.Interaction):
     try:
-        # Defer the interaction first to prevent timeout
-        await interaction.response.defer(ephemeral=True)
-        
+        # Pre-load preferences to check if database is accessible
         prefs = crypto_gifting_system.get_user_notification_preferences(interaction.user.id)
+        
+        # Only defer after confirming database access works
+        await interaction.response.defer(ephemeral=True)
         
         embed = discord.Embed(
             title="🔔 Notification Preferences",
@@ -8720,10 +8721,18 @@ async def notification_preferences(interaction: discord.Interaction):
         
     except Exception as e:
         logger.error(f"Error in notification preferences command: {e}")
-        if not interaction.response.is_done():
-            await interaction.response.send_message("Error accessing notification preferences.", ephemeral=True)
-        else:
-            await interaction.followup.send("Error accessing notification preferences.", ephemeral=True)
+        # Check if interaction was already acknowledged
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.send_message("Error accessing notification preferences. Please try again later.", ephemeral=True)
+            else:
+                await interaction.followup.send("Error accessing notification preferences. Please try again later.", ephemeral=True)
+        except discord.errors.InteractionResponded:
+            # If interaction was already responded to, try followup
+            try:
+                await interaction.followup.send("Error accessing notification preferences. Please try again later.", ephemeral=True)
+            except:
+                logger.error("Failed to send error message to user - interaction may have expired")
 
 # ========================= CRYPTO GIFT DROP COMMANDS =========================
 
