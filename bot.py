@@ -28,11 +28,14 @@ from utils.house_wallet import house_wallet_system
 from utils.house_wallet_views import HouseWalletView, WalletLookupModal, show_all_wallets
 from utils.crypto_gifting_views import GiftModal, NotificationPreferencesView
 from utils.advanced_casino_views import GlobalLeaderboardView, CasinoModeView, NotificationPreferencesView as CasinoNotificationView, LifecycleLogView
+from utils.crypto_gift_drops import crypto_gift_drop_system
+from utils.crypto_gift_drop_views import GiftDropCreateModal, GiftDropClaimView, GiftDropManagementView
 import signal
 import atexit
 import time
 import psycopg2
 from psycopg2 import extras
+from datetime import datetime, timezone
 
 
 
@@ -8476,6 +8479,149 @@ async def notification_preferences(interaction: discord.Interaction):
     except Exception as e:
         logger.error(f"Error in notification preferences command: {e}")
         await interaction.response.send_message("Error accessing notification preferences.", ephemeral=True)
+
+# ========================= CRYPTO GIFT DROP COMMANDS =========================
+
+@bot.tree.command(name="drop-gift", description="Drop a cryptocurrency gift in this channel for others to claim")
+@app_commands.describe(
+    currency="Currency to drop (btc or eth)",
+    amount="Total amount to drop",
+    max_claims="Maximum number of users who can claim",
+    duration="Duration in minutes (default: 60)",
+    message="Custom message for the gift drop"
+)
+async def drop_gift_command(interaction: discord.Interaction, currency: str, amount: float, max_claims: int, duration: int = 60, message: str = None):
+    """Create a cryptocurrency gift drop in the current channel"""
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("Only bot managers can create crypto gift drops.", ephemeral=True)
+        return
+    
+    try:
+        # Validate inputs
+        if currency.lower() not in ['btc', 'eth']:
+            await interaction.response.send_message("❌ Invalid currency. Use 'btc' or 'eth'.", ephemeral=True)
+            return
+        
+        if amount <= 0 or max_claims <= 0 or duration <= 0:
+            await interaction.response.send_message("❌ All values must be greater than 0.", ephemeral=True)
+            return
+        
+        if max_claims > 50:
+            await interaction.response.send_message("❌ Maximum claims cannot exceed 50.", ephemeral=True)
+            return
+        
+        if duration > 1440:  # 24 hours
+            await interaction.response.send_message("❌ Duration cannot exceed 1440 minutes (24 hours).", ephemeral=True)
+            return
+        
+        # Check main wallet balance
+        wallet_balance = crypto_gifting_system.get_main_wallet_balance(currency.lower())
+        if wallet_balance['available_balance'] < amount:
+            await interaction.response.send_message(
+                f"❌ Insufficient wallet balance. Available: {wallet_balance['available_balance']:.8f} {currency.upper()}",
+                ephemeral=True
+            )
+            return
+        
+        await interaction.response.defer()
+        
+        # Create gift drop
+        drop_id = crypto_gift_drop_system.create_gift_drop(
+            creator_id=interaction.user.id,
+            guild_id=interaction.guild_id,
+            channel_id=interaction.channel_id,
+            currency=currency.lower(),
+            amount=amount,
+            max_claims=max_claims,
+            duration_minutes=duration,
+            claim_message=message
+        )
+        
+        # Create gift drop view and embed
+        view = GiftDropClaimView(drop_id)
+        embed = await view.get_drop_embed()
+        
+        # Send the gift drop message
+        message = await interaction.followup.send(embed=embed, view=view)
+        
+        # Update the drop with message ID
+        crypto_gift_drop_system.update_message_id(drop_id, message.id)
+        
+        # Reserve the amount from main wallet
+        crypto_gifting_system.reserve_wallet_balance(currency.lower(), amount)
+        
+        logger.info(f"Created gift drop {drop_id} by {interaction.user.id} for {amount} {currency}")
+        
+    except Exception as e:
+        logger.error(f"Error in drop gift command: {e}")
+        try:
+            await interaction.response.send_message("❌ An error occurred while creating the gift drop.", ephemeral=True)
+        except:
+            await interaction.followup.send("❌ An error occurred while creating the gift drop.", ephemeral=True)
+
+@bot.tree.command(name="gift-drops", description="View active gift drops in this server")
+async def gift_drops_command(interaction: discord.Interaction):
+    """View active gift drops in the current server"""
+    try:
+        view = GiftDropManagementView(interaction.guild_id, interaction.user.id)
+        embed = await view.get_management_embed()
+        
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in gift drops command: {e}")
+        await interaction.response.send_message("❌ An error occurred while loading gift drops.", ephemeral=True)
+
+@bot.tree.command(name="my-claims", description="View your recent gift drop claims")
+async def my_claims_command(interaction: discord.Interaction):
+    """View user's recent gift drop claims"""
+    try:
+        claims = crypto_gift_drop_system.get_user_claims(interaction.user.id, 10)
+        
+        embed = discord.Embed(
+            title="🎁 Your Gift Claims",
+            color=0x00FF00
+        )
+        
+        if not claims:
+            embed.description = "You haven't claimed any gift drops yet."
+        else:
+            claims_text = ""
+            total_btc = 0
+            total_eth = 0
+            
+            for i, claim in enumerate(claims[:10], 1):
+                claimed_at = datetime.fromisoformat(claim['claimed_at'])
+                claims_text += f"**{i}.** {claim['amount_claimed']:.8f} {claim['currency'].upper()}\n"
+                claims_text += f"   📅 <t:{int(claimed_at.timestamp())}:R> from <@{claim['creator_id']}>\n\n"
+                
+                if claim['currency'] == 'btc':
+                    total_btc += claim['amount_claimed']
+                else:
+                    total_eth += claim['amount_claimed']
+            
+            embed.description = claims_text
+            
+            # Add totals
+            totals_text = ""
+            if total_btc > 0:
+                totals_text += f"**Bitcoin:** {total_btc:.8f} BTC\n"
+            if total_eth > 0:
+                totals_text += f"**Ethereum:** {total_eth:.8f} ETH\n"
+            
+            if totals_text:
+                embed.add_field(
+                    name="💰 Total Claimed",
+                    value=totals_text,
+                    inline=False
+                )
+        
+        embed.set_footer(text=f"Showing last {min(len(claims), 10)} claims")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in my claims command: {e}")
+        await interaction.response.send_message("❌ An error occurred while loading your claims.", ephemeral=True)
 
 # ========================= HOUSE WALLET COMMANDS =========================
 
