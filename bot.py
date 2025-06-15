@@ -6888,6 +6888,9 @@ async def search_transaction_command(interaction: discord.Interaction, transacti
             else:
                 # Try searching license table directly by transaction ID
                 license_record = licensing_system.search_license_by_transaction_id(transaction_id.strip())
+                if license_record:
+                    # Try to find corresponding purchase record using license code
+                    purchase_record = monetization_system.search_by_license_code(license_record['serial_code'])
         
         # Search by serial code if provided (and no transaction ID result)
         if serial_code and not purchase_record and not license_record:
@@ -6920,9 +6923,14 @@ async def search_transaction_command(interaction: discord.Interaction, transacti
                 status = "🟢 Active" if license_record['is_active'] else "🔴 Inactive"
                 guild_info = f"Guild: {license_record['guild_id']}" if license_record['guild_id'] else "Not activated"
                 
+                # Get transaction ID from purchase record if available
+                transaction_id_display = 'N/A'
+                if purchase_record and purchase_record.get('entitlement_id'):
+                    transaction_id_display = purchase_record['entitlement_id']
+                
                 embed.add_field(
                     name="📄 License Information",
-                    value=f"**Serial:** `{license_record['serial_code']}`\n**Status:** {status}\n**{guild_info}**\n**Transaction ID:** `{license_record.get('transaction_id', 'N/A')}`",
+                    value=f"**Serial:** `{license_record['serial_code']}`\n**Status:** {status}\n**{guild_info}**\n**Transaction ID:** `{transaction_id_display}`",
                     inline=False
                 )
                 
@@ -7578,5 +7586,7 @@ if __name__ == "__main__":
         bot.run(token)
     except discord.LoginFailure:
         logger.error("Invalid bot token provided!")
+        sys.exit(1)
     except Exception as e:
         logger.error(f"Failed to start bot: {str(e)}")
+        sys.exit(1)
