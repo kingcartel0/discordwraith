@@ -200,6 +200,13 @@ class ImageNavigationView(discord.ui.View):
                 image_source = "imgur.com" if "imgur.com" in image_url else "AQW Wiki"
                 embed.set_footer(text=f"Image {self.current_image + 1} of {len(self.images)} • {image_source}")
                 
+                # Add current image link and gallery information
+                embed.add_field(
+                    name="🖼️ Current Image",
+                    value=f"**Source:** {image_source}\n**Link:** [View Image]({full_image_url})",
+                    inline=True
+                )
+                
                 # Add image gallery field for multiple images
                 if len(self.images) > 1:
                     imgur_count = sum(1 for img in self.images if 'imgur.com' in img.lower())
@@ -211,10 +218,12 @@ class ImageNavigationView(discord.ui.View):
                     if wiki_count > 0:
                         gallery_info.append(f"{wiki_count} wiki")
                     
+                    gallery_value = f"**{len(self.images)} total** ({', '.join(gallery_info)})\nUse ◀ ▶ buttons to navigate"
+                    
                     embed.add_field(
-                        name="🖼️ Image Gallery",
-                        value=f"**{len(self.images)} images total** ({', '.join(gallery_info)})\nUse ◀ ▶ buttons to navigate",
-                        inline=False
+                        name="📱 Gallery",
+                        value=gallery_value,
+                        inline=True
                     )
             else:
                 embed.set_footer(text=f"Image {self.current_image + 1} unavailable • AQW Wiki")
