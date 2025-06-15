@@ -17,7 +17,6 @@ class CoinflipChallengeView(discord.ui.View):
         self.fake_currency_system = fake_currency_system
     
     @discord.ui.button(label="Accept Challenge", style=discord.ButtonStyle.green, emoji="✅")
-    @safe_button_interaction
     async def accept_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Accept the coinflip challenge"""
         # Get challenge info
@@ -101,7 +100,6 @@ class CoinflipChallengeView(discord.ui.View):
             await interaction.response.send_message("❌ Failed to accept challenge.", ephemeral=True)
     
     @discord.ui.button(label="Cancel Challenge", style=discord.ButtonStyle.red, emoji="❌")
-    @safe_button_interaction
     async def cancel_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Cancel the coinflip challenge (challenger only)"""
         challenge = self.coinflip_system.get_challenge(self.challenge_id)
@@ -161,13 +159,11 @@ class CoinflipChoiceView(discord.ui.View):
         self.choices_made = set()
     
     @discord.ui.button(label="Choose Heads", style=discord.ButtonStyle.primary, emoji="🔵")
-    @safe_button_interaction
     async def choose_heads(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Choose heads"""
         await self.handle_choice(interaction, "heads")
     
     @discord.ui.button(label="Choose Tails", style=discord.ButtonStyle.primary, emoji="🔴")
-    @safe_button_interaction
     async def choose_tails(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Choose tails"""
         await self.handle_choice(interaction, "tails")

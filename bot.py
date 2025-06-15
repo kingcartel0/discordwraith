@@ -4102,7 +4102,7 @@ class CryptoInfoView(discord.ui.View):
         super().__init__(timeout=300)
         self.user_id = user_id
     
-    @discord.ui.button(label="₿ Bitcoin Transactions", style=discord.ButtonStyle.primary, emoji="₿")
+    @discord.ui.button(label="₿ Bitcoin Transactions", style=discord.ButtonStyle.primary, emoji="🟠")
     async def view_btc_transactions(self, interaction: discord.Interaction, button: discord.ui.Button):
         """View Bitcoin transactions only"""
         if interaction.user.id != self.user_id:
@@ -4151,7 +4151,7 @@ class CryptoInfoView(discord.ui.View):
             logger.error(f"Error fetching Bitcoin transactions: {e}")
             await interaction.followup.send("Error loading Bitcoin transactions.", ephemeral=True)
     
-    @discord.ui.button(label="Ξ Ethereum Transactions", style=discord.ButtonStyle.secondary, emoji="Ξ")
+    @discord.ui.button(label="Ξ Ethereum Transactions", style=discord.ButtonStyle.secondary, emoji="🔵")
     async def view_eth_transactions(self, interaction: discord.Interaction, button: discord.ui.Button):
         """View Ethereum transactions only"""
         if interaction.user.id != self.user_id:
