@@ -23,6 +23,8 @@ from utils.monetization import monetization_system
 from utils.aqw_indexer import AQWIndexer
 from utils.casino_system import casino_system
 from utils.casino_views import CasinoMainView
+from utils.crypto_gifting import crypto_gifting_system
+from utils.crypto_gifting_views import GiftModal, NotificationPreferencesView
 import signal
 import atexit
 import time
@@ -8097,6 +8099,198 @@ async def casino_admin_command(interaction: discord.Interaction):
     except Exception as e:
         logger.error(f"Error in casino admin: {e}")
         await interaction.followup.send("Error accessing admin panel.", ephemeral=True)
+
+# ========================= CRYPTO GIFTING COMMANDS =========================
+
+@bot.tree.command(name="crypto-gift", description="Send cryptocurrency gifts to players (Bot Managers only)")
+async def crypto_gift(interaction: discord.Interaction):
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("Only bot managers can send crypto gifts.", ephemeral=True)
+        return
+    
+    try:
+        # Get main wallet balances
+        btc_wallet = crypto_gifting_system.get_main_wallet_balance('btc')
+        eth_wallet = crypto_gifting_system.get_main_wallet_balance('eth')
+        
+        embed = discord.Embed(
+            title="💰 Send Cryptocurrency Gift",
+            description="Send real money to players from the main wallet.",
+            color=0xffd700
+        )
+        
+        embed.add_field(
+            name="Main Wallet Status",
+            value=f"**BTC Available:** {btc_wallet['available_balance']:.8f} BTC\n"
+                  f"**ETH Available:** {eth_wallet['available_balance']:.8f} ETH",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Instructions",
+            value="• Click 'Send Gift' to create a new gift\n"
+                  "• Gifts require approval before completion\n"
+                  "• All transactions are logged for audit",
+            inline=False
+        )
+        
+        # Create view with send gift button
+        view = discord.ui.View(timeout=300)
+        
+        send_button = discord.ui.Button(
+            label="💸 Send Gift",
+            style=discord.ButtonStyle.primary,
+            custom_id="send_crypto_gift"
+        )
+        
+        async def send_gift_callback(button_interaction):
+            if button_interaction.user.id != interaction.user.id:
+                await button_interaction.response.send_message("Only the command user can send gifts.", ephemeral=True)
+                return
+            
+            modal = GiftModal(bot)
+            await button_interaction.response.send_modal(modal)
+        
+        send_button.callback = send_gift_callback
+        view.add_item(send_button)
+        
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in crypto gift command: {e}")
+        await interaction.response.send_message("Error accessing crypto gift system.", ephemeral=True)
+
+@bot.tree.command(name="crypto-wallet", description="Manage main cryptocurrency wallet (Bot Managers only)")
+async def crypto_wallet(interaction: discord.Interaction):
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("Only bot managers can access the main wallet.", ephemeral=True)
+        return
+    
+    try:
+        # Get wallet balances
+        btc_wallet = crypto_gifting_system.get_main_wallet_balance('btc')
+        eth_wallet = crypto_gifting_system.get_main_wallet_balance('eth')
+        
+        # Get pending gifts
+        pending_gifts = crypto_gifting_system.get_pending_gifts()
+        
+        embed = discord.Embed(
+            title="💰 Main Cryptocurrency Wallet",
+            color=0x00ff00
+        )
+        
+        embed.add_field(
+            name="BTC Wallet",
+            value=f"**Total:** {btc_wallet['total_balance']:.8f} BTC\n"
+                  f"**Available:** {btc_wallet['available_balance']:.8f} BTC\n"
+                  f"**Reserved:** {btc_wallet['reserved_balance']:.8f} BTC",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="ETH Wallet",
+            value=f"**Total:** {eth_wallet['total_balance']:.8f} ETH\n"
+                  f"**Available:** {eth_wallet['available_balance']:.8f} ETH\n"
+                  f"**Reserved:** {eth_wallet['reserved_balance']:.8f} ETH",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Pending Gifts",
+            value=f"**Count:** {len(pending_gifts)}\n"
+                  f"**Total Value:** Varies",
+            inline=True
+        )
+        
+        if pending_gifts:
+            pending_list = []
+            for gift in pending_gifts[:5]:  # Show first 5
+                pending_list.append(f"• {gift['amount']:.8f} {gift['currency'].upper()} to <@{gift['recipient_id']}>")
+            
+            embed.add_field(
+                name="Recent Pending Gifts",
+                value="\n".join(pending_list) + (f"\n... and {len(pending_gifts) - 5} more" if len(pending_gifts) > 5 else ""),
+                inline=False
+            )
+        
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in crypto wallet command: {e}")
+        await interaction.response.send_message("Error accessing wallet information.", ephemeral=True)
+
+@bot.tree.command(name="gift-history", description="View cryptocurrency gift history")
+async def gift_history(interaction: discord.Interaction):
+    try:
+        # Get user's gift history
+        history = crypto_gifting_system.get_gift_history(interaction.user.id, 10)
+        
+        embed = discord.Embed(
+            title="🎁 Your Gift History",
+            color=0x3498db
+        )
+        
+        if not history:
+            embed.description = "No gift transactions found."
+        else:
+            for i, gift in enumerate(history, 1):
+                status_emoji = {
+                    'pending': '⏳',
+                    'approved': '✅',
+                    'denied': '❌',
+                    'completed': '🎉'
+                }.get(gift['status'], '❓')
+                
+                direction = "Sent to" if gift['sender_id'] == interaction.user.id else "Received from"
+                other_user_id = gift['recipient_id'] if gift['sender_id'] == interaction.user.id else gift['sender_id']
+                
+                embed.add_field(
+                    name=f"{status_emoji} {direction} <@{other_user_id}>",
+                    value=f"**Amount:** {gift['amount']:.8f} {gift['currency'].upper()}\n"
+                          f"**Status:** {gift['status'].title()}\n"
+                          f"**Date:** <t:{int(gift['created_at'])}:d>",
+                    inline=True
+                )
+        
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in gift history command: {e}")
+        await interaction.response.send_message("Error retrieving gift history.", ephemeral=True)
+
+@bot.tree.command(name="notification-preferences", description="Manage your cryptocurrency notification settings")
+async def notification_preferences(interaction: discord.Interaction):
+    try:
+        prefs = crypto_gifting_system.get_user_notification_preferences(interaction.user.id)
+        
+        embed = discord.Embed(
+            title="🔔 Notification Preferences",
+            description="Manage when you receive notifications about cryptocurrency gifts and transactions.",
+            color=0x9b59b6
+        )
+        
+        embed.add_field(
+            name="Current Settings",
+            value=f"**Bitcoin Notifications:** {'✅ Enabled' if prefs['btc_notifications'] else '❌ Disabled'}\n"
+                  f"**Ethereum Notifications:** {'✅ Enabled' if prefs['eth_notifications'] else '❌ Disabled'}\n"
+                  f"**DM Notifications:** {'✅ Enabled' if prefs['dm_notifications'] else '❌ Disabled'}",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="What This Controls",
+            value="• Bitcoin/Ethereum: Notifications when you receive those currencies\n"
+                  "• DM Notifications: Whether to send notifications via direct message\n"
+                  "• Settings apply to gift confirmations and wallet updates",
+            inline=False
+        )
+        
+        view = NotificationPreferencesView(interaction.user.id)
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in notification preferences command: {e}")
+        await interaction.response.send_message("Error accessing notification preferences.", ephemeral=True)
 
 # Discord Monetization Event Handlers
 @bot.event

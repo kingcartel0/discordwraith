@@ -123,6 +123,10 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Implemented comprehensive cryptocurrency gifting system for bot managers with real-money transfers, confirmation workflows, and user notification preferences - allowing bot managers to send Bitcoin/Ethereum directly to players from main wallet with approve/deny workflows, lifecycle event logging, and complete transaction audit trails
+- June 15, 2025. ✓ Added 4 new crypto gifting slash commands: /crypto-gift (send gifts), /crypto-wallet (main wallet management), /gift-history (transaction history), /notification-preferences (user settings for crypto notifications)
+- June 15, 2025. ✓ Created advanced confirmation system with approve/deny embeds, modal interfaces for gift creation, notification preference toggles, and comprehensive lifecycle channel logging for all cryptocurrency transactions and administrative actions
+- June 15, 2025. ✓ Integrated crypto gifting with casino system for seamless fund transfers - approved gifts automatically transfer to recipient casino accounts with proper transaction recording and user notifications based on individual preference settings
 - June 15, 2025. ✓ Implemented comprehensive cryptocurrency casino system with Bitcoin/Ethereum support including real-money gambling features, deposit/withdrawal capabilities, interactive Discord UI with games (blackjack, slots, dice, coinflip), admin controls, user activation requirements, and complete transaction tracking
 - June 15, 2025. ✓ Added 8 new casino slash commands: /casino (main dashboard), /casino-balance, /casino-deposit, /casino-withdraw, /casino-stats, /casino-transactions, /casino-activate (admin), /casino-admin (admin panel)
 - June 15, 2025. ✓ Created interactive Discord views with game modals, cryptocurrency deposit/withdrawal interfaces, balance checking, statistics display, and comprehensive security features for real-money gambling operations
