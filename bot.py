@@ -7260,7 +7260,7 @@ async def test_purchase_notification_command(interaction: discord.Interaction):
             def __init__(self):
                 self.id = f"test_entitlement_{int(time.time())}"
                 self.user_id = interaction.user.id
-                self.sku_id = "1383301263688601702"
+                self.sku_id = "1383554328878387332"
                 self.guild_id = interaction.guild.id if interaction.guild else None
         
         mock_entitlement = MockEntitlement()

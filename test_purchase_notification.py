@@ -23,7 +23,7 @@ class MockEntitlement:
     def __init__(self):
         self.id = "test_entitlement"
         self.user_id = 272659147974148096  # Bot owner ID for testing
-        self.sku_id = "1383301263688601702"
+        self.sku_id = "1383554328878387332"
         self.guild_id = 872042429472178208  # Test guild with lifecycle channel
 
 async def test_purchase_notification():
