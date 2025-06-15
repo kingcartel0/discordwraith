@@ -295,9 +295,9 @@ class GiftDropSystem:
             conn.commit()
             conn.close()
             
-            # Add fake currency to user
+            # Add fake currency to user (CARTEL Dollars as BTC)
             if self.fake_currency_system:
-                self.fake_currency_system.add_balance(user_id, guild_id, amount)
+                self.fake_currency_system.add_balance(user_id, guild_id, 'btc', amount, 'Gift Drop Claim')
             
             # Remove from active tracking
             if message_id in self.active_drops:
@@ -533,20 +533,62 @@ class GiftDropClaimView(discord.ui.View):
         """Claim the gift drop"""
         await interaction.response.defer(ephemeral=True)
         
-        if self.claimed:
-            await interaction.followup.send("❌ This drop has already been claimed!", ephemeral=True)
+        # Check if drop is already claimed in database before processing
+        conn = self.gift_drop_system.get_db_connection()
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT claimed_by, amount FROM active_drops WHERE message_id = ?
+        ''', (interaction.message.id,))
+        
+        result = cursor.fetchone()
+        conn.close()
+        
+        if result and result[0]:  # If claimed_by is not None
+            claimer_id = result[0]
+            amount = result[1]
+            
+            # Get the claimer's name
+            claimer = self.gift_drop_system.bot.get_user(claimer_id)
+            claimer_mention = f"<@{claimer_id}>" if claimer else f"User ID: {claimer_id}"
+            
+            # Update embed to show already claimed status
+            embed = discord.Embed(
+                title="✅ Gift Already Claimed",
+                description=f"**{amount:.4f} CARTEL Dollars** was claimed by {claimer_mention}!",
+                color=0x808080,  # Gray color for already claimed
+                timestamp=discord.utils.utcnow()
+            )
+            
+            embed.add_field(
+                name="🎯 Too Slow!",
+                value=f"{claimer_mention} was faster and claimed this drop first!",
+                inline=False
+            )
+            
+            embed.set_footer(text="Gift Drop System • Already Claimed")
+            
+            # Disable all buttons
+            for item in self.children:
+                item.disabled = True
+            
+            await interaction.message.edit(embed=embed, view=self)
+            await interaction.followup.send(
+                f"❌ This drop was already claimed by {claimer_mention}!",
+                ephemeral=True
+            )
             return
         
         # Attempt to claim
-        result = await self.gift_drop_system.claim_drop(interaction.message.id, interaction.user.id)
+        claim_result = await self.gift_drop_system.claim_drop(interaction.message.id, interaction.user.id)
         
-        if result['success']:
+        if claim_result['success']:
             self.claimed = True
             
-            # Update embed to show claimed status
+            # Update embed to show successful claim
             embed = discord.Embed(
-                title="✅ Gift Claimed!",
-                description=f"**{result['amount']:.4f} {result['currency']}** claimed by {interaction.user.mention}!",
+                title="✅ Gift Claimed Successfully!",
+                description=f"**{claim_result['amount']:.4f} {claim_result['currency']}** claimed by {interaction.user.mention}!",
                 color=0x00ff00,
                 timestamp=discord.utils.utcnow()
             )
@@ -557,7 +599,13 @@ class GiftDropClaimView(discord.ui.View):
                 inline=False
             )
             
-            embed.set_footer(text="Gift Drop System • Claimed")
+            embed.add_field(
+                name="💰 Balance Updated",
+                value=f"+{claim_result['amount']:.4f} CARTEL Dollars added to your wallet!",
+                inline=False
+            )
+            
+            embed.set_footer(text="Gift Drop System • Successfully Claimed")
             
             # Disable all buttons
             for item in self.children:
@@ -565,12 +613,51 @@ class GiftDropClaimView(discord.ui.View):
             
             await interaction.message.edit(embed=embed, view=self)
             await interaction.followup.send(
-                f"🎉 Congratulations! You claimed **{result['amount']:.4f} {result['currency']}**!",
+                f"🎉 Congratulations! You claimed **{claim_result['amount']:.4f} {claim_result['currency']}**!",
                 ephemeral=True
             )
             
         else:
-            await interaction.followup.send(f"❌ {result['reason']}", ephemeral=True)
+            # Handle claim failure (already claimed, expired, etc.)
+            await interaction.followup.send(f"❌ {claim_result['reason']}", ephemeral=True)
+            
+            # If it was claimed by someone else, update the embed
+            if claim_result['reason'] == 'Already claimed':
+                conn = self.gift_drop_system.get_db_connection()
+                cursor = conn.cursor()
+                
+                cursor.execute('''
+                    SELECT claimed_by, amount FROM active_drops WHERE message_id = ?
+                ''', (interaction.message.id,))
+                
+                db_result = cursor.fetchone()
+                conn.close()
+                
+                if db_result and db_result[0]:
+                    claimer_id = db_result[0]
+                    amount = db_result[1]
+                    claimer_mention = f"<@{claimer_id}>"
+                    
+                    embed = discord.Embed(
+                        title="✅ Gift Already Claimed",
+                        description=f"**{amount:.4f} CARTEL Dollars** was claimed by {claimer_mention}!",
+                        color=0x808080,
+                        timestamp=discord.utils.utcnow()
+                    )
+                    
+                    embed.add_field(
+                        name="🎯 Too Slow!",
+                        value=f"{claimer_mention} was faster and claimed this drop first!",
+                        inline=False
+                    )
+                    
+                    embed.set_footer(text="Gift Drop System • Already Claimed")
+                    
+                    # Disable all buttons
+                    for item in self.children:
+                        item.disabled = True
+                    
+                    await interaction.message.edit(embed=embed, view=self)
     
     async def on_timeout(self):
         """Handle view timeout"""

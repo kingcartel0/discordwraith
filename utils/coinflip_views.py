@@ -531,8 +531,8 @@ class CoinflipChoiceView(discord.ui.View):
                     self.casino_system.add_balance(challenger_id, amount, currency)
                     self.casino_system.add_balance(challenged_id, amount, currency)
                 else:
-                    self.fake_currency_system.add_balance(challenger_id, challenge['guild_id'], amount)
-                    self.fake_currency_system.add_balance(challenged_id, challenge['guild_id'], amount)
+                    self.fake_currency_system.add_balance(challenger_id, challenge['guild_id'], "btc", amount, "Coinflip refund")
+                    self.fake_currency_system.add_balance(challenged_id, challenge['guild_id'], "btc", amount, "Coinflip refund")
                 
                 await interaction.response.send_message("❌ Failed to execute coinflip.", ephemeral=True)
                 return
@@ -542,7 +542,7 @@ class CoinflipChoiceView(discord.ui.View):
             if mode == 'real':
                 self.casino_system.add_balance(result['winner_id'], winner_amount, currency)
             else:
-                self.fake_currency_system.add_balance(result['winner_id'], challenge['guild_id'], winner_amount)
+                self.fake_currency_system.add_balance(result['winner_id'], challenge['guild_id'], "btc", winner_amount, "Coinflip win")
             
             # Create result embed
             coin_emoji = "🔵" if result['coin_result'] == "heads" else "🔴"
