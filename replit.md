@@ -151,6 +151,8 @@ STARCITIZEN_API_KEY=optional
 - June 15, 2025. Implemented 5-minute API health monitoring with comprehensive lifecycle channel notifications, heartbeat messages every 30 minutes, and detailed error tracking
 - June 15, 2025. Fixed unclosed connector errors by implementing proper aiohttp session management with force_close and cleanup_closed options
 - June 15, 2025. Added comprehensive monitoring status embeds sent to update channels on every 2-minute check cycle with detailed service status breakdown and API health information
+- June 15, 2025. Fixed keepalive_timeout connector error by removing conflicting parameter when force_close is enabled
+- June 15, 2025. Implemented dedicated StarCitizen-API outage monitoring every 2 minutes with lifecycle channel notifications for API status changes
 - June 15, 2025. Diagnosed and resolved DM delivery issue - bot successfully sends DMs but Discord privacy settings cause delivery to Message Requests folder
 - June 15, 2025. Enhanced purchase notifications with clear instructions for users to check both DMs and Message Requests folder
 - June 15, 2025. Added comprehensive DM delivery troubleshooting documentation and enhanced logging system

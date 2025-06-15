@@ -33,7 +33,9 @@ class SCStatusMonitor:
         self.error_count = 0
         self.running = False
         self.api_health_task = None
+        self.sc_api_monitor_task = None
         self.last_api_status = {}
+        self.last_sc_api_check = None
         self.heartbeat_count = 0
         self.monitoring_stats = {
             'rsi_api_attempts': 0,
@@ -53,6 +55,9 @@ class SCStatusMonitor:
         
         # Start API health monitoring task (every 5 minutes)
         self.api_health_task = asyncio.create_task(self.api_health_monitor())
+        
+        # Start StarCitizen-API monitoring task (every 2 minutes)
+        self.sc_api_monitor_task = asyncio.create_task(self.sc_api_outage_monitor())
         
         try:
             while self.running:
@@ -90,7 +95,6 @@ class SCStatusMonitor:
             limit_per_host=3,
             ttl_dns_cache=300,
             use_dns_cache=True,
-            keepalive_timeout=30,
             enable_cleanup_closed=True,
             force_close=True
         )
@@ -124,6 +128,14 @@ class SCStatusMonitor:
             self.api_health_task.cancel()
             try:
                 await self.api_health_task
+            except asyncio.CancelledError:
+                pass
+        
+        # Cancel StarCitizen-API monitoring task
+        if self.sc_api_monitor_task and not self.sc_api_monitor_task.done():
+            self.sc_api_monitor_task.cancel()
+            try:
+                await self.sc_api_monitor_task
             except asyncio.CancelledError:
                 pass
         
@@ -2154,6 +2166,94 @@ class SCStatusMonitor:
             
         except Exception as e:
             logger.error(f"Error sending monitoring status embed: {e}")
+    
+    async def sc_api_outage_monitor(self):
+        """Monitor StarCitizen-API.com every 2 minutes for outages"""
+        try:
+            logger.info("Starting StarCitizen-API outage monitoring (every 2 minutes)")
+            
+            while self.running:
+                try:
+                    # Check StarCitizen-API health
+                    sc_api_start = time.time()
+                    sc_api_data = await self.fetch_sc_api_data()
+                    sc_api_response_time = (time.time() - sc_api_start) * 1000
+                    
+                    current_time = datetime.utcnow()
+                    
+                    if sc_api_data:
+                        # API is working
+                        status_msg = f"🟢 StarCitizen-API responding ({sc_api_response_time:.0f}ms)"
+                        if self.last_sc_api_check != "operational":
+                            # API came back online
+                            await self.send_sc_api_status_change("🟢 StarCitizen-API Back Online", 
+                                                               f"StarCitizen-API is now responding normally\nResponse time: {sc_api_response_time:.0f}ms")
+                        self.last_sc_api_check = "operational"
+                        logger.info(f"StarCitizen-API check: OK ({sc_api_response_time:.0f}ms)")
+                    else:
+                        # API is down
+                        status_msg = f"🔴 StarCitizen-API not responding"
+                        if self.last_sc_api_check != "down":
+                            # API went down
+                            await self.send_sc_api_status_change("🔴 StarCitizen-API Outage Detected", 
+                                                               "StarCitizen-API is not responding to requests\nFalling back to RSI Status API and web scraping")
+                        self.last_sc_api_check = "down"
+                        logger.warning("StarCitizen-API check: FAILED - API not responding")
+                    
+                    # Update monitoring statistics
+                    self.monitoring_stats['sc_api_attempts'] += 1
+                    if sc_api_data:
+                        self.monitoring_stats['sc_api_success'] += 1
+                    
+                except Exception as e:
+                    logger.error(f"Error in StarCitizen-API monitoring: {e}")
+                    if self.last_sc_api_check != "error":
+                        await self.send_sc_api_status_change("⚠️ StarCitizen-API Monitoring Error", 
+                                                           f"Error monitoring StarCitizen-API: {str(e)}")
+                        self.last_sc_api_check = "error"
+                
+                # Wait 2 minutes before next check
+                if self.running:
+                    await asyncio.sleep(120)  # 2 minutes
+                    
+        except asyncio.CancelledError:
+            logger.info("StarCitizen-API monitoring task cancelled")
+        except Exception as e:
+            logger.error(f"Fatal error in StarCitizen-API monitoring: {e}")
+    
+    async def send_sc_api_status_change(self, title: str, description: str):
+        """Send StarCitizen-API status change notification to lifecycle channels"""
+        try:
+            lifecycle_channels = await self.get_all_lifecycle_channels()
+            if not lifecycle_channels:
+                return
+            
+            embed = discord.Embed(
+                title=title,
+                description=description,
+                color=0x00d4ff if "Online" in title else 0xff6b6b,
+                timestamp=datetime.utcnow()
+            )
+            
+            embed.set_footer(
+                text="🛡️ StarCitizen-API Monitor",
+                icon_url="https://i.imgur.com/8qvl9Zy.png"
+            )
+            
+            sent_count = 0
+            for channel_info in lifecycle_channels:
+                try:
+                    channel = self.bot.get_channel(channel_info['lifecycle_channel_id'])
+                    if channel:
+                        await channel.send(embed=embed)
+                        sent_count += 1
+                except Exception as e:
+                    logger.error(f"Failed to send SC API status to lifecycle channel {channel_info['lifecycle_channel_id']}: {e}")
+            
+            logger.info(f"Sent StarCitizen-API status notification to {sent_count}/{len(lifecycle_channels)} lifecycle channels")
+            
+        except Exception as e:
+            logger.error(f"Error sending StarCitizen-API status notification: {e}")
     
     async def get_system_health_summary(self, status_data: Dict) -> str:
         """Get compact system health summary"""
