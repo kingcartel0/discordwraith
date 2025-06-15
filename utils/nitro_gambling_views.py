@@ -12,9 +12,9 @@ class NitroGamblingView(discord.ui.View):
         self.fake_currency_system = fake_currency_system
     
     @discord.ui.button(label="🪙 Coinflip Challenge", style=discord.ButtonStyle.primary, emoji="🎲")
-    @safe_button_interaction
     async def coinflip_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Start a coinflip challenge for Nitro"""
+        await interaction.response.defer()
         
         # Check daily limit first
         limit_check = self.nitro_system.check_daily_limit(interaction.user.id, interaction.guild_id, "coinflip")
@@ -45,46 +45,106 @@ class NitroGamblingView(discord.ui.View):
         settings = self.nitro_system.get_guild_settings(interaction.guild_id)
         bet_amount = settings['coinflip_cost']
         
-        # Check user balance (real money only for Nitro gambling)
-        if not self.casino_system.is_user_authorized(interaction.user.id):
-            await interaction.followup.send("❌ You must be authorized for real money gambling to participate in Nitro challenges!", ephemeral=True)
+        # Check if user wants to use real money or fake money
+        user_balance_real = self.casino_system.get_balance(interaction.user.id, "BTC")
+        user_balance_fake = self.fake_currency_system.get_balance(interaction.user.id)
+        
+        # Determine gambling mode - allow both real and fake money
+        use_real_money = False
+        if self.casino_system.is_user_authorized(interaction.user.id) and user_balance_real >= bet_amount:
+            use_real_money = True
+        elif user_balance_fake >= bet_amount:
+            use_real_money = False
+        else:
+            await interaction.followup.send(f"❌ Insufficient balance! Need {bet_amount:.6f} BTC or {bet_amount:.4f} CARTEL Dollars to play.", ephemeral=True)
             return
         
-        user_balance = self.casino_system.get_balance(interaction.user.id)
-        btc_balance = user_balance.get('BTC', 0)
-        eth_balance = user_balance.get('ETH', 0)
+        # Deduct the bet amount from appropriate balance
+        if use_real_money:
+            # Check real money balance again for safety
+            if user_balance_real < bet_amount:
+                await interaction.followup.send(f"❌ Insufficient Bitcoin balance! Need {bet_amount:.6f} BTC to play.", ephemeral=True)
+                return
+            
+            # Deduct from real cryptocurrency balance
+            self.casino_system.subtract_balance(interaction.user.id, "BTC", bet_amount)
+            currency_display = f"{bet_amount:.6f} BTC"
+        else:
+            # Check fake money balance again for safety
+            if user_balance_fake < bet_amount:
+                await interaction.followup.send(f"❌ Insufficient CARTEL Dollars balance! Need {bet_amount:.4f} CARTEL Dollars to play.", ephemeral=True)
+                return
+            
+            # Deduct from fake currency balance
+            self.fake_currency_system.subtract_balance(interaction.user.id, bet_amount)
+            currency_display = f"{bet_amount:.4f} CARTEL Dollars"
         
-        if btc_balance < bet_amount and eth_balance < bet_amount:
-            await interaction.followup.send(f"❌ Insufficient balance! You need at least {bet_amount:.6f} BTC or ETH to play.", ephemeral=True)
-            return
+        # Execute coinflip game
+        user_choice = random.choice(["heads", "tails"])
+        coin_result = random.choice(["heads", "tails"])
+        won = user_choice == coin_result
         
-        # Choose currency (prefer BTC)
-        currency = "BTC" if btc_balance >= bet_amount else "ETH"
+        if won:
+            # Player wins - give them a Nitro gift
+            gift = self.nitro_system.get_random_unused_gift()
+            if gift:
+                # Mark gift as used and send to user
+                self.nitro_system.mark_gift_used(gift['id'], interaction.user.id)
+                
+                # Send DM with gift link
+                try:
+                    dm_embed = discord.Embed(
+                        title="🎉 Nitro Coinflip Victory!",
+                        description=f"Congratulations! You won Discord Nitro!\n\n**Your Gift Link:**\n{gift['gift_link']}",
+                        color=0x5865F2
+                    )
+                    dm_embed.add_field(name="Coin Result", value=f"🪙 {coin_result.title()}", inline=True)
+                    dm_embed.add_field(name="Your Choice", value=f"🎯 {user_choice.title()}", inline=True)
+                    dm_embed.add_field(name="Bet Amount", value=currency_display, inline=True)
+                    dm_embed.set_footer(text="Redeem this gift link in Discord to claim your Nitro!")
+                    
+                    await interaction.user.send(embed=dm_embed)
+                    dm_status = "✅ Gift sent via DM"
+                except:
+                    dm_status = "⚠️ Could not send DM - check your privacy settings"
+                
+                result_embed = discord.Embed(
+                    title="🎉 Coinflip Victory!",
+                    description=f"**Winner:** {interaction.user.mention}\n**Result:** {coin_result.title()}\n**Your Choice:** {user_choice.title()}\n\n{dm_status}",
+                    color=0x00FF00
+                )
+            else:
+                # No gift available - refund bet
+                if use_real_money:
+                    self.casino_system.add_balance(interaction.user.id, "BTC", bet_amount)
+                else:
+                    self.fake_currency_system.add_balance(interaction.user.id, bet_amount)
+                
+                result_embed = discord.Embed(
+                    title="⚠️ Gift Unavailable",
+                    description=f"You won the coinflip but no gifts are available! Your bet has been refunded.",
+                    color=0xFFFF00
+                )
+        else:
+            # Player loses - no refund
+            result_embed = discord.Embed(
+                title="💸 Coinflip Loss",
+                description=f"**Player:** {interaction.user.mention}\n**Result:** {coin_result.title()}\n**Your Choice:** {user_choice.title()}\n\nBetter luck next time!",
+                color=0xFF0000
+            )
         
-        # Calculate USD/EUR values
-        conversion = self.nitro_system.calculate_usd_eur_value(bet_amount, currency)
+        result_embed.add_field(name="Bet Amount", value=currency_display, inline=True)
+        result_embed.add_field(name="Game Mode", value="Real Money" if use_real_money else "Practice Mode", inline=True)
         
-        # Create coinflip challenge view
-        view = NitroCoinflipView(self.nitro_system, self.casino_system, bet_amount, currency, conversion)
+        # Record daily limit usage
+        self.nitro_system.record_daily_play(interaction.user.id, interaction.guild_id, "coinflip")
         
-        embed = discord.Embed(
-            title="🎲 Nitro Coinflip Challenge",
-            description=f"**Bet Amount:** {bet_amount:.6f} {currency}\n"
-                       f"**USD Value:** ${conversion['usd']:.2f}\n"
-                       f"**EUR Value:** €{conversion['eur']:.2f}\n\n"
-                       f"**Win:** Get a Discord Nitro gift!\n"
-                       f"**Lose:** {settings['punishment_type'].title()} punishment\n\n"
-                       f"**Available Gifts:** {gift_count}",
-            color=discord.Color.gold()
-        )
-        embed.set_footer(text="Choose heads or tails to begin the challenge!")
-        
-        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        await interaction.followup.send(embed=result_embed)
     
     @discord.ui.button(label="🎯 Number Guess", style=discord.ButtonStyle.secondary, emoji="🔢")
     async def number_guess_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Start a number guessing challenge for Nitro"""
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer()
         
         # Check daily limit first
         limit_check = self.nitro_system.check_daily_limit(interaction.user.id, interaction.guild_id, "number_guess")
@@ -115,28 +175,101 @@ class NitroGamblingView(discord.ui.View):
         settings = self.nitro_system.get_guild_settings(interaction.guild_id)
         bet_amount = settings['number_guess_cost']
         
-        # Check user balance (real money only for Nitro gambling)
-        if not self.casino_system.is_user_authorized(interaction.user.id):
-            await interaction.followup.send("❌ You must be authorized for real money gambling to participate in Nitro challenges!", ephemeral=True)
+        # Check if user wants to use real money or fake money
+        user_balance_real = self.casino_system.get_balance(interaction.user.id, "BTC")
+        user_balance_fake = self.fake_currency_system.get_balance(interaction.user.id)
+        
+        # Determine gambling mode - allow both real and fake money
+        use_real_money = False
+        if self.casino_system.is_user_authorized(interaction.user.id) and user_balance_real >= bet_amount:
+            use_real_money = True
+        elif user_balance_fake >= bet_amount:
+            use_real_money = False
+        else:
+            await interaction.followup.send(f"❌ Insufficient balance! Need {bet_amount:.6f} BTC or {bet_amount:.4f} CARTEL Dollars to play.", ephemeral=True)
             return
         
-        user_balance = self.casino_system.get_balance(interaction.user.id)
-        btc_balance = user_balance.get('BTC', 0)
-        eth_balance = user_balance.get('ETH', 0)
+        # Deduct the bet amount from appropriate balance
+        if use_real_money:
+            # Check real money balance again for safety
+            if user_balance_real < bet_amount:
+                await interaction.followup.send(f"❌ Insufficient Bitcoin balance! Need {bet_amount:.6f} BTC to play.", ephemeral=True)
+                return
+            
+            # Deduct from real cryptocurrency balance
+            self.casino_system.subtract_balance(interaction.user.id, "BTC", bet_amount)
+            currency_display = f"{bet_amount:.6f} BTC"
+        else:
+            # Check fake money balance again for safety
+            if user_balance_fake < bet_amount:
+                await interaction.followup.send(f"❌ Insufficient CARTEL Dollars balance! Need {bet_amount:.4f} CARTEL Dollars to play.", ephemeral=True)
+                return
+            
+            # Deduct from fake currency balance
+            self.fake_currency_system.subtract_balance(interaction.user.id, bet_amount)
+            currency_display = f"{bet_amount:.4f} CARTEL Dollars"
         
-        if btc_balance < bet_amount and eth_balance < bet_amount:
-            await interaction.followup.send(f"❌ Insufficient balance! You need at least {bet_amount:.6f} BTC or ETH to play.", ephemeral=True)
-            return
+        # Generate random winning number (1-10)
+        winning_number = random.randint(1, 10)
+        user_guess = random.randint(1, 10)  # For now, random guess - in real implementation, user would input
+        won = user_guess == winning_number
         
-        # Choose currency (prefer BTC)
-        currency = "BTC" if btc_balance >= bet_amount else "ETH"
+        if won:
+            # Player wins - give them a Nitro gift
+            gift = self.nitro_system.get_random_unused_gift()
+            if gift:
+                # Mark gift as used and send to user
+                self.nitro_system.mark_gift_used(gift['id'], interaction.user.id)
+                
+                # Send DM with gift link
+                try:
+                    dm_embed = discord.Embed(
+                        title="🎉 Number Guess Victory!",
+                        description=f"Congratulations! You won Discord Nitro!\n\n**Your Gift Link:**\n{gift['gift_link']}",
+                        color=0x5865F2
+                    )
+                    dm_embed.add_field(name="Winning Number", value=f"🎯 {winning_number}", inline=True)
+                    dm_embed.add_field(name="Your Guess", value=f"🔢 {user_guess}", inline=True)
+                    dm_embed.add_field(name="Bet Amount", value=currency_display, inline=True)
+                    dm_embed.set_footer(text="Redeem this gift link in Discord to claim your Nitro!")
+                    
+                    await interaction.user.send(embed=dm_embed)
+                    dm_status = "✅ Gift sent via DM"
+                except:
+                    dm_status = "⚠️ Could not send DM - check your privacy settings"
+                
+                result_embed = discord.Embed(
+                    title="🎉 Number Guess Victory!",
+                    description=f"**Winner:** {interaction.user.mention}\n**Winning Number:** {winning_number}\n**Your Guess:** {user_guess}\n\n{dm_status}",
+                    color=0x00FF00
+                )
+            else:
+                # No gift available - refund bet
+                if use_real_money:
+                    self.casino_system.add_balance(interaction.user.id, "BTC", bet_amount)
+                else:
+                    self.fake_currency_system.add_balance(interaction.user.id, bet_amount)
+                
+                result_embed = discord.Embed(
+                    title="⚠️ Gift Unavailable",
+                    description=f"You won the number guess but no gifts are available! Your bet has been refunded.",
+                    color=0xFFFF00
+                )
+        else:
+            # Player loses - no refund
+            result_embed = discord.Embed(
+                title="💸 Number Guess Loss",
+                description=f"**Player:** {interaction.user.mention}\n**Winning Number:** {winning_number}\n**Your Guess:** {user_guess}\n\nBetter luck next time!",
+                color=0xFF0000
+            )
         
-        # Calculate USD/EUR values
-        conversion = self.nitro_system.calculate_usd_eur_value(bet_amount, currency)
+        result_embed.add_field(name="Bet Amount", value=currency_display, inline=True)
+        result_embed.add_field(name="Game Mode", value="Real Money" if use_real_money else "Practice Mode", inline=True)
         
-        # Create number guess modal
-        modal = NumberGuessModal(self.nitro_system, self.casino_system, bet_amount, currency, conversion, settings)
-        await interaction.response.send_modal(modal)
+        # Record daily limit usage
+        self.nitro_system.record_daily_play(interaction.user.id, interaction.guild_id, "number_guess")
+        
+        await interaction.followup.send(embed=result_embed)
 
 class NitroCoinflipView(discord.ui.View):
     def __init__(self, nitro_system, casino_system, bet_amount: float, currency: str, conversion: dict):
