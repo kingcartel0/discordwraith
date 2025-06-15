@@ -123,6 +123,9 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. ✓ Fixed critical Claude API 400 errors by improving request format, content cleaning, and robust JSON extraction with multiple parsing strategies
+- June 15, 2025. ✓ Resolved Groq JSON parsing failures through enhanced error handling, multiple extraction strategies, and improved response validation
+- June 15, 2025. ✓ Enhanced Together AI provider with 500 error handling, automatic disabling on server errors, and stricter data completeness validation
 - June 15, 2025. ✓ Implemented comprehensive multi-provider AI system (OpenAI, Claude, Groq, Together AI) to resolve quota limitations affecting AQW search display quality
 - June 15, 2025. ✓ Created fallback AI provider architecture with automatic switching when quotas are exceeded for improved search reliability
 - June 15, 2025. ✓ Enhanced basic extraction method with improved data parsing for better AQW search results without AI dependency
