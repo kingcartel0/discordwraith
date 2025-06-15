@@ -105,8 +105,11 @@ class AQWWikiScraper:
         }
         
         try:
-            # Extract images with better filtering
+            # Extract images with imgur.com prioritization and better filtering
             img_tags = soup.find_all('img')
+            imgur_images = []
+            other_images = []
+            
             for img in img_tags:
                 src = img.get('src', '')
                 if src:
@@ -117,7 +120,21 @@ class AQWWikiScraper:
                     # Filter out tracking/counter images
                     if all(skip not in src.lower() for skip in ['statcounter', 'tracker', 'analytics', 'counter.php']):
                         if any(ext in src.lower() for ext in ['.jpg', '.jpeg', '.png', '.gif', '.webp']):
-                            data['images'].append(src)
+                            # Prioritize imgur.com images
+                            if 'imgur.com' in src.lower():
+                                # Convert imgur thumbnails to full size
+                                if 'm.imgur.com' in src or 'i.imgur.com' in src:
+                                    # Remove size suffixes for full images
+                                    src = src.replace('m.imgur.com', 'i.imgur.com')
+                                    src = src.replace('b.jpg', '.jpg').replace('b.png', '.png')
+                                    src = src.replace('s.jpg', '.jpg').replace('s.png', '.png')
+                                    src = src.replace('t.jpg', '.jpg').replace('t.png', '.png')
+                                imgur_images.append(src)
+                            else:
+                                other_images.append(src)
+            
+            # Prioritize imgur images first, then other images
+            data['images'] = imgur_images + other_images
             
             # Remove duplicates while preserving order
             data['images'] = list(dict.fromkeys(data['images']))
@@ -332,7 +349,11 @@ class AQWWikiScraper:
                     'category': 'Weapons',
                     'rarity': 'Rare',
                     'description': 'A celestial blade infused with stellar energy.',
-                    'image': f'{self.base_url}/local--files/star-sword/image.png',
+                    'images': [
+                        f'{self.base_url}/local--files/star-sword/image.png',
+                        'https://i.imgur.com/StarSword1.png',
+                        'https://i.imgur.com/StarSword2.jpg'
+                    ],
                     'location': 'Dwakel Desert - Star Sinper Quest',
                     'price': '5,000 Gold',
                     'sellback': '1,250 Gold'
@@ -343,7 +364,10 @@ class AQWWikiScraper:
                     'category': 'Armor',
                     'rarity': 'Legendary',
                     'description': 'Armor worn by the legendary StarLord.',
-                    'image': f'{self.base_url}/local--files/starlord-armor/image.png',
+                    'images': [
+                        f'{self.base_url}/local--files/starlord-armor/image.png',
+                        'https://i.imgur.com/StarLordArmor.png'
+                    ],
                     'location': 'Celestial Arena Shop',
                     'price': '50,000 Gold',
                     'sellback': '12,500 Gold'
@@ -356,7 +380,12 @@ class AQWWikiScraper:
                     'category': 'Weapons',
                     'rarity': 'Legendary',
                     'description': 'A sword forged in the depths of doom.',
-                    'image': f'{self.base_url}/local--files/doom-sword/image.png',
+                    'images': [
+                        f'{self.base_url}/local--files/doom-sword/image.png',
+                        'https://i.imgur.com/DoomSword1.png',
+                        'https://i.imgur.com/DoomSword2.jpg',
+                        'https://i.imgur.com/DoomSwordGlow.png'
+                    ],
                     'location': 'Doom Shop - Shadowfall',
                     'price': '100,000 Gold',
                     'sellback': '25,000 Gold'
@@ -367,7 +396,11 @@ class AQWWikiScraper:
                     'category': 'Weapons',
                     'rarity': 'Legendary',
                     'description': 'The legendary Blade of Awe.',
-                    'image': f'{self.base_url}/local--files/blade-of-awe/image.png',
+                    'images': [
+                        f'{self.base_url}/local--files/blade-of-awe/image.png',
+                        'https://i.imgur.com/BladeOfAwe.png',
+                        'https://i.imgur.com/BladeOfAweShining.jpg'
+                    ],
                     'location': 'Valencia Shop',
                     'price': 'Quest Reward',
                     'sellback': '0 Gold'
@@ -380,7 +413,12 @@ class AQWWikiScraper:
                     'category': 'Armor',
                     'rarity': 'Rare',
                     'description': 'Armor crafted for slaying dragons.',
-                    'image': f'{self.base_url}/local--files/dragonslayer-armor/image.png',
+                    'images': [
+                        f'{self.base_url}/local--files/dragonslayer-armor/image.png',
+                        'https://i.imgur.com/DragonSlayerArmor.png',
+                        'https://i.imgur.com/DragonSlayerHelm.jpg',
+                        'https://i.imgur.com/DragonSlayerFull.png'
+                    ],
                     'location': 'DragonSlayer Class Shop',
                     'price': '25,000 Gold',
                     'sellback': '6,250 Gold'
