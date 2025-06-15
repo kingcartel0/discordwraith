@@ -348,38 +348,291 @@ class ImageNavigationView(discord.ui.View):
         self.stop()
 
 class SearchResultsView(discord.ui.View):
-    def __init__(self, results: List[Dict], search_type: str, query: str, user_id: int):
+    def __init__(self, results: List[Dict], search_type: str, query: str, user_id: int, all_results: Dict = None):
         super().__init__(timeout=None)  # Persistent view
         self.results = results
         self.search_type = search_type
         self.query = query
         self.user_id = user_id
+        self.all_results = all_results or {'items': [], 'worlds': []}
+        self.current_page = 0
+        self.items_per_page = 25
+        
+        # Setup navigation buttons first
+        self.add_navigation_buttons()
         
         # Create select menu with results
         if results:
-            options = []
-            for i, result in enumerate(results[:25]):  # Discord limit of 25 options
-                name = result.get('name', 'Unknown')
-                category = result.get('category', result.get('type', 'Unknown'))
-                
-                # Create description based on type
-                if result.get('type') == 'world':
-                    desc = f"World • Level: {result.get('level_range', 'Unknown')}"
-                else:
-                    rarity = result.get('rarity', 'Unknown')
-                    desc = f"{category} • {rarity}"
-                
-                options.append(discord.SelectOption(
-                    label=name[:100],  # Discord limit
-                    description=desc[:100],  # Discord limit
-                    value=str(i),
-                    emoji="🗡️" if result.get('type') == 'item' else "🌍"
-                ))
-            
-            self.select_menu.options = options
+            self.update_select_menu()
         else:
-            self.select_menu.disabled = True
-            self.select_menu.placeholder = "No results found"
+            # Add disabled select menu for no results
+            self.add_disabled_select_menu()
+    
+    def add_navigation_buttons(self):
+        """Add buttons to switch between items and worlds"""
+        items_count = len(self.all_results.get('items', []))
+        worlds_count = len(self.all_results.get('worlds', []))
+        
+        # Only add buttons if we have both types or if we have results
+        if items_count > 0 or worlds_count > 0:
+            if items_count > 0:
+                items_button = discord.ui.Button(
+                    label=f"🗡️ Items ({items_count})",
+                    style=discord.ButtonStyle.primary if self.search_type == "items" else discord.ButtonStyle.secondary,
+                    custom_id="aqw_show_items",
+                    row=1
+                )
+                items_button.callback = self.show_items
+                self.add_item(items_button)
+            
+            if worlds_count > 0:
+                worlds_button = discord.ui.Button(
+                    label=f"🌍 Worlds ({worlds_count})",
+                    style=discord.ButtonStyle.primary if self.search_type == "worlds" else discord.ButtonStyle.secondary,
+                    custom_id="aqw_show_worlds",
+                    row=1
+                )
+                worlds_button.callback = self.show_worlds
+                self.add_item(worlds_button)
+            
+            # Add page navigation if needed
+            total_pages = (len(self.results) + self.items_per_page - 1) // self.items_per_page
+            if total_pages > 1:
+                if self.current_page > 0:
+                    prev_button = discord.ui.Button(
+                        label="◀ Previous",
+                        style=discord.ButtonStyle.secondary,
+                        custom_id="aqw_prev_page",
+                        row=2
+                    )
+                    prev_button.callback = self.previous_page
+                    self.add_item(prev_button)
+                
+                if self.current_page < total_pages - 1:
+                    next_button = discord.ui.Button(
+                        label="Next ▶",
+                        style=discord.ButtonStyle.secondary,
+                        custom_id="aqw_next_page",
+                        row=2
+                    )
+                    next_button.callback = self.next_page
+                    self.add_item(next_button)
+    
+    def add_disabled_select_menu(self):
+        """Add disabled select menu for no results"""
+        select_menu = discord.ui.Select(
+            placeholder="No results found",
+            options=[discord.SelectOption(label="No results", value="0", description="No items found")],
+            disabled=True,
+            custom_id="aqw_search_select"
+        )
+        self.add_item(select_menu)
+    
+    def update_select_menu(self):
+        """Update select menu options for current page"""
+        start_idx = self.current_page * self.items_per_page
+        end_idx = start_idx + self.items_per_page
+        page_results = self.results[start_idx:end_idx]
+        
+        options = []
+        for i, result in enumerate(page_results):
+            actual_index = start_idx + i
+            name = result.get('name', 'Unknown')
+            category = result.get('category', result.get('type', 'Unknown'))
+            
+            # Create description based on type
+            if result.get('type') == 'world':
+                desc = f"World • Level: {result.get('level_range', 'Unknown')}"
+                emoji = "🌍"
+            else:
+                rarity = result.get('rarity', 'Unknown')
+                desc = f"{category} • {rarity}"
+                emoji = "🗡️"
+            
+            options.append(discord.SelectOption(
+                label=name[:100],  # Discord limit
+                description=desc[:100],  # Discord limit
+                value=str(actual_index),
+                emoji=emoji
+            ))
+        
+        # Add the actual select menu
+        total_pages = (len(self.results) + self.items_per_page - 1) // self.items_per_page
+        if total_pages > 1:
+            placeholder = f"Select from page {self.current_page + 1}/{total_pages}..."
+        else:
+            placeholder = "Select an item or world to view details..."
+            
+        select_menu = discord.ui.Select(
+            placeholder=placeholder,
+            options=options,
+            custom_id="aqw_search_select"
+        )
+        select_menu.callback = self.select_menu_callback
+        self.add_item(select_menu)
+    
+    async def select_menu_callback(self, interaction: discord.Interaction):
+        """Handle selection from the dropdown menu"""
+        try:
+            index = int(interaction.data['values'][0])
+            selected_result = self.results[index]
+            
+            # Create detailed view for selected item/world
+            view = ImageNavigationView(selected_result, self.user_id)
+            embed = view.create_embed()
+            
+            await interaction.response.edit_message(
+                embed=embed,
+                view=view
+            )
+            
+        except (ValueError, IndexError) as e:
+            await interaction.response.send_message(
+                "Error selecting result. Please try again.",
+                ephemeral=True
+            )
+    
+    async def show_items(self, interaction: discord.Interaction):
+        """Switch to showing items"""
+        if not self.all_results.get('items'):
+            await interaction.response.send_message("No items found in search results.", ephemeral=True)
+            return
+            
+        self.search_type = "items"
+        self.results = self.all_results['items']
+        self.current_page = 0
+        
+        # Clear and rebuild view
+        self.clear_items()
+        self.add_navigation_buttons()
+        self.update_select_menu()
+        
+        embed = self.create_comprehensive_embed()
+        await interaction.response.edit_message(embed=embed, view=self)
+    
+    async def show_worlds(self, interaction: discord.Interaction):
+        """Switch to showing worlds"""
+        if not self.all_results.get('worlds'):
+            await interaction.response.send_message("No worlds found in search results.", ephemeral=True)
+            return
+            
+        self.search_type = "worlds"
+        self.results = self.all_results['worlds']
+        self.current_page = 0
+        
+        # Clear and rebuild view
+        self.clear_items()
+        self.add_navigation_buttons()
+        self.update_select_menu()
+        
+        embed = self.create_comprehensive_embed()
+        await interaction.response.edit_message(embed=embed, view=self)
+    
+    async def previous_page(self, interaction: discord.Interaction):
+        """Go to previous page"""
+        if self.current_page > 0:
+            self.current_page -= 1
+            self.clear_items()
+            self.add_navigation_buttons()
+            self.update_select_menu()
+            
+            embed = self.create_comprehensive_embed()
+            await interaction.response.edit_message(embed=embed, view=self)
+    
+    async def next_page(self, interaction: discord.Interaction):
+        """Go to next page"""
+        total_pages = (len(self.results) + self.items_per_page - 1) // self.items_per_page
+        if self.current_page < total_pages - 1:
+            self.current_page += 1
+            self.clear_items()
+            self.add_navigation_buttons()
+            self.update_select_menu()
+            
+            embed = self.create_comprehensive_embed()
+            await interaction.response.edit_message(embed=embed, view=self)
+    
+    def create_comprehensive_embed(self) -> discord.Embed:
+        """Create enhanced embed showing comprehensive search results"""
+        total_items = len(self.all_results.get('items', []))
+        total_worlds = len(self.all_results.get('worlds', []))
+        current_results = len(self.results)
+        
+        if current_results == 0:
+            embed = discord.Embed(
+                title=f"🔍 No {self.search_type} found",
+                description=f"No {self.search_type} found for '{self.query}'.",
+                color=0xe74c3c
+            )
+            embed.add_field(
+                name="Suggestions",
+                value="• Try different keywords\n• Check spelling\n• Try searching for partial names",
+                inline=False
+            )
+            return embed
+        
+        emoji = "🗡️" if self.search_type == "items" else "🌍"
+        embed = discord.Embed(
+            title=f"{emoji} AQW {self.search_type.title()} Results",
+            description=f"Search: **{self.query}**",
+            color=0x3498db
+        )
+        
+        # Add summary of all search results
+        summary_parts = []
+        if total_items > 0:
+            summary_parts.append(f"🗡️ **{total_items}** items")
+        if total_worlds > 0:
+            summary_parts.append(f"🌍 **{total_worlds}** worlds")
+        
+        if summary_parts:
+            embed.add_field(
+                name="📊 Total Found",
+                value=" • ".join(summary_parts),
+                inline=False
+            )
+        
+        # Show current page results preview
+        start_idx = self.current_page * self.items_per_page
+        end_idx = start_idx + self.items_per_page
+        page_results = self.results[start_idx:end_idx]
+        
+        preview_text = ""
+        for i, result in enumerate(page_results[:8]):  # Show up to 8 in preview
+            name = result.get('name', 'Unknown')
+            if self.search_type == "items":
+                category = result.get('category', 'Unknown')
+                rarity = result.get('rarity', 'Unknown')
+                preview_text += f"**{i+1}.** {name} ({category} • {rarity})\n"
+            else:
+                level_range = result.get('level_range', 'Unknown')
+                preview_text += f"**{i+1}.** {name} (Level: {level_range})\n"
+        
+        if len(page_results) > 8:
+            preview_text += f"*...and {len(page_results) - 8} more*"
+        
+        embed.add_field(
+            name=f"📋 Showing {self.search_type.title()}",
+            value=preview_text or "No results to preview",
+            inline=False
+        )
+        
+        # Add pagination info if needed
+        total_pages = (current_results + self.items_per_page - 1) // self.items_per_page
+        if total_pages > 1:
+            embed.add_field(
+                name="📄 Page Navigation",
+                value=f"Page {self.current_page + 1} of {total_pages} • {len(page_results)} items on this page",
+                inline=False
+            )
+        
+        embed.add_field(
+            name="💡 How to Use",
+            value="• Use dropdown menu to select and view details\n• Use buttons to switch between Items/Worlds\n• Navigate pages with Previous/Next buttons",
+            inline=False
+        )
+        
+        embed.set_footer(text="Data from AQW Wiki • Select from dropdown to view full details")
+        return embed
     
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         """Only allow the original user to interact"""
