@@ -391,109 +391,94 @@ class ImageNavigationView(discord.ui.View):
 
 class SearchResultsView(discord.ui.View):
     def __init__(self, results: List[Dict], search_type: str, query: str, user_id: int, all_results: Dict = None):
-        super().__init__(timeout=None)  # Persistent view
+        super().__init__(timeout=None)
         self.results = results or []
         self.search_type = search_type
         self.query = query
         self.user_id = user_id
-        self.all_results = all_results or {'items': [], 'worlds': []}
-        self.current_page = 0
-        self.items_per_page = 25
+        self.all_results = all_results or {}
         
-        # Debug logging for initialization
-        print(f"DEBUG SearchResultsView: Initializing with {len(self.results)} results")
-        print(f"DEBUG SearchResultsView: Results sample: {[r.get('name', 'No name') for r in self.results[:3]]}")
-        
-        # Validate results data before proceeding
-        if not self.results:
-            print("DEBUG SearchResultsView: No results provided, adding disabled select menu only")
-            self.add_disabled_select_menu()
-            return
-        
-        # Clear any existing components first
-        self.clear_items()
-        
-        # Add select menu first (auto-assigned to available row)
+        # Create select menu
+        if self.results:
+            options = []
+            for i, result in enumerate(self.results[:25]):
+                name = result.get('name', f'Item {i+1}')[:100]
+                category = result.get('category', 'Unknown')[:100]
+                options.append(discord.SelectOption(
+                    label=name,
+                    description=category,
+                    value=str(i),
+                    emoji="🗡️" if self.search_type == "items" else "🌍"
+                ))
+            
+            select = discord.ui.Select(
+                placeholder="Select an item to view details...",
+                options=options,
+                custom_id="aqw_search_select"
+            )
+            select.callback = self.on_select
+            self.add_item(select)
+        else:
+            # Empty select for no results
+            select = discord.ui.Select(
+                placeholder="No results found",
+                options=[discord.SelectOption(
+                    label="No results available",
+                    value="empty",
+                    description="Search returned no items"
+                )],
+                disabled=True
+            )
+            self.add_item(select)
+    
+    async def on_select(self, interaction: discord.Interaction):
+        """Handle select menu interaction"""
         try:
-            print("DEBUG SearchResultsView: About to call update_select_menu")
-            self.update_select_menu()
-            print("DEBUG SearchResultsView: Successfully completed update_select_menu")
-        except Exception as e:
-            print(f"DEBUG SearchResultsView ERROR: update_select_menu failed: {e}")
-            # Emergency fallback - add disabled select menu
-            try:
-                self.add_disabled_select_menu()
-                print("DEBUG SearchResultsView: Added fallback disabled select menu")
-            except Exception as fallback_error:
-                print(f"DEBUG SearchResultsView CRITICAL ERROR: Even fallback failed: {fallback_error}")
-        
-        # Then add navigation buttons (auto-assigned to next available rows)
-        self.add_navigation_buttons()
-    
-    def add_navigation_buttons(self):
-        """Add buttons to switch between items and worlds"""
-        items_count = len(self.all_results.get('items', []))
-        worlds_count = len(self.all_results.get('worlds', []))
-        
-        # Only add buttons if we have both types or if we have results
-        if items_count > 0 or worlds_count > 0:
-            if items_count > 0:
-                items_button = discord.ui.Button(
-                    label=f"Items ({items_count})",
-                    style=discord.ButtonStyle.primary if self.search_type == "items" else discord.ButtonStyle.secondary,
-                    custom_id="aqw_show_items"
-                    # Let Discord auto-assign row
-                )
-                items_button.callback = self.show_items
-                self.add_item(items_button)
+            if not hasattr(interaction, 'data') or not interaction.data:
+                await interaction.response.send_message("Invalid selection", ephemeral=True)
+                return
             
-            if worlds_count > 0:
-                worlds_button = discord.ui.Button(
-                    label=f"Worlds ({worlds_count})",
-                    style=discord.ButtonStyle.primary if self.search_type == "worlds" else discord.ButtonStyle.secondary,
-                    custom_id="aqw_show_worlds"
-                    # Let Discord auto-assign row
-                )
-                worlds_button.callback = self.show_worlds
-                self.add_item(worlds_button)
-            
-            # Add page navigation if needed
-            total_pages = (len(self.results) + self.items_per_page - 1) // self.items_per_page
-            if total_pages > 1:
-                if self.current_page > 0:
-                    prev_button = discord.ui.Button(
-                        label="◀ Previous",
-                        style=discord.ButtonStyle.secondary,
-                        custom_id="aqw_prev_page"
-                        # Let Discord auto-assign row
-                    )
-                    prev_button.callback = self.previous_page
-                    self.add_item(prev_button)
+            values = getattr(interaction.data, 'values', None)
+            if not values:
+                await interaction.response.send_message("Invalid selection", ephemeral=True)
+                return
                 
-                if self.current_page < total_pages - 1:
-                    next_button = discord.ui.Button(
-                        label="Next ▶",
-                        style=discord.ButtonStyle.secondary,
-                        custom_id="aqw_next_page"
-                        # Let Discord auto-assign row
-                    )
-                    next_button.callback = self.next_page
-                    self.add_item(next_button)
+            selected_value = values[0]
+            if selected_value == "empty":
+                await interaction.response.send_message("No results available", ephemeral=True)
+                return
+                
+            index = int(selected_value)
+            if index >= len(self.results):
+                await interaction.response.send_message("Invalid selection", ephemeral=True)
+                return
+                
+            selected_item = self.results[index]
+            
+            # Create detailed view for selected item
+            detail_view = ImageNavigationView(selected_item, self.user_id)
+            detail_embed = detail_view.create_embed()
+            
+            await interaction.response.edit_message(
+                embed=detail_embed,
+                view=detail_view
+            )
+            
+        except Exception as e:
+            await interaction.response.send_message(
+                f"Error displaying item details: {str(e)}", 
+                ephemeral=True
+            )
     
-    def add_disabled_select_menu(self):
-        """Add disabled select menu for no results"""
-        select_menu = discord.ui.Select(
-            placeholder="No results found",
-            options=[discord.SelectOption(
-                label="No results available",
-                value="no_results",
-                description="Search returned no items"
-            )],
-            disabled=True,
-            custom_id="aqw_search_select",
-            row=0
-        )
-        self.add_item(select_menu)
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        """Only allow original user to interact"""
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message(
+                "You can't interact with this search result.", 
+                ephemeral=True
+            )
+            return False
+        return True
     
     def update_select_menu(self):
         """Update select menu options for current page"""
