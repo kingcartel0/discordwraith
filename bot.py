@@ -8336,8 +8336,8 @@ async def casino_admin_command(interaction: discord.Interaction):
         embed.add_field(
             name="User Statistics",
             value=f"Total Users: {total_users:,}\n"
-                  f"Active Users: {active_users:,}\n"
-                  f"Activation Rate: {(active_users/max(total_users,1)*100):.1f}%",
+                  f"Authorized Users: {authorized_users:,}\n"
+                  f"Authorization Rate: {(authorized_users/max(total_users,1)*100):.1f}%",
             inline=True
         )
         

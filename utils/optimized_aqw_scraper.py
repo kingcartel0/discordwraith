@@ -19,6 +19,61 @@ class OptimizedAQWWikiScraper:
     def __init__(self):
         self.base_url = "http://aqwwiki.wikidot.com"
         self.session = None
+    
+    def _format_locations(self, location_text: str) -> str:
+        """Format location text with proper line separation"""
+        if not location_text:
+            return "Unknown"
+        
+        # Clean up the text
+        location_text = location_text.strip()
+        
+        # Split by common separators and format each location on its own line
+        separators = [', ', '; ', ' and ', ' & ', ' or ', ' from ']
+        locations = [location_text]
+        
+        for sep in separators:
+            new_locations = []
+            for loc in locations:
+                if sep in loc:
+                    new_locations.extend([l.strip() for l in loc.split(sep)])
+                else:
+                    new_locations.append(loc)
+            locations = new_locations
+        
+        # Filter out empty locations and format
+        valid_locations = [loc.strip() for loc in locations if loc.strip()]
+        
+        if len(valid_locations) > 1:
+            return '\n'.join(valid_locations)
+        else:
+            return location_text
+    
+    def _extract_rarity_from_content(self, text: str) -> str:
+        """Extract rarity information from page content"""
+        if not text:
+            return "Unknown"
+        
+        text_lower = text.lower()
+        
+        # Comprehensive rarity detection
+        rarity_keywords = {
+            'Legendary': ['legendary', 'legend', 'artifact', 'mythic'],
+            'Doom': ['doom', 'doomwood', 'sepulchure', 'undead'],
+            'Nulgath': ['nulgath', 'archfiend', 'void', 'nation'],
+            'Chaos': ['chaos', 'chaorrupted', 'drakath', 'champion'],
+            'Epic': ['epic', 'heroic', 'guardian', 'elite'],
+            'Rare': ['rare', 'limited', 'exclusive', 'special edition'],
+            'Seasonal': ['seasonal', 'event', 'holiday', 'limited time'],
+            'Uncommon': ['uncommon', 'enhanced', 'improved'],
+            'Common': ['common', 'basic', 'starter', 'default']
+        }
+        
+        for rarity, keywords in rarity_keywords.items():
+            if any(keyword in text_lower for keyword in keywords):
+                return rarity
+        
+        return "Unknown"
         
     async def __aenter__(self):
         """Initialize session with optimized settings"""
@@ -310,9 +365,18 @@ class OptimizedAQWWikiScraper:
                     content = soup.get_text()
                     content_lower = content.lower()
                     
-                    # Extract actual rarity from wiki page content
-                    rarity_patterns = [
-                        r'rarity[:\s]*([a-zA-Z]+)',
+                    # Extract actual rarity from wiki page content using enhanced detection
+                    extracted_rarity = self._extract_rarity_from_content(content)
+                    if extracted_rarity != "Unknown":
+                        item_data['rarity'] = extracted_rarity
+                    
+                    # Extract and format location information
+                    location_patterns = [
+                        r'location[:\s]*([^.\n]+)',
+                        r'found in[:\s]*([^.\n]+)',
+                        r'obtained from[:\s]*([^.\n]+)',
+                        r'available at[:\s]*([^.\n]+)',
+                        r'quest[:\s]*([^.\n]+)',
                         r'rare[:\s]*([a-zA-Z]+)',
                         r'type[:\s]*([a-zA-Z]+\s*rare)',
                         r'(legendary|artifact|rare|epic|common|seasonal|special)',
@@ -342,18 +406,30 @@ class OptimizedAQWWikiScraper:
                     if found_rarity:
                         item_data['rarity'] = found_rarity
                     
-                    # Extract location information with better formatting
+                    # Extract location information with enhanced formatting
                     location_patterns = [
-                        r'location[:\s]*([^.]{5,100})',
-                        r'found\s+(?:in|at)[:\s]*([^.]{5,100})',
-                        r'drops?\s+from[:\s]*([^.]{5,100})',
-                        r'obtained?\s+(?:from|in|at)[:\s]*([^.]{5,100})',
-                        r'quest[:\s]*([^.]{5,100})',
-                        r'shop[:\s]*([^.]{5,100})',
+                        r'location[:\s]*([^.\n]{5,100})',
+                        r'found\s+(?:in|at)[:\s]*([^.\n]{5,100})',
+                        r'drops?\s+from[:\s]*([^.\n]{5,100})',
+                        r'obtained?\s+(?:from|in|at)[:\s]*([^.\n]{5,100})',
+                        r'quest[:\s]*([^.\n]{5,100})',
+                        r'shop[:\s]*([^.\n]{5,100})',
+                        r'available\s+(?:in|at|from)[:\s]*([^.\n]{5,100})',
                     ]
                     
                     locations = []
                     for pattern in location_patterns:
+                        matches = re.findall(pattern, content_lower, re.IGNORECASE)
+                        for match in matches:
+                            location_text = match.strip()
+                            if location_text and len(location_text) > 3:
+                                locations.append(location_text)
+                    
+                    if locations:
+                        # Format locations using the new formatting function
+                        combined_locations = ', '.join(set(locations[:3]))  # Remove duplicates, limit to 3
+                        formatted_location = self._format_locations(combined_locations)
+                        item_data['location'] = formatted_location
                         matches = re.finditer(pattern, content_lower, re.IGNORECASE)
                         for match in matches:
                             location = match.group(1).strip()
