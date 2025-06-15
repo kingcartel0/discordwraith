@@ -5460,6 +5460,13 @@ async def slash_sc_status(interaction: discord.Interaction):
         from utils.status_monitor import SCStatusMonitor
         temp_monitor = SCStatusMonitor(bot, guild_config_db)
         
+        # Create session for fresh data fetch
+        await temp_monitor.create_session()
+        
+        # Force fresh data fetch by clearing any cached data
+        temp_monitor.last_status_check = {}
+        temp_monitor.last_check_time = None
+        
         # Fetch current status data
         status_data = await temp_monitor.fetch_status_data()
         if not status_data:
@@ -6492,14 +6499,13 @@ async def change_sku_id_command(interaction: discord.Interaction, new_sku_id: st
             await interaction.followup.send(embed=embed, ephemeral=True)
             return
         
-        # Get current SKU ID
-        current_sku = getattr(monetization_system, 'SKU_ID', 'Not found')
-        
-        # Update SKU ID in monetization module
-        if hasattr(monetization_system, 'SKU_ID'):
-            old_sku = monetization_system.SKU_ID
-            monetization_system.SKU_ID = new_sku_id
-        else:
+        # Import monetization module to get current SKU ID
+        try:
+            from utils import monetization
+            current_sku = getattr(monetization, 'license_sku_id', 'Not found')
+            old_sku = current_sku
+        except ImportError:
+            current_sku = 'Not found'
             old_sku = 'Unknown'
         
         # Update in utils/licensing.py if it exists
@@ -6538,11 +6544,11 @@ async def change_sku_id_command(interaction: discord.Interaction, new_sku_id: st
             with open('utils/monetization.py', 'r') as f:
                 monetization_content = f.read()
             
-            if 'SKU_ID' in monetization_content:
+            if 'license_sku_id' in monetization_content:
                 import re
                 updated_content = re.sub(
-                    r'SKU_ID\s*=\s*[\'"]?\d+[\'"]?',
-                    f'SKU_ID = "{new_sku_id}"',
+                    r'license_sku_id\s*=\s*[\'"]?\d+[\'"]?',
+                    f'license_sku_id = "{new_sku_id}"',
                     monetization_content
                 )
                 
