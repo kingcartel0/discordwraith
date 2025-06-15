@@ -123,6 +123,10 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Changelog
+- June 15, 2025. Created comprehensive installation system with automated dependency management and startup scripts for Linux/macOS/Windows
+- June 15, 2025. Added cross-platform installation scripts (install.sh, install.bat) with intelligent environment detection
+- June 15, 2025. Created automated startup scripts (start.sh, start.bat) for concurrent bot and web server execution
+- June 15, 2025. Added comprehensive README.md with installation guides, configuration instructions, and troubleshooting
 - June 15, 2025. Updated SKU ID from 1383610301186048020 to 1383613739408035933 across all monetization components
 - June 15, 2025. Successfully resolved purchase DM delivery issue - confirmed DMs are sent to actual purchasers, not bot managers
 - June 15, 2025. Fixed test purchase command to use mock user ID instead of bot manager ID for accurate testing
