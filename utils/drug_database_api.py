@@ -126,17 +126,19 @@ class DrugDatabaseAPI:
                 "success": True,
                 "api_key": api_key,
                 "key_id": key_id,
+                "key_name": key_name,
                 "daily_limit": 1000,
+                "rate_limit": "100 requests per hour",
                 "permissions": "basic",
                 "endpoints": [
                     "/drug/search",
-                    "/drug/details",
+                    "/drug/details", 
                     "/drug/interactions",
                     "/drug/safety",
                     "/usage/stats"
                 ],
                 "documentation": "https://drugapi.example.com/docs",
-                "created_at": datetime.now().isoformat()
+                "created_at": datetime.now()
             }
             
         except Exception as e:
@@ -197,9 +199,11 @@ class DrugDatabaseAPI:
                 "valid": True,
                 "key_id": key_id,
                 "user_id": user_id,
-                "permissions": permissions,
+                "guild_id": guild_id,
                 "daily_limit": daily_limit,
                 "usage_today": daily_usage + 1,
+                "permissions": permissions,
+                "rate_limit": f"{daily_limit} requests per day",
                 "remaining_today": daily_limit - daily_usage - 1
             }
             

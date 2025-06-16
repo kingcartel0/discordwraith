@@ -3846,7 +3846,7 @@ async def slash_drug_database(interaction: discord.Interaction, key_name: str = 
                 value=f"• **Daily Requests:** {result['daily_limit']}\n"
                       f"• **Rate Limit:** {result['rate_limit']}\n"
                       f"• **Key Name:** {result['key_name']}\n"
-                      f"• **Created:** <t:{int(result['created_at'].timestamp())}:F>",
+                      f"• **Created:** Just now",
                 inline=False
             )
             
@@ -4001,29 +4001,30 @@ async def slash_my_drug_keys(interaction: discord.Interaction):
         # Get user's API keys
         keys_info = drug_database_api.get_user_api_keys(str(interaction.user.id))
         
-        if keys_info['success'] and keys_info['keys']:
+        if keys_info['success'] and keys_info.get('data', {}).get('keys'):
+            keys_data = keys_info['data']
             embed = discord.Embed(
                 title="🔑 Your Drug Database API Keys",
-                description=f"You have {len(keys_info['keys'])} active API key(s)",
+                description=f"You have {keys_data['total_keys']} API key(s)",
                 color=0x00ff00
             )
             
-            for key_info in keys_info['keys']:
+            for key_info in keys_data['keys']:
                 status_emoji = "🟢" if key_info['is_active'] else "🔴"
                 
                 embed.add_field(
                     name=f"{status_emoji} {key_info['key_name']}",
-                    value=f"**Key:** `{key_info['api_key'][:20]}...`\n"
+                    value=f"**Key:** `{key_info['api_key']}`\n"
                           f"**Daily Limit:** {key_info['daily_limit']}\n"
-                          f"**Used Today:** {key_info['usage_today']}\n"
-                          f"**Created:** <t:{int(key_info['created_at'].timestamp())}:R>",
+                          f"**Requests:** {key_info['request_count']}\n"
+                          f"**Status:** {'Active' if key_info['is_active'] else 'Inactive'}",
                     inline=True
                 )
             
             embed.add_field(
-                name="📊 Total Usage",
-                value=f"Total API calls: {keys_info['total_usage']}\n"
-                      f"Active keys: {len([k for k in keys_info['keys'] if k['is_active']])}\n"
+                name="📊 Summary",
+                value=f"Total keys: {keys_data['total_keys']}\n"
+                      f"Active keys: {len([k for k in keys_data['keys'] if k['is_active']])}\n"
                       f"Database sources: 4 (PubChem, FDA, DrugBank, ChEMBL)",
                 inline=False
             )
