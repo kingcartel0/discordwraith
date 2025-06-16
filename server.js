@@ -1350,6 +1350,11 @@ app.get('/api/setup/check-permissions', requireBotManager, (req, res) => {
 app.get('/api/setup/current-config', requireBotManager, (req, res) => {
   try {
     const config = {
+      discord_token: process.env.DISCORD_BOT_TOKEN || '',
+      discord_client_id: process.env.DISCORD_CLIENT_ID || '',
+      discord_client_secret: process.env.DISCORD_CLIENT_SECRET || '',
+      session_secret: process.env.SESSION_SECRET || '',
+      database_url: process.env.DATABASE_URL || '',
       clientId: process.env.DISCORD_CLIENT_ID,
       databaseUrl: process.env.DATABASE_URL,
       logLevel: process.env.LOG_LEVEL || 'INFO',
@@ -1357,9 +1362,27 @@ app.get('/api/setup/current-config', requireBotManager, (req, res) => {
       botManagers: process.env.BOT_MANAGERS ? process.env.BOT_MANAGERS.split(',') : []
     };
     
-    res.json(config);
+    res.json({ success: true, config });
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// API endpoint to get current secrets/API keys
+app.get('/api/setup/current-secrets', requireBotManager, (req, res) => {
+  try {
+    const secrets = {
+      openai_api_key: process.env.OPENAI_API_KEY || '',
+      twitch_client_id: process.env.TWITCH_CLIENT_ID || '',
+      twitch_client_secret: process.env.TWITCH_CLIENT_SECRET || '',
+      starcitizen_api_key: process.env.STARCITIZEN_API_KEY || '',
+      coingecko_api_key: process.env.COINGECKO_API_KEY || ''
+    };
+    
+    res.json({ success: true, secrets });
+  } catch (error) {
+    console.error('Error getting current secrets:', error);
+    res.status(500).json({ success: false, error: 'Failed to get current secrets' });
   }
 });
 

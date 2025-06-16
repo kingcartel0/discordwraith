@@ -346,6 +346,74 @@ class ManagementPanel {
         return `${minutes}m`;
     }
 
+    // Configuration Loading Functions
+    async loadCurrentConfig() {
+        try {
+            const response = await fetch('/api/setup/current-config');
+            const data = await response.json();
+            
+            if (data.success && data.config) {
+                this.populateBotConfigForm(data.config);
+                this.showNotification('Current configuration loaded successfully', 'success');
+            } else {
+                this.showNotification('No saved configuration found', 'info');
+            }
+        } catch (error) {
+            console.error('Failed to load current config:', error);
+            this.showNotification('Failed to load current configuration', 'error');
+        }
+    }
+
+    populateBotConfigForm(config) {
+        if (config.discord_token) {
+            document.getElementById('discord-token').value = config.discord_token;
+        }
+        if (config.discord_client_id) {
+            document.getElementById('discord-client-id').value = config.discord_client_id;
+        }
+        if (config.discord_client_secret) {
+            document.getElementById('discord-client-secret').value = config.discord_client_secret;
+        }
+        if (config.session_secret) {
+            document.getElementById('session-secret').value = config.session_secret;
+        }
+    }
+
+    async loadCurrentSecrets() {
+        try {
+            const response = await fetch('/api/setup/current-secrets');
+            const data = await response.json();
+            
+            if (data.success && data.secrets) {
+                this.populateSecretsForm(data.secrets);
+                this.showNotification('Current API keys loaded successfully', 'success');
+            } else {
+                this.showNotification('No saved API keys found', 'info');
+            }
+        } catch (error) {
+            console.error('Failed to load current secrets:', error);
+            this.showNotification('Failed to load current API keys', 'error');
+        }
+    }
+
+    populateSecretsForm(secrets) {
+        if (secrets.openai_api_key) {
+            document.getElementById('openai-key').value = secrets.openai_api_key;
+        }
+        if (secrets.twitch_client_id) {
+            document.getElementById('twitch-client-id').value = secrets.twitch_client_id;
+        }
+        if (secrets.twitch_client_secret) {
+            document.getElementById('twitch-client-secret').value = secrets.twitch_client_secret;
+        }
+        if (secrets.starcitizen_api_key) {
+            document.getElementById('starcitizen-key').value = secrets.starcitizen_api_key;
+        }
+        if (secrets.coingecko_api_key) {
+            document.getElementById('coingecko-key').value = secrets.coingecko_api_key;
+        }
+    }
+
     // Navigation
     setupEventListeners() {
         // Handle navigation
