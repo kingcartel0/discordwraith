@@ -12603,6 +12603,122 @@ async def slash_manual_drop(interaction: discord.Interaction):
         logger.error(f"Error creating manual drop: {e}")
         await interaction.followup.send("❌ An error occurred while creating the manual drop.", ephemeral=True)
 
+# Feature Management Commands
+@bot.tree.command(name="feature-management", description="[Bot Manager] Manage bot feature categories")
+async def feature_management(interaction: discord.Interaction):
+    """Main feature management interface for bot managers"""
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("❌ This command is restricted to bot managers only.", ephemeral=True)
+        return
+        
+    if not feature_manager:
+        await interaction.response.send_message(
+            "❌ Feature management system not initialized", 
+            ephemeral=True
+        )
+        return
+    
+    guild_id = str(interaction.guild_id)
+    guild_name = interaction.guild.name
+    
+    embed = feature_manager.create_features_embed(guild_id, guild_name)
+    view = FeatureManagementView(feature_manager, guild_id, guild_name)
+    
+    await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+
+@bot.tree.command(name="toggle-feature", description="[Bot Manager] Quick toggle for specific feature categories")
+@app_commands.describe(
+    category="Feature category to toggle",
+    action="Enable or disable the feature"
+)
+@app_commands.choices(
+    category=[
+        app_commands.Choice(name="🔐 Star Citizen Verification", value="verification"),
+        app_commands.Choice(name="🎰 Cryptocurrency Casino", value="casino"),
+        app_commands.Choice(name="💰 Practice Gambling", value="fake_currency"),
+        app_commands.Choice(name="🪙 Coinflip Games", value="coinflip"),
+        app_commands.Choice(name="₿ Cryptocurrency Features", value="crypto_features"),
+        app_commands.Choice(name="🎁 Discord Nitro Gambling", value="nitro_gambling"),
+        app_commands.Choice(name="🎊 Gift Drop System", value="gift_drops"),
+        app_commands.Choice(name="📱 Social Media Lookup", value="social_media"),
+        app_commands.Choice(name="💊 Drug Information System", value="drug_database"),
+        app_commands.Choice(name="🗡️ AQW Wiki Search", value="aqw_search"),
+        app_commands.Choice(name="🚀 Star Citizen Monitoring", value="status_monitoring"),
+        app_commands.Choice(name="💳 Licensing & Monetization", value="monetization")
+    ],
+    action=[
+        app_commands.Choice(name="Enable", value="enable"),
+        app_commands.Choice(name="Disable", value="disable")
+    ]
+)
+async def toggle_feature(interaction: discord.Interaction, category: str, action: str):
+    """Quick feature toggle command"""
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("❌ This command is restricted to bot managers only.", ephemeral=True)
+        return
+        
+    if not feature_manager:
+        await interaction.response.send_message(
+            "❌ Feature management system not initialized", 
+            ephemeral=True
+        )
+        return
+    
+    guild_id = str(interaction.guild_id)
+    new_state = action == "enable"
+    
+    success, message = feature_manager.toggle_feature(
+        guild_id,
+        category,
+        new_state,
+        str(interaction.user.id),
+        f"Quick toggle via slash command"
+    )
+    
+    category_info = feature_manager.feature_categories[category]
+    
+    if success:
+        embed = discord.Embed(
+            title="✅ Feature Updated",
+            description=f"**{category_info['name']}** has been {'enabled' if new_state else 'disabled'}",
+            color=0x57F287 if new_state else 0xED4245
+        )
+        
+        # Send notification to log channel
+        try:
+            if guild_config_db:
+                log_channel_id = guild_config_db.get_log_channel_id(int(guild_id))
+                if log_channel_id:
+                    log_channel = interaction.guild.get_channel(int(log_channel_id))
+                    if log_channel:
+                        notification_embed = discord.Embed(
+                            title="🔧 Feature Management Alert",
+                            description=f"Feature settings modified by {interaction.user.mention}",
+                            color=0x5865F2,
+                            timestamp=datetime.now()
+                        )
+                        notification_embed.add_field(
+                            name="Feature",
+                            value=f"{category_info['icon']} **{category_info['name']}**",
+                            inline=True
+                        )
+                        notification_embed.add_field(
+                            name="Status",
+                            value="✅ Enabled" if new_state else "❌ Disabled",
+                            inline=True
+                        )
+                        await log_channel.send(embed=notification_embed)
+        except Exception as e:
+            print(f"Failed to send feature toggle notification: {e}")
+    else:
+        embed = discord.Embed(
+            title="❌ Feature Update Failed",
+            description=message,
+            color=0xED4245
+        )
+    
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
 # ==================== MAIN EXECUTION ====================
 
 if __name__ == "__main__":
