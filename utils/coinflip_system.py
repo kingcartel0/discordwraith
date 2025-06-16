@@ -13,6 +13,8 @@ class CoinflipSystem:
         self.db_path = db_path
         self.bot = None
         self.guild_config_db = None
+        self.casino_system = None
+        self.fake_currency_system = None
         self.init_database()
     
     def init_database(self):
@@ -256,6 +258,46 @@ class CoinflipSystem:
             
             conn.commit()
             conn.close()
+            
+            # Perform actual balance transfer
+            if transfer_amount > 0:
+                if mode == 'real':
+                    # Real cryptocurrency transfer
+                    if self.casino_system:
+                        # Deduct from loser
+                        loser_balance = self.casino_system.get_balance(loser_id).get(currency, 0)
+                        self.casino_system.subtract_balance(loser_id, min(loser_balance, transfer_amount/2), currency)
+                        
+                        # Add to winner  
+                        challenger_balance = self.casino_system.get_balance(challenger_id).get(currency, 0) if challenger_id != winner_id else 0
+                        challenged_balance = self.casino_system.get_balance(challenged_id).get(currency, 0) if challenged_id != winner_id else 0
+                        total_to_transfer = challenger_balance + challenged_balance
+                        self.casino_system.add_balance(winner_id, total_to_transfer, currency)
+                        
+                        # Zero out loser's balance for versus mode
+                        if amount < 0.001:  # Versus mode
+                            self.casino_system.subtract_balance(loser_id, loser_balance, currency)
+                else:
+                    # Fake currency transfer
+                    if self.fake_currency_system:
+                        # Get current balances
+                        challenger_balance = self.fake_currency_system.get_balance(challenger_id, guild_id)
+                        challenged_balance = self.fake_currency_system.get_balance(challenged_id, guild_id)
+                        
+                        # For versus mode, winner takes all
+                        if amount < 0.001:  # Versus mode
+                            total_balance = challenger_balance + challenged_balance
+                            
+                            # Zero both balances first
+                            self.fake_currency_system.subtract_balance(challenger_id, guild_id, challenger_balance)
+                            self.fake_currency_system.subtract_balance(challenged_id, guild_id, challenged_balance)
+                            
+                            # Give total to winner
+                            self.fake_currency_system.add_balance(winner_id, guild_id, total_balance)
+                        else:
+                            # Regular mode - loser pays winner the amount
+                            self.fake_currency_system.subtract_balance(loser_id, guild_id, amount)
+                            self.fake_currency_system.add_balance(winner_id, guild_id, amount)
             
             return {
                 'challenge_id': challenge_id,

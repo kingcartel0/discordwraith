@@ -743,6 +743,8 @@ async def sync_slash_commands():
     if coinflip_system and guild_config_db:
         coinflip_system.guild_config_db = guild_config_db
         coinflip_system.bot = bot
+        coinflip_system.casino_system = casino_system
+        coinflip_system.fake_currency_system = fake_currency_system
         logger.info("Coinflip system lifecycle logging configured with bot reference")
     
     # Initialize Nitro gambling system
