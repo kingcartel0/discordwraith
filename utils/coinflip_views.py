@@ -819,11 +819,19 @@ class CoinflipVersusChoiceView(discord.ui.View):
     @discord.ui.button(label="Choose Heads", style=discord.ButtonStyle.primary, emoji="🔵")
     async def choose_heads_versus(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Choose heads in versus challenge"""
+        # Check if user already made a choice
+        if interaction.user.id in self.choices_made:
+            await interaction.response.send_message("❌ You have already made your choice and cannot change it.", ephemeral=True)
+            return
         await self.handle_versus_choice(interaction, "heads")
     
     @discord.ui.button(label="Choose Tails", style=discord.ButtonStyle.primary, emoji="🔴")
     async def choose_tails_versus(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Choose tails in versus challenge"""
+        # Check if user already made a choice
+        if interaction.user.id in self.choices_made:
+            await interaction.response.send_message("❌ You have already made your choice and cannot change it.", ephemeral=True)
+            return
         await self.handle_versus_choice(interaction, "tails")
     
     async def handle_versus_choice(self, interaction: discord.Interaction, choice: str):
@@ -1019,15 +1027,9 @@ class CoinflipVersusChoiceView(discord.ui.View):
                 inline=False
             )
         
-        # Update button states - disable for users who have made choices
-        for item in self.children:
-            if isinstance(item, discord.ui.Button):
-                if interaction.user.id == challenge['challenger_id'] and challenge['challenger_choice']:
-                    item.disabled = True
-                    item.style = discord.ButtonStyle.gray
-                elif interaction.user.id == challenge['challenged_id'] and challenge['challenged_choice']:
-                    item.disabled = True
-                    item.style = discord.ButtonStyle.gray
+        # Note: Button states are managed per-user through the choices_made set
+        # Discord views are shared, so we use the interaction checks at button level
+        # to prevent users from clicking after making a choice
         
         await interaction.response.send_message(f"✅ You chose {choice.title()}! Your choice is now locked.", ephemeral=True)
         
