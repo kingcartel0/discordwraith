@@ -27,6 +27,7 @@ class ManagementPanel {
                 this.userPermissions = data.permissions || [];
                 this.showManagementPanel();
                 this.loadDashboardData();
+                this.loadCurrentConfig();
             } else {
                 this.showLoginPrompt();
             }
@@ -189,11 +190,11 @@ class ManagementPanel {
 
     async saveSecrets() {
         const secrets = {
-            openaiKey: document.getElementById('openai-key').value,
-            twitchClientId: document.getElementById('twitch-client-id').value,
-            twitchClientSecret: document.getElementById('twitch-client-secret').value,
-            starcitizenKey: document.getElementById('starcitizen-key').value,
-            coingeckoKey: document.getElementById('coingecko-key').value
+            openaiKey: document.getElementById('openai-key')?.value || '',
+            twitchClientId: document.getElementById('twitch-client-id')?.value || '',
+            twitchClientSecret: document.getElementById('twitch-client-secret')?.value || '',
+            starcitizenKey: document.getElementById('starcitizen-key')?.value || '',
+            coingeckoKey: document.getElementById('coingecko-key')?.value || ''
         };
 
         try {
@@ -234,6 +235,55 @@ class ManagementPanel {
             }
         } catch (error) {
             this.showNotification(`Error saving database config: ${error.message}`, 'error');
+        }
+    }
+
+    async saveGuildConfig(event) {
+        event.preventDefault();
+        const formData = new FormData(event.target);
+        const guildConfig = Object.fromEntries(formData);
+
+        try {
+            const response = await fetch('/api/config/guild', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(guildConfig)
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                this.showNotification('Guild configuration saved successfully', 'success');
+            } else {
+                this.showNotification(`Failed to save guild config: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.showNotification(`Error saving guild config: ${error.message}`, 'error');
+        }
+    }
+
+    async loadCurrentGuildConfig() {
+        try {
+            const response = await fetch('/api/config/guild');
+            const data = await response.json();
+            
+            if (data.success && data.config) {
+                this.populateGuildConfigForm(data.config);
+                this.showNotification('Current guild configuration loaded successfully', 'success');
+            } else {
+                this.showNotification('No saved guild configuration found', 'info');
+            }
+        } catch (error) {
+            console.error('Failed to load current guild config:', error);
+            this.showNotification('Failed to load current guild configuration', 'error');
+        }
+    }
+
+    populateGuildConfigForm(config) {
+        if (config.organization) {
+            document.getElementById('sc-organization').value = config.organization;
+        }
+        if (config.verifiedRole) {
+            document.getElementById('verified-role').value = config.verifiedRole;
         }
     }
 
@@ -349,18 +399,74 @@ class ManagementPanel {
     // Configuration Loading Functions
     async loadCurrentConfig() {
         try {
-            const response = await fetch('/api/setup/current-config');
+            const response = await fetch('/api/config/current');
             const data = await response.json();
             
             if (data.success && data.config) {
-                this.populateBotConfigForm(data.config);
-                this.showNotification('Current configuration loaded successfully', 'success');
+                this.populateAllForms(data.config);
+                this.showNotification('Configuration loaded successfully', 'success');
             } else {
                 this.showNotification('No saved configuration found', 'info');
             }
         } catch (error) {
             console.error('Failed to load current config:', error);
-            this.showNotification('Failed to load current configuration', 'error');
+            this.showNotification('Failed to load configuration', 'error');
+        }
+    }
+
+    populateAllForms(config) {
+        // Bot Configuration
+        if (config.DISCORD_BOT_TOKEN) {
+            const tokenField = document.getElementById('discord-token');
+            if (tokenField) tokenField.value = config.DISCORD_BOT_TOKEN;
+        }
+        if (config.DISCORD_CLIENT_ID) {
+            const clientIdField = document.getElementById('discord-client-id');
+            if (clientIdField) clientIdField.value = config.DISCORD_CLIENT_ID;
+        }
+        if (config.DISCORD_CLIENT_SECRET) {
+            const clientSecretField = document.getElementById('discord-client-secret');
+            if (clientSecretField) clientSecretField.value = config.DISCORD_CLIENT_SECRET;
+        }
+        if (config.SESSION_SECRET) {
+            const sessionSecretField = document.getElementById('session-secret');
+            if (sessionSecretField) sessionSecretField.value = config.SESSION_SECRET;
+        }
+        if (config.SC_ORGANIZATION) {
+            const orgField = document.getElementById('sc-organization');
+            if (orgField) orgField.value = config.SC_ORGANIZATION;
+        }
+        if (config.VERIFIED_ROLE_NAME) {
+            const roleField = document.getElementById('verified-role');
+            if (roleField) roleField.value = config.VERIFIED_ROLE_NAME;
+        }
+
+        // API Keys
+        if (config.OPENAI_API_KEY) {
+            const openaiField = document.getElementById('openai-key');
+            if (openaiField) openaiField.value = config.OPENAI_API_KEY;
+        }
+        if (config.TWITCH_CLIENT_ID) {
+            const twitchIdField = document.getElementById('twitch-client-id');
+            if (twitchIdField) twitchIdField.value = config.TWITCH_CLIENT_ID;
+        }
+        if (config.TWITCH_CLIENT_SECRET) {
+            const twitchSecretField = document.getElementById('twitch-client-secret');
+            if (twitchSecretField) twitchSecretField.value = config.TWITCH_CLIENT_SECRET;
+        }
+        if (config.STARCITIZEN_API_KEY) {
+            const scApiField = document.getElementById('starcitizen-api-key');
+            if (scApiField) scApiField.value = config.STARCITIZEN_API_KEY;
+        }
+        if (config.COINGECKO_API_KEY) {
+            const coinGeckoField = document.getElementById('coingecko-api-key');
+            if (coinGeckoField) coinGeckoField.value = config.COINGECKO_API_KEY;
+        }
+
+        // Database Configuration
+        if (config.DATABASE_URL) {
+            const dbUrlField = document.getElementById('database-url');
+            if (dbUrlField) dbUrlField.value = config.DATABASE_URL;
         }
     }
 
