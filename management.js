@@ -164,6 +164,126 @@ class ManagementPanel {
         }
     }
 
+    // Advanced bot management methods
+    async updateBot() {
+        this.addConsoleMessage('Updating bot code...', 'info');
+        try {
+            const response = await fetch('/api/bot/update', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                this.addConsoleMessage('Bot updated successfully. Consider restarting.', 'success');
+            } else {
+                this.addConsoleMessage(`Failed to update bot: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.addConsoleMessage(`Error updating bot: ${error.message}`, 'error');
+        }
+    }
+
+    generateSessionSecret() {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+        let secret = '';
+        for (let i = 0; i < 64; i++) {
+            secret += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        document.getElementById('session-secret').value = secret;
+        this.showNotification('Random session secret generated', 'success');
+    }
+
+    async testConnection() {
+        this.showNotification('Testing Discord connection...', 'info');
+        try {
+            const response = await fetch('/api/bot/test-connection', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showNotification('Discord connection test successful', 'success');
+            } else {
+                this.showNotification(`Connection test failed: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.showNotification(`Error testing connection: ${error.message}`, 'error');
+        }
+    }
+
+    async loadCurrentConfig() {
+        try {
+            const response = await fetch('/api/config/current');
+            const data = await response.json();
+            
+            if (data.success) {
+                const config = data.config;
+                document.getElementById('discord-token').value = config.discordToken || '';
+                document.getElementById('discord-client-id').value = config.discordClientId || '';
+                document.getElementById('discord-client-secret').value = config.discordClientSecret || '';
+                document.getElementById('session-secret').value = config.sessionSecret || '';
+                this.showNotification('Current configuration loaded', 'success');
+            } else {
+                this.showNotification(`Failed to load configuration: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.showNotification(`Error loading configuration: ${error.message}`, 'error');
+        }
+    }
+
+    // Navigation methods
+    showSection(sectionName) {
+        // Hide all sections
+        document.querySelectorAll('.content-section').forEach(section => {
+            section.classList.remove('active');
+        });
+        
+        // Show target section
+        const targetSection = document.getElementById(sectionName);
+        if (targetSection) {
+            targetSection.classList.add('active');
+        }
+        
+        // Update navigation
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.classList.remove('active');
+        });
+        
+        const activeLink = document.querySelector(`[onclick="showSection('${sectionName}')"]`);
+        if (activeLink) {
+            activeLink.classList.add('active');
+        }
+        
+        // Update page title
+        const titles = {
+            dashboard: 'Dashboard',
+            control: 'Bot Control',
+            setup: 'Bot Setup',
+            secrets: 'API Keys',
+            database: 'Database',
+            monitoring: 'Monitoring',
+            logs: 'Logs',
+            services: 'Services'
+        };
+        
+        document.getElementById('page-title').textContent = titles[sectionName] || 'Management Panel';
+        
+        // Close mobile nav if open
+        this.closeMobileNav();
+    }
+
+    toggleMobileNav() {
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.querySelector('.mobile-backdrop');
+        
+        sidebar.classList.toggle('show');
+        backdrop.classList.toggle('show');
+    }
+
+    closeMobileNav() {
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.querySelector('.mobile-backdrop');
+        
+        sidebar.classList.remove('show');
+        backdrop.classList.remove('show');
+    }
+
     // Configuration Management
     async saveBotConfig(event) {
         event.preventDefault();
@@ -770,10 +890,29 @@ function executeCommand() { window.managementPanel?.executeCommand(); }
 function saveBotConfig(event) { window.managementPanel?.saveBotConfig(event); }
 function saveSecrets() { window.managementPanel?.saveSecrets(); }
 function saveDbConfig(event) { window.managementPanel?.saveDbConfig(event); }
+function saveGuildConfig(event) { window.managementPanel?.saveGuildConfig(event); }
+function loadCurrentGuildConfig() { window.managementPanel?.loadCurrentGuildConfig(); }
 
 // Utility functions
 function refreshData() { window.managementPanel?.loadDashboardData(); }
 function refreshLogs() { window.managementPanel?.refreshLogs(); }
+
+// Dashboard quick action functions
+function startBot() { window.managementPanel?.startBotProcess(); }
+function stopBot() { window.managementPanel?.stopBotProcess(); }
+function restartBot() { window.managementPanel?.restartBotProcess(); }
+function syncCommands() { window.managementPanel?.syncBotCommands(); }
+
+// Bot control advanced functions
+function updateBot() { window.managementPanel?.updateBot(); }
+function generateSessionSecret() { window.managementPanel?.generateSessionSecret(); }
+function testConnection() { window.managementPanel?.testConnection(); }
+function loadCurrentConfig() { window.managementPanel?.loadCurrentConfig(); }
+
+// Navigation functions
+function showSection(sectionName) { window.managementPanel?.showSection(sectionName); }
+function toggleMobileNav() { window.managementPanel?.toggleMobileNav(); }
+function closeMobileNav() { window.managementPanel?.closeMobileNav(); }
 
 // Initialize management panel when page loads
 document.addEventListener('DOMContentLoaded', () => {
