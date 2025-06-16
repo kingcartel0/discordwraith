@@ -11242,9 +11242,15 @@ async def coinflip_command(interaction: discord.Interaction, user: discord.Membe
         )
         
         if mode == "real":
+            # Handle versus mode (amount = 0) properly for real money
+            if amount == 0:
+                wager_value = "All Balance (Winner Takes Everything)"
+            else:
+                wager_value = f"{amount:.8f} {currency.upper()}"
+            
             embed.add_field(
                 name="💰 Wager",
-                value=f"{amount:.8f} {currency.upper()}",
+                value=wager_value,
                 inline=True
             )
             embed.add_field(
@@ -11258,9 +11264,15 @@ async def coinflip_command(interaction: discord.Interaction, user: discord.Membe
             elif currency == "eth":
                 embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
         else:
+            # Handle versus mode (amount = 0) properly for fake currency
+            if amount == 0:
+                wager_value = "All Balance (Winner Takes Everything)"
+            else:
+                wager_value = f"{amount:.2f} CARTEL Dollars"
+            
             embed.add_field(
                 name="💰 Wager",
-                value=f"{amount:.2f} CARTEL Dollars",
+                value=wager_value,
                 inline=True
             )
             embed.add_field(
