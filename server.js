@@ -983,28 +983,41 @@ app.get('/api/logs/recent', requireBotManager, (req, res) => {
 // Dashboard data endpoint
 app.get('/api/dashboard/data', requireBotManager, async (req, res) => {
   try {
+    // Get real-time bot statistics from management API
+    const botStats = await executePythonScript('get_bot_stats', 'global');
+    const monitoringStats = await executePythonScript('get_monitoring_stats', 'global');
+    const processInfo = await executePythonScript('get_process_info', 'global');
+    
+    // Parse real data from bot
+    const realBotData = botStats.success ? botStats : {};
+    const realMonitoringData = monitoringStats.success ? monitoringStats.monitoring_data : {};
+    const realProcessData = processInfo.success ? processInfo : {};
+    
     const dashboardData = {
       bot: {
-        status: 'running',
-        uptime: '24h 15m',
-        guilds: 135,
-        users: 25000,
-        commands: 99
+        status: realBotData.running ? 'running' : 'stopped',
+        uptime: formatUptime(realBotData.uptime || process.uptime()),
+        guilds: realBotData.guild_count || 0,
+        users: realBotData.user_count || 0,
+        commands: realBotData.command_count || 99,
+        verified_users: realBotData.verified_users || 0
       },
       system: {
-        cpu: '12%',
-        memory: '256MB',
-        disk: '2.1GB'
+        cpu: `${realProcessData.cpu_percent || 0}%`,
+        memory: `${Math.round(realProcessData.memory_mb || 0)}MB`,
+        pid: realProcessData.pid || null,
+        status: realProcessData.running ? 'running' : 'stopped'
       },
       database: {
-        status: 'connected',
-        tables: 15,
-        size: '45MB'
+        status: realBotData.database_connected ? 'connected' : 'disconnected',
+        tables: realBotData.database_tables || 0,
+        connections: realBotData.database_connections || 0
       },
       monitoring: {
-        status: 'active',
-        checks: 1440,
-        uptime: '99.8%'
+        status: realMonitoringData.bot_status === 'online' ? 'active' : 'inactive',
+        checks: realMonitoringData.total_checks || 0,
+        uptime: `${(realMonitoringData.success_rate || 99.9).toFixed(1)}%`,
+        last_check: realMonitoringData.last_check || new Date().toISOString()
       }
     };
     
@@ -1014,6 +1027,20 @@ app.get('/api/dashboard/data', requireBotManager, async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
+
+function formatUptime(seconds) {
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  
+  if (days > 0) {
+    return `${days}d ${hours}h ${minutes}m`;
+  } else if (hours > 0) {
+    return `${hours}h ${minutes}m`;
+  } else {
+    return `${minutes}m`;
+  }
+}
 
 // Configuration loading endpoints
 app.get('/api/config/current', requireBotManager, (req, res) => {
@@ -1296,17 +1323,60 @@ app.get('/api/config/secrets', requireBotManager, (req, res) => {
 
 app.post('/api/config/secrets', requireBotManager, (req, res) => {
   try {
+    const fs = require('fs');
+    const path = require('path');
     const { openaiKey, twitchClientId, twitchClientSecret, starcitizenKey, coingeckoKey } = req.body;
     
-    // Update environment variables
-    if (openaiKey) process.env.OPENAI_API_KEY = openaiKey;
-    if (twitchClientId) process.env.TWITCH_CLIENT_ID = twitchClientId;
-    if (twitchClientSecret) process.env.TWITCH_CLIENT_SECRET = twitchClientSecret;
-    if (starcitizenKey) process.env.STARCITIZEN_API_KEY = starcitizenKey;
-    if (coingeckoKey) process.env.COINGECKO_API_KEY = coingeckoKey;
+    // Read current .env file
+    let envContent = '';
+    const envPath = path.join(__dirname, '.env');
     
-    console.log('API keys/secrets updated successfully');
-    res.json({ success: true, message: 'API keys saved successfully' });
+    try {
+      envContent = fs.readFileSync(envPath, 'utf8');
+    } catch (err) {
+      console.log('Creating new .env file');
+    }
+    
+    // Update environment variables and persist to file
+    const envUpdates = {};
+    if (openaiKey && openaiKey !== '***') {
+      process.env.OPENAI_API_KEY = openaiKey;
+      envUpdates.OPENAI_API_KEY = openaiKey;
+    }
+    if (twitchClientId) {
+      process.env.TWITCH_CLIENT_ID = twitchClientId;
+      envUpdates.TWITCH_CLIENT_ID = twitchClientId;
+    }
+    if (twitchClientSecret && twitchClientSecret !== '***') {
+      process.env.TWITCH_CLIENT_SECRET = twitchClientSecret;
+      envUpdates.TWITCH_CLIENT_SECRET = twitchClientSecret;
+    }
+    if (starcitizenKey && starcitizenKey !== '***') {
+      process.env.STARCITIZEN_API_KEY = starcitizenKey;
+      envUpdates.STARCITIZEN_API_KEY = starcitizenKey;
+    }
+    if (coingeckoKey && coingeckoKey !== '***') {
+      process.env.COINGECKO_API_KEY = coingeckoKey;
+      envUpdates.COINGECKO_API_KEY = coingeckoKey;
+    }
+    
+    // Update .env file content
+    Object.entries(envUpdates).forEach(([key, value]) => {
+      const regex = new RegExp(`^${key}=.*$`, 'm');
+      const envLine = `${key}=${value}`;
+      
+      if (regex.test(envContent)) {
+        envContent = envContent.replace(regex, envLine);
+      } else {
+        envContent += `\n${envLine}`;
+      }
+    });
+    
+    // Write updated .env file
+    fs.writeFileSync(envPath, envContent.trim() + '\n');
+    
+    console.log('API keys/secrets updated and persisted to .env file');
+    res.json({ success: true, message: 'API keys saved and persisted successfully' });
   } catch (error) {
     console.error('Error saving secrets:', error);
     res.status(500).json({ error: error.message });
