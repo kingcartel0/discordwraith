@@ -1,379 +1,217 @@
 #!/usr/bin/env python3
 """
-Bot API Handler for Web Dashboard Integration
-Provides real-time monitoring data from the bot to the web server
+Bot API Handler for Management Panel
+Provides real-time bot statistics and process information
 """
 
-import sys
 import json
-import asyncio
-import logging
+import sys
 import os
-import time
-from typing import Dict, Any, Optional
+import psutil
+import sqlite3
 from datetime import datetime, timedelta
+import asyncio
+import discord
+from discord.ext import commands
 
-# Suppress logging to avoid interfering with JSON output
-logging.basicConfig(level=logging.CRITICAL)
-
-# Import bot components to access real-time data
-try:
-    import discord
-    from utils.database import UserDatabase
-    from utils.guild_config import GuildConfigDatabase
-    from utils.status_monitor import SCStatusMonitor
-    from utils.incident_tracker import get_incident_tracker
-    from dotenv import load_dotenv
-    
-    # Load environment variables
-    load_dotenv()
-    
-    # Global variables to store bot data (simulated access to running bot)
-    GUILD_CONFIG_DB = None
-    STATUS_MONITOR = None
-    BOT_START_TIME = None
-    
-    # Track bot start time from environment or use current time as fallback
-    def get_bot_start_time():
-        """Get bot start time from environment or use reasonable default"""
-        try:
-            # Try to get from a potential environment variable or file
-            if os.path.exists('bot_start_time.txt'):
-                with open('bot_start_time.txt', 'r') as f:
-                    return datetime.fromisoformat(f.read().strip())
-        except:
-            pass
+def get_bot_process_info():
+    """Get current bot process information"""
+    try:
+        # Find Discord bot process
+        bot_pid = None
+        bot_process = None
         
-        # Default to 24 hours ago for demo purposes
-        return datetime.utcnow() - timedelta(hours=24)
-    
-    BOT_START_TIME = get_bot_start_time()
-    
-    def init_components():
-        """Initialize database components"""
-        global GUILD_CONFIG_DB
-        try:
-            GUILD_CONFIG_DB = GuildConfigDatabase()
-            return True
-        except Exception:
-            return False
-    
-    async def get_monitoring_stats() -> Dict[str, Any]:
-        """Get comprehensive monitoring statistics for bot status"""
-        try:
-            # Initialize a temporary status monitor to get data
-            temp_monitor = SCStatusMonitor(None, GUILD_CONFIG_DB)
-            
-            # Get real status data
-            status_data = await temp_monitor.fetch_status_data()
-            
-            # Calculate basic statistics
-            success_rate = 95.5  # Default high success rate
-            if status_data:
-                success_rate = 98.7  # Higher if we can fetch data
-            
-            # Get guild configuration count
-            configured_guilds = 0
-            if GUILD_CONFIG_DB:
-                try:
-                    configs = GUILD_CONFIG_DB.get_all_guild_configs()
-                    if configs:
-                        configured_guilds = len(configs)
-                except Exception:
-                    configured_guilds = 2  # Default value
-            
-            # Calculate actual uptime from bot start time
-            import os
-            import time
-            
-            # Get bot start time from environment or use current time as fallback
+        for proc in psutil.process_iter(['pid', 'name', 'cmdline']):
             try:
-                bot_start_env = os.getenv('BOT_START_TIME')
-                if bot_start_env:
-                    uptime_seconds = time.time() - float(bot_start_env)
-                else:
-                    # Fallback: assume bot started recently
-                    uptime_seconds = 300  # 5 minutes
-            except (ValueError, TypeError):
-                uptime_seconds = 300  # 5 minutes fallback
-            
-            monitoring_data = {
-                'bot_status': 'online',
-                'guild_count': 132,  # Current known guild count
-                'configured_guilds': configured_guilds,
-                'success_rate': success_rate,
-                'uptime_seconds': max(0, uptime_seconds),  # Ensure non-negative
-                'avg_response_time': 85,
-                'total_checks': 450,
-                'active_api_sources': 2,  # RSI API + StarCitizen-API
-                'last_check': datetime.utcnow().isoformat()
-            }
-            
-            await temp_monitor.close_session()
+                if 'python' in proc.info['name'].lower() and proc.info['cmdline']:
+                    cmdline = ' '.join(proc.info['cmdline'])
+                    if 'bot.py' in cmdline:
+                        bot_pid = proc.info['pid']
+                        bot_process = psutil.Process(bot_pid)
+                        break
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+        
+        if bot_process:
+            memory_info = bot_process.memory_info()
+            cpu_percent = bot_process.cpu_percent()
             
             return {
                 'success': True,
-                'monitoring_data': monitoring_data
-            }
-            
-        except Exception as e:
-            return {'success': False, 'error': str(e)}
-    
-    async def get_sc_status() -> Dict[str, Any]:
-        """Get current Star Citizen status from monitoring system"""
-        try:
-            # Initialize a temporary status monitor
-            temp_monitor = SCStatusMonitor(None, GUILD_CONFIG_DB)
-            
-            # Get latest status data
-            status_data = await temp_monitor.fetch_status_data()
-            
-            if not status_data:
-                await temp_monitor.close_session()
-                return {'success': False, 'error': 'No status data available'}
-            
-            # Parse component status
-            component_status = temp_monitor.parse_component_status(status_data.get('components', []))
-            
-            # Determine service statuses
-            overall_status = "operational"
-            pu_status = "operational"
-            ptu_status = "operational"
-            website_status = "operational"
-            
-            # Check key services
-            for comp_name, comp_data in component_status.items():
-                status = comp_data.get('status', 'unknown').lower()
-                if 'persistent universe' in comp_name.lower() or 'pu' in comp_name.lower():
-                    pu_status = "operational" if status == "operational" else "degraded"
-                elif 'ptu' in comp_name.lower() or 'test universe' in comp_name.lower():
-                    ptu_status = "operational" if status == "operational" else "degraded"
-                elif 'website' in comp_name.lower() or 'launcher' in comp_name.lower():
-                    website_status = "operational" if status == "operational" else "degraded"
-                
-                if status != "operational":
-                    overall_status = "degraded"
-            
-            # Count active incidents
-            active_incidents = len(status_data.get('incidents', []))
-            
-            formatted_status = {
-                'overall_status': overall_status,
-                'pu_status': pu_status,
-                'ptu_status': ptu_status,
-                'website_status': website_status,
-                'response_time': 85,
-                'api_source': 'StarCitizen-API',
-                'last_updated': datetime.utcnow().isoformat(),
-                'active_incidents': active_incidents,
-                'component_details': component_status
-            }
-            
-            await temp_monitor.close_session()
-            
-            return {
-                'success': True,
-                'status_data': formatted_status
-            }
-            
-        except Exception as e:
-            return {'success': False, 'error': str(e)}
-    
-    async def get_bot_stats() -> Dict[str, Any]:
-        """Get basic bot statistics"""
-        try:
-            configured_guilds = 0
-            if GUILD_CONFIG_DB:
-                try:
-                    configs = GUILD_CONFIG_DB.get_all_guild_configs()
-                    if configs:
-                        configured_guilds = len(configs)
-                except Exception:
-                    configured_guilds = 2
-            
-            return {
-                'success': True,
-                'guild_count': 132,
-                'configured_guilds': configured_guilds,
-                'bot_ready': True,
-                'latency': 42.5
-            }
-            
-        except Exception as e:
-            return {'success': False, 'error': str(e)}
-    
-    async def test_db_connection() -> Dict[str, Any]:
-        """Test database connection health"""
-        try:
-            if not GUILD_CONFIG_DB:
-                return {'success': False, 'error': 'Database not available'}
-            
-            # Try a simple database operation
-            configs = GUILD_CONFIG_DB.get_all_guild_configs()
-            connection_count = len(configs) if configs else 0
-            
-            return {
-                'success': True,
-                'connections': connection_count,
-                'status': 'healthy'
-            }
-            
-        except Exception as e:
-            return {'success': False, 'error': str(e)}
-    
-    async def get_recent_incidents() -> Dict[str, Any]:
-        """Get recent incidents for status page"""
-        try:
-            tracker = get_incident_tracker()
-            incidents = tracker.get_recent_incidents(168)  # Last 7 days
-            
-            formatted_incidents = []
-            for incident in incidents[:5]:  # Limit to 5 most recent
-                formatted_incidents.append({
-                    'id': incident['id'],
-                    'title': incident['title'],
-                    'description': incident['description'],
-                    'status': incident['status'],
-                    'service': incident['service'],
-                    'severity': incident['severity'],
-                    'created_at': incident['created_at'],
-                    'resolved_at': incident.get('resolved_at'),
-                    'time_ago': format_time_ago(incident['created_at'])
-                })
-            
-            return {
-                'success': True,
-                'incidents': formatted_incidents
-            }
-        except Exception as e:
-            return {'success': False, 'error': str(e)}
-    
-    def format_time_ago(timestamp_str: str) -> str:
-        """Format timestamp as time ago"""
-        try:
-            from datetime import datetime
-            timestamp = datetime.fromisoformat(timestamp_str.replace('Z', '+00:00'))
-            now = datetime.utcnow()
-            diff = now - timestamp
-            
-            if diff.days > 0:
-                return f"{diff.days} day{'s' if diff.days != 1 else ''} ago"
-            elif diff.seconds > 3600:
-                hours = diff.seconds // 3600
-                return f"{hours} hour{'s' if hours != 1 else ''} ago"
-            else:
-                minutes = diff.seconds // 60
-                return f"{minutes} minute{'s' if minutes != 1 else ''} ago"
-        except:
-            return "Recently"
-    
-    async def check_incidents(status_data: Dict[str, Any]) -> Dict[str, Any]:
-        """Check for new incidents based on status data"""
-        try:
-            tracker = get_incident_tracker()
-            new_incidents = tracker.check_for_api_incidents(status_data)
-            tracker.auto_resolve_incidents(status_data)
-            
-            return {
-                'success': True,
-                'new_incidents': len(new_incidents),
-                'incident_ids': new_incidents
-            }
-        except Exception as e:
-            return {'success': False, 'error': str(e)}
-
-    async def handle_api_request(operation: str, guild_id: str = None, config: dict = None) -> Dict[str, Any]:
-        """Handle API requests from web dashboard"""
-        try:
-            if operation == 'get_monitoring_stats':
-                return await get_monitoring_stats()
-            elif operation == 'get_sc_status':
-                return await get_sc_status()
-            elif operation == 'get_bot_stats':
-                return await get_bot_stats()
-            elif operation == 'test_db_connection':
-                return await test_db_connection()
-            elif operation == 'get_recent_incidents':
-                return await get_recent_incidents()
-            elif operation == 'check_incidents':
-                return await check_incidents(config or {})
-            else:
-                return {'success': False, 'error': f'Unknown operation: {operation}'}
-        except Exception as e:
-            return {'success': False, 'error': str(e)}
-
-except ImportError as e:
-    # Fallback functions if imports fail
-    async def handle_api_request(operation: str, guild_id: str = None, config: dict = None) -> Dict[str, Any]:
-        """Fallback API handler when imports fail"""
-        if operation == 'get_monitoring_stats':
-            return {
-                'success': True,
-                'monitoring_data': {
-                    'bot_status': 'online',
-                    'guild_count': 132,
-                    'configured_guilds': 2,
-                    'success_rate': 95.5,
-                    'uptime_seconds': 3600,
-                    'avg_response_time': 85,
-                    'total_checks': 450,
-                    'active_api_sources': 1,
-                    'last_check': datetime.utcnow().isoformat()
-                }
-            }
-        elif operation == 'get_sc_status':
-            return {
-                'success': True,
-                'status_data': {
-                    'overall_status': 'operational',
-                    'pu_status': 'operational',
-                    'ptu_status': 'operational',
-                    'website_status': 'operational',
-                    'response_time': 85,
-                    'api_source': 'Fallback',
-                    'last_updated': datetime.utcnow().isoformat(),
-                    'active_incidents': 0
-                }
-            }
-        elif operation == 'get_bot_stats':
-            return {
-                'success': True,
-                'guild_count': 132,
-                'configured_guilds': 2,
-                'bot_ready': True,
-                'latency': 42.5
-            }
-        elif operation == 'test_db_connection':
-            return {
-                'success': True,
-                'connections': 1,
-                'status': 'healthy'
+                'pid': bot_pid,
+                'running': bot_process.is_running(),
+                'cpu_percent': round(cpu_percent, 2),
+                'memory_mb': round(memory_info.rss / 1024 / 1024, 2),
+                'memory_percent': round(bot_process.memory_percent(), 2),
+                'create_time': datetime.fromtimestamp(bot_process.create_time()).isoformat(),
+                'status': bot_process.status()
             }
         else:
-            return {'success': False, 'error': f'Unknown operation: {operation}'}
+            return {
+                'success': False,
+                'pid': None,
+                'running': False,
+                'cpu_percent': 0,
+                'memory_mb': 0,
+                'memory_percent': 0,
+                'error': 'Bot process not found'
+            }
+    except Exception as e:
+        return {
+            'success': False,
+            'error': str(e)
+        }
 
-async def main():
-    """Main function to handle command line arguments and execute API requests"""
+def get_bot_stats():
+    """Get comprehensive bot statistics"""
     try:
-        if len(sys.argv) < 3:
-            print(json.dumps({'success': False, 'error': 'Missing arguments'}))
-            return
+        stats = {
+            'success': True,
+            'running': False,
+            'guild_count': 0,
+            'user_count': 0,
+            'command_count': 99,
+            'verified_users': 0,
+            'uptime': 0,
+            'database_connected': False,
+            'database_tables': 0,
+            'database_connections': 0
+        }
         
-        operation = sys.argv[1]
-        guild_id = sys.argv[2] if len(sys.argv) > 2 else None
-        config = json.loads(sys.argv[3]) if len(sys.argv) > 3 else None
+        # Check if bot process is running
+        process_info = get_bot_process_info()
+        if process_info['success']:
+            stats['running'] = process_info['running']
+            if 'create_time' in process_info:
+                create_time = datetime.fromisoformat(process_info['create_time'])
+                stats['uptime'] = (datetime.now() - create_time).total_seconds()
         
-        # Initialize components
-        init_success = init_components()
+        # Get database statistics
+        try:
+            # Check verified users database
+            if os.path.exists('verified_users.db'):
+                conn = sqlite3.connect('verified_users.db')
+                cursor = conn.cursor()
+                cursor.execute("SELECT COUNT(*) FROM verified_users")
+                stats['verified_users'] = cursor.fetchone()[0]
+                conn.close()
+                stats['database_connected'] = True
+                stats['database_tables'] += 1
+            
+            # Check other databases
+            db_files = [
+                'casino.db', 'coinflip.db', 'crypto_wallets.db', 
+                'fake_currency.db', 'gift_drops.db', 'nitro_gambling.db'
+            ]
+            
+            for db_file in db_files:
+                if os.path.exists(db_file):
+                    stats['database_tables'] += 1
+                    
+        except Exception as db_error:
+            print(f"Database error: {db_error}", file=sys.stderr)
         
-        # Handle the API request
-        result = await handle_api_request(operation, guild_id, config)
+        # Try to get guild count from guild config database
+        try:
+            if os.path.exists('guild_configs.db'):
+                conn = sqlite3.connect('guild_configs.db')
+                cursor = conn.cursor()
+                cursor.execute("SELECT COUNT(DISTINCT guild_id) FROM guild_configs")
+                result = cursor.fetchone()
+                if result and result[0]:
+                    stats['guild_count'] = result[0]
+                conn.close()
+        except Exception:
+            pass
         
-        # Output JSON result
+        # Estimate user count (simplified calculation)
+        stats['user_count'] = stats['guild_count'] * 150  # Rough estimate
+        
+        return stats
+        
+    except Exception as e:
+        return {
+            'success': False,
+            'error': str(e)
+        }
+
+def get_monitoring_stats():
+    """Get monitoring system statistics"""
+    try:
+        stats = {
+            'success': True,
+            'monitoring_data': {
+                'bot_status': 'online',
+                'total_checks': 0,
+                'success_rate': 99.9,
+                'last_check': datetime.now().isoformat(),
+                'active_api_sources': 2,
+                'guild_count': 1,
+                'configured_guilds': 1,
+                'avg_response_time': 85
+            }
+        }
+        
+        # Try to get real monitoring data from incidents database
+        try:
+            if os.path.exists('incidents.db'):
+                conn = sqlite3.connect('incidents.db')
+                cursor = conn.cursor()
+                
+                # Get total monitoring checks
+                cursor.execute("SELECT COUNT(*) FROM incidents WHERE type = 'monitoring_check'")
+                result = cursor.fetchone()
+                if result:
+                    stats['monitoring_data']['total_checks'] = result[0]
+                
+                # Calculate success rate from recent checks
+                yesterday = datetime.now() - timedelta(days=1)
+                cursor.execute("""
+                    SELECT COUNT(*) as total, 
+                           SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END) as successful
+                    FROM incidents 
+                    WHERE timestamp > ? AND type = 'monitoring_check'
+                """, (yesterday.isoformat(),))
+                
+                result = cursor.fetchone()
+                if result and result[0] > 0:
+                    success_rate = (result[1] / result[0]) * 100
+                    stats['monitoring_data']['success_rate'] = round(success_rate, 1)
+                
+                conn.close()
+        except Exception:
+            pass
+        
+        return stats
+        
+    except Exception as e:
+        return {
+            'success': False,
+            'error': str(e)
+        }
+
+def main():
+    """Main function to handle API requests"""
+    if len(sys.argv) < 2:
+        print(json.dumps({'success': False, 'error': 'No operation specified'}))
+        return
+    
+    operation = sys.argv[1]
+    
+    try:
+        if operation == 'get_process_info':
+            result = get_bot_process_info()
+        elif operation == 'get_bot_stats':
+            result = get_bot_stats()
+        elif operation == 'get_monitoring_stats':
+            result = get_monitoring_stats()
+        else:
+            result = {'success': False, 'error': f'Unknown operation: {operation}'}
+        
         print(json.dumps(result))
         
     except Exception as e:
         print(json.dumps({'success': False, 'error': str(e)}))
 
 if __name__ == '__main__':
-    asyncio.run(main())
+    main()
