@@ -1,0 +1,607 @@
+// CARTEL Bot Management Panel JavaScript
+class ManagementPanel {
+    constructor() {
+        this.botProcess = null;
+        this.webProcess = null;
+        this.isAuthenticated = false;
+        this.userPermissions = [];
+        this.refreshInterval = null;
+        this.init();
+    }
+
+    init() {
+        this.checkAuthentication();
+        this.setupEventListeners();
+        this.startAutoRefresh();
+        this.initializeCharts();
+    }
+
+    // Authentication System
+    async checkAuthentication() {
+        try {
+            const response = await fetch('/api/auth/check');
+            const data = await response.json();
+            
+            if (data.authenticated && data.isBotManager) {
+                this.isAuthenticated = true;
+                this.userPermissions = data.permissions || [];
+                this.showManagementPanel();
+                this.loadDashboardData();
+            } else {
+                this.showLoginPrompt();
+            }
+        } catch (error) {
+            console.error('Authentication check failed:', error);
+            this.showLoginPrompt();
+        }
+    }
+
+    showLoginPrompt() {
+        document.body.innerHTML = `
+            <div style="display: flex; justify-content: center; align-items: center; min-height: 100vh; background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);">
+                <div style="background: rgba(255, 255, 255, 0.1); padding: 40px; border-radius: 15px; text-align: center; backdrop-filter: blur(10px);">
+                    <div style="color: #64b5f6; font-size: 3rem; margin-bottom: 20px;">
+                        <i class="fas fa-robot"></i>
+                    </div>
+                    <h1 style="color: white; margin-bottom: 10px;">CARTEL Bot Management</h1>
+                    <p style="color: rgba(255, 255, 255, 0.8); margin-bottom: 30px;">Bot Manager Access Required</p>
+                    <button onclick="loginWithDiscord()" class="btn btn-primary" style="padding: 15px 30px; font-size: 1.1rem;">
+                        <i class="fab fa-discord"></i> Login with Discord
+                    </button>
+                    <p style="color: rgba(255, 255, 255, 0.6); margin-top: 20px; font-size: 0.9rem;">
+                        Only authorized bot managers can access this panel
+                    </p>
+                </div>
+            </div>
+        `;
+    }
+
+    showManagementPanel() {
+        // Management panel is already in HTML, just ensure it's visible
+        document.querySelector('.main-content').style.display = 'block';
+        document.querySelector('.sidebar').style.display = 'block';
+    }
+
+    // Bot Control Functions
+    async startBotProcess() {
+        this.addConsoleMessage('Starting Discord bot...', 'info');
+        try {
+            const response = await fetch('/api/bot/start', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                this.addConsoleMessage(`Bot started successfully (PID: ${data.pid})`, 'success');
+                this.updateBotStatus('running', data.pid);
+            } else {
+                this.addConsoleMessage(`Failed to start bot: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.addConsoleMessage(`Error starting bot: ${error.message}`, 'error');
+        }
+    }
+
+    async stopBotProcess() {
+        this.addConsoleMessage('Stopping Discord bot...', 'info');
+        try {
+            const response = await fetch('/api/bot/stop', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                this.addConsoleMessage('Bot stopped successfully', 'success');
+                this.updateBotStatus('stopped', null);
+            } else {
+                this.addConsoleMessage(`Failed to stop bot: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.addConsoleMessage(`Error stopping bot: ${error.message}`, 'error');
+        }
+    }
+
+    async restartBotProcess() {
+        this.addConsoleMessage('Restarting Discord bot...', 'info');
+        await this.stopBotProcess();
+        setTimeout(() => {
+            this.startBotProcess();
+        }, 2000);
+    }
+
+    async killBotProcess() {
+        this.addConsoleMessage('Force stopping bot process...', 'warning');
+        try {
+            const response = await fetch('/api/bot/kill', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                this.addConsoleMessage('Bot process terminated', 'success');
+                this.updateBotStatus('stopped', null);
+            } else {
+                this.addConsoleMessage(`Failed to kill bot: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.addConsoleMessage(`Error killing bot: ${error.message}`, 'error');
+        }
+    }
+
+    async syncBotCommands() {
+        this.addConsoleMessage('Synchronizing Discord commands...', 'info');
+        try {
+            const response = await fetch('/api/bot/sync-commands', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                this.addConsoleMessage(`Commands synchronized: ${data.count} commands`, 'success');
+            } else {
+                this.addConsoleMessage(`Failed to sync commands: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.addConsoleMessage(`Error syncing commands: ${error.message}`, 'error');
+        }
+    }
+
+    async executeCommand() {
+        const command = document.getElementById('console-command').value;
+        if (!command.trim()) return;
+
+        this.addConsoleMessage(`> ${command}`, 'info');
+        document.getElementById('console-command').value = '';
+
+        try {
+            const response = await fetch('/api/system/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ command })
+            });
+            const data = await response.json();
+            
+            if (data.success) {
+                this.addConsoleMessage(data.output || 'Command executed successfully', 'success');
+            } else {
+                this.addConsoleMessage(`Command failed: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.addConsoleMessage(`Error executing command: ${error.message}`, 'error');
+        }
+    }
+
+    // Configuration Management
+    async saveBotConfig(event) {
+        event.preventDefault();
+        const formData = new FormData(event.target);
+        const config = Object.fromEntries(formData);
+
+        try {
+            const response = await fetch('/api/config/bot', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(config)
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                this.showNotification('Bot configuration saved successfully', 'success');
+            } else {
+                this.showNotification(`Failed to save configuration: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.showNotification(`Error saving configuration: ${error.message}`, 'error');
+        }
+    }
+
+    async saveSecrets() {
+        const secrets = {
+            openaiKey: document.getElementById('openai-key').value,
+            twitchClientId: document.getElementById('twitch-client-id').value,
+            twitchClientSecret: document.getElementById('twitch-client-secret').value,
+            starcitizenKey: document.getElementById('starcitizen-key').value,
+            coingeckoKey: document.getElementById('coingecko-key').value
+        };
+
+        try {
+            const response = await fetch('/api/config/secrets', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(secrets)
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                this.showNotification('API keys saved successfully', 'success');
+            } else {
+                this.showNotification(`Failed to save API keys: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.showNotification(`Error saving API keys: ${error.message}`, 'error');
+        }
+    }
+
+    async saveDbConfig(event) {
+        event.preventDefault();
+        const formData = new FormData(event.target);
+        const dbConfig = Object.fromEntries(formData);
+
+        try {
+            const response = await fetch('/api/config/database', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dbConfig)
+            });
+            const data = await response.json();
+
+            if (data.success) {
+                this.showNotification('Database configuration saved successfully', 'success');
+            } else {
+                this.showNotification(`Failed to save database config: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.showNotification(`Error saving database config: ${error.message}`, 'error');
+        }
+    }
+
+    // Status and Monitoring
+    async loadDashboardData() {
+        try {
+            const response = await fetch('/api/status/dashboard');
+            const data = await response.json();
+
+            if (data.success) {
+                this.updateDashboardStats(data.stats);
+                this.updateServiceStatus(data.services);
+            }
+        } catch (error) {
+            console.error('Failed to load dashboard data:', error);
+        }
+    }
+
+    updateDashboardStats(stats) {
+        document.getElementById('bot-status').textContent = stats.botStatus || 'Unknown';
+        document.getElementById('guild-count').textContent = stats.guildCount || '0';
+        document.getElementById('uptime').textContent = this.formatUptime(stats.uptime || 0);
+        document.getElementById('db-status').textContent = stats.dbStatus || 'Unknown';
+    }
+
+    updateServiceStatus(services) {
+        Object.keys(services).forEach(service => {
+            const element = document.getElementById(`${service}-service-status`);
+            if (element) {
+                element.textContent = services[service].status;
+                element.className = `service-status ${services[service].status === 'Online' ? 'online' : 'offline'}`;
+            }
+        });
+    }
+
+    // UI Helper Functions
+    addConsoleMessage(message, type = 'info') {
+        const console = document.getElementById('bot-console');
+        const timestamp = new Date().toLocaleTimeString();
+        const line = document.createElement('div');
+        line.className = `console-line ${type}`;
+        line.textContent = `[${timestamp}] ${message}`;
+        
+        console.appendChild(line);
+        console.scrollTop = console.scrollHeight;
+
+        // Keep only last 100 messages
+        while (console.children.length > 100) {
+            console.removeChild(console.firstChild);
+        }
+    }
+
+    updateBotStatus(status, pid) {
+        const statusElement = document.getElementById('control-bot-status');
+        const pidElement = document.getElementById('control-bot-pid');
+        
+        if (statusElement) {
+            statusElement.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+        }
+        if (pidElement) {
+            pidElement.textContent = pid || 'N/A';
+        }
+
+        // Update service badge
+        const badge = document.getElementById('bot-badge');
+        if (badge) {
+            badge.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+            badge.className = `service-badge ${status === 'running' ? 'running' : 'stopped'}`;
+        }
+    }
+
+    showNotification(message, type = 'info') {
+        // Create notification element
+        const notification = document.createElement('div');
+        notification.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 8px;
+            color: white;
+            font-weight: 500;
+            z-index: 1000;
+            background: ${type === 'success' ? '#4caf50' : type === 'error' ? '#f44336' : '#2196f3'};
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+        `;
+        notification.textContent = message;
+        
+        document.body.appendChild(notification);
+        
+        // Remove after 3 seconds
+        setTimeout(() => {
+            notification.style.opacity = '0';
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            }, 300);
+        }, 3000);
+    }
+
+    formatUptime(seconds) {
+        const days = Math.floor(seconds / 86400);
+        const hours = Math.floor((seconds % 86400) / 3600);
+        const minutes = Math.floor((seconds % 3600) / 60);
+        
+        if (days > 0) return `${days}d ${hours}h ${minutes}m`;
+        if (hours > 0) return `${hours}h ${minutes}m`;
+        return `${minutes}m`;
+    }
+
+    // Navigation
+    setupEventListeners() {
+        // Handle navigation
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const section = link.getAttribute('onclick').match(/'([^']+)'/)[1];
+                this.showSection(section);
+            });
+        });
+
+        // Handle console command input
+        const commandInput = document.getElementById('console-command');
+        if (commandInput) {
+            commandInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    this.executeCommand();
+                }
+            });
+        }
+    }
+
+    showSection(sectionName) {
+        // Hide all sections
+        document.querySelectorAll('.content-section').forEach(section => {
+            section.classList.remove('active');
+        });
+        
+        // Show selected section
+        const targetSection = document.getElementById(sectionName);
+        if (targetSection) {
+            targetSection.classList.add('active');
+        }
+
+        // Update navigation
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.classList.remove('active');
+        });
+        
+        const activeLink = document.querySelector(`[onclick*="${sectionName}"]`);
+        if (activeLink) {
+            activeLink.classList.add('active');
+        }
+
+        // Update page title
+        const titles = {
+            dashboard: 'Dashboard',
+            control: 'Bot Control',
+            setup: 'Bot Setup',
+            secrets: 'API Keys',
+            database: 'Database',
+            monitoring: 'Monitoring',
+            logs: 'Logs',
+            services: 'Services'
+        };
+        
+        document.getElementById('page-title').textContent = titles[sectionName] || 'Management';
+    }
+
+    // Auto-refresh functionality
+    startAutoRefresh() {
+        this.refreshInterval = setInterval(() => {
+            if (this.isAuthenticated) {
+                this.loadDashboardData();
+                this.refreshLogs();
+            }
+        }, 5000); // Refresh every 5 seconds
+    }
+
+    async refreshLogs() {
+        try {
+            const response = await fetch('/api/logs/recent');
+            const data = await response.json();
+            
+            if (data.success && data.logs) {
+                const logContent = document.getElementById('log-content');
+                if (logContent) {
+                    logContent.innerHTML = data.logs.map(log => 
+                        `<div class="log-entry ${log.level}">[${log.timestamp}] ${log.message}</div>`
+                    ).join('');
+                }
+            }
+        } catch (error) {
+            console.error('Failed to refresh logs:', error);
+        }
+    }
+
+    // Chart initialization
+    initializeCharts() {
+        // Initialize charts when sections become visible
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const chartId = entry.target.id;
+                    if (chartId && !entry.target.chart) {
+                        this.createChart(chartId);
+                    }
+                }
+            });
+        });
+
+        // Observe all canvas elements
+        document.querySelectorAll('canvas').forEach(canvas => {
+            observer.observe(canvas);
+        });
+    }
+
+    createChart(chartId) {
+        const ctx = document.getElementById(chartId);
+        if (!ctx) return;
+
+        const config = this.getChartConfig(chartId);
+        ctx.chart = new Chart(ctx, config);
+    }
+
+    getChartConfig(chartId) {
+        const commonOptions = {
+            responsive: true,
+            plugins: {
+                legend: {
+                    labels: { color: '#ffffff' }
+                }
+            },
+            scales: {
+                y: {
+                    grid: { color: 'rgba(255,255,255,0.1)' },
+                    ticks: { color: '#ffffff' }
+                },
+                x: {
+                    grid: { color: 'rgba(255,255,255,0.1)' },
+                    ticks: { color: '#ffffff' }
+                }
+            }
+        };
+
+        switch (chartId) {
+            case 'healthChart':
+                return {
+                    type: 'line',
+                    data: {
+                        labels: ['1m', '2m', '3m', '4m', '5m'],
+                        datasets: [{
+                            label: 'System Health',
+                            data: [95, 97, 94, 98, 96],
+                            borderColor: '#4caf50',
+                            backgroundColor: 'rgba(76, 175, 80, 0.1)',
+                            tension: 0.4
+                        }]
+                    },
+                    options: commonOptions
+                };
+            case 'performanceChart':
+                return {
+                    type: 'line',
+                    data: {
+                        labels: ['1m', '2m', '3m', '4m', '5m'],
+                        datasets: [{
+                            label: 'Response Time (ms)',
+                            data: [120, 115, 130, 110, 125],
+                            borderColor: '#2196f3',
+                            backgroundColor: 'rgba(33, 150, 243, 0.1)',
+                            tension: 0.4
+                        }]
+                    },
+                    options: commonOptions
+                };
+            case 'memoryChart':
+                return {
+                    type: 'line',
+                    data: {
+                        labels: ['1m', '2m', '3m', '4m', '5m'],
+                        datasets: [{
+                            label: 'Memory Usage (%)',
+                            data: [65, 68, 70, 67, 69],
+                            borderColor: '#ff9800',
+                            backgroundColor: 'rgba(255, 152, 0, 0.1)',
+                            tension: 0.4
+                        }]
+                    },
+                    options: commonOptions
+                };
+            default:
+                return {
+                    type: 'line',
+                    data: { labels: [], datasets: [] },
+                    options: commonOptions
+                };
+        }
+    }
+}
+
+// Mobile Navigation Functions
+function toggleMobileNav() {
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.querySelector('.mobile-backdrop');
+    
+    sidebar.classList.toggle('open');
+    backdrop.classList.toggle('show');
+}
+
+function closeMobileNav() {
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.querySelector('.mobile-backdrop');
+    
+    sidebar.classList.remove('open');
+    backdrop.classList.remove('show');
+}
+
+// Global functions
+function loginWithDiscord() {
+    window.location.href = '/auth/discord';
+}
+
+function showSection(section) {
+    if (window.managementPanel) {
+        window.managementPanel.showSection(section);
+    }
+    
+    // Close mobile nav when section is selected
+    if (window.innerWidth <= 900) {
+        closeMobileNav();
+    }
+}
+
+function generateSessionSecret() {
+    const secret = Array.from(crypto.getRandomValues(new Uint8Array(32)))
+        .map(b => b.toString(16).padStart(2, '0')).join('');
+    document.getElementById('session-secret').value = secret;
+}
+
+function switchDbTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.db-tab-content').forEach(content => content.classList.remove('active'));
+    
+    document.querySelector(`[onclick*="${tab}"]`).classList.add('active');
+    document.getElementById(`${tab}-tab`).classList.add('active');
+}
+
+// Bot control functions
+function startBotProcess() { window.managementPanel?.startBotProcess(); }
+function stopBotProcess() { window.managementPanel?.stopBotProcess(); }
+function restartBotProcess() { window.managementPanel?.restartBotProcess(); }
+function killBotProcess() { window.managementPanel?.killBotProcess(); }
+function syncBotCommands() { window.managementPanel?.syncBotCommands(); }
+function executeCommand() { window.managementPanel?.executeCommand(); }
+
+// Configuration functions
+function saveBotConfig(event) { window.managementPanel?.saveBotConfig(event); }
+function saveSecrets() { window.managementPanel?.saveSecrets(); }
+function saveDbConfig(event) { window.managementPanel?.saveDbConfig(event); }
+
+// Utility functions
+function refreshData() { window.managementPanel?.loadDashboardData(); }
+function refreshLogs() { window.managementPanel?.refreshLogs(); }
+
+// Initialize management panel when page loads
+document.addEventListener('DOMContentLoaded', () => {
+    window.managementPanel = new ManagementPanel();
+});
