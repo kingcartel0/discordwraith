@@ -856,8 +856,21 @@ class CoinflipVersusChoiceView(discord.ui.View):
         # Check if both users have made their choices
         updated_challenge = self.coinflip_system.get_challenge(self.challenge_id)
         if updated_challenge['challenger_choice'] and updated_challenge['challenged_choice']:
+            # For versus mode, calculate actual transfer amount (total of both balances)
+            transfer_amount = None
+            if updated_challenge['amount'] < 0.001:  # Versus mode
+                # Get balances for both users
+                if updated_challenge['mode'] == 'real':
+                    challenger_balance = self.casino_system.get_balance(updated_challenge['challenger_id']).get(updated_challenge['currency'], 0)
+                    challenged_balance = self.casino_system.get_balance(updated_challenge['challenged_id']).get(updated_challenge['currency'], 0)
+                else:
+                    challenger_balance = self.fake_currency_system.get_balance(updated_challenge['challenger_id'], updated_challenge['guild_id'])
+                    challenged_balance = self.fake_currency_system.get_balance(updated_challenge['challenged_id'], updated_challenge['guild_id'])
+                
+                transfer_amount = challenger_balance + challenged_balance
+            
             # Execute the flip with balance transfer
-            result = await self.coinflip_system.execute_flip(self.challenge_id)
+            result = self.coinflip_system.execute_flip(self.challenge_id, transfer_amount)
             
             if result:
                 # Get user objects for display
