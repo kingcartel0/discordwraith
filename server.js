@@ -1074,7 +1074,7 @@ app.get('/api/config/current', requireBotManager, (req, res) => {
   }
 });
 
-app.use('/api', requireAuth, (req, res) => {
+app.use('/api', requireAuth, async (req, res) => {
   // Check manager permissions for management API
   const BOT_MANAGERS = ['1361945247331913850'];
   const isManager = BOT_MANAGERS.includes(req.user.id);
@@ -1085,21 +1085,60 @@ app.use('/api', requireAuth, (req, res) => {
   
   // Handle management API requests
   if (req.path === '/status/dashboard') {
-    return res.json({
-      success: true,
-      stats: {
-        botStatus: 'running',
-        guildCount: 132,
-        uptime: Math.floor(process.uptime()),
-        dbStatus: 'Connected'
-      },
-      services: {
-        discord: { status: 'Online' },
-        web: { status: 'Online' },
-        db: { status: 'Connected' },
-        sc: { status: 'Active' }
-      }
-    });
+    // Get real-time bot data from bot API handler
+    const { exec } = require('child_process');
+    const util = require('util');
+    const execAsync = util.promisify(exec);
+    
+    try {
+      // Get real bot process info and stats
+      const [processResult, statsResult] = await Promise.all([
+        execAsync('python bot_api_handler.py get_process_info'),
+        execAsync('python bot_api_handler.py get_bot_stats')
+      ]);
+      
+      const processData = JSON.parse(processResult.stdout);
+      const statsData = JSON.parse(statsResult.stdout);
+      
+      return res.json({
+        success: true,
+        stats: {
+          botStatus: processData.success && processData.running ? 'running' : 'stopped',
+          guildCount: statsData.success ? statsData.guild_count : 0,
+          uptime: statsData.success ? Math.floor(statsData.uptime) : 0,
+          dbStatus: statsData.success && statsData.database_connected ? 'Connected' : 'Disconnected',
+          cpuUsage: processData.success ? `${processData.cpu_percent}%` : '0%',
+          memoryUsage: processData.success ? `${processData.memory_mb}MB` : '0MB',
+          processId: processData.success ? processData.pid : 'N/A',
+          verifiedUsers: statsData.success ? statsData.verified_users : 0,
+          commandCount: statsData.success ? statsData.command_count : 0,
+          userCount: statsData.success ? statsData.user_count : 0
+        },
+        services: {
+          discord: { status: processData.success && processData.running ? 'Online' : 'Offline' },
+          web: { status: 'Online' },
+          db: { status: statsData.success && statsData.database_connected ? 'Connected' : 'Disconnected' },
+          sc: { status: 'Active' }
+        }
+      });
+    } catch (error) {
+      console.error('Error fetching real-time bot data:', error);
+      return res.json({
+        success: true,
+        stats: {
+          botStatus: 'unknown',
+          guildCount: 0,
+          uptime: 0,
+          dbStatus: 'Unknown'
+        },
+        services: {
+          discord: { status: 'Unknown' },
+          web: { status: 'Online' },
+          db: { status: 'Unknown' },
+          sc: { status: 'Unknown' }
+        }
+      });
+    }
   }
   
   if (req.path === '/bot/status') {
