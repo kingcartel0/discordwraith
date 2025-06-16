@@ -173,12 +173,8 @@ class SCStatusMonitor:
             if not guilds_with_updates:
                 return
             
-            # Send comprehensive monitoring embed with throttling (every 2 minutes)
-            await self.send_monitoring_status_embed(guilds_with_updates, status_data)
-            
-            # Force send status update every 6th check (3 minutes) regardless of changes
-            if self.check_count % 6 == 0:
-                await self.send_forced_status_update(guilds_with_updates, status_data)
+            # Only send status updates when there are meaningful changes
+            # Remove regular monitoring embeds and forced updates to reduce spam
             
             # Check for new incidents/announcements
             incidents = status_data.get('incidents', [])
@@ -649,30 +645,179 @@ class SCStatusMonitor:
         return status_map.get(status, status.replace('_', ' ').title())
     
     async def check_status_changes(self, guilds: List[Dict], current_status: Dict[str, Dict]):
-        """Check for status changes and send updates"""
+        """Check for meaningful operational status changes and send updates only when services go down/up/degraded"""
         if not self.last_status_check:
             self.last_status_check = current_status
             return
         
-        changes = []
+        meaningful_changes = []
         for component_key, current_data in current_status.items():
             if component_key in self.last_status_check:
                 last_status = self.last_status_check[component_key].get('status')
                 current_status_val = current_data.get('status')
                 
-                if last_status != current_status_val:
-                    changes.append({
+                # Only care about meaningful operational state changes
+                if last_status != current_status_val and self.is_meaningful_change(last_status, current_status_val):
+                    meaningful_changes.append({
                         'component': component_key,
                         'name': current_data.get('name'),
                         'old_status': last_status,
                         'new_status': current_status_val,
-                        'updated_at': current_data.get('updated_at')
+                        'old_display': self.get_status_display(last_status),
+                        'new_display': self.get_status_display(current_status_val),
+                        'updated_at': current_data.get('updated_at'),
+                        'severity': self.get_change_severity(last_status, current_status_val)
                     })
         
-        if changes:
-            await self.send_status_change_update(guilds, changes, current_status)
+        # Only send notifications for meaningful changes
+        if meaningful_changes:
+            await self.send_meaningful_status_change_update(guilds, meaningful_changes, current_status)
         
         self.last_status_check = current_status
+    
+    def is_meaningful_change(self, old_status: str, new_status: str) -> bool:
+        """Determine if a status change is meaningful enough to notify users"""
+        # Define operational health categories
+        healthy_states = ['operational']
+        degraded_states = ['degraded_performance', 'under_maintenance']
+        problem_states = ['partial_outage', 'major_outage']
+        
+        def get_health_category(status):
+            if status in healthy_states:
+                return 'healthy'
+            elif status in degraded_states:
+                return 'degraded'
+            elif status in problem_states:
+                return 'problem'
+            else:
+                return 'unknown'
+        
+        old_category = get_health_category(old_status)
+        new_category = get_health_category(new_status)
+        
+        # Only notify on transitions between different health categories
+        return old_category != new_category
+    
+    def get_change_severity(self, old_status: str, new_status: str) -> str:
+        """Get severity level of status change"""
+        problem_states = ['partial_outage', 'major_outage']
+        
+        if new_status in problem_states:
+            return 'critical'  # Service going down
+        elif old_status in problem_states and new_status == 'operational':
+            return 'resolved'  # Service recovering
+        elif new_status == 'degraded_performance':
+            return 'warning'   # Service degrading
+        else:
+            return 'info'      # Other changes
+    
+    async def send_meaningful_status_change_update(self, guilds: List[Dict], changes: List[Dict], current_status: Dict):
+        """Send notifications only for meaningful operational status changes"""
+        import discord
+        
+        try:
+            # Group changes by severity
+            critical_changes = [c for c in changes if c['severity'] == 'critical']
+            resolved_changes = [c for c in changes if c['severity'] == 'resolved']
+            warning_changes = [c for c in changes if c['severity'] == 'warning']
+            
+            # Determine overall notification color and title
+            if critical_changes:
+                color = 0xFF3B30  # Red
+                title = "🚨 Star Citizen Service Alert"
+                priority = "CRITICAL"
+            elif warning_changes:
+                color = 0xFF9500  # Orange
+                title = "⚠️ Star Citizen Service Update"
+                priority = "WARNING"
+            elif resolved_changes:
+                color = 0x34C759  # Green
+                title = "✅ Star Citizen Service Recovered"
+                priority = "RESOLVED"
+            else:
+                color = 0x007AFF  # Blue
+                title = "ℹ️ Star Citizen Service Update"
+                priority = "INFO"
+            
+            embed = discord.Embed(
+                title=title,
+                color=color,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            # Add changes by priority
+            if critical_changes:
+                critical_list = []
+                for change in critical_changes:
+                    critical_list.append(f"🔴 **{change['name']}**: {change['old_display']} → {change['new_display']}")
+                embed.add_field(
+                    name="🚨 Services Now Offline",
+                    value="\n".join(critical_list),
+                    inline=False
+                )
+            
+            if warning_changes:
+                warning_list = []
+                for change in warning_changes:
+                    warning_list.append(f"🟡 **{change['name']}**: {change['old_display']} → {change['new_display']}")
+                embed.add_field(
+                    name="⚠️ Services Now Degraded",
+                    value="\n".join(warning_list),
+                    inline=False
+                )
+            
+            if resolved_changes:
+                resolved_list = []
+                for change in resolved_changes:
+                    resolved_list.append(f"✅ **{change['name']}**: {change['old_display']} → {change['new_display']}")
+                embed.add_field(
+                    name="✅ Services Recovered",
+                    value="\n".join(resolved_list),
+                    inline=False
+                )
+            
+            # Add monitoring info
+            embed.add_field(
+                name="Monitoring Info",
+                value=f"Alert Priority: **{priority}** • Check #{self.check_count}",
+                inline=False
+            )
+            
+            embed.set_footer(text="Star Citizen Status Monitor • Operational Change Alert")
+            
+            # Send to all configured update channels
+            sent_count = 0
+            for guild_info in guilds:
+                try:
+                    channel_id = guild_info.get('updates_channel_id')
+                    if not channel_id:
+                        continue
+                        
+                    channel = self.bot.get_channel(channel_id)
+                    if not channel:
+                        logger.warning(f"Could not find updates channel {channel_id} in guild {guild_info.get('guild_name', 'Unknown')}")
+                        continue
+                        
+                    # Check permissions
+                    if hasattr(channel, 'permissions_for'):
+                        bot_permissions = channel.permissions_for(channel.guild.me)
+                        if not bot_permissions.send_messages:
+                            logger.warning(f"No permission to send messages in updates channel {channel_id}")
+                            continue
+                    
+                    await channel.send(embed=embed)
+                    sent_count += 1
+                    logger.info(f"Sent meaningful status change alert to updates channel #{channel.name} in {guild_info.get('guild_name', 'Unknown Guild')}")
+                    
+                except Exception as e:
+                    channel_id = guild_info.get('updates_channel_id', 'Unknown')
+                    logger.error(f"Failed to send status change alert to updates channel {channel_id}: {e}")
+            
+            if sent_count > 0:
+                logger.info(f"Meaningful status change alert sent to {sent_count}/{len(guilds)} update channels")
+                
+        except Exception as e:
+            logger.error(f"Error sending meaningful status change update: {e}")
     
     async def send_incident_update(self, guilds: List[Dict], incident: Dict):
         """Send incident update to all configured channels"""
