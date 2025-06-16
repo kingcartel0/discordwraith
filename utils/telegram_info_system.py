@@ -69,6 +69,7 @@ class TelegramInfoSystem:
                 return advanced_info
             
             return {
+                "found": False,
                 "username": username,
                 "status": "Profile not found or private",
                 "profile_url": f"https://t.me/{username}",
@@ -164,6 +165,7 @@ class TelegramInfoSystem:
                             # Basic existence check
                             if username.lower() in html_content.lower():
                                 return {
+                                    "found": True,
                                     "username": username,
                                     "display_name": username.title(),
                                     "description": "Profile detected via advanced search",
@@ -187,6 +189,7 @@ class TelegramInfoSystem:
         """Parse Telegram profile information from HTML"""
         try:
             profile_info = {
+                "found": True,
                 "username": username,
                 "display_name": "Unknown",
                 "description": "No description available",

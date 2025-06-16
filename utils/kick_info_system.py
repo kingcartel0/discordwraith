@@ -64,6 +64,7 @@ class KickInfoSystem:
                 return profile_info
             else:
                 return {
+                    "found": False,
                     "username": username,
                     "status": "Profile not found or private",
                     "profile_url": f"https://kick.com/{username}",
