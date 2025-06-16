@@ -1134,6 +1134,26 @@
                         <button type="button" class="btn btn-secondary" onclick="loadCurrentConfig()">Load Current</button>
                     </div>
                 </form>
+
+                <h3 style="margin-top: 40px;">Guild Configuration</h3>
+                <form id="guild-config-form" onsubmit="saveGuildConfig(event)">
+                    <div class="form-group">
+                        <label for="sc-organization">Star Citizen Organization</label>
+                        <input type="text" id="sc-organization" name="sc-organization" placeholder="CARTEL">
+                        <span class="help-text">Default organization name for verification</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="verified-role">Verified Role Name</label>
+                        <input type="text" id="verified-role" name="verified-role" placeholder="Verified">
+                        <span class="help-text">Role assigned to verified users</span>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save Guild Settings</button>
+                        <button type="button" class="btn btn-secondary" onclick="loadCurrentGuildConfig()">Load Current</button>
+                    </div>
+                </form>
             </div>
         </section>
 

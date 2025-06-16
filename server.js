@@ -863,6 +863,59 @@ app.post('/api/config/database', requireBotManager, (req, res) => {
   }
 });
 
+app.post('/api/config/guild', requireBotManager, (req, res) => {
+  try {
+    const guildConfig = req.body;
+    console.log('Saving guild configuration:', guildConfig);
+    
+    // Update environment variables
+    let envContent = '';
+    try {
+      envContent = fs.readFileSync('.env', 'utf8');
+    } catch (e) {
+      // File doesn't exist, create new
+    }
+    
+    const envVars = {};
+    envContent.split('\n').forEach(line => {
+      const [key, ...valueParts] = line.split('=');
+      if (key && valueParts.length > 0) {
+        envVars[key] = valueParts.join('=');
+      }
+    });
+    
+    // Update with new guild values
+    if (guildConfig['sc-organization']) envVars['SC_ORGANIZATION'] = guildConfig['sc-organization'];
+    if (guildConfig['verified-role']) envVars['VERIFIED_ROLE_NAME'] = guildConfig['verified-role'];
+    
+    const finalContent = Object.entries(envVars)
+      .map(([key, value]) => `${key}=${value}`)
+      .join('\n');
+    
+    fs.writeFileSync('.env', finalContent);
+    
+    res.json({ success: true, message: 'Guild configuration saved successfully' });
+  } catch (error) {
+    console.error('Error saving guild config:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/config/guild', requireBotManager, (req, res) => {
+  try {
+    // Load current guild configuration from environment
+    const config = {
+      organization: process.env.SC_ORGANIZATION || '',
+      verifiedRole: process.env.VERIFIED_ROLE_NAME || ''
+    };
+    
+    res.json({ success: true, config });
+  } catch (error) {
+    console.error('Error loading guild config:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Bot control endpoints
 app.post('/api/bot/start', requireBotManager, (req, res) => {
   try {
