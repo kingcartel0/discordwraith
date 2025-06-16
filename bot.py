@@ -42,6 +42,7 @@ from utils.nitro_gambling import NitroGamblingSystem
 from utils.nitro_gambling_views import NitroGamblingView, NitroSettingsView
 from utils.gift_drop_system import GiftDropSystem
 from utils.drug_info_system import drug_info_system
+from utils.telegram_info_system import telegram_info_system
 import signal
 import atexit
 import time
@@ -3660,6 +3661,41 @@ async def slash_drug_info(interaction: discord.Interaction, substance: str):
             value="• SAMHSA National Helpline: 1-800-662-4357\n"
                   "• Crisis Text Line: Text HOME to 741741\n"
                   "• Poison Control: 1-800-222-1222",
+            inline=False
+        )
+        
+        await interaction.followup.send(embed=error_embed)
+
+@bot.tree.command(name="telegram-profile", description="Get Telegram profile information and direct link")
+@app_commands.describe(username="Telegram username (with or without @)")
+async def slash_telegram_profile(interaction: discord.Interaction, username: str):
+    """Get Telegram profile information with direct profile link"""
+    await interaction.response.defer()
+    
+    try:
+        # Get Telegram profile information
+        info = await telegram_info_system.get_telegram_profile_info(username)
+        
+        # Create embed and view with profile button
+        embed = telegram_info_system.create_profile_embed(username, info)
+        view = telegram_info_system.create_profile_view(username, info)
+        
+        await interaction.followup.send(embed=embed, view=view)
+        
+    except Exception as e:
+        logger.error(f"Error in Telegram profile lookup: {e}")
+        
+        error_embed = discord.Embed(
+            title="❌ Profile Lookup Failed",
+            description="Unable to retrieve Telegram profile information at this time.",
+            color=0xff0000
+        )
+        
+        error_embed.add_field(
+            name="💡 Try Again",
+            value="• Verify the username is correct\n"
+                  "• Check if the profile is public\n"
+                  "• Wait a moment and try again",
             inline=False
         )
         
