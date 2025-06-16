@@ -829,6 +829,139 @@ class ManagementPanel {
                 };
         }
     }
+
+    // API Keys (Secrets) Management
+    async saveSecrets() {
+        try {
+            const secrets = {
+                openaiKey: document.getElementById('openai-key')?.value || '',
+                twitchClientId: document.getElementById('twitch-client-id')?.value || '',
+                twitchClientSecret: document.getElementById('twitch-client-secret')?.value || '',
+                starcitizenKey: document.getElementById('starcitizen-key')?.value || '',
+                coingeckoKey: document.getElementById('coingecko-key')?.value || ''
+            };
+
+            const response = await fetch('/api/config/secrets', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(secrets)
+            });
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showNotification('API keys saved successfully', 'success');
+            } else {
+                this.showNotification(`Failed to save secrets: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.showNotification(`Error saving secrets: ${error.message}`, 'error');
+        }
+    }
+
+    async testAPIs() {
+        this.showNotification('Testing API connections...', 'info');
+        try {
+            const response = await fetch('/api/test/apis', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                const results = data.results || {};
+                let message = 'API Test Results:\n';
+                Object.entries(results).forEach(([api, status]) => {
+                    message += `${api}: ${status}\n`;
+                });
+                this.showNotification('API tests completed', 'success');
+                this.addConsoleMessage(message, 'info');
+            } else {
+                this.showNotification(`API tests failed: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.showNotification(`Error testing APIs: ${error.message}`, 'error');
+        }
+    }
+
+    async loadCurrentSecrets() {
+        try {
+            const response = await fetch('/api/config/secrets');
+            const data = await response.json();
+            
+            if (data.success && data.secrets) {
+                const secrets = data.secrets;
+                const fields = {
+                    'openai-key': secrets.openaiKey,
+                    'twitch-client-id': secrets.twitchClientId,
+                    'twitch-client-secret': secrets.twitchClientSecret,
+                    'starcitizen-key': secrets.starcitizenKey,
+                    'coingecko-key': secrets.coingeckoKey
+                };
+                
+                Object.entries(fields).forEach(([id, value]) => {
+                    const field = document.getElementById(id);
+                    if (field) field.value = value || '';
+                });
+                
+                this.showNotification('Current secrets loaded', 'success');
+            } else {
+                this.showNotification('No secrets found', 'info');
+            }
+        } catch (error) {
+            this.showNotification(`Error loading secrets: ${error.message}`, 'error');
+        }
+    }
+
+    // Database Management
+    async testDbConnection() {
+        this.showNotification('Testing database connection...', 'info');
+        try {
+            const response = await fetch('/api/database/test', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showNotification('Database connection successful', 'success');
+                this.addConsoleMessage('Database connection test passed', 'success');
+            } else {
+                this.showNotification(`Database connection failed: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.showNotification(`Error testing database: ${error.message}`, 'error');
+        }
+    }
+
+    async initializeDatabase() {
+        this.showNotification('Initializing database...', 'info');
+        try {
+            const response = await fetch('/api/database/initialize', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showNotification('Database initialized successfully', 'success');
+                this.addConsoleMessage('Database tables created and configured', 'success');
+            } else {
+                this.showNotification(`Database initialization failed: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.showNotification(`Error initializing database: ${error.message}`, 'error');
+        }
+    }
+
+    // Log Management
+    async clearLogs() {
+        try {
+            const response = await fetch('/api/logs/clear', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                this.showNotification('Logs cleared successfully', 'success');
+                const logContainer = document.querySelector('.log-entries');
+                if (logContainer) logContainer.innerHTML = '';
+                this.refreshLogs();
+            } else {
+                this.showNotification(`Failed to clear logs: ${data.error}`, 'error');
+            }
+        } catch (error) {
+            this.showNotification(`Error clearing logs: ${error.message}`, 'error');
+        }
+    }
 }
 
 // Mobile Navigation Functions
@@ -913,6 +1046,15 @@ function loadCurrentConfig() { window.managementPanel?.loadCurrentConfig(); }
 function showSection(sectionName) { window.managementPanel?.showSection(sectionName); }
 function toggleMobileNav() { window.managementPanel?.toggleMobileNav(); }
 function closeMobileNav() { window.managementPanel?.closeMobileNav(); }
+
+// Additional management panel functions
+function saveSecrets() { window.managementPanel?.saveSecrets(); }
+function testAPIs() { window.managementPanel?.testAPIs(); }
+function loadCurrentSecrets() { window.managementPanel?.loadCurrentSecrets(); }
+function testDbConnection() { window.managementPanel?.testDbConnection(); }
+function initializeDatabase() { window.managementPanel?.initializeDatabase(); }
+function clearLogs() { window.managementPanel?.clearLogs(); }
+function switchDbTab(tab) { window.managementPanel?.switchDbTab(tab); }
 
 // Initialize management panel when page loads
 document.addEventListener('DOMContentLoaded', () => {
