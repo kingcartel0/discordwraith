@@ -41,6 +41,7 @@ from utils.crypto_wallet_views import WalletDashboardView, PrivateKeyAccessView,
 from utils.nitro_gambling import NitroGamblingSystem
 from utils.nitro_gambling_views import NitroGamblingView, NitroSettingsView
 from utils.gift_drop_system import GiftDropSystem
+from utils.drug_info_system import drug_info_system
 import signal
 import atexit
 import time
@@ -3630,7 +3631,39 @@ async def slash_wallet_balance(interaction: discord.Interaction):
     
     await interaction.followup.send(embed=embed, ephemeral=True)
 
-
+@bot.tree.command(name="drug-info", description="Look up educational drug information and harm reduction resources")
+@app_commands.describe(substance="Name of substance to look up (e.g., alcohol, caffeine, nicotine)")
+async def slash_drug_info(interaction: discord.Interaction, substance: str):
+    """Educational drug information lookup for harm reduction"""
+    await interaction.response.defer()
+    
+    try:
+        # Search for drug information
+        drug_info = await drug_info_system.search_drug_info(substance)
+        
+        # Create embed with information
+        embed = drug_info_system.create_info_embed(substance, drug_info)
+        
+        await interaction.followup.send(embed=embed)
+        
+    except Exception as e:
+        logger.error(f"Error in drug info lookup: {e}")
+        
+        error_embed = discord.Embed(
+            title="❌ Information Unavailable",
+            description="Unable to retrieve drug information at this time. Please try again later.",
+            color=0xff0000
+        )
+        
+        error_embed.add_field(
+            name="📞 Resources",
+            value="• SAMHSA National Helpline: 1-800-662-4357\n"
+                  "• Crisis Text Line: Text HOME to 741741\n"
+                  "• Poison Control: 1-800-222-1222",
+            inline=False
+        )
+        
+        await interaction.followup.send(embed=error_embed)
 
 @bot.tree.command(name="check_code", description="Check your current verification code status or validate license code (Admin)")
 async def slash_check_code(interaction: discord.Interaction, license_code: str = None):
