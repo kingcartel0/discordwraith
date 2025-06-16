@@ -145,6 +145,7 @@ class KickInfoSystem:
         """Parse Kick API response data"""
         try:
             profile_info = {
+                "found": True,
                 "username": username,
                 "display_name": username.title(),
                 "description": "No description available",
@@ -210,6 +211,7 @@ class KickInfoSystem:
         """Parse Kick profile information from HTML"""
         try:
             profile_info = {
+                "found": True,
                 "username": username,
                 "display_name": username.title(),
                 "description": "No description available",
