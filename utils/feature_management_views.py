@@ -254,11 +254,11 @@ class FeatureConfirmationView(discord.ui.View):
         """Send notification about feature toggle to appropriate channels"""
         try:
             # Import here to avoid circular imports
-            from bot import guild_config_db
+            import bot
             
-            if guild_config_db:
+            if hasattr(bot, 'guild_config_db') and bot.guild_config_db:
                 # Get lifecycle/log channel
-                log_channel_id = guild_config_db.get_log_channel_id(self.guild_id)
+                log_channel_id = bot.guild_config_db.get_log_channel_id(int(self.guild_id))
                 if log_channel_id:
                     log_channel = interaction.guild.get_channel(int(log_channel_id))
                     if log_channel:
