@@ -262,7 +262,7 @@ class CoinflipChoiceView(discord.ui.View):
     
     def format_wager_display(self, challenge: dict, conversion_info: str = "") -> str:
         """Format wager display with USD/EUR conversion for larger amounts"""
-        if challenge['amount'] == 0:
+        if challenge['amount'] < 0.001:
             return "**All Balance** (Winner Takes Everything)"
         
         if challenge['mode'] == 'real':
