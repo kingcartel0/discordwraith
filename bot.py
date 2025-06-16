@@ -713,6 +713,11 @@ async def on_ready():
     except Exception as e:
         logger.error(f"Error registering purchase notification view: {e}")
     
+    # Set up command interception for feature toggles
+    bot.tree.interaction_check = global_command_check
+    bot.tree.on_error = on_app_command_error
+    logger.info("Feature toggle command interception system activated")
+    
     # Wait for potential rate limits to resolve before syncing commands
     if bot.is_ws_ratelimited():
         logger.info("Waiting for rate limit to resolve before syncing commands...")
