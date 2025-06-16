@@ -11106,6 +11106,7 @@ async def coinflip_command(interaction: discord.Interaction, user: discord.Membe
     # Determine if this is versus mode (balance vs balance) or regular mode
     is_versus_mode = amount == 0.0
     logger.info(f"Coinflip command: amount={amount}, is_versus_mode={is_versus_mode}, mode={mode}")
+    logger.info(f"Coinflip amount details: value={amount}, type={type(amount)}, amount==0={amount==0}, amount==0.0={amount==0.0}")
     
     if is_versus_mode:
         # Balance vs Balance Mode - check both users' balances
