@@ -11105,6 +11105,7 @@ async def coinflip_command(interaction: discord.Interaction, user: discord.Membe
     
     # Determine if this is versus mode (balance vs balance) or regular mode
     is_versus_mode = amount == 0.0
+    logger.info(f"Coinflip command: amount={amount}, is_versus_mode={is_versus_mode}, mode={mode}")
     
     if is_versus_mode:
         # Balance vs Balance Mode - check both users' balances
@@ -11265,10 +11266,13 @@ async def coinflip_command(interaction: discord.Interaction, user: discord.Membe
                 embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
         else:
             # Handle versus mode (amount = 0) properly for fake currency
-            if amount == 0:
+            logger.info(f"Regular mode fake currency: amount={amount}, type={type(amount)}")
+            if amount == 0 or amount == 0.0:
                 wager_value = "All Balance (Winner Takes Everything)"
+                logger.info(f"Set wager_value to: {wager_value}")
             else:
                 wager_value = f"{amount:.2f} CARTEL Dollars"
+                logger.info(f"Set wager_value to: {wager_value}")
             
             embed.add_field(
                 name="💰 Wager",
