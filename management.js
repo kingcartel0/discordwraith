@@ -425,69 +425,44 @@ class ManagementPanel {
     updateDashboardStats(stats) {
         if (!stats) return;
         
-        // Update bot stats
-        if (stats.bot) {
-            document.getElementById('bot-status').textContent = stats.bot.status || 'Unknown';
-            document.getElementById('guild-count').textContent = stats.bot.guilds || '0';
-            document.getElementById('uptime').textContent = stats.bot.uptime || '0m';
-            
-            // Update additional bot stats if elements exist
-            const userCountEl = document.getElementById('user-count');
-            if (userCountEl) userCountEl.textContent = stats.bot.users || '0';
-            
-            const commandCountEl = document.getElementById('command-count');
-            if (commandCountEl) commandCountEl.textContent = stats.bot.commands || '99';
-            
-            const verifiedUsersEl = document.getElementById('verified-users');
-            if (verifiedUsersEl) verifiedUsersEl.textContent = stats.bot.verified_users || '0';
+        // Update bot status and core metrics
+        const botStatusEl = document.getElementById('bot-status');
+        if (botStatusEl) {
+            botStatusEl.textContent = stats.botStatus || 'Unknown';
+            botStatusEl.className = `status ${stats.botStatus === 'running' ? 'running' : 'stopped'}`;
         }
         
-        // Update system stats with real process information
-        if (stats.system) {
-            const cpuEl = document.getElementById('cpu-usage');
-            if (cpuEl) cpuEl.textContent = stats.system.cpu || '0%';
-            
-            const memoryEl = document.getElementById('memory-usage');
-            if (memoryEl) memoryEl.textContent = stats.system.memory || '0MB';
-            
-            const pidEl = document.getElementById('process-id');
-            if (pidEl) pidEl.textContent = stats.system.pid || 'N/A';
-            
-            const processStatusEl = document.getElementById('process-status');
-            if (processStatusEl) {
-                processStatusEl.textContent = stats.system.status || 'Unknown';
-                processStatusEl.className = `status ${stats.system.status === 'running' ? 'running' : 'stopped'}`;
-            }
+        const guildCountEl = document.getElementById('guild-count');
+        if (guildCountEl) guildCountEl.textContent = stats.guildCount || '0';
+        
+        const uptimeEl = document.getElementById('uptime');
+        if (uptimeEl) uptimeEl.textContent = this.formatUptime(stats.uptime || 0);
+        
+        const dbStatusEl = document.getElementById('db-status');
+        if (dbStatusEl) {
+            dbStatusEl.textContent = stats.dbStatus || 'Unknown';
+            dbStatusEl.className = `status ${stats.dbStatus === 'Connected' ? 'running' : 'stopped'}`;
         }
         
-        // Update database stats
-        if (stats.database) {
-            document.getElementById('db-status').textContent = stats.database.status || 'Unknown';
-            
-            const dbTablesEl = document.getElementById('db-tables');
-            if (dbTablesEl) dbTablesEl.textContent = stats.database.tables || '0';
-            
-            const dbConnectionsEl = document.getElementById('db-connections');
-            if (dbConnectionsEl) dbConnectionsEl.textContent = stats.database.connections || '0';
-        }
+        // Update real-time process information
+        const cpuEl = document.getElementById('cpu-usage');
+        if (cpuEl) cpuEl.textContent = stats.cpuUsage || '0%';
         
-        // Update monitoring stats
-        if (stats.monitoring) {
-            const monitoringStatusEl = document.getElementById('monitoring-status');
-            if (monitoringStatusEl) monitoringStatusEl.textContent = stats.monitoring.status || 'Inactive';
-            
-            const checksEl = document.getElementById('monitoring-checks');
-            if (checksEl) checksEl.textContent = stats.monitoring.checks || '0';
-            
-            const uptimeEl = document.getElementById('monitoring-uptime');
-            if (uptimeEl) uptimeEl.textContent = stats.monitoring.uptime || '0%';
-            
-            const lastCheckEl = document.getElementById('last-check');
-            if (lastCheckEl && stats.monitoring.last_check) {
-                const lastCheck = new Date(stats.monitoring.last_check);
-                lastCheckEl.textContent = lastCheck.toLocaleTimeString();
-            }
-        }
+        const memoryEl = document.getElementById('memory-usage');
+        if (memoryEl) memoryEl.textContent = stats.memoryUsage || '0MB';
+        
+        const pidEl = document.getElementById('process-id');
+        if (pidEl) pidEl.textContent = stats.processId || 'N/A';
+        
+        // Update user statistics
+        const userCountEl = document.getElementById('user-count');
+        if (userCountEl) userCountEl.textContent = stats.userCount || '0';
+        
+        const commandCountEl = document.getElementById('command-count');
+        if (commandCountEl) commandCountEl.textContent = stats.commandCount || '99';
+        
+        const verifiedUsersEl = document.getElementById('verified-users');
+        if (verifiedUsersEl) verifiedUsersEl.textContent = stats.verifiedUsers || '0';
     }
 
     updateServiceStatus(services) {
