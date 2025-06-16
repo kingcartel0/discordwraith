@@ -11329,10 +11329,15 @@ async def crypto_info_command(interaction: discord.Interaction):
             real_btc_balance = user_balance.get('btc', 0.0)
             real_eth_balance = user_balance.get('eth', 0.0)
         
-        # Get user's fake currency balance
-        fake_balance = 0.0
+        # Get user's fake currency balance with breakdown
+        fake_btc_balance = 0.0
+        fake_eth_balance = 0.0
+        fake_total_balance = 0.0
         if fake_currency_system:
-            fake_balance = fake_currency_system.get_balance(interaction.user.id, interaction.guild.id)
+            fake_wallet = fake_currency_system.get_fake_wallet(interaction.user.id, interaction.guild.id)
+            fake_btc_balance = fake_wallet.get('fake_btc', 0.0)
+            fake_eth_balance = fake_wallet.get('fake_eth', 0.0)
+            fake_total_balance = fake_btc_balance + fake_eth_balance
         
         # Create comprehensive embed
         embed = discord.Embed(
@@ -11390,7 +11395,9 @@ async def crypto_info_command(interaction: discord.Interaction):
             value=f"**Real BTC:** {real_btc_balance:.8f}\n"
                   f"**Real ETH:** {real_eth_balance:.8f}\n"
                   f"**Portfolio Value:** ${total_portfolio_value:.2f}\n"
-                  f"**Fake Currency:** {fake_balance:.2f}",
+                  f"**CARTEL Dollars:** {fake_total_balance:.8f}\n"
+                  f"└ Fake BTC: {fake_btc_balance:.8f}\n"
+                  f"└ Fake ETH: {fake_eth_balance:.8f}",
             inline=True
         )
         
