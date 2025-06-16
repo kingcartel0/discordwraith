@@ -840,7 +840,7 @@ class CoinflipVersusChoiceView(discord.ui.View):
         
         # Check if user already made a choice
         if interaction.user.id in self.choices_made:
-            await interaction.response.send_message("❌ You have already made your choice.", ephemeral=True)
+            await interaction.response.send_message("❌ You have already made your choice and buttons are locked.", ephemeral=True)
             return
         
         # Set the choice
@@ -851,7 +851,8 @@ class CoinflipVersusChoiceView(discord.ui.View):
         
         self.choices_made.add(interaction.user.id)
         
-        await interaction.response.send_message(f"✅ You chose {choice.title()}!", ephemeral=True)
+        # Update the embed to show choice status and lock buttons for this user
+        await self.update_choice_display(interaction, choice)
         
         # Check if both users have made their choices
         updated_challenge = self.coinflip_system.get_challenge(self.challenge_id)
@@ -945,3 +946,94 @@ class CoinflipVersusChoiceView(discord.ui.View):
                 )
             else:
                 await interaction.followup.send("❌ Failed to execute coinflip.", ephemeral=True)
+    
+    async def update_choice_display(self, interaction: discord.Interaction, choice: str):
+        """Update the embed to show choice status and lock buttons for users who have made choices"""
+        challenge = self.coinflip_system.get_challenge(self.challenge_id)
+        if not challenge:
+            return
+        
+        # Get user display names
+        try:
+            bot = interaction.client
+            challenger = await bot.fetch_user(challenge['challenger_id'])
+            challenged = await bot.fetch_user(challenge['challenged_id'])
+            challenger_name = challenger.display_name
+            challenged_name = challenged.display_name
+        except:
+            challenger_name = f"User {challenge['challenger_id']}"
+            challenged_name = f"User {challenge['challenged_id']}"
+        
+        # Create updated embed showing choice status
+        embed = discord.Embed(
+            title="🪙 Balance vs Balance Coinflip - Choose Your Side!",
+            description=f"Both players must choose heads or tails. Winner takes all!",
+            color=discord.Color.blue()
+        )
+        
+        if challenge['mode'] == 'real':
+            embed.add_field(
+                name="💰 Stakes",
+                value=f"**Winner takes:** All {challenge['currency'].upper()} from loser\n**Mode:** Real Cryptocurrency",
+                inline=False
+            )
+            # Add Bitcoin/Ethereum logo based on currency
+            if challenge['currency'] == "btc":
+                embed.set_thumbnail(url="https://cryptologos.cc/logos/bitcoin-btc-logo.png")
+            elif challenge['currency'] == "eth":
+                embed.set_thumbnail(url="https://cryptologos.cc/logos/ethereum-eth-logo.png")
+        else:
+            embed.add_field(
+                name="💰 Stakes",
+                value=f"**Winner takes:** All CARTEL Dollars from loser\n**Mode:** Practice Mode",
+                inline=False
+            )
+        
+        # Show choice status
+        challenger_status = "✅ LOCKED" if challenge['challenger_choice'] else "⏳ Waiting..."
+        challenged_status = "✅ LOCKED" if challenge['challenged_choice'] else "⏳ Waiting..."
+        
+        embed.add_field(
+            name="🎯 Choice Status",
+            value=f"**{challenger_name}:** {challenger_status}\n**{challenged_name}:** {challenged_status}",
+            inline=False
+        )
+        
+        # If user just made a choice, show confirmation
+        if interaction.user.id == challenge['challenger_id'] and challenge['challenger_choice']:
+            embed.add_field(
+                name="✅ Your Choice Locked",
+                value=f"You chose **{challenge['challenger_choice'].title()}** - buttons are now locked for you!",
+                inline=False
+            )
+        elif interaction.user.id == challenge['challenged_id'] and challenge['challenged_choice']:
+            embed.add_field(
+                name="✅ Your Choice Locked",
+                value=f"You chose **{challenge['challenged_choice'].title()}** - buttons are now locked for you!",
+                inline=False
+            )
+        else:
+            embed.add_field(
+                name="🎯 Next Step",
+                value="Use the buttons below to make your choice. Once locked, you cannot change it!",
+                inline=False
+            )
+        
+        # Update button states - disable for users who have made choices
+        for item in self.children:
+            if isinstance(item, discord.ui.Button):
+                if interaction.user.id == challenge['challenger_id'] and challenge['challenger_choice']:
+                    item.disabled = True
+                    item.style = discord.ButtonStyle.gray
+                elif interaction.user.id == challenge['challenged_id'] and challenge['challenged_choice']:
+                    item.disabled = True
+                    item.style = discord.ButtonStyle.gray
+        
+        await interaction.response.send_message(f"✅ You chose {choice.title()}! Your choice is now locked.", ephemeral=True)
+        
+        # Update the main message for everyone to see the status
+        try:
+            await interaction.edit_original_response(embed=embed, view=self)
+        except:
+            # If we can't edit the original message, that's ok
+            pass
