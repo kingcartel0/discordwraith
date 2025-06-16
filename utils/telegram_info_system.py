@@ -3,13 +3,19 @@ import discord
 from typing import Dict, Any, Optional
 import urllib.parse
 import asyncio
+import json
+import re
+import os
+from datetime import datetime
 
 
 class TelegramInfoSystem:
-    """Telegram profile information lookup system"""
+    """Enhanced Telegram profile information lookup system with Bot API integration"""
     
     def __init__(self):
         self.session = None
+        self.bot_token = os.environ.get('TELEGRAM_BOT_TOKEN')
+        self.api_base = "https://api.telegram.org/bot"
     
     async def get_session(self):
         """Get or create aiohttp session"""
@@ -34,8 +40,8 @@ class TelegramInfoSystem:
     
     async def get_telegram_profile_info(self, username: str) -> Dict[str, Any]:
         """
-        Get Telegram profile information using public data sources
-        Returns comprehensive profile information for educational/verification purposes
+        Get comprehensive Telegram profile information using Bot API and web scraping
+        Returns detailed profile information for educational/verification purposes
         """
         try:
             session = await self.get_session()
@@ -46,57 +52,135 @@ class TelegramInfoSystem:
             if not username:
                 return {"error": "Please provide a valid Telegram username"}
             
-            # Check Telegram public profile (t.me/username)
-            profile_info = await self._check_telegram_profile(session, username)
+            # Try Bot API first if token is available
+            if self.bot_token:
+                bot_info = await self._check_telegram_bot_api(session, username)
+                if bot_info and bot_info.get("success"):
+                    return bot_info
             
-            if profile_info:
-                return profile_info
-            else:
-                return {
-                    "username": username,
-                    "status": "Profile not found or private",
-                    "profile_url": f"https://t.me/{username}",
-                    "note": "Profile may be private or username may not exist",
-                    "suggestions": [
-                        "Verify the username is correct",
-                        "Check if the profile is public",
-                        "Ensure the user has a public Telegram profile"
-                    ]
-                }
+            # Fallback to web scraping for public profiles
+            web_info = await self._check_telegram_web_enhanced(session, username)
+            if web_info:
+                return web_info
+            
+            # Advanced fallback with multiple endpoints
+            advanced_info = await self._check_telegram_advanced(session, username)
+            if advanced_info:
+                return advanced_info
+            
+            return {
+                "username": username,
+                "status": "Profile not found or private",
+                "profile_url": f"https://t.me/{username}",
+                "lookup_timestamp": datetime.now().isoformat(),
+                "data_sources": ["Web scraping", "Public API"],
+                "limitations": [
+                    "Profile may be private or restricted",
+                    "Username may not exist or be deactivated",
+                    "Some information requires Bot API access"
+                ],
+                "suggestions": [
+                    "Verify the exact username spelling",
+                    "Check if the profile is publicly accessible",
+                    "Ensure the username belongs to an active account"
+                ]
+            }
                 
         except Exception as e:
             print(f"Error retrieving Telegram profile: {e}")
             return {"error": f"Unable to retrieve profile information: {str(e)}"}
     
-    async def _check_telegram_profile(self, session: aiohttp.ClientSession, username: str) -> Optional[Dict]:
-        """Check public Telegram profile"""
+    async def _check_telegram_bot_api(self, session: aiohttp.ClientSession, username: str) -> Optional[Dict]:
+        """Check Telegram profile using Bot API (requires bot token)"""
         try:
-            # Telegram public profile URL
+            if not self.bot_token:
+                return None
+                
+            # Try to get chat info using Bot API
+            api_url = f"{self.api_base}{self.bot_token}/getChat"
+            
+            timeout = aiohttp.ClientTimeout(total=10)
+            data = {"chat_id": f"@{username}"}
+            
+            async with session.post(api_url, json=data, timeout=timeout) as response:
+                if response.status == 200:
+                    result = await response.json()
+                    
+                    if result.get("ok") and result.get("result"):
+                        chat_data = result["result"]
+                        return self._parse_bot_api_data(chat_data, username)
+                        
+        except Exception as e:
+            print(f"Bot API check failed: {e}")
+            return None
+    
+    async def _check_telegram_web_enhanced(self, session: aiohttp.ClientSession, username: str) -> Optional[Dict]:
+        """Enhanced web scraping with multiple data extraction methods"""
+        try:
             profile_url = f"https://t.me/{username}"
             
             timeout = aiohttp.ClientTimeout(total=15)
-            async with session.get(profile_url, timeout=timeout) as response:
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+                'Accept-Language': 'en-US,en;q=0.5',
+                'Accept-Encoding': 'gzip, deflate',
+                'Connection': 'keep-alive',
+                'Upgrade-Insecure-Requests': '1'
+            }
+            
+            async with session.get(profile_url, headers=headers, timeout=timeout) as response:
                 if response.status == 200:
                     html_content = await response.text()
-                    
-                    # Parse profile information from HTML
-                    profile_data = self._parse_telegram_profile(html_content, username)
+                    profile_data = self._parse_telegram_profile_enhanced(html_content, username)
                     
                     if profile_data:
                         profile_data["profile_url"] = profile_url
-                        profile_data["status"] = "Public profile found"
+                        profile_data["status"] = "Public profile found via web"
+                        profile_data["data_source"] = "Enhanced web scraping"
+                        profile_data["lookup_timestamp"] = datetime.now().isoformat()
                         return profile_data
-                elif response.status == 404:
-                    return None
-                else:
-                    print(f"Telegram profile check returned status: {response.status}")
-                    return None
-                    
-        except asyncio.TimeoutError:
-            print(f"Timeout checking Telegram profile for {username}")
-            return None
+                        
         except Exception as e:
-            print(f"Error checking Telegram profile: {e}")
+            print(f"Enhanced web scraping failed: {e}")
+            return None
+    
+    async def _check_telegram_advanced(self, session: aiohttp.ClientSession, username: str) -> Optional[Dict]:
+        """Advanced fallback methods for profile detection"""
+        try:
+            # Try alternate endpoints
+            endpoints = [
+                f"https://t.me/s/{username}",  # Channel/group preview
+                f"https://telegram.me/{username}",  # Alternative domain
+            ]
+            
+            for endpoint in endpoints:
+                try:
+                    timeout = aiohttp.ClientTimeout(total=10)
+                    async with session.get(endpoint, timeout=timeout) as response:
+                        if response.status == 200:
+                            html_content = await response.text()
+                            
+                            # Basic existence check
+                            if username.lower() in html_content.lower():
+                                return {
+                                    "username": username,
+                                    "display_name": username.title(),
+                                    "description": "Profile detected via advanced search",
+                                    "profile_url": f"https://t.me/{username}",
+                                    "status": "Profile exists (limited data)",
+                                    "data_source": "Advanced detection",
+                                    "lookup_timestamp": datetime.now().isoformat(),
+                                    "verification_note": "Profile confirmed to exist but detailed information not accessible",
+                                    "success": True
+                                }
+                except:
+                    continue
+                    
+            return None
+            
+        except Exception as e:
+            print(f"Advanced detection failed: {e}")
             return None
     
     def _parse_telegram_profile(self, html_content: str, username: str) -> Optional[Dict]:
