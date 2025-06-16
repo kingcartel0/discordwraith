@@ -592,6 +592,85 @@ async def before_cleanup():
     await bot.wait_until_ready()
 
 @bot.event
+async def on_app_command_completion(interaction: discord.Interaction, command: discord.app_commands.Command):
+    """Event triggered after app command completion - used for logging"""
+    logger.debug(f"Command '{command.name}' completed for user {interaction.user.id} in guild {interaction.guild_id}")
+
+async def global_command_check(interaction: discord.Interaction) -> bool:
+    """Global check for all application commands - enforces feature toggles"""
+    # Allow feature management commands to always work for bot managers
+    if interaction.command and interaction.command.name in ['feature-management', 'toggle-feature']:
+        return True
+    
+    # Check if command's feature category is enabled
+    if not await check_feature_enabled(interaction):
+        return False
+    
+    return True
+
+async def on_app_command_error(interaction: discord.Interaction, error):
+    """Global error handler for application commands"""
+    logger.error(f"Command error in '{interaction.command.name if interaction.command else 'unknown'}': {error}")
+    
+    # Handle feature disabled errors specifically
+    if isinstance(error, Exception) and "feature is currently disabled" in str(error):
+        return  # Already handled by feature check
+    
+    # Send generic error message for other errors
+    try:
+        if not interaction.response.is_done():
+            await interaction.response.send_message(
+                "❌ An error occurred while processing this command. Please try again later.",
+                ephemeral=True
+            )
+        else:
+            await interaction.followup.send(
+                "❌ An error occurred while processing this command. Please try again later.",
+                ephemeral=True
+            )
+    except Exception as e:
+        logger.error(f"Failed to send error response: {e}")
+
+async def check_feature_enabled(interaction: discord.Interaction) -> bool:
+    """Check if the command's feature category is enabled"""
+    if not feature_manager or not interaction.command:
+        return True
+    
+    command_name = interaction.command.name
+    guild_id = str(interaction.guild_id) if interaction.guild_id else None
+    
+    if not guild_id:
+        return True  # Allow commands in DMs
+    
+    # Check if command is enabled
+    if not feature_manager.is_command_enabled(guild_id, command_name):
+        # Find which category this command belongs to
+        for category, info in feature_manager.feature_categories.items():
+            if command_name in info['commands']:
+                feature_name = info.get('name', category.title())
+                
+                embed = discord.Embed(
+                    title="❌ Feature Disabled",
+                    description=f"The **{feature_name}** feature is currently disabled in this server.",
+                    color=0xFF6B6B
+                )
+                embed.add_field(
+                    name="What does this mean?",
+                    value="A server administrator has disabled this feature category.",
+                    inline=False
+                )
+                embed.add_field(
+                    name="How to enable?",
+                    value="Contact a server administrator to enable this feature using `/feature-management`.",
+                    inline=False
+                )
+                
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+                return False
+    
+    return True
+
+@bot.event
 async def on_ready():
     """Event triggered when bot is ready"""
     global status_monitor
