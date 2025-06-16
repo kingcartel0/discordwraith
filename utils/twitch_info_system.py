@@ -68,6 +68,7 @@ class TwitchInfoSystem:
                 return profile_info
             else:
                 return {
+                    "found": False,
                     "username": username,
                     "status": "Profile not found or private",
                     "profile_url": f"https://twitch.tv/{username}",
@@ -178,6 +179,7 @@ class TwitchInfoSystem:
         """Parse Twitch API response data"""
         try:
             profile_data = {
+                "found": True,
                 "username": username,
                 "display_name": user_info.get("display_name", username.title()),
                 "description": user_info.get("description", "No description available"),
@@ -257,6 +259,7 @@ class TwitchInfoSystem:
         """Parse Twitch profile information from HTML"""
         try:
             profile_info = {
+                "found": True,
                 "username": username,
                 "display_name": username.title(),
                 "description": "No description available",
