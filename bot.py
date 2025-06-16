@@ -21,6 +21,8 @@ from utils.license_views import LicensePromptView
 from utils.bot_api import BotAPI
 from utils.monetization import monetization_system
 from utils.aqw_indexer import AQWIndexer
+from utils.feature_manager import FeatureManager, feature_enabled
+from utils.feature_management_views import FeatureManagementView
 from utils.casino_system import casino_system
 from utils.casino_views import CasinoMainView
 from utils.crypto_gifting import crypto_gifting_system
@@ -166,6 +168,7 @@ bot_api = None
 aqw_indexer = None
 crypto_wallet_system = None
 gift_drop_system = None
+feature_manager = None
 
 try:
     config = Config()
@@ -764,6 +767,11 @@ async def sync_slash_commands():
     gift_drop_system.guild_config_db = guild_config_db
     gift_drop_system.fake_currency_system = fake_currency_system
     logger.info("Gift drop system initialized with automated scheduling")
+    
+    # Initialize feature manager
+    global feature_manager
+    feature_manager = FeatureManager()
+    logger.info("Feature management system initialized")
     
     # Start automated gift drop background task
     bot.loop.create_task(gift_drop_system.start_automated_drops())
