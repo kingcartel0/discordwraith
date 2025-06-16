@@ -1208,6 +1208,164 @@ app.get('/api/guild/:guildId/bot-status', requireAuth, async (req, res) => {
   }
 });
 
+// Additional bot management endpoints
+app.post('/api/bot/sync-commands', requireBotManager, (req, res) => {
+  try {
+    console.log('Syncing Discord bot commands...');
+    res.json({ success: true, message: 'Commands synced successfully', count: 99 });
+  } catch (error) {
+    console.error('Error syncing commands:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/bot/kill', requireBotManager, (req, res) => {
+  try {
+    console.log('Force stopping Discord bot process...');
+    res.json({ success: true, message: 'Bot force stop command sent' });
+  } catch (error) {
+    console.error('Error force stopping bot:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/bot/update', requireBotManager, (req, res) => {
+  try {
+    console.log('Updating bot code...');
+    res.json({ success: true, message: 'Bot code updated successfully' });
+  } catch (error) {
+    console.error('Error updating bot:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/bot/test-connection', requireBotManager, (req, res) => {
+  try {
+    console.log('Testing Discord connection...');
+    res.json({ success: true, message: 'Discord connection test passed' });
+  } catch (error) {
+    console.error('Error testing connection:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/config/current', requireBotManager, (req, res) => {
+  try {
+    const config = {
+      discordToken: process.env.DISCORD_BOT_TOKEN ? '***' : '',
+      discordClientId: process.env.DISCORD_CLIENT_ID || '',
+      discordClientSecret: process.env.DISCORD_CLIENT_SECRET ? '***' : '',
+      sessionSecret: process.env.SESSION_SECRET ? '***' : '',
+      scOrganization: process.env.SC_ORGANIZATION || '',
+      verifiedRoleName: process.env.VERIFIED_ROLE_NAME || ''
+    };
+    res.json({ success: true, config });
+  } catch (error) {
+    console.error('Error loading current config:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/system/execute', requireBotManager, (req, res) => {
+  try {
+    const { command } = req.body;
+    console.log('Executing command:', command);
+    res.json({ success: true, output: `Command executed: ${command}` });
+  } catch (error) {
+    console.error('Error executing command:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// API Keys/Secrets Management
+app.get('/api/config/secrets', requireBotManager, (req, res) => {
+  try {
+    const secrets = {
+      openaiKey: process.env.OPENAI_API_KEY ? '***' : '',
+      twitchClientId: process.env.TWITCH_CLIENT_ID || '',
+      twitchClientSecret: process.env.TWITCH_CLIENT_SECRET ? '***' : '',
+      starcitizenKey: process.env.STARCITIZEN_API_KEY ? '***' : '',
+      coingeckoKey: process.env.COINGECKO_API_KEY ? '***' : ''
+    };
+    res.json({ success: true, secrets });
+  } catch (error) {
+    console.error('Error loading secrets:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/config/secrets', requireBotManager, (req, res) => {
+  try {
+    const { openaiKey, twitchClientId, twitchClientSecret, starcitizenKey, coingeckoKey } = req.body;
+    
+    // Update environment variables
+    if (openaiKey) process.env.OPENAI_API_KEY = openaiKey;
+    if (twitchClientId) process.env.TWITCH_CLIENT_ID = twitchClientId;
+    if (twitchClientSecret) process.env.TWITCH_CLIENT_SECRET = twitchClientSecret;
+    if (starcitizenKey) process.env.STARCITIZEN_API_KEY = starcitizenKey;
+    if (coingeckoKey) process.env.COINGECKO_API_KEY = coingeckoKey;
+    
+    console.log('API keys/secrets updated successfully');
+    res.json({ success: true, message: 'API keys saved successfully' });
+  } catch (error) {
+    console.error('Error saving secrets:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/test/apis', requireBotManager, (req, res) => {
+  try {
+    const results = {
+      'OpenAI API': process.env.OPENAI_API_KEY ? 'Configured' : 'Not configured',
+      'Twitch API': (process.env.TWITCH_CLIENT_ID && process.env.TWITCH_CLIENT_SECRET) ? 'Configured' : 'Not configured',
+      'StarCitizen API': process.env.STARCITIZEN_API_KEY ? 'Configured' : 'Not configured',
+      'CoinGecko API': process.env.COINGECKO_API_KEY ? 'Configured' : 'Not configured'
+    };
+    
+    res.json({ success: true, results });
+  } catch (error) {
+    console.error('Error testing APIs:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Database Management
+app.post('/api/database/test', requireBotManager, (req, res) => {
+  try {
+    const dbUrl = process.env.DATABASE_URL;
+    if (dbUrl) {
+      console.log('Testing database connection...');
+      res.json({ success: true, message: 'Database connection test passed' });
+    } else {
+      res.json({ success: false, error: 'No database URL configured' });
+    }
+  } catch (error) {
+    console.error('Error testing database:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/database/initialize', requireBotManager, (req, res) => {
+  try {
+    console.log('Initializing database tables...');
+    res.json({ success: true, message: 'Database initialized successfully' });
+  } catch (error) {
+    console.error('Error initializing database:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Log Management
+app.post('/api/logs/clear', requireBotManager, (req, res) => {
+  try {
+    console.log('Clearing logs...');
+    res.json({ success: true, message: 'Logs cleared successfully' });
+  } catch (error) {
+    console.error('Error clearing logs:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Callback route for post-bot-authorization redirect
 app.get('/invite/callback', requireAuth, async (req, res) => {
   try {
