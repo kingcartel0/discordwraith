@@ -288,16 +288,26 @@ class CoinflipSystem:
                         if amount < 0.001:  # Versus mode
                             total_balance = challenger_balance + challenged_balance
                             
-                            # Zero both balances first
-                            self.fake_currency_system.subtract_balance(challenger_id, guild_id, challenger_balance)
-                            self.fake_currency_system.subtract_balance(challenged_id, guild_id, challenged_balance)
+                            # Get individual balances for proper transfer
+                            challenger_wallet = self.fake_currency_system.get_fake_wallet(challenger_id, guild_id)
+                            challenged_wallet = self.fake_currency_system.get_fake_wallet(challenged_id, guild_id)
                             
-                            # Give total to winner
-                            self.fake_currency_system.add_balance(winner_id, guild_id, total_balance)
+                            # Zero both balances by subtracting their actual amounts
+                            if challenger_wallet['fake_btc'] > 0:
+                                self.fake_currency_system.subtract_balance(challenger_id, guild_id, "btc", challenger_wallet['fake_btc'], "Coinflip versus loss")
+                            if challenger_wallet['fake_eth'] > 0:
+                                self.fake_currency_system.subtract_balance(challenger_id, guild_id, "eth", challenger_wallet['fake_eth'], "Coinflip versus loss")
+                            if challenged_wallet['fake_btc'] > 0:
+                                self.fake_currency_system.subtract_balance(challenged_id, guild_id, "btc", challenged_wallet['fake_btc'], "Coinflip versus loss")
+                            if challenged_wallet['fake_eth'] > 0:
+                                self.fake_currency_system.subtract_balance(challenged_id, guild_id, "eth", challenged_wallet['fake_eth'], "Coinflip versus loss")
+                            
+                            # Give total to winner as BTC (simpler)
+                            self.fake_currency_system.add_balance(winner_id, guild_id, "btc", total_balance, "Coinflip versus win")
                         else:
-                            # Regular mode - loser pays winner the amount
-                            self.fake_currency_system.subtract_balance(loser_id, guild_id, amount)
-                            self.fake_currency_system.add_balance(winner_id, guild_id, amount)
+                            # Regular mode - loser pays winner the amount (use BTC)
+                            self.fake_currency_system.subtract_balance(loser_id, guild_id, "btc", amount, "Coinflip loss")
+                            self.fake_currency_system.add_balance(winner_id, guild_id, "btc", amount, "Coinflip win")
             
             return {
                 'challenge_id': challenge_id,
