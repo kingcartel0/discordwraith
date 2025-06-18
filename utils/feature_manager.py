@@ -67,7 +67,7 @@ class FeatureManager:
                     "fund-house", "record-house-deposit", "house-deposit-history", 
                     "house-funding-summary"
                 ],
-                "icon": "₿",
+                "icon": "💳",
                 "enabled_by_default": True
             },
             "nitro_gambling": {
