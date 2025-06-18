@@ -97,10 +97,11 @@ class FakeWalletView(discord.ui.View):
                 color=0x3498db,
                 timestamp=datetime.now(timezone.utc)
             )
+
             embed.add_field(
                 name="💰 Current Balance",
-                value=f"🟡 **{wallet['fake_btc']:.6f} Fake BTC**\n"
-                      f"🔵 **{wallet['fake_eth']:.4f} Fake ETH**",
+                value=f"🟡 **{wallet['fake_btc']:.8f} Fake BTC**\n"
+                      f"🔵 **{wallet['fake_eth']:.8f} Fake ETH**",
                 inline=False
             )
 
@@ -112,7 +113,7 @@ class FakeWalletView(discord.ui.View):
                     currency = tx.get('currency', 'unknown')
                     created_at = tx.get('created_at', 'unknown')
 
-                    transaction_text += f"• {tx_type}: {amount:.6f} {currency.upper()}\n"
+                    transaction_text += f"• {tx_type}: {amount:.8f} {currency.upper()}\n"
 
                 embed.add_field(
                     name="📈 Recent Transactions",
@@ -650,8 +651,8 @@ class PersistentFakeWalletView(discord.ui.View):
 
             embed.add_field(
                 name="💰 Current Balance",
-                value=f"🟡 **{wallet['fake_btc']:.6f} Fake BTC**\n"
-                      f"🔵 **{wallet['fake_eth']:.4f} Fake ETH**",
+                value=f"🟡 **{wallet['fake_btc']:.8f} Fake BTC**\n"
+                      f"🔵 **{wallet['fake_eth']:.8f} Fake ETH**",
                 inline=False
             )
 
@@ -663,7 +664,7 @@ class PersistentFakeWalletView(discord.ui.View):
                     currency = tx.get('currency', 'unknown')
                     created_at = tx.get('created_at', 'unknown')
 
-                    transaction_text += f"• {tx_type}: {amount:.6f} {currency.upper()}\n"
+                    transaction_text += f"• {tx_type}: {amount:.8f} {currency.upper()}\n"
 
                 embed.add_field(
                     name="📈 Recent Transactions",
