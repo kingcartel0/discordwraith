@@ -11544,15 +11544,20 @@ async def fake_casino_command(interaction: discord.Interaction):
             color=0x00ff99
         )
         
+        # Calculate combined balance for display
+        total_balance = wallet['fake_btc'] + wallet['fake_eth']
+        
         embed.add_field(
             name="💰 Your Fake Balance",
-            value=f"₿ {wallet['fake_btc']:.8f} BTC\nΞ {wallet['fake_eth']:.8f} ETH",
+            value=f"🟡 **Total:** {total_balance:.8f} CARTEL Dollars\n"
+                  f"└ Fake BTC: {wallet['fake_btc']:.8f}\n"
+                  f"└ Fake ETH: {wallet['fake_eth']:.8f}",
             inline=True
         )
         
         embed.add_field(
             name="📊 Practice Stats",
-            value=f"Total Earned: {wallet['total_earned']:.8f}\nTotal Lost: {wallet['total_lost']:.8f}",
+            value=f"✅ **Earned:** {wallet['total_earned']:.8f}\n❌ **Lost:** {wallet['total_lost']:.8f}",
             inline=True
         )
         

@@ -103,24 +103,34 @@ class FakeCasinoMainView(discord.ui.View):
             await interaction.response.send_message("This is not your casino session!", ephemeral=True)
             return
         
-        success, message, bonus_info = fake_currency_system.claim_daily_bonus(self.user_id, self.guild_id)
+        # Handle the tuple return from claim_daily_bonus properly
+        bonus_result = fake_currency_system.claim_daily_bonus(self.user_id, self.guild_id)
         
-        if success:
+        # Check if result is a tuple with 3 elements
+        if isinstance(bonus_result, tuple) and len(bonus_result) == 3:
+            success, message, bonus_info = bonus_result
+        else:
+            # Fallback handling if return format is unexpected
+            success = False
+            message = "Error claiming bonus"
+            bonus_info = {}
+        
+        if success and bonus_info:
             embed = discord.Embed(
                 title="🎁 Daily Bonus Claimed!",
-                description=f"You received {bonus_info['btc_amount']:.8f} BTC and {bonus_info['eth_amount']:.8f} ETH!",
+                description=f"You received {bonus_info.get('btc_amount', 0):.8f} Fake BTC and {bonus_info.get('eth_amount', 0):.8f} Fake ETH!",
                 color=0x00ff00
             )
-            embed.add_field(name="Streak", value=f"{bonus_info['streak_count']} days", inline=True)
-            embed.add_field(name="Multiplier", value=f"{bonus_info['multiplier']:.1f}x", inline=True)
+            embed.add_field(name="Streak", value=f"{bonus_info.get('streak_count', 1)} days", inline=True)
+            embed.add_field(name="Multiplier", value=f"{bonus_info.get('multiplier', 1.0):.1f}x", inline=True)
             embed.set_footer(text="Come back tomorrow for another bonus!")
         else:
             # Check if we can get time remaining
             can_claim, time_remaining = fake_currency_system.can_claim_daily_bonus(self.user_id, self.guild_id)
             
             embed = discord.Embed(
-                title="⏰ Daily Bonus Already Claimed",
-                description=f"Next bonus available in: {time_remaining or 'Unknown'}",
+                title="⏰ Daily Bonus Cooldown",
+                description=f"Next bonus available in: {time_remaining or 'Less than 1 hour'}",
                 color=0xff9900
             )
         

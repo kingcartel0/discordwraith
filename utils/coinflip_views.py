@@ -248,17 +248,41 @@ class CoinflipChoiceView(discord.ui.View):
                 embed.add_field(name="📊 Player Status", value=choices_status, inline=False)
                 embed.set_footer(text="Choices are final and cannot be changed once locked in")
                 
-                # Disable buttons for user who already chose
-                for item in self.children:
-                    if hasattr(item, 'label'):
-                        if (choice.lower() == 'heads' and 'Heads' in item.label) or \
-                           (choice.lower() == 'tails' and 'Tails' in item.label):
-                            item.style = discord.ButtonStyle.success
-                            item.disabled = True
+                # Update buttons based on current user choices
+                await self.update_buttons_for_choices(updated_challenge)
                 
                 await interaction.response.edit_message(embed=embed, view=self)
         else:
             await interaction.response.send_message("❌ Failed to record your choice.", ephemeral=True)
+    
+    async def update_buttons_for_choices(self, challenge: dict):
+        """Update button states based on current player choices"""
+        challenger_choice = challenge.get('challenger_choice')
+        challenged_choice = challenge.get('challenged_choice')
+        
+        for item in self.children:
+            if hasattr(item, 'label') and 'Choose' in item.label:
+                # Reset button state first
+                item.disabled = False
+                item.style = discord.ButtonStyle.primary
+                
+                # Disable selected buttons and style them differently
+                if challenger_choice and 'Heads' in item.label and challenger_choice.lower() == 'heads':
+                    item.style = discord.ButtonStyle.success
+                    item.label = f"✅ Heads (Challenger)"
+                elif challenger_choice and 'Tails' in item.label and challenger_choice.lower() == 'tails':
+                    item.style = discord.ButtonStyle.success
+                    item.label = f"✅ Tails (Challenger)"
+                elif challenged_choice and 'Heads' in item.label and challenged_choice.lower() == 'heads':
+                    item.style = discord.ButtonStyle.success
+                    item.label = f"✅ Heads (Challenged)"
+                elif challenged_choice and 'Tails' in item.label and challenged_choice.lower() == 'tails':
+                    item.style = discord.ButtonStyle.success
+                    item.label = f"✅ Tails (Challenged)"
+                
+                # If both choices are made, disable all buttons
+                if challenger_choice and challenged_choice:
+                    item.disabled = True
     
     def format_wager_display(self, challenge: dict, conversion_info: str = "") -> str:
         """Format wager display with USD/EUR conversion for larger amounts"""
