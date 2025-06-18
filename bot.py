@@ -4191,8 +4191,18 @@ async def slash_check_code(interaction: discord.Interaction, license_code: str =
         
         await interaction.response.defer(ephemeral=True)
         
-        # Check license code validity
-        license_info = licensing_system.get_license_info(license_code.upper())
+        try:
+            # Check license code validity
+            license_info = licensing_system.search_license_by_serial(license_code.upper())
+        except Exception as e:
+            logger.error(f"Error checking license code {license_code}: {e}")
+            embed = discord.Embed(
+                title="❌ Database Error",
+                description="An error occurred while checking the license code. Please try again later.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
         
         if license_info:
             embed = discord.Embed(
@@ -4270,7 +4280,11 @@ async def slash_check_code(interaction: discord.Interaction, license_code: str =
             return
         
         # Code exists - get additional state information
-        verification_state = db.get_user_verification_state(user_id)
+        try:
+            verification_state = db.get_user_verification_state(user_id)
+        except Exception as e:
+            logger.error(f"Error getting verification state for user {user_id}: {e}")
+            verification_state = None
         guild_org = get_guild_organization(interaction.guild.id)
         guild_role = get_guild_verified_role(interaction.guild.id)
         
