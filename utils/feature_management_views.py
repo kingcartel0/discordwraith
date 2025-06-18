@@ -138,8 +138,7 @@ class FeatureSelectDropdown(discord.ui.Select):
 
     async def callback(self, interaction: discord.Interaction):
         # Add interaction state check to prevent timeout
-        if not interaction.response.is_done():
-            await interaction.response.defer()
+        await interaction.response.defer()
         
         selected_category = self.values[0]
         category_info = self.feature_manager.feature_categories[selected_category]
