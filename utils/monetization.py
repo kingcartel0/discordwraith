@@ -353,6 +353,7 @@ class MonetizationSystem:
                 description="Thank you for purchasing a CARTEL Bot license!",
                 color=discord.Color.green()
             )
+            embed.set_thumbnail(url="https://i.ibb.co/6R0z1zr3/1-D63-D985-C434-4772-A544-ADDCE3259920-jpg-Picsart-Background-Remover.png")
             
             embed.add_field(
                 name="📝 Your License Code",

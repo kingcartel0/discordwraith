@@ -128,6 +128,7 @@ def check_license_status(interaction: discord.Interaction) -> tuple[bool, discor
             description="This server requires an active license to use bot commands.",
             color=discord.Color.orange()
         )
+        embed.set_thumbnail(url="https://i.ibb.co/6R0z1zr3/1-D63-D985-C434-4772-A544-ADDCE3259920-jpg-Picsart-Background-Remover.png")
         
         # Check if user can activate license (admin/owner)
         can_activate = False
