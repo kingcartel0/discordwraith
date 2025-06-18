@@ -191,14 +191,21 @@ class FeatureManager:
         if category not in self.feature_categories:
             return False, f"Unknown feature category: {category}"
 
-        # Get current state
-        current_state = self.is_feature_enabled(guild_id, category)
-
-        if current_state == enabled:
-            status = "enabled" if enabled else "disabled"
-            return False, f"Feature '{category}' is already {status}"
-
+        # Get current state from database directly
         with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.execute(
+                'SELECT enabled FROM feature_toggles WHERE guild_id = ? AND category = ?',
+                (guild_id, category)
+            )
+            result = cursor.fetchone()
+            
+            if result is None:
+                # No record exists, use default
+                current_state = self.feature_categories.get(category, {}).get('enabled_by_default', True)
+            else:
+                current_state = bool(result[0])
+
+            # Allow toggle even if states appear the same (fixes stuck states)
             # Update or insert feature toggle
             conn.execute('''
                 INSERT OR REPLACE INTO feature_toggles 
