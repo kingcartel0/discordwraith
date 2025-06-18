@@ -5073,57 +5073,98 @@ class CompleteVerificationView(discord.ui.View):
         role = discord.utils.get(interaction.guild.roles, name=guild_role)
         role_assigned = False
         nickname_set = False
+        role_error = None
+        nickname_error = None
         
         if role:
             try:
                 member = interaction.guild.get_member(interaction.user.id)
                 if member:
-                    await member.add_roles(role)
-                    role_assigned = True
+                    # Check if bot can manage this role
+                    bot_member = interaction.guild.get_member(bot.user.id)
+                    if bot_member and role < bot_member.top_role:
+                        await member.add_roles(role)
+                        role_assigned = True
+                        logger.info(f"Successfully added {guild_role} role to {interaction.user}")
+                    else:
+                        role_error = f"Bot's role is too low to assign {guild_role} role"
+                        logger.warning(f"Cannot assign role {guild_role} to {interaction.user} - bot role hierarchy insufficient")
                     
                     # Set nickname to Star Citizen handle
                     try:
-                        await member.edit(nick=self.sc_handle)
-                        nickname_set = True
-                        logger.info(f"Set nickname to '{self.sc_handle}' for {interaction.user}")
+                        # Check if bot has manage_nicknames permission
+                        if interaction.guild.me.guild_permissions.manage_nicknames:
+                            # Don't try to change owner's nickname
+                            if interaction.user.id != interaction.guild.owner_id:
+                                await member.edit(nick=self.sc_handle)
+                                nickname_set = True
+                                logger.info(f"Successfully set nickname to '{self.sc_handle}' for {interaction.user}")
+                            else:
+                                nickname_error = "Cannot change server owner's nickname"
+                                logger.info(f"Skipped nickname change for server owner {interaction.user}")
+                        else:
+                            nickname_error = "Bot lacks Manage Nicknames permission"
+                            logger.warning(f"Bot lacks manage_nicknames permission in {interaction.guild.name}")
                     except discord.Forbidden:
+                        nickname_error = "Insufficient permissions to change nickname"
                         logger.warning(f"Cannot set nickname for {interaction.user} - insufficient permissions")
                     except discord.HTTPException as e:
+                        nickname_error = f"Discord API error: {str(e)}"
                         logger.warning(f"Failed to set nickname for {interaction.user}: {e}")
-            except discord.Forbidden:
-                pass
-            except Exception:
-                pass
+                else:
+                    role_error = "Member not found in guild"
+                    logger.error(f"Could not find member {interaction.user} in guild {interaction.guild.id}")
+            except discord.Forbidden as e:
+                role_error = f"Insufficient permissions: {str(e)}"
+                logger.warning(f"Cannot assign role to {interaction.user} - forbidden: {e}")
+            except discord.HTTPException as e:
+                role_error = f"Discord API error: {str(e)}"
+                logger.error(f"HTTP error assigning role to {interaction.user}: {e}")
+            except Exception as e:
+                role_error = f"Unexpected error: {str(e)}"
+                logger.error(f"Unexpected error assigning role to {interaction.user}: {e}")
+        else:
+            role_error = f"Role '{guild_role}' not found in server"
+            logger.warning(f"Role {guild_role} not found in guild {interaction.guild.id}")
         
-        # Create success embed
+        # Create success embed with detailed status
         success_embed = discord.Embed(
             title="🎉 Verification Complete!",
             description=f"Successfully verified **{self.sc_handle}** as a member of **{guild_org}**!",
             color=discord.Color.green()
         )
         
+        # Role assignment status
         if role_assigned:
             success_embed.add_field(
                 name="✅ Role Assigned",
                 value=f"You have been given the **{guild_role}** role.",
                 inline=False
             )
-            if nickname_set:
-                success_embed.add_field(
-                    name="🏷️ Nickname Updated",
-                    value=f"Your server nickname has been set to: `{self.sc_handle}`",
-                    inline=False
-                )
-        elif role:
+        elif role_error:
             success_embed.add_field(
                 name="⚠️ Role Assignment Failed",
-                value=f"Verification complete, but I couldn't assign the **{guild_role}** role. Please contact an administrator.",
+                value=f"Verification complete, but role assignment failed: {role_error}\nPlease contact an administrator.",
                 inline=False
             )
         else:
             success_embed.add_field(
                 name="⚠️ Role Not Found",
                 value=f"Verification complete, but the **{guild_role}** role doesn't exist. Please contact an administrator.",
+                inline=False
+            )
+        
+        # Nickname setting status
+        if nickname_set:
+            success_embed.add_field(
+                name="🏷️ Nickname Updated",
+                value=f"Your server nickname has been set to: `{self.sc_handle}`",
+                inline=False
+            )
+        elif nickname_error:
+            success_embed.add_field(
+                name="⚠️ Nickname Not Set",
+                value=f"Could not update nickname: {nickname_error}",
                 inline=False
             )
         
@@ -5449,28 +5490,68 @@ class PersistentCompleteVerificationView(discord.ui.View):
                     # Mark verification code as used
                     db.mark_verification_code_used(interaction.user.id)
                     
-                    # Add role to user and set nickname
-                    try:
-                        role = discord.utils.get(interaction.guild.roles, name=guild_role)
-                        member = interaction.guild.get_member(interaction.user.id)
-                        
-                        if role and member:
-                            # Add role if not already assigned
-                            if role not in member.roles:
-                                await member.add_roles(role)
-                                logger.info(f"Added {guild_role} role to {interaction.user}")
+                    # Add role to user and set nickname with enhanced error handling
+                    role = discord.utils.get(interaction.guild.roles, name=guild_role)
+                    member = interaction.guild.get_member(interaction.user.id)
+                    role_assigned = False
+                    nickname_set = False
+                    role_error = None
+                    nickname_error = None
+                    
+                    if role and member:
+                        try:
+                            # Check if bot can manage this role
+                            bot_member = interaction.guild.get_member(bot.user.id)
+                            if bot_member and role < bot_member.top_role:
+                                # Add role if not already assigned
+                                if role not in member.roles:
+                                    await member.add_roles(role)
+                                    role_assigned = True
+                                    logger.info(f"Successfully added {guild_role} role to {interaction.user}")
+                                else:
+                                    role_assigned = True  # Already has role
+                                    logger.info(f"User {interaction.user} already has {guild_role} role")
+                            else:
+                                role_error = f"Bot's role is too low to assign {guild_role} role"
+                                logger.warning(f"Cannot assign role {guild_role} to {interaction.user} - bot role hierarchy insufficient")
                             
                             # Set nickname to Star Citizen handle
                             try:
-                                await member.edit(nick=code_data['sc_handle'])
-                                logger.info(f"Set nickname to '{code_data['sc_handle']}' for {interaction.user}")
+                                # Check if bot has manage_nicknames permission
+                                if interaction.guild.me.guild_permissions.manage_nicknames:
+                                    # Don't try to change owner's nickname
+                                    if interaction.user.id != interaction.guild.owner_id:
+                                        await member.edit(nick=code_data['sc_handle'])
+                                        nickname_set = True
+                                        logger.info(f"Successfully set nickname to '{code_data['sc_handle']}' for {interaction.user}")
+                                    else:
+                                        nickname_error = "Cannot change server owner's nickname"
+                                        logger.info(f"Skipped nickname change for server owner {interaction.user}")
+                                else:
+                                    nickname_error = "Bot lacks Manage Nicknames permission"
+                                    logger.warning(f"Bot lacks manage_nicknames permission in {interaction.guild.name}")
                             except discord.Forbidden:
+                                nickname_error = "Insufficient permissions to change nickname"
                                 logger.warning(f"Cannot set nickname for {interaction.user} - insufficient permissions")
                             except discord.HTTPException as e:
+                                nickname_error = f"Discord API error: {str(e)}"
                                 logger.warning(f"Failed to set nickname for {interaction.user}: {e}")
                                 
-                    except Exception as role_error:
-                        logger.error(f"Error adding role or setting nickname: {role_error}")
+                        except discord.Forbidden as e:
+                            role_error = f"Insufficient permissions: {str(e)}"
+                            logger.warning(f"Cannot assign role to {interaction.user} - forbidden: {e}")
+                        except discord.HTTPException as e:
+                            role_error = f"Discord API error: {str(e)}"
+                            logger.error(f"HTTP error assigning role to {interaction.user}: {e}")
+                        except Exception as e:
+                            role_error = f"Unexpected error: {str(e)}"
+                            logger.error(f"Unexpected error assigning role to {interaction.user}: {e}")
+                    elif not role:
+                        role_error = f"Role '{guild_role}' not found in server"
+                        logger.warning(f"Role {guild_role} not found in guild {interaction.guild.id}")
+                    elif not member:
+                        role_error = "Member not found in guild"
+                        logger.error(f"Could not find member {interaction.user} in guild {interaction.guild.id}")
                     
                     # Log verification to channel
                     await log_verification_to_channel(interaction.user, code_data['sc_handle'], guild_org, interaction.guild.id)
@@ -5482,12 +5563,20 @@ class PersistentCompleteVerificationView(discord.ui.View):
                     )
                     embed.add_field(name="Star Citizen Handle", value=f"`{code_data['sc_handle']}`", inline=True)
                     embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
-                    embed.add_field(name="Role Assigned", value=f"`{guild_role}`", inline=True)
-                    embed.add_field(
-                        name="🏷️ Nickname Updated",
-                        value=f"Your server nickname has been set to: `{code_data['sc_handle']}`",
-                        inline=False
-                    )
+                    
+                    # Role assignment status
+                    if role_assigned:
+                        embed.add_field(name="✅ Role Assigned", value=f"You have been given the **{guild_role}** role.", inline=False)
+                    elif role_error:
+                        embed.add_field(name="⚠️ Role Assignment Failed", value=f"Verification complete, but role assignment failed: {role_error}\nPlease contact an administrator.", inline=False)
+                    else:
+                        embed.add_field(name="⚠️ Role Not Found", value=f"Verification complete, but the **{guild_role}** role doesn't exist. Please contact an administrator.", inline=False)
+                    
+                    # Nickname setting status
+                    if nickname_set:
+                        embed.add_field(name="🏷️ Nickname Updated", value=f"Your server nickname has been set to: `{code_data['sc_handle']}`", inline=False)
+                    elif nickname_error:
+                        embed.add_field(name="⚠️ Nickname Not Set", value=f"Could not update nickname: {nickname_error}", inline=False)
                     
                     # Disable the button
                     for item in self.children:
