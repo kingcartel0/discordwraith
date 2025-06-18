@@ -142,7 +142,20 @@ class FeatureSelectDropdown(discord.ui.Select):
 
         selected_category = self.values[0]
         category_info = self.feature_manager.feature_categories[selected_category]
-        current_state = self.feature_manager.is_feature_enabled(self.guild_id, selected_category)
+        
+        # Get fresh state from database
+        import sqlite3
+        with sqlite3.connect(self.feature_manager.db_path) as conn:
+            cursor = conn.execute(
+                'SELECT enabled FROM feature_toggles WHERE guild_id = ? AND category = ?',
+                (self.guild_id, selected_category)
+            )
+            result = cursor.fetchone()
+            
+            if result is None:
+                current_state = category_info.get('enabled_by_default', True)
+            else:
+                current_state = bool(result[0])
 
         # Create confirmation embed
         embed = discord.Embed(
@@ -213,40 +226,57 @@ class FeatureConfirmationView(discord.ui.View):
     async def confirm_toggle(self, interaction: discord.Interaction):
         await interaction.response.defer()
 
-        # Double-check current state before toggling
+        # Get fresh current state before toggling
         current_state = self.feature_manager.is_feature_enabled(self.guild_id, self.category)
         category_info = self.feature_manager.feature_categories[self.category]
 
-        # Check if feature is already in the desired state
-        if current_state == self.new_state:
-            status_text = "enabled" if self.new_state else "disabled"
+        # Force the toggle regardless of apparent current state
+        success, message = self.feature_manager.toggle_feature(
+            self.guild_id,
+            self.category,
+            self.new_state,
+            str(interaction.user.id),
+            "Manual toggle via management panel"
+        )
+
+        if success:
+            # Success embed
             embed = discord.Embed(
-                title="ℹ️ No Changes Needed",
-                description=f"**{category_info['name']}** is already {status_text}",
-                color=0x99AAB5
-            )
-            embed.add_field(
-                name="Current Status",
-                value=f"{'✅ Enabled' if current_state else '❌ Disabled'}",
-                inline=True
+                title="✅ Feature Updated Successfully",
+                description=f"**{category_info['name']}** has been {'enabled' if self.new_state else 'disabled'}",
+                color=0x57F287 if self.new_state else 0xED4245
             )
             embed.add_field(
                 name="What happens now?",
-                value=f"No changes were made. The feature remains {status_text}.",
+                value=f"The affected commands are now {'available' if self.new_state else 'unavailable'} in this server.",
                 inline=False
             )
-        else:
-            # Perform the toggle
-            success, message = self.feature_manager.toggle_feature(
-                self.guild_id,
-                self.category,
-                self.new_state,
-                str(interaction.user.id),
-                "Manual toggle via management panel"
-            )
 
-            if success:
-                # Success embed
+            # Send notification to lifecycle channel
+            await self.send_feature_notification(interaction)
+
+        else:
+            # If toggle failed due to "already in state", force override it
+            if "already" in message.lower():
+                # Force update the database directly
+                import sqlite3
+                with sqlite3.connect(self.feature_manager.db_path) as conn:
+                    conn.execute('''
+                        INSERT OR REPLACE INTO feature_toggles 
+                        (guild_id, category, enabled, modified_by, modified_at)
+                        VALUES (?, ?, ?, ?, ?)
+                    ''', (self.guild_id, self.category, self.new_state, str(interaction.user.id), 
+                          self.feature_manager.__class__.__module__.split('.')[-1]))
+                    
+                    # Record in history
+                    action = "enabled" if self.new_state else "disabled"
+                    conn.execute('''
+                        INSERT INTO toggle_history 
+                        (guild_id, category, action, previous_state, new_state, modified_by, reason)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ''', (self.guild_id, self.category, action, current_state, self.new_state, 
+                          str(interaction.user.id), "Force toggle override"))
+                
                 embed = discord.Embed(
                     title="✅ Feature Updated Successfully",
                     description=f"**{category_info['name']}** has been {'enabled' if self.new_state else 'disabled'}",
@@ -257,10 +287,9 @@ class FeatureConfirmationView(discord.ui.View):
                     value=f"The affected commands are now {'available' if self.new_state else 'unavailable'} in this server.",
                     inline=False
                 )
-
+                
                 # Send notification to lifecycle channel
                 await self.send_feature_notification(interaction)
-
             else:
                 # Error embed
                 embed = discord.Embed(
