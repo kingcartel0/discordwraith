@@ -5508,30 +5508,55 @@ class PersistentCompleteVerificationView(discord.ui.View):
                     role_error = None
                     nickname_error = None
                     
+                    logger.info(f"Role assignment attempt for {interaction.user} in {interaction.guild.name}")
+                    logger.info(f"Looking for role: '{guild_role}'")
+                    logger.info(f"Role found: {role is not None}")
+                    logger.info(f"Member found: {member is not None}")
+                    
                     if role and member:
                         try:
-                            # Check if bot can manage this role
+                            # Check bot permissions
                             bot_member = interaction.guild.get_member(bot.user.id)
-                            if bot_member and role < bot_member.top_role:
+                            logger.info(f"Bot member found: {bot_member is not None}")
+                            
+                            if bot_member:
+                                logger.info(f"Bot has manage_roles permission: {bot_member.guild_permissions.manage_roles}")
+                                logger.info(f"Bot top role: {bot_member.top_role.name} (position: {bot_member.top_role.position})")
+                                logger.info(f"Target role: {role.name} (position: {role.position})")
+                                logger.info(f"Bot role higher than target: {role < bot_member.top_role}")
+                            
+                            # Check if bot can manage this role
+                            if bot_member and bot_member.guild_permissions.manage_roles and role < bot_member.top_role:
                                 # Add role if not already assigned
                                 if role not in member.roles:
-                                    await member.add_roles(role)
+                                    logger.info(f"Attempting to add role {guild_role} to {interaction.user}")
+                                    await member.add_roles(role, reason="Star Citizen verification completed")
                                     role_assigned = True
                                     logger.info(f"Successfully added {guild_role} role to {interaction.user}")
                                 else:
                                     role_assigned = True  # Already has role
                                     logger.info(f"User {interaction.user} already has {guild_role} role")
                             else:
-                                role_error = f"Bot's role is too low to assign {guild_role} role"
-                                logger.warning(f"Cannot assign role {guild_role} to {interaction.user} - bot role hierarchy insufficient")
+                                if not bot_member:
+                                    role_error = "Bot member not found in guild"
+                                elif not bot_member.guild_permissions.manage_roles:
+                                    role_error = "Bot lacks 'Manage Roles' permission"
+                                else:
+                                    role_error = f"Bot's role is too low to assign {guild_role} role"
+                                logger.warning(f"Cannot assign role {guild_role} to {interaction.user} - {role_error}")
                             
                             # Set nickname to Star Citizen handle
+                            logger.info(f"Nickname setting attempt for {interaction.user}")
+                            logger.info(f"Bot has manage_nicknames permission: {interaction.guild.me.guild_permissions.manage_nicknames}")
+                            logger.info(f"User is server owner: {interaction.user.id == interaction.guild.owner_id}")
+                            
                             try:
                                 # Check if bot has manage_nicknames permission
                                 if interaction.guild.me.guild_permissions.manage_nicknames:
                                     # Don't try to change owner's nickname
                                     if interaction.user.id != interaction.guild.owner_id:
-                                        await member.edit(nick=code_data['sc_handle'])
+                                        logger.info(f"Attempting to set nickname to '{code_data['sc_handle']}' for {interaction.user}")
+                                        await member.edit(nick=code_data['sc_handle'], reason="Star Citizen verification completed")
                                         nickname_set = True
                                         logger.info(f"Successfully set nickname to '{code_data['sc_handle']}' for {interaction.user}")
                                     else:
@@ -5540,12 +5565,15 @@ class PersistentCompleteVerificationView(discord.ui.View):
                                 else:
                                     nickname_error = "Bot lacks Manage Nicknames permission"
                                     logger.warning(f"Bot lacks manage_nicknames permission in {interaction.guild.name}")
-                            except discord.Forbidden:
-                                nickname_error = "Insufficient permissions to change nickname"
-                                logger.warning(f"Cannot set nickname for {interaction.user} - insufficient permissions")
+                            except discord.Forbidden as e:
+                                nickname_error = f"Insufficient permissions: {str(e)}"
+                                logger.warning(f"Cannot set nickname for {interaction.user} - insufficient permissions: {e}")
                             except discord.HTTPException as e:
                                 nickname_error = f"Discord API error: {str(e)}"
                                 logger.warning(f"Failed to set nickname for {interaction.user}: {e}")
+                            except Exception as e:
+                                nickname_error = f"Unexpected error: {str(e)}"
+                                logger.error(f"Unexpected error setting nickname for {interaction.user}: {e}")
                                 
                         except discord.Forbidden as e:
                             role_error = f"Insufficient permissions: {str(e)}"
@@ -5592,7 +5620,16 @@ class PersistentCompleteVerificationView(discord.ui.View):
                     for item in self.children:
                         item.disabled = True
                     
-                    await interaction.edit_original_response(embed=embed, view=self)
+                    try:
+                        await interaction.edit_original_response(embed=embed, view=self)
+                        logger.info(f"Successfully sent verification completion message to {interaction.user}")
+                    except discord.NotFound:
+                        # If edit fails, try followup
+                        await interaction.followup.send(embed=embed, ephemeral=True)
+                        logger.warning(f"Used followup instead of edit for verification completion message to {interaction.user}")
+                    except Exception as e:
+                        logger.error(f"Failed to send verification completion message to {interaction.user}: {e}")
+                        await interaction.followup.send(embed=embed, ephemeral=True)
                     
                 else:
                     embed = discord.Embed(
