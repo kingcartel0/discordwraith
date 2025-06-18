@@ -214,41 +214,66 @@ class FeatureConfirmationView(discord.ui.View):
     async def confirm_toggle(self, interaction: discord.Interaction):
         await interaction.response.defer()
         
-        # Perform the toggle
-        success, message = self.feature_manager.toggle_feature(
-            self.guild_id,
-            self.category,
-            self.new_state,
-            str(interaction.user.id),
-            "Manual toggle via management panel"
-        )
-        
+        # Double-check current state before toggling
+        current_state = self.feature_manager.is_feature_enabled(self.guild_id, self.category)
         category_info = self.feature_manager.feature_categories[self.category]
         
-        if success:
-            # Success embed
+        # Check if feature is already in the desired state
+        if current_state == self.new_state:
+            status_text = "enabled" if self.new_state else "disabled"
             embed = discord.Embed(
-                title="✅ Feature Updated Successfully",
-                description=f"**{category_info['name']}** has been {'enabled' if self.new_state else 'disabled'}",
-                color=0x57F287 if self.new_state else 0xED4245
+                title="ℹ️ No Changes Needed",
+                description=f"**{category_info['name']}** is already {status_text}",
+                color=0x99AAB5
             )
-            
-            # Send notification to lifecycle channel
-            await self.send_feature_notification(interaction)
-            
+            embed.add_field(
+                name="Current Status",
+                value=f"{'✅ Enabled' if current_state else '❌ Disabled'}",
+                inline=True
+            )
+            embed.add_field(
+                name="What happens now?",
+                value=f"No changes were made. The feature remains {status_text}.",
+                inline=False
+            )
         else:
-            # Error embed
-            embed = discord.Embed(
-                title="❌ Feature Update Failed",
-                description=message,
-                color=0xED4245
+            # Perform the toggle
+            success, message = self.feature_manager.toggle_feature(
+                self.guild_id,
+                self.category,
+                self.new_state,
+                str(interaction.user.id),
+                "Manual toggle via management panel"
             )
-        
-        embed.add_field(
-            name="What happens now?",
-            value=f"The affected commands are now {'available' if self.new_state else 'unavailable'} in this server.",
-            inline=False
-        )
+            
+            if success:
+                # Success embed
+                embed = discord.Embed(
+                    title="✅ Feature Updated Successfully",
+                    description=f"**{category_info['name']}** has been {'enabled' if self.new_state else 'disabled'}",
+                    color=0x57F287 if self.new_state else 0xED4245
+                )
+                embed.add_field(
+                    name="What happens now?",
+                    value=f"The affected commands are now {'available' if self.new_state else 'unavailable'} in this server.",
+                    inline=False
+                )
+                
+                # Send notification to lifecycle channel
+                await self.send_feature_notification(interaction)
+                
+            else:
+                # Error embed
+                embed = discord.Embed(
+                    title="❌ Feature Update Failed",
+                    description=message,
+                    color=0xED4245
+                )
+                embed.add_field(
+                    name="What happens now?",
+                    value="No changes were made due to the error above. Please try again or contact support.",
+                    inline=False
+                )
         
         # Return to main view
         view = FeatureManagementView(self.feature_manager, self.guild_id, self.guild_name)
