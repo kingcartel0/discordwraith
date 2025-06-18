@@ -251,11 +251,14 @@ class FakeCurrencySystem:
     
     def claim_daily_bonus(self, user_id: int, guild_id: int) -> Tuple[bool, str, Dict]:
         """Claim daily bonus for fake currency"""
+        conn = None
         try:
+            # Enhanced connection management
             conn = sqlite3.connect(self.db_path, timeout=30.0)
             conn.execute('PRAGMA journal_mode=WAL')
             conn.execute('PRAGMA synchronous=NORMAL')
             conn.execute('PRAGMA busy_timeout=30000')
+            conn.execute('PRAGMA wal_autocheckpoint=1000')
             cursor = conn.cursor()
             
             today = datetime.now(timezone.utc).date().isoformat()
@@ -267,7 +270,6 @@ class FakeCurrencySystem:
             ''', (user_id, guild_id, today))
             
             if cursor.fetchone():
-                conn.close()
                 return False, "You have already claimed your daily bonus today!", {}
             
             # Get current streak
@@ -298,6 +300,7 @@ class FakeCurrencySystem:
             bonus_eth = base_eth * streak_multiplier
             
             # Add some randomness (±20%)
+            import random
             bonus_btc *= random.uniform(0.8, 1.2)
             bonus_eth *= random.uniform(0.8, 1.2)
             
@@ -311,7 +314,7 @@ class FakeCurrencySystem:
             
             # Update wallet balances
             self.update_fake_balance(user_id, guild_id, 'btc', bonus_btc, 'daily_bonus', f'Daily bonus (streak: {streak_count})')
-            self.update_fake_balance(user_id, guild_id, 'eth', bonus_eth, 'daily_bonus', f'Daily bonus (streak: {streak_count})')
+            self.update_fake_balance(user_id, guild_id, 'eth', bonus_eth, 'daily_bonus', f'Daily bonus (streak: {streak_count})'))
             
             # Update last daily bonus timestamp
             cursor.execute('''
@@ -321,7 +324,6 @@ class FakeCurrencySystem:
             ''', (now, user_id, guild_id))
             
             conn.commit()
-            conn.close()
             
             bonus_info = {
                 'btc_amount': bonus_btc,
@@ -332,17 +334,28 @@ class FakeCurrencySystem:
             
             return True, "Daily bonus claimed successfully!", bonus_info
             
+        except sqlite3.OperationalError as e:
+            logger.error(f"Database operational error claiming daily bonus for user {user_id}: {e}")
+            return False, "Database is temporarily busy. Please try again.", {}
         except Exception as e:
             logger.error(f"Error claiming daily bonus for user {user_id}: {e}")
             return False, "An error occurred while claiming your daily bonus.", {}
+        finally:
+            if conn:
+                try:
+                    conn.close()
+                except Exception as e:
+                    logger.error(f"Error closing database connection: {e}")
     
     def can_claim_daily_bonus(self, user_id: int, guild_id: int) -> Tuple[bool, Optional[str]]:
         """Check if user can claim daily bonus and return time remaining if not"""
+        conn = None
         try:
             conn = sqlite3.connect(self.db_path, timeout=30.0)
             conn.execute('PRAGMA journal_mode=WAL')
             conn.execute('PRAGMA synchronous=NORMAL')
             conn.execute('PRAGMA busy_timeout=30000')
+            conn.execute('PRAGMA wal_autocheckpoint=1000')
             cursor = conn.cursor()
             
             # Get the last bonus timestamp from wallet
@@ -354,7 +367,6 @@ class FakeCurrencySystem:
             result = cursor.fetchone()
             
             if not result or not result[0]:
-                conn.close()
                 return True, None  # No previous bonus, can claim
             
             last_bonus_time = datetime.fromisoformat(result[0])
@@ -363,7 +375,6 @@ class FakeCurrencySystem:
             
             # 24 hours = 86400 seconds
             if time_diff.total_seconds() >= 86400:
-                conn.close()
                 return True, None  # 24 hours have passed, can claim
             
             # Calculate remaining time
@@ -372,12 +383,20 @@ class FakeCurrencySystem:
             minutes = int((remaining_seconds % 3600) // 60)
             
             time_remaining = f"{hours}h {minutes}m"
-            conn.close()
             return False, time_remaining
             
+        except sqlite3.OperationalError as e:
+            logger.error(f"Database operational error checking daily bonus eligibility: {e}")
+            return False, "Database busy"
         except Exception as e:
             logger.error(f"Error checking daily bonus eligibility: {e}")
             return False, None
+        finally:
+            if conn:
+                try:
+                    conn.close()
+                except Exception as e:
+                    logger.error(f"Error closing database connection: {e}")
     
     def get_fake_transaction_history(self, user_id: int, guild_id: int, limit: int = 20) -> List[Dict]:
         """Get user's fake currency transaction history"""
