@@ -1240,6 +1240,32 @@ class CryptoCasinoSystem:
         conn.close()
         return transactions
     
+    def search_transaction_by_hash(self, tx_hash: str) -> Optional[Dict]:
+        """Search for a transaction by hash"""
+        conn = self.get_db_connection()
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT user_id, transaction_type, currency, amount, status, created_at, tx_hash, address
+            FROM transactions WHERE tx_hash = ?
+        ''', (tx_hash,))
+        
+        row = cursor.fetchone()
+        conn.close()
+        
+        if row:
+            return {
+                'user_id': row[0],
+                'type': row[1],
+                'currency': row[2],
+                'amount': row[3],
+                'status': row[4],
+                'created_at': row[5],
+                'tx_hash': row[6],
+                'address': row[7]
+            }
+        return None
+    
     # ===============================
     # ADVANCED REAL GAMBLING FEATURES
     # ===============================
