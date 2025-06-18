@@ -5068,64 +5068,60 @@ class CompleteVerificationView(discord.ui.View):
         # Mark verification code as used
         db.mark_verification_code_used(interaction.user.id)
         
-        # Try to assign verified role and set nickname
+        # Immediately assign role and set nickname after database operations
         guild_role = get_guild_verified_role(interaction.guild.id)
-        role = discord.utils.get(interaction.guild.roles, name=guild_role)
         role_assigned = False
         nickname_set = False
         role_error = None
         nickname_error = None
         
-        if role:
-            try:
-                member = interaction.guild.get_member(interaction.user.id)
-                if member:
-                    # Check if bot can manage this role
-                    bot_member = interaction.guild.get_member(bot.user.id)
-                    if bot_member and role < bot_member.top_role:
-                        await member.add_roles(role)
-                        role_assigned = True
-                        logger.info(f"Successfully added {guild_role} role to {interaction.user}")
-                    else:
-                        role_error = f"Bot's role is too low to assign {guild_role} role"
-                        logger.warning(f"Cannot assign role {guild_role} to {interaction.user} - bot role hierarchy insufficient")
-                    
-                    # Set nickname to Star Citizen handle
-                    try:
-                        # Check if bot has manage_nicknames permission
-                        if interaction.guild.me.guild_permissions.manage_nicknames:
-                            # Don't try to change owner's nickname
-                            if interaction.user.id != interaction.guild.owner_id:
-                                await member.edit(nick=self.sc_handle)
-                                nickname_set = True
-                                logger.info(f"Successfully set nickname to '{self.sc_handle}' for {interaction.user}")
-                            else:
-                                nickname_error = "Cannot change server owner's nickname"
-                                logger.info(f"Skipped nickname change for server owner {interaction.user}")
-                        else:
-                            nickname_error = "Bot lacks Manage Nicknames permission"
-                            logger.warning(f"Bot lacks manage_nicknames permission in {interaction.guild.name}")
-                    except discord.Forbidden:
-                        nickname_error = "Insufficient permissions to change nickname"
-                        logger.warning(f"Cannot set nickname for {interaction.user} - insufficient permissions")
-                    except discord.HTTPException as e:
-                        nickname_error = f"Discord API error: {str(e)}"
-                        logger.warning(f"Failed to set nickname for {interaction.user}: {e}")
+        try:
+            role = discord.utils.get(interaction.guild.roles, name=guild_role)
+            member = interaction.guild.get_member(interaction.user.id)
+            
+            if role and member:
+                # Check if bot can manage this role
+                bot_member = interaction.guild.get_member(bot.user.id)
+                if bot_member and role < bot_member.top_role:
+                    await member.add_roles(role)
+                    role_assigned = True
+                    logger.info(f"Successfully added {guild_role} role to {interaction.user}")
                 else:
-                    role_error = "Member not found in guild"
-                    logger.error(f"Could not find member {interaction.user} in guild {interaction.guild.id}")
-            except discord.Forbidden as e:
-                role_error = f"Insufficient permissions: {str(e)}"
-                logger.warning(f"Cannot assign role to {interaction.user} - forbidden: {e}")
-            except discord.HTTPException as e:
-                role_error = f"Discord API error: {str(e)}"
-                logger.error(f"HTTP error assigning role to {interaction.user}: {e}")
-            except Exception as e:
-                role_error = f"Unexpected error: {str(e)}"
-                logger.error(f"Unexpected error assigning role to {interaction.user}: {e}")
-        else:
-            role_error = f"Role '{guild_role}' not found in server"
-            logger.warning(f"Role {guild_role} not found in guild {interaction.guild.id}")
+                    role_error = f"Bot's role is too low to assign {guild_role} role"
+                    logger.warning(f"Cannot assign role {guild_role} to {interaction.user} - bot role hierarchy insufficient")
+                
+                # Set nickname to Star Citizen handle
+                try:
+                    if interaction.guild.me.guild_permissions.manage_nicknames:
+                        if interaction.user.id != interaction.guild.owner_id:
+                            await member.edit(nick=self.sc_handle)
+                            nickname_set = True
+                            logger.info(f"Successfully set nickname to '{self.sc_handle}' for {interaction.user}")
+                        else:
+                            nickname_error = "Cannot change server owner's nickname"
+                            logger.info(f"Skipped nickname change for server owner {interaction.user}")
+                    else:
+                        nickname_error = "Bot lacks Manage Nicknames permission"
+                        logger.warning(f"Bot lacks manage_nicknames permission in {interaction.guild.name}")
+                except discord.Forbidden:
+                    nickname_error = "Insufficient permissions to change nickname"
+                    logger.warning(f"Cannot set nickname for {interaction.user} - insufficient permissions")
+                except discord.HTTPException as e:
+                    nickname_error = f"Discord API error: {str(e)}"
+                    logger.warning(f"Failed to set nickname for {interaction.user}: {e}")
+            elif not role:
+                role_error = f"Role '{guild_role}' not found in server"
+                logger.warning(f"Role {guild_role} not found in guild {interaction.guild.id}")
+            elif not member:
+                role_error = "Member not found in guild"
+                logger.error(f"Could not find member {interaction.user} in guild {interaction.guild.id}")
+                
+        except Exception as e:
+            role_error = f"Unexpected error: {str(e)}"
+            logger.error(f"Error during role assignment for {interaction.user}: {e}")
+        
+        # Log verification to channel before creating success message
+        await log_verification_to_channel(interaction.user, self.sc_handle, guild_org, interaction.guild.id)
         
         # Create success embed with detailed status
         success_embed = discord.Embed(
