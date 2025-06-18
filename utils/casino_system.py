@@ -355,6 +355,19 @@ class CryptoCasinoSystem:
             )
         ''')
         
+        # Casino mode settings table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS casino_mode_settings (
+                guild_id INTEGER,
+                user_id INTEGER,
+                fake_money_mode INTEGER DEFAULT 1,
+                last_bonus_claim TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (guild_id, user_id)
+            )
+        ''')
+        
 
         
         conn.commit()
@@ -1233,74 +1246,92 @@ class CryptoCasinoSystem:
     
     def get_casino_mode_settings(self, guild_id: int, user_id: int) -> Dict:
         """Get casino mode settings for user with proper mode tracking"""
-        # Check authorization status
-        is_authorized = self.is_user_authorized(user_id)
-        
-        # Check current mode from database
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
-        conn.execute('PRAGMA journal_mode=WAL')
-        conn.execute('PRAGMA synchronous=NORMAL') 
-        conn.execute('PRAGMA busy_timeout=30000')
-        cursor = conn.cursor()
-        
         try:
-            # Get or create mode settings
-            cursor.execute('''
-                SELECT fake_money_mode FROM casino_mode_settings 
-                WHERE guild_id = ? AND user_id = ?
-            ''', (guild_id, user_id))
+            # Check authorization status
+            is_authorized = self.is_user_authorized(user_id)
             
-            result = cursor.fetchone()
-            if result:
-                fake_mode = bool(result[0])
-            else:
-                # Default to fake mode for new users
-                fake_mode = True
-                cursor.execute('''
-                    INSERT OR REPLACE INTO casino_mode_settings (guild_id, user_id, fake_money_mode)
-                    VALUES (?, ?, ?)
-                ''', (guild_id, user_id, fake_mode))
-                conn.commit()
+            # Check current mode from database
+            conn = sqlite3.connect(self.db_path, timeout=30.0)
+            conn.execute('PRAGMA journal_mode=WAL')
+            conn.execute('PRAGMA synchronous=NORMAL') 
+            conn.execute('PRAGMA busy_timeout=30000')
+            cursor = conn.cursor()
             
-        except sqlite3.OperationalError:
-            # Table doesn't exist, create it
-            cursor.execute('''
-                CREATE TABLE IF NOT EXISTS casino_mode_settings (
-                    guild_id INTEGER,
-                    user_id INTEGER,
-                    fake_money_mode INTEGER DEFAULT 1,
-                    PRIMARY KEY (guild_id, user_id)
-                )
-            ''')
-            fake_mode = True
-            cursor.execute('''
-                INSERT OR REPLACE INTO casino_mode_settings (guild_id, user_id, fake_money_mode)
-                VALUES (?, ?, ?)
-            ''', (guild_id, user_id, fake_mode))
-            conn.commit()
-        finally:
-            conn.close()
-        
-        # Get fake currency balances if in fake mode
-        fake_btc = 1.0
-        fake_eth = 10.0
-        if fake_mode:
             try:
-                from utils.fake_currency_system import fake_currency_system
-                balances = fake_currency_system.get_user_balance(guild_id, user_id)
-                fake_btc = balances.get('btc_balance', 1.0)
-                fake_eth = balances.get('eth_balance', 10.0)
-            except Exception:
-                pass
-        
-        return {
-            'fake_money_mode': fake_mode,
-            'real_money_authorized': is_authorized,
-            'fake_btc_balance': fake_btc,
-            'fake_eth_balance': fake_eth,
-            'daily_fake_bonus': 0.1,
-            'last_bonus_claim': None
-        }
+                # Ensure the casino_mode_settings table exists
+                cursor.execute('''
+                    CREATE TABLE IF NOT EXISTS casino_mode_settings (
+                        guild_id INTEGER,
+                        user_id INTEGER,
+                        fake_money_mode INTEGER DEFAULT 1,
+                        last_bonus_claim TEXT,
+                        PRIMARY KEY (guild_id, user_id)
+                    )
+                ''')
+                conn.commit()
+                
+                # Get or create mode settings
+                cursor.execute('''
+                    SELECT fake_money_mode, last_bonus_claim FROM casino_mode_settings 
+                    WHERE guild_id = ? AND user_id = ?
+                ''', (guild_id, user_id))
+                
+                result = cursor.fetchone()
+                if result:
+                    fake_mode = bool(result[0])
+                    last_bonus_claim = result[1]
+                else:
+                    # Default to fake mode for new users
+                    fake_mode = True
+                    last_bonus_claim = None
+                    cursor.execute('''
+                        INSERT OR REPLACE INTO casino_mode_settings (guild_id, user_id, fake_money_mode)
+                        VALUES (?, ?, ?)
+                    ''', (guild_id, user_id, fake_mode))
+                    conn.commit()
+                
+            except Exception as e:
+                logger.error(f"Database error in get_casino_mode_settings: {e}")
+                # Fallback to default settings
+                fake_mode = True
+                last_bonus_claim = None
+            finally:
+                conn.close()
+            
+            # Get fake currency balances if in fake mode
+            fake_btc = 1.0
+            fake_eth = 10.0
+            if fake_mode:
+                try:
+                    from utils.fake_currency_system import fake_currency_system
+                    balances = fake_currency_system.get_user_balance(guild_id, user_id)
+                    fake_btc = balances.get('btc_balance', 1.0)
+                    fake_eth = balances.get('eth_balance', 10.0)
+                except Exception as e:
+                    logger.error(f"Error getting fake currency balances: {e}")
+                    # Use defaults if fake currency system fails
+                    pass
+            
+            return {
+                'fake_money_mode': fake_mode,
+                'real_money_authorized': is_authorized,
+                'fake_btc_balance': fake_btc,
+                'fake_eth_balance': fake_eth,
+                'daily_fake_bonus': 0.1,
+                'last_bonus_claim': last_bonus_claim
+            }
+            
+        except Exception as e:
+            logger.error(f"Critical error in get_casino_mode_settings: {e}")
+            # Return safe defaults if everything fails
+            return {
+                'fake_money_mode': True,
+                'real_money_authorized': False,
+                'fake_btc_balance': 1.0,
+                'fake_eth_balance': 10.0,
+                'daily_fake_bonus': 0.1,
+                'last_bonus_claim': None
+            }
     
     def initialize_casino_mode(self, guild_id: int, user_id: int):
         """Initialize casino account for user - simplified to just ensure account exists"""
@@ -1309,41 +1340,53 @@ class CryptoCasinoSystem:
     
     def toggle_fake_money_mode(self, guild_id: int, user_id: int, enable_fake: bool) -> bool:
         """Toggle fake money mode for user with proper database persistence"""
-        # If switching to real money, check authorization
-        if not enable_fake and not self.is_user_authorized(user_id):
-            return False
-        
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
-        conn.execute('PRAGMA journal_mode=WAL')
-        conn.execute('PRAGMA synchronous=NORMAL')
-        conn.execute('PRAGMA busy_timeout=30000')
-        cursor = conn.cursor()
-        
         try:
-            # Ensure table exists
-            cursor.execute('''
-                CREATE TABLE IF NOT EXISTS casino_mode_settings (
-                    guild_id INTEGER,
-                    user_id INTEGER,
-                    fake_money_mode INTEGER DEFAULT 1,
-                    PRIMARY KEY (guild_id, user_id)
-                )
-            ''')
+            # If switching to real money, check authorization
+            if not enable_fake and not self.is_user_authorized(user_id):
+                logger.warning(f"User {user_id} not authorized for real money mode")
+                return False
             
-            # Update mode setting
-            cursor.execute('''
-                INSERT OR REPLACE INTO casino_mode_settings (guild_id, user_id, fake_money_mode)
-                VALUES (?, ?, ?)
-            ''', (guild_id, user_id, 1 if enable_fake else 0))
+            conn = sqlite3.connect(self.db_path, timeout=30.0)
+            conn.execute('PRAGMA journal_mode=WAL')
+            conn.execute('PRAGMA synchronous=NORMAL')
+            conn.execute('PRAGMA busy_timeout=30000')
+            cursor = conn.cursor()
             
-            conn.commit()
-            return True
+            try:
+                # Ensure table exists with all required columns
+                cursor.execute('''
+                    CREATE TABLE IF NOT EXISTS casino_mode_settings (
+                        guild_id INTEGER,
+                        user_id INTEGER,
+                        fake_money_mode INTEGER DEFAULT 1,
+                        last_bonus_claim TEXT,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (guild_id, user_id)
+                    )
+                ''')
+                
+                # Update mode setting with timestamp
+                cursor.execute('''
+                    INSERT OR REPLACE INTO casino_mode_settings 
+                    (guild_id, user_id, fake_money_mode, updated_at)
+                    VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                ''', (guild_id, user_id, 1 if enable_fake else 0))
+                
+                conn.commit()
+                logger.info(f"Successfully toggled casino mode for user {user_id} to {'fake' if enable_fake else 'real'} money mode")
+                return True
+                
+            except Exception as e:
+                logger.error(f"Database error in toggle_fake_money_mode: {e}")
+                conn.rollback()
+                return False
+            finally:
+                conn.close()
+                
         except Exception as e:
-            logger.error(f"Error toggling casino mode: {e}")
-            conn.rollback()
+            logger.error(f"Critical error in toggle_fake_money_mode: {e}")
             return False
-        finally:
-            conn.close()
     
     def authorize_real_money_gambling(self, guild_id: int, user_id: int, authorized_by: int) -> bool:
         """Authorize user for real money gambling - now uses the unified authorization system"""
