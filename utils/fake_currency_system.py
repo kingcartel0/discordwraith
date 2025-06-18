@@ -314,7 +314,7 @@ class FakeCurrencySystem:
             
             # Update wallet balances
             self.update_fake_balance(user_id, guild_id, 'btc', bonus_btc, 'daily_bonus', f'Daily bonus (streak: {streak_count})')
-            self.update_fake_balance(user_id, guild_id, 'eth', bonus_eth, 'daily_bonus', f'Daily bonus (streak: {streak_count})'))
+            self.update_fake_balance(user_id, guild_id, 'eth', bonus_eth, 'daily_bonus', f'Daily bonus (streak: {streak_count})')
             
             # Update last daily bonus timestamp
             cursor.execute('''
