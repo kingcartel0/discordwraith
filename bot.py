@@ -5500,96 +5500,90 @@ class PersistentCompleteVerificationView(discord.ui.View):
                     # Mark verification code as used
                     db.mark_verification_code_used(interaction.user.id)
                     
-                    # Add role to user and set nickname with enhanced error handling
-                    role = discord.utils.get(interaction.guild.roles, name=guild_role)
-                    member = interaction.guild.get_member(interaction.user.id)
+                    # Role assignment and nickname setting with comprehensive error handling
                     role_assigned = False
                     nickname_set = False
                     role_error = None
                     nickname_error = None
                     
-                    logger.info(f"Role assignment attempt for {interaction.user} in {interaction.guild.name}")
-                    logger.info(f"Looking for role: '{guild_role}'")
-                    logger.info(f"Role found: {role is not None}")
-                    logger.info(f"Member found: {member is not None}")
-                    
-                    if role and member:
-                        try:
-                            # Check bot permissions
-                            bot_member = interaction.guild.get_member(bot.user.id)
-                            logger.info(f"Bot member found: {bot_member is not None}")
+                    try:
+                        # Get role and member objects
+                        role = discord.utils.get(interaction.guild.roles, name=guild_role)
+                        member = interaction.user if hasattr(interaction.user, 'add_roles') else interaction.guild.get_member(interaction.user.id)
+                        bot_member = interaction.guild.get_member(bot.user.id)
+                        
+                        logger.info(f"Starting role assignment for {interaction.user} in {interaction.guild.name}")
+                        logger.info(f"Target role: '{guild_role}' - Found: {role is not None}")
+                        logger.info(f"Member object: {member is not None}")
+                        logger.info(f"Bot member: {bot_member is not None}")
+                        
+                        # Role assignment
+                        if role and member and bot_member:
+                            # Comprehensive permission checks
+                            can_manage_roles = bot_member.guild_permissions.manage_roles
+                            role_hierarchy_ok = role < bot_member.top_role
+                            user_has_role = role in member.roles
                             
-                            if bot_member:
-                                logger.info(f"Bot has manage_roles permission: {bot_member.guild_permissions.manage_roles}")
-                                logger.info(f"Bot top role: {bot_member.top_role.name} (position: {bot_member.top_role.position})")
-                                logger.info(f"Target role: {role.name} (position: {role.position})")
-                                logger.info(f"Bot role higher than target: {role < bot_member.top_role}")
+                            logger.info(f"Bot permissions - Manage Roles: {can_manage_roles}")
+                            logger.info(f"Role hierarchy - Bot: {bot_member.top_role.position}, Target: {role.position}")
+                            logger.info(f"User already has role: {user_has_role}")
                             
-                            # Check if bot can manage this role
-                            if bot_member and bot_member.guild_permissions.manage_roles and role < bot_member.top_role:
-                                # Add role if not already assigned
-                                if role not in member.roles:
-                                    logger.info(f"Attempting to add role {guild_role} to {interaction.user}")
-                                    await member.add_roles(role, reason="Star Citizen verification completed")
-                                    role_assigned = True
-                                    logger.info(f"Successfully added {guild_role} role to {interaction.user}")
+                            if can_manage_roles and role_hierarchy_ok:
+                                if not user_has_role:
+                                    try:
+                                        await member.add_roles(role, reason="Star Citizen verification completed")
+                                        role_assigned = True
+                                        logger.info(f"✅ Successfully assigned role '{guild_role}' to {interaction.user}")
+                                    except discord.Forbidden:
+                                        role_error = "Bot forbidden from assigning role (check server permissions)"
+                                    except discord.HTTPException as e:
+                                        role_error = f"Discord API error: {str(e)}"
+                                    except Exception as e:
+                                        role_error = f"Unexpected error: {str(e)}"
                                 else:
-                                    role_assigned = True  # Already has role
-                                    logger.info(f"User {interaction.user} already has {guild_role} role")
+                                    role_assigned = True
+                                    logger.info(f"✅ User already has role '{guild_role}'")
                             else:
-                                if not bot_member:
-                                    role_error = "Bot member not found in guild"
-                                elif not bot_member.guild_permissions.manage_roles:
+                                if not can_manage_roles:
                                     role_error = "Bot lacks 'Manage Roles' permission"
                                 else:
-                                    role_error = f"Bot's role is too low to assign {guild_role} role"
-                                logger.warning(f"Cannot assign role {guild_role} to {interaction.user} - {role_error}")
+                                    role_error = f"Bot role too low (bot: {bot_member.top_role.position}, target: {role.position})"
+                        else:
+                            if not role:
+                                role_error = f"Role '{guild_role}' not found in server"
+                            elif not member:
+                                role_error = "Member not found in guild"
+                            else:
+                                role_error = "Bot member not found"
+                        
+                        # Nickname setting
+                        if member and bot_member:
+                            can_manage_nicknames = bot_member.guild_permissions.manage_nicknames
+                            is_owner = interaction.user.id == interaction.guild.owner_id
                             
-                            # Set nickname to Star Citizen handle
-                            logger.info(f"Nickname setting attempt for {interaction.user}")
-                            logger.info(f"Bot has manage_nicknames permission: {interaction.guild.me.guild_permissions.manage_nicknames}")
-                            logger.info(f"User is server owner: {interaction.user.id == interaction.guild.owner_id}")
+                            logger.info(f"Nickname setting - Can manage: {can_manage_nicknames}, Is owner: {is_owner}")
                             
-                            try:
-                                # Check if bot has manage_nicknames permission
-                                if interaction.guild.me.guild_permissions.manage_nicknames:
-                                    # Don't try to change owner's nickname
-                                    if interaction.user.id != interaction.guild.owner_id:
-                                        logger.info(f"Attempting to set nickname to '{code_data['sc_handle']}' for {interaction.user}")
-                                        await member.edit(nick=code_data['sc_handle'], reason="Star Citizen verification completed")
-                                        nickname_set = True
-                                        logger.info(f"Successfully set nickname to '{code_data['sc_handle']}' for {interaction.user}")
-                                    else:
-                                        nickname_error = "Cannot change server owner's nickname"
-                                        logger.info(f"Skipped nickname change for server owner {interaction.user}")
-                                else:
-                                    nickname_error = "Bot lacks Manage Nicknames permission"
-                                    logger.warning(f"Bot lacks manage_nicknames permission in {interaction.guild.name}")
-                            except discord.Forbidden as e:
-                                nickname_error = f"Insufficient permissions: {str(e)}"
-                                logger.warning(f"Cannot set nickname for {interaction.user} - insufficient permissions: {e}")
-                            except discord.HTTPException as e:
-                                nickname_error = f"Discord API error: {str(e)}"
-                                logger.warning(f"Failed to set nickname for {interaction.user}: {e}")
-                            except Exception as e:
-                                nickname_error = f"Unexpected error: {str(e)}"
-                                logger.error(f"Unexpected error setting nickname for {interaction.user}: {e}")
-                                
-                        except discord.Forbidden as e:
-                            role_error = f"Insufficient permissions: {str(e)}"
-                            logger.warning(f"Cannot assign role to {interaction.user} - forbidden: {e}")
-                        except discord.HTTPException as e:
-                            role_error = f"Discord API error: {str(e)}"
-                            logger.error(f"HTTP error assigning role to {interaction.user}: {e}")
-                        except Exception as e:
-                            role_error = f"Unexpected error: {str(e)}"
-                            logger.error(f"Unexpected error assigning role to {interaction.user}: {e}")
-                    elif not role:
-                        role_error = f"Role '{guild_role}' not found in server"
-                        logger.warning(f"Role {guild_role} not found in guild {interaction.guild.id}")
-                    elif not member:
-                        role_error = "Member not found in guild"
-                        logger.error(f"Could not find member {interaction.user} in guild {interaction.guild.id}")
+                            if can_manage_nicknames and not is_owner:
+                                try:
+                                    await member.edit(nick=code_data['sc_handle'], reason="Star Citizen verification completed")
+                                    nickname_set = True
+                                    logger.info(f"✅ Successfully set nickname to '{code_data['sc_handle']}'")
+                                except discord.Forbidden:
+                                    nickname_error = "Bot forbidden from changing nicknames"
+                                except discord.HTTPException as e:
+                                    nickname_error = f"Discord API error: {str(e)}"
+                                except Exception as e:
+                                    nickname_error = f"Unexpected error: {str(e)}"
+                            else:
+                                if not can_manage_nicknames:
+                                    nickname_error = "Bot lacks 'Manage Nicknames' permission"
+                                elif is_owner:
+                                    nickname_error = "Cannot change server owner's nickname"
+                        
+                    except Exception as e:
+                        logger.error(f"Critical error in role/nickname assignment: {e}")
+                        if not role_error:
+                            role_error = f"Critical error: {str(e)}"
                     
                     # Log verification to channel
                     await log_verification_to_channel(interaction.user, code_data['sc_handle'], guild_org, interaction.guild.id)
