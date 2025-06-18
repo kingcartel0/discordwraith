@@ -1729,6 +1729,80 @@ async def unverify_user(ctx):
         logger.error(f"Unverify error for {ctx.author} ({ctx.author.id}): {str(e)}")
         await ctx.send(embed=error_embed)
 
+@bot.tree.command(name="unverify_user", description="Remove verification from another user (Bot Manager only)")
+@app_commands.describe(user="The user to unverify")
+async def slash_unverify_user(interaction: discord.Interaction, user: discord.Member):
+    """Bot manager command to unverify other users"""
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="This command is restricted to bot managers only.",
+            color=discord.Color.red()
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    await interaction.response.defer()
+    
+    try:
+        # Check if target user is verified
+        user_data = db.get_verified_user(user.id)
+        
+        if not user_data:
+            embed = discord.Embed(
+                title="❌ User Not Verified",
+                description=f"{user.mention} is not currently verified.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed)
+            return
+        
+        # Get guild-specific role name
+        guild_role = get_guild_verified_role(interaction.guild.id)
+        
+        # Remove verified role
+        role_removed = False
+        role = discord.utils.get(interaction.guild.roles, name=guild_role)
+        if role and role in user.roles:
+            try:
+                await user.remove_roles(role)
+                role_removed = True
+                logger.info(f"Removed {guild_role} role from {user} by bot manager {interaction.user}")
+            except discord.Forbidden:
+                logger.warning(f"Could not remove role from {user} - insufficient permissions")
+            except Exception as e:
+                logger.error(f"Error removing role from {user}: {e}")
+
+        # Remove from database
+        db.remove_verified_user(user.id)
+        
+        # Log the unverification to channel
+        await log_verification_to_channel(user, user_data['sc_handle'], user_data['organization'], interaction.guild.id, action="unverified", admin=interaction.user)
+
+        embed = discord.Embed(
+            title="✅ User Unverified",
+            description=f"Successfully removed verification for {user.mention}",
+            color=discord.Color.green()
+        )
+        embed.add_field(name="Star Citizen Handle", value=f"`{user_data['sc_handle']}`", inline=True)
+        embed.add_field(name="Organization", value=f"`{user_data['organization']}`", inline=True)
+        embed.add_field(name="Role Removed", value="✅ Yes" if role_removed else "⚠️ Failed", inline=True)
+        embed.add_field(name="Performed by", value=interaction.user.mention, inline=False)
+        
+        await interaction.followup.send(embed=embed)
+        
+        logger.info(f"Bot manager {interaction.user} unverified {user} (ID: {user.id}) - SC Handle: {user_data['sc_handle']}, Role removed: {role_removed}")
+
+    except Exception as e:
+        error_embed = discord.Embed(
+            title="❌ Error",
+            description="An error occurred while removing verification. Please try again.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=error_embed)
+        logger.error(f"Error in unverify_user command by {interaction.user} for {user}: {str(e)}")
+
 @bot.command(name='status')
 async def check_status(ctx):
     """
@@ -2757,67 +2831,7 @@ async def slash_status(interaction: discord.Interaction):
         except:
             pass
 
-@bot.tree.command(name="setup", description="Setup the server with required roles (Admin only)")
-@app_commands.default_permissions(administrator=True)
-async def slash_setup(interaction: discord.Interaction):
-    """Slash command version of setup"""
-    # Check license enforcement
-    licensed, license_embed, license_view = check_license_status(interaction)
-    if not licensed:
-        if license_view and license_embed:
-            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
-        elif license_embed:
-            await interaction.response.send_message(embed=license_embed, ephemeral=True)
-        return
-    
-    await interaction.response.defer()
-    
-    try:
-        # Get guild-specific role name
-        guild_role = get_guild_verified_role(interaction.guild.id)
-        
-        # Check if verified role exists
-        role = discord.utils.get(interaction.guild.roles, name=guild_role)
-        
-        if role:
-            embed = discord.Embed(
-                title="✅ Setup Complete",
-                description=f"The '{guild_role}' role already exists.",
-                color=discord.Color.green()
-            )
-        else:
-            # Create the verified role
-            role = await interaction.guild.create_role(
-                name=guild_role,
-                color=discord.Color.green(),
-                reason="Created by Star Citizen verification bot"
-            )
-            embed = discord.Embed(
-                title="✅ Setup Complete",
-                description=f"Created the '{guild_role}' role successfully.",
-                color=discord.Color.green()
-            )
-        
-        embed.add_field(
-            name="Next Steps",
-            value="1. Set your organization with `/setorg <org_name>`\n2. Users can now verify with `/generate_code <sc_handle>` then `/check_code` with the complete verification button",
-            inline=False
-        )
-        
-    except discord.Forbidden:
-        embed = discord.Embed(
-            title="❌ Permission Error",
-            description="I don't have permission to create roles. Please ensure I have 'Manage Roles' permission.",
-            color=discord.Color.red()
-        )
-    except Exception as e:
-        embed = discord.Embed(
-            title="❌ Setup Error",
-            description=f"An error occurred during setup: {str(e)}",
-            color=discord.Color.red()
-        )
-    
-    await interaction.followup.send(embed=embed)
+# Setup slash command removed as requested
 
 @bot.tree.command(name="setorg", description="Set the Star Citizen organization (Admin only)")
 @app_commands.describe(org_name="Name of the Star Citizen organization")
