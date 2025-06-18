@@ -875,6 +875,14 @@ class CoinflipVersusChoiceView(discord.ui.View):
             await interaction.response.send_message("❌ You have already made your choice and buttons are locked.", ephemeral=True)
             return
         
+        # Check if the other player already picked the same choice
+        other_user_id = challenge['challenged_id'] if interaction.user.id == challenge['challenger_id'] else challenge['challenger_id']
+        other_choice = challenge['challenged_choice'] if interaction.user.id == challenge['challenger_id'] else challenge['challenger_choice']
+        
+        if other_choice and other_choice.lower() == choice.lower():
+            await interaction.response.send_message(f"❌ The other player already chose {choice.title()}! You must choose the opposite option.", ephemeral=True)
+            return
+        
         # Set the choice
         success = self.coinflip_system.set_choice(self.challenge_id, interaction.user.id, choice)
         if not success:
