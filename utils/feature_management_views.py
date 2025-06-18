@@ -137,6 +137,10 @@ class FeatureSelectDropdown(discord.ui.Select):
         )
 
     async def callback(self, interaction: discord.Interaction):
+        # Add interaction state check to prevent timeout
+        if not interaction.response.is_done():
+            await interaction.response.defer()
+        
         selected_category = self.values[0]
         category_info = self.feature_manager.feature_categories[selected_category]
         current_state = self.feature_manager.is_feature_enabled(self.guild_id, selected_category)
@@ -183,7 +187,7 @@ class FeatureSelectDropdown(discord.ui.Select):
             not current_state  # Toggle the state
         )
         
-        await interaction.response.edit_message(embed=embed, view=view)
+        await interaction.followup.edit_message(interaction.message.id, embed=embed, view=view)
 
 class FeatureConfirmationView(discord.ui.View):
     def __init__(self, feature_manager, guild_id: str, guild_name: str, category: str, new_state: bool):
