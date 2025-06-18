@@ -9340,30 +9340,42 @@ async def casino_admin_command(interaction: discord.Interaction):
             await interaction.followup.send("Access denied. Bot managers only.", ephemeral=True)
             return
         
-        # Get casino statistics
+        # Get casino statistics with proper error handling
         import sqlite3
-        conn = sqlite3.connect(casino_system.db_path)
-        cursor = conn.cursor()
+        try:
+            conn = sqlite3.connect(casino_system.db_path, timeout=10.0)
+            cursor = conn.cursor()
+            
+            cursor.execute('SELECT COUNT(*) FROM casino_users')
+            total_users = cursor.fetchone()[0]
+            
+            cursor.execute('SELECT SUM(btc_balance), SUM(eth_balance) FROM casino_users')
+            balances = cursor.fetchone()
+            total_btc = balances[0] or 0
+            total_eth = balances[1] or 0
+            
+            cursor.execute('SELECT COUNT(*) FROM transactions WHERE status = "pending"')
+            pending_txs = cursor.fetchone()[0]
+            
+            cursor.execute('SELECT COUNT(*) FROM game_history WHERE created_at > datetime("now", "-24 hours")')
+            games_24h = cursor.fetchone()[0]
+            
+            conn.close()
+        except sqlite3.Error as db_error:
+            logger.error(f"Casino database error: {db_error}")
+            await interaction.followup.send("❌ Casino database error. Please check system status.", ephemeral=True)
+            return
         
-        cursor.execute('SELECT COUNT(*) FROM casino_users')
-        total_users = cursor.fetchone()[0]
-        
-        # Count authorized users instead of activated (activation system removed)
-        cursor.execute('SELECT COUNT(*) FROM casino_auth')
-        authorized_users = cursor.fetchone()[0]
-        
-        cursor.execute('SELECT SUM(btc_balance), SUM(eth_balance) FROM casino_users')
-        balances = cursor.fetchone()
-        total_btc = balances[0] or 0
-        total_eth = balances[1] or 0
-        
-        cursor.execute('SELECT COUNT(*) FROM transactions WHERE status = "pending"')
-        pending_txs = cursor.fetchone()[0]
-        
-        cursor.execute('SELECT COUNT(*) FROM game_history WHERE created_at > datetime("now", "-24 hours")')
-        games_24h = cursor.fetchone()[0]
-        
-        conn.close()
+        # Count authorized users from the authorization database
+        try:
+            auth_conn = sqlite3.connect(casino_system.auth_db_path, timeout=10.0)
+            auth_cursor = auth_conn.cursor()
+            auth_cursor.execute('SELECT COUNT(*) FROM authorized_users')
+            authorized_users = auth_cursor.fetchone()[0]
+            auth_conn.close()
+        except sqlite3.Error as auth_error:
+            logger.error(f"Authorization database error: {auth_error}")
+            authorized_users = 0  # Fallback value
         
         embed = discord.Embed(
             title="🎰 Casino Administration Panel",
