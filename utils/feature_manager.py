@@ -25,7 +25,7 @@ class FeatureManager:
                     "setlogchannel", "listverified", "verification_panel"
                 ],
                 "icon": "🔐",
-                "enabled_by_default": True
+                "enabled_by_default": False
             },
             "casino": {
                 "name": "Cryptocurrency Casino",
