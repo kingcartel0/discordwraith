@@ -32,7 +32,8 @@ class FakeWalletView(discord.ui.View):
             # Check cooldown first
             can_claim, time_remaining = fake_currency_system.can_claim_daily_bonus(self.user_id, self.guild_id)
 
-            if not can_claim:cooldown_msg = f"You must wait {time_remaining} before claiming your next daily bonus!" if time_remaining else "You have already claimed your daily bonus!"
+            if not can_claim:
+                cooldown_msg = f"You must wait {time_remaining} before claiming your next daily bonus!" if time_remaining else "You have already claimed your daily bonus!"
                 await interaction.response.send_message(f"❌ {cooldown_msg}", ephemeral=True)
                 return
 
