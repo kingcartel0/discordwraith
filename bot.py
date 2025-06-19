@@ -2998,17 +2998,16 @@ async def slash_setlogchannel(interaction: discord.Interaction, channel: discord
 @app_commands.default_permissions(administrator=True)
 async def slash_setupdateschannel(interaction: discord.Interaction, channel: discord.TextChannel):
     """Slash command to set the updates channel using channel selector"""
-    # Check license enforcement
-    licensed, license_embed, license_view = check_license_status(interaction)
-    if not licensed:
-        if license_view and license_embed:
-            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
-        elif license_embed:
-            await interaction.response.send_message(embed=license_embed, ephemeral=True)
-        return
-    
     try:
+        # Acknowledge interaction immediately to prevent timeout
         await interaction.response.defer()
+        
+        # Check license enforcement after acknowledgment
+        licensed, license_embed, license_view = check_license_status(interaction)
+        if not licensed:
+            if license_embed:
+                await interaction.followup.send(embed=license_embed, ephemeral=True)
+            return
         
         # Validate channel permissions
         if not channel.permissions_for(interaction.guild.me).send_messages:
