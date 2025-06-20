@@ -2229,7 +2229,7 @@ async def on_command_error(ctx, error):
     await ctx.send(embed=embed)
 
 # LOGGING FUNCTIONS
-async def log_verification_to_channel(user: discord.User, sc_handle: str, organization: str, guild_id: int = None):
+async def log_verification_to_channel(user, sc_handle: str, organization: str, guild_id: int = None, action: str = "verified", admin = None):
     """Log verification to the specified channel with profile information"""
     try:
         # Get the guild-specific logging channel ID
@@ -2255,12 +2255,19 @@ async def log_verification_to_channel(user: discord.User, sc_handle: str, organi
         # Fetch Star Citizen profile information for the log
         profile_info = await fetch_sc_profile_info(sc_handle)
         
-        # Create log embed
-        log_embed = discord.Embed(
-            title="✅ New Verification Complete",
-            description=f"**{user.display_name}** has been successfully verified!",
-            color=discord.Color.green()
-        )
+        # Create log embed based on action
+        if action == "unverified":
+            log_embed = discord.Embed(
+                title="❌ User Unverified",
+                description=f"**{user.display_name}** has been unverified by an administrator.",
+                color=discord.Color.red()
+            )
+        else:
+            log_embed = discord.Embed(
+                title="✅ New Verification Complete",
+                description=f"**{user.display_name}** has been successfully verified!",
+                color=discord.Color.green()
+            )
         
         # Format the enlisted date for better readability
         enlisted_date = profile_info.get('enlisted', 'Date not found')
@@ -2291,11 +2298,22 @@ async def log_verification_to_channel(user: discord.User, sc_handle: str, organi
         # Set user's Discord avatar as author icon
         log_embed.set_author(name=f"{user.display_name} ({user.name})", icon_url=user.display_avatar.url)
         
+        # Add admin information for unverification actions
+        if action == "unverified" and admin:
+            log_embed.add_field(
+                name="🛡️ Action Performed By",
+                value=f"{admin.mention} ({admin.display_name})",
+                inline=False
+            )
+        
         # Set embed image
         log_embed.set_image(url="https://i.ibb.co/Zz96jJH8/Untitled-2-2.jpg")
         
         # Set timestamp in footer
-        log_embed.set_footer(text=f"Verified on {current_time.strftime('%B %d, %Y at %I:%M %p UTC')}")
+        if action == "unverified":
+            log_embed.set_footer(text=f"Unverified on {current_time.strftime('%B %d, %Y at %I:%M %p UTC')}")
+        else:
+            log_embed.set_footer(text=f"Verified on {current_time.strftime('%B %d, %Y at %I:%M %p UTC')}")
         log_embed.timestamp = current_time
         
         await log_channel.send(embed=log_embed)
