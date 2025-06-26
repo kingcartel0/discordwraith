@@ -5667,11 +5667,55 @@ class PersistentCompleteVerificationView(discord.ui.View):
                     )
                     await interaction.followup.send(embed=embed, ephemeral=True)
             else:
+                # Enhanced error display with detailed guidance
                 embed = discord.Embed(
-                    title="❌ Verification Failed",
-                    description=f"Could not verify your membership: {message}",
+                    title="❌ RSI Profile Sync Failed",
+                    description=message,  # Use the detailed message from the enhanced verifier
                     color=discord.Color.red()
                 )
+                
+                # Add helpful guidance based on common issues
+                if "not found in your RSI profile" in message:
+                    embed.add_field(
+                        name="🔧 Quick Fix Steps",
+                        value=(
+                            f"1. Go to: https://robertsspaceindustries.com/citizens/{code_data['sc_handle']}\n"
+                            f"2. Click **Edit Profile**\n"
+                            f"3. Add `{code_data['verification_code']}` to your **Biography** section\n"
+                            f"4. **Save** your profile\n"
+                            f"5. Try verification again"
+                        ),
+                        inline=False
+                    )
+                elif "not a member of organization" in message:
+                    embed.add_field(
+                        name="🏢 Organization Required",
+                        value=(
+                            f"Join the **{guild_org}** organization first:\n"
+                            f"https://robertsspaceindustries.com/orgs/CARTELPMC\n"
+                            f"Wait a few minutes, then try verification again."
+                        ),
+                        inline=False
+                    )
+                elif "private or access denied" in message:
+                    embed.add_field(
+                        name="🔓 Privacy Settings",
+                        value="Make your RSI profile **public** during verification, then try again.",
+                        inline=False
+                    )
+                elif "not found" in message:
+                    embed.add_field(
+                        name="📝 Handle Check",
+                        value=f"Verify your handle spelling: `{code_data['sc_handle']}`\nCheck it matches exactly on the RSI website.",
+                        inline=False
+                    )
+                
+                embed.add_field(
+                    name="🆘 Still Need Help?",
+                    value="Contact an administrator if the issue persists after following these steps.",
+                    inline=False
+                )
+                
                 await interaction.followup.send(embed=embed, ephemeral=True)
                 
         except Exception as e:
