@@ -11,6 +11,8 @@ import sys
 from typing import Optional
 from dotenv import load_dotenv
 from bs4 import BeautifulSoup
+from aiohttp import web
+import threading
 from config import Config
 from utils.sc_verifier import StarCitizenVerifier
 from utils.database import UserDatabase
@@ -12986,9 +12988,47 @@ async def toggle_feature(interaction: discord.Interaction, category: str, action
     
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
+# ==================== HTTP SERVER FOR DEPLOYMENT ====================
+
+async def health_check(request):
+    """Simple health check endpoint for deployment"""
+    return web.Response(text="Discord Bot is running", status=200)
+
+async def bot_status(request):
+    """Bot status endpoint"""
+    guild_count = len(bot.guilds) if bot.is_ready() else 0
+    status = {
+        "status": "online" if bot.is_ready() else "starting",
+        "guilds": guild_count,
+        "user": str(bot.user) if bot.user else "Not logged in"
+    }
+    return web.json_response(status)
+
+async def start_web_server():
+    """Start the web server on port 5000 for deployment recognition"""
+    app = web.Application()
+    app.router.add_get('/', health_check)
+    app.router.add_get('/health', health_check)
+    app.router.add_get('/status', bot_status)
+    
+    try:
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, '0.0.0.0', 5000)
+        await site.start()
+        logger.info("Web server started on port 5000 for deployment recognition")
+        return runner
+    except Exception as e:
+        logger.error(f"Web server error: {e}")
+        return None
+
 # ==================== MAIN EXECUTION ====================
 
-if __name__ == "__main__":
+async def main():
+    """Main async function to start both web server and bot"""
+    # Start web server for deployment recognition
+    web_runner = await start_web_server()
+    
     # Get bot token from environment
     token = os.getenv("DISCORD_BOT_TOKEN")
     if not token:
@@ -13022,10 +13062,22 @@ if __name__ == "__main__":
         # Continue anyway - some features might still work
     
     try:
-        bot.run(token)
+        await bot.start(token)
     except discord.LoginFailure:
         logger.error("Invalid bot token provided!")
         sys.exit(1)
     except Exception as e:
         logger.error(f"Failed to start bot: {str(e)}")
+        sys.exit(1)
+    finally:
+        if web_runner:
+            await web_runner.cleanup()
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logger.info("Bot shutdown requested")
+    except Exception as e:
+        logger.error(f"Critical error: {e}")
         sys.exit(1)
