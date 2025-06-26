@@ -693,7 +693,7 @@ async def on_ready():
             status=discord.Status.dnd,
             activity=discord.Activity(
                 type=discord.ActivityType.watching,
-                name="Star Citizen Status"
+                name="discord.gg/cartel"
             )
         )
         logger.info("Bot status set to DND (red) with watching activity: Star Citizen Status")
