@@ -384,12 +384,37 @@ class StarCitizenVerifier:
             tuple[bool, str]: (is_verified, message)
         """
         try:
+            # Step 0: Basic connectivity check
+            profile_url = f"{self.config.RSI_BASE_URL}/citizens/{sc_handle}"
+            try:
+                response = await asyncio.get_event_loop().run_in_executor(
+                    None,
+                    lambda: self.session.get(profile_url, timeout=self.config.REQUEST_TIMEOUT)
+                )
+                if response.status_code == 404:
+                    return False, f"Star Citizen handle '{sc_handle}' not found. Please check the spelling and try again."
+                elif response.status_code == 403:
+                    return False, f"Profile for '{sc_handle}' is private or access denied. Please make your profile public during verification."
+                elif response.status_code != 200:
+                    return False, f"Unable to access profile for '{sc_handle}' (HTTP {response.status_code}). Please try again later."
+            except Exception as e:
+                return False, f"Failed to connect to RSI website. Please check your internet connection and try again."
+            
             # Step 1: Check if verification code is in their profile biography
             logger.info(f"Checking verification code {verification_code} in {sc_handle}'s profile")
             code_in_bio = await self.check_profile_biography(sc_handle, verification_code)
             
             if not code_in_bio:
-                return False, f"Verification code '{verification_code}' not found in your Star Citizen profile biography or signature. Please add it to your profile and try again."
+                # Enhanced error message with specific guidance
+                return False, (
+                    f"Verification code '{verification_code}' not found in your RSI profile.\n\n"
+                    f"**Please ensure:**\n"
+                    f"• The code is added to your profile's **biography** or **signature** section\n"
+                    f"• You've **saved** your profile changes\n"
+                    f"• Your profile is set to **public** (not private)\n"
+                    f"• You're using the exact handle: `{sc_handle}`\n\n"
+                    f"Visit your profile: https://robertsspaceindustries.com/citizens/{sc_handle}"
+                )
             
             logger.info(f"Verification code found in {sc_handle}'s profile, checking organization membership")
             
@@ -397,7 +422,14 @@ class StarCitizenVerifier:
             is_member = await self.verify_membership(sc_handle, org_name)
             
             if not is_member:
-                return False, f"Handle '{sc_handle}' is not a member of organization '{org_name}'. Please join the organization first."
+                return False, (
+                    f"Handle '{sc_handle}' is not a member of organization '{org_name}'.\n\n"
+                    f"**To fix this:**\n"
+                    f"• Join the {org_name} organization first\n"
+                    f"• Wait a few minutes for membership to sync\n"
+                    f"• Then try verification again\n\n"
+                    f"Organization link: https://robertsspaceindustries.com/orgs/CARTELPMC"
+                )
             
             logger.info(f"Successfully verified {sc_handle} for organization {org_name}")
             return True, f"Successfully verified membership in {org_name}"
