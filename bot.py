@@ -2773,6 +2773,13 @@ async def slash_status(interaction: discord.Interaction):
             embed.add_field(name="Organization", value=f"`{guild_org}`", inline=True)
             embed.add_field(name="Code Status", value=f"Generated: {code_data['created_timestamp']}\nExpires: {code_data['expires_timestamp']}", inline=False)
             
+            # Show the verification code
+            embed.add_field(
+                name="🔢 Your Code",
+                value=f"```{code_data.get('verification_code', 'Code not found')}```",
+                inline=False
+            )
+            
             # Check if user mistakenly has role without being verified
             if has_role:
                 embed.add_field(
@@ -2783,10 +2790,13 @@ async def slash_status(interaction: discord.Interaction):
             
             embed.add_field(
                 name="Next Steps",
-                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use the complete verification button\n3. Use `/generate_code` to get a new code if needed",
+                value=f"1. Add your verification code to your SC profile bio/signature\n2. Use `/load_my_code` to see your code again\n3. Use the complete verification button\n4. Use `/generate_code` to get a new code if needed",
                 inline=False
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+            # Add complete verification button
+            view = CompleteVerificationView(code_data['sc_handle'])
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
             return
         
         # Handle remaining cases after early returns
@@ -4180,6 +4190,143 @@ async def slash_my_drug_keys(interaction: discord.Interaction):
         await interaction.followup.send(embed=error_embed, ephemeral=True)
 
 
+
+@bot.tree.command(name="load_my_code", description="Load and display your current verification code")
+async def load_my_code(interaction: discord.Interaction):
+    """Load and display user's current verification code with enhanced error handling"""
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
+    user_id = interaction.user.id
+    
+    try:
+        await interaction.response.defer(ephemeral=True)
+        
+        # Get verification code with enhanced error handling
+        code_data = db.get_verification_code(user_id)
+        
+        if not code_data:
+            # No code found - provide helpful guidance
+            guild_org = get_guild_organization(interaction.guild.id)
+            guild_role = get_guild_verified_role(interaction.guild.id)
+            
+            embed = discord.Embed(
+                title="❌ No Active Verification Code",
+                description="You don't have an active verification code right now.",
+                color=discord.Color.red()
+            )
+            
+            embed.add_field(
+                name="🎯 Server Information",
+                value=f"**Organization:** `{guild_org}`\n**Role:** `{guild_role}`",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="🚀 How to Get Started",
+                value="1. Use `/generate_code <your_sc_handle>` to create a verification code\n2. Or use the verification panel button below",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="🔍 Possible Reasons",
+                value="• You haven't generated a code yet\n• Your previous code expired (codes last 24 hours)\n• Your code was already used for verification",
+                inline=False
+            )
+            
+            # Add verification panel for easy access
+            view = VerificationView()
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+            return
+        
+        # Code found - display with full details
+        from datetime import datetime
+        created_at = datetime.fromisoformat(code_data['created_at'].replace('Z', '+00:00'))
+        expires_at = datetime.fromisoformat(code_data['expires_at'].replace('Z', '+00:00'))
+        guild_org = get_guild_organization(interaction.guild.id)
+        guild_role = get_guild_verified_role(interaction.guild.id)
+        
+        embed = discord.Embed(
+            title="✅ Your Verification Code",
+            description=f"Here's your active verification code for **{code_data['sc_handle']}**",
+            color=discord.Color.green()
+        )
+        
+        embed.add_field(
+            name="🔢 Verification Code",
+            value=f"```{code_data['verification_code']}```",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="👤 Star Citizen Handle",
+            value=f"`{code_data['sc_handle']}`",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🏢 Organization",
+            value=f"`{guild_org}`",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🎭 Role Reward",
+            value=f"`{guild_role}`",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="⏰ Code Status",
+            value=f"**Created:** <t:{int(created_at.timestamp())}:R>\n**Expires:** <t:{int(expires_at.timestamp())}:R>",
+            inline=False
+        )
+        
+        # Get Star Citizen profile URL
+        profile_url = await verifier.get_citizen_profile_url(code_data['sc_handle'])
+        
+        embed.add_field(
+            name="📝 Next Steps",
+            value=f"1. Go to your [Star Citizen profile]({profile_url})\n2. Edit your profile and add the code to your **short bio** or **signature**\n3. Save your profile changes\n4. Use the verification button below to complete",
+            inline=False
+        )
+        
+        embed.set_footer(text="Keep this code private - only add it to your SC profile")
+        
+        # Add complete verification button
+        view = CompleteVerificationView(code_data['sc_handle'])
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        
+        logger.info(f"Successfully loaded verification code for user {user_id}: {code_data['verification_code']}")
+        
+    except Exception as e:
+        logger.error(f"Error loading verification code for user {user_id}: {e}")
+        
+        error_embed = discord.Embed(
+            title="❌ Loading Error",
+            description="There was an error loading your verification code. This might be a temporary issue.",
+            color=discord.Color.red()
+        )
+        
+        error_embed.add_field(
+            name="🔧 Try These Solutions",
+            value="1. Wait a moment and try again\n2. Use `/status` to check your verification status\n3. Generate a new code with `/generate_code` if needed\n4. Contact an administrator if the problem persists",
+            inline=False
+        )
+        
+        error_embed.add_field(
+            name="🆔 Error Reference",
+            value=f"User ID: `{user_id}`\nTime: <t:{int(datetime.now().timestamp())}:F>",
+            inline=False
+        )
+        
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
 
 @bot.tree.command(name="check_code", description="Check your current verification code status or validate license code (Admin)")
 async def slash_check_code(interaction: discord.Interaction, license_code: str = None):
