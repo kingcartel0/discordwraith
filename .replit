@@ -53,7 +53,6 @@ waitForPort = 5001
 [deployment]
 run = ["sh", "-c", "python bot.py"]
 deploymentTarget = "gce"
-ignorePorts = true
 
 [[ports]]
 localPort = 5000
