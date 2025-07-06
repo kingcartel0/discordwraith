@@ -595,37 +595,50 @@ class MinecraftRealmSystem:
             }
             
             async with aiohttp.ClientSession() as session:
-                logger.info(f"Making API call to: {api_url}")
-                logger.info(f"Headers: {headers}")
-                logger.info(f"Payload: {payload}")
-                
-                async with session.put(api_url, headers=headers, json=payload) as response:
-                    response_text = await response.text()
-                    logger.info(f"API Response Status: {response.status}")
-                    logger.info(f"API Response: {response_text}")
+                # Try each potential endpoint
+                for endpoint in potential_endpoints:
+                    logger.info(f"Trying API endpoint: {endpoint}")
                     
-                    if response.status in [200, 201, 204]:
-                        # Update database with successful invitation
-                        if discord_user_id:
-                            conn = self.get_db_connection()
-                            cursor = conn.cursor()
-                            cursor.execute('''
-                                INSERT OR REPLACE INTO realm_members 
-                                (guild_id, discord_user_id, minecraft_username, minecraft_uuid, 
-                                 status, invited_at, invited_by)
-                                VALUES (?, ?, ?, ?, 'active', CURRENT_TIMESTAMP, 0)
-                            ''', (guild_id, discord_user_id, minecraft_username, uuid))
-                            conn.commit()
-                            conn.close()
-                        
-                        self.log_activity(guild_id, discord_user_id or 0, 'auto_invited', 
-                                        minecraft_username, f"API invitation successful")
-                        
-                        return True, f"Successfully invited {minecraft_username} to the realm"
-                    else:
-                        self.log_activity(guild_id, discord_user_id or 0, 'auto_invite_failed', 
-                                        minecraft_username, f"API error: {response.status}")
-                        return False, f"API invitation failed: {response.status} - {response_text}"
+                    try:
+                        async with session.put(endpoint, headers=headers, json=payload) as response:
+                            response_text = await response.text()
+                            logger.info(f"API Response Status: {response.status}")
+                            logger.info(f"API Response: {response_text}")
+                            
+                            if response.status in [200, 201, 204]:
+                                # Update database with successful invitation
+                                if discord_user_id:
+                                    conn = self.get_db_connection()
+                                    cursor = conn.cursor()
+                                    cursor.execute('''
+                                        INSERT OR REPLACE INTO realm_members 
+                                        (guild_id, discord_user_id, minecraft_username, minecraft_uuid, 
+                                         status, invited_at, invited_by)
+                                        VALUES (?, ?, ?, ?, 'active', CURRENT_TIMESTAMP, 0)
+                                    ''', (guild_id, discord_user_id, minecraft_username, uuid))
+                                    conn.commit()
+                                    conn.close()
+                                
+                                self.log_activity(guild_id, discord_user_id or 0, 'auto_invited', 
+                                                minecraft_username, f"API invitation successful via {endpoint}")
+                                
+                                return True, f"Successfully invited {minecraft_username} to the realm via API"
+                            elif response.status == 404:
+                                logger.info(f"Endpoint {endpoint} returned 404, trying next...")
+                                continue
+                            else:
+                                logger.warning(f"Endpoint {endpoint} failed with status {response.status}")
+                                continue
+                    except Exception as e:
+                        logger.warning(f"Failed to connect to {endpoint}: {e}")
+                        continue
+                
+                # If all endpoints failed, provide manual invitation instructions
+                self.log_activity(guild_id, discord_user_id or 0, 'auto_invite_failed', 
+                                minecraft_username, "All API endpoints failed - manual invitation required")
+                
+                return False, (f"API invitation not available. Please manually invite {minecraft_username} "
+                             f"to your realm using the realm code: {realm_code}")
                         
         except Exception as e:
             logger.error(f"Error in auto invite: {e}")

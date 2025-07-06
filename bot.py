@@ -2651,8 +2651,13 @@ async def minecraft_realm_command(interaction: discord.Interaction, action: str)
         await interaction.response.send_modal(modal)
         return
     
-    # Defer for other actions
-    await interaction.response.defer(ephemeral=True)
+    # Defer for other actions with timeout protection
+    try:
+        if not interaction.response.is_done():
+            await interaction.response.defer(ephemeral=True)
+    except (discord.errors.NotFound, discord.errors.InteractionResponded):
+        # Interaction expired or already responded, exit gracefully
+        return
     
     try:
         if action == "panel":
