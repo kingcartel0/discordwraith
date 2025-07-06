@@ -2625,240 +2625,134 @@ def format_enlisted_date(date_str: str) -> str:
 ])
 async def minecraft_realm_command(interaction: discord.Interaction, action: str):
     """Unified Minecraft realm management command"""
-    try:
-        guild_id = interaction.guild_id
-        if not guild_id:
+    guild_id = interaction.guild_id
+    if not guild_id:
+        embed = discord.Embed(
+            title="❌ Server Only",
+            description="This command can only be used in a Discord server.",
+            color=0xff0000
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    # Handle configure action with modal
+    if action == "configure":
+        if not is_bot_manager(interaction.user.id):
             embed = discord.Embed(
-                title="❌ Server Only",
-                description="This command can only be used in a Discord server.",
+                title="❌ Admin Only",
+                description="Only bot managers can configure realms.",
                 color=0xff0000
             )
-            if not interaction.response.is_done():
-                await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.response.send_message(embed=embed, ephemeral=True)
             return
         
-        # Handle configure action separately since it needs to send a modal
-        if action == "configure":
-            if not is_bot_manager(interaction.user.id):
-                embed = discord.Embed(
-                    title="❌ Admin Only",
-                    description="Only bot managers can configure realms.",
-                    color=0xff0000
-                )
-                if not interaction.response.is_done():
-                    await interaction.response.send_message(embed=embed, ephemeral=True)
-                return
-            
-            current_config = minecraft_realm_system.get_realm_config(guild_id)
-            modal = RealmConfigModal(minecraft_realm_system, current_config)
-            if not interaction.response.is_done():
-                await interaction.response.send_modal(modal)
-            return
-        
-        # For all other actions, defer the response immediately
-        if not interaction.response.is_done():
-            await interaction.response.defer(ephemeral=True)
+        current_config = minecraft_realm_system.get_realm_config(guild_id)
+        modal = RealmConfigModal(minecraft_realm_system, current_config)
+        await interaction.response.send_modal(modal)
+        return
     
-    except discord.NotFound:
-        logger.warning(f"Interaction expired in minecraft-realm command for user {interaction.user}")
-        return
-    except Exception as e:
-        logger.error(f"Error in minecraft-realm command setup: {e}")
-        return
+    # Defer for other actions
+    await interaction.response.defer(ephemeral=True)
     
     try:
         if action == "panel":
-            # Create user interface panel
-            config = minecraft_realm_system.get_realm_config(guild_id)
-            
-            if not config:
-                embed = discord.Embed(
-                    title="❌ Realm Not Configured",
-                    description="This server doesn't have a Minecraft realm configured yet.",
-                    color=0xff0000
-                )
-                embed.add_field(
-                    name="Setup Required",
-                    value="Use `/minecraft-realm configure` to set up your realm first.",
-                    inline=False
-                )
-                try:
-                    await interaction.followup.send(embed=embed, ephemeral=True)
-                except discord.NotFound:
-                    logger.warning(f"Interaction expired while sending realm not configured message")
-                return
-            
+            # Create user interaction panel
+            view = MinecraftRealmUserView(minecraft_realm_system)
             embed = discord.Embed(
-                title="🎮 Minecraft Realm Management",
-                description=f"Welcome to **{config['realm_name']}**!\n\nUse the buttons below to manage your realm membership.",
-                color=0x00ff00
+                title="🏠 Minecraft Realm Management",
+                description="Use the buttons below to manage your realm membership:",
+                color=0x3498db
             )
-            
-            embed.add_field(
-                name="🎯 Quick Actions",
-                value="• **Join Realm**: Request an invitation\n"
-                      "• **Leave Realm**: Remove yourself from realm\n"
-                      "• **Check Status**: View your current status",
-                inline=False
-            )
-            
-            embed.add_field(
-                name="📋 Realm Information",
-                value=f"**Max Players:** {config['max_players']}\n"
-                      f"**Verification Required:** {'Yes' if config['verification_required'] else 'No'}\n"
-                      f"**Auto Approval:** {'Yes' if config.get('auto_approve', False) else 'No (Manual approval)'}",
-                inline=False
-            )
-            
             embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
-            
-            # Use server banner if available
-            if interaction.guild.banner:
-                embed.set_image(url=interaction.guild.banner.url)
-            
+            embed.add_field(
+                name="Available Actions",
+                value="• **Join Realm** - Request an invitation\n"
+                      "• **Leave Realm** - Remove yourself from the realm\n"
+                      "• **Check Status** - View your current status",
+                inline=False
+            )
             embed.set_footer(text="Minecraft Realm System")
-            
-            view = PersistentRealmView(minecraft_realm_system)
-            try:
-                await interaction.followup.send(embed=embed, view=view)
-            except discord.NotFound:
-                logger.warning(f"Interaction expired while sending realm panel")
-            except Exception as e:
-                logger.error(f"Error sending realm panel: {e}")
+            await interaction.followup.send(embed=embed, view=view)
             
         elif action == "admin":
-            # Admin management interface
             if not is_bot_manager(interaction.user.id):
                 embed = discord.Embed(
                     title="❌ Admin Only",
-                    description="This command is restricted to bot managers only.",
+                    description="Only bot managers can access admin features.",
                     color=0xff0000
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
                 return
+                
+            view = RealmAdminView(minecraft_realm_system)
+            embed = discord.Embed(
+                title="🛠️ Realm Administration",
+                description="Manage realm invitations and members:",
+                color=0x9b59b6
+            )
+            embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
+            embed.add_field(
+                name="Admin Functions",
+                value="• **Pending Requests** - Review invitation requests\n"
+                      "• **Member List** - View all realm members\n"
+                      "• **Statistics** - View realm activity stats",
+                inline=False
+            )
+            embed.set_footer(text="Minecraft Realm Administration")
+            await interaction.followup.send(embed=embed, view=view)
             
+        elif action == "status":
             config = minecraft_realm_system.get_realm_config(guild_id)
+            stats = minecraft_realm_system.get_realm_stats(guild_id)
+            
             if not config:
                 embed = discord.Embed(
                     title="❌ Realm Not Configured",
-                    description="Configure the realm first with `/minecraft-realm configure`.",
+                    description="No realm has been configured for this server. Use `/minecraft-realm configure` to set up a realm.",
                     color=0xff0000
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
                 return
-            
+                
             embed = discord.Embed(
-                title="⚙️ Realm Administration",
-                description=f"Managing **{config['realm_name']}**",
-                color=0x3498db
+                title=f"📊 {config['realm_name']} Status",
+                description="Current realm configuration and statistics:",
+                color=0x2ecc71
             )
-            
             embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
             
-            # Use server banner if available
-            if interaction.guild.banner:
-                embed.set_image(url=interaction.guild.banner.url)
-            
-            view = RealmAdminView(minecraft_realm_system)
-            try:
-                await interaction.followup.send(embed=embed, view=view)
-            except discord.NotFound:
-                logger.warning(f"Interaction expired while sending admin panel")
-            except Exception as e:
-                logger.error(f"Error sending admin panel: {e}")
-            
-
-            
-        elif action == "status":
-            # Realm status overview
-            config = minecraft_realm_system.get_realm_config(guild_id)
-            
-            if not config:
-                embed = discord.Embed(
-                    title="❌ No Realm Configured",
-                    description="This server doesn't have a Minecraft realm set up yet.",
-                    color=0xff0000
-                )
-                await interaction.followup.send(embed=embed, ephemeral=True)
-                return
-            
-            stats = minecraft_realm_system.get_realm_stats(guild_id)
-            user_status = minecraft_realm_system.get_user_realm_status(guild_id, interaction.user.id)
-            
-            embed = discord.Embed(
-                title="📊 Realm Status",
-                description=f"**{config['realm_name']}**",
-                color=0x3498db
+            # Configuration info
+            embed.add_field(
+                name="⚙️ Configuration",
+                value=f"**Max Players:** {config.get('max_players', 10)}\n"
+                      f"**Realm Code:** {'Set' if config.get('realm_code') else 'Not provided'}\n"
+                      f"**Verification Required:** {'Yes' if config.get('verification_required') else 'No'}\n"
+                      f"**API Integration:** {'Enabled' if config.get('api_token') else 'Disabled'}\n"
+                      f"**Auto-Invite:** {'Yes' if config.get('auto_invite') else 'No'}",
+                inline=True
             )
             
-            # User's personal status
-            if user_status:
-                status_text = {
-                    'pending': '⏳ Invitation Pending',
-                    'approved': '✅ Realm Member',
-                    'active': '✅ Realm Member',
-                    'removed': '❌ Previously Removed'
-                }.get(user_status, user_status)
-                
-                embed.add_field(
-                    name="👤 Your Status",
-                    value=status_text,
-                    inline=True
-                )
-            else:
-                embed.add_field(
-                    name="👤 Your Status",
-                    value="Not associated with realm",
-                    inline=True
-                )
-            
-            # Realm statistics
+            # Statistics
             embed.add_field(
                 name="📈 Statistics",
-                value=f"**Active Members:** {stats.get('active_members', 0)}/{config['max_players']}\n"
+                value=f"**Active Members:** {stats.get('active_members', 0)}\n"
                       f"**Pending Requests:** {stats.get('pending_invitations', 0)}\n"
+                      f"**Total Removed:** {stats.get('removed_members', 0)}\n"
                       f"**Recent Activity:** {stats.get('recent_activity', 0)} (7 days)",
                 inline=True
             )
             
-            # Realm settings
-            embed.add_field(
-                name="⚙️ Settings",
-                value=f"**Verification Required:** {'Yes' if config['verification_required'] else 'No'}\n"
-                      f"**Realm Code:** {'Set' if config.get('realm_code') else 'Not provided'}\n"
-                      f"**Auto Approval:** {'Yes' if config.get('auto_approve', False) else 'No'}",
-                inline=False
-            )
-            
-            embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
-            
-            # Use server banner if available
-            if interaction.guild.banner:
-                embed.set_image(url=interaction.guild.banner.url)
-            
-            embed.set_footer(text="Use /minecraft-realm panel to manage your membership")
-            
-            try:
-                await interaction.followup.send(embed=embed, ephemeral=True)
-            except discord.NotFound:
-                logger.warning(f"Interaction expired while sending realm status")
-            except Exception as e:
-                logger.error(f"Error sending realm status: {e}")
+            embed.set_footer(text="Minecraft Realm System")
+            await interaction.followup.send(embed=embed)
             
     except Exception as e:
         logger.error(f"Error in minecraft-realm command: {e}")
-        try:
-            embed = discord.Embed(
-                title="❌ Command Error",
-                description="An error occurred while processing the realm command.",
-                color=0xff0000
-            )
-            if not interaction.response.is_done():
-                await interaction.response.send_message(embed=embed, ephemeral=True)
-            else:
-                await interaction.followup.send(embed=embed, ephemeral=True)
-        except (discord.NotFound, discord.HTTPException):
-            logger.warning(f"Could not send error message for minecraft-realm command")
+        embed = discord.Embed(
+            title="❌ Command Error",
+            description="An error occurred while processing the command.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
 
 @bot.tree.command(name="status", description="Check your current verification status")
 async def slash_status(interaction: discord.Interaction):
