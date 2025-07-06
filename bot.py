@@ -2625,8 +2625,6 @@ def format_enlisted_date(date_str: str) -> str:
 ])
 async def minecraft_realm_command(interaction: discord.Interaction, action: str):
     """Unified Minecraft realm management command"""
-    await interaction.response.defer(ephemeral=True)
-    
     guild_id = interaction.guild_id
     if not guild_id:
         embed = discord.Embed(
@@ -2634,8 +2632,27 @@ async def minecraft_realm_command(interaction: discord.Interaction, action: str)
             description="This command can only be used in a Discord server.",
             color=0xff0000
         )
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        await interaction.response.send_message(embed=embed, ephemeral=True)
         return
+    
+    # Handle configure action separately since it needs to send a modal
+    if action == "configure":
+        if not is_bot_manager(interaction.user.id):
+            embed = discord.Embed(
+                title="❌ Admin Only",
+                description="Only bot managers can configure realms.",
+                color=0xff0000
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        current_config = minecraft_realm_system.get_realm_config(guild_id)
+        modal = RealmConfigModal(minecraft_realm_system, current_config)
+        await interaction.response.send_modal(modal)
+        return
+    
+    # For all other actions, defer the response
+    await interaction.response.defer(ephemeral=True)
     
     try:
         if action == "panel":
@@ -2725,21 +2742,7 @@ async def minecraft_realm_command(interaction: discord.Interaction, action: str)
             view = RealmAdminView(minecraft_realm_system)
             await interaction.followup.send(embed=embed, view=view)
             
-        elif action == "configure":
-            # Realm configuration
-            if not is_bot_manager(interaction.user.id):
-                embed = discord.Embed(
-                    title="❌ Admin Only",
-                    description="Only bot managers can configure realms.",
-                    color=0xff0000
-                )
-                await interaction.followup.send(embed=embed, ephemeral=True)
-                return
-            
-            current_config = minecraft_realm_system.get_realm_config(guild_id)
-            modal = RealmConfigModal(minecraft_realm_system, current_config)
-            await interaction.response.send_modal(modal)
-            return  # Modal handles the response
+
             
         elif action == "status":
             # Realm status overview
