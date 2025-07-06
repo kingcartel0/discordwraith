@@ -2657,7 +2657,7 @@ async def minecraft_realm_command(interaction: discord.Interaction, action: str)
     try:
         if action == "panel":
             # Create user interaction panel
-            view = MinecraftRealmUserView(minecraft_realm_system)
+            view = RealmInviteView(minecraft_realm_system)
             embed = discord.Embed(
                 title="🏠 Minecraft Realm Management",
                 description="Use the buttons below to manage your realm membership:",
