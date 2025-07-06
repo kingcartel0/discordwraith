@@ -546,8 +546,17 @@ class MinecraftRealmSystem:
             import json
             
             config = self.get_realm_config(guild_id)
-            if not config or not config.get('api_token') or not config.get('auto_invite'):
-                return False, "API integration not configured for this realm"
+            logger.info(f"Auto-invite attempt - Guild: {guild_id}, User: {minecraft_username}")
+            logger.info(f"Config found: {bool(config)}")
+            
+            if not config:
+                return False, "No realm configuration found. Use /minecraft-realm configure to set up the realm first."
+                
+            if not config.get('api_token'):
+                return False, "No API token configured. Use /minecraft-realm configure to add your bearer token."
+                
+            if not config.get('auto_invite'):
+                return False, "Auto-invite is disabled. Use /minecraft-realm configure to enable automatic invitations."
             
             api_token = config['api_token']
             realm_code = config.get('realm_code')

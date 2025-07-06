@@ -235,14 +235,26 @@ class RealmApprovalView(discord.ui.View):
             api_success = False
             api_message = ""
             
-            if config and config.get('api_token') and config.get('auto_invite'):
-                try:
-                    api_success, api_message = await self.realm_system.auto_invite_player(
-                        self.guild_id, minecraft_username, discord_user_id
-                    )
-                except Exception as e:
-                    api_message = f"API error: {str(e)}"
-                    logger.error(f"Auto invite error: {e}")
+            logger.info(f"Approval process - Guild: {self.guild_id}, User: {minecraft_username}")
+            logger.info(f"Config available: {bool(config)}")
+            
+            if config:
+                logger.info(f"API Token configured: {bool(config.get('api_token'))}")
+                logger.info(f"Auto-invite enabled: {bool(config.get('auto_invite'))}")
+                
+                if config.get('api_token') and config.get('auto_invite'):
+                    try:
+                        api_success, api_message = await self.realm_system.auto_invite_player(
+                            self.guild_id, minecraft_username, discord_user_id
+                        )
+                        logger.info(f"Auto-invite result: success={api_success}, message={api_message}")
+                    except Exception as e:
+                        api_message = f"API error: {str(e)}"
+                        logger.error(f"Auto invite error: {e}")
+                else:
+                    api_message = "API integration not fully configured"
+            else:
+                api_message = "No realm configuration found"
             
             # Build response message
             response_message = message
