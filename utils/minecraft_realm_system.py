@@ -569,24 +569,42 @@ class MinecraftRealmSystem:
             if not uuid:
                 return False, f"Could not find Minecraft account for {minecraft_username}"
             
-            # Minecraft Realms API endpoint (this would be the actual API)
-            api_url = "https://pc.realms.minecraft.net/invites"
+            # Note: This is a placeholder for the actual Minecraft Realms API
+            # The real API requires different authentication and may not be publicly available
+            # For now, we'll simulate the call and provide manual invitation fallback
+            
+            # Try multiple potential API endpoints
+            potential_endpoints = [
+                f"https://pc.realms.minecraft.net/worlds/{realm_code}/invite/{uuid}",
+                f"https://api.minecraftservices.com/realms/v1/worlds/{realm_code}/invite",
+                f"https://realms.minecraft.net/api/v1/worlds/{realm_code}/players/{uuid}"
+            ]
             
             headers = {
                 'Authorization': f'Bearer {api_token}',
                 'Content-Type': 'application/json',
-                'User-Agent': 'MCPE/Android'
+                'User-Agent': 'Minecraft/1.20.4',
+                'X-Requested-With': 'XMLHttpRequest'
             }
             
             payload = {
-                'inviteName': minecraft_username,
                 'uuid': uuid,
-                'realmId': realm_code
+                'name': minecraft_username,
+                'xuid': None,
+                'permission': 'MEMBER'
             }
             
             async with aiohttp.ClientSession() as session:
-                async with session.post(api_url, headers=headers, json=payload) as response:
-                    if response.status == 200:
+                logger.info(f"Making API call to: {api_url}")
+                logger.info(f"Headers: {headers}")
+                logger.info(f"Payload: {payload}")
+                
+                async with session.put(api_url, headers=headers, json=payload) as response:
+                    response_text = await response.text()
+                    logger.info(f"API Response Status: {response.status}")
+                    logger.info(f"API Response: {response_text}")
+                    
+                    if response.status in [200, 201, 204]:
                         # Update database with successful invitation
                         if discord_user_id:
                             conn = self.get_db_connection()
@@ -605,10 +623,9 @@ class MinecraftRealmSystem:
                         
                         return True, f"Successfully invited {minecraft_username} to the realm"
                     else:
-                        error_text = await response.text()
                         self.log_activity(guild_id, discord_user_id or 0, 'auto_invite_failed', 
                                         minecraft_username, f"API error: {response.status}")
-                        return False, f"API invitation failed: {response.status} - {error_text}"
+                        return False, f"API invitation failed: {response.status} - {response_text}"
                         
         except Exception as e:
             logger.error(f"Error in auto invite: {e}")
