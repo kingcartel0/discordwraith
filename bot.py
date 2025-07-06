@@ -2625,34 +2625,46 @@ def format_enlisted_date(date_str: str) -> str:
 ])
 async def minecraft_realm_command(interaction: discord.Interaction, action: str):
     """Unified Minecraft realm management command"""
-    guild_id = interaction.guild_id
-    if not guild_id:
-        embed = discord.Embed(
-            title="❌ Server Only",
-            description="This command can only be used in a Discord server.",
-            color=0xff0000
-        )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
-        return
-    
-    # Handle configure action separately since it needs to send a modal
-    if action == "configure":
-        if not is_bot_manager(interaction.user.id):
+    try:
+        guild_id = interaction.guild_id
+        if not guild_id:
             embed = discord.Embed(
-                title="❌ Admin Only",
-                description="Only bot managers can configure realms.",
+                title="❌ Server Only",
+                description="This command can only be used in a Discord server.",
                 color=0xff0000
             )
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            if not interaction.response.is_done():
+                await interaction.response.send_message(embed=embed, ephemeral=True)
             return
         
-        current_config = minecraft_realm_system.get_realm_config(guild_id)
-        modal = RealmConfigModal(minecraft_realm_system, current_config)
-        await interaction.response.send_modal(modal)
-        return
+        # Handle configure action separately since it needs to send a modal
+        if action == "configure":
+            if not is_bot_manager(interaction.user.id):
+                embed = discord.Embed(
+                    title="❌ Admin Only",
+                    description="Only bot managers can configure realms.",
+                    color=0xff0000
+                )
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
+                return
+            
+            current_config = minecraft_realm_system.get_realm_config(guild_id)
+            modal = RealmConfigModal(minecraft_realm_system, current_config)
+            if not interaction.response.is_done():
+                await interaction.response.send_modal(modal)
+            return
+        
+        # For all other actions, defer the response immediately
+        if not interaction.response.is_done():
+            await interaction.response.defer(ephemeral=True)
     
-    # For all other actions, defer the response
-    await interaction.response.defer(ephemeral=True)
+    except discord.NotFound:
+        logger.warning(f"Interaction expired in minecraft-realm command for user {interaction.user}")
+        return
+    except Exception as e:
+        logger.error(f"Error in minecraft-realm command setup: {e}")
+        return
     
     try:
         if action == "panel":
@@ -2670,7 +2682,10 @@ async def minecraft_realm_command(interaction: discord.Interaction, action: str)
                     value="Use `/minecraft-realm configure` to set up your realm first.",
                     inline=False
                 )
-                await interaction.followup.send(embed=embed, ephemeral=True)
+                try:
+                    await interaction.followup.send(embed=embed, ephemeral=True)
+                except discord.NotFound:
+                    logger.warning(f"Interaction expired while sending realm not configured message")
                 return
             
             embed = discord.Embed(
@@ -2704,7 +2719,12 @@ async def minecraft_realm_command(interaction: discord.Interaction, action: str)
             embed.set_footer(text="Minecraft Realm System")
             
             view = PersistentRealmView(minecraft_realm_system)
-            await interaction.followup.send(embed=embed, view=view)
+            try:
+                await interaction.followup.send(embed=embed, view=view)
+            except discord.NotFound:
+                logger.warning(f"Interaction expired while sending realm panel")
+            except Exception as e:
+                logger.error(f"Error sending realm panel: {e}")
             
         elif action == "admin":
             # Admin management interface
@@ -2740,7 +2760,12 @@ async def minecraft_realm_command(interaction: discord.Interaction, action: str)
                 embed.set_image(url=interaction.guild.banner.url)
             
             view = RealmAdminView(minecraft_realm_system)
-            await interaction.followup.send(embed=embed, view=view)
+            try:
+                await interaction.followup.send(embed=embed, view=view)
+            except discord.NotFound:
+                logger.warning(f"Interaction expired while sending admin panel")
+            except Exception as e:
+                logger.error(f"Error sending admin panel: {e}")
             
 
             
@@ -2813,16 +2838,27 @@ async def minecraft_realm_command(interaction: discord.Interaction, action: str)
             
             embed.set_footer(text="Use /minecraft-realm panel to manage your membership")
             
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            try:
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            except discord.NotFound:
+                logger.warning(f"Interaction expired while sending realm status")
+            except Exception as e:
+                logger.error(f"Error sending realm status: {e}")
             
     except Exception as e:
         logger.error(f"Error in minecraft-realm command: {e}")
-        embed = discord.Embed(
-            title="❌ Command Error",
-            description="An error occurred while processing the realm command.",
-            color=0xff0000
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        try:
+            embed = discord.Embed(
+                title="❌ Command Error",
+                description="An error occurred while processing the realm command.",
+                color=0xff0000
+            )
+            if not interaction.response.is_done():
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+            else:
+                await interaction.followup.send(embed=embed, ephemeral=True)
+        except (discord.NotFound, discord.HTTPException):
+            logger.warning(f"Could not send error message for minecraft-realm command")
 
 @bot.tree.command(name="status", description="Check your current verification status")
 async def slash_status(interaction: discord.Interaction):
