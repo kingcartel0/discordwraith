@@ -2678,7 +2678,12 @@ async def minecraft_realm_command(interaction: discord.Interaction, action: str)
                 inline=False
             )
             
-            embed.set_thumbnail(url="https://minecraft.wiki/images/2/2d/Plains_Grass_Block.png")
+            embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
+            
+            # Use server banner if available
+            if interaction.guild.banner:
+                embed.set_image(url=interaction.guild.banner.url)
+            
             embed.set_footer(text="Minecraft Realm System")
             
             view = PersistentRealmView(minecraft_realm_system)
@@ -2710,6 +2715,12 @@ async def minecraft_realm_command(interaction: discord.Interaction, action: str)
                 description=f"Managing **{config['realm_name']}**",
                 color=0x3498db
             )
+            
+            embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
+            
+            # Use server banner if available
+            if interaction.guild.banner:
+                embed.set_image(url=interaction.guild.banner.url)
             
             view = RealmAdminView(minecraft_realm_system)
             await interaction.followup.send(embed=embed, view=view)
@@ -2791,7 +2802,12 @@ async def minecraft_realm_command(interaction: discord.Interaction, action: str)
                 inline=False
             )
             
-            embed.set_thumbnail(url="https://minecraft.wiki/images/2/2d/Plains_Grass_Block.png")
+            embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
+            
+            # Use server banner if available
+            if interaction.guild.banner:
+                embed.set_image(url=interaction.guild.banner.url)
+            
             embed.set_footer(text="Use /minecraft-realm panel to manage your membership")
             
             await interaction.followup.send(embed=embed, ephemeral=True)

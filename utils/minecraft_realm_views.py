@@ -66,6 +66,7 @@ class MinecraftUsernameModal(discord.ui.Modal):
                               "• Check your status with `/minecraft-realm status`",
                         inline=False
                     )
+                    embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
                     embed.set_footer(text="Minecraft Realm System")
                 else:
                     embed = discord.Embed(
@@ -96,6 +97,7 @@ class MinecraftUsernameModal(discord.ui.Modal):
                               "• You can request to rejoin later if desired",
                         inline=False
                     )
+                    embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
                     embed.set_footer(text="Minecraft Realm System")
                 else:
                     embed = discord.Embed(
@@ -146,6 +148,7 @@ class RealmInviteView(discord.ui.View):
                 description="You are not currently a member of this realm.",
                 color=0xff0000
             )
+            embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
         
@@ -167,6 +170,7 @@ class RealmInviteView(discord.ui.View):
             title="📋 Your Realm Status",
             color=0x3498db
         )
+        embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
         
         if not user_status:
             embed.description = "You are not currently associated with this realm."
@@ -228,6 +232,7 @@ class RealmApprovalView(discord.ui.View):
             description=message,
             color=color
         )
+        embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
         
         # Disable buttons after action
         for item in self.children:
@@ -255,6 +260,7 @@ class RealmApprovalView(discord.ui.View):
             description=message,
             color=color
         )
+        embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
         
         # Disable buttons after action
         for item in self.children:
