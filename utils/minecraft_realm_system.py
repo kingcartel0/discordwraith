@@ -41,6 +41,9 @@ class MinecraftRealmSystem:
                     admin_channel_id INTEGER,
                     log_channel_id INTEGER,
                     verification_required BOOLEAN DEFAULT TRUE,
+                    api_token TEXT,
+                    auto_invite BOOLEAN DEFAULT FALSE,
+                    realm_api_url TEXT,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
@@ -114,7 +117,8 @@ class MinecraftRealmSystem:
     
     def configure_realm(self, guild_id: int, realm_name: str, realm_code: str = None, 
                        max_players: int = 10, admin_channel_id: int = None, 
-                       log_channel_id: int = None, verification_required: bool = True) -> bool:
+                       log_channel_id: int = None, verification_required: bool = True,
+                       api_token: str = None, auto_invite: bool = False) -> bool:
         """Configure realm settings for a guild"""
         try:
             conn = self.get_db_connection()
@@ -123,10 +127,10 @@ class MinecraftRealmSystem:
             cursor.execute('''
                 INSERT OR REPLACE INTO realm_configs 
                 (guild_id, realm_name, realm_code, max_players, admin_channel_id, 
-                 log_channel_id, verification_required, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                 log_channel_id, verification_required, api_token, auto_invite, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             ''', (guild_id, realm_name, realm_code, max_players, admin_channel_id, 
-                  log_channel_id, verification_required))
+                  log_channel_id, verification_required, api_token, auto_invite))
             
             conn.commit()
             conn.close()
@@ -533,3 +537,155 @@ class MinecraftRealmSystem:
             
         except Exception as e:
             logger.error(f"Error logging activity: {e}")
+    
+    async def auto_invite_player(self, guild_id: int, minecraft_username: str, 
+                                discord_user_id: int = None) -> Tuple[bool, str]:
+        """Automatically invite a player to the realm using API"""
+        try:
+            import aiohttp
+            import json
+            
+            config = self.get_realm_config(guild_id)
+            if not config or not config.get('api_token') or not config.get('auto_invite'):
+                return False, "API integration not configured for this realm"
+            
+            api_token = config['api_token']
+            realm_code = config.get('realm_code')
+            
+            if not realm_code:
+                return False, "Realm code not configured"
+            
+            # Get Minecraft UUID first
+            uuid = await self.get_minecraft_uuid(minecraft_username)
+            if not uuid:
+                return False, f"Could not find Minecraft account for {minecraft_username}"
+            
+            # Minecraft Realms API endpoint (this would be the actual API)
+            api_url = "https://pc.realms.minecraft.net/invites"
+            
+            headers = {
+                'Authorization': f'Bearer {api_token}',
+                'Content-Type': 'application/json',
+                'User-Agent': 'MCPE/Android'
+            }
+            
+            payload = {
+                'inviteName': minecraft_username,
+                'uuid': uuid,
+                'realmId': realm_code
+            }
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.post(api_url, headers=headers, json=payload) as response:
+                    if response.status == 200:
+                        # Update database with successful invitation
+                        if discord_user_id:
+                            conn = self.get_db_connection()
+                            cursor = conn.cursor()
+                            cursor.execute('''
+                                INSERT OR REPLACE INTO realm_members 
+                                (guild_id, discord_user_id, minecraft_username, minecraft_uuid, 
+                                 status, invited_at, invited_by)
+                                VALUES (?, ?, ?, ?, 'active', CURRENT_TIMESTAMP, 0)
+                            ''', (guild_id, discord_user_id, minecraft_username, uuid))
+                            conn.commit()
+                            conn.close()
+                        
+                        self.log_activity(guild_id, discord_user_id or 0, 'auto_invited', 
+                                        minecraft_username, f"API invitation successful")
+                        
+                        return True, f"Successfully invited {minecraft_username} to the realm"
+                    else:
+                        error_text = await response.text()
+                        self.log_activity(guild_id, discord_user_id or 0, 'auto_invite_failed', 
+                                        minecraft_username, f"API error: {response.status}")
+                        return False, f"API invitation failed: {response.status} - {error_text}"
+                        
+        except Exception as e:
+            logger.error(f"Error in auto invite: {e}")
+            self.log_activity(guild_id, discord_user_id or 0, 'auto_invite_error', 
+                            minecraft_username, f"Exception: {str(e)}")
+            return False, f"Error during API invitation: {str(e)}"
+    
+    async def auto_remove_player(self, guild_id: int, minecraft_username: str,
+                                discord_user_id: int = None) -> Tuple[bool, str]:
+        """Automatically remove a player from the realm using API"""
+        try:
+            import aiohttp
+            import json
+            
+            config = self.get_realm_config(guild_id)
+            if not config or not config.get('api_token') or not config.get('auto_invite'):
+                return False, "API integration not configured for this realm"
+            
+            api_token = config['api_token']
+            realm_code = config.get('realm_code')
+            
+            if not realm_code:
+                return False, "Realm code not configured"
+            
+            # Get Minecraft UUID
+            uuid = await self.get_minecraft_uuid(minecraft_username)
+            if not uuid:
+                return False, f"Could not find Minecraft account for {minecraft_username}"
+            
+            # Minecraft Realms API endpoint for removal
+            api_url = f"https://pc.realms.minecraft.net/invites/{realm_code}/{uuid}"
+            
+            headers = {
+                'Authorization': f'Bearer {api_token}',
+                'User-Agent': 'MCPE/Android'
+            }
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.delete(api_url, headers=headers) as response:
+                    if response.status == 200:
+                        # Update database
+                        if discord_user_id:
+                            conn = self.get_db_connection()
+                            cursor = conn.cursor()
+                            cursor.execute('''
+                                UPDATE realm_members 
+                                SET status = 'removed', removed_at = CURRENT_TIMESTAMP,
+                                    removal_reason = 'API removal'
+                                WHERE guild_id = ? AND discord_user_id = ?
+                            ''', (guild_id, discord_user_id))
+                            conn.commit()
+                            conn.close()
+                        
+                        self.log_activity(guild_id, discord_user_id or 0, 'auto_removed', 
+                                        minecraft_username, "API removal successful")
+                        
+                        return True, f"Successfully removed {minecraft_username} from the realm"
+                    else:
+                        error_text = await response.text()
+                        self.log_activity(guild_id, discord_user_id or 0, 'auto_remove_failed', 
+                                        minecraft_username, f"API error: {response.status}")
+                        return False, f"API removal failed: {response.status} - {error_text}"
+                        
+        except Exception as e:
+            logger.error(f"Error in auto remove: {e}")
+            self.log_activity(guild_id, discord_user_id or 0, 'auto_remove_error', 
+                            minecraft_username, f"Exception: {str(e)}")
+            return False, f"Error during API removal: {str(e)}"
+    
+    def set_api_credentials(self, guild_id: int, api_token: str, auto_invite: bool = True) -> bool:
+        """Set API credentials for automated realm management"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                UPDATE realm_configs 
+                SET api_token = ?, auto_invite = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE guild_id = ?
+            ''', (api_token, auto_invite, guild_id))
+            
+            conn.commit()
+            conn.close()
+            
+            return cursor.rowcount > 0
+            
+        except Exception as e:
+            logger.error(f"Error setting API credentials: {e}")
+            return False

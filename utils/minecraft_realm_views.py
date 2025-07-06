@@ -224,12 +224,40 @@ class RealmApprovalView(discord.ui.View):
             self.guild_id, self.invitation_id, interaction.user.id
         )
         
+        if success:
+            # Get invitation details for API integration
+            invitation_details = self.realm_system.get_invitation_details(self.invitation_id)
+            minecraft_username = invitation_details.get('minecraft_username', 'unknown')
+            discord_user_id = invitation_details.get('discord_user_id')
+            
+            # Check for API integration and attempt auto-invite
+            config = self.realm_system.get_realm_config(self.guild_id)
+            api_success = False
+            api_message = ""
+            
+            if config and config.get('api_token') and config.get('auto_invite'):
+                try:
+                    api_success, api_message = await self.realm_system.auto_invite_player(
+                        self.guild_id, minecraft_username, discord_user_id
+                    )
+                except Exception as e:
+                    api_message = f"API error: {str(e)}"
+                    logger.error(f"Auto invite error: {e}")
+            
+            # Build response message
+            response_message = message
+            if config and config.get('api_token'):
+                if api_success:
+                    response_message += "\n\n🤖 **Automatic Invitation:** ✅ Player automatically invited to realm via API"
+                else:
+                    response_message += f"\n\n🤖 **Automatic Invitation:** ❌ {api_message}\nPlease manually invite the player to the realm."
+        
         color = 0x00ff00 if success else 0xff0000
         title = "✅ Approved" if success else "❌ Error"
         
         embed = discord.Embed(
             title=title,
-            description=message,
+            description=response_message if success else message,
             color=color
         )
         embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
@@ -451,10 +479,19 @@ class RealmConfigModal(discord.ui.Modal):
             max_length=2,
             required=False
         )
+        
+        self.api_token = discord.ui.TextInput(
+            label="Realm API Token (Optional)",
+            placeholder="Bearer token for automated invitations",
+            default=self.current_config.get('api_token', ''),
+            max_length=200,
+            required=False
+        )
 
         self.add_item(self.realm_name)
         self.add_item(self.realm_code)
         self.add_item(self.max_players)
+        self.add_item(self.api_token)
 
     async def on_submit(self, interaction: discord.Interaction):
         await interaction.response.defer()
@@ -464,12 +501,18 @@ class RealmConfigModal(discord.ui.Modal):
             if max_players < 1 or max_players > 20:
                 max_players = 10
                 
+            # Configure API settings
+            api_token = self.api_token.value.strip() if self.api_token.value else None
+            auto_invite = bool(api_token)  # Enable auto-invite if API token provided
+            
             success = self.realm_system.configure_realm(
                 guild_id=interaction.guild_id,
                 realm_name=self.realm_name.value.strip(),
                 realm_code=self.realm_code.value.strip() if self.realm_code.value else None,
                 max_players=max_players,
-                verification_required=True  # Default to requiring verification
+                verification_required=True,  # Default to requiring verification
+                api_token=api_token,
+                auto_invite=auto_invite
             )
             
             if success:
@@ -482,7 +525,9 @@ class RealmConfigModal(discord.ui.Modal):
                     name="Settings",
                     value=f"**Max Players:** {max_players}\n"
                           f"**Realm Code:** {'Set' if self.realm_code.value else 'Not provided'}\n"
-                          f"**Verification Required:** Yes",
+                          f"**Verification Required:** Yes\n"
+                          f"**API Integration:** {'Enabled' if api_token else 'Disabled'}\n"
+                          f"**Auto-Invite:** {'Yes' if auto_invite else 'No'}",
                     inline=False
                 )
                 embed.add_field(
