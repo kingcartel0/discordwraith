@@ -1,0 +1,535 @@
+#!/usr/bin/env python3
+"""
+Minecraft Realm Management System
+Handles user invitations and removals from Minecraft realms
+"""
+
+import sqlite3
+import logging
+import asyncio
+import aiohttp
+import json
+from datetime import datetime, timedelta
+from typing import Optional, Dict, List, Tuple
+import os
+import hashlib
+import hmac
+
+logger = logging.getLogger(__name__)
+
+class MinecraftRealmSystem:
+    def __init__(self):
+        self.db_path = "minecraft_realm.db"
+        self.init_database()
+        
+    def init_database(self):
+        """Initialize the Minecraft realm database"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Realm configurations table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS realm_configs (
+                    guild_id INTEGER PRIMARY KEY,
+                    realm_name TEXT NOT NULL,
+                    realm_id TEXT,
+                    realm_code TEXT,
+                    max_players INTEGER DEFAULT 10,
+                    whitelist_enabled BOOLEAN DEFAULT TRUE,
+                    auto_approve BOOLEAN DEFAULT FALSE,
+                    admin_channel_id INTEGER,
+                    log_channel_id INTEGER,
+                    verification_required BOOLEAN DEFAULT TRUE,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+            
+            # Realm members table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS realm_members (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    guild_id INTEGER NOT NULL,
+                    discord_user_id INTEGER NOT NULL,
+                    minecraft_username TEXT NOT NULL,
+                    minecraft_uuid TEXT,
+                    status TEXT DEFAULT 'pending',
+                    invited_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    approved_at TIMESTAMP,
+                    removed_at TIMESTAMP,
+                    invited_by INTEGER,
+                    approved_by INTEGER,
+                    removal_reason TEXT,
+                    UNIQUE(guild_id, discord_user_id),
+                    FOREIGN KEY (guild_id) REFERENCES realm_configs (guild_id)
+                )
+            ''')
+            
+            # Realm invitations queue
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS realm_invitations (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    guild_id INTEGER NOT NULL,
+                    discord_user_id INTEGER NOT NULL,
+                    minecraft_username TEXT NOT NULL,
+                    request_type TEXT DEFAULT 'invite',
+                    status TEXT DEFAULT 'pending',
+                    requested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    processed_at TIMESTAMP,
+                    processed_by INTEGER,
+                    notes TEXT,
+                    FOREIGN KEY (guild_id) REFERENCES realm_configs (guild_id)
+                )
+            ''')
+            
+            # Realm activity log
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS realm_activity (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    guild_id INTEGER NOT NULL,
+                    discord_user_id INTEGER NOT NULL,
+                    action TEXT NOT NULL,
+                    minecraft_username TEXT,
+                    details TEXT,
+                    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (guild_id) REFERENCES realm_configs (guild_id)
+                )
+            ''')
+            
+            conn.commit()
+            conn.close()
+            logger.info("Minecraft realm database initialized successfully")
+            
+        except Exception as e:
+            logger.error(f"Error initializing realm database: {e}")
+            
+    def get_db_connection(self):
+        """Get database connection with proper configuration"""
+        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA busy_timeout=30000")
+        conn.row_factory = sqlite3.Row
+        return conn
+    
+    def configure_realm(self, guild_id: int, realm_name: str, realm_code: str = None, 
+                       max_players: int = 10, admin_channel_id: int = None, 
+                       log_channel_id: int = None, verification_required: bool = True) -> bool:
+        """Configure realm settings for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT OR REPLACE INTO realm_configs 
+                (guild_id, realm_name, realm_code, max_players, admin_channel_id, 
+                 log_channel_id, verification_required, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ''', (guild_id, realm_name, realm_code, max_players, admin_channel_id, 
+                  log_channel_id, verification_required))
+            
+            conn.commit()
+            conn.close()
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error configuring realm: {e}")
+            return False
+    
+    def get_realm_config(self, guild_id: int) -> Optional[Dict]:
+        """Get realm configuration for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('SELECT * FROM realm_configs WHERE guild_id = ?', (guild_id,))
+            row = cursor.fetchone()
+            conn.close()
+            
+            if row:
+                return dict(row)
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error getting realm config: {e}")
+            return None
+    
+    def request_realm_invite(self, guild_id: int, discord_user_id: int, 
+                           minecraft_username: str) -> Tuple[bool, str]:
+        """Request invitation to the realm"""
+        try:
+            # Validate Minecraft username format
+            if not self.validate_minecraft_username(minecraft_username):
+                return False, "Invalid Minecraft username format"
+            
+            # Check if user already has a pending or active request
+            existing_status = self.get_user_realm_status(guild_id, discord_user_id)
+            if existing_status in ['pending', 'approved', 'active']:
+                return False, f"You already have a {existing_status} request/membership"
+            
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Add to invitations queue
+            cursor.execute('''
+                INSERT OR REPLACE INTO realm_invitations 
+                (guild_id, discord_user_id, minecraft_username, request_type, status)
+                VALUES (?, ?, ?, 'invite', 'pending')
+            ''', (guild_id, discord_user_id, minecraft_username))
+            
+            # Log activity
+            cursor.execute('''
+                INSERT INTO realm_activity 
+                (guild_id, discord_user_id, action, minecraft_username, details)
+                VALUES (?, ?, 'invite_requested', ?, 'User requested realm invitation')
+            ''', (guild_id, discord_user_id, minecraft_username))
+            
+            conn.commit()
+            conn.close()
+            
+            return True, f"Invitation request submitted for **{minecraft_username}**"
+            
+        except Exception as e:
+            logger.error(f"Error requesting realm invite: {e}")
+            return False, "Database error occurred"
+    
+    def request_realm_removal(self, guild_id: int, discord_user_id: int, 
+                            reason: str = "User requested removal") -> Tuple[bool, str]:
+        """Request removal from the realm"""
+        try:
+            # Check if user is actually in the realm
+            user_status = self.get_user_realm_status(guild_id, discord_user_id)
+            if user_status not in ['approved', 'active']:
+                return False, "You are not currently a member of this realm"
+            
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Get user's Minecraft username
+            cursor.execute('''
+                SELECT minecraft_username FROM realm_members 
+                WHERE guild_id = ? AND discord_user_id = ?
+            ''', (guild_id, discord_user_id))
+            
+            row = cursor.fetchone()
+            if not row:
+                return False, "Membership record not found"
+            
+            minecraft_username = row['minecraft_username']
+            
+            # Update member status to removed
+            cursor.execute('''
+                UPDATE realm_members 
+                SET status = 'removed', removed_at = CURRENT_TIMESTAMP, removal_reason = ?
+                WHERE guild_id = ? AND discord_user_id = ?
+            ''', (reason, guild_id, discord_user_id))
+            
+            # Add to invitations queue for processing
+            cursor.execute('''
+                INSERT INTO realm_invitations 
+                (guild_id, discord_user_id, minecraft_username, request_type, status)
+                VALUES (?, ?, ?, 'remove', 'pending')
+            ''', (guild_id, discord_user_id, minecraft_username))
+            
+            # Log activity
+            cursor.execute('''
+                INSERT INTO realm_activity 
+                (guild_id, discord_user_id, action, minecraft_username, details)
+                VALUES (?, ?, 'removal_requested', ?, ?)
+            ''', (guild_id, discord_user_id, minecraft_username, reason))
+            
+            conn.commit()
+            conn.close()
+            
+            return True, f"Removal request submitted for **{minecraft_username}**"
+            
+        except Exception as e:
+            logger.error(f"Error requesting realm removal: {e}")
+            return False, "Database error occurred"
+    
+    def get_user_realm_status(self, guild_id: int, discord_user_id: int) -> Optional[str]:
+        """Get user's current realm status"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Check member status
+            cursor.execute('''
+                SELECT status FROM realm_members 
+                WHERE guild_id = ? AND discord_user_id = ? AND status != 'removed'
+            ''', (guild_id, discord_user_id))
+            
+            row = cursor.fetchone()
+            if row:
+                conn.close()
+                return row['status']
+            
+            # Check pending invitations
+            cursor.execute('''
+                SELECT status FROM realm_invitations 
+                WHERE guild_id = ? AND discord_user_id = ? AND status = 'pending'
+                ORDER BY requested_at DESC LIMIT 1
+            ''', (guild_id, discord_user_id))
+            
+            row = cursor.fetchone()
+            conn.close()
+            
+            if row:
+                return 'pending'
+            
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error getting user realm status: {e}")
+            return None
+    
+    def get_pending_invitations(self, guild_id: int) -> List[Dict]:
+        """Get all pending invitations for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT * FROM realm_invitations 
+                WHERE guild_id = ? AND status = 'pending'
+                ORDER BY requested_at ASC
+            ''', (guild_id,))
+            
+            rows = cursor.fetchall()
+            conn.close()
+            
+            return [dict(row) for row in rows]
+            
+        except Exception as e:
+            logger.error(f"Error getting pending invitations: {e}")
+            return []
+    
+    def approve_invitation(self, guild_id: int, invitation_id: int, 
+                          approved_by: int) -> Tuple[bool, str]:
+        """Approve a pending invitation"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Get invitation details
+            cursor.execute('''
+                SELECT * FROM realm_invitations 
+                WHERE id = ? AND guild_id = ? AND status = 'pending'
+            ''', (invitation_id, guild_id))
+            
+            invitation = cursor.fetchone()
+            if not invitation:
+                return False, "Invitation not found or already processed"
+            
+            discord_user_id = invitation['discord_user_id']
+            minecraft_username = invitation['minecraft_username']
+            request_type = invitation['request_type']
+            
+            if request_type == 'invite':
+                # Add to realm members
+                cursor.execute('''
+                    INSERT OR REPLACE INTO realm_members 
+                    (guild_id, discord_user_id, minecraft_username, status, 
+                     approved_at, approved_by)
+                    VALUES (?, ?, ?, 'approved', CURRENT_TIMESTAMP, ?)
+                ''', (guild_id, discord_user_id, minecraft_username, approved_by))
+                
+                action = 'invite_approved'
+                message = f"Invitation approved for **{minecraft_username}**"
+                
+            elif request_type == 'remove':
+                # Update existing member to removed
+                cursor.execute('''
+                    UPDATE realm_members 
+                    SET status = 'removed', removed_at = CURRENT_TIMESTAMP
+                    WHERE guild_id = ? AND discord_user_id = ?
+                ''', (guild_id, discord_user_id))
+                
+                action = 'removal_approved'
+                message = f"Removal approved for **{minecraft_username}**"
+            
+            # Update invitation status
+            cursor.execute('''
+                UPDATE realm_invitations 
+                SET status = 'approved', processed_at = CURRENT_TIMESTAMP, processed_by = ?
+                WHERE id = ?
+            ''', (approved_by, invitation_id))
+            
+            # Log activity
+            cursor.execute('''
+                INSERT INTO realm_activity 
+                (guild_id, discord_user_id, action, minecraft_username, details)
+                VALUES (?, ?, ?, ?, ?)
+            ''', (guild_id, discord_user_id, action, minecraft_username, 
+                  f"Processed by admin {approved_by}"))
+            
+            conn.commit()
+            conn.close()
+            
+            return True, message
+            
+        except Exception as e:
+            logger.error(f"Error approving invitation: {e}")
+            return False, "Database error occurred"
+    
+    def reject_invitation(self, guild_id: int, invitation_id: int, 
+                         rejected_by: int, reason: str = None) -> Tuple[bool, str]:
+        """Reject a pending invitation"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Get invitation details
+            cursor.execute('''
+                SELECT * FROM realm_invitations 
+                WHERE id = ? AND guild_id = ? AND status = 'pending'
+            ''', (invitation_id, guild_id))
+            
+            invitation = cursor.fetchone()
+            if not invitation:
+                return False, "Invitation not found or already processed"
+            
+            minecraft_username = invitation['minecraft_username']
+            
+            # Update invitation status
+            cursor.execute('''
+                UPDATE realm_invitations 
+                SET status = 'rejected', processed_at = CURRENT_TIMESTAMP, 
+                    processed_by = ?, notes = ?
+                WHERE id = ?
+            ''', (rejected_by, reason, invitation_id))
+            
+            # Log activity
+            cursor.execute('''
+                INSERT INTO realm_activity 
+                (guild_id, discord_user_id, action, minecraft_username, details)
+                VALUES (?, ?, 'invitation_rejected', ?, ?)
+            ''', (guild_id, invitation['discord_user_id'], minecraft_username, 
+                  f"Rejected by admin {rejected_by}: {reason or 'No reason provided'}"))
+            
+            conn.commit()
+            conn.close()
+            
+            return True, f"Invitation rejected for **{minecraft_username}**"
+            
+        except Exception as e:
+            logger.error(f"Error rejecting invitation: {e}")
+            return False, "Database error occurred"
+    
+    def get_realm_members(self, guild_id: int) -> List[Dict]:
+        """Get all realm members for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT * FROM realm_members 
+                WHERE guild_id = ? AND status IN ('approved', 'active')
+                ORDER BY approved_at DESC
+            ''', (guild_id,))
+            
+            rows = cursor.fetchall()
+            conn.close()
+            
+            return [dict(row) for row in rows]
+            
+        except Exception as e:
+            logger.error(f"Error getting realm members: {e}")
+            return []
+    
+    def get_realm_stats(self, guild_id: int) -> Dict:
+        """Get realm statistics"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Get member counts
+            cursor.execute('''
+                SELECT 
+                    COUNT(CASE WHEN status = 'approved' THEN 1 END) as active_members,
+                    COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_members,
+                    COUNT(CASE WHEN status = 'removed' THEN 1 END) as removed_members
+                FROM realm_members WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            member_stats = cursor.fetchone()
+            
+            # Get pending invitations
+            cursor.execute('''
+                SELECT COUNT(*) as pending_invitations 
+                FROM realm_invitations 
+                WHERE guild_id = ? AND status = 'pending'
+            ''', (guild_id,))
+            
+            invitation_stats = cursor.fetchone()
+            
+            # Get recent activity count
+            cursor.execute('''
+                SELECT COUNT(*) as recent_activity 
+                FROM realm_activity 
+                WHERE guild_id = ? AND timestamp > datetime('now', '-7 days')
+            ''', (guild_id,))
+            
+            activity_stats = cursor.fetchone()
+            
+            conn.close()
+            
+            return {
+                'active_members': member_stats['active_members'] or 0,
+                'pending_members': member_stats['pending_members'] or 0,
+                'removed_members': member_stats['removed_members'] or 0,
+                'pending_invitations': invitation_stats['pending_invitations'] or 0,
+                'recent_activity': activity_stats['recent_activity'] or 0
+            }
+            
+        except Exception as e:
+            logger.error(f"Error getting realm stats: {e}")
+            return {}
+    
+    def validate_minecraft_username(self, username: str) -> bool:
+        """Validate Minecraft username format"""
+        if not username:
+            return False
+        
+        # Minecraft usernames: 3-16 characters, alphanumeric and underscore only
+        if len(username) < 3 or len(username) > 16:
+            return False
+        
+        import re
+        if not re.match(r'^[a-zA-Z0-9_]+$', username):
+            return False
+        
+        return True
+    
+    async def get_minecraft_uuid(self, username: str) -> Optional[str]:
+        """Get Minecraft UUID from username using Mojang API"""
+        try:
+            async with aiohttp.ClientSession() as session:
+                url = f"https://api.mojang.com/users/profiles/minecraft/{username}"
+                async with session.get(url) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        return data.get('id')
+                    return None
+        except Exception as e:
+            logger.error(f"Error getting Minecraft UUID: {e}")
+            return None
+    
+    def log_activity(self, guild_id: int, discord_user_id: int, action: str, 
+                    minecraft_username: str = None, details: str = None):
+        """Log realm activity"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT INTO realm_activity 
+                (guild_id, discord_user_id, action, minecraft_username, details)
+                VALUES (?, ?, ?, ?, ?)
+            ''', (guild_id, discord_user_id, action, minecraft_username, details))
+            
+            conn.commit()
+            conn.close()
+            
+        except Exception as e:
+            logger.error(f"Error logging activity: {e}")

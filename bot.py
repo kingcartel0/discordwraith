@@ -52,7 +52,12 @@ from utils.twitch_info_system import TwitchInfoSystem
 from utils.kick_info_system import KickInfoSystem
 from utils.drug_database_api import drug_database_api
 from utils.lunar_client_monitor import LunarClientMonitor
-from utils.lunar_client_views import LunarClientSettingsView, LunarClientTestView
+from utils.lunar_client_views import LunarClientSettingsView
+from utils.minecraft_realm_system import MinecraftRealmSystem
+from utils.minecraft_realm_views import (
+    RealmInviteView, RealmAdminView, RealmConfigModal, 
+    PersistentRealmView, MinecraftUsernameModal, RealmApprovalView
+)
 import signal
 import atexit
 import time
@@ -881,6 +886,11 @@ async def sync_slash_commands():
         logger.info("Lunar Client monitoring system initialized and started")
     except Exception as e:
         logger.error(f"Failed to initialize Lunar Client monitor: {e}")
+    
+    # Initialize Minecraft Realm system
+    global minecraft_realm_system
+    minecraft_realm_system = MinecraftRealmSystem()
+    logger.info("Minecraft realm management system initialized successfully")
     
     # Send startup notification
     await send_startup_notification()
@@ -2603,126 +2613,197 @@ def format_enlisted_date(date_str: str) -> str:
 # These provide the same functionality as prefix commands but using Discord's slash command interface
 
 
-@bot.tree.command(name="unverify", description="Remove your verification and associated role")
-async def slash_unverify(interaction: discord.Interaction):
-    """Slash command version of unverify"""
-    # Check license enforcement
-    licensed, license_embed, license_view = check_license_status(interaction)
-    if not licensed:
-        if license_view and license_embed:
-            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
-        elif license_embed:
-            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+@bot.tree.command(name="minecraft-realm", description="Manage Minecraft realm invitations and membership")
+@app_commands.describe(
+    action="Action to perform (panel, admin, configure, status)"
+)
+@app_commands.choices(action=[
+    app_commands.Choice(name="Panel - User Interface", value="panel"),
+    app_commands.Choice(name="Admin - Manage Requests", value="admin"),
+    app_commands.Choice(name="Configure - Setup Realm", value="configure"),
+    app_commands.Choice(name="Status - View Realm Info", value="status")
+])
+async def minecraft_realm_command(interaction: discord.Interaction, action: str):
+    """Unified Minecraft realm management command"""
+    await interaction.response.defer(ephemeral=True)
+    
+    guild_id = interaction.guild_id
+    if not guild_id:
+        embed = discord.Embed(
+            title="❌ Server Only",
+            description="This command can only be used in a Discord server.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
         return
     
-    user_id = interaction.user.id
-    
     try:
-        await interaction.response.defer(ephemeral=True)
-        
-        # Check current verification status in database
-        user_data = db.get_verified_user(user_id)
-        guild_org = get_guild_organization(interaction.guild.id)
-        guild_role = get_guild_verified_role(interaction.guild.id)
-        
-        if not user_data:
-            embed = discord.Embed(
-                title="❌ Not Verified",
-                description=f"You are not currently verified in the database for **{guild_org}**.",
-                color=discord.Color.red()
-            )
-            embed.add_field(
-                name="Current Status",
-                value=f"• Organization: `{guild_org}`\n• Target Role: `{guild_role}`\n• Database Status: Not verified",
-                inline=False
-            )
-            embed.add_field(
-                name="How to Verify", 
-                value="Use the verification panel to start verification",
-                inline=False
-            )
+        if action == "panel":
+            # Create user interface panel
+            config = minecraft_realm_system.get_realm_config(guild_id)
             
-            try:
+            if not config:
+                embed = discord.Embed(
+                    title="❌ Realm Not Configured",
+                    description="This server doesn't have a Minecraft realm configured yet.",
+                    color=0xff0000
+                )
+                embed.add_field(
+                    name="Setup Required",
+                    value="Use `/minecraft-realm configure` to set up your realm first.",
+                    inline=False
+                )
                 await interaction.followup.send(embed=embed, ephemeral=True)
-            except:
-                pass
-            return
-
-        # User is verified in database, proceed with complete removal
-        sc_handle = user_data['sc_handle']
-        organization = user_data['organization']
-        role_removed = False
-        
-        try:
-            # Remove Discord role first
-            role = discord.utils.get(interaction.guild.roles, name=guild_role)
-            if role and role in interaction.user.roles:
-                await interaction.user.remove_roles(role)
-                role_removed = True
-        except Exception as role_error:
-            logger.warning(f"Could not remove role from {user_id}: {role_error}")
-
-        # Always perform database cleanup regardless of role removal success
-        success = db.complete_user_removal(user_id)
-        
-        if success:
+                return
+            
             embed = discord.Embed(
-                title="✅ Unverified Successfully",
-                description=f"Your verification as `{sc_handle}` has been completely removed from the database.",
-                color=discord.Color.green()
+                title="🎮 Minecraft Realm Management",
+                description=f"Welcome to **{config['realm_name']}**!\n\nUse the buttons below to manage your realm membership.",
+                color=0x00ff00
             )
+            
             embed.add_field(
-                name="Changes Made",
-                value=f"• Removed from verified users database\n• {'Role removed' if role_removed else 'Role removal failed (check permissions)'}\n• Organization: `{organization}`\n• All verification codes cleared\n• All verification data cleared",
-                inline=False
-            )
-            embed.add_field(
-                name="Re-verification",
-                value="You can verify again anytime using the verification panel",
+                name="🎯 Quick Actions",
+                value="• **Join Realm**: Request an invitation\n"
+                      "• **Leave Realm**: Remove yourself from realm\n"
+                      "• **Check Status**: View your current status",
                 inline=False
             )
             
-            logger.info(f"Successfully unverified {interaction.user} ({user_id}) - SC Handle: {sc_handle}, Role removed: {role_removed}")
-            
-            # Log to the verification log channel
-            await log_unverify_to_channel(interaction.user, sc_handle, organization, interaction.guild.id)
-        else:
-            embed = discord.Embed(
-                title="❌ Database Error",
-                description="Failed to remove verification from database. Please contact an administrator.",
-                color=discord.Color.red()
+            embed.add_field(
+                name="📋 Realm Information",
+                value=f"**Max Players:** {config['max_players']}\n"
+                      f"**Verification Required:** {'Yes' if config['verification_required'] else 'No'}\n"
+                      f"**Auto Approval:** {'Yes' if config.get('auto_approve', False) else 'No (Manual approval)'}",
+                inline=False
             )
-            logger.error(f"Failed to remove user {user_id} from database")
-        
-        try:
+            
+            embed.set_thumbnail(url="https://minecraft.wiki/images/2/2d/Plains_Grass_Block.png")
+            embed.set_footer(text="Minecraft Realm System")
+            
+            view = PersistentRealmView(minecraft_realm_system)
+            await interaction.followup.send(embed=embed, view=view)
+            
+        elif action == "admin":
+            # Admin management interface
+            if not is_bot_manager(interaction.user.id):
+                embed = discord.Embed(
+                    title="❌ Admin Only",
+                    description="This command is restricted to bot managers only.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            config = minecraft_realm_system.get_realm_config(guild_id)
+            if not config:
+                embed = discord.Embed(
+                    title="❌ Realm Not Configured",
+                    description="Configure the realm first with `/minecraft-realm configure`.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            embed = discord.Embed(
+                title="⚙️ Realm Administration",
+                description=f"Managing **{config['realm_name']}**",
+                color=0x3498db
+            )
+            
+            view = RealmAdminView(minecraft_realm_system)
+            await interaction.followup.send(embed=embed, view=view)
+            
+        elif action == "configure":
+            # Realm configuration
+            if not is_bot_manager(interaction.user.id):
+                embed = discord.Embed(
+                    title="❌ Admin Only",
+                    description="Only bot managers can configure realms.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            current_config = minecraft_realm_system.get_realm_config(guild_id)
+            modal = RealmConfigModal(minecraft_realm_system, current_config)
+            await interaction.response.send_modal(modal)
+            return  # Modal handles the response
+            
+        elif action == "status":
+            # Realm status overview
+            config = minecraft_realm_system.get_realm_config(guild_id)
+            
+            if not config:
+                embed = discord.Embed(
+                    title="❌ No Realm Configured",
+                    description="This server doesn't have a Minecraft realm set up yet.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            stats = minecraft_realm_system.get_realm_stats(guild_id)
+            user_status = minecraft_realm_system.get_user_realm_status(guild_id, interaction.user.id)
+            
+            embed = discord.Embed(
+                title="📊 Realm Status",
+                description=f"**{config['realm_name']}**",
+                color=0x3498db
+            )
+            
+            # User's personal status
+            if user_status:
+                status_text = {
+                    'pending': '⏳ Invitation Pending',
+                    'approved': '✅ Realm Member',
+                    'active': '✅ Realm Member',
+                    'removed': '❌ Previously Removed'
+                }.get(user_status, user_status)
+                
+                embed.add_field(
+                    name="👤 Your Status",
+                    value=status_text,
+                    inline=True
+                )
+            else:
+                embed.add_field(
+                    name="👤 Your Status",
+                    value="Not associated with realm",
+                    inline=True
+                )
+            
+            # Realm statistics
+            embed.add_field(
+                name="📈 Statistics",
+                value=f"**Active Members:** {stats.get('active_members', 0)}/{config['max_players']}\n"
+                      f"**Pending Requests:** {stats.get('pending_invitations', 0)}\n"
+                      f"**Recent Activity:** {stats.get('recent_activity', 0)} (7 days)",
+                inline=True
+            )
+            
+            # Realm settings
+            embed.add_field(
+                name="⚙️ Settings",
+                value=f"**Verification Required:** {'Yes' if config['verification_required'] else 'No'}\n"
+                      f"**Realm Code:** {'Set' if config.get('realm_code') else 'Not provided'}\n"
+                      f"**Auto Approval:** {'Yes' if config.get('auto_approve', False) else 'No'}",
+                inline=False
+            )
+            
+            embed.set_thumbnail(url="https://minecraft.wiki/images/2/2d/Plains_Grass_Block.png")
+            embed.set_footer(text="Use /minecraft-realm panel to manage your membership")
+            
             await interaction.followup.send(embed=embed, ephemeral=True)
-        except discord.NotFound:
-            logger.warning(f"Interaction expired for unverify command from {interaction.user}, but database cleanup completed: {success}")
-        except Exception as send_error:
-            logger.warning(f"Could not send response for unverify command from {interaction.user}: {send_error}, but database cleanup completed: {success}")
-        
-    except discord.NotFound:
-        # Interaction expired - still try to clean database if possible
-        logger.warning(f"Interaction expired for unverify command from {interaction.user}")
-        try:
-            user_data = db.get_verified_user(user_id)
-            if user_data:
-                db.complete_user_removal(user_id)
-                logger.info(f"Emergency database cleanup completed for expired unverify from user {user_id}")
-        except Exception as cleanup_error:
-            logger.error(f"Failed emergency cleanup for user {user_id}: {cleanup_error}")
             
     except Exception as e:
-        logger.error(f"Unexpected error in unverify command for user {user_id}: {str(e)}")
-        try:
-            embed = discord.Embed(
-                title="❌ Unexpected Error",
-                description="An unexpected error occurred. Your verification may have been removed from the database.",
-                color=discord.Color.red()
-            )
-            await interaction.followup.send(embed=embed, ephemeral=True)
-        except:
-            pass
+        logger.error(f"Error in minecraft-realm command: {e}")
+        embed = discord.Embed(
+            title="❌ Command Error",
+            description="An error occurred while processing the realm command.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
 
 @bot.tree.command(name="status", description="Check your current verification status")
 async def slash_status(interaction: discord.Interaction):
@@ -13284,6 +13365,10 @@ async def lunar_client(interaction: discord.Interaction, action: str, channel: d
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
+
+# ==================== MINECRAFT REALM MANAGEMENT ====================
+
+
 
 # ==================== HTTP SERVER FOR DEPLOYMENT ====================
 
