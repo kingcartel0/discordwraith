@@ -660,23 +660,19 @@ class MinecraftRealmSystem:
                 return False, "Auto-invite is disabled. Use /minecraft-realm configure to enable automatic invitations."
             
             api_token = config['api_token']
-            realm_code = config.get('realm_code')
+            realm_id = config.get('realm_id') or config.get('realm_code')
             
-            if not realm_code:
-                return False, "Realm code not configured"
+            if not realm_id:
+                return False, "Realm ID not configured. Use /minecraft-realm configure to set your realm ID."
             
             # Get Minecraft UUID first
             uuid = await self.get_minecraft_uuid(minecraft_username)
             if not uuid:
                 return False, f"Could not find Minecraft account for {minecraft_username}"
             
-            # Note: This is a placeholder for the actual Minecraft Realms API
-            # The real API requires different authentication and may not be publicly available
-            # For now, we'll simulate the call and provide manual invitation fallback
-            
-            # Use the correct Minecraft Realms API endpoint
-            # The realm_code should actually be the realm_id from the realms list
-            api_endpoint = f"https://pc.realms.minecraft.net/worlds/{realm_code}/invite/{uuid}"
+            # Use the correct Minecraft Realms API endpoint for Java Edition
+            # The realm_id is the numeric ID of the realm from the realms list
+            api_endpoint = f"https://pc.realms.minecraft.net/worlds/{realm_id}/invite/{uuid}"
             
             headers = {
                 'Authorization': f'Bearer {api_token}',
@@ -793,10 +789,10 @@ class MinecraftRealmSystem:
                 return False, "API integration not configured for this realm"
             
             api_token = config['api_token']
-            realm_code = config.get('realm_code')
+            realm_id = config.get('realm_id') or config.get('realm_code')
             
-            if not realm_code:
-                return False, "Realm code not configured"
+            if not realm_id:
+                return False, "Realm ID not configured. Use /minecraft-realm configure to set your realm ID."
             
             # Get Minecraft UUID
             uuid = await self.get_minecraft_uuid(minecraft_username)
@@ -804,7 +800,7 @@ class MinecraftRealmSystem:
                 return False, f"Could not find Minecraft account for {minecraft_username}"
             
             # Minecraft Realms API endpoint for removal
-            api_url = f"https://pc.realms.minecraft.net/invites/{realm_code}/{uuid}"
+            api_url = f"https://pc.realms.minecraft.net/worlds/{realm_id}/invite/{uuid}"
             
             headers = {
                 'Authorization': f'Bearer {api_token}',
