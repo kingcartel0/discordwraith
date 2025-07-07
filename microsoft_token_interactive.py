@@ -13,10 +13,10 @@ from datetime import datetime, timedelta
 
 class MicrosoftTokenSetup:
     def __init__(self):
-        self.client_id = "00000000402b5328"  # Minecraft client ID
-        self.scope = "XboxLive.signin offline_access"
-        self.device_code_url = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode"
-        self.token_url = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
+        self.client_id = "00000000-0000-0000-0000-000000000000"  # Use proper Azure app registration
+        self.scope = "https://graph.microsoft.com/.default"
+        self.device_code_url = "https://login.microsoftonline.com/common/oauth2/v2.0/devicecode"
+        self.token_url = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
         
     def start_device_flow(self):
         """Start the device authorization flow"""
