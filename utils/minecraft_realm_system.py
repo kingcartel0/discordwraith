@@ -35,6 +35,8 @@ class MinecraftRealmSystem:
                     realm_name TEXT NOT NULL,
                     realm_id TEXT,
                     realm_code TEXT,
+                    invitation_method TEXT DEFAULT 'invite_link',
+                    setup_method TEXT DEFAULT 'invite_link',
                     max_players INTEGER DEFAULT 10,
                     whitelist_enabled BOOLEAN DEFAULT TRUE,
                     auto_approve BOOLEAN DEFAULT FALSE,
@@ -48,6 +50,17 @@ class MinecraftRealmSystem:
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             ''')
+            
+            # Add columns if they don't exist (for existing databases)
+            try:
+                cursor.execute('ALTER TABLE realm_configs ADD COLUMN invitation_method TEXT DEFAULT "invite_link"')
+            except:
+                pass
+                
+            try:
+                cursor.execute('ALTER TABLE realm_configs ADD COLUMN setup_method TEXT DEFAULT "invite_link"')
+            except:
+                pass
             
             # Realm members table
             cursor.execute('''
@@ -819,3 +832,48 @@ class MinecraftRealmSystem:
         except Exception as e:
             logger.error(f"Error setting API credentials: {e}")
             return False
+
+    def configure_manual_instructions(self, guild_id: int, realm_name: str) -> bool:
+        """Configure manual instructions method for realm setup"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT OR REPLACE INTO realm_configs 
+                (guild_id, realm_name, setup_method, invitation_method, created_at, updated_at)
+                VALUES (?, ?, 'manual_instructions', 'manual_instructions', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            ''', (guild_id, realm_name))
+            
+            conn.commit()
+            conn.close()
+            
+            return cursor.rowcount > 0
+            
+        except Exception as e:
+            logger.error(f"Error configuring manual instructions: {e}")
+            return False
+
+    def get_guild_config(self, guild_id: int) -> dict:
+        """Get realm configuration for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT * FROM realm_configs WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            row = cursor.fetchone()
+            conn.close()
+            
+            if row:
+                # Convert row to dictionary
+                columns = [description[0] for description in cursor.description]
+                return dict(zip(columns, row))
+            
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error getting guild config: {e}")
+            return None
