@@ -1,177 +1,119 @@
 #!/usr/bin/env python3
 """
-Simple Minecraft Realm Setup
-Provides manual configuration options for realm automation
+Simple Minecraft Realm Setup Guide
+For users who want to set up Minecraft realm integration without complex API authentication
 """
 
-import sqlite3
-import json
 import os
+import sqlite3
+from datetime import datetime
 
-def setup_realm_configuration():
-    """Setup realm configuration with manual options"""
-    print("=== MINECRAFT REALM CONFIGURATION ===")
-    print()
+def create_simple_realm_config(guild_id, realm_name, realm_code):
+    """Create a simple realm configuration using realm invitation code"""
     
-    # Create database connection
-    conn = sqlite3.connect("minecraft_realm.db")
-    cursor = conn.cursor()
+    db_path = "minecraft_realm.db"
     
-    print("I'll help you set up automated Minecraft realm invitations.")
-    print("We have several options depending on your preference:\n")
-    
-    print("OPTION 1: Realm Invite Link (Simplest)")
-    print("✅ Generate a shareable link from your realm")
-    print("✅ Anyone with link can join instantly")
-    print("✅ No authentication needed")
-    print("✅ Can be refreshed to revoke access")
-    print()
-    
-    print("OPTION 2: Manual Instructions (Most Reliable)")
-    print("✅ Provide clear step-by-step instructions")
-    print("✅ Users follow manual process")
-    print("✅ No technical complications")
-    print("✅ Works 100% of the time")
-    print()
-    
-    print("OPTION 3: API Integration (Advanced)")
-    print("⚠️  Requires Microsoft account authentication")
-    print("⚠️  More complex setup")
-    print("✅ Fully automated when working")
-    print()
-    
-    while True:
-        choice = input("Which option would you like to use? (1/2/3): ").strip()
-        if choice in ['1', '2', '3']:
-            break
-        print("Please enter 1, 2, or 3")
-    
-    guild_id = 872042429472178208  # CARTEL guild ID
-    
-    if choice == '1':
-        setup_invite_link_option(cursor, guild_id)
-    elif choice == '2':
-        setup_manual_instructions_option(cursor, guild_id)
-    elif choice == '3':
-        setup_api_integration_option(cursor, guild_id)
-    
-    conn.commit()
-    conn.close()
-    
-    print("\n✅ Configuration saved successfully!")
-    print("Your Discord bot will now handle realm access based on your chosen method.")
-
-def setup_invite_link_option(cursor, guild_id):
-    """Setup using realm invite link"""
-    print("\n--- REALM INVITE LINK SETUP ---")
-    print()
-    print("To get your realm invite link:")
-    print("1. Open Minecraft Java Edition")
-    print("2. Go to Minecraft Realms")
-    print("3. Find your realm (CASA CARTEL)")
-    print("4. Click the 'Configure' button (gear icon)")
-    print("5. Click 'Players' tab")
-    print("6. Click 'Share link' button")
-    print("7. Copy the link (looks like: https://realms.gg/ABCD1234)")
-    print()
-    
-    realm_link = input("Enter your realm invite link: ").strip()
-    
-    if not realm_link:
-        print("❌ Link is required for this option")
-        return
-    
-    if not realm_link.startswith(('https://realms.gg/', 'https://minecraft.net/realms/')):
-        print("❌ Invalid realm link format")
-        return
-    
-    # Extract invite code from link
-    invite_code = realm_link.split('/')[-1]
-    
-    # Save configuration
-    cursor.execute('''
-        INSERT OR REPLACE INTO realm_configs 
-        (guild_id, realm_name, realm_code, auto_invite, invitation_method, updated_at)
-        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-    ''', (guild_id, 'CASA CARTEL', invite_code, 1, 'invite_link'))
-    
-    print(f"✅ Realm invite link configured: {realm_link}")
-    print("Approved users will receive this link to join your realm instantly.")
-
-def setup_manual_instructions_option(cursor, guild_id):
-    """Setup using manual instructions"""
-    print("\n--- MANUAL INSTRUCTIONS SETUP ---")
-    print()
-    
-    realm_name = input("Enter your realm name (default: CASA CARTEL): ").strip() or "CASA CARTEL"
-    
-    # Save configuration
-    cursor.execute('''
-        INSERT OR REPLACE INTO realm_configs 
-        (guild_id, realm_name, auto_invite, invitation_method, updated_at)
-        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-    ''', (guild_id, realm_name, 1, 'manual_instructions'))
-    
-    print(f"✅ Manual instructions configured for realm: {realm_name}")
-    print("Approved users will receive detailed instructions on how to request realm access.")
-
-def setup_api_integration_option(cursor, guild_id):
-    """Setup using API integration"""
-    print("\n--- API INTEGRATION SETUP ---")
-    print()
-    print("This option requires:")
-    print("1. Microsoft account that owns the realm")
-    print("2. API token/authentication")
-    print("3. Technical setup")
-    print()
-    
-    realm_name = input("Enter your realm name (default: CASA CARTEL): ").strip() or "CASA CARTEL"
-    
-    print("\nFor API integration, you'll need to:")
-    print("1. Get a Microsoft authentication token")
-    print("2. Configure prismarine-realms")
-    print("3. Test the integration")
-    print()
-    
-    api_token = input("Enter API token (leave blank to skip for now): ").strip()
-    
-    # Save configuration
-    cursor.execute('''
-        INSERT OR REPLACE INTO realm_configs 
-        (guild_id, realm_name, api_token, auto_invite, invitation_method, updated_at)
-        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-    ''', (guild_id, realm_name, api_token or None, 1, 'api_integration'))
-    
-    print(f"✅ API integration configured for realm: {realm_name}")
-    if not api_token:
-        print("⚠️  API token not provided - will use fallback methods")
-
-def show_current_configuration():
-    """Show current realm configuration"""
     try:
-        conn = sqlite3.connect("minecraft_realm.db")
+        conn = sqlite3.connect(db_path)
         cursor = conn.cursor()
         
-        cursor.execute('SELECT * FROM realm_configs WHERE guild_id = ?', (872042429472178208,))
-        config = cursor.fetchone()
+        # Check if config exists
+        cursor.execute('SELECT * FROM realm_configs WHERE guild_id = ?', (guild_id,))
+        existing = cursor.fetchone()
         
-        if config:
-            print("\n=== CURRENT CONFIGURATION ===")
-            print(f"Realm Name: {config[2]}")
-            print(f"Invitation Method: {config[6]}")
-            print(f"Auto-invite: {'Enabled' if config[4] else 'Disabled'}")
-            print(f"Last Updated: {config[7]}")
-        else:
-            print("No configuration found")
+        if existing:
+            print(f"⚠️  Realm configuration already exists for guild {guild_id}")
+            print(f"Current realm: {existing[1]}")
+            print(f"Current code: {existing[3]}")
             
+            update = input("Do you want to update it? (y/n): ").strip().lower()
+            if update != 'y':
+                print("❌ Setup cancelled")
+                return False
+        
+        # Insert or update configuration
+        cursor.execute('''
+            INSERT OR REPLACE INTO realm_configs 
+            (guild_id, realm_name, realm_code, max_players, whitelist_enabled, 
+             auto_approve, verification_required, auto_invite, updated_at)
+            VALUES (?, ?, ?, 10, 1, 0, 1, 0, ?)
+        ''', (guild_id, realm_name, realm_code, datetime.now().isoformat()))
+        
+        conn.commit()
         conn.close()
         
+        print("✅ Realm configuration created successfully!")
+        print(f"Guild ID: {guild_id}")
+        print(f"Realm Name: {realm_name}")
+        print(f"Realm Code: {realm_code}")
+        print(f"Method: Realm Invitation Link")
+        print(f"Auto-approve: Disabled (requires manual approval)")
+        print(f"Verification required: Yes")
+        
+        return True
+        
     except Exception as e:
-        print(f"Error reading configuration: {e}")
+        print(f"❌ Error creating realm configuration: {e}")
+        return False
+
+def show_setup_instructions():
+    """Show instructions for setting up realm integration"""
+    
+    print("=" * 60)
+    print("🎮 MINECRAFT REALM SETUP INSTRUCTIONS")
+    print("=" * 60)
+    
+    print("\n📋 STEP 1: Get Your Realm Information")
+    print("   1. Open Minecraft Java Edition")
+    print("   2. Go to 'Play' > 'Realms'")
+    print("   3. Select your realm and click 'Configure'")
+    print("   4. Click 'Players' tab")
+    print("   5. Copy the 'Realm Invite Link' or 'Realm Code'")
+    print("   6. The code looks like: 'Ab1Cd2Ef3Gh4' (11 characters)")
+    
+    print("\n🤖 STEP 2: Configure in Discord")
+    print("   1. Use the /setup-minecraft-automation command")
+    print("   2. Choose 'Realm Invite Link' method")
+    print("   3. Enter your realm name and code")
+    print("   4. The bot will handle user approvals manually")
+    
+    print("\n⚙️  STEP 3: Test the System")
+    print("   1. Use /minecraft-realm panel to see the interface")
+    print("   2. Test requesting access to your realm")
+    print("   3. Approve requests using the admin panel")
+    
+    print("\n" + "=" * 60)
+    print("💡 RECOMMENDATION: Use Realm Invite Link Method")
+    print("   - Simple and reliable")
+    print("   - No complex API authentication needed")
+    print("   - Manual approval ensures control over access")
+    print("   - Works with any Minecraft realm")
+    print("=" * 60)
 
 if __name__ == "__main__":
-    # Show current config first
-    show_current_configuration()
+    show_setup_instructions()
     
-    # Run setup
-    setup_realm_configuration()
+    print("\n🔧 QUICK SETUP TOOL")
+    print("Do you want to create a realm configuration now? (y/n): ", end="")
+    
+    choice = input().strip().lower()
+    if choice == 'y':
+        print("\nEnter your Discord server (guild) ID: ", end="")
+        guild_id = input().strip()
+        
+        print("Enter your realm name: ", end="")
+        realm_name = input().strip()
+        
+        print("Enter your realm invitation code: ", end="")
+        realm_code = input().strip()
+        
+        try:
+            guild_id = int(guild_id)
+            if len(realm_code) == 11 and realm_code.isalnum():
+                create_simple_realm_config(guild_id, realm_name, realm_code)
+            else:
+                print("❌ Invalid realm code format. Should be 11 alphanumeric characters.")
+        except ValueError:
+            print("❌ Invalid guild ID. Must be a number.")
+    else:
+        print("✅ Setup instructions displayed. Use /setup-minecraft-automation in Discord when ready.")

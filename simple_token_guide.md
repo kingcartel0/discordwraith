@@ -1,42 +1,60 @@
-# Microsoft API Token Guide
+# Microsoft API Token Guide for Minecraft Realms
 
-## Current Status
-The authentication is requiring multiple steps. Here are your options:
+## Current Situation
+✅ Fixed: Setup command error resolved (MinecraftRealmSystem initialization)
+✅ Bot operational: 141 servers with 99 slash commands synced
+⚠️ Token needed: Microsoft API authentication for automated realm invitations
 
-## Option 1: Use Realm Invite Link (RECOMMENDED - Much Easier)
+## Two Setup Options
 
-This is the simplest method and works just as well:
-
-1. Open Minecraft Java Edition
-2. Go to Minecraft Realms
-3. Find your realm → Click Configure (gear icon)
-4. Go to Players tab → Click "Share link"
-5. Copy the link (looks like: `https://realms.gg/ABC123`)
-6. Use `/setup-minecraft-automation` in Discord
-7. Choose "Realm Invite Link" method
-8. Paste the link
-
-**Benefits:**
-- No Microsoft authentication needed
+### Option 1: Simple Realm Invite Link (RECOMMENDED)
+**Pros:** 
+- No complex authentication required
 - Works immediately
-- Easy to update/change
-- More reliable
+- Full control over approvals
+- Reliable and stable
 
-## Option 2: Continue with API Token (Advanced)
+**Setup Steps:**
+1. Open Minecraft Java Edition
+2. Go to Play → Realms → Select your realm
+3. Click Configure → Players tab
+4. Copy the Realm Invite Link code (11 characters)
+5. Use `/setup-minecraft-automation` in Discord
+6. Choose "Realm Invite Link" method
+7. Enter realm name and code
 
-If you want to continue with the API method, you need to:
+### Option 2: API Integration (ADVANCED)
+**Pros:**
+- Automated invitations
+- No manual approval needed
+- Advanced features
 
-1. Use this new code: `ZUCEL64Y`
-2. Go to: https://www.microsoft.com/link
-3. Enter the code and complete authentication
-4. The system will generate your token
+**Cons:**
+- Requires Microsoft authentication
+- Complex setup process
+- May encounter authentication issues
+
+## Current Token Status
+The Microsoft authentication requires interactive browser verification:
+
+```
+Code: 5RK3JPJT
+URL: https://www.microsoft.com/link
+```
 
 ## Recommendation
+For immediate setup and reliability, use **Option 1: Realm Invite Link**
 
-I strongly recommend using the **Realm Invite Link** method as it's:
-- Much simpler to set up
-- More reliable
-- Easier to manage
-- Achieves the same result
+The "CARTEL" realm code doesn't match the actual Minecraft realm invitation code format. You'll need to get the proper 11-character code from your Minecraft realm settings.
 
-Would you like me to help you set up the Realm Invite Link method instead?
+## Discord Commands Ready
+- `/setup-minecraft-automation` - Configure realm integration
+- `/minecraft-realm panel` - User access interface  
+- `/minecraft-realm admin` - Administrator controls
+- `/minecraft-realm configure` - Realm settings
+- `/minecraft-realm status` - System status
+
+## Next Steps
+1. Get your actual Minecraft realm invitation code
+2. Use the setup command with "Realm Invite Link" method
+3. Test the system with user requests and approvals
