@@ -454,6 +454,40 @@ class MinecraftRealmSystem:
             logger.error(f"Error getting realm members: {e}")
             return []
     
+    def get_invitation_details(self, invitation_id: int) -> Dict:
+        """Get invitation details by invitation ID"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT * FROM realm_invitations 
+                WHERE id = ?
+            ''', (invitation_id,))
+            
+            invitation = cursor.fetchone()
+            conn.close()
+            
+            if invitation:
+                return {
+                    'invitation_id': invitation['id'],
+                    'guild_id': invitation['guild_id'],
+                    'discord_user_id': invitation['discord_user_id'],
+                    'minecraft_username': invitation['minecraft_username'],
+                    'request_type': invitation['request_type'],
+                    'status': invitation['status'],
+                    'requested_at': invitation['requested_at'],
+                    'processed_at': invitation['processed_at'],
+                    'processed_by': invitation['processed_by'],
+                    'notes': invitation['notes']
+                }
+            else:
+                return {}
+                
+        except Exception as e:
+            logger.error(f"Error getting invitation details: {e}")
+            return {}
+
     def get_realm_stats(self, guild_id: int) -> Dict:
         """Get realm statistics"""
         try:
@@ -640,12 +674,9 @@ class MinecraftRealmSystem:
             # The real API requires different authentication and may not be publicly available
             # For now, we'll simulate the call and provide manual invitation fallback
             
-            # Try multiple potential API endpoints
-            potential_endpoints = [
-                f"https://pc.realms.minecraft.net/worlds/{realm_code}/invite/{uuid}",
-                f"https://api.minecraftservices.com/realms/v1/worlds/{realm_code}/invite",
-                f"https://realms.minecraft.net/api/v1/worlds/{realm_code}/players/{uuid}"
-            ]
+            # Use the correct Minecraft Realms API endpoint
+            # The realm_code should actually be the realm_id from the realms list
+            api_endpoint = f"https://pc.realms.minecraft.net/worlds/{realm_code}/invite/{uuid}"
             
             headers = {
                 'Authorization': f'Bearer {api_token}',
