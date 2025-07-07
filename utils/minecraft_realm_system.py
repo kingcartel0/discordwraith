@@ -641,13 +641,11 @@ class MinecraftRealmSystem:
     
     async def auto_invite_player(self, guild_id: int, minecraft_username: str, 
                                 discord_user_id: int = None) -> Tuple[bool, str]:
-        """Automatically invite a player to the realm using prismarine-realms automation"""
+        """Automatically invite a player to the realm using Microsoft API"""
         try:
-            import subprocess
             import asyncio
             import json
-            import tempfile
-            import os
+            import aiohttp
             
             config = self.get_realm_config(guild_id)
             logger.info(f"Auto-invite attempt - Guild: {guild_id}, User: {minecraft_username}")
@@ -656,18 +654,17 @@ class MinecraftRealmSystem:
             if not config:
                 return False, "No realm configuration found. Use /minecraft-realm configure to set up the realm first."
                 
-            # Check if we have auth cache files for prismarine-realms
-            auth_cache_path = './minecraft_auth_cache'
-            if not os.path.exists(auth_cache_path):
-                return False, "No Microsoft authentication cache found. Use /generate-microsoft-token to authenticate."
-                
             if not config.get('auto_invite'):
                 return False, "Auto-invite is disabled. Use /minecraft-realm configure to enable automatic invitations."
             
             realm_id = config.get('realm_id') or config.get('realm_code')
+            api_token = config.get('api_token')
             
             if not realm_id:
                 return False, "Realm ID not configured. Use /minecraft-realm configure to set your realm ID."
+                
+            if not api_token:
+                return False, "API token not configured. Use /generate-microsoft-token to get a fresh token, then configure it with /minecraft-realm configure."
             
             # Create Node.js script to use prismarine-realms with better auth handling
             invite_script = f'''
@@ -693,8 +690,8 @@ async function invitePlayer() {{
             return;
         }}
         
-        // Create authflow with timeout handling
-        const authflow = new Authflow('3fa912', './minecraft_auth_cache');
+        // Create authflow with timeout handling - use test_auth which is valid
+        const authflow = new Authflow('test_auth', './minecraft_auth_cache');
         
         // Set shorter timeout for token validation
         const timeoutPromise = new Promise((_, reject) => {{

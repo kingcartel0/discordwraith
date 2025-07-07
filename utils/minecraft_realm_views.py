@@ -244,15 +244,21 @@ class RealmApprovalView(discord.ui.View):
                 
                 if config.get('auto_invite') and config.get('invitation_method') == 'api_integration':
                     try:
-                        api_success, api_message = await self.realm_system.auto_invite_player(
+                        # Import and use the fixed auto-invite system
+                        from utils.minecraft_realm_system_fixed import MinecraftRealmSystemFixed
+                        fixed_realm_system = MinecraftRealmSystemFixed()
+                        
+                        api_success, api_message = await fixed_realm_system.auto_invite_player(
                             self.guild_id, minecraft_username, discord_user_id
                         )
                         logger.info(f"Auto-invite result: success={api_success}, message={api_message}")
                     except Exception as e:
                         api_message = f"API error: {str(e)}"
+                        api_success = False
                         logger.error(f"Auto invite error: {e}")
                 else:
                     api_message = "API integration not fully configured"
+                    api_success = False
             else:
                 api_message = "No realm configuration found"
             
