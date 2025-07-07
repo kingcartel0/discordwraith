@@ -8946,7 +8946,7 @@ async def setup_minecraft_automation_command(interaction: discord.Interaction,
         from utils.minecraft_realm_system import MinecraftRealmSystem
         
         # Initialize realm system
-        realm_system = MinecraftRealmSystem(guild_id)
+        realm_system = MinecraftRealmSystem()
         
         if method_value == "invite_link":
             if not realm_code:
