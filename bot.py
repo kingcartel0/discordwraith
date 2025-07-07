@@ -9066,7 +9066,162 @@ async def check_server_license_command(interaction: discord.Interaction):
 
 # AQW commands temporarily removed to stay under 100 command limit
 
-# AQW worlds command also temporarily removed to stay under 100 command limit
+# ==================== MINECRAFT REALM AUTOMATION SETUP ====================
+
+@bot.tree.command(name="setup-minecraft-automation", description="[Bot Manager] Configure Minecraft realm automation methods")
+@app_commands.describe(
+    method="Choose automation setup method",
+    realm_code="Realm invitation code (for invite link method)",
+    api_token="Microsoft API token (for API integration method)"
+)
+@app_commands.choices(method=[
+    app_commands.Choice(name="Realm Invite Link", value="invite_link"),
+    app_commands.Choice(name="Manual Instructions", value="manual"),
+    app_commands.Choice(name="API Integration", value="api")
+])
+async def setup_minecraft_automation_command(interaction: discord.Interaction, 
+                                           method: app_commands.Choice[str],
+                                           realm_code: str = None,
+                                           api_token: str = None):
+    """Configure Minecraft realm automation through Discord interface"""
+    
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can configure Minecraft realm automation.",
+            color=discord.Color.red()
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    guild_id = interaction.guild.id
+    method_value = method.value
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        # Import minecraft realm system
+        from utils.minecraft_realm_system import MinecraftRealmSystem
+        
+        # Initialize realm system
+        realm_system = MinecraftRealmSystem(guild_id)
+        
+        if method_value == "invite_link":
+            if not realm_code:
+                embed = discord.Embed(
+                    title="❌ Missing Realm Code",
+                    description="Please provide a realm invitation code for the invite link method.",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            # Configure invite link method
+            success = realm_system.configure_invite_link(realm_code)
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Invite Link Method Configured",
+                    description=f"Minecraft realm automation configured with invite link method.",
+                    color=discord.Color.green()
+                )
+                embed.add_field(
+                    name="🔗 Realm Code",
+                    value=f"`{realm_code}`",
+                    inline=False
+                )
+                embed.add_field(
+                    name="📋 How It Works",
+                    value="• Users will receive realm invitation links\n• Manual approval process\n• Direct realm access through Minecraft",
+                    inline=False
+                )
+            else:
+                embed = discord.Embed(
+                    title="❌ Configuration Failed",
+                    description="Failed to configure invite link method. Please check the realm code.",
+                    color=discord.Color.red()
+                )
+            
+        elif method_value == "manual":
+            # Configure manual instructions method
+            success = realm_system.configure_manual_instructions()
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Manual Instructions Method Configured",
+                    description="Minecraft realm automation configured with manual instructions method.",
+                    color=discord.Color.green()
+                )
+                embed.add_field(
+                    name="📋 How It Works",
+                    value="• Users receive step-by-step instructions\n• Manual setup process\n• Administrator provides guidance",
+                    inline=False
+                )
+            else:
+                embed = discord.Embed(
+                    title="❌ Configuration Failed",
+                    description="Failed to configure manual instructions method.",
+                    color=discord.Color.red()
+                )
+            
+        elif method_value == "api":
+            if not api_token:
+                embed = discord.Embed(
+                    title="❌ Missing API Token",
+                    description="Please provide a Microsoft API token for the API integration method.",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            # Configure API integration method
+            success = realm_system.configure_api_integration(api_token)
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ API Integration Method Configured",
+                    description="Minecraft realm automation configured with API integration method.",
+                    color=discord.Color.green()
+                )
+                embed.add_field(
+                    name="🔑 API Token",
+                    value="Token configured (hidden for security)",
+                    inline=False
+                )
+                embed.add_field(
+                    name="📋 How It Works",
+                    value="• Automatic realm invitations\n• Microsoft API integration\n• Seamless user experience",
+                    inline=False
+                )
+            else:
+                embed = discord.Embed(
+                    title="❌ Configuration Failed",
+                    description="Failed to configure API integration method. Please check the API token.",
+                    color=discord.Color.red()
+                )
+        
+        embed.add_field(
+            name="🎮 Next Steps",
+            value="Users can now use `/minecraft-realm panel` to request realm access.",
+            inline=False
+        )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in setup-minecraft-automation command: {e}")
+        embed = discord.Embed(
+            title="❌ Setup Error",
+            description="An error occurred while configuring Minecraft realm automation.",
+            color=discord.Color.red()
+        )
+        embed.add_field(
+            name="Error Details",
+            value=f"```{str(e)[:1000]}```",
+            inline=False
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
 
 # Casino System Commands
 @bot.tree.command(name="casino", description="Access the cryptocurrency casino")
