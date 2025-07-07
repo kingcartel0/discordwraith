@@ -2617,6 +2617,9 @@ def format_enlisted_date(date_str: str) -> str:
 async def generate_microsoft_token(interaction: discord.Interaction):
     """Generate Microsoft API token for Minecraft realm management"""
     try:
+        # Respond immediately to prevent timeout
+        await interaction.response.defer(ephemeral=True)
+        
         # Check if user is a bot manager
         user_is_manager = False
         try:
@@ -2628,10 +2631,8 @@ async def generate_microsoft_token(interaction: discord.Interaction):
                 user_is_manager = manager_role in interaction.user.roles if manager_role else False
         
         if not user_is_manager:
-            await interaction.response.send_message("❌ This command is restricted to Bot Managers only.", ephemeral=True)
+            await interaction.followup.send("❌ This command is restricted to Bot Managers only.", ephemeral=True)
             return
-        
-        await interaction.response.defer(ephemeral=True)
         
         embed = discord.Embed(
             title="🔐 Microsoft API Token Generation",
@@ -2695,6 +2696,77 @@ async def generate_microsoft_token(interaction: discord.Interaction):
         
     except Exception as e:
         print(f"Error in generate-microsoft-token command: {e}")
+        await interaction.followup.send("❌ An error occurred. Please try again.", ephemeral=True)
+
+
+@bot.tree.command(name="setup-bot-manager", description="One-time setup to add yourself as a bot manager")
+async def setup_bot_manager(interaction: discord.Interaction):
+    """Special setup command to add the first bot manager"""
+    try:
+        await interaction.response.defer(ephemeral=True)
+        
+        # Check if any bot managers exist
+        try:
+            conn = sqlite3.connect('sessions.db')
+            cursor = conn.cursor()
+            cursor.execute('SELECT COUNT(*) FROM bot_managers')
+            manager_count = cursor.fetchone()[0]
+            conn.close()
+            
+            if manager_count > 0:
+                await interaction.followup.send("❌ Bot managers already exist. Contact an existing bot manager for access.", ephemeral=True)
+                return
+                
+        except Exception as e:
+            # If table doesn't exist, create it
+            conn = sqlite3.connect('sessions.db')
+            cursor = conn.cursor()
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS bot_managers (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER UNIQUE NOT NULL,
+                    added_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    added_by TEXT DEFAULT 'system'
+                )
+            ''')
+            conn.commit()
+            conn.close()
+        
+        # Add user as bot manager
+        try:
+            conn = sqlite3.connect('sessions.db')
+            cursor = conn.cursor()
+            cursor.execute('INSERT INTO bot_managers (user_id, added_by) VALUES (?, ?)', 
+                         (interaction.user.id, 'self-setup'))
+            conn.commit()
+            conn.close()
+            
+            embed = discord.Embed(
+                title="✅ Bot Manager Setup Complete",
+                description="You have been successfully added as a bot manager!",
+                color=0x00ff00
+            )
+            embed.add_field(
+                name="🎯 What's Next?",
+                value="You can now use all bot manager commands including:\n• `/generate-microsoft-token`\n• `/setup-minecraft-automation`\n• All administrative commands",
+                inline=False
+            )
+            embed.add_field(
+                name="⚠️ Important",
+                value="This setup command will no longer work now that you're added as a manager.",
+                inline=False
+            )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except sqlite3.IntegrityError:
+            await interaction.followup.send("❌ You are already a bot manager.", ephemeral=True)
+        except Exception as e:
+            print(f"Error adding bot manager: {e}")
+            await interaction.followup.send("❌ Failed to add bot manager. Please try again.", ephemeral=True)
+            
+    except Exception as e:
+        print(f"Error in setup-bot-manager command: {e}")
         await interaction.followup.send("❌ An error occurred. Please try again.", ephemeral=True)
 
 
@@ -11830,66 +11902,8 @@ async def fake_stats_command(interaction: discord.Interaction):
         )
         await interaction.followup.send(embed=error_embed)
 
-@bot.tree.command(name="fake-casino", description="Practice gambling with fake cryptocurrency - completely safe!")
-async def fake_casino_command(interaction: discord.Interaction):
-    """Open the fake money casino for practice gambling"""
-    await interaction.response.defer(ephemeral=True)
-    
-    try:
-        # Get user's fake wallet to display current balance
-        wallet = fake_currency_system.get_fake_wallet(interaction.user.id, interaction.guild.id)
-        
-        # Create the main casino view
-        view = FakeCasinoMainView(interaction.user.id, interaction.guild.id)
-        
-        # Create embed for fake casino
-        embed = discord.Embed(
-            title="🎰 Practice Cryptocurrency Casino",
-            description="Welcome to the safe practice casino! All currency here is **completely fake** - no real money involved.",
-            color=0x00ff99
-        )
-        
-        # Calculate combined balance for display
-        total_balance = wallet['fake_btc'] + wallet['fake_eth']
-        
-        embed.add_field(
-            name="💰 Your Fake Balance",
-            value=f"🟡 **Total:** {total_balance:.8f} CARTEL Dollars\n"
-                  f"└ Fake BTC: {wallet['fake_btc']:.8f}\n"
-                  f"└ Fake ETH: {wallet['fake_eth']:.8f}",
-            inline=True
-        )
-        
-        embed.add_field(
-            name="📊 Practice Stats",
-            value=f"✅ **Earned:** {wallet['total_earned']:.8f}\n❌ **Lost:** {wallet['total_lost']:.8f}",
-            inline=True
-        )
-        
-        embed.add_field(
-            name="🎮 Available Games",
-            value="🃏 Blackjack • 🎰 Slots • 🎲 Dice • 🪙 Coinflip",
-            inline=False
-        )
-        
-        embed.add_field(
-            name="🎁 Free Features",
-            value="• Daily bonus claim\n• Unlimited practice\n• No real money risk\n• Perfect for learning",
-            inline=False
-        )
-        
-        embed.set_footer(text="⚠️ This is practice mode with fake currency - no real cryptocurrency involved!")
-        
-        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
-        
-    except Exception as e:
-        logger.error(f"Error in fake-casino command: {e}")
-        error_embed = discord.Embed(
-            title="❌ Casino Error",
-            description="An error occurred while opening the practice casino.",
-            color=0xff0000
-        )
-        await interaction.followup.send(embed=error_embed, ephemeral=True)
+# Removed fake-casino command to make room for setup-bot-manager command
+# Users can access fake casino through /fake-wallet command instead
 
 # ==================== PERSISTENT VIEW HANDLERS ====================
 
