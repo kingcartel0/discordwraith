@@ -519,6 +519,60 @@ class MinecraftRealmSystem:
             logger.error(f"Error getting Minecraft UUID: {e}")
             return None
     
+    def configure_invite_link(self, guild_id: int, realm_name: str, realm_code: str) -> bool:
+        """Configure realm using invite link method"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Insert or update realm configuration
+            cursor.execute('''
+                INSERT OR REPLACE INTO realm_configs 
+                (guild_id, realm_name, realm_code, max_players, whitelist_enabled, 
+                 auto_approve, verification_required, auto_invite, invitation_method, updated_at)
+                VALUES (?, ?, ?, 10, 1, 0, 1, 0, 'invite_link', ?)
+            ''', (guild_id, realm_name, realm_code, datetime.now().isoformat()))
+            
+            conn.commit()
+            conn.close()
+            
+            # Log the configuration
+            self.log_activity(guild_id, 0, 'realm_configured', None, 
+                            f"Invite link method configured for realm: {realm_name}")
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error configuring invite link: {e}")
+            return False
+    
+    def configure_api_integration(self, guild_id: int, realm_name: str, api_token: str) -> bool:
+        """Configure realm using API integration method"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Insert or update realm configuration
+            cursor.execute('''
+                INSERT OR REPLACE INTO realm_configs 
+                (guild_id, realm_name, api_token, max_players, whitelist_enabled, 
+                 auto_approve, verification_required, auto_invite, invitation_method, updated_at)
+                VALUES (?, ?, ?, 10, 1, 0, 1, 1, 'api_integration', ?)
+            ''', (guild_id, realm_name, api_token, datetime.now().isoformat()))
+            
+            conn.commit()
+            conn.close()
+            
+            # Log the configuration
+            self.log_activity(guild_id, 0, 'realm_configured', None, 
+                            f"API integration method configured for realm: {realm_name}")
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error configuring API integration: {e}")
+            return False
+
     def log_activity(self, guild_id: int, discord_user_id: int, action: str, 
                     minecraft_username: str = None, details: str = None):
         """Log realm activity"""
