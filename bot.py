@@ -2620,18 +2620,36 @@ async def generate_microsoft_token(interaction: discord.Interaction):
         # Respond immediately to prevent timeout
         await interaction.response.defer(ephemeral=True)
         
-        # Check if user is a bot manager
+        # Check if user is a bot manager with improved fallback
         user_is_manager = False
         try:
+            # Try database check first
             user_is_manager = is_bot_manager(interaction.user.id)
-        except:
-            # Fallback: Check for Bot Manager role if database check fails
+        except Exception as e:
+            print(f"Database bot manager check failed: {e}")
+            # Fallback: Check for Bot Manager role
             if interaction.guild:
                 manager_role = discord.utils.get(interaction.guild.roles, name="Bot Manager")
-                user_is_manager = manager_role in interaction.user.roles if manager_role else False
+                if manager_role and manager_role in interaction.user.roles:
+                    user_is_manager = True
+            
+            # Additional fallback: Check if no bot managers exist (allow first setup)
+            if not user_is_manager:
+                try:
+                    conn = sqlite3.connect('sessions.db')
+                    cursor = conn.cursor()
+                    cursor.execute('SELECT COUNT(*) FROM bot_managers')
+                    manager_count = cursor.fetchone()[0]
+                    conn.close()
+                    # If no managers exist, allow this user to proceed
+                    if manager_count == 0:
+                        user_is_manager = True
+                except:
+                    # If table doesn't exist, allow setup
+                    user_is_manager = True
         
         if not user_is_manager:
-            await interaction.followup.send("❌ This command is restricted to Bot Managers only.", ephemeral=True)
+            await interaction.followup.send("❌ This command is restricted to Bot Managers only. Use `/setup-bot-manager` first if you're the server owner.", ephemeral=True)
             return
         
         embed = discord.Embed(
