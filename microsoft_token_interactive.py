@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
 Interactive Microsoft API Token Setup for Minecraft Realms
-Handles the OAuth2 device flow authentication process
+Uses the working prismarine-auth JavaScript library for authentication
 """
 
-import requests
+import subprocess
 import json
 import time
 import sys
@@ -13,195 +13,98 @@ from datetime import datetime, timedelta
 
 class MicrosoftTokenSetup:
     def __init__(self):
-        self.client_id = "00000000-0000-0000-0000-000000000000"  # Use proper Azure app registration
-        self.scope = "https://graph.microsoft.com/.default"
-        self.device_code_url = "https://login.microsoftonline.com/common/oauth2/v2.0/devicecode"
-        self.token_url = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
+        self.cache_dir = "./minecraft_auth_cache"
+        self.user_identifier = "minecraft_realm_user"
         
-    def start_device_flow(self):
-        """Start the device authorization flow"""
+        # Ensure cache directory exists
+        if not os.path.exists(self.cache_dir):
+            os.makedirs(self.cache_dir)
+        
+    def authenticate_with_microsoft(self):
+        """Use Node.js prismarine-auth for Microsoft authentication"""
         print("🔐 Microsoft Authentication Setup")
         print("=" * 50)
-        
-        # Request device code
-        data = {
-            'client_id': self.client_id,
-            'scope': self.scope
-        }
-        
-        try:
-            response = requests.post(self.device_code_url, data=data)
-            response.raise_for_status()
-            device_info = response.json()
-            
-            print(f"✅ Device code generated successfully!")
-            print(f"📱 Please visit this URL: {device_info['verification_uri']}")
-            print(f"🔑 Enter this code: {device_info['user_code']}")
-            print(f"⏰ You have {device_info['expires_in']} seconds to complete authentication")
-            print()
-            print("Instructions:")
-            print("1. Open the URL in your browser")
-            print("2. Sign in with your Microsoft account")
-            print("3. Enter the code shown above")
-            print("4. Grant permissions for Minecraft access")
-            print("5. Return here and wait for confirmation")
-            print()
-            
-            return device_info
-            
-        except requests.exceptions.RequestException as e:
-            print(f"❌ Error starting authentication: {e}")
-            return None
-    
-    def poll_for_token(self, device_info):
-        """Poll for the access token after user completes authentication"""
-        device_code = device_info['device_code']
-        interval = device_info['interval']
-        expires_at = datetime.now() + timedelta(seconds=device_info['expires_in'])
-        
-        print("🔄 Waiting for authentication...")
-        print("(You can safely close this after completing authentication in your browser)")
+        print("This will open an interactive Microsoft authentication process.")
+        print("You will need to:")
+        print("1. Open the provided URL in your web browser")
+        print("2. Sign in with your Microsoft account that owns Minecraft")
+        print("3. Enter the provided code when prompted")
+        print("4. Grant permissions for Minecraft access")
         print()
         
-        while datetime.now() < expires_at:
-            data = {
-                'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
-                'client_id': self.client_id,
-                'device_code': device_code
-            }
+        # Check if there's already a cached token
+        try:
+            result = subprocess.run([
+                'node', '-e', 'const { Authflow } = require("prismarine-auth"); console.log("Testing cache...");'
+            ], capture_output=True, text=True)
             
-            try:
-                response = requests.post(self.token_url, data=data)
-                result = response.json()
+            # If cache exists, try to use it
+            print("📁 Checking for existing authentication cache...")
+            result = subprocess.run([
+                'node', 'get_microsoft_token.js'
+            ], input='\n', capture_output=True, text=True, timeout=60)
+            
+            if result.returncode == 0 and '=== API TOKEN FOR DISCORD BOT ===' in result.stdout:
+                output = result.stdout
+                print("✅ Found existing authentication!")
                 
-                if response.status_code == 200:
-                    # Success!
-                    print("✅ Authentication successful!")
-                    return result
-                    
-                elif result.get('error') == 'authorization_pending':
-                    print("⏳ Still waiting for authentication...")
-                    time.sleep(interval)
-                    continue
-                    
-                elif result.get('error') == 'slow_down':
-                    print("⏳ Slowing down polling...")
-                    time.sleep(interval + 5)
-                    continue
-                    
-                elif result.get('error') == 'expired_token':
-                    print("❌ Authentication expired. Please restart the process.")
-                    return None
-                    
-                else:
-                    print(f"❌ Authentication error: {result.get('error_description', 'Unknown error')}")
-                    return None
-                    
-            except requests.exceptions.RequestException as e:
-                print(f"❌ Network error: {e}")
-                time.sleep(interval)
-                continue
-        
-        print("❌ Authentication timed out. Please restart the process.")
-        return None
-    
-    def get_xbox_token(self, access_token):
-        """Exchange Microsoft token for Xbox Live token"""
-        url = "https://user.auth.xboxlive.com/user/authenticate"
-        headers = {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-        }
-        data = {
-            "Properties": {
-                "AuthMethod": "RPS",
-                "SiteName": "user.auth.xboxlive.com",
-                "RpsTicket": f"d={access_token}"
-            },
-            "RelyingParty": "http://auth.xboxlive.com",
-            "TokenType": "JWT"
-        }
-        
-        try:
-            response = requests.post(url, headers=headers, json=data)
-            response.raise_for_status()
-            return response.json()
-        except requests.exceptions.RequestException as e:
-            print(f"❌ Error getting Xbox token: {e}")
+                # Extract the access token from the output
+                lines = output.split('\n')
+                access_token = None
+                profile_name = None
+                uuid = None
+                
+                # Find the access token in the output
+                for i, line in enumerate(lines):
+                    if 'Minecraft Profile:' in line:
+                        profile_name = line.split(':', 1)[1].strip()
+                    elif 'UUID:' in line:
+                        uuid = line.split(':', 1)[1].strip()
+                    elif '=== API TOKEN FOR DISCORD BOT ===' in line:
+                        # The token should be 2 lines after this header
+                        if i + 2 < len(lines):
+                            potential_token = lines[i + 2].strip()
+                            # Check if it looks like a token (long string)
+                            if len(potential_token) > 50 and not potential_token.startswith('Copy'):
+                                access_token = potential_token
+                
+                if access_token and access_token != 'Unknown':
+                    print(f"📋 Minecraft Profile: {profile_name}")
+                    print(f"🆔 UUID: {uuid}")
+                    return {
+                        'access_token': access_token,
+                        'profile_name': profile_name,
+                        'uuid': uuid
+                    }
+            
+            # If no cached auth or it failed, we need fresh authentication
+            print("❗ Fresh authentication required.")
+            print("⚠️  This requires manual browser interaction.")
+            print()
+            print("To authenticate:")
+            print("1. Run this command manually: node get_microsoft_token.js")
+            print("2. Follow the browser authentication steps")
+            print("3. Copy the generated token")
+            print("4. Use it in Discord with /setup-minecraft-automation")
+            print()
+            print("The authentication cannot be automated due to Microsoft's security requirements.")
+            
+            return None
+                
+        except subprocess.TimeoutExpired:
+            print("❌ Authentication process needs manual interaction")
+            print("Please run: node get_microsoft_token.js")
+            return None
+        except Exception as e:
+            print(f"❌ Error during authentication check: {e}")
             return None
     
-    def get_xsts_token(self, xbox_token):
-        """Get XSTS token for Minecraft services"""
-        url = "https://xsts.auth.xboxlive.com/xsts/authorize"
-        headers = {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-        }
-        data = {
-            "Properties": {
-                "SandboxId": "RETAIL",
-                "UserTokens": [xbox_token['Token']]
-            },
-            "RelyingParty": "rp://api.minecraftservices.com/",
-            "TokenType": "JWT"
-        }
-        
-        try:
-            response = requests.post(url, headers=headers, json=data)
-            response.raise_for_status()
-            return response.json()
-        except requests.exceptions.RequestException as e:
-            print(f"❌ Error getting XSTS token: {e}")
-            return None
-    
-    def get_minecraft_token(self, xsts_token, xbox_token):
-        """Get Minecraft access token"""
-        url = "https://api.minecraftservices.com/authentication/login_with_xbox"
-        headers = {
-            'Content-Type': 'application/json'
-        }
-        
-        # Extract user hash from Xbox token
-        user_hash = xbox_token['DisplayClaims']['xui'][0]['uhs']
-        
-        data = {
-            "identityToken": f"XBL3.0 x={user_hash};{xsts_token['Token']}"
-        }
-        
-        try:
-            response = requests.post(url, headers=headers, json=data)
-            response.raise_for_status()
-            return response.json()
-        except requests.exceptions.RequestException as e:
-            print(f"❌ Error getting Minecraft token: {e}")
-            return None
-    
-    def verify_token(self, minecraft_token):
-        """Verify the Minecraft token works"""
-        url = "https://api.minecraftservices.com/minecraft/profile"
-        headers = {
-            'Authorization': f'Bearer {minecraft_token["access_token"]}'
-        }
-        
-        try:
-            response = requests.get(url, headers=headers)
-            if response.status_code == 200:
-                profile = response.json()
-                print(f"✅ Token verified! Minecraft profile: {profile['name']}")
-                return True
-            else:
-                print(f"❌ Token verification failed: {response.status_code}")
-                return False
-        except requests.exceptions.RequestException as e:
-            print(f"❌ Error verifying token: {e}")
-            return False
-    
-    def save_token(self, minecraft_token):
+    def save_token(self, auth_data):
         """Save the token to a file"""
         token_data = {
-            'access_token': minecraft_token['access_token'],
-            'refresh_token': minecraft_token.get('refresh_token'),
-            'expires_at': (datetime.now() + timedelta(seconds=minecraft_token.get('expires_in', 3600))).isoformat(),
+            'access_token': auth_data['access_token'],
+            'profile_name': auth_data.get('profile_name'),
+            'uuid': auth_data.get('uuid'),
             'created_at': datetime.now().isoformat()
         }
         
@@ -209,8 +112,8 @@ class MicrosoftTokenSetup:
             json.dump(token_data, f, indent=2)
         
         print(f"💾 Token saved to minecraft_token.json")
-        print(f"🔑 Access Token: {minecraft_token['access_token'][:20]}...")
-        return minecraft_token['access_token']
+        print(f"🔑 Access Token: {auth_data['access_token'][:20]}...")
+        return auth_data['access_token']
     
     def run_interactive_setup(self):
         """Run the complete interactive setup"""
@@ -218,39 +121,13 @@ class MicrosoftTokenSetup:
         print("This will authenticate your Microsoft account for Minecraft API access")
         print()
         
-        # Step 1: Start device flow
-        device_info = self.start_device_flow()
-        if not device_info:
+        # Step 1: Authenticate with Microsoft using Node.js
+        auth_data = self.authenticate_with_microsoft()
+        if not auth_data:
             return None
         
-        # Step 2: Wait for user authentication
-        token_response = self.poll_for_token(device_info)
-        if not token_response:
-            return None
-        
-        print("🔄 Processing tokens...")
-        
-        # Step 3: Get Xbox token
-        xbox_token = self.get_xbox_token(token_response['access_token'])
-        if not xbox_token:
-            return None
-        
-        # Step 4: Get XSTS token
-        xsts_token = self.get_xsts_token(xbox_token)
-        if not xsts_token:
-            return None
-        
-        # Step 5: Get Minecraft token
-        minecraft_token = self.get_minecraft_token(xsts_token, xbox_token)
-        if not minecraft_token:
-            return None
-        
-        # Step 6: Verify token
-        if not self.verify_token(minecraft_token):
-            return None
-        
-        # Step 7: Save token
-        access_token = self.save_token(minecraft_token)
+        # Step 2: Save token
+        access_token = self.save_token(auth_data)
         
         print()
         print("🎉 Setup Complete!")

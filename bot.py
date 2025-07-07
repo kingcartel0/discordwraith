@@ -2613,6 +2613,85 @@ def format_enlisted_date(date_str: str) -> str:
 # These provide the same functionality as prefix commands but using Discord's slash command interface
 
 
+@bot.tree.command(name="generate-microsoft-token", description="Generate a Microsoft API token for Minecraft realm automation")
+async def generate_microsoft_token(interaction: discord.Interaction):
+    """Generate Microsoft API token for Minecraft realm management"""
+    try:
+        # Check if user is a bot manager
+        manager_role = discord.utils.get(interaction.guild.roles, name="Bot Manager")
+        is_manager = manager_role in interaction.user.roles if manager_role else False
+        
+        if not is_manager:
+            await interaction.response.send_message("❌ This command is restricted to Bot Managers only.", ephemeral=True)
+            return
+        
+        await interaction.response.defer(ephemeral=True)
+        
+        embed = discord.Embed(
+            title="🔐 Microsoft API Token Generation",
+            description="To generate a Microsoft API token for Minecraft realm automation:",
+            color=0x00ff00
+        )
+        
+        embed.add_field(
+            name="📋 Step-by-Step Instructions",
+            value=(
+                "1. **Open Terminal/Command Prompt**\n"
+                "2. **Run this command:**\n"
+                "```\nnode get_microsoft_token.js\n```\n"
+                "3. **Follow the browser authentication:**\n"
+                "   • Open the provided URL\n"
+                "   • Sign in with your Microsoft account\n"
+                "   • Enter the displayed code\n"
+                "   • Grant Minecraft permissions\n"
+                "4. **Copy the generated token**\n"
+                "5. **Use in `/setup-minecraft-automation`**"
+            ),
+            inline=False
+        )
+        
+        embed.add_field(
+            name="🔧 Alternative Method",
+            value=(
+                "If you prefer a Python script:\n"
+                "```\npython microsoft_token_interactive.py\n```\n"
+                "This will guide you through the same process."
+            ),
+            inline=False
+        )
+        
+        embed.add_field(
+            name="⚠️ Important Notes",
+            value=(
+                "• You need a **Microsoft account that owns Minecraft**\n"
+                "• The token is valid for **24 hours**\n"
+                "• Keep the token secure - it provides API access\n"
+                "• Each realm setup needs its own configuration"
+            ),
+            inline=False
+        )
+        
+        embed.add_field(
+            name="🎯 After Getting Your Token",
+            value=(
+                "Use the `/setup-minecraft-automation` command:\n"
+                "• Choose **API Integration** method\n"
+                "• Enter your realm name\n"
+                "• Paste the generated token\n"
+                "• Configure auto-approval settings"
+            ),
+            inline=False
+        )
+        
+        embed.set_footer(text="Authentication requires browser interaction for security")
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        print(f"Error in generate-microsoft-token command: {e}")
+        await interaction.followup.send("❌ An error occurred. Please try again.", ephemeral=True)
+
+
 @bot.tree.command(name="minecraft-realm", description="Manage Minecraft realm invitations and membership")
 @app_commands.describe(
     action="Action to perform (panel, admin, configure, status)"
@@ -9064,119 +9143,6 @@ async def setup_minecraft_automation_command(interaction: discord.Interaction,
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
-@bot.tree.command(name="generate-microsoft-token", description="[Bot Manager] Generate Microsoft API token for Minecraft realm automation")
-async def generate_microsoft_token_command(interaction: discord.Interaction):
-    """Generate Microsoft API token with interactive setup"""
-    
-    # Check if user is a bot manager
-    if not is_bot_manager(interaction.user.id):
-        embed = discord.Embed(
-            title="❌ Access Denied",
-            description="Only bot managers can generate Microsoft API tokens.",
-            color=discord.Color.red()
-        )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
-        return
-
-    await interaction.response.defer(ephemeral=True)
-    
-    try:
-        import subprocess
-        import asyncio
-        
-        embed = discord.Embed(
-            title="🔐 Microsoft API Token Generation",
-            description="Starting interactive Microsoft authentication process...",
-            color=discord.Color.blue()
-        )
-        embed.add_field(
-            name="📋 Process Overview",
-            value="1. Device code will be generated\n2. Visit Microsoft authentication URL\n3. Enter the provided code\n4. Sign in with your Microsoft account\n5. Grant Minecraft permissions\n6. Receive your API token",
-            inline=False
-        )
-        embed.add_field(
-            name="⚠️ Important",
-            value="This process requires your Microsoft account to have Minecraft Java Edition access.",
-            inline=False
-        )
-        
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        
-        # Run the interactive token setup
-        proc = await asyncio.create_subprocess_exec(
-            'python', 'microsoft_token_interactive.py',
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE
-        )
-        
-        stdout, stderr = await proc.communicate()
-        
-        if proc.returncode == 0:
-            # Success
-            output = stdout.decode()
-            
-            # Look for the token in the output
-            lines = output.split('\n')
-            token_line = None
-            for line in lines:
-                if "Access Token:" in line:
-                    token_line = line
-                    break
-            
-            embed = discord.Embed(
-                title="✅ Token Generated Successfully",
-                description="Your Microsoft API token has been generated and verified!",
-                color=discord.Color.green()
-            )
-            
-            if token_line:
-                token_preview = token_line.split("Access Token: ")[1] if "Access Token: " in token_line else "Generated"
-                embed.add_field(
-                    name="🔑 Token Preview",
-                    value=f"`{token_preview}...`",
-                    inline=False
-                )
-            
-            embed.add_field(
-                name="📂 Token Saved",
-                value="Token saved to `minecraft_token.json`",
-                inline=True
-            )
-            embed.add_field(
-                name="🎮 Next Steps",
-                value="Use `/setup-minecraft-automation` with API Integration method",
-                inline=True
-            )
-            
-        else:
-            # Error
-            error_output = stderr.decode() if stderr else "Unknown error"
-            embed = discord.Embed(
-                title="❌ Token Generation Failed",
-                description="The Microsoft authentication process failed.",
-                color=discord.Color.red()
-            )
-            embed.add_field(
-                name="🔍 Error Details",
-                value=f"```{error_output[:1000]}```",
-                inline=False
-            )
-            embed.add_field(
-                name="💡 Solutions",
-                value="• Ensure you have Minecraft Java Edition\n• Check your Microsoft account permissions\n• Try the manual token entry method",
-                inline=False
-            )
-        
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        
-    except Exception as e:
-        logger.error(f"Error in generate-microsoft-token command: {e}")
-        embed = discord.Embed(
-            title="❌ Error",
-            description=f"An error occurred during token generation: {str(e)}",
-            color=discord.Color.red()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
 
 # Casino System Commands
 @bot.tree.command(name="casino", description="Access the cryptocurrency casino")
