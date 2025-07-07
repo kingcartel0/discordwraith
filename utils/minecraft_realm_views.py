@@ -495,8 +495,8 @@ class RealmConfigModal(discord.ui.Modal):
         self.api_token = discord.ui.TextInput(
             label="Realm API Token (Optional)",
             placeholder="Bearer token for automated invitations",
-            default=self.current_config.get('api_token', ''),
-            max_length=200,
+            default=self.current_config.get('api_token', '')[:1000] if self.current_config.get('api_token') else '',
+            max_length=1000,
             required=False
         )
 
