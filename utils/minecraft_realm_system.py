@@ -688,6 +688,13 @@ class MinecraftRealmSystem:
                 'permission': 'MEMBER'
             }
             
+            # Define potential API endpoints for Minecraft Realms
+            potential_endpoints = [
+                f"https://pc.realms.minecraft.net/worlds/{realm_id}/invite/{uuid}",
+                f"https://pc.realms.minecraft.net/invites/{realm_id}/{uuid}",
+                f"https://pc.realms.minecraft.net/worlds/{realm_id}/players/{uuid}"
+            ]
+            
             async with aiohttp.ClientSession() as session:
                 # Try each potential endpoint
                 for endpoint in potential_endpoints:
