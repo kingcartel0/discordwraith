@@ -13,21 +13,25 @@ async function getMicrosoftToken() {
         // Get Minecraft access token and profile
         const mcData = await authflow.getMinecraftJavaToken()
         console.log('✅ Successfully authenticated with Microsoft!')
-        console.log('Minecraft Profile:', mcData.profile?.name || 'Unknown')
-        console.log('UUID:', mcData.profile?.id || 'Unknown')
+        
+        // Extract profile info from the pfd (profile data) array
+        const minecraftProfile = mcData.pfd?.find(p => p.type === 'mc')
+        console.log('Minecraft Profile:', minecraftProfile?.name || 'Unknown')
+        console.log('UUID:', minecraftProfile?.id || 'Unknown')
         
         // Get Xbox Live token (needed for Realms API)
         const xblData = await authflow.getXboxToken()
         console.log('Xbox Live authenticated')
         
         // The access token you need for API calls
-        const accessToken = mcData.access_token
+        const accessToken = mcData.token  // Fixed: token field, not access_token
         
         // Debug the mcData structure
         console.log('\n--- Debug Info ---')
         console.log('mcData keys:', Object.keys(mcData))
         console.log('Profile available:', !!mcData.profile)
         console.log('Access token available:', !!accessToken)
+        console.log('Profile name:', minecraftProfile?.name || 'Not found')
         
         if (!accessToken) {
             console.log('❌ Access token is undefined!')
