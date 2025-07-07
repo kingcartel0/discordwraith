@@ -22,6 +22,19 @@ async function getMicrosoftToken() {
         
         // The access token you need for API calls
         const accessToken = mcData.access_token
+        
+        // Debug the mcData structure
+        console.log('\n--- Debug Info ---')
+        console.log('mcData keys:', Object.keys(mcData))
+        console.log('Profile available:', !!mcData.profile)
+        console.log('Access token available:', !!accessToken)
+        
+        if (!accessToken) {
+            console.log('❌ Access token is undefined!')
+            console.log('Full mcData:', JSON.stringify(mcData, null, 2))
+            return null
+        }
+        
         console.log('\n=== API TOKEN FOR DISCORD BOT ===')
         console.log('Copy this token and use it in the /setup-minecraft-automation command:')
         console.log(accessToken)
