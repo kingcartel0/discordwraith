@@ -637,8 +637,45 @@ class MinecraftRealmSystem:
                 self.log_activity(guild_id, discord_user_id or 0, 'auto_invite_failed', 
                                 minecraft_username, "All API endpoints failed - manual invitation required")
                 
-                return False, (f"API invitation not available. Please manually invite {minecraft_username} "
-                             f"to your realm using the realm code: {realm_code}")
+                # Check invitation method and provide appropriate response
+                invitation_method = config.get('invitation_method', 'manual_instructions')
+                
+                if invitation_method == 'invite_link':
+                    realm_link = config.get('realm_link')
+                    if realm_link:
+                        return True, f"🎮 **REALM ACCESS APPROVED!**\n\n" \
+                                   f"Click this link to join the **{config.get('realm_name', 'CASA CARTEL')}** realm instantly:\n\n" \
+                                   f"**{realm_link}**\n\n" \
+                                   f"The link will open Minecraft and add you to the realm automatically. " \
+                                   f"Make sure you're logged into the correct Minecraft account: **{minecraft_username}**"
+                    else:
+                        return False, f"Realm invite link not configured properly"
+                
+                elif invitation_method == 'manual_instructions':
+                    realm_name = config.get('realm_name', 'CASA CARTEL')
+                    return True, f"🎮 **MINECRAFT REALM ACCESS APPROVED**\n\n" \
+                                f"To join the **{realm_name}** realm:\n\n" \
+                                f"1. Open **Minecraft Java Edition**\n" \
+                                f"2. Click **Minecraft Realms**\n" \
+                                f"3. Click **Join Realm**\n" \
+                                f"4. Enter realm code: **{realm_code}**\n" \
+                                f"5. Click **Join**\n\n" \
+                                f"Your Minecraft username: **{minecraft_username}**\n\n" \
+                                f"If you need help, contact server administrators."
+                
+                else:
+                    # Fallback to manual invitation instructions
+                    return False, f"🎮 **MANUAL INVITATION REQUIRED**\n\n" \
+                                 f"Automated invitations are not available. Please manually invite **{minecraft_username}** to your realm:\n\n" \
+                                 f"1. Open **Minecraft Java Edition**\n" \
+                                 f"2. Go to **Minecraft Realms**\n" \
+                                 f"3. Find your realm **'{config.get('realm_name', 'CASA CARTEL')}'**\n" \
+                                 f"4. Click **Configure** (gear icon)\n" \
+                                 f"5. Click **Players** tab\n" \
+                                 f"6. Click **Invite player**\n" \
+                                 f"7. Enter username: **{minecraft_username}**\n" \
+                                 f"8. Click **Invite**\n\n" \
+                                 f"The player will see the invitation in their Minecraft client under **Minecraft Realms** → **Pending Invitations**"
                         
         except Exception as e:
             logger.error(f"Error in auto invite: {e}")
