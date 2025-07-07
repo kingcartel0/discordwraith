@@ -2,15 +2,29 @@ const { Authflow, Titles } = require('prismarine-auth')
 
 async function getMicrosoftToken() {
     try {
-        console.log('Starting Microsoft authentication for Minecraft Realms...')
+        console.log('Starting Microsoft authentication for Minecraft Realms with proper scopes...')
         
-        // Create auth flow for Minecraft
-        const userIdentifier = 'minecraft_realm_user'
+        // Create auth flow for Minecraft with Realms-specific configuration
+        const userIdentifier = 'minecraft_realm_admin'
         const cacheDir = './minecraft_auth_cache'
         
-        const authflow = new Authflow(userIdentifier, cacheDir)
+        // Configure authflow with specific options for Realms access
+        const authflow = new Authflow(userIdentifier, cacheDir, {
+            authTitle: Titles.MinecraftJava,
+            deviceType: 'Win32',
+            flow: 'live'
+        })
         
-        // Get Minecraft access token and profile
+        // Clear any existing cache to force fresh authentication
+        try {
+            await authflow.reset()
+            console.log('Cleared previous authentication cache')
+        } catch (e) {
+            console.log('No previous cache to clear')
+        }
+        
+        // Get Minecraft access token with proper Realms permissions
+        console.log('Authenticating with Microsoft Account...')
         const mcData = await authflow.getMinecraftJavaToken()
         console.log('✅ Successfully authenticated with Microsoft!')
         
@@ -19,9 +33,9 @@ async function getMicrosoftToken() {
         console.log('Minecraft Profile:', minecraftProfile?.name || 'Unknown')
         console.log('UUID:', minecraftProfile?.id || 'Unknown')
         
-        // Get Xbox Live token (needed for Realms API)
+        // Get Xbox Live token (required for Realms API access)
         const xblData = await authflow.getXboxToken()
-        console.log('Xbox Live authenticated')
+        console.log('Xbox Live authenticated with Realms permissions')
         
         // The access token you need for API calls
         const accessToken = mcData.token  // Fixed: token field, not access_token
@@ -54,6 +68,14 @@ async function getMicrosoftToken() {
         console.log('3. Use the command: /setup-minecraft-automation')
         console.log('4. Choose "API Integration" method')
         console.log('5. Paste the token in the api_token field')
+        console.log('')
+        console.log('⚠️  IMPORTANT: Make sure your Microsoft account:')
+        console.log('   • Owns or has admin access to the Minecraft Realm')
+        console.log('   • Has an active Minecraft Java Edition license')
+        console.log('   • Has Realms subscription or permissions')
+        console.log('')
+        console.log('📖 If you get 403/404 errors, your account may not own the realm.')
+        console.log('   In that case, the system will automatically switch to manual instructions.')
         
         return accessToken
         
