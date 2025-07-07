@@ -656,8 +656,10 @@ class MinecraftRealmSystem:
             if not config:
                 return False, "No realm configuration found. Use /minecraft-realm configure to set up the realm first."
                 
-            if not config.get('api_token'):
-                return False, "No API token configured. Use /minecraft-realm configure to add your bearer token."
+            # Check if we have auth cache files for prismarine-realms
+            auth_cache_path = './minecraft_auth_cache'
+            if not os.path.exists(auth_cache_path):
+                return False, "No Microsoft authentication cache found. Use /generate-microsoft-token to authenticate."
                 
             if not config.get('auto_invite'):
                 return False, "Auto-invite is disabled. Use /minecraft-realm configure to enable automatic invitations."
@@ -674,7 +676,7 @@ const {{ RealmAPI }} = require('prismarine-realms');
 
 async function invitePlayer() {{
     try {{
-        const authflow = new Authflow('minecraft_realm_user', './minecraft_auth_cache');
+        const authflow = new Authflow('3fa912', './minecraft_auth_cache');
         const api = RealmAPI.from(authflow, 'java');
         
         await api.invitePlayer({realm_id}, '{minecraft_username}');
@@ -704,7 +706,12 @@ invitePlayer();
                     stderr=asyncio.subprocess.PIPE
                 )
                 
-                stdout, stderr = await result.communicate()
+                try:
+                    stdout, stderr = await asyncio.wait_for(result.communicate(), timeout=30.0)
+                except asyncio.TimeoutError:
+                    result.kill()
+                    await result.wait()
+                    return False, "Invitation request timed out. The player might already be invited or there may be a connection issue."
                 
                 # Clean up script file
                 if os.path.exists(script_path):
