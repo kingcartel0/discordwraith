@@ -641,10 +641,13 @@ class MinecraftRealmSystem:
     
     async def auto_invite_player(self, guild_id: int, minecraft_username: str, 
                                 discord_user_id: int = None) -> Tuple[bool, str]:
-        """Automatically invite a player to the realm using API"""
+        """Automatically invite a player to the realm using prismarine-realms automation"""
         try:
-            import aiohttp
+            import subprocess
+            import asyncio
             import json
+            import tempfile
+            import os
             
             config = self.get_realm_config(guild_id)
             logger.info(f"Auto-invite attempt - Guild: {guild_id}, User: {minecraft_username}")
@@ -659,124 +662,94 @@ class MinecraftRealmSystem:
             if not config.get('auto_invite'):
                 return False, "Auto-invite is disabled. Use /minecraft-realm configure to enable automatic invitations."
             
-            api_token = config['api_token']
             realm_id = config.get('realm_id') or config.get('realm_code')
             
             if not realm_id:
                 return False, "Realm ID not configured. Use /minecraft-realm configure to set your realm ID."
             
-            # Get Minecraft UUID first
-            uuid = await self.get_minecraft_uuid(minecraft_username)
-            if not uuid:
-                return False, f"Could not find Minecraft account for {minecraft_username}"
+            # Create Node.js script to use prismarine-realms
+            invite_script = f'''
+const {{ Authflow }} = require('prismarine-auth');
+const {{ RealmAPI }} = require('prismarine-realms');
+
+async function invitePlayer() {{
+    try {{
+        const authflow = new Authflow('minecraft_realm_user', './minecraft_auth_cache');
+        const api = RealmAPI.from(authflow, 'java');
+        
+        await api.invitePlayer({realm_id}, '{minecraft_username}');
+        console.log(JSON.stringify({{ success: true, message: 'Player invited successfully' }}));
+    }} catch (error) {{
+        console.log(JSON.stringify({{ success: false, message: error.message }}));
+    }}
+}}
+
+invitePlayer();
+'''
             
-            # Use the correct Minecraft Realms API endpoint for Java Edition
-            # The realm_id is the numeric ID of the realm from the realms list
-            api_endpoint = f"https://pc.realms.minecraft.net/worlds/{realm_id}/invite/{uuid}"
+            # Write script to project directory
+            script_filename = f"temp_invite_{minecraft_username}_{guild_id}.js"
+            script_path = os.path.join(os.getcwd(), script_filename)
             
-            headers = {
-                'Authorization': f'Bearer {api_token}',
-                'Content-Type': 'application/json',
-                'User-Agent': 'Minecraft/1.20.4',
-                'X-Requested-With': 'XMLHttpRequest'
-            }
+            with open(script_path, 'w') as f:
+                f.write(invite_script)
             
-            payload = {
-                'uuid': uuid,
-                'name': minecraft_username,
-                'xuid': None,
-                'permission': 'MEMBER'
-            }
-            
-            # Define potential API endpoints for Minecraft Realms
-            potential_endpoints = [
-                f"https://pc.realms.minecraft.net/worlds/{realm_id}/invite/{uuid}",
-                f"https://pc.realms.minecraft.net/invites/{realm_id}/{uuid}",
-                f"https://pc.realms.minecraft.net/worlds/{realm_id}/players/{uuid}"
-            ]
-            
-            async with aiohttp.ClientSession() as session:
-                # Try each potential endpoint
-                for endpoint in potential_endpoints:
-                    logger.info(f"Trying API endpoint: {endpoint}")
-                    
+            try:
+                # Execute the Node.js script
+                logger.info(f"Executing prismarine-realms invitation script for {minecraft_username}")
+                
+                result = await asyncio.create_subprocess_exec(
+                    'node', script_filename,  # Use just the filename since we're in project dir
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE
+                )
+                
+                stdout, stderr = await result.communicate()
+                
+                # Clean up script file
+                if os.path.exists(script_path):
+                    os.unlink(script_path)
+                
+                if result.returncode == 0:
                     try:
-                        async with session.put(endpoint, headers=headers, json=payload) as response:
-                            response_text = await response.text()
-                            logger.info(f"API Response Status: {response.status}")
-                            logger.info(f"API Response: {response_text}")
+                        response_data = json.loads(stdout.decode())
+                        if response_data.get('success'):
+                            logger.info(f"Successfully invited {minecraft_username} to realm {realm_id}")
                             
-                            if response.status in [200, 201, 204]:
-                                # Update database with successful invitation
-                                if discord_user_id:
-                                    conn = self.get_db_connection()
-                                    cursor = conn.cursor()
-                                    cursor.execute('''
-                                        INSERT OR REPLACE INTO realm_members 
-                                        (guild_id, discord_user_id, minecraft_username, minecraft_uuid, 
-                                         status, invited_at, invited_by)
-                                        VALUES (?, ?, ?, ?, 'active', CURRENT_TIMESTAMP, 0)
-                                    ''', (guild_id, discord_user_id, minecraft_username, uuid))
-                                    conn.commit()
-                                    conn.close()
-                                
-                                self.log_activity(guild_id, discord_user_id or 0, 'auto_invited', 
-                                                minecraft_username, f"API invitation successful via {endpoint}")
-                                
-                                return True, f"Successfully invited {minecraft_username} to the realm via API"
-                            elif response.status == 404:
-                                logger.info(f"Endpoint {endpoint} returned 404, trying next...")
-                                continue
-                            else:
-                                logger.warning(f"Endpoint {endpoint} failed with status {response.status}")
-                                continue
-                    except Exception as e:
-                        logger.warning(f"Failed to connect to {endpoint}: {e}")
-                        continue
-                
-                # If all endpoints failed, provide manual invitation instructions
-                self.log_activity(guild_id, discord_user_id or 0, 'auto_invite_failed', 
-                                minecraft_username, "All API endpoints failed - manual invitation required")
-                
-                # Check invitation method and provide appropriate response
-                invitation_method = config.get('invitation_method', 'manual_instructions')
-                
-                if invitation_method == 'invite_link':
-                    realm_link = config.get('realm_link')
-                    if realm_link:
-                        return True, f"🎮 **REALM ACCESS APPROVED!**\n\n" \
-                                   f"Click this link to join the **{config.get('realm_name', 'CASA CARTEL')}** realm instantly:\n\n" \
-                                   f"**{realm_link}**\n\n" \
-                                   f"The link will open Minecraft and add you to the realm automatically. " \
-                                   f"Make sure you're logged into the correct Minecraft account: **{minecraft_username}**"
-                    else:
-                        return False, f"Realm invite link not configured properly"
-                
-                elif invitation_method == 'manual_instructions':
-                    realm_name = config.get('realm_name', 'CASA CARTEL')
-                    return True, f"🎮 **MINECRAFT REALM ACCESS APPROVED**\n\n" \
-                                f"To join the **{realm_name}** realm:\n\n" \
-                                f"1. Open **Minecraft Java Edition**\n" \
-                                f"2. Click **Minecraft Realms**\n" \
-                                f"3. Click **Join Realm**\n" \
-                                f"4. Enter realm code: **{realm_code}**\n" \
-                                f"5. Click **Join**\n\n" \
-                                f"Your Minecraft username: **{minecraft_username}**\n\n" \
-                                f"If you need help, contact server administrators."
-                
+                            # Update database with successful invitation
+                            if discord_user_id:
+                                conn = self.get_db_connection()
+                                cursor = conn.cursor()
+                                cursor.execute('''
+                                    INSERT OR REPLACE INTO realm_members 
+                                    (guild_id, discord_user_id, minecraft_username, minecraft_uuid, 
+                                     status, invited_at, invited_by)
+                                    VALUES (?, ?, ?, ?, 'active', CURRENT_TIMESTAMP, 0)
+                                ''', (guild_id, discord_user_id, minecraft_username, 'auto-invited'))
+                                conn.commit()
+                                conn.close()
+                            
+                            self.log_activity(guild_id, discord_user_id or 0, 'auto_invited', 
+                                            minecraft_username, f"Successfully invited via prismarine-realms to realm {realm_id}")
+                            
+                            return True, f"Successfully invited {minecraft_username} to the realm"
+                        else:
+                            error_msg = response_data.get('message', 'Unknown error')
+                            logger.error(f"Prismarine-realms error: {error_msg}")
+                            return False, f"Invitation failed: {error_msg}"
+                    except json.JSONDecodeError:
+                        logger.error(f"Failed to parse response: {stdout.decode()}")
+                        return False, "Failed to parse invitation response"
                 else:
-                    # Fallback to manual invitation instructions
-                    return False, f"🎮 **MANUAL INVITATION REQUIRED**\n\n" \
-                                 f"Automated invitations are not available. Please manually invite **{minecraft_username}** to your realm:\n\n" \
-                                 f"1. Open **Minecraft Java Edition**\n" \
-                                 f"2. Go to **Minecraft Realms**\n" \
-                                 f"3. Find your realm **'{config.get('realm_name', 'CASA CARTEL')}'**\n" \
-                                 f"4. Click **Configure** (gear icon)\n" \
-                                 f"5. Click **Players** tab\n" \
-                                 f"6. Click **Invite player**\n" \
-                                 f"7. Enter username: **{minecraft_username}**\n" \
-                                 f"8. Click **Invite**\n\n" \
-                                 f"The player will see the invitation in their Minecraft client under **Minecraft Realms** → **Pending Invitations**"
+                    logger.error(f"Script execution failed: {stderr.decode()}")
+                    return False, f"Script execution failed: {stderr.decode()}"
+                    
+            except Exception as script_error:
+                # Clean up temp file if it exists
+                if os.path.exists(script_path):
+                    os.unlink(script_path)
+                logger.error(f"Error executing prismarine-realms script: {str(script_error)}")
+                return False, f"Error executing invitation script: {str(script_error)}"
                         
         except Exception as e:
             logger.error(f"Error in auto invite: {e}")
