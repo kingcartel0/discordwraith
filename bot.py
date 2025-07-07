@@ -2618,10 +2618,16 @@ async def generate_microsoft_token(interaction: discord.Interaction):
     """Generate Microsoft API token for Minecraft realm management"""
     try:
         # Check if user is a bot manager
-        manager_role = discord.utils.get(interaction.guild.roles, name="Bot Manager")
-        is_manager = manager_role in interaction.user.roles if manager_role else False
+        user_is_manager = False
+        try:
+            user_is_manager = is_bot_manager(interaction.user.id)
+        except:
+            # Fallback: Check for Bot Manager role if database check fails
+            if interaction.guild:
+                manager_role = discord.utils.get(interaction.guild.roles, name="Bot Manager")
+                user_is_manager = manager_role in interaction.user.roles if manager_role else False
         
-        if not is_manager:
+        if not user_is_manager:
             await interaction.response.send_message("❌ This command is restricted to Bot Managers only.", ephemeral=True)
             return
         
