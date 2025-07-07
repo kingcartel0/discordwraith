@@ -242,7 +242,7 @@ class RealmApprovalView(discord.ui.View):
                 logger.info(f"API Token configured: {bool(config.get('api_token'))}")
                 logger.info(f"Auto-invite enabled: {bool(config.get('auto_invite'))}")
                 
-                if config.get('api_token') and config.get('auto_invite'):
+                if config.get('auto_invite') and config.get('invitation_method') == 'api_integration':
                     try:
                         api_success, api_message = await self.realm_system.auto_invite_player(
                             self.guild_id, minecraft_username, discord_user_id
@@ -258,7 +258,7 @@ class RealmApprovalView(discord.ui.View):
             
             # Build response message
             response_message = message
-            if config and config.get('api_token'):
+            if config and config.get('auto_invite') and config.get('invitation_method') == 'api_integration':
                 if api_success:
                     response_message += "\n\n🤖 **Automatic Invitation:** ✅ Player automatically invited to realm via API"
                 else:
