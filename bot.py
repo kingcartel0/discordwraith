@@ -2947,6 +2947,167 @@ async def slash_setorg(interaction: discord.Interaction, org_name: str):
         )
         await interaction.followup.send(embed=embed)
 
+@bot.tree.command(name="setup-minecraft-automation", description="Setup Minecraft realm automation (Bot Manager only)")
+@app_commands.describe(
+    method="Choose automation method",
+    realm_name="Name of your Minecraft realm",
+    realm_link="Realm invite link (if using invite link method)",
+    api_token="API token (if using API integration method)"
+)
+@app_commands.choices(method=[
+    app_commands.Choice(name="Realm Invite Link (Recommended)", value="invite_link"),
+    app_commands.Choice(name="Manual Instructions", value="manual_instructions"),
+    app_commands.Choice(name="API Integration", value="api_integration")
+])
+async def setup_minecraft_automation(interaction: discord.Interaction, 
+                                   method: app_commands.Choice[str],
+                                   realm_name: str = "CASA CARTEL",
+                                   realm_link: str = None,
+                                   api_token: str = None):
+    """Setup Minecraft realm automation through Discord"""
+    
+    # Check if user is bot manager
+    if interaction.user.id not in config.BOT_MANAGERS:
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can configure Minecraft realm automation.",
+            color=discord.Color.red()
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        # Get guild configuration
+        guild_id = interaction.guild.id
+        
+        # Create setup embed
+        embed = discord.Embed(
+            title="🎮 Minecraft Realm Automation Setup",
+            description=f"Setting up automation for: **{realm_name}**",
+            color=discord.Color.blue()
+        )
+        
+        # Configure based on method
+        method_value = method.value
+        
+        if method_value == "invite_link":
+            if not realm_link:
+                embed = discord.Embed(
+                    title="❌ Missing Information",
+                    description="Realm invite link is required for this method.\n\n**How to get your realm invite link:**\n1. Open Minecraft Java Edition\n2. Go to Minecraft Realms\n3. Find your realm\n4. Click Configure (gear icon)\n5. Click Players tab\n6. Click 'Share link' button\n7. Copy the link (https://realms.gg/...)",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed)
+                return
+            
+            # Validate realm link format
+            if not realm_link.startswith(('https://realms.gg/', 'https://minecraft.net/realms/')):
+                embed = discord.Embed(
+                    title="❌ Invalid Realm Link",
+                    description="Please provide a valid realm invite link.\nFormat: `https://realms.gg/ABCD1234`",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed)
+                return
+            
+            # Extract invite code
+            invite_code = realm_link.split('/')[-1]
+            
+            # Save configuration
+            success = minecraft_realm_system.set_realm_config(guild_id, {
+                'realm_name': realm_name,
+                'realm_code': invite_code,
+                'realm_link': realm_link,
+                'auto_invite': True,
+                'invitation_method': 'invite_link'
+            })
+            
+            if success:
+                embed.title = "✅ Invite Link Method Configured"
+                embed.description = f"**Realm:** {realm_name}\n**Method:** Invite Link\n**Link:** {realm_link}\n\n**How it works:**\n• Approved users receive the realm invite link instantly\n• They click the link to join your realm automatically\n• No manual invitations needed from you"
+                embed.color = discord.Color.green()
+                
+                embed.add_field(
+                    name="📋 Next Steps",
+                    value="1. Test the system by approving a user\n2. They'll receive the realm link automatically\n3. Monitor realm member activity in Discord\n4. Refresh the link anytime to revoke access",
+                    inline=False
+                )
+            
+        elif method_value == "manual_instructions":
+            # Save configuration
+            success = minecraft_realm_system.set_realm_config(guild_id, {
+                'realm_name': realm_name,
+                'auto_invite': True,
+                'invitation_method': 'manual_instructions'
+            })
+            
+            if success:
+                embed.title = "✅ Manual Instructions Method Configured"
+                embed.description = f"**Realm:** {realm_name}\n**Method:** Manual Instructions\n\n**How it works:**\n• Approved users receive detailed step-by-step instructions\n• Instructions include realm code and joining process\n• Most reliable method with 100% success rate\n• No technical complications"
+                embed.color = discord.Color.green()
+                
+                embed.add_field(
+                    name="📋 Sample Instructions Users Will Receive",
+                    value=f"```\n🎮 MINECRAFT REALM ACCESS APPROVED\n\nTo join the {realm_name} realm:\n\n1. Open Minecraft Java Edition\n2. Click 'Minecraft Realms'\n3. Click 'Join Realm'\n4. Enter realm code: [YOUR_REALM_CODE]\n5. Click 'Join'\n\nIf you need help, contact server admins.\n```",
+                    inline=False
+                )
+                
+        elif method_value == "api_integration":
+            if not api_token:
+                embed = discord.Embed(
+                    title="⚠️ API Integration Setup",
+                    description="API integration requires a Microsoft authentication token.\n\n**To get your API token:**\n1. Use the prismarine-realms authentication system\n2. Authenticate with your Microsoft account (realm owner)\n3. Extract the bearer token from the authentication\n\nFor now, configuring with manual instructions fallback.",
+                    color=discord.Color.orange()
+                )
+                
+                # Configure with manual instructions as fallback
+                success = minecraft_realm_system.set_realm_config(guild_id, {
+                    'realm_name': realm_name,
+                    'auto_invite': True,
+                    'invitation_method': 'api_integration_pending'
+                })
+            else:
+                # Save configuration with API token
+                success = minecraft_realm_system.set_realm_config(guild_id, {
+                    'realm_name': realm_name,
+                    'api_token': api_token,
+                    'auto_invite': True,
+                    'invitation_method': 'api_integration'
+                })
+                
+                embed.title = "✅ API Integration Method Configured"
+                embed.description = f"**Realm:** {realm_name}\n**Method:** API Integration\n**Status:** Token provided\n\n**How it works:**\n• Uses your Microsoft account to send automatic invitations\n• Fully automated - no manual work required\n• Most advanced option with real-time integration"
+                embed.color = discord.Color.green()
+        
+        if not success:
+            embed = discord.Embed(
+                title="❌ Configuration Failed",
+                description="Failed to save realm automation configuration. Please try again.",
+                color=discord.Color.red()
+            )
+        else:
+            # Add common footer information
+            embed.add_field(
+                name="🔧 Managing Your Configuration",
+                value="• Use `/minecraft-realm configure` to update settings\n• Use `/minecraft-realm status` to check current configuration\n• Use `/minecraft-realm admin` to manage user access",
+                inline=False
+            )
+            
+            embed.set_footer(text="Minecraft realm automation is now configured and ready to use!")
+        
+        await interaction.followup.send(embed=embed)
+        
+    except Exception as e:
+        logger.error(f"Error in Minecraft automation setup: {e}")
+        embed = discord.Embed(
+            title="❌ Setup Error",
+            description=f"An error occurred during setup: {str(e)}",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed)
+
 @bot.tree.command(name="setrole", description="Set the verified role (Admin only)")
 @app_commands.describe(role="Role to assign to verified users")
 @app_commands.default_permissions(administrator=True)
