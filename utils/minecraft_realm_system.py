@@ -877,3 +877,85 @@ class MinecraftRealmSystem:
         except Exception as e:
             logger.error(f"Error getting guild config: {e}")
             return None
+
+    def reset_realm_system(self, guild_id: int) -> bool:
+        """Reset the entire realm system for a guild - removes all users, invitations, and configuration"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Get count of existing data for logging
+            cursor.execute('SELECT COUNT(*) FROM realm_members WHERE guild_id = ?', (guild_id,))
+            member_count = cursor.fetchone()[0]
+            
+            cursor.execute('SELECT COUNT(*) FROM realm_invitations WHERE guild_id = ?', (guild_id,))
+            invitation_count = cursor.fetchone()[0]
+            
+            cursor.execute('SELECT COUNT(*) FROM realm_activity WHERE guild_id = ?', (guild_id,))
+            activity_count = cursor.fetchone()[0]
+            
+            # Clear all realm data for this guild
+            cursor.execute('DELETE FROM realm_members WHERE guild_id = ?', (guild_id,))
+            cursor.execute('DELETE FROM realm_invitations WHERE guild_id = ?', (guild_id,))
+            cursor.execute('DELETE FROM realm_activity WHERE guild_id = ?', (guild_id,))
+            cursor.execute('DELETE FROM realm_configs WHERE guild_id = ?', (guild_id,))
+            
+            conn.commit()
+            conn.close()
+            
+            logger.info(f"Reset realm system for guild {guild_id}: "
+                       f"Removed {member_count} members, {invitation_count} invitations, "
+                       f"{activity_count} activity records, and configuration")
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error resetting realm system: {e}")
+            return False
+
+    def get_realm_stats(self, guild_id: int) -> dict:
+        """Get comprehensive statistics for the realm system"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            stats = {}
+            
+            # Member counts by status
+            cursor.execute('''
+                SELECT status, COUNT(*) FROM realm_members 
+                WHERE guild_id = ? 
+                GROUP BY status
+            ''', (guild_id,))
+            
+            member_stats = dict(cursor.fetchall())
+            stats['members'] = member_stats
+            stats['total_members'] = sum(member_stats.values())
+            
+            # Invitation counts
+            cursor.execute('''
+                SELECT status, COUNT(*) FROM realm_invitations 
+                WHERE guild_id = ? 
+                GROUP BY status
+            ''', (guild_id,))
+            
+            invitation_stats = dict(cursor.fetchall())
+            stats['invitations'] = invitation_stats
+            stats['total_invitations'] = sum(invitation_stats.values())
+            
+            # Configuration status
+            cursor.execute('SELECT * FROM realm_configs WHERE guild_id = ?', (guild_id,))
+            config = cursor.fetchone()
+            stats['configured'] = config is not None
+            
+            if config:
+                columns = [description[0] for description in cursor.description]
+                config_dict = dict(zip(columns, config))
+                stats['config'] = config_dict
+            
+            conn.close()
+            return stats
+            
+        except Exception as e:
+            logger.error(f"Error getting realm stats: {e}")
+            return {"error": str(e)}
