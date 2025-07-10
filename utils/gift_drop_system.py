@@ -157,20 +157,41 @@ class GiftDropSystem:
             conn = self.get_db_connection()
             cursor = conn.cursor()
             
+            # First check if config exists
+            cursor.execute('SELECT guild_id FROM drop_configs WHERE guild_id = ?', (guild_id,))
+            config_exists = cursor.fetchone()
+            
+            if not config_exists:
+                logger.warning(f"No drop configuration found for guild {guild_id}")
+                conn.close()
+                return False
+            
+            # Update the enabled status
             cursor.execute('''
                 UPDATE drop_configs SET enabled = ?, updated_at = CURRENT_TIMESTAMP
                 WHERE guild_id = ?
-            ''', (enabled, guild_id))
+            ''', (int(enabled), guild_id))
             
+            rows_affected = cursor.rowcount
             conn.commit()
             conn.close()
             
-            if enabled:
-                self.restart_drop_task(guild_id)
+            if rows_affected > 0:
+                logger.info(f"Updated drop status for guild {guild_id}: enabled={enabled}")
+                
+                # Restart or stop drop task based on new status
+                if enabled:
+                    self.restart_drop_task(guild_id)
+                    logger.info(f"Enabled automated drops for guild {guild_id}")
+                else:
+                    self.stop_drop_task(guild_id)
+                    logger.info(f"Disabled automated drops for guild {guild_id}")
+                
+                return True
             else:
-                self.stop_drop_task(guild_id)
-            
-            return True
+                logger.warning(f"No rows updated when toggling drops for guild {guild_id}")
+                return False
+                
         except Exception as e:
             logger.error(f"Error toggling drops: {e}")
             return False
@@ -447,7 +468,9 @@ class GiftDropSystem:
                     enabled = config['enabled']
                     last_drop = config.get('last_drop_time', 0)
                     
+                    # Skip if drops are disabled for this guild
                     if not enabled:
+                        logger.debug(f"Skipping disabled drops for guild {guild_id}")
                         continue
                     
                     # Check if it's time for a drop
@@ -478,10 +501,10 @@ class GiftDropSystem:
             conn = self.get_db_connection()
             cursor = conn.cursor()
             
+            # Get ALL configurations, not just enabled ones
             cursor.execute("""
                 SELECT guild_id, channel_id, interval_minutes, enabled, last_drop_time
                 FROM drop_configs
-                WHERE enabled = 1
             """)
             
             configs = []
