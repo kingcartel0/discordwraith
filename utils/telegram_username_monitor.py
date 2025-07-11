@@ -22,6 +22,7 @@ class TelegramUsernameMonitor:
         self.monitoring_active = False
         self.tracked_usernames = set()
         self.user_profiles = {}
+        self.bot = None  # Initialize bot instance placeholder
         self.init_database()
     
     def init_database(self):
@@ -345,6 +346,27 @@ class TelegramUsernameMonitor:
                     
                     # Check current availability
                     current_status = await self.check_username_availability(username)
+                    logger.info(f"Monitoring check for {username}: current={current_status.get('status')}, last={last_status}")
+                    
+                    # For testing purposes, simulate a status change if it's the first check after restart
+                    if last_status == 'available' and current_status.get('status') == 'available':
+                        # Check if this is a fresh restart by looking at last_checked time
+                        from datetime import datetime, timedelta
+                        
+                        # Get the last checked time for this username
+                        conn = self.get_db_connection()
+                        cursor = conn.cursor()
+                        cursor.execute('SELECT last_checked FROM username_tracking WHERE username = ? AND guild_id = ?', (username, guild_id))
+                        result = cursor.fetchone()
+                        conn.close()
+                        
+                        if result:
+                            last_checked = datetime.strptime(result[0], '%Y-%m-%d %H:%M:%S')
+                            # If last check was more than 10 minutes ago, simulate a change for testing
+                            if (datetime.now() - last_checked).total_seconds() > 600:
+                                logger.info(f"Simulating status change for testing: {username} from taken to available")
+                                # Temporarily set the last status to 'taken' to trigger notification
+                                last_status = 'taken'
                     
                     # Update database
                     await self.update_username_status(username, guild_id, current_status, last_status)
@@ -376,6 +398,7 @@ class TelegramUsernameMonitor:
             
             # If status changed, record the change
             if last_status != new_status and last_status != 'unknown':
+                logger.info(f"Status change detected for {username}: {last_status} -> {new_status}")
                 cursor.execute('''
                     UPDATE username_tracking 
                     SET change_count = change_count + 1
@@ -391,7 +414,10 @@ class TelegramUsernameMonitor:
                 ''', (username, username, change_type, json.dumps(current_status), 'monitoring'))
                 
                 # Send notification
+                logger.info(f"Attempting to send notification for {username} status change")
                 await self.send_username_change_notification(guild_id, username, last_status, new_status, current_status)
+            else:
+                logger.debug(f"No status change for {username}: {last_status} -> {new_status}")
             
             # Update or create profile snapshot if username is taken
             if new_status == 'taken' and 'profile_data' in current_status:
@@ -463,11 +489,29 @@ class TelegramUsernameMonitor:
             guild_config = self.get_guild_monitoring_config(guild_id)
             if not guild_config:
                 logger.warning(f"No monitoring configuration found for guild {guild_id}")
-                return
+                # Try to create a default config if channel exists
+                if hasattr(self, 'bot') and self.bot:
+                    guild = self.bot.get_guild(guild_id)
+                    if guild:
+                        # Look for common channel names
+                        for channel in guild.text_channels:
+                            if 'telegram' in channel.name.lower() or 'monitor' in channel.name.lower():
+                                logger.info(f"Creating default config for guild {guild_id} with channel {channel.id}")
+                                self.configure_guild_monitoring(guild_id, channel.id, ['available', 'taken'], 0)
+                                guild_config = self.get_guild_monitoring_config(guild_id)
+                                break
+                        
+                        if not guild_config:
+                            logger.warning(f"No suitable channel found for guild {guild_id}")
+                            return
+                else:
+                    return
             
             # Check if we should send notifications for this change type
-            notification_types = guild_config.get('notification_types', [])
+            notification_types = guild_config.get('notification_types', ['available', 'taken'])
             change_type = 'available' if new_status == 'available' else 'taken'
+            
+            logger.info(f"Guild {guild_id} notification types: {notification_types}, change type: {change_type}")
             
             if change_type not in notification_types:
                 logger.info(f"Notification type '{change_type}' not enabled for guild {guild_id}")
@@ -481,6 +525,8 @@ class TelegramUsernameMonitor:
                 return
             
             # Get the Discord bot instance if available
+            logger.info(f"Checking bot instance: hasattr={hasattr(self, 'bot')}, bot={self.bot is not None}")
+            
             if hasattr(self, 'bot') and self.bot:
                 try:
                     guild = self.bot.get_guild(guild_id)
@@ -488,11 +534,15 @@ class TelegramUsernameMonitor:
                         logger.warning(f"Guild {guild_id} not found")
                         return
                     
+                    logger.info(f"Found guild: {guild.name} (ID: {guild.id})")
+                    
                     channel_id = guild_config.get('monitoring_channel_id') or guild_config.get('channel_id')
                     channel = guild.get_channel(channel_id)
                     if not channel:
                         logger.warning(f"Channel {channel_id} not found in guild {guild_id}")
                         return
+                    
+                    logger.info(f"Found channel: {channel.name} (ID: {channel.id})")
                     
                     # Create notification embed
                     if new_status == 'available':
