@@ -58,6 +58,11 @@ from utils.minecraft_realm_views import (
     RealmInviteView, RealmAdminView, RealmConfigModal, 
     PersistentRealmView, MinecraftUsernameModal, RealmApprovalView
 )
+from utils.telegram_username_monitor import TelegramUsernameMonitor
+from utils.telegram_monitor_views import (
+    TelegramMonitorView, TelegramMonitorConfigView, 
+    PersistentTelegramMonitorView
+)
 import signal
 import atexit
 import time
@@ -610,7 +615,7 @@ async def on_app_command_completion(interaction: discord.Interaction, command: d
 async def global_command_check(interaction: discord.Interaction) -> bool:
     """Global check for all application commands - enforces feature toggles"""
     # Allow feature management commands to always work for bot managers
-    if interaction.command and interaction.command.name in ['feature-management', 'toggle-feature']:
+    if interaction.command and interaction.command.name in ['feature-management']:
         return True
     
     # Check if command's feature category is enabled
@@ -891,6 +896,12 @@ async def sync_slash_commands():
     global minecraft_realm_system
     minecraft_realm_system = MinecraftRealmSystem()
     logger.info("Minecraft realm management system initialized successfully")
+    
+    # Initialize Telegram Username Monitoring system
+    global telegram_monitor
+    telegram_monitor = TelegramUsernameMonitor()
+    await telegram_monitor.start_monitoring()
+    logger.info("Telegram username monitoring system initialized and started")
     
     # Send startup notification
     await send_startup_notification()
@@ -3111,6 +3122,370 @@ async def realm_codes_command(interaction: discord.Interaction, action: str, max
             title="❌ Command Error",
             description="An error occurred while processing the command.",
             color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+# ==================== TELEGRAM USERNAME MONITORING ====================
+
+@bot.tree.command(name="telegram-monitor", description="Monitor Telegram username availability and changes")
+@app_commands.describe(
+    action="Action to perform",
+    username="Username to check or manage (optional)",
+    channel="Channel for notifications (optional)"
+)
+@app_commands.choices(action=[
+    app_commands.Choice(name="📊 Dashboard", value="dashboard"),
+    app_commands.Choice(name="➕ Add Username", value="add"),
+    app_commands.Choice(name="➖ Remove Username", value="remove"),
+    app_commands.Choice(name="🔍 Check Username", value="check"),
+    app_commands.Choice(name="🔧 Configure", value="configure"),
+    app_commands.Choice(name="📝 History", value="history")
+])
+async def telegram_monitor(interaction: discord.Interaction, action: str, username: str = None, channel: discord.TextChannel = None):
+    """Main Telegram username monitoring command"""
+    try:
+        # Check if user is bot manager for configuration actions
+        if action in ["configure"] and not is_bot_manager(interaction.user.id):
+            embed = discord.Embed(
+                title="🔒 Access Denied",
+                description="Only bot managers can configure Telegram monitoring.",
+                color=discord.Color.red()
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        await interaction.response.defer()
+        
+        if action == "dashboard":
+            # Show monitoring dashboard
+            view = TelegramMonitorView(telegram_monitor)
+            
+            embed = discord.Embed(
+                title="📱 Telegram Username Monitor",
+                description="Monitor when Telegram usernames become available and track account changes",
+                color=discord.Color.blue(),
+                timestamp=discord.utils.utcnow()
+            )
+            
+            # Get quick stats
+            stats = telegram_monitor.get_monitoring_stats(interaction.guild_id)
+            
+            embed.add_field(
+                name="📊 Current Status",
+                value=f"**Tracking:** {stats['tracked_count']} usernames\n**Available:** {stats['available_count']}\n**Monitoring:** {'🟢 Active' if telegram_monitor.monitoring_active else '🔴 Inactive'}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🔄 Recent Activity",
+                value=f"**Changes (24h):** {stats['recent_changes']}\n**Check Interval:** 5 minutes",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🎯 How It Works",
+                value="• Add usernames to track\n• Get notified when they become available\n• Monitor account changes and swaps\n• View detailed change history",
+                inline=False
+            )
+            
+            embed.set_thumbnail(url="https://telegram.org/img/t_logo.png")
+            embed.set_footer(text="Use the buttons below to manage monitoring")
+            
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+        
+        elif action == "add":
+            if not username:
+                embed = discord.Embed(
+                    title="❌ Username Required",
+                    description="Please provide a username to add to monitoring.\nUsage: `/telegram-monitor add username:@example`",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            username = username.lower().replace('@', '')
+            
+            # Validate username format
+            if not username.replace('_', '').isalnum() or len(username) < 5:
+                embed = discord.Embed(
+                    title="❌ Invalid Username",
+                    description="Username must be at least 5 characters and contain only letters, numbers, and underscores.",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            # Add to tracking
+            success = telegram_monitor.add_username_to_track(
+                username, 
+                interaction.guild_id, 
+                interaction.user.id
+            )
+            
+            if success:
+                # Check current status
+                status_result = await telegram_monitor.check_username_availability(username)
+                
+                embed = discord.Embed(
+                    title="✅ Username Added to Monitoring",
+                    description=f"Now tracking **@{username}** for availability changes",
+                    color=discord.Color.green(),
+                    timestamp=discord.utils.utcnow()
+                )
+                
+                status_color = "🟢" if status_result['status'] == 'available' else "🔴" if status_result['status'] == 'taken' else "⚪"
+                embed.add_field(
+                    name="Current Status",
+                    value=f"{status_color} **{status_result['status'].title()}**",
+                    inline=True
+                )
+                
+                embed.add_field(
+                    name="Confidence",
+                    value=f"{status_result.get('confidence', 0):.0%}",
+                    inline=True
+                )
+                
+                if status_result['status'] == 'taken' and 'profile_data' in status_result:
+                    profile = status_result['profile_data']
+                    if profile.get('display_name'):
+                        embed.add_field(
+                            name="Profile Info",
+                            value=f"**Name:** {profile['display_name']}\n**Type:** {'Channel' if profile.get('is_channel') else 'User/Group'}",
+                            inline=False
+                        )
+                
+                embed.set_thumbnail(url="https://telegram.org/img/t_logo.png")
+                embed.set_footer(text="You'll receive notifications when this username becomes available")
+                
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                embed = discord.Embed(
+                    title="❌ Already Tracking",
+                    description=f"Username **@{username}** is already being tracked for this server.",
+                    color=discord.Color.orange()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+        
+        elif action == "remove":
+            if not username:
+                embed = discord.Embed(
+                    title="❌ Username Required",
+                    description="Please provide a username to remove from monitoring.\nUsage: `/telegram-monitor remove username:@example`",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            username = username.lower().replace('@', '')
+            
+            success = telegram_monitor.remove_username_from_tracking(
+                username, 
+                interaction.guild_id
+            )
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Username Removed",
+                    description=f"No longer monitoring **@{username}**",
+                    color=discord.Color.green(),
+                    timestamp=discord.utils.utcnow()
+                )
+                embed.set_thumbnail(url="https://telegram.org/img/t_logo.png")
+                embed.set_footer(text="You will no longer receive notifications for this username")
+                
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                embed = discord.Embed(
+                    title="❌ Username Not Found",
+                    description=f"Username **@{username}** is not being tracked.",
+                    color=discord.Color.orange()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+        
+        elif action == "check":
+            if not username:
+                embed = discord.Embed(
+                    title="❌ Username Required",
+                    description="Please provide a username to check.\nUsage: `/telegram-monitor check username:@example`",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            username = username.lower().replace('@', '')
+            
+            # Check username availability
+            result = await telegram_monitor.check_username_availability(username)
+            
+            embed = discord.Embed(
+                title=f"🔍 Username Check: @{username}",
+                timestamp=discord.utils.utcnow()
+            )
+            
+            if result['status'] == 'available':
+                embed.color = discord.Color.green()
+                embed.add_field(
+                    name="Status",
+                    value="🟢 **Available**",
+                    inline=True
+                )
+            elif result['status'] == 'taken':
+                embed.color = discord.Color.red()
+                embed.add_field(
+                    name="Status",
+                    value="🔴 **Taken**",
+                    inline=True
+                )
+            else:
+                embed.color = discord.Color.orange()
+                embed.add_field(
+                    name="Status",
+                    value="⚪ **Unknown**",
+                    inline=True
+                )
+            
+            embed.add_field(
+                name="Confidence",
+                value=f"{result.get('confidence', 0):.0%}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="Method",
+                value=result.get('method', 'unknown'),
+                inline=True
+            )
+            
+            if result['status'] == 'taken' and 'profile_data' in result:
+                profile = result['profile_data']
+                if profile.get('display_name'):
+                    embed.add_field(
+                        name="Profile Info",
+                        value=f"**Name:** {profile['display_name']}\n**Type:** {'Channel' if profile.get('is_channel') else 'User/Group'}",
+                        inline=False
+                    )
+            
+            embed.set_thumbnail(url="https://telegram.org/img/t_logo.png")
+            embed.set_footer(text=f"Checked at {discord.utils.utcnow().strftime('%Y-%m-%d %H:%M UTC')}")
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        
+        elif action == "configure":
+            if not channel:
+                embed = discord.Embed(
+                    title="❌ Channel Required",
+                    description="Please specify a channel for notifications.\nUsage: `/telegram-monitor configure channel:#updates`",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            # Configure monitoring
+            notification_types = ['available', 'taken', 'profile_changes']
+            success = telegram_monitor.configure_guild_monitoring(
+                interaction.guild_id,
+                channel.id,
+                notification_types,
+                interaction.user.id
+            )
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Monitoring Configured",
+                    description="Telegram username monitoring has been configured successfully",
+                    color=discord.Color.green(),
+                    timestamp=discord.utils.utcnow()
+                )
+                
+                embed.add_field(
+                    name="📺 Notification Channel",
+                    value=channel.mention,
+                    inline=False
+                )
+                
+                embed.add_field(
+                    name="🔔 Notification Types",
+                    value="• Username becomes available\n• Username becomes taken\n• Profile changes detected",
+                    inline=False
+                )
+                
+                embed.set_thumbnail(url="https://telegram.org/img/t_logo.png")
+                embed.set_footer(text="Monitoring system is now active")
+                
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                embed = discord.Embed(
+                    title="❌ Configuration Failed",
+                    description="Failed to configure monitoring. Please try again.",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+        
+        elif action == "history":
+            if not username:
+                embed = discord.Embed(
+                    title="❌ Username Required",
+                    description="Please provide a username to check history.\nUsage: `/telegram-monitor history username:@example`",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            username = username.lower().replace('@', '')
+            
+            # Get username history
+            history = telegram_monitor.get_username_history(username)
+            
+            embed = discord.Embed(
+                title=f"📈 Change History for @{username}",
+                description=f"Showing recent changes for **@{username}**",
+                color=discord.Color.blue(),
+                timestamp=discord.utils.utcnow()
+            )
+            
+            if not history:
+                embed.add_field(
+                    name="No History Found",
+                    value="No change history found for this username.\nIt may not be tracked or have no recorded changes.",
+                    inline=False
+                )
+            else:
+                # Show recent changes
+                recent_changes = history[:5]
+                
+                for i, change in enumerate(recent_changes, 1):
+                    change_time = datetime.fromisoformat(change['change_timestamp'].replace('Z', '+00:00'))
+                    time_str = change_time.strftime('%Y-%m-%d %H:%M UTC')
+                    
+                    change_type = change['change_type']
+                    method = change['detected_method']
+                    
+                    # Format change description
+                    if change_type == 'became_available':
+                        desc = "🟢 **Became Available**"
+                    elif change_type == 'became_taken':
+                        desc = "🔴 **Became Taken**"
+                    else:
+                        desc = f"🔄 **{change_type.replace('_', ' ').title()}**"
+                    
+                    embed.add_field(
+                        name=f"#{i} - {time_str}",
+                        value=f"{desc}\n*Method: {method}*",
+                        inline=True
+                    )
+            
+            embed.set_thumbnail(url="https://telegram.org/img/t_logo.png")
+            embed.set_footer(text=f"Showing {min(len(history), 5)} most recent changes")
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in telegram-monitor command: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="An error occurred while processing the Telegram monitor command.",
+            color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
@@ -13246,98 +13621,8 @@ async def feature_management(interaction: discord.Interaction):
     
     await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
-@bot.tree.command(name="toggle-feature", description="[Bot Manager] Quick toggle for specific feature categories")
-@app_commands.describe(
-    category="Feature category to toggle",
-    action="Enable or disable the feature"
-)
-@app_commands.choices(
-    category=[
-        app_commands.Choice(name="🔐 Star Citizen Verification", value="verification"),
-        app_commands.Choice(name="🎰 Cryptocurrency Casino", value="casino"),
-        app_commands.Choice(name="💰 Practice Gambling", value="fake_currency"),
-        app_commands.Choice(name="🪙 Coinflip Games", value="coinflip"),
-        app_commands.Choice(name="₿ Cryptocurrency Features", value="crypto_features"),
-        app_commands.Choice(name="🎁 Discord Nitro Gambling", value="nitro_gambling"),
-        app_commands.Choice(name="🎊 Gift Drop System", value="gift_drops"),
-        app_commands.Choice(name="📱 Social Media Lookup", value="social_media"),
-        app_commands.Choice(name="💊 Drug Information System", value="drug_database"),
-        app_commands.Choice(name="🗡️ AQW Wiki Search", value="aqw_search"),
-        app_commands.Choice(name="🚀 Star Citizen Monitoring", value="status_monitoring"),
-        app_commands.Choice(name="💳 Licensing & Monetization", value="monetization")
-    ],
-    action=[
-        app_commands.Choice(name="Enable", value="enable"),
-        app_commands.Choice(name="Disable", value="disable")
-    ]
-)
-async def toggle_feature(interaction: discord.Interaction, category: str, action: str):
-    """Quick feature toggle command"""
-    if not is_bot_manager(interaction.user.id):
-        await interaction.response.send_message("❌ This command is restricted to bot managers only.", ephemeral=True)
-        return
-        
-    if not feature_manager:
-        await interaction.response.send_message(
-            "❌ Feature management system not initialized", 
-            ephemeral=True
-        )
-        return
-    
-    guild_id = str(interaction.guild_id)
-    new_state = action == "enable"
-    
-    success, message = feature_manager.toggle_feature(
-        guild_id,
-        category,
-        new_state,
-        str(interaction.user.id),
-        f"Quick toggle via slash command"
-    )
-    
-    category_info = feature_manager.feature_categories[category]
-    
-    if success:
-        embed = discord.Embed(
-            title="✅ Feature Updated",
-            description=f"**{category_info['name']}** has been {'enabled' if new_state else 'disabled'}",
-            color=0x57F287 if new_state else 0xED4245
-        )
-        
-        # Send notification to log channel
-        try:
-            if guild_config_db:
-                log_channel_id = guild_config_db.get_log_channel_id(int(guild_id))
-                if log_channel_id:
-                    log_channel = interaction.guild.get_channel(int(log_channel_id))
-                    if log_channel:
-                        notification_embed = discord.Embed(
-                            title="🔧 Feature Management Alert",
-                            description=f"Feature settings modified by {interaction.user.mention}",
-                            color=0x5865F2,
-                            timestamp=datetime.now()
-                        )
-                        notification_embed.add_field(
-                            name="Feature",
-                            value=f"{category_info['icon']} **{category_info['name']}**",
-                            inline=True
-                        )
-                        notification_embed.add_field(
-                            name="Status",
-                            value="✅ Enabled" if new_state else "❌ Disabled",
-                            inline=True
-                        )
-                        await log_channel.send(embed=notification_embed)
-        except Exception as e:
-            print(f"Failed to send feature toggle notification: {e}")
-    else:
-        embed = discord.Embed(
-            title="❌ Feature Update Failed",
-            description=message,
-            color=0xED4245
-        )
-    
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+# Removed toggle-feature command to stay under Discord's 100 command limit
+# Users can use /feature-management instead for full feature control
 
 # ==================== MINECRAFT REALM CODES COMMANDS ====================
 # (Command already exists at line 2937)
