@@ -14,6 +14,8 @@ from typing import Optional, Dict, List, Tuple
 import os
 import hashlib
 import hmac
+import secrets
+import string
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +115,35 @@ class MinecraftRealmSystem:
                 )
             ''')
             
+            # Invitation codes table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS invitation_codes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    guild_id INTEGER NOT NULL,
+                    code TEXT NOT NULL,
+                    created_by INTEGER NOT NULL,
+                    uses_remaining INTEGER DEFAULT 1,
+                    max_uses INTEGER DEFAULT 1,
+                    expires_at TIMESTAMP,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    is_active BOOLEAN DEFAULT 1,
+                    UNIQUE(guild_id, code)
+                )
+            ''')
+            
+            # Code usage tracking table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS code_usage (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    code_id INTEGER NOT NULL,
+                    guild_id INTEGER NOT NULL,
+                    discord_user_id INTEGER NOT NULL,
+                    minecraft_username TEXT NOT NULL,
+                    used_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (code_id) REFERENCES invitation_codes (id)
+                )
+            ''')
+            
             conn.commit()
             conn.close()
             logger.info("Minecraft realm database initialized successfully")
@@ -172,7 +203,7 @@ class MinecraftRealmSystem:
             return None
     
     def request_realm_invite(self, guild_id: int, discord_user_id: int, 
-                           minecraft_username: str) -> Tuple[bool, str]:
+                           minecraft_username: str, invitation_code: str = None) -> Tuple[bool, str]:
         """Request invitation to the realm"""
         try:
             # Validate Minecraft username format
@@ -187,7 +218,41 @@ class MinecraftRealmSystem:
             conn = self.get_db_connection()
             cursor = conn.cursor()
             
-            # Add to invitations queue
+            # Check if invitation code is provided and valid
+            auto_approved = False
+            code_used = None
+            
+            if invitation_code:
+                code_result = self.validate_invitation_code(guild_id, invitation_code.strip())
+                if code_result['valid']:
+                    # Use the code and auto-approve
+                    self.use_invitation_code(guild_id, invitation_code.strip(), discord_user_id, minecraft_username)
+                    auto_approved = True
+                    code_used = invitation_code.strip()
+                    
+                    # Add directly to realm members as approved
+                    cursor.execute('''
+                        INSERT OR REPLACE INTO realm_members 
+                        (guild_id, discord_user_id, minecraft_username, status, 
+                         approved_at, approved_by)
+                        VALUES (?, ?, ?, 'approved', CURRENT_TIMESTAMP, ?)
+                    ''', (guild_id, discord_user_id, minecraft_username, 0))  # 0 = auto-approved
+                    
+                    # Log activity
+                    cursor.execute('''
+                        INSERT INTO realm_activity 
+                        (guild_id, discord_user_id, action, minecraft_username, details)
+                        VALUES (?, ?, 'invite_auto_approved', ?, ?)
+                    ''', (guild_id, discord_user_id, minecraft_username, f'Auto-approved with invitation code: {code_used}'))
+                    
+                    conn.commit()
+                    conn.close()
+                    
+                    return True, f"**{minecraft_username}** has been automatically approved using invitation code!"
+                else:
+                    return False, f"Invalid invitation code: {code_result['reason']}"
+            
+            # Regular manual approval process
             cursor.execute('''
                 INSERT OR REPLACE INTO realm_invitations 
                 (guild_id, discord_user_id, minecraft_username, request_type, status)
@@ -536,6 +601,190 @@ class MinecraftRealmSystem:
         except Exception as e:
             logger.error(f"Error getting realm stats: {e}")
             return {}
+    
+    # ==================== INVITATION CODE SYSTEM ====================
+    
+    def generate_invitation_code(self, guild_id: int, created_by: int, max_uses: int = 1, 
+                               expires_hours: int = 24) -> Dict:
+        """Generate a new invitation code"""
+        try:
+            # Generate a secure random code
+            code = ''.join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(8))
+            
+            # Calculate expiration time
+            expires_at = datetime.now() + timedelta(hours=expires_hours)
+            
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Insert the code
+            cursor.execute('''
+                INSERT INTO invitation_codes 
+                (guild_id, code, created_by, uses_remaining, max_uses, expires_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+            ''', (guild_id, code, created_by, max_uses, max_uses, expires_at))
+            
+            code_id = cursor.lastrowid
+            
+            # Log activity
+            cursor.execute('''
+                INSERT INTO realm_activity 
+                (guild_id, discord_user_id, action, details)
+                VALUES (?, ?, 'code_generated', ?)
+            ''', (guild_id, created_by, f'Generated invitation code: {code} (max uses: {max_uses}, expires: {expires_at})'))
+            
+            conn.commit()
+            conn.close()
+            
+            return {
+                'success': True,
+                'code': code,
+                'code_id': code_id,
+                'max_uses': max_uses,
+                'expires_at': expires_at,
+                'created_by': created_by
+            }
+            
+        except Exception as e:
+            logger.error(f"Error generating invitation code: {e}")
+            return {'success': False, 'error': str(e)}
+    
+    def validate_invitation_code(self, guild_id: int, code: str) -> Dict:
+        """Validate an invitation code"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT * FROM invitation_codes 
+                WHERE guild_id = ? AND code = ? AND is_active = 1
+            ''', (guild_id, code.upper()))
+            
+            code_data = cursor.fetchone()
+            conn.close()
+            
+            if not code_data:
+                return {'valid': False, 'reason': 'Code not found or inactive'}
+            
+            # Check if expired
+            if code_data['expires_at']:
+                expires_at = datetime.fromisoformat(code_data['expires_at'])
+                if datetime.now() > expires_at:
+                    return {'valid': False, 'reason': 'Code has expired'}
+            
+            # Check if uses remaining
+            if code_data['uses_remaining'] <= 0:
+                return {'valid': False, 'reason': 'Code has no uses remaining'}
+            
+            return {
+                'valid': True,
+                'code_id': code_data['id'],
+                'uses_remaining': code_data['uses_remaining'],
+                'expires_at': code_data['expires_at']
+            }
+            
+        except Exception as e:
+            logger.error(f"Error validating invitation code: {e}")
+            return {'valid': False, 'reason': 'Database error'}
+    
+    def use_invitation_code(self, guild_id: int, code: str, discord_user_id: int, minecraft_username: str) -> bool:
+        """Use an invitation code"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Get code details
+            cursor.execute('''
+                SELECT * FROM invitation_codes 
+                WHERE guild_id = ? AND code = ? AND is_active = 1
+            ''', (guild_id, code.upper()))
+            
+            code_data = cursor.fetchone()
+            if not code_data:
+                return False
+            
+            # Record usage
+            cursor.execute('''
+                INSERT INTO code_usage 
+                (code_id, guild_id, discord_user_id, minecraft_username)
+                VALUES (?, ?, ?, ?)
+            ''', (code_data['id'], guild_id, discord_user_id, minecraft_username))
+            
+            # Decrease uses remaining
+            new_uses = code_data['uses_remaining'] - 1
+            cursor.execute('''
+                UPDATE invitation_codes 
+                SET uses_remaining = ?, is_active = ?
+                WHERE id = ?
+            ''', (new_uses, 1 if new_uses > 0 else 0, code_data['id']))
+            
+            conn.commit()
+            conn.close()
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error using invitation code: {e}")
+            return False
+    
+    def get_invitation_codes(self, guild_id: int, include_inactive: bool = False) -> List[Dict]:
+        """Get all invitation codes for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            query = '''
+                SELECT ic.*, COUNT(cu.id) as times_used
+                FROM invitation_codes ic
+                LEFT JOIN code_usage cu ON ic.id = cu.code_id
+                WHERE ic.guild_id = ?
+            '''
+            
+            if not include_inactive:
+                query += ' AND ic.is_active = 1'
+            
+            query += ' GROUP BY ic.id ORDER BY ic.created_at DESC'
+            
+            cursor.execute(query, (guild_id,))
+            codes = cursor.fetchall()
+            conn.close()
+            
+            return [dict(code) for code in codes]
+            
+        except Exception as e:
+            logger.error(f"Error getting invitation codes: {e}")
+            return []
+    
+    def deactivate_invitation_code(self, guild_id: int, code: str, deactivated_by: int) -> bool:
+        """Deactivate an invitation code"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                UPDATE invitation_codes 
+                SET is_active = 0 
+                WHERE guild_id = ? AND code = ?
+            ''', (guild_id, code.upper()))
+            
+            if cursor.rowcount > 0:
+                # Log activity
+                cursor.execute('''
+                    INSERT INTO realm_activity 
+                    (guild_id, discord_user_id, action, details)
+                    VALUES (?, ?, 'code_deactivated', ?)
+                ''', (guild_id, deactivated_by, f'Deactivated invitation code: {code}'))
+                
+                conn.commit()
+                conn.close()
+                return True
+            
+            conn.close()
+            return False
+            
+        except Exception as e:
+            logger.error(f"Error deactivating invitation code: {e}")
+            return False
     
     def validate_minecraft_username(self, username: str) -> bool:
         """Validate Minecraft username format"""

@@ -2934,6 +2934,186 @@ async def minecraft_realm_command(interaction: discord.Interaction, action: str)
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
+@bot.tree.command(name="realm-codes", description="Manage invitation codes for Minecraft realm (Bot Manager only)")
+@app_commands.describe(
+    action="Action to perform with invitation codes",
+    max_uses="Maximum number of times the code can be used (default: 1)",
+    expires_hours="How many hours until the code expires (default: 24)",
+    code="Invitation code to deactivate"
+)
+@app_commands.choices(action=[
+    app_commands.Choice(name="Generate - Create new code", value="generate"),
+    app_commands.Choice(name="List - View all codes", value="list"),
+    app_commands.Choice(name="Deactivate - Disable a code", value="deactivate")
+])
+async def realm_codes_command(interaction: discord.Interaction, action: str, max_uses: int = 1, expires_hours: int = 24, code: str = None):
+    """Manage invitation codes for Minecraft realm"""
+    # Check if user is bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can manage invitation codes.",
+            color=0xff0000
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    guild_id = interaction.guild_id
+    if not guild_id:
+        embed = discord.Embed(
+            title="❌ Server Only",
+            description="This command can only be used in a Discord server.",
+            color=0xff0000
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        if action == "generate":
+            # Validate parameters
+            if max_uses < 1 or max_uses > 100:
+                embed = discord.Embed(
+                    title="❌ Invalid Parameters",
+                    description="Max uses must be between 1 and 100.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            if expires_hours < 1 or expires_hours > 8760:  # 1 year max
+                embed = discord.Embed(
+                    title="❌ Invalid Parameters",
+                    description="Expiration must be between 1 hour and 8760 hours (1 year).",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            # Generate new code
+            result = minecraft_realm_system.generate_invitation_code(guild_id, interaction.user.id, max_uses, expires_hours)
+            
+            if result['success']:
+                embed = discord.Embed(
+                    title="✅ Invitation Code Generated",
+                    description=f"New invitation code created successfully!",
+                    color=0x00ff00
+                )
+                embed.add_field(name="Code", value=f"`{result['code']}`", inline=True)
+                embed.add_field(name="Max Uses", value=f"{result['max_uses']}", inline=True)
+                embed.add_field(name="Expires", value=f"<t:{int(result['expires_at'].timestamp())}:R>", inline=True)
+                embed.add_field(
+                    name="Usage Instructions",
+                    value="Users can enter this code in the realm invitation form for automatic approval.",
+                    inline=False
+                )
+                embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
+                embed.set_footer(text="Share this code with users who should get instant access")
+            else:
+                embed = discord.Embed(
+                    title="❌ Generation Failed",
+                    description=f"Failed to generate code: {result['error']}",
+                    color=0xff0000
+                )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        elif action == "list":
+            # Get all codes for this guild
+            codes = minecraft_realm_system.get_invitation_codes(guild_id, include_inactive=True)
+            
+            embed = discord.Embed(
+                title="📋 Invitation Codes",
+                description=f"All invitation codes for this server",
+                color=0x0099ff
+            )
+            
+            if not codes:
+                embed.add_field(
+                    name="No Codes Found",
+                    value="No invitation codes have been generated yet.\nUse `/realm-codes generate` to create one.",
+                    inline=False
+                )
+            else:
+                active_codes = []
+                inactive_codes = []
+                
+                for code_data in codes:
+                    code_info = f"`{code_data['code']}` - {code_data['uses_remaining']}/{code_data['max_uses']} uses"
+                    if code_data['expires_at']:
+                        expires_at = datetime.fromisoformat(code_data['expires_at'])
+                        code_info += f" (expires <t:{int(expires_at.timestamp())}:R>)"
+                    
+                    code_info += f" - Used {code_data['times_used']} times"
+                    
+                    if code_data['is_active'] and code_data['uses_remaining'] > 0:
+                        if code_data['expires_at']:
+                            expires_at = datetime.fromisoformat(code_data['expires_at'])
+                            if datetime.now() < expires_at:
+                                active_codes.append(code_info)
+                            else:
+                                inactive_codes.append(code_info + " (expired)")
+                        else:
+                            active_codes.append(code_info)
+                    else:
+                        inactive_codes.append(code_info + " (inactive)")
+                
+                if active_codes:
+                    embed.add_field(
+                        name="🟢 Active Codes",
+                        value="\n".join(active_codes[:10]),  # Limit to 10 codes
+                        inline=False
+                    )
+                
+                if inactive_codes:
+                    embed.add_field(
+                        name="🔴 Inactive Codes",
+                        value="\n".join(inactive_codes[:10]),  # Limit to 10 codes
+                        inline=False
+                    )
+            
+            embed.set_thumbnail(url="https://cdn.joincartel.org/wmremove-transformed-2.webp")
+            embed.set_footer(text="Minecraft Realm Invitation Codes")
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        elif action == "deactivate":
+            if not code:
+                embed = discord.Embed(
+                    title="❌ Missing Code",
+                    description="Please provide the invitation code to deactivate.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            # Deactivate the code
+            success = minecraft_realm_system.deactivate_invitation_code(guild_id, code.strip().upper(), interaction.user.id)
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Code Deactivated",
+                    description=f"Invitation code `{code.strip().upper()}` has been deactivated.",
+                    color=0x00ff00
+                )
+            else:
+                embed = discord.Embed(
+                    title="❌ Deactivation Failed",
+                    description=f"Could not deactivate code `{code.strip().upper()}`. Code may not exist or is already inactive.",
+                    color=0xff0000
+                )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+    except Exception as e:
+        logger.error(f"Error in realm-codes command: {e}")
+        embed = discord.Embed(
+            title="❌ Command Error",
+            description="An error occurred while processing the command.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
 @bot.tree.command(name="status", description="Check your current verification status")
 async def slash_status(interaction: discord.Interaction):
     """Slash command version of status"""
@@ -13159,253 +13339,255 @@ async def toggle_feature(interaction: discord.Interaction, category: str, action
     
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
-# ==================== LUNAR CLIENT COMMANDS ====================
+# ==================== MINECRAFT REALM CODES COMMANDS ====================
+# (Command already exists at line 2937)
 
-@bot.tree.command(name="lunar-client", description="[Admin] Manage Lunar Client updates monitoring")
-@app_commands.describe(
-    action="Action to perform",
-    channel="Channel to configure (for set-channel action)"
-)
-@app_commands.choices(action=[
-    app_commands.Choice(name="Set Channel", value="set-channel"),
-    app_commands.Choice(name="Settings", value="settings"),
-    app_commands.Choice(name="Test Updates", value="test"),
-    app_commands.Choice(name="Status", value="status")
-])
-async def lunar_client(interaction: discord.Interaction, action: str, channel: discord.TextChannel = None):
-    """Unified Lunar Client monitoring command"""
-    
+# ==================== LUNAR CLIENT COMMANDS (REMOVED) ====================
+# @bot.tree.command(name="lunar-client", description="[Admin] Manage Lunar Client updates monitoring")
+# @app_commands.describe(
+#     action="Action to perform",
+#     channel="Channel to configure (for set-channel action)"
+# )
+# @app_commands.choices(action=[
+#     app_commands.Choice(name="Set Channel", value="set-channel"),
+#     app_commands.Choice(name="Settings", value="settings"),
+#     app_commands.Choice(name="Test Updates", value="test"),
+#     app_commands.Choice(name="Status", value="status")
+# ])
+# async def lunar_client(interaction: discord.Interaction, action: str, channel: discord.TextChannel = None):
+#     """Unified Lunar Client monitoring command"""
+#     
     # Check permissions for admin actions
-    if action in ["set-channel", "settings", "test"] and not interaction.user.guild_permissions.administrator:
-        await interaction.response.send_message("❌ You need administrator permissions to use this command.", ephemeral=True)
-        return
-    
-    if not lunar_client_monitor:
-        await interaction.response.send_message("❌ Lunar Client monitor not initialized.", ephemeral=True)
-        return
-    
-    await interaction.response.defer(ephemeral=True)
-    
-    try:
-        if action == "set-channel":
-            if not channel:
-                embed = discord.Embed(
-                    title="❌ Missing Channel",
-                    description="Please specify a channel for Lunar Client updates.",
-                    color=discord.Color.red()
-                )
-                await interaction.followup.send(embed=embed, ephemeral=True)
-                return
-            
-            success = lunar_client_monitor.set_updates_channel(interaction.guild_id, channel.id)
-            
-            if success:
-                embed = discord.Embed(
-                    title="🌙 Lunar Client Updates Configured",
-                    description=f"Lunar Client updates will now be sent to {channel.mention}",
-                    color=discord.Color.from_rgb(139, 69, 255),
-                    timestamp=discord.utils.utcnow()
-                )
-                
-                embed.add_field(
-                    name="📋 What You'll Receive",
-                    value="• 🛒 Shop updates and new items\n• 🔥 Version releases and changelogs\n• 📢 Official announcements\n• 📰 News and community updates",
-                    inline=False
-                )
-                
-                embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
-                embed.set_footer(text="Use '/lunar-client settings' to customize update types")
-                
-                await interaction.followup.send(embed=embed, ephemeral=True)
-                
+#     if action in ["set-channel", "settings", "test"] and not interaction.user.guild_permissions.administrator:
+#         await interaction.response.send_message("❌ You need administrator permissions to use this command.", ephemeral=True)
+#         return
+#     
+#     if not lunar_client_monitor:
+#         await interaction.response.send_message("❌ Lunar Client monitor not initialized.", ephemeral=True)
+#         return
+#     
+#     await interaction.response.defer(ephemeral=True)
+#     
+#     try:
+#         if action == "set-channel":
+#             if not channel:
+#                 embed = discord.Embed(
+#                     title="❌ Missing Channel",
+#                     description="Please specify a channel for Lunar Client updates.",
+#                     color=discord.Color.red()
+#                 )
+#                 await interaction.followup.send(embed=embed, ephemeral=True)
+#                 return
+#             
+#             success = lunar_client_monitor.set_updates_channel(interaction.guild_id, channel.id)
+#             
+#             if success:
+#                 embed = discord.Embed(
+#                     title="🌙 Lunar Client Updates Configured",
+#                     description=f"Lunar Client updates will now be sent to {channel.mention}",
+#                     color=discord.Color.from_rgb(139, 69, 255),
+#                     timestamp=discord.utils.utcnow()
+#                 )
+#                 
+#                 embed.add_field(
+#                     name="📋 What You'll Receive",
+#                     value="• 🛒 Shop updates and new items\n• 🔥 Version releases and changelogs\n• 📢 Official announcements\n• 📰 News and community updates",
+#                     inline=False
+#                 )
+#                 
+#                 embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
+#                 embed.set_footer(text="Use '/lunar-client settings' to customize update types")
+#                 
+#                 await interaction.followup.send(embed=embed, ephemeral=True)
+#                 
                 # Send test notification to the channel
-                test_embed = discord.Embed(
-                    title="🌙 Lunar Client Updates Active",
-                    description="This channel will now receive Lunar Client updates including shop changes, version releases, and announcements.",
-                    color=discord.Color.from_rgb(139, 69, 255),
-                    timestamp=discord.utils.utcnow()
-                )
-                test_embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
-                test_embed.set_footer(text="Lunar Client Monitor • Channel Configured")
-                
-                await channel.send(embed=test_embed)
-            else:
-                embed = discord.Embed(
-                    title="❌ Configuration Failed",
-                    description="Failed to configure Lunar Client updates channel.",
-                    color=discord.Color.red()
-                )
-                await interaction.followup.send(embed=embed, ephemeral=True)
-        
-        elif action == "settings":
-            config = lunar_client_monitor.get_guild_config(interaction.guild_id)
-            
-            embed = discord.Embed(
-                title="🌙 Lunar Client Update Settings",
-                description=f"Configure update preferences for **{interaction.guild.name}**",
-                color=discord.Color.from_rgb(139, 69, 255),
-                timestamp=discord.utils.utcnow()
-            )
-            
-            if config and config.get('updates_channel_id'):
-                channel = interaction.guild.get_channel(config['updates_channel_id'])
-                embed.add_field(
-                    name="📍 Updates Channel",
-                    value=channel.mention if channel else "Channel not found",
-                    inline=False
-                )
-                
+#                 test_embed = discord.Embed(
+#                     title="🌙 Lunar Client Updates Active",
+#                     description="This channel will now receive Lunar Client updates including shop changes, version releases, and announcements.",
+#                     color=discord.Color.from_rgb(139, 69, 255),
+#                     timestamp=discord.utils.utcnow()
+#                 )
+#                 test_embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
+#                 test_embed.set_footer(text="Lunar Client Monitor • Channel Configured")
+#                 
+#                 await channel.send(embed=test_embed)
+#             else:
+#                 embed = discord.Embed(
+#                     title="❌ Configuration Failed",
+#                     description="Failed to configure Lunar Client updates channel.",
+#                     color=discord.Color.red()
+#                 )
+#                 await interaction.followup.send(embed=embed, ephemeral=True)
+#         
+#         elif action == "settings":
+#             config = lunar_client_monitor.get_guild_config(interaction.guild_id)
+#             
+#             embed = discord.Embed(
+#                 title="🌙 Lunar Client Update Settings",
+#                 description=f"Configure update preferences for **{interaction.guild.name}**",
+#                 color=discord.Color.from_rgb(139, 69, 255),
+#                 timestamp=discord.utils.utcnow()
+#             )
+#             
+#             if config and config.get('updates_channel_id'):
+#                 channel = interaction.guild.get_channel(config['updates_channel_id'])
+#                 embed.add_field(
+#                     name="📍 Updates Channel",
+#                     value=channel.mention if channel else "Channel not found",
+#                     inline=False
+#                 )
+#                 
                 # Show current settings with status indicators
-                shop_status = "🟢 Enabled" if config.get('shop_updates', True) else "🔴 Disabled"
-                version_status = "🟢 Enabled" if config.get('version_updates', True) else "🔴 Disabled"
-                announcement_status = "🟢 Enabled" if config.get('announcement_updates', True) else "🔴 Disabled"
-                news_status = "🟢 Enabled" if config.get('news_updates', True) else "🔴 Disabled"
-                
-                embed.add_field(
-                    name="⚙️ Current Settings",
-                    value=f"🛒 Shop Updates: {shop_status}\n🔄 Version Updates: {version_status}\n📢 Announcements: {announcement_status}\n📰 News Updates: {news_status}",
-                    inline=False
-                )
-            else:
-                embed.add_field(
-                    name="⚠️ Not Configured",
-                    value="Use '/lunar-client set-channel' to configure updates first",
-                    inline=False
-                )
-            
-            embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
-            embed.set_footer(text="Click buttons below to toggle update types")
-            
-            view = LunarClientSettingsView(lunar_client_monitor, interaction.guild_id)
-            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
-        
-        elif action == "test":
-            config = lunar_client_monitor.get_guild_config(interaction.guild_id)
-            
-            if not config or not config.get('updates_channel_id'):
-                embed = discord.Embed(
-                    title="⚠️ No Channel Configured",
-                    description="Please configure an updates channel first using '/lunar-client set-channel'",
-                    color=discord.Color.orange()
-                )
-                await interaction.followup.send(embed=embed, ephemeral=True)
-                return
-            
-            embed = discord.Embed(
-                title="🌙 Lunar Client Test Updates",
-                description="Send test updates to see how they'll look in your channel",
-                color=discord.Color.from_rgb(139, 69, 255),
-                timestamp=discord.utils.utcnow()
-            )
-            
-            embed.add_field(
-                name="🧪 Available Tests",
-                value="• 🛒 Shop update with new/updated items\n• 🔥 Version release with changelog\n• 📢 Official announcement",
-                inline=False
-            )
-            
-            channel = interaction.guild.get_channel(config['updates_channel_id'])
-            embed.add_field(
-                name="📍 Target Channel",
-                value=channel.mention if channel else "Channel not found",
-                inline=False
-            )
-            
-            embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
-            embed.set_footer(text="Test embeds will be marked as (TEST)")
-            
-            view = LunarClientTestView(lunar_client_monitor, interaction.guild_id)
-            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
-        
-        elif action == "status":
-            config = lunar_client_monitor.get_guild_config(interaction.guild_id)
-            stats = lunar_client_monitor.get_update_stats(interaction.guild_id)
-            
-            embed = discord.Embed(
-                title="🌙 Lunar Client Monitor Status",
-                color=discord.Color.from_rgb(139, 69, 255),
-                timestamp=discord.utils.utcnow()
-            )
-            
+#                 shop_status = "🟢 Enabled" if config.get('shop_updates', True) else "🔴 Disabled"
+#                 version_status = "🟢 Enabled" if config.get('version_updates', True) else "🔴 Disabled"
+#                 announcement_status = "🟢 Enabled" if config.get('announcement_updates', True) else "🔴 Disabled"
+#                 news_status = "🟢 Enabled" if config.get('news_updates', True) else "🔴 Disabled"
+#                 
+#                 embed.add_field(
+#                     name="⚙️ Current Settings",
+#                     value=f"🛒 Shop Updates: {shop_status}\n🔄 Version Updates: {version_status}\n📢 Announcements: {announcement_status}\n📰 News Updates: {news_status}",
+#                     inline=False
+#                 )
+#             else:
+#                 embed.add_field(
+#                     name="⚠️ Not Configured",
+#                     value="Use '/lunar-client set-channel' to configure updates first",
+#                     inline=False
+#                 )
+#             
+#             embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
+#             embed.set_footer(text="Click buttons below to toggle update types")
+#             
+#             view = LunarClientSettingsView(lunar_client_monitor, interaction.guild_id)
+#             await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+#         
+#         elif action == "test":
+#             config = lunar_client_monitor.get_guild_config(interaction.guild_id)
+#             
+#             if not config or not config.get('updates_channel_id'):
+#                 embed = discord.Embed(
+#                     title="⚠️ No Channel Configured",
+#                     description="Please configure an updates channel first using '/lunar-client set-channel'",
+#                     color=discord.Color.orange()
+#                 )
+#                 await interaction.followup.send(embed=embed, ephemeral=True)
+#                 return
+#             
+#             embed = discord.Embed(
+#                 title="🌙 Lunar Client Test Updates",
+#                 description="Send test updates to see how they'll look in your channel",
+#                 color=discord.Color.from_rgb(139, 69, 255),
+#                 timestamp=discord.utils.utcnow()
+#             )
+#             
+#             embed.add_field(
+#                 name="🧪 Available Tests",
+#                 value="• 🛒 Shop update with new/updated items\n• 🔥 Version release with changelog\n• 📢 Official announcement",
+#                 inline=False
+#             )
+#             
+#             channel = interaction.guild.get_channel(config['updates_channel_id'])
+#             embed.add_field(
+#                 name="📍 Target Channel",
+#                 value=channel.mention if channel else "Channel not found",
+#                 inline=False
+#             )
+#             
+#             embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
+#             embed.set_footer(text="Test embeds will be marked as (TEST)")
+#             
+#             view = LunarClientTestView(lunar_client_monitor, interaction.guild_id)
+#             await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+#         
+#         elif action == "status":
+#             config = lunar_client_monitor.get_guild_config(interaction.guild_id)
+#             stats = lunar_client_monitor.get_update_stats(interaction.guild_id)
+#             
+#             embed = discord.Embed(
+#                 title="🌙 Lunar Client Monitor Status",
+#                 color=discord.Color.from_rgb(139, 69, 255),
+#                 timestamp=discord.utils.utcnow()
+#             )
+#             
             # Configuration status
-            if config and config.get('updates_channel_id'):
-                channel = interaction.guild.get_channel(config['updates_channel_id'])
-                config_status = f"✅ Configured\n📍 Channel: {channel.mention if channel else 'Not found'}"
-            else:
-                config_status = "❌ Not configured\nUse '/lunar-client set-channel' to set up"
-            
-            embed.add_field(
-                name="⚙️ Configuration",
-                value=config_status,
-                inline=True
-            )
-            
+#             if config and config.get('updates_channel_id'):
+#                 channel = interaction.guild.get_channel(config['updates_channel_id'])
+#                 config_status = f"✅ Configured\n📍 Channel: {channel.mention if channel else 'Not found'}"
+#             else:
+#                 config_status = "❌ Not configured\nUse '/lunar-client set-channel' to set up"
+#             
+#             embed.add_field(
+#                 name="⚙️ Configuration",
+#                 value=config_status,
+#                 inline=True
+#             )
+#             
             # Monitoring status
-            monitor_status = "🟢 Active" if lunar_client_monitor.monitoring_active else "🔴 Inactive"
-            embed.add_field(
-                name="📡 Monitoring",
-                value=f"{monitor_status}\nChecking every 5 minutes",
-                inline=True
-            )
-            
+#             monitor_status = "🟢 Active" if lunar_client_monitor.monitoring_active else "🔴 Inactive"
+#             embed.add_field(
+#                 name="📡 Monitoring",
+#                 value=f"{monitor_status}\nChecking every 5 minutes",
+#                 inline=True
+#             )
+#             
             # Statistics
-            embed.add_field(
-                name="📊 Statistics",
-                value=f"**Total Updates:** {stats['total_updates']}\n**Categories:** {len(stats['by_type'])} tracked",
-                inline=True
-            )
-            
+#             embed.add_field(
+#                 name="📊 Statistics",
+#                 value=f"**Total Updates:** {stats['total_updates']}\n**Categories:** {len(stats['by_type'])} tracked",
+#                 inline=True
+#             )
+#             
             # Update types status
-            if config:
-                type_status = []
-                if config.get('shop_updates', True):
-                    type_status.append("🛒 Shop")
-                if config.get('version_updates', True):
-                    type_status.append("🔄 Versions")
-                if config.get('announcement_updates', True):
-                    type_status.append("📢 Announcements")
-                if config.get('news_updates', True):
-                    type_status.append("📰 News")
-                
-                enabled_types = " • ".join(type_status) if type_status else "None"
-                embed.add_field(
-                    name="📋 Enabled Update Types",
-                    value=enabled_types,
-                    inline=False
-                )
-            
+#             if config:
+#                 type_status = []
+#                 if config.get('shop_updates', True):
+#                     type_status.append("🛒 Shop")
+#                 if config.get('version_updates', True):
+#                     type_status.append("🔄 Versions")
+#                 if config.get('announcement_updates', True):
+#                     type_status.append("📢 Announcements")
+#                 if config.get('news_updates', True):
+#                     type_status.append("📰 News")
+#                 
+#                 enabled_types = " • ".join(type_status) if type_status else "None"
+#                 embed.add_field(
+#                     name="📋 Enabled Update Types",
+#                     value=enabled_types,
+#                     inline=False
+#                 )
+#             
             # Recent activity
-            if stats['recent']:
-                recent_list = []
-                for update_type, title, created_at in stats['recent'][:3]:
-                    recent_list.append(f"• {update_type.title()}: {title[:30]}...")
-                
-                embed.add_field(
-                    name="🕒 Recent Activity",
-                    value="\n".join(recent_list) if recent_list else "No recent activity",
-                    inline=False
-                )
-            
-            embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
-            embed.set_footer(text="Lunar Client Monitor • Status Overview")
-            
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            
-    except Exception as e:
-        logger.error(f"Error in lunar-client command: {e}")
-        embed = discord.Embed(
-            title="❌ Error",
-            description="An error occurred while processing the Lunar Client command.",
-            color=discord.Color.red()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
-
+#             if stats['recent']:
+#                 recent_list = []
+#                 for update_type, title, created_at in stats['recent'][:3]:
+#                     recent_list.append(f"• {update_type.title()}: {title[:30]}...")
+#                 
+#                 embed.add_field(
+#                     name="🕒 Recent Activity",
+#                     value="\n".join(recent_list) if recent_list else "No recent activity",
+#                     inline=False
+#                 )
+#             
+#             embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
+#             embed.set_footer(text="Lunar Client Monitor • Status Overview")
+#             
+#             await interaction.followup.send(embed=embed, ephemeral=True)
+#             
+#     except Exception as e:
+#         logger.error(f"Error in lunar-client command: {e}")
+#         embed = discord.Embed(
+#             title="❌ Error",
+#             description="An error occurred while processing the Lunar Client command.",
+#             color=discord.Color.red()
+#         )
+#         await interaction.followup.send(embed=embed, ephemeral=True)
+# 
 # ==================== MINECRAFT REALM MANAGEMENT ====================
-
-
-
+# 
+# 
+# 
 # ==================== HTTP SERVER FOR DEPLOYMENT ====================
-
+# 
 async def health_check(request):
     """Simple health check endpoint for deployment"""
     return web.Response(text="Discord Bot is running", status=200)
