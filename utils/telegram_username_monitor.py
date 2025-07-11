@@ -349,6 +349,8 @@ class TelegramUsernameMonitor:
                     logger.info(f"Monitoring check for {username}: current={current_status.get('status')}, last={last_status}")
                     
 
+                    
+
                     # Update database
                     await self.update_username_status(username, guild_id, current_status, last_status)
                     
