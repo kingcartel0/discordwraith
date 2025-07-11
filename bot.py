@@ -900,6 +900,7 @@ async def sync_slash_commands():
     # Initialize Telegram Username Monitoring system
     global telegram_monitor
     telegram_monitor = TelegramUsernameMonitor()
+    telegram_monitor.bot = bot  # Pass bot instance for Discord notifications
     await telegram_monitor.start_monitoring()
     logger.info("Telegram username monitoring system initialized and started")
     

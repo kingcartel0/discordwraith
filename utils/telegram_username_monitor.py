@@ -457,11 +457,105 @@ class TelegramUsernameMonitor:
     async def send_username_change_notification(self, guild_id: int, username: str, old_status: str, new_status: str, status_data: Dict):
         """Send notification about username change"""
         try:
-            # This will be implemented to send Discord notifications
-            # For now, just log the change
             logger.info(f"Username change detected: {username} changed from {old_status} to {new_status} in guild {guild_id}")
             
-            # Store notification data for Discord bot to pick up
+            # Get guild configuration
+            guild_config = self.get_guild_monitoring_config(guild_id)
+            if not guild_config:
+                logger.warning(f"No monitoring configuration found for guild {guild_id}")
+                return
+            
+            # Check if we should send notifications for this change type
+            notification_types = guild_config.get('notification_types', [])
+            change_type = 'available' if new_status == 'available' else 'taken'
+            
+            if change_type not in notification_types:
+                logger.info(f"Notification type '{change_type}' not enabled for guild {guild_id}")
+                return
+            
+            # Import Discord here to avoid circular imports
+            try:
+                import discord
+            except ImportError:
+                logger.error("Discord.py not available for notifications")
+                return
+            
+            # Get the Discord bot instance if available
+            if hasattr(self, 'bot') and self.bot:
+                try:
+                    guild = self.bot.get_guild(guild_id)
+                    if not guild:
+                        logger.warning(f"Guild {guild_id} not found")
+                        return
+                    
+                    channel_id = guild_config.get('monitoring_channel_id') or guild_config.get('channel_id')
+                    channel = guild.get_channel(channel_id)
+                    if not channel:
+                        logger.warning(f"Channel {channel_id} not found in guild {guild_id}")
+                        return
+                    
+                    # Create notification embed
+                    if new_status == 'available':
+                        embed = discord.Embed(
+                            title="🟢 Username Available!",
+                            description=f"The username **@{username}** is now available for registration!",
+                            color=discord.Color.green(),
+                            timestamp=datetime.now()
+                        )
+                        embed.add_field(
+                            name="Status Change",
+                            value=f"{old_status.title()} → Available",
+                            inline=True
+                        )
+                    else:
+                        embed = discord.Embed(
+                            title="🔴 Username Taken",
+                            description=f"The username **@{username}** has been taken by someone",
+                            color=discord.Color.red(),
+                            timestamp=datetime.now()
+                        )
+                        embed.add_field(
+                            name="Status Change",
+                            value=f"{old_status.title()} → Taken",
+                            inline=True
+                        )
+                    
+                    # Add confidence and method info
+                    embed.add_field(
+                        name="Confidence",
+                        value=f"{status_data.get('confidence', 0):.0%}",
+                        inline=True
+                    )
+                    
+                    embed.add_field(
+                        name="Detection Method",
+                        value=status_data.get('method', 'unknown'),
+                        inline=True
+                    )
+                    
+                    # Add profile info if available
+                    if 'profile_data' in status_data and status_data['profile_data']:
+                        profile = status_data['profile_data']
+                        if profile.get('display_name'):
+                            embed.add_field(
+                                name="Profile Info",
+                                value=f"**Name:** {profile['display_name']}\n**Type:** {'Channel' if profile.get('is_channel') else 'User/Group'}",
+                                inline=False
+                            )
+                    
+                    embed.set_thumbnail(url="https://telegram.org/img/t_logo.png")
+                    embed.set_footer(text=f"Telegram Username Monitor • Checked at {datetime.now().strftime('%H:%M UTC')}")
+                    
+                    # Send the notification
+                    await channel.send(embed=embed)
+                    logger.info(f"Sent username change notification for @{username} to channel {channel.name}")
+                    
+                except Exception as e:
+                    logger.error(f"Error sending Discord notification: {e}")
+            else:
+                logger.warning("Bot instance not available for notifications")
+            
+            # Store notification data in database
             conn = self.get_db_connection()
             cursor = conn.cursor()
             
