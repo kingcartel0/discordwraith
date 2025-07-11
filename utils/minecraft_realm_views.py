@@ -29,6 +29,15 @@ class MinecraftUsernameModal(discord.ui.Modal):
                 required=True
             )
             self.add_item(self.minecraft_username)
+            
+            self.invitation_code = discord.ui.TextInput(
+                label="Invitation Code (Optional)",
+                placeholder="Enter invitation code for instant approval",
+                min_length=0,
+                max_length=20,
+                required=False
+            )
+            self.add_item(self.invitation_code)
         
         if action_type == "remove":
             self.removal_reason = discord.ui.TextInput(
@@ -49,8 +58,9 @@ class MinecraftUsernameModal(discord.ui.Modal):
         try:
             if self.action_type == "invite":
                 username = self.minecraft_username.value.strip()
+                invitation_code = self.invitation_code.value.strip() if hasattr(self, 'invitation_code') and self.invitation_code.value else None
                 success, message = self.realm_system.request_realm_invite(
-                    guild_id, user_id, username
+                    guild_id, user_id, username, invitation_code
                 )
                 
                 if success:
