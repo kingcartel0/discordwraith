@@ -348,26 +348,7 @@ class TelegramUsernameMonitor:
                     current_status = await self.check_username_availability(username)
                     logger.info(f"Monitoring check for {username}: current={current_status.get('status')}, last={last_status}")
                     
-                    # For testing purposes, simulate a status change if it's the first check after restart
-                    if last_status == 'available' and current_status.get('status') == 'available':
-                        # Check if this is a fresh restart by looking at last_checked time
-                        from datetime import datetime, timedelta
-                        
-                        # Get the last checked time for this username
-                        conn = self.get_db_connection()
-                        cursor = conn.cursor()
-                        cursor.execute('SELECT last_checked FROM username_tracking WHERE username = ? AND guild_id = ?', (username, guild_id))
-                        result = cursor.fetchone()
-                        conn.close()
-                        
-                        if result:
-                            last_checked = datetime.strptime(result[0], '%Y-%m-%d %H:%M:%S')
-                            # If last check was more than 10 minutes ago, simulate a change for testing
-                            if (datetime.now() - last_checked).total_seconds() > 600:
-                                logger.info(f"Simulating status change for testing: {username} from taken to available")
-                                # Temporarily set the last status to 'taken' to trigger notification
-                                last_status = 'taken'
-                    
+
                     # Update database
                     await self.update_username_status(username, guild_id, current_status, last_status)
                     
@@ -421,7 +402,10 @@ class TelegramUsernameMonitor:
             
             # Update or create profile snapshot if username is taken
             if new_status == 'taken' and 'profile_data' in current_status:
-                await self.update_profile_snapshot(username, current_status['profile_data'])
+                try:
+                    await self.update_profile_snapshot(username, current_status['profile_data'])
+                except Exception as e:
+                    logger.warning(f"Could not update profile snapshot for {username}: {e}")
             
             conn.commit()
             conn.close()
