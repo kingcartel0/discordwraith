@@ -12,11 +12,39 @@ class TelegramMonitorView(discord.ui.View):
     def __init__(self, telegram_monitor):
         super().__init__(timeout=300)
         self.telegram_monitor = telegram_monitor
+        
+    async def on_timeout(self):
+        """Handle view timeout"""
+        for item in self.children:
+            item.disabled = True
+        
+    async def on_error(self, interaction: discord.Interaction, error: Exception, item: discord.ui.Item):
+        """Handle interaction errors"""
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"Telegram monitor view error: {error}")
+        
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.defer()
+            
+            embed = discord.Embed(
+                title="❌ Error",
+                description="An error occurred while processing this interaction.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        except Exception as response_error:
+            logger.error(f"Failed to send error response: {response_error}")
     
     @discord.ui.button(label="📊 Monitor Stats", style=discord.ButtonStyle.primary, emoji="📊")
     async def monitor_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Show monitoring statistics"""
-        await interaction.response.defer()
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.defer()
+        except (discord.InteractionResponded, discord.NotFound):
+            return
         
         stats = self.telegram_monitor.get_monitoring_stats(interaction.guild_id)
         
@@ -54,7 +82,11 @@ class TelegramMonitorView(discord.ui.View):
     @discord.ui.button(label="📝 Tracked List", style=discord.ButtonStyle.secondary, emoji="📝")
     async def tracked_list(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Show list of tracked usernames"""
-        await interaction.response.defer()
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.defer()
+        except (discord.InteractionResponded, discord.NotFound):
+            return
         
         tracked_usernames = self.telegram_monitor.get_guild_tracked_usernames(interaction.guild_id)
         
