@@ -41,103 +41,157 @@ class TelegramMonitorView(discord.ui.View):
     async def monitor_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Show monitoring statistics"""
         try:
-            if not interaction.response.is_done():
-                await interaction.response.defer()
-        except (discord.InteractionResponded, discord.NotFound):
-            return
-        
-        stats = self.telegram_monitor.get_monitoring_stats(interaction.guild_id)
-        
-        embed = discord.Embed(
-            title="📊 Telegram Username Monitoring Stats",
-            description="Current monitoring statistics for this server",
-            color=discord.Color.blue(),
-            timestamp=datetime.now()
-        )
-        
-        embed.add_field(
-            name="📋 Tracking Overview",
-            value=f"• **Total Tracked:** {stats['tracked_count']}\n• **Available:** {stats['available_count']}\n• **Taken:** {stats['taken_count']}",
-            inline=True
-        )
-        
-        embed.add_field(
-            name="🔄 Recent Activity",
-            value=f"• **Changes (24h):** {stats['recent_changes']}\n• **Active Monitoring:** {'✅' if self.telegram_monitor.monitoring_active else '❌'}",
-            inline=True
-        )
-        
-        if stats['active_usernames']:
-            active_list = "\n".join([f"• @{u['username']} ({u['change_count']} changes)" for u in stats['active_usernames']])
-            embed.add_field(
-                name="🏆 Most Active Usernames",
-                value=active_list,
-                inline=False
+            # First check if we can respond
+            if interaction.response.is_done():
+                return
+                
+            # Defer immediately to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+            
+            # Get stats with error handling
+            try:
+                stats = self.telegram_monitor.get_monitoring_stats(interaction.guild_id)
+            except Exception as e:
+                logger.error(f"Error getting monitoring stats: {e}")
+                await interaction.followup.send(
+                    "❌ **Error retrieving monitoring statistics**\n"
+                    "Please try again in a moment.",
+                    ephemeral=True
+                )
+                return
+            
+            embed = discord.Embed(
+                title="📊 Telegram Username Monitoring Stats",
+                description="Current monitoring statistics for this server",
+                color=discord.Color.blue(),
+                timestamp=datetime.now()
             )
-        
-        embed.set_footer(text="Updates every 5 minutes")
-        
-        await interaction.followup.send(embed=embed, ephemeral=True)
+            
+            embed.add_field(
+                name="📋 Tracking Overview",
+                value=f"• **Total Tracked:** {stats['tracked_count']}\n• **Available:** {stats['available_count']}\n• **Taken:** {stats['taken_count']}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🔄 Recent Activity",
+                value=f"• **Changes (24h):** {stats['recent_changes']}\n• **Active Monitoring:** {'✅' if self.telegram_monitor.monitoring_active else '❌'}",
+                inline=True
+            )
+            
+            if stats['active_usernames']:
+                active_list = "\n".join([f"• @{u['username']} ({u['change_count']} changes)" for u in stats['active_usernames']])
+                embed.add_field(
+                    name="🏆 Most Active Usernames",
+                    value=active_list,
+                    inline=False
+                )
+            
+            embed.set_footer(text="Updates every 5 minutes")
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error in monitor_stats button: {e}")
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        "❌ **Error retrieving monitoring statistics**\n"
+                        "Please try again in a moment.",
+                        ephemeral=True
+                    )
+                else:
+                    await interaction.followup.send(
+                        "❌ **Error retrieving monitoring statistics**\n"
+                        "Please try again in a moment.",
+                        ephemeral=True
+                    )
+            except Exception as response_error:
+                logger.error(f"Failed to send error response: {response_error}")
     
     @discord.ui.button(label="📝 Tracked List", style=discord.ButtonStyle.secondary, emoji="📝")
     async def tracked_list(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Show list of tracked usernames"""
         try:
-            if not interaction.response.is_done():
-                await interaction.response.defer()
-        except (discord.InteractionResponded, discord.NotFound):
-            return
-        
-        tracked_usernames = self.telegram_monitor.get_guild_tracked_usernames(interaction.guild_id)
-        
-        if not tracked_usernames:
+            if interaction.response.is_done():
+                return
+                
+            await interaction.response.defer(ephemeral=True)
+            
+            try:
+                tracked_usernames = self.telegram_monitor.get_guild_tracked_usernames(interaction.guild_id)
+            except Exception as e:
+                logger.error(f"Error getting tracked usernames: {e}")
+                await interaction.followup.send(
+                    "❌ **Error retrieving tracked usernames**\nPlease try again in a moment.",
+                    ephemeral=True
+                )
+                return
+            
+            if not tracked_usernames:
+                embed = discord.Embed(
+                    title="📝 Tracked Usernames",
+                    description="No usernames are currently being tracked.\nUse `/telegram-monitor add @username` to start tracking.",
+                    color=discord.Color.orange()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
             embed = discord.Embed(
                 title="📝 Tracked Usernames",
-                description="No usernames are currently being tracked.\nUse `/telegram-monitor add @username` to start tracking.",
-                color=discord.Color.orange()
+                description=f"Currently tracking {len(tracked_usernames)} usernames",
+                color=discord.Color.green(),
+                timestamp=datetime.now()
             )
+            
+            # Group by status
+            available = [u for u in tracked_usernames if u['status'] == 'available']
+            taken = [u for u in tracked_usernames if u['status'] == 'taken']
+            unknown = [u for u in tracked_usernames if u['status'] == 'unknown']
+            
+            if available:
+                available_list = "\n".join([f"• @{u['username']} (changes: {u['change_count']})" for u in available[:10]])
+                embed.add_field(
+                    name="🟢 Available Usernames",
+                    value=available_list + (f"\n... and {len(available) - 10} more" if len(available) > 10 else ""),
+                    inline=False
+                )
+            
+            if taken:
+                taken_list = "\n".join([f"• @{u['username']} (changes: {u['change_count']})" for u in taken[:10]])
+                embed.add_field(
+                    name="🔴 Taken Usernames",
+                    value=taken_list + (f"\n... and {len(taken) - 10} more" if len(taken) > 10 else ""),
+                    inline=False
+                )
+            
+            if unknown:
+                unknown_list = "\n".join([f"• @{u['username']}" for u in unknown[:5]])
+                embed.add_field(
+                    name="⚪ Unknown Status",
+                    value=unknown_list + (f"\n... and {len(unknown) - 5} more" if len(unknown) > 5 else ""),
+                    inline=False
+                )
+            
+            embed.set_footer(text="Click 'Username History' to see change details")
+            
             await interaction.followup.send(embed=embed, ephemeral=True)
-            return
-        
-        embed = discord.Embed(
-            title="📝 Tracked Usernames",
-            description=f"Currently tracking {len(tracked_usernames)} usernames",
-            color=discord.Color.green(),
-            timestamp=datetime.now()
-        )
-        
-        # Group by status
-        available = [u for u in tracked_usernames if u['status'] == 'available']
-        taken = [u for u in tracked_usernames if u['status'] == 'taken']
-        unknown = [u for u in tracked_usernames if u['status'] == 'unknown']
-        
-        if available:
-            available_list = "\n".join([f"• @{u['username']} (changes: {u['change_count']})" for u in available[:10]])
-            embed.add_field(
-                name="🟢 Available Usernames",
-                value=available_list + (f"\n... and {len(available) - 10} more" if len(available) > 10 else ""),
-                inline=False
-            )
-        
-        if taken:
-            taken_list = "\n".join([f"• @{u['username']} (changes: {u['change_count']})" for u in taken[:10]])
-            embed.add_field(
-                name="🔴 Taken Usernames",
-                value=taken_list + (f"\n... and {len(taken) - 10} more" if len(taken) > 10 else ""),
-                inline=False
-            )
-        
-        if unknown:
-            unknown_list = "\n".join([f"• @{u['username']}" for u in unknown[:5]])
-            embed.add_field(
-                name="⚪ Unknown Status",
-                value=unknown_list + (f"\n... and {len(unknown) - 5} more" if len(unknown) > 5 else ""),
-                inline=False
-            )
-        
-        embed.set_footer(text="Click 'Username History' to see change details")
-        
-        await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error in tracked_list button: {e}")
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        "❌ **Error retrieving tracked usernames**\nPlease try again in a moment.",
+                        ephemeral=True
+                    )
+                else:
+                    await interaction.followup.send(
+                        "❌ **Error retrieving tracked usernames**\nPlease try again in a moment.",
+                        ephemeral=True
+                    )
+            except Exception as response_error:
+                logger.error(f"Failed to send error response: {response_error}")
     
     @discord.ui.button(label="🔍 Username History", style=discord.ButtonStyle.secondary, emoji="🔍")
     async def username_history(self, interaction: discord.Interaction, button: discord.ui.Button):
