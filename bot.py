@@ -3155,7 +3155,9 @@ async def telegram_monitor(interaction: discord.Interaction, action: str, userna
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
         
-        await interaction.response.defer()
+        # Defer the interaction early to prevent timeout
+        if not interaction.response.is_done():
+            await interaction.response.defer()
         
         if action == "dashboard":
             # Show monitoring dashboard
@@ -3481,14 +3483,26 @@ async def telegram_monitor(interaction: discord.Interaction, action: str, userna
             
             await interaction.followup.send(embed=embed, ephemeral=True)
         
+    except discord.InteractionResponded:
+        logger.debug("Telegram monitor interaction already responded to")
+        return
+    except discord.NotFound:
+        logger.warning("Telegram monitor interaction not found (timeout)")
+        return
     except Exception as e:
         logger.error(f"Error in telegram-monitor command: {e}")
-        embed = discord.Embed(
-            title="❌ Error",
-            description="An error occurred while processing the Telegram monitor command.",
-            color=discord.Color.red()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.defer()
+            
+            embed = discord.Embed(
+                title="❌ Error",
+                description="An error occurred while processing the Telegram monitor command.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        except Exception as response_error:
+            logger.error(f"Failed to send error response for telegram-monitor: {response_error}")
 
 @bot.tree.command(name="status", description="Check your current verification status")
 async def slash_status(interaction: discord.Interaction):
