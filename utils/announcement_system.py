@@ -222,10 +222,10 @@ class AnnouncementSystem:
             # Calculate scaling factor based on image dimensions
             scale_factor = min(original_width / 1200, original_height / 600)
             
-            # Calculate responsive font sizes - made much larger for better readability
-            title_size = max(int(80 * scale_factor), 48)  # Minimum 48px (increased from 24px)
-            content_size = max(int(48 * scale_factor), 28)  # Minimum 28px (increased from 16px)
-            subtitle_size = max(int(36 * scale_factor), 22)  # Minimum 22px (increased from 14px)
+            # Calculate responsive font sizes - much larger for better readability
+            title_size = max(int(120 * scale_factor), 72)  # Minimum 72px - very large and bold
+            content_size = max(int(68 * scale_factor), 42)  # Minimum 42px - significantly larger
+            subtitle_size = max(int(48 * scale_factor), 32)  # Minimum 32px - larger subtitle
             
             # Try to load custom fonts, fallback to default
             try:
@@ -241,15 +241,15 @@ class AnnouncementSystem:
                             raise Exception("Custom font download failed")
                     except Exception as e:
                         logger.error(f"Error loading custom font: {e}")
-                        # Fallback to system fonts
+                        # Fallback to bold system fonts
                         title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", title_size)
-                        content_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", content_size)
-                        subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", subtitle_size)
+                        content_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", content_size)
+                        subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", subtitle_size)
                 else:
-                    # Use system fonts
+                    # Use bold system fonts for modern look
                     title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", title_size)
-                    content_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", content_size)
-                    subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", subtitle_size)
+                    content_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", content_size)
+                    subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", subtitle_size)
             except:
                 title_font = ImageFont.load_default()
                 content_font = ImageFont.load_default()
@@ -264,9 +264,9 @@ class AnnouncementSystem:
             except:
                 color_rgb = (114, 137, 218)
             
-            # Calculate text wrapping and positioning based on image dimensions - adjusted for larger fonts
-            title_wrap_width = max(int(25 * scale_factor), 15)  # Minimum 15 characters (increased to accommodate larger fonts)
-            content_wrap_width = max(int(60 * scale_factor), 30)  # Minimum 30 characters (increased for better readability)
+            # Calculate text wrapping and positioning based on image dimensions - adjusted for much larger fonts
+            title_wrap_width = max(int(20 * scale_factor), 12)  # Minimum 12 characters (adjusted for very large fonts)
+            content_wrap_width = max(int(45 * scale_factor), 25)  # Minimum 25 characters (adjusted for larger content fonts)
             
             # Draw title with speaker icon and bright pink color
             title_lines = textwrap.wrap(title, width=title_wrap_width)
@@ -287,28 +287,14 @@ class AnnouncementSystem:
                 # Center text
                 x = (original_width - text_width) // 2
                 
-                # Draw subtle glow effect for pink text (multiple layers for smooth glow)
-                glow_colors = [
-                    (240, 180, 220),  # Light pink for outer glow
-                    (250, 200, 240),  # Lighter pink
-                    (255, 220, 255)   # Very light pink for inner glow
-                ]
+                # Draw clean bold bright pink text with subtle outline for readability
+                # Simple black outline for contrast
+                draw.text((x-2, y_offset-2), title_with_icon, font=title_font, fill=(0, 0, 0))
+                draw.text((x+2, y_offset-2), title_with_icon, font=title_font, fill=(0, 0, 0))
+                draw.text((x-2, y_offset+2), title_with_icon, font=title_font, fill=(0, 0, 0))
+                draw.text((x+2, y_offset+2), title_with_icon, font=title_font, fill=(0, 0, 0))
                 
-                for i, glow_color in enumerate(glow_colors):
-                    offset = len(glow_colors) - i
-                    for gx in range(-offset, offset + 1):
-                        for gy in range(-offset, offset + 1):
-                            if gx != 0 or gy != 0:  # Skip center position
-                                draw.text((x + gx, y_offset + gy), title_with_icon, font=title_font, fill=glow_color)
-                
-                # Draw black outline for contrast
-                for adj in range(2):
-                    draw.text((x-adj, y_offset-adj), title_with_icon, font=title_font, fill=(0, 0, 0))
-                    draw.text((x+adj, y_offset-adj), title_with_icon, font=title_font, fill=(0, 0, 0))
-                    draw.text((x-adj, y_offset+adj), title_with_icon, font=title_font, fill=(0, 0, 0))
-                    draw.text((x+adj, y_offset+adj), title_with_icon, font=title_font, fill=(0, 0, 0))
-                
-                # Draw main bright pink text
+                # Draw main bright pink text - clean and bold
                 draw.text((x, y_offset), title_with_icon, font=title_font, fill=(255, 20, 147))  # Bright pink color
                 y_offset += text_height + 10
             
@@ -323,19 +309,14 @@ class AnnouncementSystem:
                 
                 x = (original_width - text_width) // 2
                 
-                # Draw subtle glow for content text
-                for gx in range(-2, 3):
-                    for gy in range(-2, 3):
-                        if gx != 0 or gy != 0:  # Skip center position
-                            draw.text((x + gx, y_offset + gy), line, font=content_font, fill=(220, 220, 220))
+                # Draw clean bold white text with subtle outline for readability
+                # Simple black outline for contrast
+                draw.text((x-2, y_offset-2), line, font=content_font, fill=(0, 0, 0))
+                draw.text((x+2, y_offset-2), line, font=content_font, fill=(0, 0, 0))
+                draw.text((x-2, y_offset+2), line, font=content_font, fill=(0, 0, 0))
+                draw.text((x+2, y_offset+2), line, font=content_font, fill=(0, 0, 0))
                 
-                # Draw black outline for contrast
-                draw.text((x-1, y_offset-1), line, font=content_font, fill=(0, 0, 0))
-                draw.text((x+1, y_offset-1), line, font=content_font, fill=(0, 0, 0))
-                draw.text((x-1, y_offset+1), line, font=content_font, fill=(0, 0, 0))
-                draw.text((x+1, y_offset+1), line, font=content_font, fill=(0, 0, 0))
-                
-                # Draw main text
+                # Draw main white text - clean and bold
                 draw.text((x, y_offset), line, font=content_font, fill=(255, 255, 255))
                 y_offset += text_height + 8
             
