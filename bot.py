@@ -8700,17 +8700,23 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
             # If this was the first name added, automatically change server name
             if is_first_addition and first_added_name and added_count > 0:
                 try:
-                    await interaction.guild.edit(name=first_added_name)
-                    logger.info(f"Changed server name to '{first_added_name}' for guild {interaction.guild.id}")
+                    # Process dynamic tokens in the name (e.g., cryptocurrency prices)
+                    processed_name = await server_name_manager.process_dynamic_name(first_added_name)
+                    await interaction.guild.edit(name=processed_name)
+                    logger.info(f"Changed server name to '{processed_name}' for guild {interaction.guild.id}")
                     name_changed = True
+                    actual_name_used = processed_name
                 except discord.Forbidden:
                     logger.warning(f"No permission to change server name for guild {interaction.guild.id}")
                     name_changed = False
+                    actual_name_used = first_added_name
                 except Exception as e:
                     logger.error(f"Error changing server name: {e}")
                     name_changed = False
+                    actual_name_used = first_added_name
             else:
                 name_changed = False
+                actual_name_used = first_added_name
             
             embed = discord.Embed(
                 title="✅ Names Added",
@@ -8728,7 +8734,7 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
                 if name_changed:
                     embed.add_field(
                         name="🏷️ Server Name Changed",
-                        value=f"Server name automatically changed to: **{first_added_name}**",
+                        value=f"Server name automatically changed to: **{actual_name_used}**",
                         inline=False
                     )
                 else:
