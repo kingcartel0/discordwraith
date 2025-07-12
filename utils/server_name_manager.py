@@ -670,19 +670,19 @@ class ServerNameManager:
             
             is_first_name = cursor.fetchone()[0] == 0
             
-            # Get next order number
+            # Get next order number (0-based)
             cursor.execute('''
-                SELECT MAX(name_order) FROM server_names WHERE guild_id = ?
+                SELECT COUNT(*) FROM server_names WHERE guild_id = ? AND is_active = TRUE
             ''', (guild_id,))
             
-            max_order = cursor.fetchone()[0] or 0
+            next_order = cursor.fetchone()[0]
             
-            # Add new name with explicit is_active
+            # Add new name with explicit is_active and proper 0-based ordering
             cursor.execute('''
                 INSERT INTO server_names 
                 (guild_id, name_text, name_order, created_by, is_active)
                 VALUES (?, ?, ?, ?, TRUE)
-            ''', (guild_id, name_text, max_order + 1, added_by))
+            ''', (guild_id, name_text, next_order, added_by))
             
             conn.commit()
             conn.close()
@@ -700,6 +700,88 @@ class ServerNameManager:
             
         except Exception as e:
             logger.error(f"Error adding server name '{name_text}' for guild {guild_id}: {e}")
+            return False
+    
+    def reorder_names(self, guild_id: int):
+        """Reorder all active names to ensure consistent 0-based ordering"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Get all active names ordered by current order, then by creation time
+            cursor.execute('''
+                SELECT id, name_text FROM server_names 
+                WHERE guild_id = ? AND is_active = TRUE 
+                ORDER BY name_order ASC, created_at ASC
+            ''', (guild_id,))
+            
+            names = cursor.fetchall()
+            
+            # Reorder with 0-based indexing
+            for i, (name_id, name_text) in enumerate(names):
+                cursor.execute('''
+                    UPDATE server_names 
+                    SET name_order = ? 
+                    WHERE id = ?
+                ''', (i, name_id))
+            
+            conn.commit()
+            conn.close()
+            
+            logger.info(f"Reordered {len(names)} server names for guild {guild_id}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error reordering names: {e}")
+            return False
+    
+    def fix_database_inconsistencies(self, guild_id: int):
+        """Fix all database inconsistencies for a guild"""
+        try:
+            # Reorder names to ensure 0-based indexing
+            self.reorder_names(guild_id)
+            
+            # Fix guild config index if it's beyond available names
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Get count of active names
+            cursor.execute('''
+                SELECT COUNT(*) FROM server_names 
+                WHERE guild_id = ? AND is_active = TRUE
+            ''', (guild_id,))
+            
+            active_count = cursor.fetchone()[0]
+            
+            # Get current index
+            cursor.execute('''
+                SELECT current_name_index FROM guild_name_config 
+                WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            config_row = cursor.fetchone()
+            if config_row:
+                current_index = config_row[0]
+                
+                # Fix index if it's beyond available names
+                if current_index >= active_count:
+                    new_index = 0 if active_count > 0 else 0
+                    cursor.execute('''
+                        UPDATE guild_name_config 
+                        SET current_name_index = ? 
+                        WHERE guild_id = ?
+                    ''', (new_index, guild_id))
+                    
+                    logger.info(f"Fixed index for guild {guild_id}: {current_index} -> {new_index}")
+            
+            conn.commit()
+            conn.close()
+            
+            logger.info(f"Fixed database inconsistencies for guild {guild_id}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error fixing database inconsistencies: {e}")
             return False
     
     def remove_server_name(self, guild_id: int, name_text: str) -> bool:
@@ -791,28 +873,30 @@ class ServerNameManager:
                 WHERE guild_id = ?
             ''', (guild_id,))
             
-            # Reset guild configuration
+            # Delete scheduled names
             cursor.execute('''
-                UPDATE guild_name_config 
-                SET rotation_enabled = FALSE,
-                    current_name_index = 0,
-                    rotation_interval_hours = 3,
-                    rotation_mode = 'sequential',
-                    last_rotation = CURRENT_TIMESTAMP
+                DELETE FROM scheduled_names 
                 WHERE guild_id = ?
             ''', (guild_id,))
             
-            # If no configuration exists, create default one
+            # Reset guild configuration completely
             cursor.execute('''
-                INSERT OR IGNORE INTO guild_name_config 
-                (guild_id, rotation_enabled, rotation_interval_hours, rotation_mode, current_name_index)
-                VALUES (?, FALSE, 3, 'sequential', 0)
+                DELETE FROM guild_name_config 
+                WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            # Create fresh default configuration
+            cursor.execute('''
+                INSERT INTO guild_name_config (
+                    guild_id, rotation_enabled, rotation_interval_hours, 
+                    current_name_index, rotation_mode, last_rotation
+                ) VALUES (?, FALSE, 3, 0, 'sequential', CURRENT_TIMESTAMP)
             ''', (guild_id,))
             
             conn.commit()
             conn.close()
             
-            logger.info(f"Reset all server names for guild {guild_id} - completely deleted all names and history")
+            logger.info(f"Reset all server names for guild {guild_id} - clean slate")
             return True
             
         except Exception as e:
