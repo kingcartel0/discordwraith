@@ -44,7 +44,7 @@ class AnnouncementModal(discord.ui.Modal):
         
         # Custom image URL (optional)
         self.image_url_input = discord.ui.TextInput(
-            label="🖼️ Custom Background Image URL (Optional)",
+            label="🖼️ Custom Background URL (Optional)",
             placeholder="https://example.com/your-custom-background.jpg",
             max_length=500,
             required=False
@@ -53,7 +53,7 @@ class AnnouncementModal(discord.ui.Modal):
         
         # Additional options
         self.options_input = discord.ui.TextInput(
-            label="⚙️ Options (ping:yes/no, color:#hex, style:space/galaxy/nebula)",
+            label="⚙️ Options (ping, color, style)",
             placeholder="ping:no, color:#ff6b6b, style:galaxy",
             max_length=200,
             required=False
