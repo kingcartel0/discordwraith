@@ -8615,6 +8615,232 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
             logger.error(f"Failed to send error response: {followup_error}")
 
 # Server Name Management Commands
+@bot.tree.command(name="add-server-name", description="Add a single server name to rotation (Bot Manager only)")
+@app_commands.describe(
+    name="Server name to add (supports {crypto_price} tokens like {btc_price}, {eth_price})"
+)
+async def add_server_name_command(interaction: discord.Interaction, name: str):
+    """Add a single server name to the rotation system"""
+    try:
+        # Check if user is a bot manager BEFORE deferring
+        if not is_bot_manager(interaction.user.id):
+            embed = discord.Embed(
+                title="❌ Access Denied",
+                description="Only bot managers can manage server names.",
+                color=discord.Color.red()
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        # Now defer the interaction
+        await interaction.response.defer(ephemeral=True)
+        
+        # Validate name length
+        if len(name) > 100:
+            embed = discord.Embed(
+                title="❌ Name Too Long",
+                description="Server name must be 100 characters or less.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Check if this is the first name being added
+        existing_names = server_name_manager.get_guild_names(interaction.guild.id)
+        is_first_addition = len(existing_names) == 0
+        
+        # Add the server name
+        success = server_name_manager.add_server_name(interaction.guild.id, name, interaction.user.id)
+        
+        if success:
+            # Process dynamic tokens if present
+            processed_name = await server_name_manager.process_dynamic_name(name)
+            
+            # If this is the first name, automatically change server name
+            if is_first_addition:
+                try:
+                    await interaction.guild.edit(name=processed_name)
+                    logger.info(f"Changed server name to '{processed_name}' for guild {interaction.guild.id}")
+                    name_changed = True
+                except discord.Forbidden:
+                    logger.warning(f"No permission to change server name for guild {interaction.guild.id}")
+                    name_changed = False
+                except Exception as e:
+                    logger.error(f"Error changing server name: {e}")
+                    name_changed = False
+            else:
+                name_changed = False
+            
+            embed = discord.Embed(
+                title="✅ Server Name Added",
+                description=f"Successfully added server name to rotation!",
+                color=discord.Color.green()
+            )
+            embed.add_field(
+                name="Added Name",
+                value=f"`{name}`",
+                inline=False
+            )
+            
+            if processed_name != name:
+                embed.add_field(
+                    name="Preview with Live Prices",
+                    value=f"`{processed_name}`",
+                    inline=False
+                )
+            
+            if name_changed:
+                embed.add_field(
+                    name="Server Name Changed",
+                    value="✅ Server name automatically changed to first name",
+                    inline=False
+                )
+            
+            # Get current count
+            updated_names = server_name_manager.get_guild_names(interaction.guild.id)
+            embed.add_field(
+                name="Total Names",
+                value=f"{len(updated_names)} names configured",
+                inline=True
+            )
+            
+            # Check if rotation is enabled
+            config = server_name_manager.get_guild_config(interaction.guild.id)
+            if config and config.get('rotation_enabled', False):
+                embed.add_field(
+                    name="Rotation Status",
+                    value="✅ Active",
+                    inline=True
+                )
+            else:
+                embed.add_field(
+                    name="Rotation Status",
+                    value="⏸️ Stopped",
+                    inline=True
+                )
+            
+            embed.set_footer(text="Use /server-names to manage rotation settings")
+            
+        else:
+            embed = discord.Embed(
+                title="❌ Failed to Add",
+                description="Failed to add server name. It may already exist or there was a database error.",
+                color=discord.Color.red()
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in add-server-name command: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="An error occurred while adding the server name.",
+            color=discord.Color.red()
+        )
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+        except:
+            pass
+
+@bot.tree.command(name="set-rotation-interval", description="Change server name rotation interval (Bot Manager only)")
+@app_commands.describe(
+    hours="Hours between name changes (1-24)"
+)
+async def set_rotation_interval_command(interaction: discord.Interaction, hours: int):
+    """Change the rotation interval for server names"""
+    try:
+        # Check if user is a bot manager BEFORE deferring
+        if not is_bot_manager(interaction.user.id):
+            embed = discord.Embed(
+                title="❌ Access Denied",
+                description="Only bot managers can manage server names.",
+                color=discord.Color.red()
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        # Now defer the interaction
+        await interaction.response.defer(ephemeral=True)
+        
+        # Validate interval
+        if hours < 1 or hours > 24:
+            embed = discord.Embed(
+                title="❌ Invalid Interval",
+                description="Rotation interval must be between 1 and 24 hours.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Get current config
+        config = server_name_manager.get_guild_config(interaction.guild.id)
+        if not config:
+            # Create default config if none exists
+            server_name_manager.create_default_config(interaction.guild.id, interaction.guild.name)
+        
+        # Update the rotation interval
+        success = server_name_manager.update_guild_config(
+            interaction.guild.id,
+            rotation_interval_hours=hours
+        )
+        
+        if success:
+            embed = discord.Embed(
+                title="✅ Interval Updated",
+                description=f"Server name rotation interval changed to {hours} hours.",
+                color=discord.Color.green()
+            )
+            
+            # Show current status
+            updated_config = server_name_manager.get_guild_config(interaction.guild.id)
+            names = server_name_manager.get_guild_names(interaction.guild.id)
+            
+            embed.add_field(
+                name="Current Settings",
+                value=f"• Interval: {hours} hours\n• Mode: {updated_config.get('rotation_mode', 'sequential').title()}\n• Names: {len(names)} configured",
+                inline=False
+            )
+            
+            if updated_config.get('rotation_enabled', False):
+                embed.add_field(
+                    name="Rotation Status",
+                    value="✅ Active - New interval will apply to next rotation",
+                    inline=False
+                )
+            else:
+                embed.add_field(
+                    name="Rotation Status",
+                    value="⏸️ Stopped - Use `/server-names` action:`Start Rotation` to begin",
+                    inline=False
+                )
+            
+        else:
+            embed = discord.Embed(
+                title="❌ Failed to Update",
+                description="Failed to update rotation interval. Please try again.",
+                color=discord.Color.red()
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in set-rotation-interval command: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="An error occurred while updating the rotation interval.",
+            color=discord.Color.red()
+        )
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+        except:
+            pass
+
 @bot.tree.command(name="server-names", description="Manage dynamic server name rotation (Bot Manager only)")
 @app_commands.describe(
     action="Choose what to do with server names",
