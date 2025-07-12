@@ -283,8 +283,8 @@ class AnnouncementSystem:
             title_lines = textwrap.wrap(title, width=title_wrap_width)
             y_offset = int(100 * scale_factor)  # Scale the offset too
             
-            # Speaker icon unicode
-            speaker_icon = "🔊"  # Speaker emoji
+            # Speaker icon - use text-based icon that works with all fonts
+            speaker_icon = "►"  # Right-pointing triangle (play symbol) that works with most fonts
             
             for line in title_lines:
                 # Create title with speaker icon
