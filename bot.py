@@ -8487,19 +8487,45 @@ async def set_lifecycle_channel(interaction: discord.Interaction, channel: disco
 ])
 async def announcement_command(interaction: discord.Interaction, action: str, title: str = None, content: str = None, background: str = "space", color: str = "#7289DA", options: str = None):
     """Handle announcement system commands"""
-    await interaction.response.defer(ephemeral=True)
     
-    # Check if user is a bot manager
+    # Check if user is a bot manager first
     if not is_bot_manager(interaction.user.id):
         embed = discord.Embed(
             title="❌ Access Denied",
             description="Only bot managers can manage announcements.",
             color=discord.Color.red()
         )
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        await interaction.response.send_message(embed=embed, ephemeral=True)
         return
     
     try:
+        # Handle modal actions first (without deferring)
+        if action in ["create_general", "create_recruitment"]:
+            # Create announcement with modal
+            from utils.announcement_views import AnnouncementModal
+            modal = AnnouncementModal(announcement_system, action.replace("create_", ""))
+            
+            # Show modal for user to fill in details
+            await interaction.response.send_modal(modal)
+            return
+            
+        elif action == "configure":
+            # Show configuration modal
+            from utils.announcement_views import AnnouncementConfigModal
+            modal = AnnouncementConfigModal(announcement_system)
+            await interaction.response.send_modal(modal)
+            return
+            
+        elif action == "recruitment_status":
+            # Show recruitment status modal
+            from utils.announcement_views import RecruitmentStatusModal
+            modal = RecruitmentStatusModal(announcement_system)
+            await interaction.response.send_modal(modal)
+            return
+        
+        # For other actions, defer the response
+        await interaction.response.defer(ephemeral=True)
+        
         if action == "panel":
             # Show management panel
             from utils.announcement_views import AnnouncementManagementView
@@ -8517,26 +8543,6 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
             )
             
             await interaction.followup.send(embed=embed, view=view, ephemeral=True)
-            
-        elif action in ["create_general", "create_recruitment"]:
-            # Create announcement with modal
-            from utils.announcement_views import AnnouncementModal
-            modal = AnnouncementModal(announcement_system, action.replace("create_", ""))
-            
-            # Show modal for user to fill in details
-            await interaction.response.send_modal(modal)
-            
-        elif action == "configure":
-            # Show configuration modal
-            from utils.announcement_views import AnnouncementConfigModal
-            modal = AnnouncementConfigModal(announcement_system)
-            await interaction.response.send_modal(modal)
-            
-        elif action == "recruitment_status":
-            # Show recruitment status modal
-            from utils.announcement_views import RecruitmentStatusModal
-            modal = RecruitmentStatusModal(announcement_system)
-            await interaction.response.send_modal(modal)
             
         elif action == "history":
             # Show announcement history
@@ -8564,6 +8570,9 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
             
             await interaction.followup.send(embed=embed, ephemeral=True)
             
+    except discord.InteractionResponded:
+        logger.debug("Announcement interaction already responded to (modal sent)")
+        return
     except Exception as e:
         logger.error(f"Error in announcement command: {e}")
         embed = discord.Embed(
@@ -8571,7 +8580,13 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
             description=f"An error occurred: {str(e)}",
             color=discord.Color.red()
         )
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+        except discord.InteractionResponded:
+            logger.debug("Could not send error message - interaction already responded")
 
 # Server Name Management Commands
 @bot.tree.command(name="server-names", description="Manage dynamic server name rotation (Bot Manager only)")
