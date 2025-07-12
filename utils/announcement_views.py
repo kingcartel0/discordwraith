@@ -124,7 +124,8 @@ class AnnouncementModal(discord.ui.Modal):
             
             # Send with or without ping
             content = None
-            if options.get('ping', guild_config.get('ping_everyone', False)):
+            should_ping = options.get('ping', guild_config.get('ping_everyone', False))
+            if should_ping:
                 content = "@everyone"
             
             message = await channel.send(
@@ -154,7 +155,7 @@ class AnnouncementModal(discord.ui.Modal):
                 content=self.content_input.value,
                 author_id=interaction.user.id,
                 author_name=interaction.user.display_name,
-                ping_everyone=options.get('ping', False),
+                ping_everyone=should_ping,
                 background_style=background_style,
                 image_url=background_url
             )
@@ -164,7 +165,7 @@ class AnnouncementModal(discord.ui.Modal):
                 f"📍 Channel: {channel.mention}\n"
                 f"📊 Message ID: `{message.id}`\n"
                 f"🎨 Style: `{background_style}`\n"
-                f"{'📢 @everyone pinged' if options.get('ping', False) else '🔇 No ping sent'}",
+                f"{'📢 @everyone pinged' if should_ping else '🔇 No ping sent'}",
                 ephemeral=True
             )
             
@@ -404,6 +405,15 @@ class AnnouncementConfigModal(discord.ui.Modal):
             required=False
         )
         self.add_item(self.bg_url_input)
+        
+        # Ping everyone setting
+        self.ping_input = discord.ui.TextInput(
+            label="🔔 Ping @everyone by default (yes/no)",
+            placeholder="no",
+            max_length=3,
+            required=False
+        )
+        self.add_item(self.ping_input)
     
     async def on_submit(self, interaction: discord.Interaction):
         """Handle configuration update"""
@@ -450,18 +460,27 @@ class AnnouncementConfigModal(discord.ui.Modal):
             if self.bg_url_input.value:
                 config_updates['custom_background_url'] = self.bg_url_input.value
             
+            if self.ping_input.value:
+                ping_value = self.ping_input.value.lower().strip()
+                if ping_value in ['yes', 'y', 'true', '1']:
+                    config_updates['ping_everyone'] = True
+                elif ping_value in ['no', 'n', 'false', '0']:
+                    config_updates['ping_everyone'] = False
+            
             success = self.announcement_system.update_guild_config(
                 interaction.guild_id,
                 **config_updates
             )
             
             if success:
+                ping_status = "Enabled" if config_updates.get('ping_everyone') else "Disabled" if 'ping_everyone' in config_updates else "unchanged"
                 await interaction.followup.send(
                     f"✅ **Announcement configuration updated!**\n"
                     f"📍 Channel: {channel.mention}\n"
                     f"🎨 Style: `{config_updates.get('background_style', 'unchanged')}`\n"
                     f"🎨 Color: `{config_updates.get('announcement_color', 'unchanged')}`\n"
-                    f"🖼️ Custom Background: {'Set' if config_updates.get('custom_background_url') else 'Not set'}",
+                    f"🖼️ Custom Background: {'Set' if config_updates.get('custom_background_url') else 'Not set'}\n"
+                    f"🔔 @everyone Ping: `{ping_status}`",
                     ephemeral=True
                 )
             else:
