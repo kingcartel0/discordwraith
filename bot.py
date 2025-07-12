@@ -8501,6 +8501,11 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
     try:
         # Handle modal actions first (without deferring)
         if action in ["create_general", "create_recruitment"]:
+            # Check if interaction is already responded to
+            if interaction.response.is_done():
+                logger.warning("Announcement interaction already responded to")
+                return
+            
             # Create announcement with modal
             from utils.announcement_views import AnnouncementModal
             modal = AnnouncementModal(announcement_system, action.replace("create_", ""), interaction.guild_id)
@@ -8510,6 +8515,11 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
             return
             
         elif action == "configure":
+            # Check if interaction is already responded to
+            if interaction.response.is_done():
+                logger.warning("Announcement config interaction already responded to")
+                return
+            
             # Show configuration modal
             from utils.announcement_views import AnnouncementConfigModal
             modal = AnnouncementConfigModal(announcement_system)
@@ -8517,6 +8527,11 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
             return
             
         elif action == "recruitment_status":
+            # Check if interaction is already responded to
+            if interaction.response.is_done():
+                logger.warning("Recruitment status interaction already responded to")
+                return
+            
             # Show recruitment status modal
             from utils.announcement_views import RecruitmentStatusModal
             modal = RecruitmentStatusModal(announcement_system)
@@ -8614,17 +8629,18 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
 async def server_names_command(interaction: discord.Interaction, action: str, names: str = None, interval: int = 3, mode: str = "sequential"):
     """Handle server name management commands"""
     try:
-        await interaction.response.defer(ephemeral=True)
-        
-        # Check if user is a bot manager
+        # Check if user is a bot manager BEFORE deferring
         if not is_bot_manager(interaction.user.id):
             embed = discord.Embed(
                 title="❌ Access Denied",
                 description="Only bot managers can manage server names.",
                 color=discord.Color.red()
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            await interaction.response.send_message(embed=embed, ephemeral=True)
             return
+        
+        # Now defer the interaction
+        await interaction.response.defer(ephemeral=True)
         if action == "panel":
             # Show management panel
             from utils.server_name_views import ServerNameManagementView
@@ -8996,6 +9012,9 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
             
             await interaction.followup.send(embed=embed, ephemeral=True)
             
+    except discord.InteractionResponded:
+        logger.debug("Server-names interaction already responded to")
+        return
     except Exception as e:
         logger.error(f"Error in server-names command: {e}")
         embed = discord.Embed(
@@ -9003,7 +9022,15 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
             description=f"An error occurred: {str(e)}",
             color=discord.Color.red()
         )
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+        except discord.InteractionResponded:
+            logger.debug("Could not send error message - interaction already responded")
+        except Exception as followup_error:
+            logger.error(f"Failed to send error message: {followup_error}")
 
 
 class RestartConfirmationView(discord.ui.View):
