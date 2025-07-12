@@ -109,14 +109,7 @@ class AnnouncementModal(discord.ui.Modal):
                 color=options.get('color', guild_config.get('announcement_color', '#7289DA'))
             )
             
-            # Create announcement view with buttons
-            view = AnnouncementView(
-                self.announcement_system,
-                interaction.guild_id,
-                self.announcement_type
-            )
-            
-            # Send announcement
+            # Send announcement without buttons
             files = []
             if announcement_image:
                 files.append(discord.File(announcement_image, filename="announcement.png"))
@@ -131,19 +124,10 @@ class AnnouncementModal(discord.ui.Modal):
             message = await channel.send(
                 content=content,
                 embed=embed,
-                files=files,
-                view=view
+                files=files
             )
             
-            # Add auto reactions if enabled
-            if guild_config.get('auto_reactions', True):
-                reactions = ['🎉', '👍', '❤️', '🔥', '⭐']
-                for emoji in reactions:
-                    try:
-                        await message.add_reaction(emoji)
-                        await asyncio.sleep(0.2)  # Avoid rate limits
-                    except:
-                        pass
+            # Auto reactions removed - clean announcement display
             
             # Save to history
             self.announcement_system.save_announcement(
