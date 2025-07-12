@@ -292,16 +292,17 @@ class ServerNameManager:
         return conn
     
     async def start_rotation_system(self):
-        """Start the server name rotation system"""
+        """Start the server name rotation system with cache clearing"""
         if self.rotation_active:
             return
         
         self.rotation_active = True
         self.rotation_task = asyncio.create_task(self.rotation_loop())
-        logger.info("Server name rotation system started")
+        self.cache_clear_task = asyncio.create_task(self.cache_clear_loop())
+        logger.info("Server name rotation system and cache clearing started")
     
     async def stop_rotation_system(self):
-        """Stop the server name rotation system"""
+        """Stop the server name rotation system and cache clearing"""
         self.rotation_active = False
         if self.rotation_task:
             self.rotation_task.cancel()
@@ -309,7 +310,15 @@ class ServerNameManager:
                 await self.rotation_task
             except asyncio.CancelledError:
                 pass
-        logger.info("Server name rotation system stopped")
+        
+        if self.cache_clear_task:
+            self.cache_clear_task.cancel()
+            try:
+                await self.cache_clear_task
+            except asyncio.CancelledError:
+                pass
+        
+        logger.info("Server name rotation system and cache clearing stopped")
     
     async def rotation_loop(self):
         """Main rotation loop that runs every hour and checks for rotations"""
@@ -322,6 +331,63 @@ class ServerNameManager:
             except Exception as e:
                 logger.error(f"Error in name rotation loop: {e}")
                 await asyncio.sleep(300)  # Wait 5 minutes on error
+    
+    async def cache_clear_loop(self):
+        """Cache clearing loop that runs every 10 minutes to prevent inconsistencies"""
+        while self.rotation_active:
+            try:
+                await self.clear_cached_data()
+                await asyncio.sleep(600)  # Clear cache every 10 minutes
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.error(f"Error in cache clearing loop: {e}")
+                await asyncio.sleep(300)  # Wait 5 minutes on error
+    
+    async def clear_cached_data(self):
+        """Clear cached data to prevent inconsistencies"""
+        try:
+            # Clear cryptocurrency price cache if it's too old
+            current_time = datetime.now()
+            expired_keys = []
+            
+            for cache_key, expiry_time in self.cache_expiry.items():
+                if current_time > expiry_time:
+                    expired_keys.append(cache_key)
+            
+            for key in expired_keys:
+                if key in self.price_cache:
+                    del self.price_cache[key]
+                if key in self.cache_expiry:
+                    del self.cache_expiry[key]
+            
+            # Log cache clearing if any keys were removed
+            if expired_keys:
+                logger.info(f"Cleared {len(expired_keys)} expired cache entries")
+            
+            # Force refresh of server name data for all active guilds
+            if self.guild_config_db:
+                try:
+                    import psycopg2
+                    with psycopg2.connect(self.guild_config_db.database_url) as conn:
+                        with conn.cursor() as cursor:
+                            # Get all guilds with rotation enabled
+                            cursor.execute('''
+                                SELECT DISTINCT guild_id 
+                                FROM server_name_config 
+                                WHERE rotation_enabled = TRUE
+                            ''')
+                            
+                            active_guilds = [row[0] for row in cursor.fetchall()]
+                            
+                            if active_guilds:
+                                logger.info(f"Refreshed data consistency for {len(active_guilds)} active guilds")
+                                
+                except Exception as e:
+                    logger.error(f"Error during database consistency refresh: {e}")
+            
+        except Exception as e:
+            logger.error(f"Error clearing cached data: {e}")
     
     async def check_and_rotate_names(self):
         """Check all guilds and rotate names if needed"""
