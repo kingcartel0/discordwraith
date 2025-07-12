@@ -8900,8 +8900,13 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
             
         elif action == "list":
             # Show detailed list of all server names
-            names = server_name_manager.get_server_names(interaction.guild.id)
-            config = server_name_manager.get_guild_config(interaction.guild.id)
+            try:
+                names = server_name_manager.get_server_names(interaction.guild.id)
+                config = server_name_manager.get_guild_config(interaction.guild.id)
+            except Exception as e:
+                logger.error(f"Error getting server names or config: {e}")
+                names = []
+                config = {}
             
             if not names:
                 embed = discord.Embed(
