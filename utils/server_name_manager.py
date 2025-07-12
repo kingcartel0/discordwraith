@@ -372,6 +372,7 @@ class ServerNameManager:
     async def check_and_refresh_prices(self):
         """Check all guilds and refresh cryptocurrency prices if needed"""
         try:
+            logger.info("Starting price refresh check...")
             # Get all guilds with rotation enabled and price refresh enabled
             if self.guild_config_db:
                 try:
@@ -416,18 +417,25 @@ class ServerNameManager:
             if not last_refresh:
                 return True  # Never refreshed, do it now
             
-            # Handle PostgreSQL timestamp format
+            # Handle PostgreSQL timestamp format - ensure UTC timezone
             if isinstance(last_refresh, str):
                 last_time = datetime.fromisoformat(last_refresh.replace('Z', '+00:00'))
             else:
                 last_time = last_refresh
             
-            current_time = datetime.now()
+            # Make sure we're comparing UTC times
+            from datetime import timezone
+            if last_time.tzinfo is None:
+                last_time = last_time.replace(tzinfo=timezone.utc)
+            
+            current_time = datetime.now(timezone.utc)
             time_diff = current_time - last_time
             
             # Convert minutes to seconds for comparison
             required_seconds = interval_minutes * 60
             actual_seconds = time_diff.total_seconds()
+            
+            logger.debug(f"Price refresh timing: last={last_time}, current={current_time}, diff={actual_seconds}s, required={required_seconds}s")
             
             return actual_seconds >= required_seconds
             
