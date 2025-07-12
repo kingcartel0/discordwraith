@@ -386,10 +386,14 @@ class ServerNameManager:
                             ''')
                             
                             guilds_to_refresh = cursor.fetchall()
+                            logger.info(f"Price refresh check: Found {len(guilds_to_refresh)} guilds with price refresh enabled")
                             
                             for guild_id, interval_minutes, last_refresh in guilds_to_refresh:
                                 # Check if it's time to refresh prices
-                                if self.should_refresh_prices(last_refresh, interval_minutes):
+                                should_refresh = self.should_refresh_prices(last_refresh, interval_minutes)
+                                logger.info(f"Guild {guild_id}: should_refresh={should_refresh}, interval={interval_minutes}min, last_refresh={last_refresh}")
+                                
+                                if should_refresh:
                                     await self.refresh_guild_prices(guild_id)
                                     # Update last refresh time
                                     cursor.execute('''
@@ -398,6 +402,7 @@ class ServerNameManager:
                                         WHERE guild_id = %s
                                     ''', (guild_id,))
                                     conn.commit()
+                                    logger.info(f"Updated last_price_refresh timestamp for guild {guild_id}")
                                     
                 except Exception as e:
                     logger.error(f"Error during price refresh check: {e}")
