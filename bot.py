@@ -8613,19 +8613,18 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
 ])
 async def server_names_command(interaction: discord.Interaction, action: str, names: str = None, interval: int = 3, mode: str = "sequential"):
     """Handle server name management commands"""
-    await interaction.response.defer(ephemeral=True)
-    
-    # Check if user is a bot manager
-    if not is_bot_manager(interaction.user.id):
-        embed = discord.Embed(
-            title="❌ Access Denied",
-            description="Only bot managers can manage server names.",
-            color=discord.Color.red()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        return
-    
     try:
+        await interaction.response.defer(ephemeral=True)
+        
+        # Check if user is a bot manager
+        if not is_bot_manager(interaction.user.id):
+            embed = discord.Embed(
+                title="❌ Access Denied",
+                description="Only bot managers can manage server names.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
         if action == "panel":
             # Show management panel
             from utils.server_name_views import ServerNameManagementView
