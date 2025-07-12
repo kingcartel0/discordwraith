@@ -8680,15 +8680,37 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
                 await interaction.followup.send(embed=embed, ephemeral=True)
                 return
             
+            # Check if this is the first name being added (before adding)
+            existing_names = server_name_manager.get_guild_names(interaction.guild.id)
+            is_first_addition = len(existing_names) == 0
+            
             # Add names to rotation list
             name_list = [name.strip() for name in names.split('|')]
             added_count = 0
+            first_added_name = None
             
             for name in name_list:
                 if len(name) > 0 and len(name) <= 100:  # Discord server name limit
                     success = server_name_manager.add_server_name(interaction.guild.id, name, interaction.user.id)
                     if success:
                         added_count += 1
+                        if first_added_name is None:
+                            first_added_name = name
+            
+            # If this was the first name added, automatically change server name
+            if is_first_addition and first_added_name and added_count > 0:
+                try:
+                    await interaction.guild.edit(name=first_added_name)
+                    logger.info(f"Changed server name to '{first_added_name}' for guild {interaction.guild.id}")
+                    name_changed = True
+                except discord.Forbidden:
+                    logger.warning(f"No permission to change server name for guild {interaction.guild.id}")
+                    name_changed = False
+                except Exception as e:
+                    logger.error(f"Error changing server name: {e}")
+                    name_changed = False
+            else:
+                name_changed = False
             
             embed = discord.Embed(
                 title="✅ Names Added",
@@ -8700,6 +8722,21 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
                 value="\n".join([f"• {name}" for name in name_list[:5]]),
                 inline=False
             )
+            
+            # Add server name change status
+            if is_first_addition and first_added_name:
+                if name_changed:
+                    embed.add_field(
+                        name="🏷️ Server Name Changed",
+                        value=f"Server name automatically changed to: **{first_added_name}**",
+                        inline=False
+                    )
+                else:
+                    embed.add_field(
+                        name="⚠️ Server Name",
+                        value="Could not automatically change server name (permission required)",
+                        inline=False
+                    )
             
             await interaction.followup.send(embed=embed, ephemeral=True)
             
