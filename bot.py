@@ -8520,29 +8520,10 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
             
         elif action in ["create_general", "create_recruitment"]:
             # Create announcement with modal
-            if not title or not content:
-                embed = discord.Embed(
-                    title="❌ Missing Information",
-                    description="Please provide both title and content for the announcement.",
-                    color=discord.Color.red()
-                )
-                await interaction.followup.send(embed=embed, ephemeral=True)
-                return
-            
             from utils.announcement_views import AnnouncementModal
             modal = AnnouncementModal(announcement_system, action.replace("create_", ""))
-            modal.title_input.default = title
-            modal.content_input.default = content
-            if background:
-                modal.image_url_input.default = background
-            if color or options:
-                option_parts = []
-                if color:
-                    option_parts.append(f"color:{color}")
-                if options:
-                    option_parts.append(options)
-                modal.options_input.default = ", ".join(option_parts)
             
+            # Show modal for user to fill in details
             await interaction.response.send_modal(modal)
             
         elif action == "configure":
