@@ -498,7 +498,11 @@ class ServerNameManager:
             
             # If this is the first name, automatically change the server name
             if is_first_name:
-                asyncio.create_task(self.change_to_first_name(guild_id, name_text, added_by))
+                try:
+                    asyncio.create_task(self.change_to_first_name(guild_id, name_text, added_by))
+                except RuntimeError:
+                    # No event loop running, skip automatic name change
+                    logger.info(f"Skipped automatic name change for '{name_text}' - no event loop")
             
             logger.info(f"Added server name '{name_text}' for guild {guild_id} (first name: {is_first_name})")
             return True
