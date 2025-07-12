@@ -346,16 +346,16 @@ class ServerNameManager:
                 await asyncio.sleep(300)  # Wait 5 minutes on error
     
     async def cache_clear_loop(self):
-        """Cache clearing loop that runs every 10 minutes to prevent inconsistencies"""
+        """Cache clearing loop that runs every 2 minutes to prevent inconsistencies"""
         while self.rotation_active:
             try:
                 await self.clear_cached_data()
-                await asyncio.sleep(600)  # Clear cache every 10 minutes
+                await asyncio.sleep(120)  # Clear cache every 2 minutes
             except asyncio.CancelledError:
                 break
             except Exception as e:
                 logger.error(f"Error in cache clearing loop: {e}")
-                await asyncio.sleep(300)  # Wait 5 minutes on error
+                await asyncio.sleep(60)  # Wait 1 minute on error
     
     async def price_refresh_loop(self):
         """Price refresh loop that updates server names with current prices"""
@@ -495,25 +495,16 @@ class ServerNameManager:
             logger.error(f"Error sending price refresh notification: {e}")
     
     async def clear_cached_data(self):
-        """Clear cached data to prevent inconsistencies"""
+        """Clear cached data to prevent inconsistencies - runs every 2 minutes"""
         try:
-            # Clear cryptocurrency price cache if it's too old
-            current_time = datetime.now()
-            expired_keys = []
+            # Clear ALL cryptocurrency price cache (more aggressive)
+            cache_cleared = len(self.price_cache)
+            self.price_cache.clear()
+            self.cache_expiry.clear()
             
-            for cache_key, expiry_time in self.cache_expiry.items():
-                if current_time > expiry_time:
-                    expired_keys.append(cache_key)
-            
-            for key in expired_keys:
-                if key in self.price_cache:
-                    del self.price_cache[key]
-                if key in self.cache_expiry:
-                    del self.cache_expiry[key]
-            
-            # Log cache clearing if any keys were removed
-            if expired_keys:
-                logger.info(f"Cleared {len(expired_keys)} expired cache entries")
+            # Log cache clearing
+            if cache_cleared > 0:
+                logger.info(f"Cleared {cache_cleared} price cache entries (aggressive clear)")
             
             # Force refresh of server name data for all active guilds
             if self.guild_config_db:
@@ -538,6 +529,38 @@ class ServerNameManager:
             
         except Exception as e:
             logger.error(f"Error clearing cached data: {e}")
+    
+    async def force_refresh_all_data(self):
+        """Force immediate refresh of all cached data - used for real-time updates"""
+        try:
+            # Clear all caches immediately
+            self.price_cache.clear()
+            self.cache_expiry.clear()
+            
+            # Force database connection refresh
+            if self.guild_config_db:
+                try:
+                    import psycopg2
+                    with psycopg2.connect(self.guild_config_db.database_url) as conn:
+                        with conn.cursor() as cursor:
+                            # Force PostgreSQL to refresh query cache
+                            cursor.execute('SELECT pg_stat_reset()')
+                            
+                            # Get fresh data for all guilds
+                            cursor.execute('''
+                                SELECT guild_id, rotation_interval_hours, rotation_enabled
+                                FROM server_name_config 
+                                ORDER BY guild_id
+                            ''')
+                            
+                            fresh_configs = cursor.fetchall()
+                            logger.info(f"Force refreshed configuration data for {len(fresh_configs)} guilds")
+                            
+                except Exception as e:
+                    logger.error(f"Error during force refresh: {e}")
+            
+        except Exception as e:
+            logger.error(f"Error in force refresh: {e}")
     
     async def check_and_rotate_names(self):
         """Check all guilds and rotate names if needed"""
@@ -1141,10 +1164,10 @@ class ServerNameManager:
                     # Create fresh default configuration
                     cursor.execute('''
                         INSERT INTO server_name_config (
-                            guild_id, guild_name, rotation_enabled, rotation_interval_hours, 
+                            guild_id, rotation_enabled, rotation_interval_hours, 
                             current_name_index, rotation_mode, backup_original_name
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s)
-                    ''', (guild_id, "Unknown", False, 3, 0, 'sequential', ''))
+                        ) VALUES (%s, %s, %s, %s, %s, %s)
+                    ''', (guild_id, False, 3, 0, 'sequential', ''))
                     
                     conn.commit()
                     logger.info(f"Reset all server names for guild {guild_id} - clean slate")
