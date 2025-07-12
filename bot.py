@@ -4633,43 +4633,6 @@ async def slash_drug_info(interaction: discord.Interaction, substance: str):
         
         await interaction.followup.send(embed=error_embed)
 
-@bot.tree.command(name="telegram-profile", description="Get Telegram profile information and direct link")
-@app_commands.describe(username="Telegram username (with or without @)")
-async def slash_telegram_profile(interaction: discord.Interaction, username: str):
-    """Get Telegram profile information with direct profile link"""
-    await interaction.response.defer()
-    
-    try:
-        # Get Telegram profile information
-        info = await telegram_info_system.get_telegram_profile_info(username)
-        
-        # Create embed and view with profile button
-        embed = telegram_info_system.create_profile_embed(username, info)
-        view = telegram_info_system.create_profile_view(username, info)
-        
-        await interaction.followup.send(embed=embed, view=view)
-        
-    except Exception as e:
-        logger.error(f"Error in Telegram profile lookup: {e}")
-        
-        error_embed = discord.Embed(
-            title="❌ Profile Lookup Failed",
-            description="Unable to retrieve Telegram profile information at this time.",
-            color=0xff0000
-        )
-        
-        error_embed.add_field(
-            name="💡 Try Again",
-            value="• Verify the username is correct\n"
-                  "• Check if the profile is public\n"
-                  "• Wait a moment and try again",
-            inline=False
-        )
-        
-        await interaction.followup.send(embed=error_embed)
-
-
-
 @bot.tree.command(name="drug-database", description="Create free API key for comprehensive drug information database")
 @app_commands.describe(key_name="Optional name for your API key (default: 'Default')")
 async def slash_drug_database(interaction: discord.Interaction, key_name: str = "Default"):
@@ -8739,6 +8702,114 @@ async def set_rotation_interval_command(interaction: discord.Interaction, hours:
         except:
             pass
 
+@bot.tree.command(name="set-rotation-mode", description="Toggle server name rotation between sequential and random modes (Bot Manager only)")
+@app_commands.describe(
+    mode="Choose rotation mode: sequential (in order) or random (random selection)"
+)
+@app_commands.choices(mode=[
+    app_commands.Choice(name="Sequential", value="sequential"),
+    app_commands.Choice(name="Random", value="random")
+])
+async def set_rotation_mode_command(interaction: discord.Interaction, mode: str):
+    """Set server name rotation mode between sequential and random"""
+    try:
+        # Check if user is a bot manager BEFORE deferring
+        if not is_bot_manager(interaction.user.id):
+            embed = discord.Embed(
+                title="❌ Access Denied",
+                description="Only bot managers can manage server names.",
+                color=discord.Color.red()
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        # Now defer the interaction
+        await interaction.response.defer(ephemeral=True)
+        
+        # Get current config
+        config = server_name_manager.get_guild_config(interaction.guild.id)
+        if not config:
+            # Create default config if none exists
+            server_name_manager.create_default_config(interaction.guild.id, interaction.guild.name)
+            config = server_name_manager.get_guild_config(interaction.guild.id)
+        
+        # Get current mode for comparison
+        current_mode = config.get('rotation_mode', 'sequential')
+        
+        # Update the rotation mode
+        success = server_name_manager.update_guild_config(
+            interaction.guild.id,
+            rotation_mode=mode
+        )
+        
+        if success:
+            embed = discord.Embed(
+                title="✅ Rotation Mode Updated",
+                description=f"Server name rotation mode changed from **{current_mode.title()}** to **{mode.title()}**.",
+                color=discord.Color.green()
+            )
+            
+            # Show current status
+            names = server_name_manager.get_guild_names(interaction.guild.id)
+            updated_config = server_name_manager.get_guild_config(interaction.guild.id)
+            
+            embed.add_field(
+                name="Current Settings",
+                value=f"• Mode: {mode.title()}\n• Interval: {updated_config.get('rotation_interval_hours', 3)} hours\n• Names: {len(names)} configured",
+                inline=False
+            )
+            
+            # Add mode explanation
+            if mode == "sequential":
+                embed.add_field(
+                    name="Sequential Mode",
+                    value="Names will rotate in order: 1 → 2 → 3 → 1 → 2...",
+                    inline=False
+                )
+            else:
+                embed.add_field(
+                    name="Random Mode",
+                    value="Names will be selected randomly from the list",
+                    inline=False
+                )
+            
+            if updated_config.get('rotation_enabled', False):
+                embed.add_field(
+                    name="Rotation Status",
+                    value="✅ Active - New mode will apply to next rotation",
+                    inline=False
+                )
+            else:
+                embed.add_field(
+                    name="Rotation Status",
+                    value="⏸️ Stopped - Use `/server-names` action:`Start Rotation` to begin",
+                    inline=False
+                )
+            
+        else:
+            embed = discord.Embed(
+                title="❌ Failed to Update",
+                description="Failed to update rotation mode. Please try again.",
+                color=discord.Color.red()
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in set-rotation-mode command: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="An error occurred while updating the rotation mode.",
+            color=discord.Color.red()
+        )
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+        except:
+            pass
+
 @bot.tree.command(name="server-names", description="Manage dynamic server name rotation (Bot Manager only)")
 @app_commands.describe(
     action="Choose what to do with server names",
@@ -9053,81 +9124,108 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
         elif action == "status":
             # Show rotation status
             logger.info(f"Getting status for guild {interaction.guild.id}")
-            config = server_name_manager.get_guild_config(interaction.guild.id)
-            names = server_name_manager.get_guild_names(interaction.guild.id)
-            logger.info(f"Status retrieved {len(names)} server names: {names}")
-            stats = server_name_manager.get_name_statistics(interaction.guild.id)
-            logger.info(f"Status retrieved stats: {stats}")
-            
-            if not config:
-                embed = discord.Embed(
-                    title="📊 Server Name Status",
-                    description="No server name configuration found.",
-                    color=discord.Color.blue()
-                )
-            else:
-                embed = discord.Embed(
-                    title="📊 Server Name Status",
-                    description=f"Status for **{interaction.guild.name}**",
-                    color=discord.Color.blue()
-                )
+            try:
+                config = server_name_manager.get_guild_config(interaction.guild.id)
+                names = server_name_manager.get_guild_names(interaction.guild.id)
+                logger.info(f"Status retrieved {len(names)} server names: {names}")
+                stats = server_name_manager.get_name_statistics(interaction.guild.id)
+                logger.info(f"Status retrieved stats: {stats}")
                 
-                status = "🟢 Enabled" if config.get('rotation_enabled', False) else "🔴 Disabled"
-                embed.add_field(
-                    name="Rotation Status",
-                    value=status,
-                    inline=True
-                )
-                
-                embed.add_field(
-                    name="Interval",
-                    value=f"{config.get('rotation_interval', 3)} hours",
-                    inline=True
-                )
-                
-                embed.add_field(
-                    name="Mode",
-                    value=config.get('rotation_mode', 'sequential').title(),
-                    inline=True
-                )
-                
-                embed.add_field(
-                    name="Total Names",
-                    value=f"{len(names)} names",
-                    inline=True
-                )
-                
-                embed.add_field(
-                    name="Total Rotations",
-                    value=f"{stats.get('total_rotations', 0)}",
-                    inline=True
-                )
-                
-                if config.get('last_rotation'):
-                    try:
-                        # Convert timestamp string to Unix timestamp
-                        from datetime import datetime
-                        if isinstance(config['last_rotation'], str):
-                            # Parse timestamp string to datetime
-                            dt = datetime.fromisoformat(config['last_rotation'].replace('Z', '+00:00'))
-                            timestamp = int(dt.timestamp())
-                        else:
-                            timestamp = int(config['last_rotation'])
-                        
+                if not config:
+                    embed = discord.Embed(
+                        title="📊 Server Name Status",
+                        description="No server name configuration found.",
+                        color=discord.Color.blue()
+                    )
+                else:
+                    embed = discord.Embed(
+                        title="📊 Server Name Status",
+                        description=f"Status for **{interaction.guild.name}**",
+                        color=discord.Color.blue()
+                    )
+                    
+                    status = "🟢 Enabled" if config.get('rotation_enabled', False) else "🔴 Disabled"
+                    embed.add_field(
+                        name="Rotation Status",
+                        value=status,
+                        inline=True
+                    )
+                    
+                    embed.add_field(
+                        name="Interval",
+                        value=f"{config.get('rotation_interval', 3)} hours",
+                        inline=True
+                    )
+                    
+                    embed.add_field(
+                        name="Mode",
+                        value=config.get('rotation_mode', 'sequential').title(),
+                        inline=True
+                    )
+                    
+                    embed.add_field(
+                        name="Total Names",
+                        value=f"{len(names)} names",
+                        inline=True
+                    )
+                    
+                    embed.add_field(
+                        name="Total Rotations",
+                        value=f"{stats.get('total_rotations', 0)}",
+                        inline=True
+                    )
+                    
+                    if config.get('last_rotation'):
+                        try:
+                            # Convert timestamp string to Unix timestamp
+                            from datetime import datetime
+                            if isinstance(config['last_rotation'], str):
+                                # Parse timestamp string to datetime
+                                dt = datetime.fromisoformat(config['last_rotation'].replace('Z', '+00:00'))
+                                timestamp = int(dt.timestamp())
+                            else:
+                                timestamp = int(config['last_rotation'])
+                            
+                            embed.add_field(
+                                name="Last Rotation",
+                                value=f"<t:{timestamp}:R>",
+                                inline=True
+                            )
+                        except (ValueError, TypeError) as e:
+                            # Fallback to showing the raw timestamp
+                            embed.add_field(
+                                name="Last Rotation",
+                                value=str(config.get('last_rotation', 'Never')),
+                                inline=True
+                            )
+                    else:
                         embed.add_field(
                             name="Last Rotation",
-                            value=f"<t:{timestamp}:R>",
+                            value="Never",
                             inline=True
                         )
-                    except (ValueError, TypeError) as e:
-                        # Fallback to showing the raw timestamp
-                        embed.add_field(
-                            name="Last Rotation",
-                            value=config['last_rotation'],
-                            inline=True
-                        )
-            
-            await interaction.followup.send(embed=embed, ephemeral=True)
+                
+                # Send response with error handling
+                try:
+                    await interaction.followup.send(embed=embed, ephemeral=True)
+                except discord.NotFound:
+                    logger.warning("Status interaction expired, cannot send response")
+                except Exception as e:
+                    logger.error(f"Error sending status response: {e}")
+                    
+            except Exception as e:
+                logger.error(f"Error getting server name status: {e}")
+                try:
+                    error_embed = discord.Embed(
+                        title="❌ Status Error",
+                        description="Unable to retrieve server name status at this time.",
+                        color=discord.Color.red()
+                    )
+                    await interaction.followup.send(embed=error_embed, ephemeral=True)
+                except discord.NotFound:
+                    logger.warning("Status interaction expired, cannot send error response")
+                except Exception as send_error:
+                    logger.error(f"Error sending status error response: {send_error}")
             
         elif action == "list":
             # Show detailed list of all server names
