@@ -454,21 +454,23 @@ class ServerNameManager:
             return {}
     
     def add_server_name(self, guild_id: int, name_text: str, added_by: int) -> bool:
-        """Add a server name to the rotation list"""
+        """Add a server name to the rotation list with comprehensive validation"""
         try:
+            # Validate input
+            if not name_text or len(name_text.strip()) == 0:
+                logger.error("Cannot add empty server name")
+                return False
+            
+            name_text = name_text.strip()
+            
             conn = self.get_db_connection()
             cursor = conn.cursor()
             
-            # Check if name already exists (only check active names)
+            # Clean up any existing duplicates first
             cursor.execute('''
-                SELECT id FROM server_names 
-                WHERE guild_id = ? AND name_text = ? AND is_active = TRUE
+                DELETE FROM server_names 
+                WHERE guild_id = ? AND (name_text IS NULL OR name_text = '' OR name_text = ?)
             ''', (guild_id, name_text))
-            
-            if cursor.fetchone():
-                conn.close()
-                logger.info(f"Server name '{name_text}' already exists for guild {guild_id}")
-                return False  # Name already exists
             
             # Check if this is the first active name being added
             cursor.execute('''
@@ -484,11 +486,11 @@ class ServerNameManager:
             
             max_order = cursor.fetchone()[0] or 0
             
-            # Add new name
+            # Add new name with explicit is_active
             cursor.execute('''
                 INSERT INTO server_names 
-                (guild_id, name_text, name_order, created_by)
-                VALUES (?, ?, ?, ?)
+                (guild_id, name_text, name_order, created_by, is_active)
+                VALUES (?, ?, ?, ?, TRUE)
             ''', (guild_id, name_text, max_order + 1, added_by))
             
             conn.commit()
@@ -498,10 +500,11 @@ class ServerNameManager:
             if is_first_name:
                 asyncio.create_task(self.change_to_first_name(guild_id, name_text, added_by))
             
+            logger.info(f"Added server name '{name_text}' for guild {guild_id} (first name: {is_first_name})")
             return True
             
         except Exception as e:
-            logger.error(f"Error adding server name: {e}")
+            logger.error(f"Error adding server name '{name_text}' for guild {guild_id}: {e}")
             return False
     
     def remove_server_name(self, guild_id: int, name_text: str) -> bool:
@@ -678,11 +681,18 @@ class ServerNameManager:
             logger.error(f"Error recording name change: {e}")
     
     def get_server_names(self, guild_id: int) -> List[Dict]:
-        """Get list of server names for a guild"""
+        """Get list of server names for a guild with comprehensive error handling"""
         try:
             conn = self.get_db_connection()
             cursor = conn.cursor()
             
+            # First, clean up any database inconsistencies
+            cursor.execute('''
+                DELETE FROM server_names 
+                WHERE guild_id = ? AND (name_text IS NULL OR name_text = '')
+            ''', (guild_id,))
+            
+            # Get active server names
             cursor.execute('''
                 SELECT name_text, name_order, usage_count, last_used, created_at
                 FROM server_names 
@@ -695,16 +705,19 @@ class ServerNameManager:
                 names.append({
                     'name_text': row[0],
                     'name_order': row[1],
-                    'usage_count': row[2],
+                    'usage_count': row[2] if row[2] is not None else 0,
                     'last_used': row[3],
                     'created_at': row[4]
                 })
             
+            conn.commit()
             conn.close()
+            
+            logger.info(f"Retrieved {len(names)} server names for guild {guild_id}")
             return names
             
         except Exception as e:
-            logger.error(f"Error getting server names: {e}")
+            logger.error(f"Error getting server names for guild {guild_id}: {e}")
             return []
     
     def get_rotation_status(self, guild_id: int) -> Dict:
