@@ -8785,11 +8785,28 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
                 )
                 
                 if config.get('last_rotation'):
-                    embed.add_field(
-                        name="Last Rotation",
-                        value=f"<t:{int(config['last_rotation'])}:R>",
-                        inline=True
-                    )
+                    try:
+                        # Convert timestamp string to Unix timestamp
+                        from datetime import datetime
+                        if isinstance(config['last_rotation'], str):
+                            # Parse timestamp string to datetime
+                            dt = datetime.fromisoformat(config['last_rotation'].replace('Z', '+00:00'))
+                            timestamp = int(dt.timestamp())
+                        else:
+                            timestamp = int(config['last_rotation'])
+                        
+                        embed.add_field(
+                            name="Last Rotation",
+                            value=f"<t:{timestamp}:R>",
+                            inline=True
+                        )
+                    except (ValueError, TypeError) as e:
+                        # Fallback to showing the raw timestamp
+                        embed.add_field(
+                            name="Last Rotation",
+                            value=config['last_rotation'],
+                            inline=True
+                        )
             
             await interaction.followup.send(embed=embed, ephemeral=True)
             
