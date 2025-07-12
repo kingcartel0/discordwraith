@@ -168,11 +168,22 @@ class ServerNameManager:
     def should_rotate_name(self, last_rotation: str, interval_hours: int) -> bool:
         """Check if enough time has passed for rotation"""
         try:
-            last_time = datetime.fromisoformat(last_rotation.replace('Z', '+00:00'))
+            # Handle both ISO format and SQLite CURRENT_TIMESTAMP format
+            if 'T' in last_rotation:
+                last_time = datetime.fromisoformat(last_rotation.replace('Z', '+00:00'))
+            else:
+                last_time = datetime.fromisoformat(last_rotation)
+            
             current_time = datetime.now()
             time_diff = current_time - last_time
             
-            return time_diff.total_seconds() >= (interval_hours * 3600)
+            # Convert hours to seconds for comparison
+            required_seconds = interval_hours * 3600
+            actual_seconds = time_diff.total_seconds()
+            
+            logger.debug(f"Rotation check: {actual_seconds:.0f}s elapsed, {required_seconds:.0f}s required")
+            
+            return actual_seconds >= required_seconds
         except Exception as e:
             logger.error(f"Error checking rotation time: {e}")
             return False
@@ -196,10 +207,22 @@ class ServerNameManager:
                 next_name = random.choice(names)
                 next_index = names.index(next_name)
             elif mode == 'sequential':
-                next_index = (current_index + 1) % len(names)
+                # Fix: current_index should be based on active names, not absolute position
+                current_name = guild.name
+                try:
+                    current_pos = names.index(current_name)
+                    next_index = (current_pos + 1) % len(names)
+                except ValueError:
+                    # Current name not in list, start from beginning
+                    next_index = 0
                 next_name = names[next_index]
             else:  # Default to sequential
-                next_index = (current_index + 1) % len(names)
+                current_name = guild.name
+                try:
+                    current_pos = names.index(current_name)
+                    next_index = (current_pos + 1) % len(names)
+                except ValueError:
+                    next_index = 0
                 next_name = names[next_index]
             
             # Store old name
@@ -315,11 +338,14 @@ class ServerNameManager:
             conn = self.get_db_connection()
             cursor = conn.cursor()
             
+            # Use ISO format timestamp for consistency
+            now = datetime.now().isoformat()
+            
             cursor.execute('''
                 UPDATE guild_name_config 
-                SET current_name_index = ?, last_rotation = CURRENT_TIMESTAMP, last_updated = CURRENT_TIMESTAMP
+                SET current_name_index = ?, last_rotation = ?, last_updated = ?
                 WHERE guild_id = ?
-            ''', (new_index, guild_id))
+            ''', (new_index, now, now, guild_id))
             
             conn.commit()
             conn.close()
