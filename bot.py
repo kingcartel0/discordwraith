@@ -8503,7 +8503,7 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
         if action in ["create_general", "create_recruitment"]:
             # Create announcement with modal
             from utils.announcement_views import AnnouncementModal
-            modal = AnnouncementModal(announcement_system, action.replace("create_", ""))
+            modal = AnnouncementModal(announcement_system, action.replace("create_", ""), interaction.guild_id)
             
             # Show modal for user to fill in details
             await interaction.response.send_modal(modal)

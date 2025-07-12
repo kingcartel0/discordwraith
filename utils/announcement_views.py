@@ -18,10 +18,15 @@ logger = logging.getLogger(__name__)
 class AnnouncementModal(discord.ui.Modal):
     """Modal for creating announcements"""
     
-    def __init__(self, announcement_system: AnnouncementSystem, announcement_type: str = "general"):
+    def __init__(self, announcement_system: AnnouncementSystem, announcement_type: str = "general", guild_id: int = None):
         super().__init__(title="✨ Create Beautiful Announcement", timeout=300)
         self.announcement_system = announcement_system
         self.announcement_type = announcement_type
+        
+        # Get guild configuration for defaults
+        guild_config = {}
+        if guild_id:
+            guild_config = self.announcement_system.get_guild_config(guild_id)
         
         # Title input (for image only)
         self.title_input = discord.ui.TextInput(
@@ -42,19 +47,29 @@ class AnnouncementModal(discord.ui.Modal):
         )
         self.add_item(self.content_input)
         
-        # Custom image URL (optional)
+        # Custom image URL (optional) - show configured default if available
+        custom_bg_placeholder = guild_config.get('custom_background_url') or "https://example.com/your-custom-background.jpg"
         self.image_url_input = discord.ui.TextInput(
             label="🖼️ Custom Background URL (Optional)",
-            placeholder="https://example.com/your-custom-background.jpg",
+            placeholder=f"Default: {custom_bg_placeholder}",
             max_length=500,
             required=False
         )
         self.add_item(self.image_url_input)
         
-        # Additional options including font URL
+        # Additional options including font URL - show configured defaults
+        default_style = guild_config.get('background_style', 'space')
+        default_color = guild_config.get('announcement_color', '#7289DA')
+        default_ping = 'yes' if guild_config.get('ping_everyone', False) else 'no'
+        default_font = guild_config.get('custom_font_url', '')
+        
+        options_placeholder = f"Defaults: ping:{default_ping}, color:{default_color}, style:{default_style}"
+        if default_font:
+            options_placeholder += f", font:{default_font}"
+        
         self.options_input = discord.ui.TextInput(
             label="⚙️ Options (ping, color, style, font)",
-            placeholder="ping:no, color:#ff6b6b, style:galaxy, font:https://fonts.googleapis.com/css2?family=Orbitron",
+            placeholder=options_placeholder,
             max_length=300,
             required=False
         )
@@ -639,13 +654,13 @@ class AnnouncementManagementView(discord.ui.View):
     @discord.ui.button(label="📢 Create Announcement", style=discord.ButtonStyle.primary, emoji="📢")
     async def create_announcement(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Create new announcement"""
-        modal = AnnouncementModal(self.announcement_system, "general")
+        modal = AnnouncementModal(self.announcement_system, "general", interaction.guild_id)
         await interaction.response.send_modal(modal)
     
     @discord.ui.button(label="🎯 Create Recruitment Post", style=discord.ButtonStyle.green, emoji="🎯")
     async def create_recruitment(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Create recruitment announcement"""
-        modal = AnnouncementModal(self.announcement_system, "recruitment")
+        modal = AnnouncementModal(self.announcement_system, "recruitment", interaction.guild_id)
         await interaction.response.send_modal(modal)
     
     @discord.ui.button(label="⚙️ Configure Settings", style=discord.ButtonStyle.secondary, emoji="⚙️")
