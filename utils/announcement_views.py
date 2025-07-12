@@ -48,10 +48,17 @@ class AnnouncementModal(discord.ui.Modal):
         self.add_item(self.content_input)
         
         # Custom image URL (optional) - show configured default if available
-        custom_bg_placeholder = guild_config.get('custom_background_url') or "https://example.com/your-custom-background.jpg"
+        custom_bg_url = guild_config.get('custom_background_url')
+        if custom_bg_url and len(custom_bg_url) > 90:
+            custom_bg_placeholder = "Current: (custom URL configured)"
+        elif custom_bg_url:
+            custom_bg_placeholder = f"Current: {custom_bg_url}"
+        else:
+            custom_bg_placeholder = "https://example.com/your-background.jpg"
+        
         self.image_url_input = discord.ui.TextInput(
             label="🖼️ Custom Background URL (Optional)",
-            placeholder=f"Default: {custom_bg_placeholder}",
+            placeholder=custom_bg_placeholder,
             max_length=500,
             required=False
         )
@@ -63,9 +70,10 @@ class AnnouncementModal(discord.ui.Modal):
         default_ping = 'yes' if guild_config.get('ping_everyone', False) else 'no'
         default_font = guild_config.get('custom_font_url', '')
         
-        options_placeholder = f"Defaults: ping:{default_ping}, color:{default_color}, style:{default_style}"
-        if default_font:
-            options_placeholder += f", font:{default_font}"
+        # Keep placeholder under 100 characters
+        options_placeholder = f"ping:{default_ping}, color:{default_color}, style:{default_style}"
+        if default_font and len(options_placeholder) < 80:
+            options_placeholder += ", font:URL"
         
         self.options_input = discord.ui.TextInput(
             label="⚙️ Options (ping, color, style, font)",

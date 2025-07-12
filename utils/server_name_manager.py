@@ -575,15 +575,20 @@ class ServerNameManager:
             return False
     
     def reset_all_server_names(self, guild_id: int) -> bool:
-        """Reset all server names to clean slate"""
+        """Reset all server names to clean slate - completely delete all names"""
         try:
             conn = self.get_db_connection()
             cursor = conn.cursor()
             
-            # Mark all names as inactive
+            # Delete all server names (not just mark inactive)
             cursor.execute('''
-                UPDATE server_names 
-                SET is_active = FALSE
+                DELETE FROM server_names 
+                WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            # Delete all rotation history
+            cursor.execute('''
+                DELETE FROM name_rotation_history 
                 WHERE guild_id = ?
             ''', (guild_id,))
             
@@ -593,7 +598,8 @@ class ServerNameManager:
                 SET rotation_enabled = FALSE,
                     current_name_index = 0,
                     rotation_interval_hours = 3,
-                    rotation_mode = 'sequential'
+                    rotation_mode = 'sequential',
+                    last_rotation = CURRENT_TIMESTAMP
                 WHERE guild_id = ?
             ''', (guild_id,))
             
@@ -607,7 +613,7 @@ class ServerNameManager:
             conn.commit()
             conn.close()
             
-            logger.info(f"Reset all server names for guild {guild_id}")
+            logger.info(f"Reset all server names for guild {guild_id} - completely deleted all names and history")
             return True
             
         except Exception as e:
