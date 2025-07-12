@@ -263,7 +263,7 @@ except Exception as e:
 # Initialize server name manager
 server_name_manager = None
 try:
-    server_name_manager = ServerNameManager(bot)
+    server_name_manager = ServerNameManager(bot, guild_config_db=guild_config_db)
     logger.info("Server name manager initialized successfully")
 except Exception as e:
     logger.error(f"Failed to initialize server name manager: {e}")
