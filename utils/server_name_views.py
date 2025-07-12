@@ -362,9 +362,7 @@ class ServerNameManagementView(discord.ui.View):
             stats = self.name_manager.get_name_statistics(interaction.guild_id)
             history = self.name_manager.get_rotation_history(interaction.guild_id, 3)
             
-            # Debug logging to verify fresh data
-            logger.info(f"Status view - Guild {interaction.guild_id} config: {config}")
-            logger.info(f"Status view - Rotation interval: {config.get('rotation_interval_hours', 'NOT_FOUND')}")
+
             
             # Create status embed
             embed = discord.Embed(
