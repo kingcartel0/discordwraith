@@ -181,11 +181,8 @@ class ServerNameManagementView(discord.ui.View):
                 )
                 return
             
-            # Enable rotation
-            success = self.name_manager.update_guild_config(
-                interaction.guild_id,
-                rotation_enabled=True
-            )
+            # Start rotation (this will enable it and change to first name)
+            success = self.name_manager.start_rotation(interaction.guild_id)
             
             if success:
                 await interaction.followup.send(
