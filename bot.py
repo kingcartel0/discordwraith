@@ -8588,6 +8588,9 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
     except discord.InteractionResponded:
         logger.debug("Announcement interaction already responded to (modal sent)")
         return
+    except discord.NotFound as e:
+        logger.error(f"Discord interaction not found in announcement command: {e}")
+        return
     except Exception as e:
         logger.error(f"Error in announcement command: {e}")
         embed = discord.Embed(
@@ -8602,6 +8605,10 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
                 await interaction.response.send_message(embed=embed, ephemeral=True)
         except discord.InteractionResponded:
             logger.debug("Could not send error message - interaction already responded")
+        except discord.NotFound:
+            logger.debug("Could not send error message - interaction not found")
+        except Exception as followup_error:
+            logger.error(f"Failed to send error response: {followup_error}")
 
 # Server Name Management Commands
 @bot.tree.command(name="server-names", description="Manage dynamic server name rotation (Bot Manager only)")
