@@ -663,9 +663,14 @@ class ServerNameManager:
                         for guild_data in guilds_to_rotate:
                             guild_id, interval_hours, current_index, last_rotation, mode, backup_name = guild_data
                             
+                            logger.info(f"Checking rotation for guild {guild_id}: mode={mode}, last_rotation={last_rotation}")
+                            
                             # Check if it's time to rotate
                             if self.should_rotate_name(last_rotation, interval_hours):
+                                logger.info(f"Time to rotate guild {guild_id} using mode: {mode}")
                                 await self.rotate_guild_name(guild_id, current_index, mode)
+                            else:
+                                logger.info(f"Not time to rotate guild {guild_id} yet")
                     
         except Exception as e:
             logger.error(f"Error checking name rotations: {e}")
@@ -721,16 +726,21 @@ class ServerNameManager:
                     mode = config.get('rotation_mode', 'sequential')
             
             # Get next name based on rotation mode
+            logger.info(f"Rotation mode for guild {guild_id}: {mode}")
             if mode == 'random':
+                logger.info(f"Using random mode with {len(names)} names available")
                 next_name = random.choice(names)
                 next_index = names.index(next_name)
+                logger.info(f"Random selection: chose '{next_name}' at index {next_index}")
             else:  # sequential mode (default)
+                logger.info(f"Using sequential mode, current index: {current_index}")
                 # Ensure index is within bounds
                 if current_index >= len(names):
                     current_index = 0
                 
                 next_index = (current_index + 1) % len(names)
                 next_name = names[next_index]
+                logger.info(f"Sequential selection: chose '{next_name}' at index {next_index}")
             
             # Store old name
             old_name = guild.name
