@@ -77,13 +77,20 @@ class ServerNameListModal(discord.ui.Modal):
                     backup_original_name=interaction.guild.name
                 )
             
+            # Check if this is the first time adding names
+            existing_names = self.name_manager.get_server_names(interaction.guild_id)
+            is_first_setup = len(existing_names) == 0
+            
             # Add names to database
             added_count = 0
             skipped_count = 0
+            first_added_name = None
             
             for name in name_lines:
                 if self.name_manager.add_server_name(interaction.guild_id, name, interaction.user.id):
                     added_count += 1
+                    if first_added_name is None:
+                        first_added_name = name
                 else:
                     skipped_count += 1
             
@@ -91,16 +98,23 @@ class ServerNameListModal(discord.ui.Modal):
             if config:
                 self.name_manager.update_guild_config(interaction.guild_id, **config)
             
-            await interaction.followup.send(
-                f"✅ **Server names configured successfully!**\n"
-                f"📝 Added: {added_count} names\n"
-                f"⚠️ Skipped: {skipped_count} names (duplicates)\n"
-                f"⏰ Rotation interval: {config.get('rotation_interval_hours', 3)} hours\n"
-                f"🔄 Rotation mode: {config.get('rotation_mode', 'sequential')}\n"
-                f"🎯 Original name backed up: `{interaction.guild.name}`\n\n"
-                f"Use `/server-name start` to begin automatic rotation!",
-                ephemeral=True
-            )
+            # Prepare response message
+            response_msg = f"✅ **Server names configured successfully!**\n"
+            response_msg += f"📝 Added: {added_count} names\n"
+            response_msg += f"⚠️ Skipped: {skipped_count} names (duplicates)\n"
+            response_msg += f"⏰ Rotation interval: {config.get('rotation_interval_hours', 3)} hours\n"
+            response_msg += f"🔄 Rotation mode: {config.get('rotation_mode', 'sequential')}\n"
+            
+            # Add automatic name change notification
+            if is_first_setup and first_added_name:
+                response_msg += f"🎯 Original name backed up: `{interaction.guild.name}`\n"
+                response_msg += f"✨ **Server name automatically changed to:** `{first_added_name}`\n\n"
+                response_msg += f"Use `/server-names start` to begin automatic rotation!"
+            else:
+                response_msg += f"🎯 Original name backed up: `{interaction.guild.name}`\n\n"
+                response_msg += f"Use `/server-names start` to begin automatic rotation!"
+            
+            await interaction.followup.send(response_msg, ephemeral=True)
             
         except Exception as e:
             logger.error(f"Error configuring server names: {e}")

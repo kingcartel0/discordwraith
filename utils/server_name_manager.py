@@ -382,6 +382,13 @@ class ServerNameManager:
                 conn.close()
                 return False  # Name already exists
             
+            # Check if this is the first name being added
+            cursor.execute('''
+                SELECT COUNT(*) FROM server_names WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            is_first_name = cursor.fetchone()[0] == 0
+            
             # Get next order number
             cursor.execute('''
                 SELECT MAX(name_order) FROM server_names WHERE guild_id = ?
@@ -398,11 +405,93 @@ class ServerNameManager:
             
             conn.commit()
             conn.close()
+            
+            # If this is the first name, automatically change the server name
+            if is_first_name:
+                asyncio.create_task(self.change_to_first_name(guild_id, name_text, added_by))
+            
             return True
             
         except Exception as e:
             logger.error(f"Error adding server name: {e}")
             return False
+    
+    async def change_to_first_name(self, guild_id: int, name_text: str, added_by: int):
+        """Automatically change server name to the first name when added"""
+        try:
+            guild = self.bot.get_guild(guild_id)
+            if not guild:
+                logger.error(f"Guild {guild_id} not found for name change")
+                return
+            
+            # Store the original name if not already stored
+            guild_config = self.get_guild_config(guild_id)
+            if not guild_config.get('backup_original_name'):
+                self.update_guild_config(guild_id, backup_original_name=guild.name)
+            
+            # Change the server name
+            old_name = guild.name
+            await guild.edit(name=name_text)
+            
+            # Record the change in history
+            self.record_name_change(guild_id, old_name, name_text, "automatic", added_by, True)
+            
+            logger.info(f"Automatically changed server name for guild {guild_id}: '{old_name}' -> '{name_text}'")
+            
+        except discord.Forbidden:
+            logger.error(f"Bot lacks permission to change server name for guild {guild_id}")
+            self.record_name_change(guild_id, guild.name, name_text, "automatic", added_by, False, "Bot lacks permission to change server name")
+        except Exception as e:
+            logger.error(f"Error changing server name for guild {guild_id}: {e}")
+            self.record_name_change(guild_id, guild.name if guild else "Unknown", name_text, "automatic", added_by, False, str(e))
+    
+    def record_name_change(self, guild_id: int, old_name: str, new_name: str, rotation_type: str, triggered_by: int, success: bool, error_message: str = None):
+        """Record a name change in the history"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT INTO name_rotation_history 
+                (guild_id, old_name, new_name, rotation_type, triggered_by, success, error_message)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            ''', (guild_id, old_name, new_name, rotation_type, triggered_by, success, error_message))
+            
+            conn.commit()
+            conn.close()
+            
+        except Exception as e:
+            logger.error(f"Error recording name change: {e}")
+    
+    def get_server_names(self, guild_id: int) -> List[Dict]:
+        """Get list of server names for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT name_text, name_order, usage_count, last_used, created_at
+                FROM server_names 
+                WHERE guild_id = ? AND is_active = TRUE
+                ORDER BY name_order ASC
+            ''', (guild_id,))
+            
+            names = []
+            for row in cursor.fetchall():
+                names.append({
+                    'name_text': row[0],
+                    'name_order': row[1],
+                    'usage_count': row[2],
+                    'last_used': row[3],
+                    'created_at': row[4]
+                })
+            
+            conn.close()
+            return names
+            
+        except Exception as e:
+            logger.error(f"Error getting server names: {e}")
+            return []
     
     def remove_server_name(self, guild_id: int, name_text: str) -> bool:
         """Remove a server name from the rotation list"""
