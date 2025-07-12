@@ -655,7 +655,12 @@ class ServerNameManager:
             old_name = guild.name
             
             # Process dynamic tokens in the name (e.g., cryptocurrency prices)
-            processed_name = await self.process_dynamic_name(next_name)
+            # Only update prices if it's actually time for a price refresh
+            if await self.should_update_prices_during_rotation(guild_id):
+                processed_name = await self.process_dynamic_name(next_name)
+            else:
+                # Keep existing prices in the name to avoid frequent updates
+                processed_name = await self.process_dynamic_name_with_cached_prices(next_name)
             
             # Change server name
             try:
