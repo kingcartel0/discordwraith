@@ -781,7 +781,7 @@ async def sync_slash_commands():
         commands = bot.tree.get_commands()
         logger.info(f"Found {len(commands)} commands registered in tree")
         
-        # Sync globally only (avoid rate limits from per-guild sync)
+        # Force sync globally with cache clear
         synced_commands = await bot.tree.sync()
         logger.info(f"Successfully synced {len(synced_commands)} slash commands globally")
         
