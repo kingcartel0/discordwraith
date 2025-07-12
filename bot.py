@@ -9010,10 +9010,24 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
                             inline=False
                         )
             
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            try:
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            except discord.InteractionResponded:
+                logger.warning("List command interaction already responded to")
+            except Exception as send_error:
+                logger.error(f"Error sending list response: {send_error}")
+                # Try alternative sending method
+                try:
+                    if not interaction.response.is_done():
+                        await interaction.response.send_message(embed=embed, ephemeral=True)
+                except:
+                    logger.error("Failed to send list response via alternative method")
             
     except discord.InteractionResponded:
         logger.debug("Server-names interaction already responded to")
+        return
+    except discord.NotFound as e:
+        logger.error(f"Discord interaction not found in server-names command: {e}")
         return
     except Exception as e:
         logger.error(f"Error in server-names command: {e}")
@@ -9029,6 +9043,8 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
                 await interaction.response.send_message(embed=embed, ephemeral=True)
         except discord.InteractionResponded:
             logger.debug("Could not send error message - interaction already responded")
+        except discord.NotFound:
+            logger.debug("Could not send error message - interaction not found")
         except Exception as followup_error:
             logger.error(f"Failed to send error message: {followup_error}")
 
