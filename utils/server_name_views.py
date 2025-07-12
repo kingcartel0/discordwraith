@@ -349,11 +349,14 @@ class ServerNameManagementView(discord.ui.View):
     
     @discord.ui.button(label="📊 View Status", style=discord.ButtonStyle.secondary, emoji="📊")
     async def view_status(self, interaction: discord.Interaction, button: discord.ui.Button):
-        """View rotation status and statistics"""
+        """View rotation status and statistics with fresh database read"""
         try:
             await interaction.response.defer()
             
-            # Get configuration and statistics
+            # Force fresh database read by repairing consistency first
+            self.name_manager.repair_database_consistency(interaction.guild_id)
+            
+            # Get configuration and statistics with fresh data
             config = self.name_manager.get_guild_config(interaction.guild_id)
             names = self.name_manager.get_guild_names(interaction.guild_id)
             stats = self.name_manager.get_name_statistics(interaction.guild_id)
