@@ -6,7 +6,7 @@ Features: Custom backgrounds, beautiful embeds, server recruitment status, inter
 import sqlite3
 import discord
 from discord.ext import commands
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import io
 import aiohttp
 import asyncio
@@ -191,6 +191,8 @@ class AnnouncementSystem:
                             bg_data = await response.read()
                             bg_image = Image.open(io.BytesIO(bg_data))
                             bg_image = bg_image.resize((width, height), Image.Resampling.LANCZOS)
+                            # Apply gaussian blur for better text readability
+                            bg_image = bg_image.filter(ImageFilter.GaussianBlur(radius=2))
                             image.paste(bg_image, (0, 0))
             except Exception as e:
                 logger.error(f"Error loading background image: {e}")
