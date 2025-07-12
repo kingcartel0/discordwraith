@@ -381,50 +381,61 @@ class AnnouncementView(discord.ui.View):
 class AnnouncementConfigModal(discord.ui.Modal):
     """Modal for configuring announcement settings"""
     
-    def __init__(self, announcement_system: AnnouncementSystem):
+    def __init__(self, announcement_system: AnnouncementSystem, guild_id: int = None):
         super().__init__(title="⚙️ Announcement Configuration", timeout=300)
         self.announcement_system = announcement_system
+        
+        # Get current configuration for placeholders
+        current_config = {}
+        if guild_id:
+            current_config = self.announcement_system.get_guild_config(guild_id)
         
         # Channel selection (will be handled separately)
         self.channel_input = discord.ui.TextInput(
             label="📢 Announcement Channel ID",
-            placeholder="Enter channel ID or leave blank to use current channel",
+            placeholder=f"Current: {current_config.get('announcement_channel_id', 'Use current channel')}",
             max_length=20,
             required=False
         )
         self.add_item(self.channel_input)
         
         # Background style
+        current_style = current_config.get('background_style', 'space')
         self.style_input = discord.ui.TextInput(
             label="🎨 Background Style",
-            placeholder="space, galaxy, nebula, stars, cosmic",
+            placeholder=f"Current: {current_style} (options: space, galaxy, nebula, stars, cosmic)",
             max_length=20,
             required=False
         )
         self.add_item(self.style_input)
         
         # Color
+        current_color = current_config.get('announcement_color', '#7289DA')
         self.color_input = discord.ui.TextInput(
-            label="🎨 Announcement Color (hex)",
-            placeholder="#7289DA",
+            label="🎨 Embed Color (hex)",
+            placeholder=f"Current: {current_color}",
             max_length=7,
             required=False
         )
         self.add_item(self.color_input)
         
         # Custom background URL
+        current_bg_url = current_config.get('custom_background_url', '')
+        bg_placeholder = f"Current: {current_bg_url[:50]}..." if current_bg_url else "https://example.com/background.jpg"
         self.bg_url_input = discord.ui.TextInput(
             label="🖼️ Custom Background URL",
-            placeholder="https://example.com/background.jpg",
+            placeholder=bg_placeholder,
             max_length=500,
             required=False
         )
         self.add_item(self.bg_url_input)
         
-        # Custom font URL
+        # Custom font URL  
+        current_font_url = current_config.get('custom_font_url', '')
+        font_placeholder = f"Current: {current_font_url[:50]}..." if current_font_url else "https://fonts.googleapis.com/css2?family=Roboto"
         self.font_url_input = discord.ui.TextInput(
             label="🔤 Custom Font URL",
-            placeholder="https://fonts.googleapis.com/css2?family=Roboto",
+            placeholder=font_placeholder,
             max_length=500,
             required=False
         )
@@ -474,26 +485,39 @@ class AnnouncementConfigModal(discord.ui.Modal):
                 'announcement_channel_id': channel_id
             }
             
+            # Add color if provided
+            if self.color_input.value.strip():
+                color_value = self.color_input.value.strip()
+                if not color_value.startswith('#'):
+                    color_value = '#' + color_value
+                # Validate hex color format
+                if len(color_value) == 7 and all(c in '0123456789ABCDEFabcdef' for c in color_value[1:]):
+                    config_updates['announcement_color'] = color_value
+                    logger.info(f"Setting announcement color to: {color_value}")
+                else:
+                    logger.warning(f"Invalid color format: {color_value}")
+            
+            # Add background style if provided
             if self.style_input.value.strip():
-                valid_styles = ['space', 'galaxy', 'nebula', 'stars', 'cosmic']
                 style_value = self.style_input.value.strip().lower()
-                if style_value in valid_styles:
+                if style_value in ['space', 'galaxy', 'nebula', 'stars', 'cosmic']:
                     config_updates['background_style'] = style_value
                     logger.info(f"Setting background style to: {style_value}")
             
-            if self.color_input.value.strip():
-                color_value = self.color_input.value.strip()
-                if color_value.startswith('#') and len(color_value) == 7:
-                    config_updates['announcement_color'] = color_value
-                    logger.info(f"Setting announcement color to: {color_value}")
-            
+            # Add custom background URL if provided
             if self.bg_url_input.value.strip():
-                config_updates['custom_background_url'] = self.bg_url_input.value.strip()
-                logger.info(f"Setting custom background URL")
+                bg_url = self.bg_url_input.value.strip()
+                if bg_url.startswith('http'):
+                    config_updates['custom_background_url'] = bg_url
+                    logger.info(f"Setting custom background URL: {bg_url}")
             
+            # Add custom font URL if provided
             if self.font_url_input.value.strip():
-                config_updates['custom_font_url'] = self.font_url_input.value.strip()
-                logger.info(f"Setting custom font URL")
+                font_url = self.font_url_input.value.strip()
+                if font_url.startswith('http'):
+                    config_updates['custom_font_url'] = font_url
+                    logger.info(f"Setting custom font URL: {font_url}")
+
             
             logger.info(f"Updating guild config with: {config_updates}")
             success = self.announcement_system.update_guild_config(
@@ -674,7 +698,7 @@ class AnnouncementManagementView(discord.ui.View):
     @discord.ui.button(label="⚙️ Configure Settings", style=discord.ButtonStyle.secondary, emoji="⚙️")
     async def configure_settings(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Configure announcement settings"""
-        modal = AnnouncementConfigModal(self.announcement_system)
+        modal = AnnouncementConfigModal(self.announcement_system, interaction.guild_id)
         await interaction.response.send_modal(modal)
     
     @discord.ui.button(label="🎯 Recruitment Status", style=discord.ButtonStyle.blurple, emoji="🎯")
