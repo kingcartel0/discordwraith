@@ -12,6 +12,8 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 import json
 import random
+import aiohttp
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +24,71 @@ class ServerNameManager:
         self.guild_config_db = guild_config_db
         self.rotation_task = None
         self.rotation_active = False
+        self.crypto_session = None
+        self.price_cache = {}
+        self.cache_expiry = {}
         self.init_database()
+        
+        # Supported cryptocurrency price tokens
+        self.crypto_tokens = {
+            'bitcoin': 'bitcoin',
+            'btc': 'bitcoin',
+            'ethereum': 'ethereum',
+            'eth': 'ethereum',
+            'monero': 'monero',
+            'xmr': 'monero',
+            'ton': 'toncoin',
+            'toncoin': 'toncoin',
+            'bnb': 'binancecoin',
+            'binance': 'binancecoin',
+            'cardano': 'cardano',
+            'ada': 'cardano',
+            'solana': 'solana',
+            'sol': 'solana',
+            'dogecoin': 'dogecoin',
+            'doge': 'dogecoin',
+            'shiba': 'shiba-inu',
+            'shib': 'shiba-inu',
+            'polygon': 'matic-network',
+            'matic': 'matic-network',
+            'avalanche': 'avalanche-2',
+            'avax': 'avalanche-2',
+            'chainlink': 'chainlink',
+            'link': 'chainlink',
+            'litecoin': 'litecoin',
+            'ltc': 'litecoin',
+            'polkadot': 'polkadot',
+            'dot': 'polkadot',
+            'uniswap': 'uniswap',
+            'uni': 'uniswap',
+            'cosmos': 'cosmos',
+            'atom': 'cosmos',
+            'algorand': 'algorand',
+            'algo': 'algorand',
+            'filecoin': 'filecoin',
+            'fil': 'filecoin',
+            'tron': 'tron',
+            'trx': 'tron',
+            'stellar': 'stellar',
+            'xlm': 'stellar',
+            'vechain': 'vechain',
+            'vet': 'vechain',
+            'theta': 'theta-token',
+            'icp': 'internet-computer',
+            'internet-computer': 'internet-computer',
+            'elrond': 'elrond-erd-2',
+            'egld': 'elrond-erd-2',
+            'hedera': 'hedera-hashgraph',
+            'hbar': 'hedera-hashgraph',
+            'near': 'near',
+            'flow': 'flow',
+            'sandbox': 'the-sandbox',
+            'sand': 'the-sandbox',
+            'mana': 'decentraland',
+            'decentraland': 'decentraland',
+            'axie': 'axie-infinity',
+            'axs': 'axie-infinity'
+        }
     
     def init_database(self):
         """Initialize server name management database"""
@@ -98,6 +164,123 @@ class ServerNameManager:
             
         except Exception as e:
             logger.error(f"Error initializing server name database: {e}")
+            raise
+    
+    async def get_crypto_session(self):
+        """Get or create aiohttp session for crypto price fetching"""
+        if self.crypto_session is None or self.crypto_session.closed:
+            self.crypto_session = aiohttp.ClientSession()
+        return self.crypto_session
+    
+    async def close_crypto_session(self):
+        """Close the aiohttp session"""
+        if self.crypto_session and not self.crypto_session.closed:
+            await self.crypto_session.close()
+    
+    async def fetch_crypto_price(self, crypto_name: str, format_type: str = "price") -> str:
+        """
+        Fetch cryptocurrency price from CoinGecko API
+        
+        Args:
+            crypto_name: Name of the cryptocurrency (e.g., 'bitcoin', 'ethereum')
+            format_type: How to format the price ('price', 'short', 'full')
+            
+        Returns:
+            Formatted price string or original name if fetch fails
+        """
+        try:
+            crypto_id = self.crypto_tokens.get(crypto_name.lower())
+            if not crypto_id:
+                return crypto_name
+            
+            # Check cache first (cache for 2 minutes)
+            cache_key = f"{crypto_id}_{format_type}"
+            now = datetime.now()
+            
+            if cache_key in self.price_cache and cache_key in self.cache_expiry:
+                if now < self.cache_expiry[cache_key]:
+                    return self.price_cache[cache_key]
+            
+            # Fetch from API
+            session = await self.get_crypto_session()
+            url = f"https://api.coingecko.com/api/v3/simple/price?ids={crypto_id}&vs_currencies=usd&include_24hr_change=true"
+            
+            async with session.get(url, timeout=aiohttp.ClientTimeout(total=5)) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    if crypto_id in data:
+                        price = data[crypto_id]['usd']
+                        change_24h = data[crypto_id].get('usd_24h_change', 0)
+                        
+                        # Format price based on format_type
+                        if format_type == "short":
+                            if price >= 1000:
+                                formatted_price = f"${price:,.0f}"
+                            elif price >= 1:
+                                formatted_price = f"${price:,.2f}"
+                            else:
+                                formatted_price = f"${price:.6f}"
+                        elif format_type == "full":
+                            change_symbol = "📈" if change_24h >= 0 else "📉"
+                            if price >= 1000:
+                                formatted_price = f"${price:,.0f} {change_symbol}{change_24h:.1f}%"
+                            elif price >= 1:
+                                formatted_price = f"${price:,.2f} {change_symbol}{change_24h:.1f}%"
+                            else:
+                                formatted_price = f"${price:.6f} {change_symbol}{change_24h:.1f}%"
+                        else:  # default "price"
+                            if price >= 1000:
+                                formatted_price = f"${price:,.0f}"
+                            elif price >= 1:
+                                formatted_price = f"${price:,.2f}"
+                            else:
+                                formatted_price = f"${price:.6f}"
+                        
+                        # Cache the result
+                        self.price_cache[cache_key] = formatted_price
+                        self.cache_expiry[cache_key] = now + timedelta(minutes=2)
+                        
+                        return formatted_price
+                    
+        except Exception as e:
+            logger.warning(f"Failed to fetch crypto price for {crypto_name}: {e}")
+        
+        return crypto_name
+    
+    async def process_dynamic_name(self, name_template: str) -> str:
+        """
+        Process a name template with dynamic tokens
+        
+        Supported tokens:
+        - {bitcoin_price}, {btc_price}, {ethereum_price}, {eth_price}, etc.
+        - {bitcoin_short}, {btc_short} - shorter price format
+        - {bitcoin_full}, {btc_full} - price with 24h change
+        
+        Examples:
+        - "CARTEL • Bitcoin {bitcoin_price}" -> "CARTEL • Bitcoin $117,626"
+        - "Trading Hub • BTC {btc_short}" -> "Trading Hub • BTC $117,626"
+        - "Crypto Zone • {ethereum_full}" -> "Crypto Zone • $2,962.44 📈2.1%"
+        - "Market Watch • ETH {eth_price} • TON {ton_price}" -> "Market Watch • ETH $2,962.44 • TON $7.45"
+        
+        Args:
+            name_template: Template string with tokens
+            
+        Returns:
+            Processed name with dynamic values
+        """
+        processed_name = name_template
+        
+        # Find all price tokens in the template
+        price_pattern = r'\{([a-zA-Z\-]+)_(price|short|full)\}'
+        matches = re.findall(price_pattern, processed_name, re.IGNORECASE)
+        
+        for crypto_name, format_type in matches:
+            token = f"{{{crypto_name}_{format_type}}}"
+            price_value = await self.fetch_crypto_price(crypto_name, format_type)
+            processed_name = processed_name.replace(token, price_value)
+        
+        return processed_name
     
     def get_db_connection(self):
         """Get database connection with timeout"""
@@ -231,12 +414,15 @@ class ServerNameManager:
             # Store old name
             old_name = guild.name
             
+            # Process dynamic tokens in the name (e.g., cryptocurrency prices)
+            processed_name = await self.process_dynamic_name(next_name)
+            
             # Change server name
             try:
-                await guild.edit(name=next_name)
+                await guild.edit(name=processed_name)
                 success = True
                 error_msg = None
-                logger.info(f"Successfully rotated name for guild {guild_id}: '{old_name}' -> '{next_name}'")
+                logger.info(f"Successfully rotated name for guild {guild_id}: '{old_name}' -> '{processed_name}'")
             except discord.Forbidden:
                 success = False
                 error_msg = "Bot lacks permission to change server name"
@@ -248,14 +434,14 @@ class ServerNameManager:
             
             # Update database
             self.update_rotation_status(guild_id, next_index, success)
-            self.log_rotation(guild_id, old_name, next_name, 'automatic', success, error_msg)
+            self.log_rotation(guild_id, old_name, processed_name, 'automatic', success, error_msg)
             
             # Send notification to log channel
-            await self.send_rotation_notification(guild_id, old_name, next_name, success, error_msg)
+            await self.send_rotation_notification(guild_id, old_name, processed_name, success, error_msg)
             
             # Update usage count
             if success:
-                self.update_name_usage(guild_id, next_name)
+                self.update_name_usage(guild_id, processed_name)
                 
         except Exception as e:
             logger.error(f"Error rotating guild name for {guild_id}: {e}")
@@ -859,7 +1045,7 @@ class ServerNameManager:
             
             # Update usage count
             if success:
-                self.update_name_usage(guild_id, next_name)
+                self.update_name_usage(guild_id, processed_name)
                 
         except Exception as e:
             logger.error(f"Error changing to next rotation name for guild {guild_id}: {e}")
