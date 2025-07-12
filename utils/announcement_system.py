@@ -281,15 +281,29 @@ class AnnouncementSystem:
                 # Center text
                 x = (original_width - text_width) // 2
                 
-                # Draw outline
-                for adj in range(3):
+                # Draw subtle white glow effect (multiple layers for smooth glow)
+                glow_colors = [
+                    (240, 240, 240),  # Light gray for outer glow
+                    (250, 250, 250),  # Lighter gray
+                    (255, 255, 255)   # White for inner glow
+                ]
+                
+                for i, glow_color in enumerate(glow_colors):
+                    offset = len(glow_colors) - i
+                    for gx in range(-offset, offset + 1):
+                        for gy in range(-offset, offset + 1):
+                            if gx != 0 or gy != 0:  # Skip center position
+                                draw.text((x + gx, y_offset + gy), line, font=title_font, fill=glow_color)
+                
+                # Draw black outline for contrast
+                for adj in range(2):
                     draw.text((x-adj, y_offset-adj), line, font=title_font, fill=(0, 0, 0))
                     draw.text((x+adj, y_offset-adj), line, font=title_font, fill=(0, 0, 0))
                     draw.text((x-adj, y_offset+adj), line, font=title_font, fill=(0, 0, 0))
                     draw.text((x+adj, y_offset+adj), line, font=title_font, fill=(0, 0, 0))
                 
-                # Draw main text
-                draw.text((x, y_offset), line, font=title_font, fill=color_rgb)
+                # Draw main white text
+                draw.text((x, y_offset), line, font=title_font, fill=(255, 255, 255))
                 y_offset += text_height + 10
             
             # Draw content
@@ -303,7 +317,13 @@ class AnnouncementSystem:
                 
                 x = (original_width - text_width) // 2
                 
-                # Draw outline
+                # Draw subtle glow for content text
+                for gx in range(-2, 3):
+                    for gy in range(-2, 3):
+                        if gx != 0 or gy != 0:  # Skip center position
+                            draw.text((x + gx, y_offset + gy), line, font=content_font, fill=(220, 220, 220))
+                
+                # Draw black outline for contrast
                 draw.text((x-1, y_offset-1), line, font=content_font, fill=(0, 0, 0))
                 draw.text((x+1, y_offset-1), line, font=content_font, fill=(0, 0, 0))
                 draw.text((x-1, y_offset+1), line, font=content_font, fill=(0, 0, 0))
