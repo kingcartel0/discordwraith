@@ -923,17 +923,20 @@ class ServerNameManager:
             if not guild_config.get('backup_original_name'):
                 self.update_guild_config(guild_id, backup_original_name=guild.name)
             
+            # Process dynamic tokens in the name (e.g., cryptocurrency prices)
+            processed_name = await self.process_dynamic_name(name_text)
+            
             # Change the server name
             old_name = guild.name
-            await guild.edit(name=name_text)
+            await guild.edit(name=processed_name)
             
             # Record the change in history
-            self.record_name_change(guild_id, old_name, name_text, "automatic", added_by, True)
+            self.record_name_change(guild_id, old_name, processed_name, "automatic", added_by, True)
             
             # Send success notification to log channel
-            await self.send_rotation_notification(guild_id, old_name, name_text, True, None)
+            await self.send_rotation_notification(guild_id, old_name, processed_name, True, None)
             
-            logger.info(f"Automatically changed server name for guild {guild_id}: '{old_name}' -> '{name_text}'")
+            logger.info(f"Automatically changed server name for guild {guild_id}: '{old_name}' -> '{processed_name}'")
             
         except discord.Forbidden:
             error_msg = "Bot lacks permission to change server name"
