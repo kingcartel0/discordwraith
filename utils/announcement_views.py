@@ -23,19 +23,19 @@ class AnnouncementModal(discord.ui.Modal):
         self.announcement_system = announcement_system
         self.announcement_type = announcement_type
         
-        # Title input
+        # Title input (for image only)
         self.title_input = discord.ui.TextInput(
-            label="📢 Announcement Title",
-            placeholder="Enter a captivating title for your announcement...",
+            label="📢 Image Title",
+            placeholder="Title that will appear on the announcement image...",
             max_length=100,
             required=True
         )
         self.add_item(self.title_input)
         
-        # Content input
+        # Content input (for image only)
         self.content_input = discord.ui.TextInput(
-            label="📝 Announcement Content",
-            placeholder="Write your announcement message here...",
+            label="📝 Image Content",
+            placeholder="Content that will appear on the announcement image...",
             style=discord.TextStyle.paragraph,
             max_length=1500,
             required=True
@@ -88,10 +88,10 @@ class AnnouncementModal(discord.ui.Modal):
                 )
                 return
             
-            # Create announcement embed
+            # Create simple announcement embed (image only)
             embed = await self.create_announcement_embed(
-                title=self.title_input.value,
-                content=self.content_input.value,
+                title=None,  # No title in embed
+                content=None,  # No content in embed
                 author=interaction.user,
                 options=options,
                 guild_config=guild_config
@@ -217,13 +217,17 @@ class AnnouncementModal(discord.ui.Modal):
             except:
                 color = discord.Color.blue()
             
-            # Create embed
+            # Create minimal embed (image only)
             embed = discord.Embed(
-                title=f"📢 {title}",
-                description=content,
                 color=color,
                 timestamp=datetime.now()
             )
+            
+            # Only add title and description if provided
+            if title:
+                embed.title = f"📢 {title}"
+            if content:
+                embed.description = content
             
             # Add author info
             try:
@@ -265,12 +269,13 @@ class AnnouncementModal(discord.ui.Modal):
             
         except Exception as e:
             logger.error(f"Error creating embed: {e}")
-            return discord.Embed(
-                title="📢 Announcement",
-                description=content,
+            embed = discord.Embed(
                 color=discord.Color.blue(),
                 timestamp=datetime.now()
             )
+            if content:
+                embed.description = content
+            return embed
 
 class AnnouncementView(discord.ui.View):
     """Interactive buttons for announcements"""
@@ -281,7 +286,7 @@ class AnnouncementView(discord.ui.View):
         self.guild_id = guild_id
         self.announcement_type = announcement_type
     
-    @discord.ui.button(label="👍 Like", style=discord.ButtonStyle.green, emoji="👍")
+    @discord.ui.button(label="👍 Like", style=discord.ButtonStyle.green)
     async def like_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Handle like button"""
         try:
@@ -292,7 +297,7 @@ class AnnouncementView(discord.ui.View):
         except Exception as e:
             logger.error(f"Error handling like button: {e}")
     
-    @discord.ui.button(label="💬 Discuss", style=discord.ButtonStyle.blurple, emoji="💬")
+    @discord.ui.button(label="💬 Discuss", style=discord.ButtonStyle.blurple)
     async def discuss_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Handle discuss button"""
         try:
@@ -303,7 +308,7 @@ class AnnouncementView(discord.ui.View):
         except Exception as e:
             logger.error(f"Error handling discuss button: {e}")
     
-    @discord.ui.button(label="🔄 Share", style=discord.ButtonStyle.grey, emoji="🔄")
+    @discord.ui.button(label="🔄 Share", style=discord.ButtonStyle.grey)
     async def share_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Handle share button"""
         try:
@@ -315,7 +320,7 @@ class AnnouncementView(discord.ui.View):
         except Exception as e:
             logger.error(f"Error handling share button: {e}")
     
-    @discord.ui.button(label="📊 Info", style=discord.ButtonStyle.secondary, emoji="📊")
+    @discord.ui.button(label="📊 Info", style=discord.ButtonStyle.secondary)
     async def info_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Handle info button"""
         try:
