@@ -1,7 +1,7 @@
 import psycopg2
 import psycopg2.extras
 import logging
-from typing import Optional, Dict
+from typing import Optional, Dict, List
 import os
 
 logger = logging.getLogger(__name__)
@@ -35,6 +35,55 @@ class GuildConfigDatabase:
                             enable_logging BOOLEAN DEFAULT true,
                             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                        )
+                    ''')
+                    
+                    # Create server name management tables
+                    cursor.execute('''
+                        CREATE TABLE IF NOT EXISTS server_names (
+                            id SERIAL PRIMARY KEY,
+                            guild_id BIGINT NOT NULL,
+                            name_text TEXT NOT NULL,
+                            name_order INTEGER DEFAULT 0,
+                            is_active BOOLEAN DEFAULT TRUE,
+                            usage_count INTEGER DEFAULT 0,
+                            last_used TIMESTAMP,
+                            created_by BIGINT,
+                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                            FOREIGN KEY (guild_id) REFERENCES guild_config(guild_id)
+                        )
+                    ''')
+                    
+                    # Create server name configuration table
+                    cursor.execute('''
+                        CREATE TABLE IF NOT EXISTS server_name_config (
+                            guild_id BIGINT PRIMARY KEY,
+                            rotation_enabled BOOLEAN DEFAULT FALSE,
+                            rotation_interval_hours INTEGER DEFAULT 3,
+                            current_name_index INTEGER DEFAULT 0,
+                            last_rotation TIMESTAMP,
+                            rotation_mode TEXT DEFAULT 'sequential',
+                            backup_original_name TEXT,
+                            created_by BIGINT,
+                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                            FOREIGN KEY (guild_id) REFERENCES guild_config(guild_id)
+                        )
+                    ''')
+                    
+                    # Create rotation history table
+                    cursor.execute('''
+                        CREATE TABLE IF NOT EXISTS name_rotation_history (
+                            id SERIAL PRIMARY KEY,
+                            guild_id BIGINT NOT NULL,
+                            old_name TEXT,
+                            new_name TEXT,
+                            rotation_type TEXT,
+                            success BOOLEAN DEFAULT FALSE,
+                            error_message TEXT,
+                            triggered_by BIGINT,
+                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                            FOREIGN KEY (guild_id) REFERENCES guild_config(guild_id)
                         )
                     ''')
                     
@@ -75,6 +124,159 @@ class GuildConfigDatabase:
         except psycopg2.Error as e:
             logger.error(f"Error initializing guild configuration database: {e}")
             raise
+    
+    def add_server_name(self, guild_id: int, name_text: str, created_by: int) -> bool:
+        """Add a server name to the rotation list"""
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    # Check for duplicates
+                    cursor.execute('''
+                        SELECT COUNT(*) FROM server_names 
+                        WHERE guild_id = %s AND name_text = %s AND is_active = TRUE
+                    ''', (guild_id, name_text))
+                    
+                    if cursor.fetchone()[0] > 0:
+                        return False  # Duplicate
+                    
+                    # Get next order number
+                    cursor.execute('''
+                        SELECT COALESCE(MAX(name_order), -1) + 1 FROM server_names 
+                        WHERE guild_id = %s AND is_active = TRUE
+                    ''', (guild_id,))
+                    
+                    order_num = cursor.fetchone()[0]
+                    
+                    # Insert the new name
+                    cursor.execute('''
+                        INSERT INTO server_names (guild_id, name_text, name_order, created_by)
+                        VALUES (%s, %s, %s, %s)
+                    ''', (guild_id, name_text, order_num, created_by))
+                    
+                    conn.commit()
+                    logger.info(f"Added server name '{name_text}' for guild {guild_id}")
+                    return True
+                    
+        except psycopg2.Error as e:
+            logger.error(f"Error adding server name: {e}")
+            return False
+    
+    def get_server_names(self, guild_id: int) -> List[str]:
+        """Get list of server names for a guild"""
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        SELECT name_text FROM server_names 
+                        WHERE guild_id = %s AND is_active = TRUE 
+                        ORDER BY name_order ASC
+                    ''', (guild_id,))
+                    
+                    return [row[0] for row in cursor.fetchall()]
+                    
+        except psycopg2.Error as e:
+            logger.error(f"Error getting server names: {e}")
+            return []
+    
+    def get_server_name_config(self, guild_id: int) -> Dict:
+        """Get server name rotation configuration"""
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        SELECT rotation_enabled, rotation_interval_hours, current_name_index,
+                               last_rotation, rotation_mode, backup_original_name
+                        FROM server_name_config 
+                        WHERE guild_id = %s
+                    ''', (guild_id,))
+                    
+                    row = cursor.fetchone()
+                    if row:
+                        return {
+                            'rotation_enabled': row[0],
+                            'rotation_interval_hours': row[1],
+                            'current_name_index': row[2],
+                            'last_rotation': row[3],
+                            'rotation_mode': row[4],
+                            'backup_original_name': row[5]
+                        }
+                    else:
+                        return {
+                            'rotation_enabled': False,
+                            'rotation_interval_hours': 3,
+                            'current_name_index': 0,
+                            'last_rotation': None,
+                            'rotation_mode': 'sequential',
+                            'backup_original_name': None
+                        }
+                    
+        except psycopg2.Error as e:
+            logger.error(f"Error getting server name config: {e}")
+            return {}
+    
+    def update_server_name_config(self, guild_id: int, **kwargs) -> bool:
+        """Update server name rotation configuration"""
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    # Build update query dynamically
+                    update_fields = []
+                    values = []
+                    
+                    for key, value in kwargs.items():
+                        if key in ['rotation_enabled', 'rotation_interval_hours', 'current_name_index',
+                                  'last_rotation', 'rotation_mode', 'backup_original_name']:
+                            update_fields.append(f"{key} = %s")
+                            values.append(value)
+                    
+                    if not update_fields:
+                        return False
+                    
+                    values.append(guild_id)
+                    
+                    # Upsert configuration
+                    cursor.execute(f'''
+                        INSERT INTO server_name_config (guild_id, {', '.join(kwargs.keys())})
+                        VALUES (%s, {', '.join(['%s'] * len(kwargs))})
+                        ON CONFLICT(guild_id) DO UPDATE SET
+                        {', '.join(update_fields)},
+                        updated_at = CURRENT_TIMESTAMP
+                    ''', [guild_id] + list(kwargs.values()) + values[:-1])
+                    
+                    conn.commit()
+                    return True
+                    
+        except psycopg2.Error as e:
+            logger.error(f"Error updating server name config: {e}")
+            return False
+    
+    def reset_server_names(self, guild_id: int) -> bool:
+        """Reset all server names for a guild"""
+        try:
+            with psycopg2.connect(self.database_url) as conn:
+                with conn.cursor() as cursor:
+                    # Delete all server names
+                    cursor.execute('''
+                        DELETE FROM server_names WHERE guild_id = %s
+                    ''', (guild_id,))
+                    
+                    # Reset configuration
+                    cursor.execute('''
+                        DELETE FROM server_name_config WHERE guild_id = %s
+                    ''', (guild_id,))
+                    
+                    # Clear rotation history
+                    cursor.execute('''
+                        DELETE FROM name_rotation_history WHERE guild_id = %s
+                    ''', (guild_id,))
+                    
+                    conn.commit()
+                    logger.info(f"Reset all server names for guild {guild_id}")
+                    return True
+                    
+        except psycopg2.Error as e:
+            logger.error(f"Error resetting server names: {e}")
+            return False
     
     def set_organization(self, guild_id: int, organization: str) -> bool:
         """

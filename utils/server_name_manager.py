@@ -27,7 +27,8 @@ class ServerNameManager:
         self.crypto_session = None
         self.price_cache = {}
         self.cache_expiry = {}
-        self.init_database()
+        # Use PostgreSQL through guild_config_db instead of SQLite
+        # self.init_database()  # Skip SQLite initialization
         
         # Supported cryptocurrency price tokens
         self.crypto_tokens = {
@@ -450,20 +451,13 @@ class ServerNameManager:
             await self.send_rotation_notification(guild_id, "", "", False, str(e))
     
     def get_guild_names(self, guild_id: int) -> List[str]:
-        """Get list of names for a guild"""
+        """Get list of names for a guild from PostgreSQL"""
         try:
-            conn = self.get_db_connection()
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                SELECT name_text FROM server_names 
-                WHERE guild_id = ? AND is_active = TRUE 
-                ORDER BY name_order ASC
-            ''', (guild_id,))
-            
-            names = [row[0] for row in cursor.fetchall()]
-            conn.close()
-            return names
+            if self.guild_config_db:
+                return self.guild_config_db.get_server_names(guild_id)
+            else:
+                logger.error("No guild_config_db available")
+                return []
             
         except Exception as e:
             logger.error(f"Error getting guild names: {e}")
@@ -580,32 +574,13 @@ class ServerNameManager:
             logger.error(f"Error updating name usage: {e}")
     
     def get_guild_config(self, guild_id: int) -> Dict:
-        """Get guild name configuration"""
+        """Get guild name configuration from PostgreSQL"""
         try:
-            conn = self.get_db_connection()
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                SELECT rotation_enabled, rotation_interval_hours, current_name_index, 
-                       last_rotation, rotation_mode, backup_original_name
-                FROM guild_name_config 
-                WHERE guild_id = ?
-            ''', (guild_id,))
-            
-            row = cursor.fetchone()
-            conn.close()
-            
-            if row:
-                return {
-                    'rotation_enabled': row[0],
-                    'rotation_interval_hours': row[1],
-                    'current_name_index': row[2],
-                    'last_rotation': row[3],
-                    'rotation_mode': row[4],
-                    'backup_original_name': row[5]
-                }
+            if self.guild_config_db:
+                return self.guild_config_db.get_server_name_config(guild_id)
             else:
-                return self.create_default_config(guild_id)
+                logger.error("No guild_config_db available")
+                return {}
                 
         except Exception as e:
             logger.error(f"Error getting guild config: {e}")
@@ -639,8 +614,100 @@ class ServerNameManager:
             logger.error(f"Error creating default config: {e}")
             return {}
     
+    def repair_database_consistency(self, guild_id: int):
+        """Repair database consistency issues and clear cache"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # 1. Fix any inactive names that should be active
+            cursor.execute('''
+                UPDATE server_names 
+                SET is_active = 1 
+                WHERE guild_id = ? AND is_active = 0
+            ''', (guild_id,))
+            
+            # 2. Fix name ordering - ensure sequential 0,1,2,3,4...
+            cursor.execute('''
+                SELECT id FROM server_names 
+                WHERE guild_id = ? AND is_active = 1 
+                ORDER BY name_order ASC
+            ''', (guild_id,))
+            
+            rows = cursor.fetchall()
+            for i, (name_id,) in enumerate(rows):
+                cursor.execute('''
+                    UPDATE server_names 
+                    SET name_order = ? 
+                    WHERE id = ?
+                ''', (i, name_id))
+            
+            # 3. Get correct count of active names
+            cursor.execute('''
+                SELECT COUNT(*) FROM server_names 
+                WHERE guild_id = ? AND is_active = 1
+            ''', (guild_id,))
+            active_count = cursor.fetchone()[0]
+            
+            # 4. Fix current_name_index if out of bounds
+            cursor.execute('''
+                SELECT current_name_index FROM guild_name_config 
+                WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            config_row = cursor.fetchone()
+            if config_row and config_row[0] >= active_count:
+                # Reset to 0 if index is out of bounds
+                cursor.execute('''
+                    UPDATE guild_name_config 
+                    SET current_name_index = 0 
+                    WHERE guild_id = ?
+                ''', (guild_id,))
+            
+            conn.commit()
+            conn.close()
+            
+            logger.info(f"Database consistency repaired for guild {guild_id}: {active_count} active names")
+            return active_count
+            
+        except Exception as e:
+            logger.error(f"Error repairing database consistency: {e}")
+            return 0
+    
+    def get_server_names_with_repair(self, guild_id: int) -> List[Dict]:
+        """Get server names with automatic database repair"""
+        try:
+            # First repair any consistency issues
+            self.repair_database_consistency(guild_id)
+            
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT name_text, name_order, usage_count, last_used 
+                FROM server_names 
+                WHERE guild_id = ? AND is_active = TRUE 
+                ORDER BY name_order ASC
+            ''', (guild_id,))
+            
+            names = []
+            for row in cursor.fetchall():
+                names.append({
+                    'name': row[0],
+                    'order': row[1],
+                    'usage_count': row[2],
+                    'last_used': row[3]
+                })
+            
+            conn.close()
+            return names
+            
+        except Exception as e:
+            logger.error(f"Error getting server names with repair: {e}")
+            return []
+    
     def add_server_name(self, guild_id: int, name_text: str, added_by: int) -> bool:
-        """Add a server name to the rotation list with comprehensive validation"""
+        """Add a server name to the rotation list using PostgreSQL"""
         try:
             # Validate input
             if not name_text or len(name_text.strip()) == 0:
@@ -649,30 +716,21 @@ class ServerNameManager:
             
             name_text = name_text.strip()
             
-            conn = self.get_db_connection()
-            cursor = conn.cursor()
-            
-            # Check for duplicates (don't delete them, just prevent adding)
-            cursor.execute('''
-                SELECT COUNT(*) FROM server_names 
-                WHERE guild_id = ? AND name_text = ? AND is_active = TRUE
-            ''', (guild_id, name_text))
-            
-            if cursor.fetchone()[0] > 0:
-                logger.info(f"Server name '{name_text}' already exists for guild {guild_id}")
-                conn.close()
+            if self.guild_config_db:
+                success = self.guild_config_db.add_server_name(guild_id, name_text, added_by)
+                if success:
+                    logger.info(f"Added server name '{name_text}' for guild {guild_id}")
+                    
+                    # Check if this is the first name - if so, immediately change server name
+                    names = self.guild_config_db.get_server_names(guild_id)
+                    if len(names) == 1:
+                        # This is the first name, change server name immediately
+                        asyncio.create_task(self.change_to_first_rotation_name(guild_id))
+                    
+                return success
+            else:
+                logger.error("No guild_config_db available")
                 return False
-            
-            # Check if this is the first active name being added
-            cursor.execute('''
-                SELECT COUNT(*) FROM server_names WHERE guild_id = ? AND is_active = TRUE
-            ''', (guild_id,))
-            
-            is_first_name = cursor.fetchone()[0] == 0
-            
-            # Get next order number (0-based)
-            cursor.execute('''
-                SELECT COUNT(*) FROM server_names WHERE guild_id = ? AND is_active = TRUE
             ''', (guild_id,))
             
             next_order = cursor.fetchone()[0]
