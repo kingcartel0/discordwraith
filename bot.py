@@ -8533,10 +8533,15 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
             modal = AnnouncementModal(announcement_system, action.replace("create_", ""))
             modal.title_input.default = title
             modal.content_input.default = content
-            modal.background_input.default = background
-            modal.color_input.default = color
-            if options:
-                modal.options_input.default = options
+            if background:
+                modal.image_url_input.default = background
+            if color or options:
+                option_parts = []
+                if color:
+                    option_parts.append(f"color:{color}")
+                if options:
+                    option_parts.append(options)
+                modal.options_input.default = ", ".join(option_parts)
             
             await interaction.response.send_modal(modal)
             
