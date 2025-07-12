@@ -1111,47 +1111,44 @@ class ServerNameManager:
             return False
     
     def reset_all_server_names(self, guild_id: int) -> bool:
-        """Reset all server names to clean slate - completely delete all names"""
+        """Reset all server names to clean slate using PostgreSQL"""
         try:
-            conn = self.get_db_connection()
-            cursor = conn.cursor()
-            
-            # Delete all server names (not just mark inactive)
-            cursor.execute('''
-                DELETE FROM server_names 
-                WHERE guild_id = ?
-            ''', (guild_id,))
-            
-            # Delete all rotation history
-            cursor.execute('''
-                DELETE FROM name_rotation_history 
-                WHERE guild_id = ?
-            ''', (guild_id,))
-            
-            # Delete scheduled names
-            cursor.execute('''
-                DELETE FROM scheduled_names 
-                WHERE guild_id = ?
-            ''', (guild_id,))
-            
-            # Reset guild configuration completely
-            cursor.execute('''
-                DELETE FROM guild_name_config 
-                WHERE guild_id = ?
-            ''', (guild_id,))
-            
-            # Create fresh default configuration
-            cursor.execute('''
-                INSERT INTO guild_name_config (
-                    guild_id, rotation_enabled, rotation_interval_hours, 
-                    current_name_index, rotation_mode, last_rotation
-                ) VALUES (?, FALSE, 3, 0, 'sequential', CURRENT_TIMESTAMP)
-            ''', (guild_id,))
-            
-            conn.commit()
-            conn.close()
-            
-            logger.info(f"Reset all server names for guild {guild_id} - clean slate")
+            if not self.guild_config_db:
+                logger.error("No guild_config_db available")
+                return False
+                
+            import psycopg2
+            with psycopg2.connect(self.guild_config_db.database_url) as conn:
+                with conn.cursor() as cursor:
+                    # Delete all server names
+                    cursor.execute('''
+                        DELETE FROM server_names 
+                        WHERE guild_id = %s
+                    ''', (guild_id,))
+                    
+                    # Delete all rotation history
+                    cursor.execute('''
+                        DELETE FROM name_rotation_history 
+                        WHERE guild_id = %s
+                    ''', (guild_id,))
+                    
+                    # Reset guild configuration completely
+                    cursor.execute('''
+                        DELETE FROM server_name_config 
+                        WHERE guild_id = %s
+                    ''', (guild_id,))
+                    
+                    # Create fresh default configuration
+                    cursor.execute('''
+                        INSERT INTO server_name_config (
+                            guild_id, guild_name, rotation_enabled, rotation_interval_hours, 
+                            current_name_index, rotation_mode, backup_original_name
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    ''', (guild_id, "Unknown", False, 3, 0, 'sequential', ''))
+                    
+                    conn.commit()
+                    logger.info(f"Reset all server names for guild {guild_id} - clean slate")
+                    
             return True
             
         except Exception as e:
