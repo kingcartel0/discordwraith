@@ -416,6 +416,117 @@ class ServerNameManager:
             logger.error(f"Error adding server name: {e}")
             return False
     
+    def remove_server_name(self, guild_id: int, name_text: str) -> bool:
+        """Remove a server name from the rotation list"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Check if name exists
+            cursor.execute('''
+                SELECT id FROM server_names 
+                WHERE guild_id = ? AND name_text = ? AND is_active = TRUE
+            ''', (guild_id, name_text))
+            
+            if not cursor.fetchone():
+                conn.close()
+                return False  # Name doesn't exist
+            
+            # Mark the name as inactive instead of deleting (for history)
+            cursor.execute('''
+                UPDATE server_names 
+                SET is_active = FALSE
+                WHERE guild_id = ? AND name_text = ?
+            ''', (guild_id, name_text))
+            
+            # Check if there are any remaining active names
+            cursor.execute('''
+                SELECT COUNT(*) FROM server_names 
+                WHERE guild_id = ? AND is_active = TRUE
+            ''', (guild_id,))
+            
+            remaining_count = cursor.fetchone()[0]
+            
+            # If this was the last name, stop rotation
+            if remaining_count == 0:
+                cursor.execute('''
+                    UPDATE guild_name_config 
+                    SET rotation_enabled = FALSE
+                    WHERE guild_id = ?
+                ''', (guild_id,))
+                logger.info(f"Disabled rotation for guild {guild_id} - no names remaining")
+            
+            # If we removed the currently active name, adjust the index
+            elif remaining_count > 0:
+                # Get current config
+                cursor.execute('''
+                    SELECT current_name_index FROM guild_name_config 
+                    WHERE guild_id = ?
+                ''', (guild_id,))
+                
+                current_index = cursor.fetchone()
+                if current_index:
+                    current_index = current_index[0]
+                    
+                    # If the current index is now beyond the available names, reset to 0
+                    if current_index >= remaining_count:
+                        cursor.execute('''
+                            UPDATE guild_name_config 
+                            SET current_name_index = 0
+                            WHERE guild_id = ?
+                        ''', (guild_id,))
+                        logger.info(f"Reset name index for guild {guild_id} after removal")
+            
+            conn.commit()
+            conn.close()
+            
+            logger.info(f"Removed server name '{name_text}' for guild {guild_id}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error removing server name: {e}")
+            return False
+    
+    def reset_all_server_names(self, guild_id: int) -> bool:
+        """Reset all server names to clean slate"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Mark all names as inactive
+            cursor.execute('''
+                UPDATE server_names 
+                SET is_active = FALSE
+                WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            # Reset guild configuration
+            cursor.execute('''
+                UPDATE guild_name_config 
+                SET rotation_enabled = FALSE,
+                    current_name_index = 0,
+                    rotation_interval_hours = 3,
+                    rotation_mode = 'sequential'
+                WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            # If no configuration exists, create default one
+            cursor.execute('''
+                INSERT OR IGNORE INTO guild_name_config 
+                (guild_id, rotation_enabled, rotation_interval_hours, rotation_mode, current_name_index)
+                VALUES (?, FALSE, 3, 'sequential', 0)
+            ''', (guild_id,))
+            
+            conn.commit()
+            conn.close()
+            
+            logger.info(f"Reset all server names for guild {guild_id}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error resetting server names: {e}")
+            return False
+    
     async def change_to_first_name(self, guild_id: int, name_text: str, added_by: int):
         """Automatically change server name to the first name when added"""
         try:
