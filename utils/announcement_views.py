@@ -51,11 +51,11 @@ class AnnouncementModal(discord.ui.Modal):
         )
         self.add_item(self.image_url_input)
         
-        # Additional options
+        # Additional options including font URL
         self.options_input = discord.ui.TextInput(
-            label="⚙️ Options (ping, color, style)",
-            placeholder="ping:no, color:#ff6b6b, style:galaxy",
-            max_length=200,
+            label="⚙️ Options (ping, color, style, font)",
+            placeholder="ping:no, color:#ff6b6b, style:galaxy, font:https://fonts.googleapis.com/css2?family=Orbitron",
+            max_length=300,
             required=False
         )
         self.add_item(self.options_input)
@@ -106,7 +106,8 @@ class AnnouncementModal(discord.ui.Modal):
                 content=self.content_input.value,
                 background_style=background_style,
                 custom_bg_url=background_url,
-                color=options.get('color', guild_config.get('announcement_color', '#7289DA'))
+                color=options.get('color', guild_config.get('announcement_color', '#7289DA')),
+                font_url=options.get('font', guild_config.get('custom_font_url'))
             )
             
             # Send announcement without buttons
@@ -181,6 +182,8 @@ class AnnouncementModal(discord.ui.Modal):
                         options['color'] = value
                     elif key == 'style':
                         options['style'] = value
+                    elif key == 'font':
+                        options['font'] = value
                         
         except Exception as e:
             logger.error(f"Error parsing options: {e}")
@@ -395,14 +398,14 @@ class AnnouncementConfigModal(discord.ui.Modal):
         )
         self.add_item(self.bg_url_input)
         
-        # Ping everyone setting
-        self.ping_input = discord.ui.TextInput(
-            label="🔔 Ping @everyone by default (yes/no)",
-            placeholder="no",
-            max_length=3,
+        # Custom font URL
+        self.font_url_input = discord.ui.TextInput(
+            label="🔤 Custom Font URL",
+            placeholder="https://fonts.googleapis.com/css2?family=Roboto",
+            max_length=500,
             required=False
         )
-        self.add_item(self.ping_input)
+        self.add_item(self.font_url_input)
     
     async def on_submit(self, interaction: discord.Interaction):
         """Handle configuration update"""
@@ -449,12 +452,8 @@ class AnnouncementConfigModal(discord.ui.Modal):
             if self.bg_url_input.value:
                 config_updates['custom_background_url'] = self.bg_url_input.value
             
-            if self.ping_input.value:
-                ping_value = self.ping_input.value.lower().strip()
-                if ping_value in ['yes', 'y', 'true', '1']:
-                    config_updates['ping_everyone'] = True
-                elif ping_value in ['no', 'n', 'false', '0']:
-                    config_updates['ping_everyone'] = False
+            if self.font_url_input.value:
+                config_updates['custom_font_url'] = self.font_url_input.value
             
             success = self.announcement_system.update_guild_config(
                 interaction.guild_id,
@@ -462,14 +461,13 @@ class AnnouncementConfigModal(discord.ui.Modal):
             )
             
             if success:
-                ping_status = "Enabled" if config_updates.get('ping_everyone') else "Disabled" if 'ping_everyone' in config_updates else "unchanged"
                 await interaction.followup.send(
                     f"✅ **Announcement configuration updated!**\n"
                     f"📍 Channel: {channel.mention}\n"
                     f"🎨 Style: `{config_updates.get('background_style', 'unchanged')}`\n"
                     f"🎨 Color: `{config_updates.get('announcement_color', 'unchanged')}`\n"
                     f"🖼️ Custom Background: {'Set' if config_updates.get('custom_background_url') else 'Not set'}\n"
-                    f"🔔 @everyone Ping: `{ping_status}`",
+                    f"🔤 Custom Font: {'Set' if config_updates.get('custom_font_url') else 'Not set'}",
                     ephemeral=True
                 )
             else:
