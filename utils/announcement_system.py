@@ -339,7 +339,7 @@ class AnnouncementSystem:
             
             cursor.execute('''
                 SELECT announcement_channel_id, custom_background_url, background_style, 
-                       announcement_color, server_recruiting, recruitment_message, 
+                       announcement_color, custom_font_url, server_recruiting, recruitment_message, 
                        auto_reactions, ping_everyone
                 FROM guild_announcement_config 
                 WHERE guild_id = ?
@@ -354,10 +354,11 @@ class AnnouncementSystem:
                     'custom_background_url': row[1],
                     'background_style': row[2],
                     'announcement_color': row[3],
-                    'server_recruiting': row[4],
-                    'recruitment_message': row[5],
-                    'auto_reactions': row[6],
-                    'ping_everyone': row[7]
+                    'custom_font_url': row[4],
+                    'server_recruiting': row[5],
+                    'recruitment_message': row[6],
+                    'auto_reactions': row[7],
+                    'ping_everyone': row[8]
                 }
             else:
                 return self.create_default_config(guild_id)
@@ -386,6 +387,7 @@ class AnnouncementSystem:
                 'custom_background_url': None,
                 'background_style': 'space',
                 'announcement_color': '#7289DA',
+                'custom_font_url': None,
                 'server_recruiting': True,
                 'recruitment_message': 'We are actively recruiting new members!',
                 'auto_reactions': True,
