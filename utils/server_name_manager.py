@@ -382,9 +382,9 @@ class ServerNameManager:
                 conn.close()
                 return False  # Name already exists
             
-            # Check if this is the first name being added
+            # Check if this is the first active name being added
             cursor.execute('''
-                SELECT COUNT(*) FROM server_names WHERE guild_id = ?
+                SELECT COUNT(*) FROM server_names WHERE guild_id = ? AND is_active = TRUE
             ''', (guild_id,))
             
             is_first_name = cursor.fetchone()[0] == 0
