@@ -268,24 +268,30 @@ class AnnouncementSystem:
             title_wrap_width = max(int(25 * scale_factor), 15)  # Minimum 15 characters (increased to accommodate larger fonts)
             content_wrap_width = max(int(60 * scale_factor), 30)  # Minimum 30 characters (increased for better readability)
             
-            # Draw title with outline
+            # Draw title with speaker icon and bright pink color
             title_lines = textwrap.wrap(title, width=title_wrap_width)
             y_offset = int(100 * scale_factor)  # Scale the offset too
             
+            # Speaker icon unicode
+            speaker_icon = "🔊"  # Speaker emoji
+            
             for line in title_lines:
+                # Create title with speaker icon
+                title_with_icon = f"{speaker_icon} {line}"
+                
                 # Get text dimensions
-                bbox = draw.textbbox((0, 0), line, font=title_font)
+                bbox = draw.textbbox((0, 0), title_with_icon, font=title_font)
                 text_width = bbox[2] - bbox[0]
                 text_height = bbox[3] - bbox[1]
                 
                 # Center text
                 x = (original_width - text_width) // 2
                 
-                # Draw subtle white glow effect (multiple layers for smooth glow)
+                # Draw subtle glow effect for pink text (multiple layers for smooth glow)
                 glow_colors = [
-                    (240, 240, 240),  # Light gray for outer glow
-                    (250, 250, 250),  # Lighter gray
-                    (255, 255, 255)   # White for inner glow
+                    (240, 180, 220),  # Light pink for outer glow
+                    (250, 200, 240),  # Lighter pink
+                    (255, 220, 255)   # Very light pink for inner glow
                 ]
                 
                 for i, glow_color in enumerate(glow_colors):
@@ -293,17 +299,17 @@ class AnnouncementSystem:
                     for gx in range(-offset, offset + 1):
                         for gy in range(-offset, offset + 1):
                             if gx != 0 or gy != 0:  # Skip center position
-                                draw.text((x + gx, y_offset + gy), line, font=title_font, fill=glow_color)
+                                draw.text((x + gx, y_offset + gy), title_with_icon, font=title_font, fill=glow_color)
                 
                 # Draw black outline for contrast
                 for adj in range(2):
-                    draw.text((x-adj, y_offset-adj), line, font=title_font, fill=(0, 0, 0))
-                    draw.text((x+adj, y_offset-adj), line, font=title_font, fill=(0, 0, 0))
-                    draw.text((x-adj, y_offset+adj), line, font=title_font, fill=(0, 0, 0))
-                    draw.text((x+adj, y_offset+adj), line, font=title_font, fill=(0, 0, 0))
+                    draw.text((x-adj, y_offset-adj), title_with_icon, font=title_font, fill=(0, 0, 0))
+                    draw.text((x+adj, y_offset-adj), title_with_icon, font=title_font, fill=(0, 0, 0))
+                    draw.text((x-adj, y_offset+adj), title_with_icon, font=title_font, fill=(0, 0, 0))
+                    draw.text((x+adj, y_offset+adj), title_with_icon, font=title_font, fill=(0, 0, 0))
                 
-                # Draw main white text
-                draw.text((x, y_offset), line, font=title_font, fill=(255, 255, 255))
+                # Draw main bright pink text
+                draw.text((x, y_offset), title_with_icon, font=title_font, fill=(255, 20, 147))  # Bright pink color
                 y_offset += text_height + 10
             
             # Draw content
