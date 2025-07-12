@@ -286,8 +286,8 @@ class AnnouncementSystem:
                 draw.text((x-2, y_offset+2), line, font=title_font, fill=(0, 0, 0))
                 draw.text((x+2, y_offset+2), line, font=title_font, fill=(0, 0, 0))
                 
-                # Draw main text using configured color
-                draw.text((x, y_offset), line, font=title_font, fill=color_rgb)
+                # Draw main text using bright pink color
+                draw.text((x, y_offset), line, font=title_font, fill=(255, 20, 147))
                 y_offset += text_height + 10
             
             # Draw content
