@@ -690,10 +690,17 @@ class ServerNameManager:
             # If this is the first name, automatically change the server name
             if is_first_name:
                 try:
-                    asyncio.create_task(self.change_to_first_name(guild_id, name_text, added_by))
+                    # Try to get the current event loop
+                    loop = asyncio.get_event_loop()
+                    if loop.is_running():
+                        # If event loop is running, schedule the task
+                        asyncio.create_task(self.change_to_first_name(guild_id, name_text, added_by))
+                    else:
+                        # If no event loop, this will be handled by the Discord command
+                        logger.info(f"Will change server name to '{name_text}' via Discord command context")
                 except RuntimeError:
-                    # No event loop running, skip automatic name change
-                    logger.info(f"Skipped automatic name change for '{name_text}' - no event loop")
+                    # No event loop running, this will be handled by the Discord command
+                    logger.info(f"Will change server name to '{name_text}' via Discord command context")
             
             logger.info(f"Added server name '{name_text}' for guild {guild_id} (first name: {is_first_name})")
             return True
