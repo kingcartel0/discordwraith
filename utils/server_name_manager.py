@@ -27,6 +27,7 @@ class ServerNameManager:
         self.crypto_session = None
         self.price_cache = {}
         self.cache_expiry = {}
+        self.cache_clear_task = None
         # Use PostgreSQL through guild_config_db instead of SQLite
         # self.init_database()  # Skip SQLite initialization
         
@@ -1000,64 +1001,47 @@ class ServerNameManager:
             logger.error(f"Error recording name change: {e}")
     
     def get_server_names(self, guild_id: int) -> List[Dict]:
-        """Get list of server names for a guild"""
+        """Get list of server names for a guild from PostgreSQL"""
         try:
-            conn = self.get_db_connection()
-            cursor = conn.cursor()
+            if not self.guild_config_db:
+                logger.error("No guild_config_db available")
+                return []
             
-            # Get active server names only
-            cursor.execute('''
-                SELECT name_text, name_order, usage_count, last_used, created_at
-                FROM server_names 
-                WHERE guild_id = ? AND is_active = TRUE
-                ORDER BY name_order ASC
-            ''', (guild_id,))
-            
-            names = []
-            for row in cursor.fetchall():
-                names.append({
-                    'name_text': row[0],
-                    'name_order': row[1],
-                    'usage_count': row[2] if row[2] is not None else 0,
-                    'last_used': row[3],
-                    'created_at': row[4]
-                })
-            
-            conn.close()
-            
-            logger.info(f"Retrieved {len(names)} server names for guild {guild_id}")
-            return names
+            # Get server names from PostgreSQL
+            import psycopg2
+            with psycopg2.connect(self.guild_config_db.database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        SELECT name_text, name_order, usage_count, last_used, created_at
+                        FROM server_names 
+                        WHERE guild_id = %s AND is_active = TRUE
+                        ORDER BY name_order ASC
+                    ''', (guild_id,))
+                    
+                    names = []
+                    for row in cursor.fetchall():
+                        names.append({
+                            'name_text': row[0],
+                            'name_order': row[1],
+                            'usage_count': row[2] if row[2] is not None else 0,
+                            'last_used': row[3],
+                            'created_at': row[4]
+                        })
+                    
+                    logger.info(f"Retrieved {len(names)} server names for guild {guild_id}")
+                    return names
             
         except Exception as e:
             logger.error(f"Error getting server names for guild {guild_id}: {e}")
             return []
     
     def get_rotation_status(self, guild_id: int) -> Dict:
-        """Get rotation status for a guild"""
+        """Get rotation status for a guild from PostgreSQL"""
         try:
-            conn = self.get_db_connection()
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                SELECT rotation_enabled, rotation_interval_hours, current_name_index, 
-                       last_rotation, rotation_mode, backup_original_name
-                FROM guild_name_config 
-                WHERE guild_id = ?
-            ''', (guild_id,))
-            
-            result = cursor.fetchone()
-            conn.close()
-            
-            if result:
-                return {
-                    'rotation_enabled': bool(result[0]),
-                    'rotation_interval_hours': result[1],
-                    'current_name_index': result[2],
-                    'last_rotation': result[3],
-                    'rotation_mode': result[4],
-                    'backup_original_name': result[5]
-                }
+            if self.guild_config_db:
+                return self.guild_config_db.get_server_name_config(guild_id)
             else:
+                logger.error("No guild_config_db available")
                 return {
                     'rotation_enabled': False,
                     'rotation_interval_hours': 3,
