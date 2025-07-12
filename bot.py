@@ -894,9 +894,13 @@ async def sync_slash_commands():
     announcement_system = AnnouncementSystem()
     logger.info("Announcement system initialized with custom image generation")
     
-    # Initialize server name management system
+    # Initialize server name management system (if not already initialized)
     global server_name_manager
-    server_name_manager = ServerNameManager(bot)
+    if server_name_manager is None:
+        server_name_manager = ServerNameManager(bot, guild_config_db=guild_config_db)
+    else:
+        # Update existing instance with bot reference
+        server_name_manager.bot = bot
     await server_name_manager.start_rotation_system()
     logger.info("Server name rotation system initialized and started")
     
@@ -8846,9 +8850,12 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
             
         elif action == "status":
             # Show rotation status
+            logger.info(f"Getting status for guild {interaction.guild.id}")
             config = server_name_manager.get_guild_config(interaction.guild.id)
             names = server_name_manager.get_guild_names(interaction.guild.id)
+            logger.info(f"Status retrieved {len(names)} server names: {names}")
             stats = server_name_manager.get_name_statistics(interaction.guild.id)
+            logger.info(f"Status retrieved stats: {stats}")
             
             if not config:
                 embed = discord.Embed(
@@ -8923,8 +8930,11 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
         elif action == "list":
             # Show detailed list of all server names
             try:
+                logger.info(f"Getting server names for guild {interaction.guild.id}")
                 names = server_name_manager.get_server_names(interaction.guild.id)
+                logger.info(f"Retrieved {len(names)} server names: {[n.get('name_text', 'Unknown') for n in names]}")
                 config = server_name_manager.get_guild_config(interaction.guild.id)
+                logger.info(f"Retrieved config: {config}")
             except Exception as e:
                 logger.error(f"Error getting server names or config: {e}")
                 names = []
