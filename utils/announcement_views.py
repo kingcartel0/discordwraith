@@ -225,9 +225,16 @@ class AnnouncementModal(discord.ui.Modal):
             )
             
             # Add author info
+            try:
+                # Try new discord.py version first
+                avatar_url = author.display_avatar.url
+            except AttributeError:
+                # Fallback for older discord.py versions
+                avatar_url = author.avatar_url if author.avatar else author.default_avatar_url
+            
             embed.set_author(
                 name=f"{author.display_name} • {author.guild.name}",
-                icon_url=author.display_avatar.url
+                icon_url=avatar_url
             )
             
             # Add recruitment status if enabled
@@ -241,9 +248,16 @@ class AnnouncementModal(discord.ui.Modal):
                 )
             
             # Add footer
+            try:
+                # Try new discord.py version first
+                guild_icon_url = author.guild.icon.url if author.guild.icon else None
+            except AttributeError:
+                # Fallback for older discord.py versions
+                guild_icon_url = author.guild.icon_url if author.guild.icon else None
+            
             embed.set_footer(
                 text=f"📅 {datetime.now().strftime('%B %d, %Y')} • 🎨 {options.get('style', 'space')} theme",
-                icon_url=author.guild.icon.url if author.guild.icon else None
+                icon_url=guild_icon_url
             )
             
             return embed

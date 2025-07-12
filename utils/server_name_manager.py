@@ -493,6 +493,107 @@ class ServerNameManager:
             logger.error(f"Error getting server names: {e}")
             return []
     
+    def get_rotation_status(self, guild_id: int) -> Dict:
+        """Get rotation status for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT rotation_enabled, rotation_interval_hours, current_name_index, 
+                       last_rotation, rotation_mode, backup_original_name
+                FROM guild_name_config 
+                WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            result = cursor.fetchone()
+            conn.close()
+            
+            if result:
+                return {
+                    'rotation_enabled': bool(result[0]),
+                    'rotation_interval_hours': result[1],
+                    'current_name_index': result[2],
+                    'last_rotation': result[3],
+                    'rotation_mode': result[4],
+                    'backup_original_name': result[5]
+                }
+            else:
+                return {
+                    'rotation_enabled': False,
+                    'rotation_interval_hours': 3,
+                    'current_name_index': 0,
+                    'last_rotation': None,
+                    'rotation_mode': 'sequential',
+                    'backup_original_name': None
+                }
+                
+        except Exception as e:
+            logger.error(f"Error getting rotation status: {e}")
+            return {
+                'rotation_enabled': False,
+                'rotation_interval_hours': 3,
+                'current_name_index': 0,
+                'last_rotation': None,
+                'rotation_mode': 'sequential',
+                'backup_original_name': None
+            }
+    
+    def start_rotation(self, guild_id: int) -> bool:
+        """Start rotation and immediately change to first name"""
+        try:
+            # Get server names
+            names = self.get_guild_names(guild_id)
+            if not names:
+                return False
+            
+            # Enable rotation
+            success = self.update_guild_config(guild_id, rotation_enabled=True)
+            if not success:
+                return False
+            
+            # Immediately change to first name
+            asyncio.create_task(self.change_to_first_rotation_name(guild_id))
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error starting rotation: {e}")
+            return False
+    
+    async def change_to_first_rotation_name(self, guild_id: int):
+        """Change server name to first name in rotation when starting"""
+        try:
+            guild = self.bot.get_guild(guild_id)
+            if not guild:
+                return
+            
+            # Get first name
+            names = self.get_guild_names(guild_id)
+            if not names:
+                return
+            
+            first_name = names[0]
+            old_name = guild.name
+            
+            # Store original name if not already stored
+            guild_config = self.get_guild_config(guild_id)
+            if not guild_config.get('backup_original_name'):
+                self.update_guild_config(guild_id, backup_original_name=old_name)
+            
+            # Change server name
+            await guild.edit(name=first_name)
+            
+            # Update rotation status
+            self.update_rotation_status(guild_id, 0, True)
+            
+            # Record the change
+            self.log_rotation(guild_id, old_name, first_name, 'manual', True, None, None)
+            
+            logger.info(f"Changed server name on rotation start: '{old_name}' -> '{first_name}'")
+            
+        except Exception as e:
+            logger.error(f"Error changing to first rotation name: {e}")
+    
     def remove_server_name(self, guild_id: int, name_text: str) -> bool:
         """Remove a server name from the rotation list"""
         try:
