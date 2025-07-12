@@ -436,6 +436,135 @@ class ServerNameManagementView(discord.ui.View):
                 f"❌ Error retrieving status: {str(e)}",
                 ephemeral=True
             )
+    
+    @discord.ui.button(label="🗑️ Reset All Names", style=discord.ButtonStyle.red, emoji="🗑️")
+    async def reset_all_names(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Reset all server names - complete clean slate"""
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.defer()
+            
+            # Get current names count for confirmation
+            names = self.name_manager.get_guild_names(interaction.guild_id)
+            names_count = len(names)
+            
+            # Confirm reset with user
+            if names_count > 0:
+                # Create confirmation view
+                confirm_view = ResetConfirmationView(self.name_manager)
+                
+                embed = discord.Embed(
+                    title="⚠️ Reset All Server Names",
+                    description=f"**Are you sure you want to reset all server names?**\n\n"
+                                f"This action will:\n"
+                                f"• Delete all {names_count} configured server names\n"
+                                f"• Clear all rotation history\n"
+                                f"• Stop automatic rotation\n"
+                                f"• Reset all configuration to defaults\n\n"
+                                f"**This action cannot be undone!**",
+                    color=0xff0000
+                )
+                
+                embed.add_field(
+                    name="🏷️ Names to be deleted:",
+                    value="\n".join(f"• {name}" for name in names[:10]) + 
+                          (f"\n... and {names_count - 10} more" if names_count > 10 else ""),
+                    inline=False
+                )
+                
+                embed.set_footer(text="Click 'Confirm Reset' to proceed or 'Cancel' to keep current names")
+                
+                await interaction.followup.send(embed=embed, view=confirm_view, ephemeral=True)
+            else:
+                await interaction.followup.send(
+                    "ℹ️ No server names configured to reset. The system is already in a clean state.",
+                    ephemeral=True
+                )
+                
+        except Exception as e:
+            logger.error(f"Error preparing reset: {e}")
+            await interaction.followup.send(
+                f"❌ Error preparing reset: {str(e)}",
+                ephemeral=True
+            )
+
+class ResetConfirmationView(discord.ui.View):
+    """Confirmation view for resetting all server names"""
+    
+    def __init__(self, name_manager: ServerNameManager):
+        super().__init__(timeout=60)  # 1 minute timeout for confirmation
+        self.name_manager = name_manager
+    
+    @discord.ui.button(label="✅ Confirm Reset", style=discord.ButtonStyle.red, emoji="✅")
+    async def confirm_reset(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Confirm and execute the reset"""
+        try:
+            await interaction.response.defer()
+            
+            # Get names count before reset
+            names = self.name_manager.get_guild_names(interaction.guild_id)
+            names_count = len(names)
+            
+            # Perform the reset
+            success = self.name_manager.reset_all_server_names(interaction.guild_id)
+            
+            if success:
+                # Disable all buttons
+                for item in self.children:
+                    item.disabled = True
+                
+                embed = discord.Embed(
+                    title="✅ Reset Complete",
+                    description=f"**All server names have been reset successfully!**\n\n"
+                                f"• Deleted {names_count} server names\n"
+                                f"• Cleared all rotation history\n"
+                                f"• Stopped automatic rotation\n"
+                                f"• Reset configuration to defaults\n\n"
+                                f"The system is now in a clean state. You can add new names using the server-names command.",
+                    color=0x00ff00
+                )
+                
+                embed.set_footer(text="Reset completed successfully")
+                
+                await interaction.edit_original_response(embed=embed, view=self)
+            else:
+                await interaction.followup.send(
+                    "❌ **Reset failed!** Please try again or contact support if the problem persists.",
+                    ephemeral=True
+                )
+                
+        except Exception as e:
+            logger.error(f"Error confirming reset: {e}")
+            await interaction.followup.send(
+                f"❌ Error during reset: {str(e)}",
+                ephemeral=True
+            )
+    
+    @discord.ui.button(label="❌ Cancel", style=discord.ButtonStyle.grey, emoji="❌")
+    async def cancel_reset(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Cancel the reset operation"""
+        try:
+            # Disable all buttons
+            for item in self.children:
+                item.disabled = True
+            
+            embed = discord.Embed(
+                title="❌ Reset Cancelled",
+                description="**The reset operation has been cancelled.**\n\n"
+                            "Your server names and configuration remain unchanged.",
+                color=0x808080
+            )
+            
+            embed.set_footer(text="Reset cancelled by user")
+            
+            await interaction.response.edit_message(embed=embed, view=self)
+            
+        except Exception as e:
+            logger.error(f"Error cancelling reset: {e}")
+            await interaction.response.send_message(
+                f"❌ Error cancelling reset: {str(e)}",
+                ephemeral=True
+            )
 
 class SingleNameChangeModal(discord.ui.Modal):
     """Modal for single name change"""
