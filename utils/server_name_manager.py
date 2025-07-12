@@ -1,0 +1,568 @@
+"""
+Dynamic Server Name Management System
+Allows bot managers to set rotating server names that change every 3 hours
+"""
+
+import sqlite3
+import discord
+from discord.ext import commands
+import asyncio
+import logging
+from datetime import datetime, timedelta
+from typing import Dict, List, Optional, Tuple
+import json
+import random
+
+logger = logging.getLogger(__name__)
+
+class ServerNameManager:
+    def __init__(self, bot, db_path: str = "server_names.db"):
+        self.bot = bot
+        self.db_path = db_path
+        self.rotation_task = None
+        self.rotation_active = False
+        self.init_database()
+    
+    def init_database(self):
+        """Initialize server name management database"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Guild server name configurations
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS guild_name_config (
+                    guild_id INTEGER PRIMARY KEY,
+                    rotation_enabled BOOLEAN DEFAULT FALSE,
+                    rotation_interval_hours INTEGER DEFAULT 3,
+                    current_name_index INTEGER DEFAULT 0,
+                    last_rotation TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    rotation_mode TEXT DEFAULT 'sequential',  -- sequential, random, scheduled
+                    backup_original_name TEXT,
+                    created_by INTEGER,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+            
+            # Server name lists
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS server_names (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    guild_id INTEGER,
+                    name_text TEXT NOT NULL,
+                    name_order INTEGER DEFAULT 0,
+                    is_active BOOLEAN DEFAULT TRUE,
+                    usage_count INTEGER DEFAULT 0,
+                    last_used TIMESTAMP,
+                    created_by INTEGER,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (guild_id) REFERENCES guild_name_config(guild_id)
+                )
+            ''')
+            
+            # Name rotation history
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS name_rotation_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    guild_id INTEGER,
+                    old_name TEXT,
+                    new_name TEXT,
+                    rotation_type TEXT,  -- automatic, manual, scheduled
+                    rotation_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    success BOOLEAN DEFAULT TRUE,
+                    error_message TEXT,
+                    triggered_by INTEGER,
+                    FOREIGN KEY (guild_id) REFERENCES guild_name_config(guild_id)
+                )
+            ''')
+            
+            # Scheduled name changes
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS scheduled_names (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    guild_id INTEGER,
+                    name_text TEXT NOT NULL,
+                    scheduled_time TIMESTAMP NOT NULL,
+                    is_executed BOOLEAN DEFAULT FALSE,
+                    created_by INTEGER,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (guild_id) REFERENCES guild_name_config(guild_id)
+                )
+            ''')
+            
+            conn.commit()
+            conn.close()
+            logger.info("Server name management database initialized successfully")
+            
+        except Exception as e:
+            logger.error(f"Error initializing server name database: {e}")
+    
+    def get_db_connection(self):
+        """Get database connection with timeout"""
+        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn.execute('PRAGMA journal_mode=WAL')
+        conn.execute('PRAGMA busy_timeout=30000')
+        return conn
+    
+    async def start_rotation_system(self):
+        """Start the server name rotation system"""
+        if self.rotation_active:
+            return
+        
+        self.rotation_active = True
+        self.rotation_task = asyncio.create_task(self.rotation_loop())
+        logger.info("Server name rotation system started")
+    
+    async def stop_rotation_system(self):
+        """Stop the server name rotation system"""
+        self.rotation_active = False
+        if self.rotation_task:
+            self.rotation_task.cancel()
+            try:
+                await self.rotation_task
+            except asyncio.CancelledError:
+                pass
+        logger.info("Server name rotation system stopped")
+    
+    async def rotation_loop(self):
+        """Main rotation loop that runs every hour and checks for rotations"""
+        while self.rotation_active:
+            try:
+                await self.check_and_rotate_names()
+                await asyncio.sleep(3600)  # Check every hour
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.error(f"Error in name rotation loop: {e}")
+                await asyncio.sleep(300)  # Wait 5 minutes on error
+    
+    async def check_and_rotate_names(self):
+        """Check all guilds and rotate names if needed"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Get all guilds with rotation enabled
+            cursor.execute('''
+                SELECT guild_id, rotation_interval_hours, current_name_index, 
+                       last_rotation, rotation_mode, backup_original_name
+                FROM guild_name_config 
+                WHERE rotation_enabled = TRUE
+            ''')
+            
+            guilds_to_rotate = cursor.fetchall()
+            conn.close()
+            
+            for guild_data in guilds_to_rotate:
+                guild_id, interval_hours, current_index, last_rotation, mode, backup_name = guild_data
+                
+                # Check if it's time to rotate
+                if self.should_rotate_name(last_rotation, interval_hours):
+                    await self.rotate_guild_name(guild_id, current_index, mode)
+                    
+        except Exception as e:
+            logger.error(f"Error checking name rotations: {e}")
+    
+    def should_rotate_name(self, last_rotation: str, interval_hours: int) -> bool:
+        """Check if enough time has passed for rotation"""
+        try:
+            last_time = datetime.fromisoformat(last_rotation.replace('Z', '+00:00'))
+            current_time = datetime.now()
+            time_diff = current_time - last_time
+            
+            return time_diff.total_seconds() >= (interval_hours * 3600)
+        except Exception as e:
+            logger.error(f"Error checking rotation time: {e}")
+            return False
+    
+    async def rotate_guild_name(self, guild_id: int, current_index: int, mode: str):
+        """Rotate the server name for a specific guild"""
+        try:
+            guild = self.bot.get_guild(guild_id)
+            if not guild:
+                logger.warning(f"Guild {guild_id} not found for name rotation")
+                return
+            
+            # Get available names
+            names = self.get_guild_names(guild_id)
+            if not names:
+                logger.warning(f"No names configured for guild {guild_id}")
+                return
+            
+            # Get next name based on rotation mode
+            if mode == 'random':
+                next_name = random.choice(names)
+                next_index = names.index(next_name)
+            elif mode == 'sequential':
+                next_index = (current_index + 1) % len(names)
+                next_name = names[next_index]
+            else:  # Default to sequential
+                next_index = (current_index + 1) % len(names)
+                next_name = names[next_index]
+            
+            # Store old name
+            old_name = guild.name
+            
+            # Change server name
+            try:
+                await guild.edit(name=next_name)
+                success = True
+                error_msg = None
+                logger.info(f"Successfully rotated name for guild {guild_id}: '{old_name}' -> '{next_name}'")
+            except discord.Forbidden:
+                success = False
+                error_msg = "Bot lacks permission to change server name"
+                logger.error(f"Permission denied changing name for guild {guild_id}")
+            except discord.HTTPException as e:
+                success = False
+                error_msg = f"Discord API error: {str(e)}"
+                logger.error(f"Discord API error changing name for guild {guild_id}: {e}")
+            
+            # Update database
+            self.update_rotation_status(guild_id, next_index, success)
+            self.log_rotation(guild_id, old_name, next_name, 'automatic', success, error_msg)
+            
+            # Update usage count
+            if success:
+                self.update_name_usage(guild_id, next_name)
+                
+        except Exception as e:
+            logger.error(f"Error rotating guild name for {guild_id}: {e}")
+            self.log_rotation(guild_id, "", "", 'automatic', False, str(e))
+    
+    def get_guild_names(self, guild_id: int) -> List[str]:
+        """Get list of names for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT name_text FROM server_names 
+                WHERE guild_id = ? AND is_active = TRUE 
+                ORDER BY name_order ASC
+            ''', (guild_id,))
+            
+            names = [row[0] for row in cursor.fetchall()]
+            conn.close()
+            return names
+            
+        except Exception as e:
+            logger.error(f"Error getting guild names: {e}")
+            return []
+    
+    def update_rotation_status(self, guild_id: int, new_index: int, success: bool):
+        """Update rotation status in database"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                UPDATE guild_name_config 
+                SET current_name_index = ?, last_rotation = CURRENT_TIMESTAMP, last_updated = CURRENT_TIMESTAMP
+                WHERE guild_id = ?
+            ''', (new_index, guild_id))
+            
+            conn.commit()
+            conn.close()
+            
+        except Exception as e:
+            logger.error(f"Error updating rotation status: {e}")
+    
+    def log_rotation(self, guild_id: int, old_name: str, new_name: str, 
+                    rotation_type: str, success: bool, error_msg: str = None, triggered_by: int = None):
+        """Log name rotation event"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT INTO name_rotation_history 
+                (guild_id, old_name, new_name, rotation_type, success, error_message, triggered_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            ''', (guild_id, old_name, new_name, rotation_type, success, error_msg, triggered_by))
+            
+            conn.commit()
+            conn.close()
+            
+        except Exception as e:
+            logger.error(f"Error logging rotation: {e}")
+    
+    def update_name_usage(self, guild_id: int, name_text: str):
+        """Update usage count for a name"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                UPDATE server_names 
+                SET usage_count = usage_count + 1, last_used = CURRENT_TIMESTAMP
+                WHERE guild_id = ? AND name_text = ?
+            ''', (guild_id, name_text))
+            
+            conn.commit()
+            conn.close()
+            
+        except Exception as e:
+            logger.error(f"Error updating name usage: {e}")
+    
+    def get_guild_config(self, guild_id: int) -> Dict:
+        """Get guild name configuration"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT rotation_enabled, rotation_interval_hours, current_name_index, 
+                       last_rotation, rotation_mode, backup_original_name
+                FROM guild_name_config 
+                WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            row = cursor.fetchone()
+            conn.close()
+            
+            if row:
+                return {
+                    'rotation_enabled': row[0],
+                    'rotation_interval_hours': row[1],
+                    'current_name_index': row[2],
+                    'last_rotation': row[3],
+                    'rotation_mode': row[4],
+                    'backup_original_name': row[5]
+                }
+            else:
+                return self.create_default_config(guild_id)
+                
+        except Exception as e:
+            logger.error(f"Error getting guild config: {e}")
+            return {}
+    
+    def create_default_config(self, guild_id: int, original_name: str = None) -> Dict:
+        """Create default configuration for guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT OR REPLACE INTO guild_name_config 
+                (guild_id, rotation_enabled, rotation_interval_hours, rotation_mode, backup_original_name)
+                VALUES (?, ?, ?, ?, ?)
+            ''', (guild_id, False, 3, 'sequential', original_name))
+            
+            conn.commit()
+            conn.close()
+            
+            return {
+                'rotation_enabled': False,
+                'rotation_interval_hours': 3,
+                'current_name_index': 0,
+                'last_rotation': datetime.now().isoformat(),
+                'rotation_mode': 'sequential',
+                'backup_original_name': original_name
+            }
+            
+        except Exception as e:
+            logger.error(f"Error creating default config: {e}")
+            return {}
+    
+    def add_server_name(self, guild_id: int, name_text: str, added_by: int) -> bool:
+        """Add a server name to the rotation list"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Check if name already exists
+            cursor.execute('''
+                SELECT id FROM server_names 
+                WHERE guild_id = ? AND name_text = ?
+            ''', (guild_id, name_text))
+            
+            if cursor.fetchone():
+                conn.close()
+                return False  # Name already exists
+            
+            # Get next order number
+            cursor.execute('''
+                SELECT MAX(name_order) FROM server_names WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            max_order = cursor.fetchone()[0] or 0
+            
+            # Add new name
+            cursor.execute('''
+                INSERT INTO server_names 
+                (guild_id, name_text, name_order, created_by)
+                VALUES (?, ?, ?, ?)
+            ''', (guild_id, name_text, max_order + 1, added_by))
+            
+            conn.commit()
+            conn.close()
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error adding server name: {e}")
+            return False
+    
+    def remove_server_name(self, guild_id: int, name_text: str) -> bool:
+        """Remove a server name from the rotation list"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                DELETE FROM server_names 
+                WHERE guild_id = ? AND name_text = ?
+            ''', (guild_id, name_text))
+            
+            success = cursor.rowcount > 0
+            conn.commit()
+            conn.close()
+            return success
+            
+        except Exception as e:
+            logger.error(f"Error removing server name: {e}")
+            return False
+    
+    def update_guild_config(self, guild_id: int, **kwargs) -> bool:
+        """Update guild configuration"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            update_fields = []
+            values = []
+            
+            for key, value in kwargs.items():
+                if key in ['rotation_enabled', 'rotation_interval_hours', 'rotation_mode', 'backup_original_name']:
+                    update_fields.append(f"{key} = ?")
+                    values.append(value)
+            
+            if update_fields:
+                update_fields.append("last_updated = CURRENT_TIMESTAMP")
+                values.append(guild_id)
+                
+                query = f"UPDATE guild_name_config SET {', '.join(update_fields)} WHERE guild_id = ?"
+                cursor.execute(query, values)
+                
+                if cursor.rowcount == 0:
+                    # Insert new record
+                    self.create_default_config(guild_id)
+                    cursor.execute(query, values)
+                
+                conn.commit()
+            
+            conn.close()
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error updating guild config: {e}")
+            return False
+    
+    def get_rotation_history(self, guild_id: int, limit: int = 10) -> List[Dict]:
+        """Get rotation history for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT old_name, new_name, rotation_type, rotation_timestamp, success, error_message
+                FROM name_rotation_history 
+                WHERE guild_id = ? 
+                ORDER BY rotation_timestamp DESC 
+                LIMIT ?
+            ''', (guild_id, limit))
+            
+            rows = cursor.fetchall()
+            conn.close()
+            
+            return [
+                {
+                    'old_name': row[0],
+                    'new_name': row[1],
+                    'rotation_type': row[2],
+                    'timestamp': row[3],
+                    'success': row[4],
+                    'error_message': row[5]
+                }
+                for row in rows
+            ]
+            
+        except Exception as e:
+            logger.error(f"Error getting rotation history: {e}")
+            return []
+    
+    async def manual_name_change(self, guild_id: int, new_name: str, user_id: int) -> Tuple[bool, str]:
+        """Manually change server name"""
+        try:
+            guild = self.bot.get_guild(guild_id)
+            if not guild:
+                return False, "Guild not found"
+            
+            old_name = guild.name
+            
+            try:
+                await guild.edit(name=new_name)
+                self.log_rotation(guild_id, old_name, new_name, 'manual', True, None, user_id)
+                return True, f"Successfully changed server name to '{new_name}'"
+            except discord.Forbidden:
+                error_msg = "Bot lacks permission to change server name"
+                self.log_rotation(guild_id, old_name, new_name, 'manual', False, error_msg, user_id)
+                return False, error_msg
+            except discord.HTTPException as e:
+                error_msg = f"Discord API error: {str(e)}"
+                self.log_rotation(guild_id, old_name, new_name, 'manual', False, error_msg, user_id)
+                return False, error_msg
+                
+        except Exception as e:
+            logger.error(f"Error in manual name change: {e}")
+            return False, f"Error: {str(e)}"
+    
+    def get_name_statistics(self, guild_id: int) -> Dict:
+        """Get name usage statistics"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Get total names
+            cursor.execute('''
+                SELECT COUNT(*) FROM server_names WHERE guild_id = ? AND is_active = TRUE
+            ''', (guild_id,))
+            total_names = cursor.fetchone()[0]
+            
+            # Get most used name
+            cursor.execute('''
+                SELECT name_text, usage_count FROM server_names 
+                WHERE guild_id = ? AND is_active = TRUE 
+                ORDER BY usage_count DESC LIMIT 1
+            ''', (guild_id,))
+            most_used = cursor.fetchone()
+            
+            # Get total rotations
+            cursor.execute('''
+                SELECT COUNT(*) FROM name_rotation_history 
+                WHERE guild_id = ? AND success = TRUE
+            ''', (guild_id,))
+            total_rotations = cursor.fetchone()[0]
+            
+            # Get last rotation
+            cursor.execute('''
+                SELECT rotation_timestamp FROM name_rotation_history 
+                WHERE guild_id = ? AND success = TRUE 
+                ORDER BY rotation_timestamp DESC LIMIT 1
+            ''', (guild_id,))
+            last_rotation = cursor.fetchone()
+            
+            conn.close()
+            
+            return {
+                'total_names': total_names,
+                'most_used_name': most_used[0] if most_used else None,
+                'most_used_count': most_used[1] if most_used else 0,
+                'total_rotations': total_rotations,
+                'last_rotation': last_rotation[0] if last_rotation else None
+            }
+            
+        except Exception as e:
+            logger.error(f"Error getting name statistics: {e}")
+            return {}

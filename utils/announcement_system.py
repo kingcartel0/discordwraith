@@ -1,0 +1,501 @@
+"""
+Advanced Discord Announcement System with Custom Image Generation
+Features: Custom backgrounds, beautiful embeds, server recruitment status, interactive buttons
+"""
+
+import sqlite3
+import discord
+from discord.ext import commands
+from PIL import Image, ImageDraw, ImageFont
+import io
+import aiohttp
+import asyncio
+from datetime import datetime, timedelta
+import json
+import logging
+from typing import Dict, List, Optional, Tuple
+import textwrap
+import os
+from urllib.parse import urlparse
+
+logger = logging.getLogger(__name__)
+
+class AnnouncementSystem:
+    def __init__(self, db_path: str = "announcements.db"):
+        self.db_path = db_path
+        self.init_database()
+        self.default_backgrounds = {
+            "space": "https://images.unsplash.com/photo-1446776653964-20c1d3a81b06?w=1200&h=600&fit=crop",
+            "galaxy": "https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=1200&h=600&fit=crop",
+            "nebula": "https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?w=1200&h=600&fit=crop",
+            "stars": "https://images.unsplash.com/photo-1502134249126-9f3755a50d78?w=1200&h=600&fit=crop",
+            "cosmic": "https://images.unsplash.com/photo-1506318137071-a8e063b4bec0?w=1200&h=600&fit=crop"
+        }
+        
+    def init_database(self):
+        """Initialize announcement system database"""
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
+            
+            # Guild announcement configurations
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS guild_announcement_config (
+                    guild_id INTEGER PRIMARY KEY,
+                    announcement_channel_id INTEGER,
+                    custom_background_url TEXT,
+                    background_style TEXT DEFAULT 'space',
+                    announcement_color TEXT DEFAULT '#7289DA',
+                    server_recruiting BOOLEAN DEFAULT TRUE,
+                    recruitment_message TEXT DEFAULT 'We are actively recruiting new members!',
+                    auto_reactions BOOLEAN DEFAULT TRUE,
+                    ping_everyone BOOLEAN DEFAULT FALSE,
+                    created_by INTEGER,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+            
+            # Announcement history
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS announcement_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    guild_id INTEGER,
+                    channel_id INTEGER,
+                    message_id INTEGER,
+                    announcement_type TEXT,
+                    title TEXT,
+                    content TEXT,
+                    image_url TEXT,
+                    author_id INTEGER,
+                    author_name TEXT,
+                    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    reactions_count INTEGER DEFAULT 0,
+                    ping_everyone BOOLEAN DEFAULT FALSE,
+                    background_style TEXT,
+                    FOREIGN KEY (guild_id) REFERENCES guild_announcement_config(guild_id)
+                )
+            ''')
+            
+            # Custom announcement templates
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS announcement_templates (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    guild_id INTEGER,
+                    template_name TEXT,
+                    template_title TEXT,
+                    template_content TEXT,
+                    template_color TEXT,
+                    template_background TEXT,
+                    template_buttons TEXT,  -- JSON array of button configs
+                    created_by INTEGER,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (guild_id) REFERENCES guild_announcement_config(guild_id)
+                )
+            ''')
+            
+            # Server recruitment status tracking
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS recruitment_status (
+                    guild_id INTEGER PRIMARY KEY,
+                    is_recruiting BOOLEAN DEFAULT TRUE,
+                    recruitment_title TEXT DEFAULT 'Join Our Community!',
+                    recruitment_description TEXT DEFAULT 'We are looking for active members to join our growing community.',
+                    max_members INTEGER DEFAULT 0,
+                    current_members INTEGER DEFAULT 0,
+                    recruitment_requirements TEXT,
+                    contact_info TEXT,
+                    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_by INTEGER,
+                    FOREIGN KEY (guild_id) REFERENCES guild_announcement_config(guild_id)
+                )
+            ''')
+            
+            conn.commit()
+            conn.close()
+            logger.info("Announcement system database initialized successfully")
+            
+        except Exception as e:
+            logger.error(f"Error initializing announcement database: {e}")
+    
+    def get_db_connection(self):
+        """Get database connection with timeout"""
+        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn.execute('PRAGMA journal_mode=WAL')
+        conn.execute('PRAGMA busy_timeout=30000')
+        return conn
+    
+    async def create_announcement_image(self, title: str, content: str, background_style: str = "space", 
+                                      custom_bg_url: str = None, color: str = "#7289DA") -> io.BytesIO:
+        """Create beautiful announcement image with custom background"""
+        try:
+            # Create base image
+            width, height = 1200, 600
+            image = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+            
+            # Download and apply background
+            if custom_bg_url:
+                bg_url = custom_bg_url
+            else:
+                bg_url = self.default_backgrounds.get(background_style, self.default_backgrounds["space"])
+            
+            try:
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(bg_url) as response:
+                        if response.status == 200:
+                            bg_data = await response.read()
+                            bg_image = Image.open(io.BytesIO(bg_data))
+                            bg_image = bg_image.resize((width, height), Image.Resampling.LANCZOS)
+                            image.paste(bg_image, (0, 0))
+            except Exception as e:
+                logger.error(f"Error loading background image: {e}")
+                # Create gradient background as fallback
+                gradient = Image.new('RGB', (width, height), (15, 15, 35))
+                image.paste(gradient, (0, 0))
+            
+            # Add overlay for text readability
+            overlay = Image.new('RGBA', (width, height), (0, 0, 0, 120))
+            image = Image.alpha_composite(image.convert('RGBA'), overlay)
+            
+            # Create drawing context
+            draw = ImageDraw.Draw(image)
+            
+            # Try to load custom fonts, fallback to default
+            try:
+                title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 60)
+                content_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 32)
+                subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 24)
+            except:
+                title_font = ImageFont.load_default()
+                content_font = ImageFont.load_default()
+                subtitle_font = ImageFont.load_default()
+            
+            # Parse color
+            try:
+                if color.startswith('#'):
+                    color_rgb = tuple(int(color[1:][i:i+2], 16) for i in (0, 2, 4))
+                else:
+                    color_rgb = (114, 137, 218)  # Default Discord blue
+            except:
+                color_rgb = (114, 137, 218)
+            
+            # Draw title with outline
+            title_lines = textwrap.wrap(title, width=20)
+            y_offset = 100
+            
+            for line in title_lines:
+                # Get text dimensions
+                bbox = draw.textbbox((0, 0), line, font=title_font)
+                text_width = bbox[2] - bbox[0]
+                text_height = bbox[3] - bbox[1]
+                
+                # Center text
+                x = (width - text_width) // 2
+                
+                # Draw outline
+                for adj in range(3):
+                    draw.text((x-adj, y_offset-adj), line, font=title_font, fill=(0, 0, 0))
+                    draw.text((x+adj, y_offset-adj), line, font=title_font, fill=(0, 0, 0))
+                    draw.text((x-adj, y_offset+adj), line, font=title_font, fill=(0, 0, 0))
+                    draw.text((x+adj, y_offset+adj), line, font=title_font, fill=(0, 0, 0))
+                
+                # Draw main text
+                draw.text((x, y_offset), line, font=title_font, fill=color_rgb)
+                y_offset += text_height + 10
+            
+            # Draw content
+            content_lines = textwrap.wrap(content, width=50)
+            y_offset += 50
+            
+            for line in content_lines:
+                bbox = draw.textbbox((0, 0), line, font=content_font)
+                text_width = bbox[2] - bbox[0]
+                text_height = bbox[3] - bbox[1]
+                
+                x = (width - text_width) // 2
+                
+                # Draw outline
+                draw.text((x-1, y_offset-1), line, font=content_font, fill=(0, 0, 0))
+                draw.text((x+1, y_offset-1), line, font=content_font, fill=(0, 0, 0))
+                draw.text((x-1, y_offset+1), line, font=content_font, fill=(0, 0, 0))
+                draw.text((x+1, y_offset+1), line, font=content_font, fill=(0, 0, 0))
+                
+                # Draw main text
+                draw.text((x, y_offset), line, font=content_font, fill=(255, 255, 255))
+                y_offset += text_height + 8
+            
+            # Add timestamp
+            timestamp = datetime.now().strftime("%B %d, %Y")
+            bbox = draw.textbbox((0, 0), timestamp, font=subtitle_font)
+            text_width = bbox[2] - bbox[0]
+            draw.text((width - text_width - 30, height - 50), timestamp, font=subtitle_font, fill=(200, 200, 200))
+            
+            # Save image to BytesIO
+            image_bytes = io.BytesIO()
+            image.save(image_bytes, format='PNG')
+            image_bytes.seek(0)
+            
+            return image_bytes
+            
+        except Exception as e:
+            logger.error(f"Error creating announcement image: {e}")
+            return None
+    
+    def get_guild_config(self, guild_id: int) -> Dict:
+        """Get guild announcement configuration"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT announcement_channel_id, custom_background_url, background_style, 
+                       announcement_color, server_recruiting, recruitment_message, 
+                       auto_reactions, ping_everyone
+                FROM guild_announcement_config 
+                WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            row = cursor.fetchone()
+            conn.close()
+            
+            if row:
+                return {
+                    'announcement_channel_id': row[0],
+                    'custom_background_url': row[1],
+                    'background_style': row[2],
+                    'announcement_color': row[3],
+                    'server_recruiting': row[4],
+                    'recruitment_message': row[5],
+                    'auto_reactions': row[6],
+                    'ping_everyone': row[7]
+                }
+            else:
+                return self.create_default_config(guild_id)
+                
+        except Exception as e:
+            logger.error(f"Error getting guild config: {e}")
+            return self.create_default_config(guild_id)
+    
+    def create_default_config(self, guild_id: int) -> Dict:
+        """Create default configuration for guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT OR REPLACE INTO guild_announcement_config 
+                (guild_id, background_style, announcement_color, server_recruiting, recruitment_message, auto_reactions, ping_everyone)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            ''', (guild_id, 'space', '#7289DA', True, 'We are actively recruiting new members!', True, False))
+            
+            conn.commit()
+            conn.close()
+            
+            return {
+                'announcement_channel_id': None,
+                'custom_background_url': None,
+                'background_style': 'space',
+                'announcement_color': '#7289DA',
+                'server_recruiting': True,
+                'recruitment_message': 'We are actively recruiting new members!',
+                'auto_reactions': True,
+                'ping_everyone': False
+            }
+            
+        except Exception as e:
+            logger.error(f"Error creating default config: {e}")
+            return {}
+    
+    def update_guild_config(self, guild_id: int, **kwargs) -> bool:
+        """Update guild announcement configuration"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            # Build dynamic update query
+            update_fields = []
+            values = []
+            
+            for key, value in kwargs.items():
+                if key in ['announcement_channel_id', 'custom_background_url', 'background_style', 
+                          'announcement_color', 'server_recruiting', 'recruitment_message', 
+                          'auto_reactions', 'ping_everyone']:
+                    update_fields.append(f"{key} = ?")
+                    values.append(value)
+            
+            if update_fields:
+                update_fields.append("last_updated = CURRENT_TIMESTAMP")
+                values.append(guild_id)
+                
+                query = f"UPDATE guild_announcement_config SET {', '.join(update_fields)} WHERE guild_id = ?"
+                cursor.execute(query, values)
+                
+                if cursor.rowcount == 0:
+                    # Insert new record
+                    self.create_default_config(guild_id)
+                    cursor.execute(query, values)
+                
+                conn.commit()
+            
+            conn.close()
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error updating guild config: {e}")
+            return False
+    
+    def get_recruitment_status(self, guild_id: int) -> Dict:
+        """Get server recruitment status"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT is_recruiting, recruitment_title, recruitment_description, 
+                       max_members, current_members, recruitment_requirements, contact_info
+                FROM recruitment_status 
+                WHERE guild_id = ?
+            ''', (guild_id,))
+            
+            row = cursor.fetchone()
+            conn.close()
+            
+            if row:
+                return {
+                    'is_recruiting': row[0],
+                    'recruitment_title': row[1],
+                    'recruitment_description': row[2],
+                    'max_members': row[3],
+                    'current_members': row[4],
+                    'recruitment_requirements': row[5],
+                    'contact_info': row[6]
+                }
+            else:
+                return self.create_default_recruitment_status(guild_id)
+                
+        except Exception as e:
+            logger.error(f"Error getting recruitment status: {e}")
+            return {}
+    
+    def create_default_recruitment_status(self, guild_id: int) -> Dict:
+        """Create default recruitment status"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT OR REPLACE INTO recruitment_status 
+                (guild_id, is_recruiting, recruitment_title, recruitment_description)
+                VALUES (?, ?, ?, ?)
+            ''', (guild_id, True, 'Join Our Community!', 'We are looking for active members to join our growing community.'))
+            
+            conn.commit()
+            conn.close()
+            
+            return {
+                'is_recruiting': True,
+                'recruitment_title': 'Join Our Community!',
+                'recruitment_description': 'We are looking for active members to join our growing community.',
+                'max_members': 0,
+                'current_members': 0,
+                'recruitment_requirements': None,
+                'contact_info': None
+            }
+            
+        except Exception as e:
+            logger.error(f"Error creating default recruitment status: {e}")
+            return {}
+    
+    def update_recruitment_status(self, guild_id: int, **kwargs) -> bool:
+        """Update recruitment status"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            update_fields = []
+            values = []
+            
+            for key, value in kwargs.items():
+                if key in ['is_recruiting', 'recruitment_title', 'recruitment_description', 
+                          'max_members', 'current_members', 'recruitment_requirements', 
+                          'contact_info', 'updated_by']:
+                    update_fields.append(f"{key} = ?")
+                    values.append(value)
+            
+            if update_fields:
+                update_fields.append("last_updated = CURRENT_TIMESTAMP")
+                values.append(guild_id)
+                
+                query = f"UPDATE recruitment_status SET {', '.join(update_fields)} WHERE guild_id = ?"
+                cursor.execute(query, values)
+                
+                if cursor.rowcount == 0:
+                    self.create_default_recruitment_status(guild_id)
+                    cursor.execute(query, values)
+                
+                conn.commit()
+            
+            conn.close()
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error updating recruitment status: {e}")
+            return False
+    
+    def save_announcement(self, guild_id: int, channel_id: int, message_id: int, 
+                         announcement_type: str, title: str, content: str, 
+                         author_id: int, author_name: str, **kwargs) -> bool:
+        """Save announcement to history"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT INTO announcement_history 
+                (guild_id, channel_id, message_id, announcement_type, title, content, 
+                 image_url, author_id, author_name, ping_everyone, background_style)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (guild_id, channel_id, message_id, announcement_type, title, content,
+                  kwargs.get('image_url'), author_id, author_name, 
+                  kwargs.get('ping_everyone', False), kwargs.get('background_style', 'space')))
+            
+            conn.commit()
+            conn.close()
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error saving announcement: {e}")
+            return False
+    
+    def get_announcement_history(self, guild_id: int, limit: int = 10) -> List[Dict]:
+        """Get recent announcements"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT title, content, author_name, timestamp, announcement_type, ping_everyone
+                FROM announcement_history 
+                WHERE guild_id = ? 
+                ORDER BY timestamp DESC 
+                LIMIT ?
+            ''', (guild_id, limit))
+            
+            rows = cursor.fetchall()
+            conn.close()
+            
+            return [
+                {
+                    'title': row[0],
+                    'content': row[1],
+                    'author_name': row[2],
+                    'timestamp': row[3],
+                    'announcement_type': row[4],
+                    'ping_everyone': row[5]
+                }
+                for row in rows
+            ]
+            
+        except Exception as e:
+            logger.error(f"Error getting announcement history: {e}")
+            return []
