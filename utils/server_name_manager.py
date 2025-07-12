@@ -1451,7 +1451,6 @@ class ServerNameManager:
                             values.append(value)
                     
                     if update_fields:
-                        update_fields.append("last_updated = CURRENT_TIMESTAMP")
                         values.append(guild_id)
                         
                         query = f"UPDATE server_name_config SET {', '.join(update_fields)} WHERE guild_id = %s"
@@ -1460,8 +1459,8 @@ class ServerNameManager:
                         if cursor.rowcount == 0:
                             # Insert new record if it doesn't exist
                             cursor.execute('''
-                                INSERT INTO server_name_config (guild_id, guild_name, rotation_enabled, rotation_interval_hours, rotation_mode, backup_original_name, last_updated)
-                                VALUES (%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+                                INSERT INTO server_name_config (guild_id, guild_name, rotation_enabled, rotation_interval_hours, rotation_mode, backup_original_name)
+                                VALUES (%s, %s, %s, %s, %s, %s)
                             ''', (guild_id, "Unknown", kwargs.get('rotation_enabled', True), kwargs.get('rotation_interval_hours', 3), kwargs.get('rotation_mode', 'sequential'), kwargs.get('backup_original_name', '')))
                         
                         conn.commit()
