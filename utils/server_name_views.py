@@ -44,7 +44,9 @@ class ServerNameListModal(discord.ui.Modal):
     async def on_submit(self, interaction: discord.Interaction):
         """Handle server name list submission"""
         try:
-            await interaction.response.defer()
+            # Check if interaction is already responded to
+            if not interaction.response.is_done():
+                await interaction.response.defer()
             
             # Parse server names
             name_lines = [line.strip() for line in self.names_input.value.split('\n') if line.strip()]
@@ -81,17 +83,26 @@ class ServerNameListModal(discord.ui.Modal):
             existing_names = self.name_manager.get_server_names(interaction.guild_id)
             is_first_setup = len(existing_names) == 0
             
-            # Add names to database
+            # Add names to database with detailed logging
             added_count = 0
             skipped_count = 0
             first_added_name = None
             
+            logger.info(f"Adding {len(name_lines)} server names for guild {interaction.guild_id}")
+            
             for name in name_lines:
-                if self.name_manager.add_server_name(interaction.guild_id, name, interaction.user.id):
-                    added_count += 1
-                    if first_added_name is None:
-                        first_added_name = name
-                else:
+                try:
+                    result = self.name_manager.add_server_name(interaction.guild_id, name, interaction.user.id)
+                    if result:
+                        added_count += 1
+                        if first_added_name is None:
+                            first_added_name = name
+                        logger.info(f"Added server name: {name}")
+                    else:
+                        skipped_count += 1
+                        logger.warning(f"Skipped server name (duplicate): {name}")
+                except Exception as e:
+                    logger.error(f"Error adding server name '{name}': {e}")
                     skipped_count += 1
             
             # Update configuration
@@ -116,12 +127,31 @@ class ServerNameListModal(discord.ui.Modal):
             
             await interaction.followup.send(response_msg, ephemeral=True)
             
+        except discord.InteractionResponded:
+            logger.error("Interaction already responded to during server name configuration")
+            # Try to send a followup message
+            try:
+                await interaction.followup.send(
+                    "⚠️ Configuration completed, but there was a response issue. Please check if names were added.",
+                    ephemeral=True
+                )
+            except:
+                pass  # If followup fails, just log the error
         except Exception as e:
             logger.error(f"Error configuring server names: {e}")
-            await interaction.followup.send(
-                f"❌ Error configuring server names: {str(e)}",
-                ephemeral=True
-            )
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        f"❌ Error configuring server names: {str(e)}",
+                        ephemeral=True
+                    )
+                else:
+                    await interaction.followup.send(
+                        f"❌ Error configuring server names: {str(e)}",
+                        ephemeral=True
+                    )
+            except:
+                logger.error(f"Failed to send error message for server name configuration: {e}")
     
     def parse_config(self, config_str: str) -> Dict:
         """Parse configuration string"""
@@ -170,7 +200,8 @@ class ServerNameManagementView(discord.ui.View):
     async def start_rotation(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Start automatic name rotation"""
         try:
-            await interaction.response.defer()
+            if not interaction.response.is_done():
+                await interaction.response.defer()
             
             # Check if names are configured
             names = self.name_manager.get_guild_names(interaction.guild_id)
@@ -202,18 +233,24 @@ class ServerNameManagementView(discord.ui.View):
                     ephemeral=True
                 )
                 
+        except discord.InteractionResponded:
+            logger.error("Interaction already responded to during rotation start")
         except Exception as e:
             logger.error(f"Error starting rotation: {e}")
-            await interaction.followup.send(
-                f"❌ Error starting rotation: {str(e)}",
-                ephemeral=True
-            )
+            try:
+                await interaction.followup.send(
+                    f"❌ Error starting rotation: {str(e)}",
+                    ephemeral=True
+                )
+            except:
+                pass
     
     @discord.ui.button(label="⏹️ Stop Rotation", style=discord.ButtonStyle.red, emoji="⏹️")
     async def stop_rotation(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Stop automatic name rotation"""
         try:
-            await interaction.response.defer()
+            if not interaction.response.is_done():
+                await interaction.response.defer()
             
             # Get current config
             config = self.name_manager.get_guild_config(interaction.guild_id)
@@ -270,7 +307,8 @@ class ServerNameManagementView(discord.ui.View):
     async def rotate_now(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Manually trigger name rotation"""
         try:
-            await interaction.response.defer()
+            if not interaction.response.is_done():
+                await interaction.response.defer()
             
             # Get current config
             config = self.name_manager.get_guild_config(interaction.guild_id)
