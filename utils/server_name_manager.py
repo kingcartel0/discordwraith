@@ -459,14 +459,15 @@ class ServerNameManager:
             conn = self.get_db_connection()
             cursor = conn.cursor()
             
-            # Check if name already exists
+            # Check if name already exists (only check active names)
             cursor.execute('''
                 SELECT id FROM server_names 
-                WHERE guild_id = ? AND name_text = ?
+                WHERE guild_id = ? AND name_text = ? AND is_active = TRUE
             ''', (guild_id, name_text))
             
             if cursor.fetchone():
                 conn.close()
+                logger.info(f"Server name '{name_text}' already exists for guild {guild_id}")
                 return False  # Name already exists
             
             # Check if this is the first active name being added
