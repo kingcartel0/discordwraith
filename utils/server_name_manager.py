@@ -439,7 +439,7 @@ class ServerNameManager:
             logger.error(f"Error checking rotation time: {e}")
             return False
     
-    async def rotate_guild_name(self, guild_id: int, current_index: int, mode: str):
+    async def rotate_guild_name(self, guild_id: int, current_index: int = None, mode: str = None):
         """Rotate the server name for a specific guild"""
         try:
             guild = self.bot.get_guild(guild_id)
@@ -453,25 +453,19 @@ class ServerNameManager:
                 logger.warning(f"No names configured for guild {guild_id}")
                 return
             
+            # Get config if not provided
+            if current_index is None or mode is None:
+                config = self.get_guild_config(guild_id)
+                if current_index is None:
+                    current_index = config.get('current_name_index', 0)
+                if mode is None:
+                    mode = config.get('rotation_mode', 'sequential')
+            
             # Get next name based on rotation mode
             if mode == 'random':
                 next_name = random.choice(names)
                 next_index = names.index(next_name)
-            elif mode == 'sequential':
-                # Use the stored current_index from database for consistency
-                config = self.get_guild_config(guild_id)
-                current_index = config.get('current_name_index', 0)
-                
-                # Ensure index is within bounds
-                if current_index >= len(names):
-                    current_index = 0
-                
-                next_index = (current_index + 1) % len(names)
-                next_name = names[next_index]
-            else:  # Default to sequential
-                config = self.get_guild_config(guild_id)
-                current_index = config.get('current_name_index', 0)
-                
+            else:  # sequential mode (default)
                 # Ensure index is within bounds
                 if current_index >= len(names):
                     current_index = 0
