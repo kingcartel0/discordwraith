@@ -212,9 +212,20 @@ class AnnouncementSystem:
             if bg_image:
                 image.paste(bg_image, (0, 0))
             
-            # Add overlay for text readability
-            overlay = Image.new('RGBA', (original_width, original_height), (0, 0, 0, 120))
-            image = Image.alpha_composite(image.convert('RGBA'), overlay)
+            # Add subtle gradient overlay from top for better text readability
+            gradient_overlay = Image.new('RGBA', (original_width, original_height), (0, 0, 0, 0))
+            gradient_pixels = gradient_overlay.load()
+            
+            # Create gradient that fades from dark at top to transparent at bottom
+            gradient_height = int(original_height * 0.4)  # Cover top 40% of image
+            for y in range(gradient_height):
+                # Calculate alpha based on position (stronger at top, fades toward bottom)
+                alpha = int(180 * (1 - y / gradient_height))  # Start at 180 alpha, fade to 0
+                for x in range(original_width):
+                    gradient_pixels[x, y] = (0, 0, 0, alpha)
+            
+            # Apply gradient overlay
+            image = Image.alpha_composite(image.convert('RGBA'), gradient_overlay)
             
             # Create drawing context
             draw = ImageDraw.Draw(image)
