@@ -16,6 +16,7 @@ import logging
 from typing import Dict, List, Optional, Tuple
 import textwrap
 import os
+import requests
 from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
@@ -46,6 +47,7 @@ class AnnouncementSystem:
                     custom_background_url TEXT,
                     background_style TEXT DEFAULT 'space',
                     announcement_color TEXT DEFAULT '#7289DA',
+                    custom_font_url TEXT,
                     server_recruiting BOOLEAN DEFAULT TRUE,
                     recruitment_message TEXT DEFAULT 'We are actively recruiting new members!',
                     auto_reactions BOOLEAN DEFAULT TRUE,
@@ -125,8 +127,51 @@ class AnnouncementSystem:
         conn.execute('PRAGMA busy_timeout=30000')
         return conn
     
+    async def download_font(self, font_url: str) -> str:
+        """Download custom font from URL and return local path"""
+        try:
+            # Create fonts directory if it doesn't exist
+            fonts_dir = "fonts"
+            os.makedirs(fonts_dir, exist_ok=True)
+            
+            # Parse the URL to get filename
+            parsed_url = urlparse(font_url)
+            font_name = os.path.basename(parsed_url.path)
+            
+            # Handle Google Fonts or other font services
+            if "fonts.googleapis.com" in font_url:
+                # Extract font family name from Google Fonts URL
+                if "family=" in font_url:
+                    family_param = font_url.split("family=")[1].split("&")[0]
+                    font_name = f"{family_param}.ttf"
+                else:
+                    font_name = "custom_font.ttf"
+            elif not font_name or not font_name.endswith(('.ttf', '.otf', '.woff', '.woff2')):
+                font_name = "custom_font.ttf"
+            
+            font_path = os.path.join(fonts_dir, font_name)
+            
+            # Download the font if not already cached
+            if not os.path.exists(font_path):
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(font_url) as response:
+                        if response.status == 200:
+                            font_data = await response.read()
+                            with open(font_path, 'wb') as f:
+                                f.write(font_data)
+                            logger.info(f"Downloaded custom font: {font_name}")
+                        else:
+                            logger.error(f"Failed to download font: HTTP {response.status}")
+                            return None
+            
+            return font_path
+            
+        except Exception as e:
+            logger.error(f"Error downloading font: {e}")
+            return None
+    
     async def create_announcement_image(self, title: str, content: str, background_style: str = "space", 
-                                      custom_bg_url: str = None, color: str = "#7289DA") -> io.BytesIO:
+                                      custom_bg_url: str = None, color: str = "#7289DA", font_url: str = None) -> io.BytesIO:
         """Create beautiful announcement image with custom background"""
         try:
             # Create base image
@@ -162,9 +207,27 @@ class AnnouncementSystem:
             
             # Try to load custom fonts, fallback to default
             try:
-                title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 60)
-                content_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 32)
-                subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 24)
+                if font_url:
+                    # Download custom font
+                    try:
+                        font_path = await self.download_font(font_url)
+                        if font_path:
+                            title_font = ImageFont.truetype(font_path, 60)
+                            content_font = ImageFont.truetype(font_path, 32)
+                            subtitle_font = ImageFont.truetype(font_path, 24)
+                        else:
+                            raise Exception("Custom font download failed")
+                    except Exception as e:
+                        logger.error(f"Error loading custom font: {e}")
+                        # Fallback to system fonts
+                        title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 60)
+                        content_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 32)
+                        subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 24)
+                else:
+                    # Use system fonts
+                    title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 60)
+                    content_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 32)
+                    subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 24)
             except:
                 title_font = ImageFont.load_default()
                 content_font = ImageFont.load_default()
@@ -318,7 +381,7 @@ class AnnouncementSystem:
             
             for key, value in kwargs.items():
                 if key in ['announcement_channel_id', 'custom_background_url', 'background_style', 
-                          'announcement_color', 'server_recruiting', 'recruitment_message', 
+                          'announcement_color', 'custom_font_url', 'server_recruiting', 'recruitment_message', 
                           'auto_reactions', 'ping_everyone']:
                     update_fields.append(f"{key} = ?")
                     values.append(value)
