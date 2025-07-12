@@ -8751,9 +8751,21 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
             
         elif action == "reset":
             # Reset all server names to clean slate
+            logger.info(f"Resetting all server names for guild {interaction.guild.id}")
             success = server_name_manager.reset_all_server_names(interaction.guild.id)
             
             if success:
+                # Verify the reset worked and force cleanup if needed
+                remaining_names = server_name_manager.get_guild_names(interaction.guild.id)
+                logger.info(f"After reset: {len(remaining_names)} names remaining")
+                
+                if len(remaining_names) > 0:
+                    # Force cleanup if names still exist
+                    logger.warning(f"Reset incomplete, forcing cleanup for guild {interaction.guild.id}")
+                    server_name_manager.fix_database_inconsistencies(interaction.guild.id)
+                    remaining_names = server_name_manager.get_guild_names(interaction.guild.id)
+                    logger.info(f"After cleanup: {len(remaining_names)} names remaining")
+                
                 embed = discord.Embed(
                     title="🗑️ Names Reset",
                     description="All server names have been cleared. You now have a clean slate.",
@@ -8762,6 +8774,11 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
                 embed.add_field(
                     name="What Happened",
                     value="• All server names removed from rotation\n• Rotation automatically stopped\n• Configuration reset to defaults\n• Ready to add new names",
+                    inline=False
+                )
+                embed.add_field(
+                    name="Status",
+                    value=f"✅ Complete - {len(remaining_names)} names in database" if len(remaining_names) == 0 else f"⚠️ {len(remaining_names)} names still remain",
                     inline=False
                 )
             else:
