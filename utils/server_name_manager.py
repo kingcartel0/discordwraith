@@ -362,12 +362,12 @@ class ServerNameManager:
         while self.price_refresh_active:
             try:
                 await self.check_and_refresh_prices()
-                await asyncio.sleep(300)  # Check every 5 minutes
+                await asyncio.sleep(60)  # Check every 1 minute to detect small intervals
             except asyncio.CancelledError:
                 break
             except Exception as e:
                 logger.error(f"Error in price refresh loop: {e}")
-                await asyncio.sleep(300)  # Wait 5 minutes on error
+                await asyncio.sleep(60)  # Wait 1 minute on error
     
     async def check_and_refresh_prices(self):
         """Check all guilds and refresh cryptocurrency prices if needed"""
@@ -435,9 +435,12 @@ class ServerNameManager:
             required_seconds = interval_minutes * 60
             actual_seconds = time_diff.total_seconds()
             
-            logger.debug(f"Price refresh timing: last={last_time}, current={current_time}, diff={actual_seconds}s, required={required_seconds}s")
+            logger.info(f"Price refresh timing: last={last_time}, current={current_time}, diff={actual_seconds}s, required={required_seconds}s")
             
-            return actual_seconds >= required_seconds
+            should_refresh = actual_seconds >= required_seconds
+            logger.info(f"Price refresh decision: {should_refresh} (need {required_seconds}s, have {actual_seconds}s)")
+            
+            return should_refresh
             
         except Exception as e:
             logger.error(f"Error checking price refresh time: {e}")
@@ -452,13 +455,38 @@ class ServerNameManager:
                 return
             
             current_name = guild.name
-            # Check if current name has price tokens
+            logger.info(f"Price refresh check for guild {guild_id}: current name = '{current_name}'")
+            
+            # Get the original template from the database by finding which server name is currently active
+            # We need to check all server names and find which one matches the current rotation
+            guild_names = self.get_guild_names(guild_id)
+            config = self.get_guild_config(guild_id)
+            current_index = config.get('current_name_index', 0)
+            
+            if not guild_names or current_index >= len(guild_names):
+                logger.info(f"No valid server names found for price refresh in guild {guild_id}")
+                return
+            
+            # Get the original template name (with price tokens) from the database
+            original_template = guild_names[current_index]
+            logger.info(f"Original template: '{original_template}'")
+            
+            # Check if original template has price tokens
             price_pattern = r'\{([a-zA-Z\-]+)_(price|short|full)\}'
-            if re.search(price_pattern, current_name, re.IGNORECASE):
-                # Update prices in current name
-                refreshed_name = await self.process_dynamic_name(current_name)
+            has_price_tokens = re.search(price_pattern, original_template, re.IGNORECASE)
+            logger.info(f"Original template has price tokens: {bool(has_price_tokens)}")
+            
+            if has_price_tokens:
+                # Clear cache to force fresh price fetch
+                self.price_cache.clear()
+                self.cache_expiry.clear()
+                logger.info("Cleared price cache to force fresh fetch")
                 
-                # Only update if the name actually changed
+                # Process the original template with fresh prices
+                refreshed_name = await self.process_dynamic_name(original_template)
+                logger.info(f"Processed template result: '{refreshed_name}'")
+                
+                # Update if prices changed or force update
                 if refreshed_name != current_name:
                     try:
                         await guild.edit(name=refreshed_name)
@@ -471,6 +499,10 @@ class ServerNameManager:
                         logger.error(f"Permission denied refreshing prices for guild {guild_id}")
                     except discord.HTTPException as e:
                         logger.error(f"Discord API error refreshing prices for guild {guild_id}: {e}")
+                else:
+                    logger.info(f"Price refresh skipped - no change needed for guild {guild_id}")
+            else:
+                logger.info(f"Price refresh skipped - template has no price tokens for guild {guild_id}")
                         
         except Exception as e:
             logger.error(f"Error refreshing prices for guild {guild_id}: {e}")
