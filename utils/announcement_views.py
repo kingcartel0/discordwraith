@@ -410,14 +410,23 @@ class AnnouncementConfigModal(discord.ui.Modal):
     async def on_submit(self, interaction: discord.Interaction):
         """Handle configuration update"""
         try:
+            logger.info(f"Configuration modal submitted by {interaction.user.name} in guild {interaction.guild.name}")
+            
+            # Check if interaction is already responded to
+            if interaction.response.is_done():
+                logger.warning("Interaction already responded to, skipping defer")
+                return
+            
             await interaction.response.defer()
             
             # Parse channel ID
             channel_id = None
-            if self.channel_input.value:
+            if self.channel_input.value.strip():
                 try:
-                    channel_id = int(self.channel_input.value)
+                    channel_id = int(self.channel_input.value.strip())
+                    logger.info(f"Using provided channel ID: {channel_id}")
                 except ValueError:
+                    logger.error(f"Invalid channel ID provided: {self.channel_input.value}")
                     await interaction.followup.send(
                         "❌ Invalid channel ID! Please provide a valid channel ID.",
                         ephemeral=True
@@ -425,10 +434,12 @@ class AnnouncementConfigModal(discord.ui.Modal):
                     return
             else:
                 channel_id = interaction.channel_id
+                logger.info(f"Using current channel ID: {channel_id}")
             
             # Validate channel
             channel = interaction.guild.get_channel(channel_id)
             if not channel:
+                logger.error(f"Channel {channel_id} not found in guild {interaction.guild.name}")
                 await interaction.followup.send(
                     "❌ Channel not found! Please check the channel ID.",
                     ephemeral=True
@@ -440,27 +451,35 @@ class AnnouncementConfigModal(discord.ui.Modal):
                 'announcement_channel_id': channel_id
             }
             
-            if self.style_input.value:
+            if self.style_input.value.strip():
                 valid_styles = ['space', 'galaxy', 'nebula', 'stars', 'cosmic']
-                if self.style_input.value.lower() in valid_styles:
-                    config_updates['background_style'] = self.style_input.value.lower()
+                style_value = self.style_input.value.strip().lower()
+                if style_value in valid_styles:
+                    config_updates['background_style'] = style_value
+                    logger.info(f"Setting background style to: {style_value}")
             
-            if self.color_input.value:
-                if self.color_input.value.startswith('#') and len(self.color_input.value) == 7:
-                    config_updates['announcement_color'] = self.color_input.value
+            if self.color_input.value.strip():
+                color_value = self.color_input.value.strip()
+                if color_value.startswith('#') and len(color_value) == 7:
+                    config_updates['announcement_color'] = color_value
+                    logger.info(f"Setting announcement color to: {color_value}")
             
-            if self.bg_url_input.value:
-                config_updates['custom_background_url'] = self.bg_url_input.value
+            if self.bg_url_input.value.strip():
+                config_updates['custom_background_url'] = self.bg_url_input.value.strip()
+                logger.info(f"Setting custom background URL")
             
-            if self.font_url_input.value:
-                config_updates['custom_font_url'] = self.font_url_input.value
+            if self.font_url_input.value.strip():
+                config_updates['custom_font_url'] = self.font_url_input.value.strip()
+                logger.info(f"Setting custom font URL")
             
+            logger.info(f"Updating guild config with: {config_updates}")
             success = self.announcement_system.update_guild_config(
                 interaction.guild_id,
                 **config_updates
             )
             
             if success:
+                logger.info("Configuration update successful")
                 await interaction.followup.send(
                     f"✅ **Announcement configuration updated!**\n"
                     f"📍 Channel: {channel.mention}\n"
@@ -471,17 +490,46 @@ class AnnouncementConfigModal(discord.ui.Modal):
                     ephemeral=True
                 )
             else:
+                logger.error("Configuration update failed")
                 await interaction.followup.send(
                     "❌ Failed to update configuration. Please try again.",
                     ephemeral=True
                 )
                 
+        except discord.InteractionResponded:
+            logger.warning("Interaction already responded to, cannot send followup")
+        except discord.HTTPException as e:
+            logger.error(f"Discord HTTP error in config modal: {e}")
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        f"❌ Discord error: {str(e)}",
+                        ephemeral=True
+                    )
+                else:
+                    await interaction.followup.send(
+                        f"❌ Discord error: {str(e)}",
+                        ephemeral=True
+                    )
+            except Exception:
+                logger.error("Failed to send error message")
         except Exception as e:
             logger.error(f"Error updating announcement config: {e}")
-            await interaction.followup.send(
-                f"❌ Error updating configuration: {str(e)}",
-                ephemeral=True
-            )
+            import traceback
+            traceback.print_exc()
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        f"❌ Error updating configuration: {str(e)}",
+                        ephemeral=True
+                    )
+                else:
+                    await interaction.followup.send(
+                        f"❌ Error updating configuration: {str(e)}",
+                        ephemeral=True
+                    )
+            except Exception:
+                logger.error("Failed to send error message")
 
 class RecruitmentStatusModal(discord.ui.Modal):
     """Modal for managing recruitment status"""
