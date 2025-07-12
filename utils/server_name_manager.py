@@ -725,43 +725,15 @@ class ServerNameManager:
                     names = self.guild_config_db.get_server_names(guild_id)
                     if len(names) == 1:
                         # This is the first name, change server name immediately
-                        asyncio.create_task(self.change_to_first_rotation_name(guild_id))
+                        try:
+                            asyncio.create_task(self.change_to_first_rotation_name(guild_id))
+                        except RuntimeError:
+                            logger.info(f"Will change server name to '{name_text}' via Discord command context")
                     
                 return success
             else:
                 logger.error("No guild_config_db available")
                 return False
-            ''', (guild_id,))
-            
-            next_order = cursor.fetchone()[0]
-            
-            # Add new name with explicit is_active and proper 0-based ordering
-            cursor.execute('''
-                INSERT INTO server_names 
-                (guild_id, name_text, name_order, created_by, is_active)
-                VALUES (?, ?, ?, ?, TRUE)
-            ''', (guild_id, name_text, next_order, added_by))
-            
-            conn.commit()
-            conn.close()
-            
-            # If this is the first name, automatically change the server name
-            if is_first_name:
-                try:
-                    # Try to get the current event loop
-                    loop = asyncio.get_event_loop()
-                    if loop.is_running():
-                        # If event loop is running, schedule the task
-                        asyncio.create_task(self.change_to_first_name(guild_id, name_text, added_by))
-                    else:
-                        # If no event loop, this will be handled by the Discord command
-                        logger.info(f"Will change server name to '{name_text}' via Discord command context")
-                except RuntimeError:
-                    # No event loop running, this will be handled by the Discord command
-                    logger.info(f"Will change server name to '{name_text}' via Discord command context")
-            
-            logger.info(f"Added server name '{name_text}' for guild {guild_id} (first name: {is_first_name})")
-            return True
             
         except Exception as e:
             logger.error(f"Error adding server name '{name_text}' for guild {guild_id}: {e}")
