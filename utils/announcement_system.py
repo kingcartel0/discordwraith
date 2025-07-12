@@ -212,20 +212,7 @@ class AnnouncementSystem:
             if bg_image:
                 image.paste(bg_image, (0, 0))
             
-            # Add subtle gradient overlay from top for better text readability
-            gradient_overlay = Image.new('RGBA', (original_width, original_height), (0, 0, 0, 0))
-            gradient_pixels = gradient_overlay.load()
-            
-            # Create gradient that fades from dark at top to transparent at bottom
-            gradient_height = int(original_height * 0.4)  # Cover top 40% of image
-            for y in range(gradient_height):
-                # Calculate alpha based on position (stronger at top, fades toward bottom)
-                alpha = int(180 * (1 - y / gradient_height))  # Start at 180 alpha, fade to 0
-                for x in range(original_width):
-                    gradient_pixels[x, y] = (0, 0, 0, alpha)
-            
-            # Apply gradient overlay
-            image = Image.alpha_composite(image.convert('RGBA'), gradient_overlay)
+            # No gradient overlay - use background image as configured
             
             # Create drawing context
             draw = ImageDraw.Draw(image)
@@ -279,34 +266,28 @@ class AnnouncementSystem:
             title_wrap_width = max(int(20 * scale_factor), 12)  # Minimum 12 characters (adjusted for very large fonts)
             content_wrap_width = max(int(45 * scale_factor), 25)  # Minimum 25 characters (adjusted for larger content fonts)
             
-            # Draw title with speaker icon and bright pink color
+            # Draw title with configured color
             title_lines = textwrap.wrap(title, width=title_wrap_width)
             y_offset = int(100 * scale_factor)  # Scale the offset too
             
-            # Speaker icon - use text-based icon that works with all fonts
-            speaker_icon = "►"  # Right-pointing triangle (play symbol) that works with most fonts
-            
             for line in title_lines:
-                # Create title with speaker icon
-                title_with_icon = f"{speaker_icon} {line}"
-                
                 # Get text dimensions
-                bbox = draw.textbbox((0, 0), title_with_icon, font=title_font)
+                bbox = draw.textbbox((0, 0), line, font=title_font)
                 text_width = bbox[2] - bbox[0]
                 text_height = bbox[3] - bbox[1]
                 
                 # Center text
                 x = (original_width - text_width) // 2
                 
-                # Draw clean bold bright pink text with subtle outline for readability
+                # Draw clean bold text with subtle outline for readability
                 # Simple black outline for contrast
-                draw.text((x-2, y_offset-2), title_with_icon, font=title_font, fill=(0, 0, 0))
-                draw.text((x+2, y_offset-2), title_with_icon, font=title_font, fill=(0, 0, 0))
-                draw.text((x-2, y_offset+2), title_with_icon, font=title_font, fill=(0, 0, 0))
-                draw.text((x+2, y_offset+2), title_with_icon, font=title_font, fill=(0, 0, 0))
+                draw.text((x-2, y_offset-2), line, font=title_font, fill=(0, 0, 0))
+                draw.text((x+2, y_offset-2), line, font=title_font, fill=(0, 0, 0))
+                draw.text((x-2, y_offset+2), line, font=title_font, fill=(0, 0, 0))
+                draw.text((x+2, y_offset+2), line, font=title_font, fill=(0, 0, 0))
                 
-                # Draw main bright pink text - clean and bold
-                draw.text((x, y_offset), title_with_icon, font=title_font, fill=(255, 20, 147))  # Bright pink color
+                # Draw main text using configured color
+                draw.text((x, y_offset), line, font=title_font, fill=color_rgb)
                 y_offset += text_height + 10
             
             # Draw content
