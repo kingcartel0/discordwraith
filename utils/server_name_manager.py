@@ -571,33 +571,47 @@ class ServerNameManager:
             return False
     
     async def change_to_first_rotation_name(self, guild_id: int):
-        """Change server name to the first name in rotation when starting rotation"""
+        """Change server name to the next name in rotation when starting rotation"""
         try:
             guild = self.bot.get_guild(guild_id)
             if not guild:
                 logger.error(f"Guild {guild_id} not found for initial rotation")
                 return
             
-            # Get the first name in the rotation
+            # Get all names in the rotation
             names = self.get_guild_names(guild_id)
             if not names:
                 logger.error(f"No names found for guild {guild_id}")
                 return
             
-            first_name = names[0]
+            if len(names) == 1:
+                logger.info(f"Only one name configured for guild {guild_id}, no rotation needed")
+                return
+            
             old_name = guild.name
             
-            # Don't change if already the correct name
-            if old_name == first_name:
-                logger.info(f"Server name already matches first rotation name for guild {guild_id}")
+            # Find current name index or default to -1 to start from first name
+            current_index = -1
+            for i, name in enumerate(names):
+                if name == old_name:
+                    current_index = i
+                    break
+            
+            # Get next name in rotation
+            next_index = (current_index + 1) % len(names)
+            next_name = names[next_index]
+            
+            # Don't change if already the correct name (shouldn't happen with this logic)
+            if old_name == next_name:
+                logger.info(f"Server name already matches next rotation name for guild {guild_id}")
                 return
             
             # Change the server name
             try:
-                await guild.edit(name=first_name)
+                await guild.edit(name=next_name)
                 success = True
                 error_msg = None
-                logger.info(f"Successfully changed to first rotation name for guild {guild_id}: '{old_name}' -> '{first_name}'")
+                logger.info(f"Successfully changed to next rotation name for guild {guild_id}: '{old_name}' -> '{next_name}'")
             except discord.Forbidden:
                 success = False
                 error_msg = "Bot lacks permission to change server name"
@@ -607,16 +621,16 @@ class ServerNameManager:
                 error_msg = f"Discord API error: {str(e)}"
                 logger.error(f"Discord API error changing name for guild {guild_id}: {e}")
             
-            # Update database with index 0 (first name)
-            self.update_rotation_status(guild_id, 0, success)
-            self.log_rotation(guild_id, old_name, first_name, 'start_rotation', success, error_msg)
+            # Update database with the next index
+            self.update_rotation_status(guild_id, next_index, success)
+            self.log_rotation(guild_id, old_name, next_name, 'start_rotation', success, error_msg)
             
             # Update usage count
             if success:
-                self.update_name_usage(guild_id, first_name)
+                self.update_name_usage(guild_id, next_name)
                 
         except Exception as e:
-            logger.error(f"Error changing to first rotation name for guild {guild_id}: {e}")
+            logger.error(f"Error changing to next rotation name for guild {guild_id}: {e}")
             self.log_rotation(guild_id, "", "", 'start_rotation', False, str(e))
     
     async def change_to_first_rotation_name(self, guild_id: int):
