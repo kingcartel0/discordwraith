@@ -645,26 +645,27 @@ class ServerNameManager:
     async def check_and_rotate_names(self):
         """Check all guilds and rotate names if needed"""
         try:
-            conn = self.get_db_connection()
-            cursor = conn.cursor()
-            
-            # Get all guilds with rotation enabled
-            cursor.execute('''
-                SELECT guild_id, rotation_interval_hours, current_name_index, 
-                       last_rotation, rotation_mode, backup_original_name
-                FROM guild_name_config 
-                WHERE rotation_enabled = TRUE
-            ''')
-            
-            guilds_to_rotate = cursor.fetchall()
-            conn.close()
-            
-            for guild_data in guilds_to_rotate:
-                guild_id, interval_hours, current_index, last_rotation, mode, backup_name = guild_data
-                
-                # Check if it's time to rotate
-                if self.should_rotate_name(last_rotation, interval_hours):
-                    await self.rotate_guild_name(guild_id, current_index, mode)
+            # Use PostgreSQL database for rotation data
+            if self.guild_config_db:
+                import psycopg2
+                with psycopg2.connect(self.guild_config_db.database_url) as conn:
+                    with conn.cursor() as cursor:
+                        # Get all guilds with rotation enabled
+                        cursor.execute('''
+                            SELECT guild_id, rotation_interval_hours, current_name_index, 
+                                   last_rotation, rotation_mode, backup_original_name
+                            FROM server_name_config 
+                            WHERE rotation_enabled = TRUE
+                        ''')
+                        
+                        guilds_to_rotate = cursor.fetchall()
+                        
+                        for guild_data in guilds_to_rotate:
+                            guild_id, interval_hours, current_index, last_rotation, mode, backup_name = guild_data
+                            
+                            # Check if it's time to rotate
+                            if self.should_rotate_name(last_rotation, interval_hours):
+                                await self.rotate_guild_name(guild_id, current_index, mode)
                     
         except Exception as e:
             logger.error(f"Error checking name rotations: {e}")
@@ -672,13 +673,18 @@ class ServerNameManager:
     def should_rotate_name(self, last_rotation: str, interval_hours: int) -> bool:
         """Check if enough time has passed for rotation"""
         try:
-            # Handle both ISO format and SQLite CURRENT_TIMESTAMP format
-            if 'T' in last_rotation:
+            # Handle PostgreSQL timestamp format - ensure UTC timezone
+            if isinstance(last_rotation, str):
                 last_time = datetime.fromisoformat(last_rotation.replace('Z', '+00:00'))
             else:
-                last_time = datetime.fromisoformat(last_rotation)
+                last_time = last_rotation
             
-            current_time = datetime.now()
+            # Make sure we're comparing UTC times
+            from datetime import timezone
+            if last_time.tzinfo is None:
+                last_time = last_time.replace(tzinfo=timezone.utc)
+            
+            current_time = datetime.now(timezone.utc)
             time_diff = current_time - last_time
             
             # Convert hours to seconds for comparison
