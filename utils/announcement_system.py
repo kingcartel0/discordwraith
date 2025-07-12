@@ -220,10 +220,10 @@ class AnnouncementSystem:
             # Calculate scaling factor based on image dimensions
             scale_factor = min(original_width / 1200, original_height / 600)
             
-            # Calculate responsive font sizes - much larger for better readability
-            title_size = max(int(120 * scale_factor), 72)  # Minimum 72px - very large and bold
-            content_size = max(int(68 * scale_factor), 42)  # Minimum 42px - significantly larger
-            subtitle_size = max(int(48 * scale_factor), 32)  # Minimum 32px - larger subtitle
+            # Calculate responsive font sizes - properly sized to fit within bounds
+            title_size = max(int(60 * scale_factor), 36)  # Reduced from 72px to 36px minimum
+            content_size = max(int(36 * scale_factor), 24)  # Reduced from 42px to 24px minimum
+            subtitle_size = max(int(24 * scale_factor), 16)  # Reduced from 32px to 16px minimum
             
             # Try to load custom fonts, fallback to default
             try:
@@ -262,19 +262,66 @@ class AnnouncementSystem:
             except:
                 color_rgb = (114, 137, 218)
             
-            # Calculate text wrapping and positioning based on image dimensions - adjusted for much larger fonts
-            title_wrap_width = max(int(20 * scale_factor), 12)  # Minimum 12 characters (adjusted for very large fonts)
-            content_wrap_width = max(int(45 * scale_factor), 25)  # Minimum 25 characters (adjusted for larger content fonts)
+            # Calculate text wrapping and positioning based on image dimensions - adjusted for proper fitting
+            title_wrap_width = max(int(30 * scale_factor), 20)  # Increased from 12 to 20 characters minimum
+            content_wrap_width = max(int(65 * scale_factor), 40)  # Increased from 25 to 40 characters minimum
             
-            # Draw title with configured color
+            # Draw title with configured color - with boundary checking
             title_lines = textwrap.wrap(title, width=title_wrap_width)
-            y_offset = int(100 * scale_factor)  # Scale the offset too
+            y_offset = int(80 * scale_factor)  # Reduced top margin
+            title_max_y = int(original_height * 0.4)  # Title can use up to 40% of image height
             
             for line in title_lines:
                 # Get text dimensions
                 bbox = draw.textbbox((0, 0), line, font=title_font)
                 text_width = bbox[2] - bbox[0]
                 text_height = bbox[3] - bbox[1]
+                
+                # Check if text will fit within image bounds
+                if y_offset + text_height > title_max_y:
+                    break  # Stop adding more title lines to prevent overflow
+                
+                # Check if text width exceeds image bounds
+                if text_width > original_width - 40:  # 20px margin on each side
+                    # Try to wrap the line further
+                    words = line.split()
+                    if len(words) > 1:
+                        # Split the line into smaller chunks
+                        mid = len(words) // 2
+                        line1 = ' '.join(words[:mid])
+                        line2 = ' '.join(words[mid:])
+                        
+                        # Draw first part
+                        bbox1 = draw.textbbox((0, 0), line1, font=title_font)
+                        text_width1 = bbox1[2] - bbox1[0]
+                        x1 = (original_width - text_width1) // 2
+                        
+                        # Draw outline
+                        draw.text((x1-2, y_offset-2), line1, font=title_font, fill=(0, 0, 0))
+                        draw.text((x1+2, y_offset-2), line1, font=title_font, fill=(0, 0, 0))
+                        draw.text((x1-2, y_offset+2), line1, font=title_font, fill=(0, 0, 0))
+                        draw.text((x1+2, y_offset+2), line1, font=title_font, fill=(0, 0, 0))
+                        
+                        # Draw main text
+                        draw.text((x1, y_offset), line1, font=title_font, fill=(255, 20, 147))
+                        y_offset += text_height + 8
+                        
+                        # Check if second part fits
+                        if y_offset + text_height <= title_max_y:
+                            bbox2 = draw.textbbox((0, 0), line2, font=title_font)
+                            text_width2 = bbox2[2] - bbox2[0]
+                            x2 = (original_width - text_width2) // 2
+                            
+                            # Draw outline
+                            draw.text((x2-2, y_offset-2), line2, font=title_font, fill=(0, 0, 0))
+                            draw.text((x2+2, y_offset-2), line2, font=title_font, fill=(0, 0, 0))
+                            draw.text((x2-2, y_offset+2), line2, font=title_font, fill=(0, 0, 0))
+                            draw.text((x2+2, y_offset+2), line2, font=title_font, fill=(0, 0, 0))
+                            
+                            # Draw main text
+                            draw.text((x2, y_offset), line2, font=title_font, fill=(255, 20, 147))
+                            y_offset += text_height + 8
+                        continue
                 
                 # Center text
                 x = (original_width - text_width) // 2
@@ -288,16 +335,76 @@ class AnnouncementSystem:
                 
                 # Draw main text using bright pink color
                 draw.text((x, y_offset), line, font=title_font, fill=(255, 20, 147))
-                y_offset += text_height + 10
+                y_offset += text_height + 8
             
-            # Draw content
+            # Draw content - with boundary checking
             content_lines = textwrap.wrap(content, width=content_wrap_width)
-            y_offset += int(50 * scale_factor)  # Scale the spacing
+            y_offset += int(30 * scale_factor)  # Reduced spacing
+            content_max_y = int(original_height * 0.85)  # Content can use up to 85% of image height
             
             for line in content_lines:
                 bbox = draw.textbbox((0, 0), line, font=content_font)
                 text_width = bbox[2] - bbox[0]
                 text_height = bbox[3] - bbox[1]
+                
+                # Check if text will fit within image bounds
+                if y_offset + text_height > content_max_y:
+                    # Add "..." to indicate more content
+                    ellipsis_bbox = draw.textbbox((0, 0), "...", font=content_font)
+                    ellipsis_width = ellipsis_bbox[2] - ellipsis_bbox[0]
+                    ellipsis_x = (original_width - ellipsis_width) // 2
+                    
+                    # Draw ellipsis outline
+                    draw.text((ellipsis_x-2, y_offset-2), "...", font=content_font, fill=(0, 0, 0))
+                    draw.text((ellipsis_x+2, y_offset-2), "...", font=content_font, fill=(0, 0, 0))
+                    draw.text((ellipsis_x-2, y_offset+2), "...", font=content_font, fill=(0, 0, 0))
+                    draw.text((ellipsis_x+2, y_offset+2), "...", font=content_font, fill=(0, 0, 0))
+                    
+                    # Draw main ellipsis
+                    draw.text((ellipsis_x, y_offset), "...", font=content_font, fill=(255, 255, 255))
+                    break  # Stop adding more content to prevent overflow
+                
+                # Check if text width exceeds image bounds
+                if text_width > original_width - 40:  # 20px margin on each side
+                    # Try to wrap the line further
+                    words = line.split()
+                    if len(words) > 1:
+                        # Split the line into smaller chunks
+                        mid = len(words) // 2
+                        line1 = ' '.join(words[:mid])
+                        line2 = ' '.join(words[mid:])
+                        
+                        # Draw first part
+                        bbox1 = draw.textbbox((0, 0), line1, font=content_font)
+                        text_width1 = bbox1[2] - bbox1[0]
+                        x1 = (original_width - text_width1) // 2
+                        
+                        # Draw outline
+                        draw.text((x1-2, y_offset-2), line1, font=content_font, fill=(0, 0, 0))
+                        draw.text((x1+2, y_offset-2), line1, font=content_font, fill=(0, 0, 0))
+                        draw.text((x1-2, y_offset+2), line1, font=content_font, fill=(0, 0, 0))
+                        draw.text((x1+2, y_offset+2), line1, font=content_font, fill=(0, 0, 0))
+                        
+                        # Draw main text
+                        draw.text((x1, y_offset), line1, font=content_font, fill=(255, 255, 255))
+                        y_offset += text_height + 6
+                        
+                        # Check if second part fits
+                        if y_offset + text_height <= content_max_y:
+                            bbox2 = draw.textbbox((0, 0), line2, font=content_font)
+                            text_width2 = bbox2[2] - bbox2[0]
+                            x2 = (original_width - text_width2) // 2
+                            
+                            # Draw outline
+                            draw.text((x2-2, y_offset-2), line2, font=content_font, fill=(0, 0, 0))
+                            draw.text((x2+2, y_offset-2), line2, font=content_font, fill=(0, 0, 0))
+                            draw.text((x2-2, y_offset+2), line2, font=content_font, fill=(0, 0, 0))
+                            draw.text((x2+2, y_offset+2), line2, font=content_font, fill=(0, 0, 0))
+                            
+                            # Draw main text
+                            draw.text((x2, y_offset), line2, font=content_font, fill=(255, 255, 255))
+                            y_offset += text_height + 6
+                        continue
                 
                 x = (original_width - text_width) // 2
                 
@@ -310,7 +417,7 @@ class AnnouncementSystem:
                 
                 # Draw main white text - clean and bold
                 draw.text((x, y_offset), line, font=content_font, fill=(255, 255, 255))
-                y_offset += text_height + 8
+                y_offset += text_height + 6
             
             # Add timestamp
             timestamp = datetime.now().strftime("%B %d, %Y")
