@@ -8885,7 +8885,9 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
         elif action == "rotate":
             # Manually trigger rotation
             config = server_name_manager.get_guild_config(interaction.guild.id)
-            if not config:
+            names = server_name_manager.get_guild_names(interaction.guild.id)
+            
+            if not config or not names:
                 embed = discord.Embed(
                     title="❌ No Configuration",
                     description="No server name configuration found. Add names first.",
@@ -8894,16 +8896,32 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
                 await interaction.followup.send(embed=embed, ephemeral=True)
                 return
             
+            # Get current server name to show the change
+            old_name = interaction.guild.name
+            
             # Trigger manual rotation
-            current_index = config.get('current_index', 0)
+            current_index = config.get('current_name_index', 0)
             mode = config.get('rotation_mode', 'sequential')
             
             await server_name_manager.rotate_guild_name(interaction.guild.id, current_index, mode)
             
+            # Get the new server name
+            new_name = interaction.guild.name
+            
             embed = discord.Embed(
-                title="🔄 Manual Rotation Triggered",
-                description="Server name has been manually rotated.",
+                title="🔄 Manual Rotation Complete",
+                description="Server name has been manually rotated with cryptocurrency prices processed.",
                 color=discord.Color.green()
+            )
+            embed.add_field(
+                name="Previous Name",
+                value=old_name,
+                inline=False
+            )
+            embed.add_field(
+                name="New Name",
+                value=new_name,
+                inline=False
             )
             
             await interaction.followup.send(embed=embed, ephemeral=True)
