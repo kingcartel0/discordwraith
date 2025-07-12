@@ -222,10 +222,10 @@ class AnnouncementSystem:
             # Calculate scaling factor based on image dimensions
             scale_factor = min(original_width / 1200, original_height / 600)
             
-            # Calculate responsive font sizes
-            title_size = max(int(60 * scale_factor), 24)  # Minimum 24px
-            content_size = max(int(32 * scale_factor), 16)  # Minimum 16px
-            subtitle_size = max(int(24 * scale_factor), 14)  # Minimum 14px
+            # Calculate responsive font sizes - made much larger for better readability
+            title_size = max(int(80 * scale_factor), 48)  # Minimum 48px (increased from 24px)
+            content_size = max(int(48 * scale_factor), 28)  # Minimum 28px (increased from 16px)
+            subtitle_size = max(int(36 * scale_factor), 22)  # Minimum 22px (increased from 14px)
             
             # Try to load custom fonts, fallback to default
             try:
@@ -264,9 +264,9 @@ class AnnouncementSystem:
             except:
                 color_rgb = (114, 137, 218)
             
-            # Calculate text wrapping and positioning based on image dimensions
-            title_wrap_width = max(int(20 * scale_factor), 10)  # Minimum 10 characters
-            content_wrap_width = max(int(50 * scale_factor), 20)  # Minimum 20 characters
+            # Calculate text wrapping and positioning based on image dimensions - adjusted for larger fonts
+            title_wrap_width = max(int(25 * scale_factor), 15)  # Minimum 15 characters (increased to accommodate larger fonts)
+            content_wrap_width = max(int(60 * scale_factor), 30)  # Minimum 30 characters (increased for better readability)
             
             # Draw title with outline
             title_lines = textwrap.wrap(title, width=title_wrap_width)
