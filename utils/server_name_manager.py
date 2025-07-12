@@ -28,6 +28,8 @@ class ServerNameManager:
         self.price_cache = {}
         self.cache_expiry = {}
         self.cache_clear_task = None
+        self.price_refresh_task = None
+        self.price_refresh_active = False
         # Use PostgreSQL through guild_config_db instead of SQLite
         # self.init_database()  # Skip SQLite initialization
         
@@ -299,11 +301,15 @@ class ServerNameManager:
         self.rotation_active = True
         self.rotation_task = asyncio.create_task(self.rotation_loop())
         self.cache_clear_task = asyncio.create_task(self.cache_clear_loop())
-        logger.info("Server name rotation system and cache clearing started")
+        self.price_refresh_active = True
+        self.price_refresh_task = asyncio.create_task(self.price_refresh_loop())
+        logger.info("Server name rotation system, cache clearing, and price refresh started")
     
     async def stop_rotation_system(self):
         """Stop the server name rotation system and cache clearing"""
         self.rotation_active = False
+        self.price_refresh_active = False
+        
         if self.rotation_task:
             self.rotation_task.cancel()
             try:
@@ -318,7 +324,14 @@ class ServerNameManager:
             except asyncio.CancelledError:
                 pass
         
-        logger.info("Server name rotation system and cache clearing stopped")
+        if self.price_refresh_task:
+            self.price_refresh_task.cancel()
+            try:
+                await self.price_refresh_task
+            except asyncio.CancelledError:
+                pass
+        
+        logger.info("Server name rotation system, cache clearing, and price refresh stopped")
     
     async def rotation_loop(self):
         """Main rotation loop that runs every hour and checks for rotations"""
@@ -343,6 +356,143 @@ class ServerNameManager:
             except Exception as e:
                 logger.error(f"Error in cache clearing loop: {e}")
                 await asyncio.sleep(300)  # Wait 5 minutes on error
+    
+    async def price_refresh_loop(self):
+        """Price refresh loop that updates server names with current prices"""
+        while self.price_refresh_active:
+            try:
+                await self.check_and_refresh_prices()
+                await asyncio.sleep(300)  # Check every 5 minutes
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.error(f"Error in price refresh loop: {e}")
+                await asyncio.sleep(300)  # Wait 5 minutes on error
+    
+    async def check_and_refresh_prices(self):
+        """Check all guilds and refresh cryptocurrency prices if needed"""
+        try:
+            # Get all guilds with rotation enabled and price refresh enabled
+            if self.guild_config_db:
+                try:
+                    import psycopg2
+                    with psycopg2.connect(self.guild_config_db.database_url) as conn:
+                        with conn.cursor() as cursor:
+                            # Get guilds with price refresh enabled
+                            cursor.execute('''
+                                SELECT guild_id, price_refresh_interval_minutes, last_price_refresh
+                                FROM server_name_config 
+                                WHERE rotation_enabled = TRUE AND price_refresh_enabled = TRUE
+                            ''')
+                            
+                            guilds_to_refresh = cursor.fetchall()
+                            
+                            for guild_id, interval_minutes, last_refresh in guilds_to_refresh:
+                                # Check if it's time to refresh prices
+                                if self.should_refresh_prices(last_refresh, interval_minutes):
+                                    await self.refresh_guild_prices(guild_id)
+                                    # Update last refresh time
+                                    cursor.execute('''
+                                        UPDATE server_name_config 
+                                        SET last_price_refresh = NOW() 
+                                        WHERE guild_id = %s
+                                    ''', (guild_id,))
+                                    conn.commit()
+                                    
+                except Exception as e:
+                    logger.error(f"Error during price refresh check: {e}")
+                    
+        except Exception as e:
+            logger.error(f"Error checking price refreshes: {e}")
+    
+    def should_refresh_prices(self, last_refresh, interval_minutes: int) -> bool:
+        """Check if enough time has passed for price refresh"""
+        try:
+            if not last_refresh:
+                return True  # Never refreshed, do it now
+            
+            # Handle PostgreSQL timestamp format
+            if isinstance(last_refresh, str):
+                last_time = datetime.fromisoformat(last_refresh.replace('Z', '+00:00'))
+            else:
+                last_time = last_refresh
+            
+            current_time = datetime.now()
+            time_diff = current_time - last_time
+            
+            # Convert minutes to seconds for comparison
+            required_seconds = interval_minutes * 60
+            actual_seconds = time_diff.total_seconds()
+            
+            return actual_seconds >= required_seconds
+            
+        except Exception as e:
+            logger.error(f"Error checking price refresh time: {e}")
+            return False
+    
+    async def refresh_guild_prices(self, guild_id: int):
+        """Refresh cryptocurrency prices in current server name"""
+        try:
+            guild = self.bot.get_guild(guild_id)
+            if not guild:
+                logger.warning(f"Guild {guild_id} not found for price refresh")
+                return
+            
+            current_name = guild.name
+            # Check if current name has price tokens
+            price_pattern = r'\{([a-zA-Z\-]+)_(price|short|full)\}'
+            if re.search(price_pattern, current_name, re.IGNORECASE):
+                # Update prices in current name
+                refreshed_name = await self.process_dynamic_name(current_name)
+                
+                # Only update if the name actually changed
+                if refreshed_name != current_name:
+                    try:
+                        await guild.edit(name=refreshed_name)
+                        logger.info(f"Refreshed prices for guild {guild_id}: '{current_name}' -> '{refreshed_name}'")
+                        
+                        # Send notification to log channel
+                        await self.send_price_refresh_notification(guild_id, current_name, refreshed_name)
+                        
+                    except discord.Forbidden:
+                        logger.error(f"Permission denied refreshing prices for guild {guild_id}")
+                    except discord.HTTPException as e:
+                        logger.error(f"Discord API error refreshing prices for guild {guild_id}: {e}")
+                        
+        except Exception as e:
+            logger.error(f"Error refreshing prices for guild {guild_id}: {e}")
+    
+    async def send_price_refresh_notification(self, guild_id: int, old_name: str, new_name: str):
+        """Send price refresh notification to the configured log channel"""
+        try:
+            if not self.guild_config_db:
+                return
+            
+            # Get the log channel ID
+            log_channel_id = self.guild_config_db.get_log_channel_id(guild_id)
+            if not log_channel_id:
+                return
+            
+            # Get the log channel
+            log_channel = self.bot.get_channel(log_channel_id)
+            if not log_channel:
+                return
+            
+            # Create embed for price refresh
+            embed = discord.Embed(
+                title="💰 Price Refresh",
+                description=f"Cryptocurrency prices updated in server name",
+                color=discord.Color.blue(),
+                timestamp=datetime.now()
+            )
+            embed.add_field(name="Previous", value=f"`{old_name}`", inline=True)
+            embed.add_field(name="Updated", value=f"`{new_name}`", inline=True)
+            embed.set_footer(text="Automatic Price Refresh")
+            
+            await log_channel.send(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"Error sending price refresh notification: {e}")
     
     async def clear_cached_data(self):
         """Clear cached data to prevent inconsistencies"""
@@ -579,20 +729,19 @@ class ServerNameManager:
     def update_rotation_status(self, guild_id: int, new_index: int, success: bool):
         """Update rotation status in database"""
         try:
-            conn = self.get_db_connection()
-            cursor = conn.cursor()
-            
-            # Use ISO format timestamp for consistency
-            now = datetime.now().isoformat()
-            
-            cursor.execute('''
-                UPDATE guild_name_config 
-                SET current_name_index = ?, last_rotation = ?, last_updated = ?
-                WHERE guild_id = ?
-            ''', (new_index, now, now, guild_id))
-            
-            conn.commit()
-            conn.close()
+            # Use PostgreSQL through guild_config_db
+            if self.guild_config_db:
+                success = self.guild_config_db.update_server_name_config(
+                    guild_id,
+                    current_name_index=new_index,
+                    last_rotation=datetime.now().isoformat()
+                )
+                if success:
+                    logger.info(f"Updated rotation status for guild {guild_id}: index {new_index}")
+                else:
+                    logger.error(f"Failed to update rotation status for guild {guild_id}")
+            else:
+                logger.error("No guild_config_db available for updating rotation status")
             
         except Exception as e:
             logger.error(f"Error updating rotation status: {e}")
@@ -601,17 +750,21 @@ class ServerNameManager:
                     rotation_type: str, success: bool, error_msg: str = None, triggered_by: int = None):
         """Log name rotation event"""
         try:
-            conn = self.get_db_connection()
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                INSERT INTO name_rotation_history 
-                (guild_id, old_name, new_name, rotation_type, success, error_message, triggered_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            ''', (guild_id, old_name, new_name, rotation_type, success, error_msg, triggered_by))
-            
-            conn.commit()
-            conn.close()
+            # Use PostgreSQL through guild_config_db
+            if self.guild_config_db:
+                import psycopg2
+                with psycopg2.connect(self.guild_config_db.database_url) as conn:
+                    with conn.cursor() as cursor:
+                        cursor.execute('''
+                            INSERT INTO name_rotation_history 
+                            (guild_id, old_name, new_name, rotation_type, success, error_message, triggered_by)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        ''', (guild_id, old_name, new_name, rotation_type, success, error_msg, triggered_by))
+                        
+                        conn.commit()
+                        logger.info(f"Logged rotation event for guild {guild_id}: {old_name} -> {new_name}")
+            else:
+                logger.error("No guild_config_db available for logging rotation")
             
         except Exception as e:
             logger.error(f"Error logging rotation: {e}")
@@ -619,17 +772,21 @@ class ServerNameManager:
     def update_name_usage(self, guild_id: int, name_text: str):
         """Update usage count for a name"""
         try:
-            conn = self.get_db_connection()
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                UPDATE server_names 
-                SET usage_count = usage_count + 1, last_used = CURRENT_TIMESTAMP
-                WHERE guild_id = ? AND name_text = ?
-            ''', (guild_id, name_text))
-            
-            conn.commit()
-            conn.close()
+            # Use PostgreSQL through guild_config_db
+            if self.guild_config_db:
+                import psycopg2
+                with psycopg2.connect(self.guild_config_db.database_url) as conn:
+                    with conn.cursor() as cursor:
+                        cursor.execute('''
+                            UPDATE server_names 
+                            SET usage_count = usage_count + 1, last_used = CURRENT_TIMESTAMP
+                            WHERE guild_id = %s AND name_text = %s
+                        ''', (guild_id, name_text))
+                        
+                        conn.commit()
+                        logger.info(f"Updated usage count for name '{name_text}' in guild {guild_id}")
+            else:
+                logger.error("No guild_config_db available for updating name usage")
             
         except Exception as e:
             logger.error(f"Error updating name usage: {e}")

@@ -64,6 +64,9 @@ class GuildConfigDatabase:
                             last_rotation TIMESTAMP,
                             rotation_mode TEXT DEFAULT 'sequential',
                             backup_original_name TEXT,
+                            price_refresh_enabled BOOLEAN DEFAULT FALSE,
+                            price_refresh_interval_minutes INTEGER DEFAULT 15,
+                            last_price_refresh TIMESTAMP,
                             created_by BIGINT,
                             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -97,6 +100,14 @@ class GuildConfigDatabase:
                         ADD COLUMN IF NOT EXISTS enable_verification BOOLEAN DEFAULT true,
                         ADD COLUMN IF NOT EXISTS enable_monitoring BOOLEAN DEFAULT true,
                         ADD COLUMN IF NOT EXISTS enable_logging BOOLEAN DEFAULT true
+                    ''')
+                    
+                    # Add price refresh columns to server_name_config table
+                    cursor.execute('''
+                        ALTER TABLE server_name_config 
+                        ADD COLUMN IF NOT EXISTS price_refresh_enabled BOOLEAN DEFAULT FALSE,
+                        ADD COLUMN IF NOT EXISTS price_refresh_interval_minutes INTEGER DEFAULT 15,
+                        ADD COLUMN IF NOT EXISTS last_price_refresh TIMESTAMP
                     ''')
                     
                     # Create trigger function to update the updated_at timestamp
@@ -225,7 +236,8 @@ class GuildConfigDatabase:
                     
                     for key, value in kwargs.items():
                         if key in ['rotation_enabled', 'rotation_interval_hours', 'current_name_index',
-                                  'last_rotation', 'rotation_mode', 'backup_original_name']:
+                                  'last_rotation', 'rotation_mode', 'backup_original_name',
+                                  'price_refresh_enabled', 'price_refresh_interval_minutes', 'last_price_refresh']:
                             update_fields.append(f"{key} = %s")
                             values.append(value)
                     

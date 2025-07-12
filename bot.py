@@ -4811,68 +4811,6 @@ async def slash_drug_search(interaction: discord.Interaction, query: str, api_ke
         )
         await interaction.followup.send(embed=error_embed)
 
-@bot.tree.command(name="my-drug-keys", description="View your drug database API keys and usage statistics")
-async def slash_my_drug_keys(interaction: discord.Interaction):
-    """View user's drug database API keys"""
-    await interaction.response.defer(ephemeral=True)
-    
-    try:
-        # Get user's API keys
-        keys_info = drug_database_api.get_user_api_keys(str(interaction.user.id))
-        
-        if keys_info['success'] and keys_info.get('data', {}).get('keys'):
-            keys_data = keys_info['data']
-            embed = discord.Embed(
-                title="🔑 Your Drug Database API Keys",
-                description=f"You have {keys_data['total_keys']} API key(s)",
-                color=0x00ff00
-            )
-            
-            for key_info in keys_data['keys']:
-                status_emoji = "🟢" if key_info['is_active'] else "🔴"
-                
-                embed.add_field(
-                    name=f"{status_emoji} {key_info['key_name']}",
-                    value=f"**Key:** `{key_info['api_key']}`\n"
-                          f"**Daily Limit:** {key_info['daily_limit']}\n"
-                          f"**Requests:** {key_info['request_count']}\n"
-                          f"**Status:** {'Active' if key_info['is_active'] else 'Inactive'}",
-                    inline=True
-                )
-            
-            embed.add_field(
-                name="📊 Summary",
-                value=f"Total keys: {keys_data['total_keys']}\n"
-                      f"Active keys: {len([k for k in keys_data['keys'] if k['is_active']])}\n"
-                      f"Database sources: 4 (PubChem, FDA, DrugBank, ChEMBL)",
-                inline=False
-            )
-            
-        else:
-            embed = discord.Embed(
-                title="📝 No API Keys Found",
-                description="You don't have any drug database API keys yet.",
-                color=0xffaa00
-            )
-            embed.add_field(
-                name="🚀 Get Started",
-                value="Use `/drug-database` to create your first free API key",
-                inline=False
-            )
-        
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        
-    except Exception as e:
-        logger.error(f"Error in my-drug-keys command: {e}")
-        error_embed = discord.Embed(
-            title="❌ Database Error",
-            description="An error occurred while retrieving your API keys.",
-            color=0xff0000
-        )
-        await interaction.followup.send(embed=error_embed, ephemeral=True)
-
-
-
 @bot.tree.command(name="check_code", description="Check your current verification code status or validate license code (Admin)")
 async def slash_check_code(interaction: discord.Interaction, license_code: str = None):
     """Check the user's current verification code status or validate license code for admins"""
@@ -8800,6 +8738,124 @@ async def set_rotation_mode_command(interaction: discord.Interaction, mode: str)
         embed = discord.Embed(
             title="❌ Error",
             description="An error occurred while updating the rotation mode.",
+            color=discord.Color.red()
+        )
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+        except:
+            pass
+
+@bot.tree.command(name="set-price-refresh", description="Configure cryptocurrency price refresh interval for server names (Bot Manager only)")
+@app_commands.describe(
+    interval="Minutes between price updates (5-120 minutes, default: 15)",
+    enable="Enable or disable automatic price refresh"
+)
+async def set_price_refresh_command(interaction: discord.Interaction, interval: int = 15, enable: bool = True):
+    """Set cryptocurrency price refresh interval for server names"""
+    try:
+        # Check if user is a bot manager BEFORE deferring
+        if not is_bot_manager(interaction.user.id):
+            embed = discord.Embed(
+                title="❌ Access Denied",
+                description="Only bot managers can configure price refresh settings.",
+                color=discord.Color.red()
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        # Validate interval
+        if interval < 5 or interval > 120:
+            embed = discord.Embed(
+                title="❌ Invalid Interval",
+                description="Price refresh interval must be between 5 and 120 minutes.",
+                color=discord.Color.red()
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        # Now defer the interaction
+        await interaction.response.defer(ephemeral=True)
+        
+        # Get current config
+        config = server_name_manager.get_guild_config(interaction.guild.id)
+        current_enabled = config.get('price_refresh_enabled', False)
+        current_interval = config.get('price_refresh_interval_minutes', 15)
+        
+        # Update the price refresh settings
+        success = server_name_manager.update_guild_config(
+            interaction.guild.id,
+            price_refresh_enabled=enable,
+            price_refresh_interval_minutes=interval
+        )
+        
+        if success:
+            embed = discord.Embed(
+                title="✅ Price Refresh Updated",
+                description=f"Cryptocurrency price refresh settings have been updated.",
+                color=discord.Color.green()
+            )
+            
+            # Show current vs new settings
+            embed.add_field(
+                name="Previous Settings",
+                value=f"• Enabled: {'Yes' if current_enabled else 'No'}\n• Interval: {current_interval} minutes",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="New Settings",
+                value=f"• Enabled: {'Yes' if enable else 'No'}\n• Interval: {interval} minutes",
+                inline=True
+            )
+            
+            # Show explanation
+            if enable:
+                embed.add_field(
+                    name="How it Works",
+                    value=f"When rotation is active, cryptocurrency prices in your server names will automatically update every {interval} minutes, even without changing the server name itself.",
+                    inline=False
+                )
+            else:
+                embed.add_field(
+                    name="Price Refresh Disabled",
+                    value="Prices will only update when the server name rotates to a new name.",
+                    inline=False
+                )
+            
+            # Show current server name status
+            names = server_name_manager.get_guild_names(interaction.guild.id)
+            updated_config = server_name_manager.get_guild_config(interaction.guild.id)
+            
+            if updated_config.get('rotation_enabled', False):
+                embed.add_field(
+                    name="Current Status",
+                    value=f"✅ Rotation Active - {len(names)} names configured",
+                    inline=False
+                )
+            else:
+                embed.add_field(
+                    name="Current Status",
+                    value="⏸️ Rotation Stopped - Use `/server-names` to start rotation",
+                    inline=False
+                )
+            
+        else:
+            embed = discord.Embed(
+                title="❌ Failed to Update",
+                description="Failed to update price refresh settings. Please try again.",
+                color=discord.Color.red()
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in set-price-refresh command: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description="An error occurred while updating price refresh settings.",
             color=discord.Color.red()
         )
         try:
