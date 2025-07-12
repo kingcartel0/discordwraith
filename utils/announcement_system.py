@@ -174,11 +174,10 @@ class AnnouncementSystem:
                                       custom_bg_url: str = None, color: str = "#7289DA", font_url: str = None) -> io.BytesIO:
         """Create beautiful announcement image with custom background"""
         try:
-            # Create base image
-            width, height = 1200, 600
-            image = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+            # Download and apply background first to get actual dimensions
+            bg_image = None
+            original_width, original_height = 1200, 600  # Default dimensions
             
-            # Download and apply background
             if custom_bg_url:
                 bg_url = custom_bg_url
             else:
@@ -190,22 +189,43 @@ class AnnouncementSystem:
                         if response.status == 200:
                             bg_data = await response.read()
                             bg_image = Image.open(io.BytesIO(bg_data))
-                            bg_image = bg_image.resize((width, height), Image.Resampling.LANCZOS)
+                            
+                            # For custom URLs, preserve original dimensions
+                            if custom_bg_url:
+                                original_width, original_height = bg_image.size
+                            else:
+                                # For default backgrounds, resize to standard dimensions
+                                bg_image = bg_image.resize((1200, 600), Image.Resampling.LANCZOS)
+                                original_width, original_height = 1200, 600
+                            
                             # Apply gaussian blur for better text readability
                             bg_image = bg_image.filter(ImageFilter.GaussianBlur(radius=2))
-                            image.paste(bg_image, (0, 0))
+                            
             except Exception as e:
                 logger.error(f"Error loading background image: {e}")
                 # Create gradient background as fallback
-                gradient = Image.new('RGB', (width, height), (15, 15, 35))
-                image.paste(gradient, (0, 0))
+                bg_image = Image.new('RGB', (1200, 600), (15, 15, 35))
+                original_width, original_height = 1200, 600
+            
+            # Create image with background dimensions
+            image = Image.new('RGBA', (original_width, original_height), (0, 0, 0, 0))
+            if bg_image:
+                image.paste(bg_image, (0, 0))
             
             # Add overlay for text readability
-            overlay = Image.new('RGBA', (width, height), (0, 0, 0, 120))
+            overlay = Image.new('RGBA', (original_width, original_height), (0, 0, 0, 120))
             image = Image.alpha_composite(image.convert('RGBA'), overlay)
             
             # Create drawing context
             draw = ImageDraw.Draw(image)
+            
+            # Calculate scaling factor based on image dimensions
+            scale_factor = min(original_width / 1200, original_height / 600)
+            
+            # Calculate responsive font sizes
+            title_size = max(int(60 * scale_factor), 24)  # Minimum 24px
+            content_size = max(int(32 * scale_factor), 16)  # Minimum 16px
+            subtitle_size = max(int(24 * scale_factor), 14)  # Minimum 14px
             
             # Try to load custom fonts, fallback to default
             try:
@@ -214,22 +234,22 @@ class AnnouncementSystem:
                     try:
                         font_path = await self.download_font(font_url)
                         if font_path:
-                            title_font = ImageFont.truetype(font_path, 60)
-                            content_font = ImageFont.truetype(font_path, 32)
-                            subtitle_font = ImageFont.truetype(font_path, 24)
+                            title_font = ImageFont.truetype(font_path, title_size)
+                            content_font = ImageFont.truetype(font_path, content_size)
+                            subtitle_font = ImageFont.truetype(font_path, subtitle_size)
                         else:
                             raise Exception("Custom font download failed")
                     except Exception as e:
                         logger.error(f"Error loading custom font: {e}")
                         # Fallback to system fonts
-                        title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 60)
-                        content_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 32)
-                        subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 24)
+                        title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", title_size)
+                        content_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", content_size)
+                        subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", subtitle_size)
                 else:
                     # Use system fonts
-                    title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 60)
-                    content_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 32)
-                    subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 24)
+                    title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", title_size)
+                    content_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", content_size)
+                    subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", subtitle_size)
             except:
                 title_font = ImageFont.load_default()
                 content_font = ImageFont.load_default()
@@ -244,9 +264,13 @@ class AnnouncementSystem:
             except:
                 color_rgb = (114, 137, 218)
             
+            # Calculate text wrapping and positioning based on image dimensions
+            title_wrap_width = max(int(20 * scale_factor), 10)  # Minimum 10 characters
+            content_wrap_width = max(int(50 * scale_factor), 20)  # Minimum 20 characters
+            
             # Draw title with outline
-            title_lines = textwrap.wrap(title, width=20)
-            y_offset = 100
+            title_lines = textwrap.wrap(title, width=title_wrap_width)
+            y_offset = int(100 * scale_factor)  # Scale the offset too
             
             for line in title_lines:
                 # Get text dimensions
@@ -255,7 +279,7 @@ class AnnouncementSystem:
                 text_height = bbox[3] - bbox[1]
                 
                 # Center text
-                x = (width - text_width) // 2
+                x = (original_width - text_width) // 2
                 
                 # Draw outline
                 for adj in range(3):
@@ -269,15 +293,15 @@ class AnnouncementSystem:
                 y_offset += text_height + 10
             
             # Draw content
-            content_lines = textwrap.wrap(content, width=50)
-            y_offset += 50
+            content_lines = textwrap.wrap(content, width=content_wrap_width)
+            y_offset += int(50 * scale_factor)  # Scale the spacing
             
             for line in content_lines:
                 bbox = draw.textbbox((0, 0), line, font=content_font)
                 text_width = bbox[2] - bbox[0]
                 text_height = bbox[3] - bbox[1]
                 
-                x = (width - text_width) // 2
+                x = (original_width - text_width) // 2
                 
                 # Draw outline
                 draw.text((x-1, y_offset-1), line, font=content_font, fill=(0, 0, 0))
@@ -293,7 +317,8 @@ class AnnouncementSystem:
             timestamp = datetime.now().strftime("%B %d, %Y")
             bbox = draw.textbbox((0, 0), timestamp, font=subtitle_font)
             text_width = bbox[2] - bbox[0]
-            draw.text((width - text_width - 30, height - 50), timestamp, font=subtitle_font, fill=(200, 200, 200))
+            draw.text((original_width - text_width - int(30 * scale_factor), 
+                      original_height - int(50 * scale_factor)), timestamp, font=subtitle_font, fill=(200, 200, 200))
             
             # Save image to BytesIO
             image_bytes = io.BytesIO()
