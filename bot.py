@@ -63,6 +63,10 @@ from utils.telegram_monitor_views import (
     TelegramMonitorView, TelegramMonitorConfigView, 
     PersistentTelegramMonitorView
 )
+from utils.announcement_system import AnnouncementSystem
+from utils.announcement_views import AnnouncementModal, AnnouncementManagementView
+from utils.server_name_manager import ServerNameManager
+from utils.server_name_views import ServerNameManagementView, SingleNameChangeModal
 import signal
 import atexit
 import time
@@ -247,6 +251,22 @@ try:
     logger.info("Coinflip system initialized successfully")
 except Exception as e:
     logger.error(f"Failed to initialize coinflip system: {e}")
+
+# Initialize announcement system
+announcement_system = None
+try:
+    announcement_system = AnnouncementSystem()
+    logger.info("Announcement system initialized successfully")
+except Exception as e:
+    logger.error(f"Failed to initialize announcement system: {e}")
+
+# Initialize server name manager
+server_name_manager = None
+try:
+    server_name_manager = ServerNameManager(bot)
+    logger.info("Server name manager initialized successfully")
+except Exception as e:
+    logger.error(f"Failed to initialize server name manager: {e}")
 
 if config and verifier and db and guild_config_db:
     logger.info("Core components initialized successfully")
@@ -868,6 +888,17 @@ async def sync_slash_commands():
     gift_drop_system.guild_config_db = guild_config_db
     gift_drop_system.fake_currency_system = fake_currency_system
     logger.info("Gift drop system initialized with automated scheduling")
+    
+    # Initialize announcement system
+    global announcement_system
+    announcement_system = AnnouncementSystem()
+    logger.info("Announcement system initialized with custom image generation")
+    
+    # Initialize server name management system
+    global server_name_manager
+    server_name_manager = ServerNameManager(bot)
+    await server_name_manager.start_rotation_system()
+    logger.info("Server name rotation system initialized and started")
     
     # Initialize feature manager
     global feature_manager
@@ -8370,181 +8401,9 @@ async def list_bot_managers_command(interaction: discord.Interaction):
     
     await interaction.followup.send(embed=embed, ephemeral=True)
 
-@bot.tree.command(name="test_degraded_notification", description="Send test degraded service notification (Bot Manager only)")
-async def test_degraded_notification(interaction: discord.Interaction):
-    """Send a test degraded service notification for starcitizen-api.com"""
-    await interaction.response.defer(ephemeral=True)
-    
-    # Check if user is a bot manager
-    if not is_bot_manager(interaction.user.id):
-        embed = discord.Embed(
-            title="❌ Access Denied",
-            description="Only bot managers can send test notifications.",
-            color=discord.Color.red()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        return
-    
-    try:
-        # Get the guild's updates channel
-        guild_config = guild_config_db.get_guild_config(interaction.guild.id)
-        updates_channel_id = guild_config.get('updates_channel_id') if guild_config else None
-        
-        if not updates_channel_id:
-            embed = discord.Embed(
-                title="❌ No Updates Channel",
-                description="No updates channel configured. Use `/setupdateschannel` to set one.",
-                color=discord.Color.red()
-            )
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            return
-        
-        updates_channel = interaction.guild.get_channel(updates_channel_id)
-        if not updates_channel:
-            embed = discord.Embed(
-                title="❌ Channel Not Found",
-                description="Configured updates channel not found.",
-                color=discord.Color.red()
-            )
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            return
-        
-        # Create test degraded service notification
-        from datetime import datetime, timezone
-        
-        embed = discord.Embed(
-            title="🟡 Service Degraded - starcitizen-api.com",
-            description="**API Response Issues Detected**",
-            color=discord.Color.orange(),
-            timestamp=datetime.now(timezone.utc)
-        )
-        
-        embed.add_field(
-            name="🔧 Service",
-            value="StarCitizen API",
-            inline=True
-        )
-        
-        embed.add_field(
-            name="📍 Status",
-            value="🟡 Degraded Performance",
-            inline=True
-        )
-        
-        embed.add_field(
-            name="⏱️ Started",
-            value=f"<t:{int(datetime.now(timezone.utc).timestamp())}:R>",
-            inline=True
-        )
-        
-        embed.add_field(
-            name="📋 Details",
-            value="• Increased response times\n• Intermittent timeouts\n• Some endpoints may be slow",
-            inline=False
-        )
-        
-        embed.add_field(
-            name="🔄 Impact",
-            value="Bot may experience delays when fetching Star Citizen data. Verification and profile lookups may take longer than usual.",
-            inline=False
-        )
-        
-        embed.set_footer(text="This is a test notification • Status updates will be posted here")
-        
-        # Send to updates channel
-        await updates_channel.send(embed=embed)
-        
-        # Confirm to manager
-        embed = discord.Embed(
-            title="✅ Test Notification Sent",
-            description=f"Degraded service test notification sent to {updates_channel.mention}",
-            color=discord.Color.green()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        
-    except Exception as e:
-        logger.error(f"Error in test_degraded_notification command: {e}")
-        embed = discord.Embed(
-            title="❌ Error",
-            description=f"An error occurred: {str(e)}",
-            color=discord.Color.red()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
 
-@bot.tree.command(name="test_guild_notifications", description="Test guild join/leave notification system (Bot Manager only)")
-async def test_guild_notifications(interaction: discord.Interaction):
-    """Test the guild notification system"""
-    await interaction.response.defer(ephemeral=True)
-    
-    # Check if user is a bot manager
-    if not is_bot_manager(interaction.user.id):
-        embed = discord.Embed(
-            title="❌ Access Denied",
-            description="Only bot managers can test guild notifications.",
-            color=discord.Color.red()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        return
-    
-    try:
-        # Simulate a guild join notification for testing
-        test_guild = interaction.guild
-        logger.info(f"Testing guild notification system with guild: {test_guild.name} (ID: {test_guild.id})")
-        
-        # Test the notification functions
-        await send_guild_join_notification(test_guild)
-        
-        embed = discord.Embed(
-            title="✅ Test Notification Sent",
-            description=f"Guild join notification test completed for **{test_guild.name}**",
-            color=discord.Color.green()
-        )
-        embed.add_field(
-            name="Test Details",
-            value=f"• Guild: {test_guild.name}\n• ID: `{test_guild.id}`\n• Members: {test_guild.member_count:,}",
-            inline=False
-        )
-        
-        # Check configured channels
-        conn = psycopg2.connect(DATABASE_URL)
-        cursor = conn.cursor()
-        cursor.execute("SELECT guild_id, lifecycle_channel_id FROM guild_config WHERE lifecycle_channel_id IS NOT NULL")
-        results = cursor.fetchall()
-        cursor.close()
-        conn.close()
-        
-        if results:
-            channel_list = []
-            for guild_id, channel_id in results:
-                guild_obj = bot.get_guild(guild_id)
-                channel_obj = guild_obj.get_channel(channel_id) if guild_obj else None
-                if channel_obj:
-                    channel_list.append(f"• {guild_obj.name}: {channel_obj.mention}")
-                else:
-                    channel_list.append(f"• {guild_id}: Channel not found")
-            
-            embed.add_field(
-                name="Configured Channels",
-                value="\n".join(channel_list) if channel_list else "None found",
-                inline=False
-            )
-        else:
-            embed.add_field(
-                name="Configured Channels",
-                value="No lifecycle channels configured",
-                inline=False
-            )
-        
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        
-    except Exception as e:
-        logger.error(f"Error testing guild notifications: {e}")
-        embed = discord.Embed(
-            title="❌ Test Failed",
-            description=f"Error testing guild notifications: {str(e)}",
-            color=discord.Color.red()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
+
+
 
 @bot.tree.command(name="set_lifecycle_channel", description="Set channel for bot lifecycle notifications (Bot Manager only)")
 @app_commands.describe(channel="Channel to receive bot startup/shutdown notifications")
@@ -8600,107 +8459,363 @@ async def set_lifecycle_channel(interaction: discord.Interaction, channel: disco
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
-@bot.tree.command(name="debug_lifecycle", description="Debug lifecycle notification system (Bot Manager only)")
-@app_commands.describe(channel="Channel to test lifecycle notifications")
-async def debug_lifecycle(interaction: discord.Interaction, channel: discord.TextChannel):
-    """Debug and test lifecycle notification system"""
+# Announcement System Commands
+@bot.tree.command(name="announcement", description="Create and manage announcements with custom backgrounds (Bot Manager only)")
+@app_commands.describe(
+    action="Choose what to do with announcements",
+    title="Title for the announcement",
+    content="Content of the announcement",
+    background="Background style for the announcement image",
+    color="Color for the announcement (hex format like #FF0000)",
+    options="Additional options (format: key=value, key2=value2)"
+)
+@app_commands.choices(action=[
+    app_commands.Choice(name="Create General Announcement", value="create_general"),
+    app_commands.Choice(name="Create Recruitment Announcement", value="create_recruitment"),
+    app_commands.Choice(name="Configure Settings", value="configure"),
+    app_commands.Choice(name="Manage Recruitment Status", value="recruitment_status"),
+    app_commands.Choice(name="View History", value="history"),
+    app_commands.Choice(name="Management Panel", value="panel")
+])
+@app_commands.choices(background=[
+    app_commands.Choice(name="Space", value="space"),
+    app_commands.Choice(name="Gradient", value="gradient"),
+    app_commands.Choice(name="Dark", value="dark"),
+    app_commands.Choice(name="Gaming", value="gaming"),
+    app_commands.Choice(name="Professional", value="professional"),
+    app_commands.Choice(name="Custom URL", value="custom")
+])
+async def announcement_command(interaction: discord.Interaction, action: str, title: str = None, content: str = None, background: str = "space", color: str = "#7289DA", options: str = None):
+    """Handle announcement system commands"""
     await interaction.response.defer(ephemeral=True)
     
     # Check if user is a bot manager
     if not is_bot_manager(interaction.user.id):
         embed = discord.Embed(
             title="❌ Access Denied",
-            description="Only bot managers can debug lifecycle notifications.",
+            description="Only bot managers can manage announcements.",
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
         return
     
     try:
-        # Validate required objects
-        if not interaction.guild:
+        if action == "panel":
+            # Show management panel
+            from utils.announcement_views import AnnouncementManagementView
+            view = AnnouncementManagementView(announcement_system)
+            
             embed = discord.Embed(
-                title="❌ Guild Required",
-                description="This command must be used in a server.",
-                color=discord.Color.red()
+                title="📢 Announcement Management Panel",
+                description="Select an action to manage announcements and recruitment status.",
+                color=discord.Color.blue()
             )
+            embed.add_field(
+                name="Available Actions",
+                value="• Create announcements with custom backgrounds\n• Manage recruitment status\n• Configure settings\n• View announcement history",
+                inline=False
+            )
+            
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+            
+        elif action in ["create_general", "create_recruitment"]:
+            # Create announcement with modal
+            if not title or not content:
+                embed = discord.Embed(
+                    title="❌ Missing Information",
+                    description="Please provide both title and content for the announcement.",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            from utils.announcement_views import AnnouncementModal
+            modal = AnnouncementModal(announcement_system, action.replace("create_", ""))
+            modal.title_input.default = title
+            modal.content_input.default = content
+            modal.background_input.default = background
+            modal.color_input.default = color
+            if options:
+                modal.options_input.default = options
+            
+            await interaction.response.send_modal(modal)
+            
+        elif action == "configure":
+            # Show configuration modal
+            from utils.announcement_views import AnnouncementConfigModal
+            modal = AnnouncementConfigModal(announcement_system)
+            await interaction.response.send_modal(modal)
+            
+        elif action == "recruitment_status":
+            # Show recruitment status modal
+            from utils.announcement_views import RecruitmentStatusModal
+            modal = RecruitmentStatusModal(announcement_system)
+            await interaction.response.send_modal(modal)
+            
+        elif action == "history":
+            # Show announcement history
+            history = announcement_system.get_announcement_history(interaction.guild.id)
+            
+            if not history:
+                embed = discord.Embed(
+                    title="📋 Announcement History",
+                    description="No announcements found for this server.",
+                    color=discord.Color.blue()
+                )
+            else:
+                embed = discord.Embed(
+                    title="📋 Announcement History",
+                    description=f"Recent announcements for **{interaction.guild.name}**",
+                    color=discord.Color.blue()
+                )
+                
+                for i, announcement in enumerate(history[:5], 1):
+                    embed.add_field(
+                        name=f"{i}. {announcement['title']}",
+                        value=f"Type: {announcement['announcement_type'].title()}\nAuthor: {announcement['author_name']}\nDate: <t:{int(announcement['created_at'])}:R>",
+                        inline=False
+                    )
+            
             await interaction.followup.send(embed=embed, ephemeral=True)
-            return
-        
-        # Set this channel as lifecycle channel for current guild
-        guild_config_db.set_lifecycle_channel(interaction.guild.id, channel.id)
-        logger.info(f"Lifecycle channel set to {channel.name} ({channel.id}) by {interaction.user}")
-        
-        # Get current lifecycle channels for debugging
-        lifecycle_channels = guild_config_db.get_all_lifecycle_channels()
-        logger.info(f"Total lifecycle channels configured: {len(lifecycle_channels)}")
-        
-        # Create debug test notification
-        embed = discord.Embed(
-            title="🔧 Lifecycle System Debug Test",
-            description="**System Status:** 🟡 Testing",
-            color=discord.Color.orange(),
-            timestamp=discord.utils.utcnow()
-        )
-        
-        guild_name = interaction.guild.name if interaction.guild else "Unknown Guild"
-        user_name = interaction.user.display_name if hasattr(interaction.user, 'display_name') else str(interaction.user)
-        
-        embed.add_field(
-            name="🧪 Test Parameters",
-            value=f"Channel: {channel.name}\nGuild: {guild_name}\nInitiator: {user_name}",
-            inline=False
-        )
-        
-        embed.add_field(
-            name="📊 Lifecycle System",
-            value=f"Configured Channels: {len(lifecycle_channels)}\nCurrent Guild: Configured\nEvents: startup, shutdown, restart",
-            inline=True
-        )
-        
-        embed.add_field(
-            name="🔄 Bot Status",
-            value="Bot: 🟢 Online\nDatabase: 🟢 Connected\nNotifications: 🟡 Testing",
-            inline=True
-        )
-        
-        if bot.user and hasattr(bot.user, 'avatar') and bot.user.avatar:
-            embed.set_thumbnail(url=bot.user.avatar.url)
-        
-        footer_icon = None
-        if bot.user and hasattr(bot.user, 'avatar') and bot.user.avatar:
-            footer_icon = bot.user.avatar.url
-        
-        embed.set_footer(
-            text="Debug test completed - Channel configured for lifecycle notifications",
-            icon_url=footer_icon
-        )
-        
-        # Send test notification to the channel
-        await channel.send(embed=embed)
-        logger.info(f"Debug lifecycle notification sent to {channel.name}")
-        
-        # Confirm to manager
-        response_embed = discord.Embed(
-            title="✅ Lifecycle Debug Complete",
-            description=f"Channel {channel.mention} is now configured for lifecycle notifications.\nBot will send startup, shutdown, and restart notifications to this channel.",
-            color=discord.Color.green()
-        )
-        response_embed.add_field(
-            name="📋 Events Configured",
-            value="• Bot startup notifications\n• Bot shutdown notifications\n• Bot restart notifications",
-            inline=False
-        )
-        await interaction.followup.send(embed=response_embed, ephemeral=True)
-        
+            
     except Exception as e:
-        logger.error(f"Error in lifecycle debug: {e}")
+        logger.error(f"Error in announcement command: {e}")
         embed = discord.Embed(
-            title="❌ Debug Error",
-            description=f"Failed to configure lifecycle system: {str(e)[:100]}",
+            title="❌ Error",
+            description=f"An error occurred: {str(e)}",
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
+
+# Server Name Management Commands
+@bot.tree.command(name="server-names", description="Manage dynamic server name rotation (Bot Manager only)")
+@app_commands.describe(
+    action="Choose what to do with server names",
+    names="List of server names (separated by | for multiple names)",
+    interval="Hours between name changes (default: 3)",
+    mode="Name rotation mode"
+)
+@app_commands.choices(action=[
+    app_commands.Choice(name="Add Names", value="add"),
+    app_commands.Choice(name="Start Rotation", value="start"),
+    app_commands.Choice(name="Stop Rotation", value="stop"),
+    app_commands.Choice(name="Rotate Now", value="rotate"),
+    app_commands.Choice(name="View Status", value="status"),
+    app_commands.Choice(name="Management Panel", value="panel")
+])
+@app_commands.choices(mode=[
+    app_commands.Choice(name="Sequential", value="sequential"),
+    app_commands.Choice(name="Random", value="random")
+])
+async def server_names_command(interaction: discord.Interaction, action: str, names: str = None, interval: int = 3, mode: str = "sequential"):
+    """Handle server name management commands"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can manage server names.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    try:
+        if action == "panel":
+            # Show management panel
+            from utils.server_name_views import ServerNameManagementView
+            view = ServerNameManagementView(server_name_manager)
+            
+            embed = discord.Embed(
+                title="🏷️ Server Name Management Panel",
+                description="Manage dynamic server name rotation system.",
+                color=discord.Color.purple()
+            )
+            embed.add_field(
+                name="Available Actions",
+                value="• Add server names to rotation list\n• Start/stop automatic rotation\n• Manually trigger rotation\n• View rotation status and statistics",
+                inline=False
+            )
+            
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+            
+        elif action == "add":
+            if not names:
+                embed = discord.Embed(
+                    title="❌ Missing Names",
+                    description="Please provide server names to add (separated by | for multiple names).",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            # Add names to rotation list
+            name_list = [name.strip() for name in names.split('|')]
+            added_count = 0
+            
+            for name in name_list:
+                if len(name) > 0 and len(name) <= 100:  # Discord server name limit
+                    success = server_name_manager.add_server_name(interaction.guild.id, name, interaction.user.id)
+                    if success:
+                        added_count += 1
+            
+            embed = discord.Embed(
+                title="✅ Names Added",
+                description=f"Successfully added {added_count} server names to rotation list.",
+                color=discord.Color.green()
+            )
+            embed.add_field(
+                name="Added Names",
+                value="\n".join([f"• {name}" for name in name_list[:5]]),
+                inline=False
+            )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        elif action == "start":
+            # Start rotation system
+            config = server_name_manager.get_guild_config(interaction.guild.id)
+            if not config:
+                server_name_manager.create_default_config(interaction.guild.id, interaction.guild.name)
+            
+            success = server_name_manager.update_guild_config(
+                interaction.guild.id,
+                rotation_enabled=True,
+                rotation_interval=interval,
+                rotation_mode=mode
+            )
+            
+            if success:
+                await server_name_manager.start_rotation_system()
+                embed = discord.Embed(
+                    title="🔄 Rotation Started",
+                    description=f"Server name rotation enabled with {interval}-hour interval in {mode} mode.",
+                    color=discord.Color.green()
+                )
+            else:
+                embed = discord.Embed(
+                    title="❌ Failed to Start",
+                    description="Failed to enable server name rotation.",
+                    color=discord.Color.red()
+                )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        elif action == "stop":
+            # Stop rotation system
+            success = server_name_manager.update_guild_config(interaction.guild.id, rotation_enabled=False)
+            
+            if success:
+                await server_name_manager.stop_rotation_system()
+                embed = discord.Embed(
+                    title="⏹️ Rotation Stopped",
+                    description="Server name rotation has been disabled.",
+                    color=discord.Color.orange()
+                )
+            else:
+                embed = discord.Embed(
+                    title="❌ Failed to Stop",
+                    description="Failed to disable server name rotation.",
+                    color=discord.Color.red()
+                )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        elif action == "rotate":
+            # Manually trigger rotation
+            config = server_name_manager.get_guild_config(interaction.guild.id)
+            if not config:
+                embed = discord.Embed(
+                    title="❌ No Configuration",
+                    description="No server name configuration found. Add names first.",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            # Trigger manual rotation
+            current_index = config.get('current_index', 0)
+            mode = config.get('rotation_mode', 'sequential')
+            
+            await server_name_manager.rotate_guild_name(interaction.guild.id, current_index, mode)
+            
+            embed = discord.Embed(
+                title="🔄 Manual Rotation Triggered",
+                description="Server name has been manually rotated.",
+                color=discord.Color.green()
+            )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        elif action == "status":
+            # Show rotation status
+            config = server_name_manager.get_guild_config(interaction.guild.id)
+            names = server_name_manager.get_guild_names(interaction.guild.id)
+            stats = server_name_manager.get_name_statistics(interaction.guild.id)
+            
+            if not config:
+                embed = discord.Embed(
+                    title="📊 Server Name Status",
+                    description="No server name configuration found.",
+                    color=discord.Color.blue()
+                )
+            else:
+                embed = discord.Embed(
+                    title="📊 Server Name Status",
+                    description=f"Status for **{interaction.guild.name}**",
+                    color=discord.Color.blue()
+                )
+                
+                status = "🟢 Enabled" if config.get('rotation_enabled', False) else "🔴 Disabled"
+                embed.add_field(
+                    name="Rotation Status",
+                    value=status,
+                    inline=True
+                )
+                
+                embed.add_field(
+                    name="Interval",
+                    value=f"{config.get('rotation_interval', 3)} hours",
+                    inline=True
+                )
+                
+                embed.add_field(
+                    name="Mode",
+                    value=config.get('rotation_mode', 'sequential').title(),
+                    inline=True
+                )
+                
+                embed.add_field(
+                    name="Total Names",
+                    value=f"{len(names)} names",
+                    inline=True
+                )
+                
+                embed.add_field(
+                    name="Total Rotations",
+                    value=f"{stats.get('total_rotations', 0)}",
+                    inline=True
+                )
+                
+                if config.get('last_rotation'):
+                    embed.add_field(
+                        name="Last Rotation",
+                        value=f"<t:{int(config['last_rotation'])}:R>",
+                        inline=True
+                    )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+    except Exception as e:
+        logger.error(f"Error in server-names command: {e}")
+        embed = discord.Embed(
+            title="❌ Error",
+            description=f"An error occurred: {str(e)}",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
 
 class RestartConfirmationView(discord.ui.View):
     """View for bot restart confirmation"""
@@ -13884,6 +13999,7 @@ async def feature_management(interaction: discord.Interaction):
 #         )
 #         await interaction.followup.send(embed=embed, ephemeral=True)
 # 
+
 # ==================== MINECRAFT REALM MANAGEMENT ====================
 # 
 # 
