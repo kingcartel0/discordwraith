@@ -567,6 +567,73 @@ class ServerNameManager:
         except Exception as e:
             logger.error(f"Error in force refresh: {e}")
     
+    async def should_update_prices_during_rotation(self, guild_id: int) -> bool:
+        """Check if prices should be updated during rotation based on price refresh settings"""
+        try:
+            if not self.guild_config_db:
+                return True  # Default to updating prices if no config
+            
+            import psycopg2
+            with psycopg2.connect(self.guild_config_db.database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        SELECT price_refresh_enabled, price_refresh_interval_minutes, last_price_refresh
+                        FROM server_name_config 
+                        WHERE guild_id = %s
+                    ''', (guild_id,))
+                    
+                    result = cursor.fetchone()
+                    if not result:
+                        return True
+                    
+                    price_refresh_enabled, interval_minutes, last_refresh = result
+                    
+                    # If price refresh is disabled, update prices during rotation
+                    if not price_refresh_enabled:
+                        return True
+                    
+                    # If price refresh is enabled, only update if it's time for a refresh
+                    return self.should_refresh_prices(last_refresh, interval_minutes)
+                    
+        except Exception as e:
+            logger.error(f"Error checking price update timing: {e}")
+            return True  # Default to updating on error
+    
+    async def process_dynamic_name_with_cached_prices(self, name: str) -> str:
+        """Process dynamic name tokens but use cached prices to avoid frequent updates"""
+        try:
+            # Look for existing price in current server name to reuse
+            import re
+            
+            # Find all price tokens in the name
+            price_pattern = r'\{([a-zA-Z\-]+)_(price|short|full)\}'
+            matches = re.findall(price_pattern, name, re.IGNORECASE)
+            
+            if not matches:
+                return name  # No price tokens found
+            
+            processed_name = name
+            for crypto_name, format_type in matches:
+                # Try to get cached price first
+                cache_key = f"{crypto_name}_{format_type}"
+                if cache_key in self.price_cache:
+                    cached_price = self.price_cache[cache_key]
+                    token = "{" + crypto_name + "_" + format_type + "}"
+                    processed_name = processed_name.replace(token, cached_price)
+                    logger.debug(f"Used cached price for {crypto_name}: {cached_price}")
+                else:
+                    # If no cached price, fetch new one
+                    fresh_price = await self.fetch_crypto_price(crypto_name, format_type)
+                    token = "{" + crypto_name + "_" + format_type + "}"
+                    processed_name = processed_name.replace(token, fresh_price)
+                    logger.debug(f"Fetched fresh price for {crypto_name}: {fresh_price}")
+            
+            return processed_name
+            
+        except Exception as e:
+            logger.error(f"Error processing dynamic name with cached prices: {e}")
+            return name  # Return original name on error
+    
     async def check_and_rotate_names(self):
         """Check all guilds and rotate names if needed"""
         try:
