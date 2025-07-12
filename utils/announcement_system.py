@@ -199,7 +199,7 @@ class AnnouncementSystem:
                                 original_width, original_height = 1200, 600
                             
                             # Apply gaussian blur for better text readability
-                            bg_image = bg_image.filter(ImageFilter.GaussianBlur(radius=2))
+                            bg_image = bg_image.filter(ImageFilter.GaussianBlur(radius=5))
                             
             except Exception as e:
                 logger.error(f"Error loading background image: {e}")
