@@ -8750,7 +8750,7 @@ async def set_rotation_mode_command(interaction: discord.Interaction, mode: str)
 
 @bot.tree.command(name="set-price-refresh", description="Configure cryptocurrency price refresh interval for server names (Bot Manager only)")
 @app_commands.describe(
-    interval="Minutes between price updates (5-120 minutes, default: 15)",
+    interval="Minutes between price updates (1-120 minutes, default: 15)",
     enable="Enable or disable automatic price refresh"
 )
 async def set_price_refresh_command(interaction: discord.Interaction, interval: int = 15, enable: bool = True):
@@ -8767,10 +8767,10 @@ async def set_price_refresh_command(interaction: discord.Interaction, interval: 
             return
         
         # Validate interval
-        if interval < 5 or interval > 120:
+        if interval < 1 or interval > 120:
             embed = discord.Embed(
                 title="❌ Invalid Interval",
-                description="Price refresh interval must be between 5 and 120 minutes.",
+                description="Price refresh interval must be between 1 and 120 minutes.",
                 color=discord.Color.red()
             )
             await interaction.response.send_message(embed=embed, ephemeral=True)
