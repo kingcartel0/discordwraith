@@ -356,8 +356,46 @@ class ServerNameManagementView(discord.ui.View):
             # Force fresh database read by repairing consistency first
             self.name_manager.repair_database_consistency(interaction.guild_id)
             
-            # Get configuration and statistics with fresh data
-            config = self.name_manager.get_guild_config(interaction.guild_id)
+            # Force immediate refresh of all cached data
+            await self.name_manager.force_refresh_all_data()
+            
+            # Get configuration with direct database query to bypass any caching
+            config = {}
+            try:
+                if self.name_manager.guild_config_db:
+                    import psycopg2
+                    with psycopg2.connect(self.name_manager.guild_config_db.database_url) as conn:
+                        with conn.cursor() as cursor:
+                            cursor.execute('''
+                                SELECT rotation_enabled, rotation_interval_hours, current_name_index,
+                                       last_rotation, rotation_mode, backup_original_name
+                                FROM server_name_config 
+                                WHERE guild_id = %s
+                            ''', (interaction.guild_id,))
+                            
+                            row = cursor.fetchone()
+                            if row:
+                                config = {
+                                    'rotation_enabled': row[0],
+                                    'rotation_interval_hours': row[1],
+                                    'current_name_index': row[2],
+                                    'last_rotation': row[3],
+                                    'rotation_mode': row[4],
+                                    'backup_original_name': row[5]
+                                }
+                            else:
+                                config = {
+                                    'rotation_enabled': False,
+                                    'rotation_interval_hours': 3,
+                                    'current_name_index': 0,
+                                    'last_rotation': None,
+                                    'rotation_mode': 'sequential',
+                                    'backup_original_name': None
+                                }
+                logger.info(f"Direct database query returned config: {config}")
+            except Exception as e:
+                logger.error(f"Error getting fresh config: {e}")
+                config = self.name_manager.get_guild_config(interaction.guild_id)
             names = self.name_manager.get_guild_names(interaction.guild_id)
             stats = self.name_manager.get_name_statistics(interaction.guild_id)
             history = self.name_manager.get_rotation_history(interaction.guild_id, 3)
@@ -379,7 +417,7 @@ class ServerNameManagementView(discord.ui.View):
             embed.add_field(
                 name="📊 Rotation Status",
                 value=f"**Status:** {status_emoji} {status_text}\n"
-                      f"**Interval:** {config.get('rotation_interval_hours', 3)} hours\n"
+                      f"**Interval:** {config.get('rotation_interval_hours', 'Not Set')} hours\n"
                       f"**Mode:** {config.get('rotation_mode', 'sequential').title()}\n"
                       f"**Last rotation:** {stats.get('last_rotation', 'Never')[:16] if stats.get('last_rotation') else 'Never'}",
                 inline=True
