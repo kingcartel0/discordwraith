@@ -207,22 +207,25 @@ class ServerNameManager:
                 next_name = random.choice(names)
                 next_index = names.index(next_name)
             elif mode == 'sequential':
-                # Fix: current_index should be based on active names, not absolute position
-                current_name = guild.name
-                try:
-                    current_pos = names.index(current_name)
-                    next_index = (current_pos + 1) % len(names)
-                except ValueError:
-                    # Current name not in list, start from beginning
-                    next_index = 0
+                # Use the stored current_index from database for consistency
+                config = self.get_guild_config(guild_id)
+                current_index = config.get('current_name_index', 0)
+                
+                # Ensure index is within bounds
+                if current_index >= len(names):
+                    current_index = 0
+                
+                next_index = (current_index + 1) % len(names)
                 next_name = names[next_index]
             else:  # Default to sequential
-                current_name = guild.name
-                try:
-                    current_pos = names.index(current_name)
-                    next_index = (current_pos + 1) % len(names)
-                except ValueError:
-                    next_index = 0
+                config = self.get_guild_config(guild_id)
+                current_index = config.get('current_name_index', 0)
+                
+                # Ensure index is within bounds
+                if current_index >= len(names):
+                    current_index = 0
+                
+                next_index = (current_index + 1) % len(names)
                 next_name = names[next_index]
             
             # Store old name
