@@ -8604,6 +8604,7 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
     app_commands.Choice(name="Stop Rotation", value="stop"),
     app_commands.Choice(name="Rotate Now", value="rotate"),
     app_commands.Choice(name="View Status", value="status"),
+    app_commands.Choice(name="List All Names", value="list"),
     app_commands.Choice(name="Management Panel", value="panel")
 ])
 @app_commands.choices(mode=[
@@ -8893,6 +8894,100 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
                             name="Last Rotation",
                             value=config['last_rotation'],
                             inline=True
+                        )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        elif action == "list":
+            # Show detailed list of all server names
+            names = server_name_manager.get_server_names(interaction.guild.id)
+            config = server_name_manager.get_guild_config(interaction.guild.id)
+            
+            if not names:
+                embed = discord.Embed(
+                    title="📋 Server Names List",
+                    description="No server names configured yet.",
+                    color=discord.Color.blue()
+                )
+                embed.add_field(
+                    name="Getting Started",
+                    value="Use `/server-names add` to add server names to the rotation list.",
+                    inline=False
+                )
+            else:
+                embed = discord.Embed(
+                    title="📋 Server Names List",
+                    description=f"All server names configured for **{interaction.guild.name}**",
+                    color=discord.Color.blue()
+                )
+                
+                # Add configuration info
+                rotation_status = "🟢 Enabled" if config and config.get('rotation_enabled', False) else "🔴 Disabled"
+                embed.add_field(
+                    name="Rotation Status",
+                    value=rotation_status,
+                    inline=True
+                )
+                
+                embed.add_field(
+                    name="Total Names",
+                    value=f"{len(names)} names",
+                    inline=True
+                )
+                
+                if config:
+                    embed.add_field(
+                        name="Interval",
+                        value=f"{config.get('rotation_interval_hours', 3)} hours",
+                        inline=True
+                    )
+                
+                # Show current server name
+                embed.add_field(
+                    name="Current Server Name",
+                    value=f"**{interaction.guild.name}**",
+                    inline=False
+                )
+                
+                # Create detailed list of names
+                name_list = []
+                for i, name_data in enumerate(names, 1):
+                    name_text = name_data['name_text']
+                    usage_count = name_data.get('usage_count', 0)
+                    last_used = name_data.get('last_used', 'Never')
+                    
+                    # Format last used time
+                    if last_used and last_used != 'Never':
+                        try:
+                            from datetime import datetime
+                            dt = datetime.fromisoformat(last_used.replace('Z', '+00:00'))
+                            timestamp = int(dt.timestamp())
+                            last_used_formatted = f"<t:{timestamp}:R>"
+                        except:
+                            last_used_formatted = last_used
+                    else:
+                        last_used_formatted = "Never"
+                    
+                    # Add name with details
+                    name_list.append(f"`{i}.` **{name_text}**\n   └ Used: {usage_count} times, Last: {last_used_formatted}")
+                
+                # Split into chunks if too long
+                if len(name_list) <= 5:
+                    embed.add_field(
+                        name="Server Names",
+                        value="\n\n".join(name_list),
+                        inline=False
+                    )
+                else:
+                    # Split into multiple fields
+                    chunk_size = 5
+                    for i in range(0, len(name_list), chunk_size):
+                        chunk = name_list[i:i+chunk_size]
+                        field_name = f"Server Names ({i+1}-{min(i+chunk_size, len(name_list))})"
+                        embed.add_field(
+                            name=field_name,
+                            value="\n\n".join(chunk),
+                            inline=False
                         )
             
             await interaction.followup.send(embed=embed, ephemeral=True)
