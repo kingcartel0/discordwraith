@@ -1433,34 +1433,40 @@ class ServerNameManager:
             return False
     
     def update_guild_config(self, guild_id: int, **kwargs) -> bool:
-        """Update guild configuration"""
+        """Update guild configuration using PostgreSQL"""
         try:
-            conn = self.get_db_connection()
-            cursor = conn.cursor()
-            
-            update_fields = []
-            values = []
-            
-            for key, value in kwargs.items():
-                if key in ['rotation_enabled', 'rotation_interval_hours', 'rotation_mode', 'backup_original_name']:
-                    update_fields.append(f"{key} = ?")
-                    values.append(value)
-            
-            if update_fields:
-                update_fields.append("last_updated = CURRENT_TIMESTAMP")
-                values.append(guild_id)
+            if not self.guild_config_db:
+                logger.error("No guild_config_db available")
+                return False
                 
-                query = f"UPDATE guild_name_config SET {', '.join(update_fields)} WHERE guild_id = ?"
-                cursor.execute(query, values)
-                
-                if cursor.rowcount == 0:
-                    # Insert new record
-                    self.create_default_config(guild_id)
-                    cursor.execute(query, values)
-                
-                conn.commit()
-            
-            conn.close()
+            import psycopg2
+            with psycopg2.connect(self.guild_config_db.database_url) as conn:
+                with conn.cursor() as cursor:
+                    update_fields = []
+                    values = []
+                    
+                    for key, value in kwargs.items():
+                        if key in ['rotation_enabled', 'rotation_interval_hours', 'rotation_mode', 'backup_original_name']:
+                            update_fields.append(f"{key} = %s")
+                            values.append(value)
+                    
+                    if update_fields:
+                        update_fields.append("last_updated = CURRENT_TIMESTAMP")
+                        values.append(guild_id)
+                        
+                        query = f"UPDATE server_name_config SET {', '.join(update_fields)} WHERE guild_id = %s"
+                        cursor.execute(query, values)
+                        
+                        if cursor.rowcount == 0:
+                            # Insert new record if it doesn't exist
+                            cursor.execute('''
+                                INSERT INTO server_name_config (guild_id, guild_name, rotation_enabled, rotation_interval_hours, rotation_mode, backup_original_name, last_updated)
+                                VALUES (%s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+                            ''', (guild_id, "Unknown", kwargs.get('rotation_enabled', True), kwargs.get('rotation_interval_hours', 3), kwargs.get('rotation_mode', 'sequential'), kwargs.get('backup_original_name', '')))
+                        
+                        conn.commit()
+                        logger.info(f"Updated guild config for {guild_id}: {kwargs}")
+                    
             return True
             
         except Exception as e:
