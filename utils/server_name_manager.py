@@ -16,9 +16,10 @@ import random
 logger = logging.getLogger(__name__)
 
 class ServerNameManager:
-    def __init__(self, bot, db_path: str = "server_names.db"):
+    def __init__(self, bot, db_path: str = "server_names.db", guild_config_db=None):
         self.bot = bot
         self.db_path = db_path
+        self.guild_config_db = guild_config_db
         self.rotation_task = None
         self.rotation_active = False
         self.init_database()
@@ -223,6 +224,9 @@ class ServerNameManager:
             self.update_rotation_status(guild_id, next_index, success)
             self.log_rotation(guild_id, old_name, next_name, 'automatic', success, error_msg)
             
+            # Send notification to log channel
+            await self.send_rotation_notification(guild_id, old_name, next_name, success, error_msg)
+            
             # Update usage count
             if success:
                 self.update_name_usage(guild_id, next_name)
@@ -230,6 +234,8 @@ class ServerNameManager:
         except Exception as e:
             logger.error(f"Error rotating guild name for {guild_id}: {e}")
             self.log_rotation(guild_id, "", "", 'automatic', False, str(e))
+            # Send error notification to log channel
+            await self.send_rotation_notification(guild_id, "", "", False, str(e))
     
     def get_guild_names(self, guild_id: int) -> List[str]:
         """Get list of names for a guild"""
@@ -250,6 +256,58 @@ class ServerNameManager:
         except Exception as e:
             logger.error(f"Error getting guild names: {e}")
             return []
+    
+    async def send_rotation_notification(self, guild_id: int, old_name: str, new_name: str, success: bool, error_msg: str = None):
+        """Send server name rotation notification to the configured log channel"""
+        try:
+            # Skip if no guild_config_db available
+            if not self.guild_config_db:
+                return
+            
+            # Get the log channel ID
+            log_channel_id = self.guild_config_db.get_log_channel_id(guild_id)
+            if not log_channel_id:
+                return  # No log channel configured
+            
+            # Get the log channel
+            log_channel = self.bot.get_channel(log_channel_id)
+            if not log_channel:
+                logger.warning(f"Log channel {log_channel_id} not found for guild {guild_id}")
+                return
+            
+            # Create embed based on success/failure
+            if success:
+                embed = discord.Embed(
+                    title="🔄 Server Name Rotation Success",
+                    description=f"Server name has been automatically changed",
+                    color=discord.Color.green(),
+                    timestamp=datetime.now()
+                )
+                embed.add_field(name="Previous Name", value=f"`{old_name}`", inline=True)
+                embed.add_field(name="New Name", value=f"`{new_name}`", inline=True)
+                embed.add_field(name="Rotation Mode", value="Sequential", inline=True)
+                embed.set_footer(text="Automatic Server Name Rotation")
+            else:
+                embed = discord.Embed(
+                    title="❌ Server Name Rotation Failed",
+                    description=f"Failed to change server name automatically",
+                    color=discord.Color.red(),
+                    timestamp=datetime.now()
+                )
+                if old_name:
+                    embed.add_field(name="Current Name", value=f"`{old_name}`", inline=True)
+                if new_name:
+                    embed.add_field(name="Attempted Name", value=f"`{new_name}`", inline=True)
+                if error_msg:
+                    embed.add_field(name="Error", value=f"`{error_msg}`", inline=False)
+                embed.set_footer(text="Automatic Server Name Rotation Error")
+            
+            # Send the embed
+            await log_channel.send(embed=embed)
+            logger.info(f"Sent server name rotation notification to log channel {log_channel_id} for guild {guild_id}")
+            
+        except Exception as e:
+            logger.error(f"Error sending server name rotation notification: {e}")
     
     def update_rotation_status(self, guild_id: int, new_index: int, success: bool):
         """Update rotation status in database"""
@@ -547,14 +605,23 @@ class ServerNameManager:
             # Record the change in history
             self.record_name_change(guild_id, old_name, name_text, "automatic", added_by, True)
             
+            # Send success notification to log channel
+            await self.send_rotation_notification(guild_id, old_name, name_text, True, None)
+            
             logger.info(f"Automatically changed server name for guild {guild_id}: '{old_name}' -> '{name_text}'")
             
         except discord.Forbidden:
+            error_msg = "Bot lacks permission to change server name"
             logger.error(f"Bot lacks permission to change server name for guild {guild_id}")
-            self.record_name_change(guild_id, guild.name, name_text, "automatic", added_by, False, "Bot lacks permission to change server name")
+            self.record_name_change(guild_id, guild.name, name_text, "automatic", added_by, False, error_msg)
+            # Send error notification to log channel
+            await self.send_rotation_notification(guild_id, guild.name, name_text, False, error_msg)
         except Exception as e:
+            error_msg = str(e)
             logger.error(f"Error changing server name for guild {guild_id}: {e}")
-            self.record_name_change(guild_id, guild.name if guild else "Unknown", name_text, "automatic", added_by, False, str(e))
+            self.record_name_change(guild_id, guild.name if guild else "Unknown", name_text, "automatic", added_by, False, error_msg)
+            # Send error notification to log channel
+            await self.send_rotation_notification(guild_id, guild.name if guild else "Unknown", name_text, False, error_msg)
     
     def record_name_change(self, guild_id: int, old_name: str, new_name: str, rotation_type: str, triggered_by: int, success: bool, error_message: str = None):
         """Record a name change in the history"""
@@ -736,6 +803,9 @@ class ServerNameManager:
             self.update_rotation_status(guild_id, next_index, success)
             self.log_rotation(guild_id, old_name, next_name, 'start_rotation', success, error_msg)
             
+            # Send notification to log channel
+            await self.send_rotation_notification(guild_id, old_name, next_name, success, error_msg)
+            
             # Update usage count
             if success:
                 self.update_name_usage(guild_id, next_name)
@@ -743,6 +813,8 @@ class ServerNameManager:
         except Exception as e:
             logger.error(f"Error changing to next rotation name for guild {guild_id}: {e}")
             self.log_rotation(guild_id, "", "", 'start_rotation', False, str(e))
+            # Send error notification to log channel
+            await self.send_rotation_notification(guild_id, "", "", False, str(e))
     
     async def change_to_first_rotation_name(self, guild_id: int):
         """Change server name to first name in rotation when starting"""
@@ -878,14 +950,20 @@ class ServerNameManager:
             try:
                 await guild.edit(name=new_name)
                 self.log_rotation(guild_id, old_name, new_name, 'manual', True, None, user_id)
+                # Send success notification to log channel
+                await self.send_rotation_notification(guild_id, old_name, new_name, True, None)
                 return True, f"Successfully changed server name to '{new_name}'"
             except discord.Forbidden:
                 error_msg = "Bot lacks permission to change server name"
                 self.log_rotation(guild_id, old_name, new_name, 'manual', False, error_msg, user_id)
+                # Send error notification to log channel
+                await self.send_rotation_notification(guild_id, old_name, new_name, False, error_msg)
                 return False, error_msg
             except discord.HTTPException as e:
                 error_msg = f"Discord API error: {str(e)}"
                 self.log_rotation(guild_id, old_name, new_name, 'manual', False, error_msg, user_id)
+                # Send error notification to log channel
+                await self.send_rotation_notification(guild_id, old_name, new_name, False, error_msg)
                 return False, error_msg
                 
         except Exception as e:
