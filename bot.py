@@ -8598,6 +8598,8 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
 )
 @app_commands.choices(action=[
     app_commands.Choice(name="Add Names", value="add"),
+    app_commands.Choice(name="Remove Names", value="remove"),
+    app_commands.Choice(name="Reset All Names", value="reset"),
     app_commands.Choice(name="Start Rotation", value="start"),
     app_commands.Choice(name="Stop Rotation", value="stop"),
     app_commands.Choice(name="Rotate Now", value="rotate"),
@@ -8671,6 +8673,76 @@ async def server_names_command(interaction: discord.Interaction, action: str, na
                 value="\n".join([f"• {name}" for name in name_list[:5]]),
                 inline=False
             )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        elif action == "remove":
+            if not names:
+                embed = discord.Embed(
+                    title="❌ Missing Names",
+                    description="Please provide server names to remove (separated by | for multiple names).",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            # Remove names from rotation list
+            name_list = [name.strip() for name in names.split('|')]
+            removed_count = 0
+            not_found = []
+            
+            for name in name_list:
+                if len(name) > 0:
+                    success = server_name_manager.remove_server_name(interaction.guild.id, name)
+                    if success:
+                        removed_count += 1
+                    else:
+                        not_found.append(name)
+            
+            embed = discord.Embed(
+                title="🗑️ Names Removed",
+                description=f"Successfully removed {removed_count} server names from rotation list.",
+                color=discord.Color.orange()
+            )
+            
+            if removed_count > 0:
+                removed_names = [name for name in name_list if name not in not_found]
+                embed.add_field(
+                    name="Removed Names",
+                    value="\n".join([f"• {name}" for name in removed_names[:5]]),
+                    inline=False
+                )
+            
+            if not_found:
+                embed.add_field(
+                    name="⚠️ Not Found",
+                    value="\n".join([f"• {name}" for name in not_found[:5]]),
+                    inline=False
+                )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        elif action == "reset":
+            # Reset all server names to clean slate
+            success = server_name_manager.reset_all_server_names(interaction.guild.id)
+            
+            if success:
+                embed = discord.Embed(
+                    title="🗑️ Names Reset",
+                    description="All server names have been cleared. You now have a clean slate.",
+                    color=discord.Color.orange()
+                )
+                embed.add_field(
+                    name="What Happened",
+                    value="• All server names removed from rotation\n• Rotation automatically stopped\n• Configuration reset to defaults\n• Ready to add new names",
+                    inline=False
+                )
+            else:
+                embed = discord.Embed(
+                    title="❌ Reset Failed",
+                    description="Failed to reset server names. Please try again.",
+                    color=discord.Color.red()
+                )
             
             await interaction.followup.send(embed=embed, ephemeral=True)
             
