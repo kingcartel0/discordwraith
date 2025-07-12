@@ -466,11 +466,16 @@ class ServerNameManager:
             conn = self.get_db_connection()
             cursor = conn.cursor()
             
-            # Clean up any existing duplicates first
+            # Check for duplicates (don't delete them, just prevent adding)
             cursor.execute('''
-                DELETE FROM server_names 
-                WHERE guild_id = ? AND (name_text IS NULL OR name_text = '' OR name_text = ?)
+                SELECT COUNT(*) FROM server_names 
+                WHERE guild_id = ? AND name_text = ? AND is_active = TRUE
             ''', (guild_id, name_text))
+            
+            if cursor.fetchone()[0] > 0:
+                logger.info(f"Server name '{name_text}' already exists for guild {guild_id}")
+                conn.close()
+                return False
             
             # Check if this is the first active name being added
             cursor.execute('''
@@ -685,18 +690,12 @@ class ServerNameManager:
             logger.error(f"Error recording name change: {e}")
     
     def get_server_names(self, guild_id: int) -> List[Dict]:
-        """Get list of server names for a guild with comprehensive error handling"""
+        """Get list of server names for a guild"""
         try:
             conn = self.get_db_connection()
             cursor = conn.cursor()
             
-            # First, clean up any database inconsistencies
-            cursor.execute('''
-                DELETE FROM server_names 
-                WHERE guild_id = ? AND (name_text IS NULL OR name_text = '')
-            ''', (guild_id,))
-            
-            # Get active server names
+            # Get active server names only
             cursor.execute('''
                 SELECT name_text, name_order, usage_count, last_used, created_at
                 FROM server_names 
@@ -714,7 +713,6 @@ class ServerNameManager:
                     'created_at': row[4]
                 })
             
-            conn.commit()
             conn.close()
             
             logger.info(f"Retrieved {len(names)} server names for guild {guild_id}")
