@@ -319,18 +319,18 @@ class LootboxOpenView(discord.ui.View):
     def get_user_balance(self, user_id: int, guild_id: int, currency: str) -> float:
         """Get user's balance for the specified currency"""
         try:
-            if currency.startswith('fake_'):
+            if currency.startswith('fake_') or currency == 'cartel_dollars':
                 # Use fake currency system
                 if hasattr(self.lootbox_system.bot, 'fake_currency_system'):
-                    balance = self.lootbox_system.bot.fake_currency_system.get_balance(user_id, guild_id)
-                    if isinstance(balance, dict):
-                        if currency == 'fake_btc':
-                            return balance.get('btc', 0.0)
-                        elif currency == 'fake_eth':
-                            return balance.get('eth', 0.0)
-                        else:
-                            return balance.get('btc', 0.0) + balance.get('eth', 0.0)
-                    return 0.0
+                    wallet = self.lootbox_system.bot.fake_currency_system.get_fake_wallet(user_id, guild_id)
+                    if currency == 'fake_btc':
+                        return wallet.get('fake_btc', 0.0)
+                    elif currency == 'fake_eth':
+                        return wallet.get('fake_eth', 0.0)
+                    elif currency == 'cartel_dollars':
+                        return wallet.get('fake_btc', 0.0) + wallet.get('fake_eth', 0.0)
+                    else:
+                        return wallet.get('fake_btc', 0.0)
                 return 0.0
             else:
                 # Use real currency system
@@ -352,13 +352,26 @@ class LootboxOpenView(discord.ui.View):
     def deduct_user_balance(self, user_id: int, guild_id: int, currency: str, amount: float):
         """Deduct amount from user's balance"""
         try:
-            if currency.startswith('fake_'):
+            if currency.startswith('fake_') or currency == 'cartel_dollars':
                 # Use fake currency system
                 if hasattr(self.lootbox_system.bot, 'fake_currency_system'):
                     if currency == 'fake_btc':
-                        self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, amount, 0.0)
+                        self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 'fake_btc', amount)
                     elif currency == 'fake_eth':
-                        self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 0.0, amount)
+                        self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 'fake_eth', amount)
+                    elif currency == 'cartel_dollars':
+                        # For CARTEL Dollars, deduct from fake_btc first, then fake_eth
+                        wallet = self.lootbox_system.bot.fake_currency_system.get_fake_wallet(user_id, guild_id)
+                        fake_btc_balance = wallet.get('fake_btc', 0)
+                        if fake_btc_balance >= amount:
+                            self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 'fake_btc', amount)
+                        else:
+                            if fake_btc_balance > 0:
+                                self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 'fake_btc', fake_btc_balance)
+                                remaining_amount = amount - fake_btc_balance
+                                self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 'fake_eth', remaining_amount)
+                            else:
+                                self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 'fake_eth', amount)
             else:
                 # Use real currency system
                 if hasattr(self.lootbox_system.bot, 'casino_system'):
@@ -373,13 +386,16 @@ class LootboxOpenView(discord.ui.View):
     def add_user_balance(self, user_id: int, guild_id: int, currency: str, amount: float):
         """Add amount to user's balance"""
         try:
-            if currency.startswith('fake_'):
+            if currency.startswith('fake_') or currency == 'cartel_dollars':
                 # Use fake currency system
                 if hasattr(self.lootbox_system.bot, 'fake_currency_system'):
                     if currency == 'fake_btc':
-                        self.lootbox_system.bot.fake_currency_system.add_balance(user_id, guild_id, amount, 0.0)
+                        self.lootbox_system.bot.fake_currency_system.add_balance(user_id, guild_id, 'fake_btc', amount)
                     elif currency == 'fake_eth':
-                        self.lootbox_system.bot.fake_currency_system.add_balance(user_id, guild_id, 0.0, amount)
+                        self.lootbox_system.bot.fake_currency_system.add_balance(user_id, guild_id, 'fake_eth', amount)
+                    elif currency == 'cartel_dollars':
+                        # For CARTEL Dollars, add to fake_btc by default
+                        self.lootbox_system.bot.fake_currency_system.add_balance(user_id, guild_id, 'fake_btc', amount)
             else:
                 # Use real currency system
                 if hasattr(self.lootbox_system.bot, 'casino_system'):
