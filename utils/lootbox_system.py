@@ -492,7 +492,7 @@ class LootboxSystem:
         animation_gif = await self.create_animated_gif(animation_frames)
         
         # Record opening
-        await self.record_opening(user_id, guild_id, lootbox_id, selected_prize, cost, {
+        await self.record_opening(user_id, guild_id, lootbox_id, selected_prize['id'], cost, {
             'prize': selected_prize,
             'lootbox_name': lootbox_config['name'],
             'animation_style': lootbox_config.get('animation_style', 'spinning'),
@@ -531,19 +531,7 @@ class LootboxSystem:
             return dict(zip(columns, result))
         return None
         
-    async def record_opening(self, user_id: int, guild_id: int, lootbox_id: int, prize: dict, cost: float, result_data: dict):
-        """Record lootbox opening in history"""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        
-        cursor.execute('''
-            INSERT INTO lootbox_history 
-            (user_id, guild_id, lootbox_id, prize_id, cost_paid, result_data, opened_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        ''', (user_id, guild_id, lootbox_id, prize['id'], cost, json.dumps(result_data), datetime.now()))
-        
-        conn.commit()
-        conn.close()
+
         
     async def award_prize(self, user_id: int, guild_id: int, prize: dict):
         """Award the selected prize to the user"""
