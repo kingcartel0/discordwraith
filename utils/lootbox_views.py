@@ -306,62 +306,7 @@ class LootboxOpenView(discord.ui.View):
             )
             await message.edit(embed=error_embed)
             
-    async def show_immediate_result(self, interaction: discord.Interaction, prize: dict, cost: float, currency: str):
-        """Show immediate lootbox result without complex animation"""
-        # Create result embed
-        result_embed = await self.lootbox_system.create_result_embed(
-            self.user, self.lootbox_config, prize, cost
-        )
-        
-        # Award the prize
-        prize_value = json.loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
-        
-        if prize['prize_type'] == 'currency':
-            try:
-                from utils.fake_currency_system import FakeCurrencySystem
-                fake_currency = FakeCurrencySystem()
-                
-                # Award currency based on type
-                if prize_value['currency'].lower() == 'fake_btc':
-                    fake_currency.add_balance(self.user.id, interaction.guild_id, btc_amount=prize_value['amount'])
-                elif prize_value['currency'].lower() == 'fake_eth':
-                    fake_currency.add_balance(self.user.id, interaction.guild_id, eth_amount=prize_value['amount'])
-                    
-                result_embed.add_field(
-                    name="💰 Currency Awarded",
-                    value=f"You received {prize_value['amount']:.8f} {prize_value['currency'].upper()}!",
-                    inline=False
-                )
-            except Exception as e:
-                result_embed.add_field(
-                    name="❌ Currency Error",
-                    value=f"Could not award currency: {str(e)}",
-                    inline=False
-                )
-            
-        elif prize['prize_type'] == 'role':
-            try:
-                role = interaction.guild.get_role(prize_value['role_id'])
-                if role:
-                    await self.user.add_roles(role)
-                    result_embed.add_field(
-                        name="✅ Role Awarded",
-                        value=f"You now have the {role.mention} role!",
-                        inline=False
-                    )
-            except:
-                result_embed.add_field(
-                    name="❌ Role Error",
-                    value="Could not award the role. Please contact an admin.",
-                    inline=False
-                )
-        
-        # Send result
-        await interaction.followup.send(
-            content=f"🎉 **{self.user.mention}** opened a **{self.lootbox_config['name']}** lootbox!",
-            embed=result_embed,
-            ephemeral=False
-        )
+
             
     async def show_spinning_animation(self, interaction: discord.Interaction, 
                                     final_prize: dict, all_prizes: List[dict]):
