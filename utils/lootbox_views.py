@@ -7,7 +7,7 @@ from typing import Optional, List
 
 class LootboxOpenView(discord.ui.View):
     def __init__(self, lootbox_system, lootbox_config: dict, user: discord.Member):
-        super().__init__(timeout=300)
+        super().__init__(timeout=None)  # No timeout for persistent views
         self.lootbox_system = lootbox_system
         self.lootbox_config = lootbox_config
         self.user = user
@@ -17,7 +17,7 @@ class LootboxOpenView(discord.ui.View):
         if hasattr(lootbox_system, 'bot'):
             lootbox_system.bot.add_view(self)
         
-    @discord.ui.button(label="🎁 Open Lootbox", style=discord.ButtonStyle.primary, emoji="🎁")
+    @discord.ui.button(label="🎁 Open Lootbox", style=discord.ButtonStyle.primary, emoji="🎁", custom_id="lootbox_open_button")
     async def open_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
         print(f"DEBUG: Lootbox button clicked by user {interaction.user.id}")
         
@@ -533,11 +533,11 @@ class LootboxOpenView(discord.ui.View):
 
 class LootboxManagementView(discord.ui.View):
     def __init__(self, lootbox_system, guild_id: int):
-        super().__init__(timeout=300)
+        super().__init__(timeout=None)  # No timeout for persistent views
         self.lootbox_system = lootbox_system
         self.guild_id = guild_id
         
-    @discord.ui.button(label="📦 Create Lootbox", style=discord.ButtonStyle.primary, emoji="📦")
+    @discord.ui.button(label="📦 Create Lootbox", style=discord.ButtonStyle.primary, emoji="📦", custom_id="lootbox_create_button")
     async def create_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             if not interaction.response.is_done():
@@ -550,7 +550,7 @@ class LootboxManagementView(discord.ui.View):
             print(f"Error sending modal: {e}")
             return
         
-    @discord.ui.button(label="🏆 Manage Prizes", style=discord.ButtonStyle.secondary, emoji="🏆")
+    @discord.ui.button(label="🏆 Manage Prizes", style=discord.ButtonStyle.secondary, emoji="🏆", custom_id="lootbox_manage_prizes_button")
     async def manage_prizes(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             if not interaction.response.is_done():
@@ -564,7 +564,7 @@ class LootboxManagementView(discord.ui.View):
             print(f"Error managing prizes: {e}")
             return
         
-    @discord.ui.button(label="📊 View Statistics", style=discord.ButtonStyle.secondary, emoji="📊")
+    @discord.ui.button(label="📊 View Statistics", style=discord.ButtonStyle.secondary, emoji="📊", custom_id="lootbox_view_stats_button")
     async def view_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             if not interaction.response.is_done():
@@ -576,7 +576,7 @@ class LootboxManagementView(discord.ui.View):
             print(f"Error viewing statistics: {e}")
             return
         
-    @discord.ui.button(label="🗑️ Delete Lootbox", style=discord.ButtonStyle.danger, emoji="🗑️")
+    @discord.ui.button(label="🗑️ Delete Lootbox", style=discord.ButtonStyle.danger, emoji="🗑️", custom_id="lootbox_delete_button")
     async def delete_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             if not interaction.response.is_done():
@@ -736,13 +736,13 @@ class CreateLootboxModal(discord.ui.Modal):
 
 class LootboxSelectView(discord.ui.View):
     def __init__(self, lootbox_system, guild_id: int, action: str):
-        super().__init__(timeout=300)
+        super().__init__(timeout=None)  # No timeout for persistent views
         self.lootbox_system = lootbox_system
         self.guild_id = guild_id
         self.action = action
         
-        # Add placeholder select
-        self.select = discord.ui.Select(placeholder="Select a lootbox...")
+        # Add placeholder select with custom ID
+        self.select = discord.ui.Select(placeholder="Select a lootbox...", custom_id=f"lootbox_select_{action}")
         self.select.callback = self.select_callback
         self.add_item(self.select)
         
