@@ -28,13 +28,44 @@ class LootboxSystem:
             'mythic': {'color': 0xff0066, 'chance': 0.1, 'name': 'Mythic', 'glow': '#ff0066'}
         }
         
-        # Animation settings
+        # Advanced animation settings
         self.spin_duration = 4.0  # seconds
         self.spin_frames = 20
         self.reel_width = 800
         self.reel_height = 200
         self.item_width = 120
         self.item_spacing = 20
+        
+        # Advanced features
+        self.streak_tracking = {}  # Track win/loss streaks for dynamic odds
+        self.heat_system = {}  # Track "hot" and "cold" lootboxes
+        self.user_luck_modifiers = {}  # Dynamic luck system
+        self.rarity_multipliers = {
+            'common': 1.0,
+            'uncommon': 1.2,
+            'rare': 1.5,
+            'epic': 2.0,
+            'legendary': 3.0,
+            'mythic': 5.0
+        }
+        
+        # Advanced visual effects
+        self.particle_effects = True
+        self.dynamic_lighting = True
+        self.holographic_effects = True
+        self.sound_simulation = True
+        
+        # Import advanced effects system
+        from .lootbox_advanced import AdvancedLootboxEffects
+        self.advanced_effects = AdvancedLootboxEffects(self)
+        
+        # Import quantum effects system
+        from .lootbox_quantum import QuantumLootboxSystem
+        self.quantum_effects = QuantumLootboxSystem(self)
+        
+        # Import neural AI system
+        from .lootbox_neural import NeuralLootboxAI
+        self.neural_ai = NeuralLootboxAI(self)
         
     def init_database(self):
         """Initialize the lootbox system database"""
@@ -238,19 +269,31 @@ class LootboxSystem:
         
         return opens_today, max_opens
         
-    async def select_prize(self, lootbox_id: int) -> Optional[dict]:
-        """Select a random prize based on rarity weights"""
+    async def select_prize(self, lootbox_id: int, user_id: int = None, guild_id: int = None) -> Optional[dict]:
+        """Select a prize using advanced dynamic odds and streak tracking"""
         prizes = await self.get_lootbox_prizes(lootbox_id)
         
         if not prizes:
             return None
+        
+        # Apply advanced dynamic odds if user provided
+        if user_id:
+            base_rarity_chances = {prize['rarity']: self.rarities[prize['rarity']]['chance'] for prize in prizes}
+            modified_chances = self.advanced_effects.calculate_dynamic_odds(user_id, guild_id, base_rarity_chances)
             
-        # Calculate weighted selection based on rarity chances and individual weights
-        weighted_prizes = []
-        for prize in prizes:
-            rarity_chance = self.rarities[prize['rarity']]['chance']
-            final_weight = rarity_chance * prize['weight']
-            weighted_prizes.append((prize, final_weight))
+            # Apply modified rarity chances
+            weighted_prizes = []
+            for prize in prizes:
+                modified_rarity_chance = modified_chances.get(prize['rarity'], self.rarities[prize['rarity']]['chance'])
+                final_weight = modified_rarity_chance * prize['weight']
+                weighted_prizes.append((prize, final_weight))
+        else:
+            # Standard selection without dynamic odds
+            weighted_prizes = []
+            for prize in prizes:
+                rarity_chance = self.rarities[prize['rarity']]['chance']
+                final_weight = rarity_chance * prize['weight']
+                weighted_prizes.append((prize, final_weight))
             
         # Select prize using weighted random
         total_weight = sum(weight for _, weight in weighted_prizes)
@@ -259,14 +302,21 @@ class LootboxSystem:
             
         rand_val = random.uniform(0, total_weight)
         current_weight = 0
+        selected_prize = None
         
         for prize, weight in weighted_prizes:
             current_weight += weight
             if rand_val <= current_weight:
-                return prize
+                selected_prize = prize
+                break
+        
+        # Update streak tracking if user provided
+        if user_id and selected_prize:
+            is_rare = selected_prize['rarity'] in ['rare', 'epic', 'legendary', 'mythic']
+            self.advanced_effects.update_user_streak(user_id, is_rare)
                 
         # Fallback to last prize
-        return weighted_prizes[-1][0] if weighted_prizes else None
+        return selected_prize if selected_prize else (weighted_prizes[-1][0] if weighted_prizes else None)
         
     async def generate_spinning_animation(self, guild_id: int, lootbox_config: dict, 
                                         final_prize: dict, prizes: List[dict]) -> List[bytes]:
