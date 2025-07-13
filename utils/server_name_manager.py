@@ -201,7 +201,7 @@ class ServerNameManager:
             if not crypto_id:
                 return crypto_name
             
-            # Check cache first (cache for 2 minutes)
+            # Check cache first (cache for 5 minutes to reduce API calls)
             cache_key = f"{crypto_id}_{format_type}"
             now = datetime.now()
             
@@ -212,6 +212,9 @@ class ServerNameManager:
             # Fetch from API
             session = await self.get_crypto_session()
             url = f"https://api.coingecko.com/api/v3/simple/price?ids={crypto_id}&vs_currencies=usd&include_24hr_change=true"
+            
+            # Add delay between requests to avoid rate limiting
+            await asyncio.sleep(0.1)
             
             async with session.get(url, timeout=aiohttp.ClientTimeout(total=5)) as response:
                 if response.status == 200:
@@ -245,11 +248,17 @@ class ServerNameManager:
                             else:
                                 formatted_price = f"${price:.6f}"
                         
-                        # Cache the result
+                        # Cache the result for 5 minutes to reduce API calls
                         self.price_cache[cache_key] = formatted_price
-                        self.cache_expiry[cache_key] = now + timedelta(minutes=2)
+                        self.cache_expiry[cache_key] = now + timedelta(minutes=5)
                         
                         return formatted_price
+                elif response.status == 429:
+                    logger.warning(f"Rate limited for {crypto_name}. Using cached value if available.")
+                    # Try to return old cached value if available
+                    if cache_key in self.price_cache:
+                        logger.info(f"Using stale cached value for {crypto_name}")
+                        return self.price_cache[cache_key]
                     
         except Exception as e:
             logger.warning(f"Failed to fetch crypto price for {crypto_name}: {e}")
