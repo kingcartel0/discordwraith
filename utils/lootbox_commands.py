@@ -15,28 +15,40 @@ class LootboxCommands:
         
     async def lootbox(self, interaction: discord.Interaction, action: str, lootbox_name: Optional[str] = None):
         """Main lootbox command"""
-        if action == "open":
-            await self.handle_open_lootbox(interaction, lootbox_name)
-        elif action == "manage":
-            await self.handle_manage_lootboxes(interaction)
-        elif action == "history":
-            await self.handle_view_history(interaction)
-        elif action == "list":
-            await self.handle_list_lootboxes(interaction)
+        try:
+            if action == "open":
+                await self.handle_open_lootbox(interaction, lootbox_name)
+            elif action == "manage":
+                await self.handle_manage_lootboxes(interaction)
+            elif action == "history":
+                await self.handle_view_history(interaction)
+            elif action == "list":
+                await self.handle_list_lootboxes(interaction)
+        except Exception as e:
+            # Handle interaction errors gracefully
+            if not interaction.response.is_done():
+                await interaction.response.send_message(f"❌ An error occurred: {str(e)}", ephemeral=True)
+            else:
+                try:
+                    await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
+                except:
+                    pass
             
     async def handle_open_lootbox(self, interaction: discord.Interaction, lootbox_name: Optional[str]):
         """Handle opening a lootbox"""
-        if not lootbox_name:
-            # Show available lootboxes
-            lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
-            
-            if not lootboxes:
-                await interaction.response.send_message(
-                    "❌ No lootboxes are available in this server!\n"
-                    "Ask a bot manager to create some lootboxes first.",
-                    ephemeral=True
-                )
-                return
+        try:
+            if not lootbox_name:
+                # Show available lootboxes
+                lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
+                
+                if not lootboxes:
+                    if not interaction.response.is_done():
+                        await interaction.response.send_message(
+                            "❌ No lootboxes are available in this server!\n"
+                            "Ask a bot manager to create some lootboxes first.",
+                            ephemeral=True
+                        )
+                    return
                 
             embed = discord.Embed(
                 title="🎁 Available Lootboxes",
@@ -62,81 +74,87 @@ class LootboxCommands:
                 )
                 
             embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            if not interaction.response.is_done():
+                await interaction.response.send_message(embed=embed, ephemeral=True)
             return
             
-        # Find the specific lootbox
-        lootbox_config = await self.lootbox_system.get_lootbox_config(interaction.guild_id, lootbox_name)
-        
-        if not lootbox_config:
-            await interaction.response.send_message(
-                f"❌ Lootbox '{lootbox_name}' not found!\n"
-                "Use `/lootbox list` to see available lootboxes.",
-                ephemeral=True
+            # Find the specific lootbox
+            lootbox_config = await self.lootbox_system.get_lootbox_config(interaction.guild_id, lootbox_name)
+            
+            if not lootbox_config:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        f"❌ Lootbox '{lootbox_name}' not found!\n"
+                        "Use `/lootbox list` to see available lootboxes.",
+                        ephemeral=True
+                    )
+                return
+                
+            # Create the opening interface
+            view = LootboxOpenView(self.lootbox_system, lootbox_config, interaction.user)
+            
+            # Create attractive lootbox embed
+            embed = discord.Embed(
+                title=f"🎁 {lootbox_config['name']}",
+                description=lootbox_config['description'] or "A mysterious lootbox awaits!",
+                color=0xFFD700
             )
-            return
             
-        # Create the opening interface
-        view = LootboxOpenView(self.lootbox_system, lootbox_config, interaction.user)
-        
-        # Create attractive lootbox embed
-        embed = discord.Embed(
-            title=f"🎁 {lootbox_config['name']}",
-            description=lootbox_config['description'] or "A mysterious lootbox awaits!",
-            color=0xFFD700
-        )
-        
-        # Add lootbox info
-        embed.add_field(
-            name="💰 Cost",
-            value=f"{lootbox_config['cost_amount']:.8f} {lootbox_config['cost_currency'].upper()}",
-            inline=True
-        )
-        
-        # Check daily limit
-        opens_today, max_opens = await self.lootbox_system.check_daily_limit(
-            interaction.user.id, interaction.guild_id, lootbox_config['id']
-        )
-        
-        embed.add_field(
-            name="📅 Daily Limit",
-            value=f"{opens_today}/{max_opens} used",
-            inline=True
-        )
-        
-        # Add prize count
-        prizes = await self.lootbox_system.get_lootbox_prizes(lootbox_config['id'])
-        embed.add_field(
-            name="🏆 Prizes",
-            value=f"{len(prizes)} different prizes",
-            inline=True
-        )
-        
-        # Add rarity breakdown
-        rarity_counts = {}
-        for prize in prizes:
-            rarity_counts[prize['rarity']] = rarity_counts.get(prize['rarity'], 0) + 1
-            
-        if rarity_counts:
-            rarity_text = []
-            for rarity in ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']:
-                if rarity in rarity_counts:
-                    rarity_info = self.lootbox_system.rarities[rarity]
-                    rarity_text.append(f"{rarity_info['name']}: {rarity_counts[rarity]} ({rarity_info['chance']}%)")
-                    
+            # Add lootbox info
             embed.add_field(
-                name="✨ Rarity Distribution",
-                value="\n".join(rarity_text),
-                inline=False
+                name="💰 Cost",
+                value=f"{lootbox_config['cost_amount']:.8f} {lootbox_config['cost_currency'].upper()}",
+                inline=True
             )
             
-        # Custom image
-        if lootbox_config.get('custom_image_url'):
-            embed.set_thumbnail(url=lootbox_config['custom_image_url'])
+            # Check daily limit
+            opens_today, max_opens = await self.lootbox_system.check_daily_limit(
+                interaction.user.id, interaction.guild_id, lootbox_config['id']
+            )
             
-        embed.set_footer(text="Click the button below to open this lootbox!")
-        
-        await interaction.response.send_message(embed=embed, view=view, ephemeral=False)
+            embed.add_field(
+                name="📅 Daily Limit",
+                value=f"{opens_today}/{max_opens} used",
+                inline=True
+            )
+            
+            # Add prize count
+            prizes = await self.lootbox_system.get_lootbox_prizes(lootbox_config['id'])
+            embed.add_field(
+                name="🏆 Prizes",
+                value=f"{len(prizes)} different prizes",
+                inline=True
+            )
+            
+            # Add rarity breakdown
+            rarity_counts = {}
+            for prize in prizes:
+                rarity_counts[prize['rarity']] = rarity_counts.get(prize['rarity'], 0) + 1
+                
+            if rarity_counts:
+                rarity_text = []
+                for rarity in ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']:
+                    if rarity in rarity_counts:
+                        rarity_info = self.lootbox_system.rarities[rarity]
+                        rarity_text.append(f"{rarity_info['name']}: {rarity_counts[rarity]} ({rarity_info['chance']}%)")
+                        
+                embed.add_field(
+                    name="✨ Rarity Distribution",
+                    value="\n".join(rarity_text),
+                    inline=False
+                )
+                
+            # Custom image
+            if lootbox_config.get('custom_image_url'):
+                embed.set_thumbnail(url=lootbox_config['custom_image_url'])
+            
+            # Send the lootbox interface
+            if not interaction.response.is_done():
+                await interaction.response.send_message(embed=embed, view=view, ephemeral=False)
+                
+        except Exception as e:
+            if not interaction.response.is_done():
+                await interaction.response.send_message(f"❌ Error opening lootbox: {str(e)}", ephemeral=True)
         
     async def handle_manage_lootboxes(self, interaction: discord.Interaction):
         """Handle lootbox management (bot managers only)"""
