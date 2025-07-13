@@ -269,6 +269,36 @@ class LootboxSystem:
         
         return opens_today, max_opens
         
+    async def reset_daily_limit(self, user_id: int, guild_id: int, lootbox_id: int = None) -> bool:
+        """Reset user's daily lootbox limit(s). If lootbox_id is None, resets all lootboxes."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        try:
+            if lootbox_id is None:
+                # Reset all lootboxes for the user in this guild
+                cursor.execute('''
+                    UPDATE lootbox_daily_limits 
+                    SET opens_today = 0, last_reset_date = DATE('now')
+                    WHERE user_id = ? AND guild_id = ?
+                ''', (user_id, guild_id))
+            else:
+                # Reset specific lootbox
+                cursor.execute('''
+                    UPDATE lootbox_daily_limits 
+                    SET opens_today = 0, last_reset_date = DATE('now')
+                    WHERE user_id = ? AND guild_id = ? AND lootbox_id = ?
+                ''', (user_id, guild_id, lootbox_id))
+            
+            conn.commit()
+            return True
+            
+        except Exception as e:
+            print(f"Error resetting daily limit: {e}")
+            return False
+        finally:
+            conn.close()
+        
     async def select_prize(self, lootbox_id: int, user_id: int = None, guild_id: int = None) -> Optional[dict]:
         """Select a prize using advanced dynamic odds and streak tracking"""
         prizes = await self.get_lootbox_prizes(lootbox_id)

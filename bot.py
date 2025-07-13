@@ -3237,6 +3237,107 @@ async def lootbox_prizes_command(interaction: discord.Interaction, lootbox_name:
 
 # Telegram monitor command removed to make room for lootbox commands
 
+@bot.tree.command(name="lootbox-reset", description="🔄 Reset daily lootbox limits (Bot Managers only)")
+@app_commands.describe(
+    target_user="User to reset limits for (optional, defaults to yourself)",
+    lootbox_name="Specific lootbox to reset (optional, resets all if not specified)"
+)
+async def lootbox_reset_command(interaction: discord.Interaction, target_user: Optional[discord.Member] = None, lootbox_name: Optional[str] = None):
+    """Reset daily lootbox limits for bot managers"""
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can reset lootbox daily limits.",
+            color=discord.Color.red()
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        from utils.lootbox_system import LootboxSystem
+        
+        # Initialize lootbox system
+        lootbox_system = LootboxSystem(bot)
+        
+        # Determine target user (defaults to command user)
+        user_to_reset = target_user if target_user else interaction.user
+        
+        # Get lootbox ID if specific lootbox requested
+        lootbox_id = None
+        if lootbox_name:
+            lootbox_config = await lootbox_system.get_lootbox_config(interaction.guild.id, lootbox_name)
+            if not lootbox_config:
+                embed = discord.Embed(
+                    title="❌ Lootbox Not Found",
+                    description=f"Lootbox '{lootbox_name}' not found in this server.",
+                    color=discord.Color.red()
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            lootbox_id = lootbox_config['id']
+        
+        # Reset daily limits
+        success = await lootbox_system.reset_daily_limit(
+            user_to_reset.id, 
+            interaction.guild.id, 
+            lootbox_id
+        )
+        
+        if success:
+            embed = discord.Embed(
+                title="✅ Daily Limits Reset",
+                description=f"Successfully reset daily lootbox limits for {user_to_reset.mention}",
+                color=discord.Color.green()
+            )
+            
+            if lootbox_name:
+                embed.add_field(
+                    name="🎁 Lootbox",
+                    value=f"**{lootbox_name}**",
+                    inline=True
+                )
+            else:
+                embed.add_field(
+                    name="🎁 Scope",
+                    value="**All lootboxes**",
+                    inline=True
+                )
+            
+            embed.add_field(
+                name="👤 Reset By",
+                value=f"{interaction.user.mention}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="⏰ Reset Time",
+                value=f"<t:{int(discord.utils.utcnow().timestamp())}:R>",
+                inline=True
+            )
+            
+            embed.set_footer(text="User can now open lootboxes again today")
+            
+        else:
+            embed = discord.Embed(
+                title="❌ Reset Failed",
+                description="Failed to reset daily lootbox limits. Please try again.",
+                color=discord.Color.red()
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in lootbox-reset command: {e}")
+        embed = discord.Embed(
+            title="❌ Command Error",
+            description="An error occurred while resetting lootbox limits.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
 @bot.tree.command(name="status", description="Check your current verification status")
 async def slash_status(interaction: discord.Interaction):
     """Slash command version of status"""
