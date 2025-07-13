@@ -323,66 +323,97 @@ class LootboxSystem:
         """Generate high-quality frames for the spinning lootbox animation"""
         frames = []
         
-        # Create a pool of items for the reel (including duplicates for smooth animation)
+        # Create a pool of items for the reel (including duplicates for ultra-smooth animation)
         reel_items = []
-        for _ in range(100):  # More items for smoother animation
-            if random.random() < 0.15:  # 15% chance to show the final prize
+        for _ in range(150):  # More items for ultra-smooth animation
+            if random.random() < 0.1:  # 10% chance to show the final prize
                 reel_items.append(final_prize)
             else:
                 reel_items.append(random.choice(prizes))
                 
         # Ensure final prize is at the winning position
-        winning_position = 50  # Middle of the reel
+        winning_position = 75  # Middle of the reel
         reel_items[winning_position] = final_prize
         
-        # Generate more animation frames for smoother motion
-        frame_count = 45  # Increased frame count for smoother animation
+        # Generate more animation frames for ultra-smooth motion
+        frame_count = 75  # Ultra-smooth frame count for seamless premium experience
         
         # Pre-calculate the final position where the winning prize should be centered
         final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
         
+        # Track total distance traveled for smooth motion
+        total_distance = 0
+        
         for frame in range(frame_count):
-            # Calculate spin speed with sophisticated easing
+            # Calculate spin speed with improved easing
             progress = frame / frame_count
             
-            # Three-phase animation with smooth transitions
-            if progress < 0.2:
-                # Fast spinning phase
-                speed = 1.5
-                eased_progress = progress / 0.2
-            elif progress < 0.6:
-                # Medium spinning phase
-                speed = 1.0 - (progress - 0.2) * 0.5  # Gradually slow down
-                eased_progress = 0.2 + (progress - 0.2) * 0.6
+            # Ultra-smooth five-phase animation for seamless experience
+            if progress < 0.12:
+                # Initial acceleration phase - smoother start
+                speed_multiplier = 1.8 + (progress / 0.12) * 2.2  # Accelerate to 4.0x
+                eased_progress = progress / 0.12
+            elif progress < 0.45:
+                # Fast spinning phase with consistent speed
+                speed_multiplier = 4.0  # Faster consistent speed
+                eased_progress = 0.12 + (progress - 0.12) * 0.33
+            elif progress < 0.75:
+                # Gradual deceleration phase
+                decel_progress = (progress - 0.45) / 0.3
+                # Ultra-smooth deceleration curve
+                speed_multiplier = 4.0 * (1 - decel_progress * 0.65)  # Slow down to 1.4x
+                eased_progress = 0.45 + decel_progress * 0.3
+            elif progress < 0.92:
+                # Fine deceleration phase
+                fine_decel_progress = (progress - 0.75) / 0.17
+                # Smooth transition to final phase
+                speed_multiplier = 1.4 * (1 - fine_decel_progress * 0.8)  # Slow to 0.28x
+                eased_progress = 0.75 + fine_decel_progress * 0.17
             else:
-                # Slow down and precisely land on winning position
-                slow_progress = (progress - 0.6) / 0.4
-                # Cubic ease-out for smooth deceleration
-                speed = 0.7 * (1 - slow_progress ** 3)
-                eased_progress = 0.8 + slow_progress * 0.2
+                # Final precision landing phase - ultra-smooth
+                land_progress = (progress - 0.92) / 0.08
+                # Ultra-smooth exponential ease-out
+                ease_curve = 1 - (1 - land_progress) ** 6
+                speed_multiplier = 0.28 * (1 - ease_curve)  # Nearly stop
+                eased_progress = 0.92 + land_progress * 0.08
             
-            # Calculate offset position
-            if progress < 0.75:
-                # Normal spinning motion
-                base_offset = frame * 25 * speed
-                offset = base_offset % (len(reel_items) * (self.item_width + self.item_spacing))
+            # Calculate movement distance for this frame
+            item_total_width = self.item_width + self.item_spacing
+            
+            if progress < 0.94:
+                # Normal spinning motion with ultra-smooth velocity
+                distance_increment = 35 * speed_multiplier
+                total_distance += distance_increment
+                offset = total_distance % (len(reel_items) * item_total_width)
             else:
-                # Final phase - ease to exact winning position
-                ease_progress = (progress - 0.75) / 0.25
-                # Smooth ease-out curve
-                ease_curve = 1 - (1 - ease_progress) ** 3
+                # Final phase - ultra-precise positioning to winning position
+                land_progress = (progress - 0.94) / 0.06
+                # Ultra-smooth septic ease-out for perfect landing
+                ease_curve = 1 - (1 - land_progress) ** 7
                 
-                # Calculate current position
-                current_base = frame * 25 * speed
-                current_offset = current_base % (len(reel_items) * (self.item_width + self.item_spacing))
+                # Calculate current spinning position
+                current_offset = total_distance % (len(reel_items) * item_total_width)
                 
-                # Interpolate to final position
-                offset = current_offset + (final_offset - current_offset) * ease_curve
+                # Find the closest path to the winning position with pixel-perfect accuracy
+                target_offset = final_offset % (len(reel_items) * item_total_width)
+                
+                # Calculate the shortest path (considering wrapping)
+                diff = target_offset - current_offset
+                if diff > len(reel_items) * item_total_width / 2:
+                    diff -= len(reel_items) * item_total_width
+                elif diff < -len(reel_items) * item_total_width / 2:
+                    diff += len(reel_items) * item_total_width
+                
+                # Ultra-smooth interpolation to final position
+                offset = current_offset + (diff * ease_curve)
                 
             frame_image = await self.create_reel_frame(reel_items, offset, progress)
             frames.append(frame_image)
             
-        return frames
+        # Generate final screenshot when animation ends with winning card highlighted
+        final_screenshot = await self.create_final_screenshot(reel_items, final_offset, final_prize)
+        
+        return frames, final_screenshot
         
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float) -> bytes:
         """Create a single frame of the spinning reel"""
@@ -397,24 +428,38 @@ class LootboxSystem:
             gradient.paste((40, 40, 60, alpha), (0, y, self.reel_width, y + 1))
         img.paste(gradient, (0, 0))
         
-        # Draw selection indicator (center line) - more visible when stopped
+        # Draw ultra-premium selection indicator with dynamic effects
         center_x = self.reel_width // 2
-        if progress > 0.8:  # Make indicator more prominent when animation is ending
-            # Draw winning selection box
-            selection_width = self.item_width + 10
-            selection_height = self.reel_height - 40
+        if progress > 0.90:  # Ultra-premium indicator when animation is ending
+            # Draw winning selection box with glow effect
+            selection_width = self.item_width + 16
+            selection_height = self.reel_height - 30
             selection_x = center_x - selection_width // 2
-            selection_y = 20
+            selection_y = 15
             
-            # Draw selection box outline
+            # Draw outer glow effect
+            for i in range(3):
+                glow_alpha = 100 - (i * 30)
+                draw.rectangle([(selection_x - i*2, selection_y - i*2), 
+                              (selection_x + selection_width + i*2, selection_y + selection_height + i*2)], 
+                              outline=(255, 215, 0, glow_alpha), width=2)
+            
+            # Draw main selection box outline with premium gold
             draw.rectangle([(selection_x, selection_y), (selection_x + selection_width, selection_y + selection_height)], 
-                          outline=(255, 215, 0, 200), width=4)  # Gold outline
+                          outline=(255, 215, 0, 255), width=5)  # Thicker gold outline
             
-            # Draw center line
-            draw.line([(center_x, 0), (center_x, self.reel_height)], fill=(255, 215, 0, 180), width=2)
+            # Draw animated center line with pulse effect
+            pulse_intensity = int(180 + 75 * abs(progress - 0.97) * 30)  # Pulse effect
+            draw.line([(center_x, 0), (center_x, self.reel_height)], 
+                     fill=(255, 215, 0, pulse_intensity), width=3)
+        elif progress > 0.5:
+            # Subtle indicator during deceleration
+            draw.line([(center_x, 0), (center_x, self.reel_height)], 
+                     fill=(255, 255, 255, 120), width=2)
         else:
-            # Normal center line during spinning
-            draw.line([(center_x, 0), (center_x, self.reel_height)], fill=(255, 255, 255, 80), width=2)
+            # Very subtle indicator during fast spinning
+            draw.line([(center_x, 0), (center_x, self.reel_height)], 
+                     fill=(255, 255, 255, 60), width=1)
         
         # Draw items
         for i, item in enumerate(items):
@@ -426,16 +471,251 @@ class LootboxSystem:
                 
             await self.draw_item(draw, item, item_x, progress)
         
-        # Add very subtle motion blur only during fast spinning (reduced blur)
-        if progress < 0.2:  # Only blur during very fast phase
-            blur_strength = max(0.3, (1 - progress * 5) * 0.5)  # Much less blur
+        # Add sophisticated motion blur and particle effects for premium feel
+        if progress < 0.5:  # Blur during spinning phases
+            if progress < 0.15:
+                # Heavy blur during acceleration
+                blur_strength = max(1.2, (1 - progress * 6) * 2.5)
+            elif progress < 0.4:
+                # Medium blur during fast spinning
+                blur_strength = max(0.7, (1 - progress * 2.5) * 1.8)
+            else:
+                # Light blur during deceleration
+                blur_strength = max(0.3, (1 - progress * 2) * 1.0)
+            
             img = img.filter(ImageFilter.GaussianBlur(radius=blur_strength))
+        
+        # Add premium particle effects for epic+ rarities
+        if progress > 0.9:  # Only when nearly stopped
+            await self.add_premium_particles(img, progress)
         
         # Convert to bytes
         buffer = io.BytesIO()
         img.save(buffer, format='PNG')
         buffer.seek(0)
         return buffer.getvalue()
+        
+    async def add_premium_particles(self, img, progress):
+        """Add premium particle effects for enhanced visual appeal"""
+        import random
+        from PIL import ImageDraw
+        
+        draw = ImageDraw.Draw(img)
+        
+        # Add floating particles for premium feel
+        particle_count = 8
+        for i in range(particle_count):
+            x = random.randint(0, img.width)
+            y = random.randint(0, img.height)
+            size = random.randint(2, 6)
+            
+            # Golden particles
+            alpha = int(150 * (1 - progress))
+            draw.ellipse([(x, y), (x + size, y + size)], 
+                        fill=(255, 215, 0, alpha))
+    
+    async def create_final_screenshot(self, reel_items: List[dict], final_offset: float, final_prize: dict) -> bytes:
+        """Create a beautiful screenshot of the winning card with premium effects"""
+        # Create a focused image showing just the winning area
+        screenshot_width = 400
+        screenshot_height = 300
+        
+        # Create premium background
+        img = Image.new('RGBA', (screenshot_width, screenshot_height), (15, 15, 25, 255))
+        draw = ImageDraw.Draw(img)
+        
+        # Draw premium gradient background
+        for y in range(screenshot_height):
+            progress = y / screenshot_height
+            # Create a premium dark gradient
+            r = int(15 + 25 * progress)
+            g = int(15 + 30 * progress)
+            b = int(25 + 35 * progress)
+            draw.line([(0, y), (screenshot_width, y)], fill=(r, g, b, 255))
+        
+        # Calculate winning card position (centered)
+        card_width = 120
+        card_height = 200
+        card_x = (screenshot_width - card_width) // 2
+        card_y = (screenshot_height - card_height) // 2
+        
+        # Get rarity info for premium effects
+        rarity = self.rarities.get(final_prize['rarity'], self.rarities['common'])
+        
+        # Draw multiple glow layers for premium effect
+        for i in range(8):
+            glow_size = 15 + (i * 3)
+            glow_alpha = 60 - (i * 6)
+            glow_x = card_x - glow_size
+            glow_y = card_y - glow_size
+            glow_w = card_width + (glow_size * 2)
+            glow_h = card_height + (glow_size * 2)
+            
+            draw.rounded_rectangle([(glow_x, glow_y), (glow_x + glow_w, glow_y + glow_h)], 
+                                 radius=15, fill=(*self.hex_to_rgb(rarity['glow']), glow_alpha))
+        
+        # Draw premium card background
+        draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
+                             radius=12, fill=(30, 30, 40, 255))
+        
+        # Draw rarity border with thickness based on rarity
+        border_thickness = {'common': 2, 'uncommon': 3, 'rare': 4, 'epic': 5, 'legendary': 6, 'mythic': 8}
+        thickness = border_thickness.get(final_prize['rarity'], 2)
+        
+        draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
+                             radius=12, outline=(*self.hex_to_rgb(rarity['glow']), 255), 
+                             width=thickness)
+        
+        # Draw premium item image if available
+        image_area_height = 80
+        image_y = card_y + 30
+        
+        if final_prize.get('custom_image_url'):
+            try:
+                import requests
+                response = requests.get(final_prize['custom_image_url'], timeout=5)
+                if response.status_code == 200:
+                    item_image = Image.open(io.BytesIO(response.content))
+                    item_image = item_image.resize((card_width - 20, image_area_height), Image.Resampling.LANCZOS)
+                    
+                    # Apply premium rarity tint
+                    if item_image.mode == 'RGBA':
+                        tint_overlay = Image.new('RGBA', item_image.size, (*self.hex_to_rgb(rarity['glow']), 40))
+                        item_image = Image.alpha_composite(item_image, tint_overlay)
+                    
+                    img.paste(item_image, (card_x + 10, image_y), item_image if item_image.mode == 'RGBA' else None)
+            except Exception:
+                # Draw premium default icon
+                await self.draw_premium_default_icon(draw, final_prize, card_x + 10, image_y, card_width - 20, image_area_height, rarity)
+        else:
+            # Draw premium default icon
+            await self.draw_premium_default_icon(draw, final_prize, card_x + 10, image_y, card_width - 20, image_area_height, rarity)
+        
+        # Draw premium item name
+        try:
+            font_large = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
+            font_small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 12)
+        except:
+            font_large = ImageFont.load_default()
+            font_small = ImageFont.load_default()
+        
+        # Item name with premium styling
+        name_text = final_prize['name']
+        name_y = image_y + image_area_height + 20
+        
+        # Draw text with premium outline
+        name_bbox = draw.textbbox((0, 0), name_text, font=font_large)
+        name_width = name_bbox[2] - name_bbox[0]
+        name_x = card_x + (card_width - name_width) // 2
+        
+        # Draw text outline
+        for dx in [-2, -1, 0, 1, 2]:
+            for dy in [-2, -1, 0, 1, 2]:
+                if dx != 0 or dy != 0:
+                    draw.text((name_x + dx, name_y + dy), name_text, fill=(0, 0, 0, 255), font=font_large)
+        
+        # Draw main text
+        draw.text((name_x, name_y), name_text, fill=(255, 255, 255, 255), font=font_large)
+        
+        # Draw rarity text
+        rarity_text = final_prize['rarity'].upper()
+        rarity_y = name_y + 30
+        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_small)
+        rarity_width = rarity_bbox[2] - rarity_bbox[0]
+        rarity_x = card_x + (card_width - rarity_width) // 2
+        
+        # Draw rarity text with rarity color
+        draw.text((rarity_x, rarity_y), rarity_text, fill=(*self.hex_to_rgb(rarity['glow']), 255), font=font_small)
+        
+        # Add premium "WINNER!" text
+        winner_text = "★ WINNER! ★"
+        try:
+            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 20)
+        except:
+            winner_font = ImageFont.load_default()
+        
+        winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
+        winner_width = winner_bbox[2] - winner_bbox[0]
+        winner_x = (screenshot_width - winner_width) // 2
+        winner_y = 20
+        
+        # Draw winner text with gold glow
+        for dx in [-2, -1, 0, 1, 2]:
+            for dy in [-2, -1, 0, 1, 2]:
+                if dx != 0 or dy != 0:
+                    draw.text((winner_x + dx, winner_y + dy), winner_text, fill=(255, 215, 0, 180), font=winner_font)
+        
+        draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 255, 255), font=winner_font)
+        
+        # Convert to bytes
+        buffer = io.BytesIO()
+        img.save(buffer, format='PNG')
+        buffer.seek(0)
+        return buffer.getvalue()
+        
+    async def draw_premium_default_icon(self, draw, item: dict, x: int, y: int, width: int, height: int, rarity: dict):
+        """Draw a premium default icon for items without custom images"""
+        # Create a premium icon based on prize type
+        center_x = x + width // 2
+        center_y = y + height // 2
+        
+        # Draw icon based on prize type
+        if item['prize_type'] == 'currency':
+            # Draw coin icon
+            coin_size = min(width, height) // 2
+            draw.ellipse([(center_x - coin_size, center_y - coin_size), 
+                         (center_x + coin_size, center_y + coin_size)], 
+                        fill=(*self.hex_to_rgb(rarity['glow']), 200))
+            draw.ellipse([(center_x - coin_size, center_y - coin_size), 
+                         (center_x + coin_size, center_y + coin_size)], 
+                        outline=(255, 255, 255, 255), width=3)
+            
+            # Draw dollar sign
+            try:
+                icon_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 24)
+            except:
+                icon_font = ImageFont.load_default()
+            
+            dollar_text = "$"
+            dollar_bbox = draw.textbbox((0, 0), dollar_text, font=icon_font)
+            dollar_width = dollar_bbox[2] - dollar_bbox[0]
+            dollar_height = dollar_bbox[3] - dollar_bbox[1]
+            dollar_x = center_x - dollar_width // 2
+            dollar_y = center_y - dollar_height // 2
+            
+            draw.text((dollar_x, dollar_y), dollar_text, fill=(255, 255, 255, 255), font=icon_font)
+            
+        elif item['prize_type'] == 'role':
+            # Draw crown icon
+            crown_points = [
+                (center_x - 30, center_y + 10),
+                (center_x - 20, center_y - 20),
+                (center_x - 10, center_y - 10),
+                (center_x, center_y - 25),
+                (center_x + 10, center_y - 10),
+                (center_x + 20, center_y - 20),
+                (center_x + 30, center_y + 10),
+                (center_x + 25, center_y + 15),
+                (center_x - 25, center_y + 15)
+            ]
+            draw.polygon(crown_points, fill=(*self.hex_to_rgb(rarity['glow']), 200))
+            draw.polygon(crown_points, outline=(255, 255, 255, 255), width=2)
+            
+        else:
+            # Draw gift box icon
+            box_size = min(width, height) // 2
+            draw.rectangle([(center_x - box_size, center_y - box_size), 
+                          (center_x + box_size, center_y + box_size)], 
+                         fill=(*self.hex_to_rgb(rarity['glow']), 200))
+            draw.rectangle([(center_x - box_size, center_y - box_size), 
+                          (center_x + box_size, center_y + box_size)], 
+                         outline=(255, 255, 255, 255), width=3)
+            
+            # Draw bow
+            draw.line([(center_x - box_size, center_y), (center_x + box_size, center_y)], 
+                     fill=(255, 255, 255, 255), width=3)
+            draw.line([(center_x, center_y - box_size), (center_x, center_y + box_size)], 
+                     fill=(255, 255, 255, 255), width=3)
         
     async def draw_item(self, draw, item: dict, x: float, progress: float):
         """Draw a single item on the reel with enhanced visuals"""
@@ -591,16 +871,20 @@ class LootboxSystem:
         # Create high-quality animated GIF with variable frame duration
         output = io.BytesIO()
         if pil_frames:
-            # Variable frame durations for better animation feel
+            # Variable frame durations for seamless animation feel
             durations = []
             for i in range(len(pil_frames)):
                 progress = i / len(pil_frames)
-                if progress < 0.6:
-                    durations.append(100)  # Fast spinning
-                elif progress < 0.8:
-                    durations.append(120)  # Medium speed
+                if progress < 0.12:
+                    durations.append(80)   # Fast start
+                elif progress < 0.45:
+                    durations.append(60)   # Very fast spinning
+                elif progress < 0.75:
+                    durations.append(85)   # Gradual slowdown
+                elif progress < 0.92:
+                    durations.append(120)  # Fine deceleration
                 else:
-                    durations.append(200)  # Slow down at end
+                    durations.append(250)  # Slow precision landing
             
             pil_frames[0].save(
                 output,
@@ -681,7 +965,7 @@ class LootboxSystem:
         print(f"DEBUG: Selected prize: {selected_prize}")
         
         # Generate animation
-        animation_frames = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
+        animation_frames, final_screenshot = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
         animation_gif = await self.create_animated_gif(animation_frames)
         
         # Record opening
@@ -702,6 +986,7 @@ class LootboxSystem:
             'lootbox_name': lootbox_config['name'],
             'prize': selected_prize,
             'animation_gif': animation_gif,
+            'final_screenshot': final_screenshot,
             'cost_paid': cost,
             'currency': lootbox_config['cost_currency'],
             'remaining_opens': max_opens - opens_today - 1
