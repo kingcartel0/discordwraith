@@ -295,7 +295,6 @@ class LootboxOpenView(discord.ui.View):
                     
                     # Wait for animation to finish, then replace with screenshot
                     if result.get('final_screenshot'):
-                        import asyncio
                         await asyncio.sleep(6)  # Wait for animation to complete seamlessly
                         
                         # Create new embed with screenshot
