@@ -15,12 +15,19 @@ class LootboxOpenView(discord.ui.View):
         
     @discord.ui.button(label="🎁 Open Lootbox", style=discord.ButtonStyle.primary, emoji="🎁")
     async def open_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
+        # Immediately acknowledge interaction to prevent timeout
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.defer()
+        except:
+            return
+            
         if interaction.user.id != self.user.id:
-            await interaction.response.send_message("This lootbox can only be opened by the user who requested it!", ephemeral=True)
+            await interaction.followup.send("This lootbox can only be opened by the user who requested it!", ephemeral=True)
             return
             
         if self.is_opening:
-            await interaction.response.send_message("Please wait for the current opening to finish!", ephemeral=True)
+            await interaction.followup.send("Please wait for the current opening to finish!", ephemeral=True)
             return
             
         self.is_opening = True
@@ -35,7 +42,7 @@ class LootboxOpenView(discord.ui.View):
             )
             
             if opens_today >= max_opens:
-                await interaction.response.send_message(
+                await interaction.followup.send(
                     f"❌ You've reached your daily limit of {max_opens} opens for this lootbox! Try again tomorrow.",
                     ephemeral=True
                 )
@@ -48,7 +55,7 @@ class LootboxOpenView(discord.ui.View):
             # Check user balance
             user_balance = self.get_user_balance(self.user.id, interaction.guild_id, currency)
             if user_balance < cost:
-                await interaction.response.send_message(
+                await interaction.followup.send(
                     f"❌ Insufficient balance! You need {cost:.8f} {currency.upper()} but only have {user_balance:.8f}",
                     ephemeral=True
                 )
@@ -60,14 +67,14 @@ class LootboxOpenView(discord.ui.View):
             # Select prize
             prize = await self.lootbox_system.select_prize(self.lootbox_config['id'])
             if not prize:
-                await interaction.response.send_message("❌ No prizes configured for this lootbox!", ephemeral=True)
+                await interaction.followup.send("❌ No prizes configured for this lootbox!", ephemeral=True)
                 return
                 
             # Get all prizes for animation
             all_prizes = await self.lootbox_system.get_lootbox_prizes(self.lootbox_config['id'])
             
             # Initial response
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 f"🎁 **{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox!\n"
                 f"💰 Cost: {cost:.8f} {currency.upper()}\n"
                 f"🎲 Spinning the wheel of fortune...",
