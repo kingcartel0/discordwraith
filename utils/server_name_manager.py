@@ -47,6 +47,8 @@ class ServerNameManager:
             'xmr': 'monero',
             'ton': 'the-open-network',
             'toncoin': 'the-open-network',
+            'usdt': 'tether',
+            'tether': 'tether',
             'bnb': 'binancecoin',
             'binance': 'binancecoin',
             'cardano': 'cardano',
