@@ -18,14 +18,14 @@ class LootboxSystem:
         self.db_path = "lootbox_system.db"
         self.init_database()
         
-        # Rarity configuration with colors and chances
+        # Rarity configuration with colors and chances (Generous odds for exciting gameplay)
         self.rarities = {
-            'common': {'color': 0x808080, 'chance': 60.0, 'name': 'Common', 'glow': '#808080'},
-            'uncommon': {'color': 0x00ff00, 'chance': 25.0, 'name': 'Uncommon', 'glow': '#00ff00'},
-            'rare': {'color': 0x0099ff, 'chance': 10.0, 'name': 'Rare', 'glow': '#0099ff'},
-            'epic': {'color': 0x9933ff, 'chance': 4.0, 'name': 'Epic', 'glow': '#9933ff'},
-            'legendary': {'color': 0xff9900, 'chance': 0.9, 'name': 'Legendary', 'glow': '#ff9900'},
-            'mythic': {'color': 0xff0066, 'chance': 0.1, 'name': 'Mythic', 'glow': '#ff0066'}
+            'common': {'color': 0x808080, 'chance': 40.0, 'name': 'Common', 'glow': '#808080'},
+            'uncommon': {'color': 0x00ff00, 'chance': 30.0, 'name': 'Uncommon', 'glow': '#00ff00'},
+            'rare': {'color': 0x0099ff, 'chance': 18.0, 'name': 'Rare', 'glow': '#0099ff'},
+            'epic': {'color': 0x9933ff, 'chance': 7.0, 'name': 'Epic', 'glow': '#9933ff'},
+            'legendary': {'color': 0xff9900, 'chance': 4.0, 'name': 'Legendary', 'glow': '#ff9900'},
+            'mythic': {'color': 0xff0066, 'chance': 1.0, 'name': 'Mythic', 'glow': '#ff0066'}
         }
         
         # Advanced animation settings
