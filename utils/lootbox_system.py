@@ -439,15 +439,42 @@ class LootboxSystem:
         from utils.fake_currency_system import FakeCurrencySystem
         fake_currency = FakeCurrencySystem()
         
-        balance = fake_currency.get_balance(user_id, guild_id)
+        wallet = fake_currency.get_fake_wallet(user_id, guild_id)
         cost = lootbox_config['cost_amount']
         
-        # Check balance
-        if balance.get('fake_btc', 0) < cost:
-            raise ValueError(f"Insufficient balance! Need {cost:.8f} fake_btc, have {balance.get('fake_btc', 0):.8f}")
+        # Check balance for the specific currency
+        cost_currency = lootbox_config['cost_currency']
+        if cost_currency == 'fake_btc':
+            user_balance = wallet.get('fake_btc', 0)
+        elif cost_currency == 'fake_eth':
+            user_balance = wallet.get('fake_eth', 0)
+        elif cost_currency == 'cartel_dollars':
+            user_balance = wallet.get('fake_btc', 0) + wallet.get('fake_eth', 0)  # Combined balance
+        else:
+            user_balance = wallet.get('fake_btc', 0)  # Default to fake_btc
         
-        # Deduct cost
-        fake_currency.subtract_balance(user_id, guild_id, 'fake_btc', cost)
+        # Check balance
+        if user_balance < cost:
+            raise ValueError(f"Insufficient balance! Need {cost:.8f} {cost_currency}, have {user_balance:.8f}")
+        
+        # Deduct cost from the appropriate currency
+        if cost_currency in ['fake_btc', 'fake_eth']:
+            fake_currency.subtract_balance(user_id, guild_id, cost_currency, cost)
+        elif cost_currency == 'cartel_dollars':
+            # For CARTEL Dollars, deduct from fake_btc first, then fake_eth if needed
+            fake_btc_balance = wallet.get('fake_btc', 0)
+            if fake_btc_balance >= cost:
+                fake_currency.subtract_balance(user_id, guild_id, 'fake_btc', cost)
+            else:
+                # Use all fake_btc, then remaining from fake_eth
+                if fake_btc_balance > 0:
+                    fake_currency.subtract_balance(user_id, guild_id, 'fake_btc', fake_btc_balance)
+                    remaining_cost = cost - fake_btc_balance
+                    fake_currency.subtract_balance(user_id, guild_id, 'fake_eth', remaining_cost)
+                else:
+                    fake_currency.subtract_balance(user_id, guild_id, 'fake_eth', cost)
+        else:
+            fake_currency.subtract_balance(user_id, guild_id, 'fake_btc', cost)  # Default fallback
         
         # Select prize
         prizes = await self.get_lootbox_prizes(lootbox_id)
