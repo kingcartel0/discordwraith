@@ -435,12 +435,9 @@ class ServerNameManager:
             required_seconds = interval_minutes * 60
             actual_seconds = time_diff.total_seconds()
             
-            logger.info(f"Price refresh timing: last={last_time}, current={current_time}, diff={actual_seconds}s, required={required_seconds}s")
+            logger.debug(f"Price refresh timing: last={last_time}, current={current_time}, diff={actual_seconds}s, required={required_seconds}s")
             
-            should_refresh = actual_seconds >= required_seconds
-            logger.info(f"Price refresh decision: {should_refresh} (need {required_seconds}s, have {actual_seconds}s)")
-            
-            return should_refresh
+            return actual_seconds >= required_seconds
             
         except Exception as e:
             logger.error(f"Error checking price refresh time: {e}")
