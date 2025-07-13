@@ -275,47 +275,59 @@ class LootboxSystem:
         
         # Create a pool of items for the reel (including duplicates for smooth animation)
         reel_items = []
-        for _ in range(80):  # More items for smoother animation
-            if random.random() < 0.2:  # 20% chance to show the final prize
+        for _ in range(100):  # More items for smoother animation
+            if random.random() < 0.15:  # 15% chance to show the final prize
                 reel_items.append(final_prize)
             else:
                 reel_items.append(random.choice(prizes))
                 
         # Ensure final prize is at the winning position
-        winning_position = 40  # Middle of the reel
+        winning_position = 50  # Middle of the reel
         reel_items[winning_position] = final_prize
         
         # Generate more animation frames for smoother motion
-        frame_count = 35  # Increased frame count
+        frame_count = 45  # Increased frame count for smoother animation
+        
+        # Pre-calculate the final position where the winning prize should be centered
+        final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
+        
         for frame in range(frame_count):
-            # Calculate spin speed with better easing
+            # Calculate spin speed with sophisticated easing
             progress = frame / frame_count
             
-            # Multi-phase animation: fast → medium → slow → stop
-            if progress < 0.3:
-                # Fast phase
-                speed = 1.0
-                eased_progress = progress / 0.3
-            elif progress < 0.7:
-                # Medium phase
-                speed = 0.7
-                eased_progress = 0.3 + (progress - 0.3) * 0.5
+            # Three-phase animation with smooth transitions
+            if progress < 0.2:
+                # Fast spinning phase
+                speed = 1.5
+                eased_progress = progress / 0.2
+            elif progress < 0.6:
+                # Medium spinning phase
+                speed = 1.0 - (progress - 0.2) * 0.5  # Gradually slow down
+                eased_progress = 0.2 + (progress - 0.2) * 0.6
             else:
-                # Slow phase with cubic ease-out
-                slow_progress = (progress - 0.7) / 0.3
+                # Slow down and precisely land on winning position
+                slow_progress = (progress - 0.6) / 0.4
+                # Cubic ease-out for smooth deceleration
                 speed = 0.7 * (1 - slow_progress ** 3)
                 eased_progress = 0.8 + slow_progress * 0.2
             
             # Calculate offset position
-            base_offset = frame * 30 * speed
-            final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
-            
-            if progress > 0.8:  # Last 20% of animation, ease to final position
-                ease_progress = (progress - 0.8) / 0.2
-                ease_progress = ease_progress ** 2  # Quadratic ease
-                offset = base_offset + (final_offset - base_offset) * ease_progress
+            if progress < 0.75:
+                # Normal spinning motion
+                base_offset = frame * 25 * speed
+                offset = base_offset % (len(reel_items) * (self.item_width + self.item_spacing))
             else:
-                offset = base_offset
+                # Final phase - ease to exact winning position
+                ease_progress = (progress - 0.75) / 0.25
+                # Smooth ease-out curve
+                ease_curve = 1 - (1 - ease_progress) ** 3
+                
+                # Calculate current position
+                current_base = frame * 25 * speed
+                current_offset = current_base % (len(reel_items) * (self.item_width + self.item_spacing))
+                
+                # Interpolate to final position
+                offset = current_offset + (final_offset - current_offset) * ease_curve
                 
             frame_image = await self.create_reel_frame(reel_items, offset, progress)
             frames.append(frame_image)
@@ -335,9 +347,24 @@ class LootboxSystem:
             gradient.paste((40, 40, 60, alpha), (0, y, self.reel_width, y + 1))
         img.paste(gradient, (0, 0))
         
-        # Draw selection indicator (center line)
+        # Draw selection indicator (center line) - more visible when stopped
         center_x = self.reel_width // 2
-        draw.line([(center_x, 0), (center_x, self.reel_height)], fill=(255, 255, 255, 100), width=3)
+        if progress > 0.8:  # Make indicator more prominent when animation is ending
+            # Draw winning selection box
+            selection_width = self.item_width + 10
+            selection_height = self.reel_height - 40
+            selection_x = center_x - selection_width // 2
+            selection_y = 20
+            
+            # Draw selection box outline
+            draw.rectangle([(selection_x, selection_y), (selection_x + selection_width, selection_y + selection_height)], 
+                          outline=(255, 215, 0, 200), width=4)  # Gold outline
+            
+            # Draw center line
+            draw.line([(center_x, 0), (center_x, self.reel_height)], fill=(255, 215, 0, 180), width=2)
+        else:
+            # Normal center line during spinning
+            draw.line([(center_x, 0), (center_x, self.reel_height)], fill=(255, 255, 255, 80), width=2)
         
         # Draw items
         for i, item in enumerate(items):
@@ -349,9 +376,9 @@ class LootboxSystem:
                 
             await self.draw_item(draw, item, item_x, progress)
         
-        # Add subtle motion blur only during fast spinning
-        if progress < 0.4:
-            blur_strength = max(1, int((1 - progress) * 1.2))
+        # Add very subtle motion blur only during fast spinning (reduced blur)
+        if progress < 0.2:  # Only blur during very fast phase
+            blur_strength = max(0.3, (1 - progress * 5) * 0.5)  # Much less blur
             img = img.filter(ImageFilter.GaussianBlur(radius=blur_strength))
         
         # Convert to bytes
@@ -429,18 +456,29 @@ class LootboxSystem:
                 frame_img = bg
             pil_frames.append(frame_img)
         
-        # Create high-quality animated GIF
+        # Create high-quality animated GIF with variable frame duration
         output = io.BytesIO()
         if pil_frames:
+            # Variable frame durations for better animation feel
+            durations = []
+            for i in range(len(pil_frames)):
+                progress = i / len(pil_frames)
+                if progress < 0.6:
+                    durations.append(100)  # Fast spinning
+                elif progress < 0.8:
+                    durations.append(120)  # Medium speed
+                else:
+                    durations.append(200)  # Slow down at end
+            
             pil_frames[0].save(
                 output,
                 format='GIF',
                 save_all=True,
                 append_images=pil_frames[1:],
-                duration=150,  # 150ms per frame for smoother animation
+                duration=durations,  # Variable frame timing
                 loop=0,
                 optimize=True,
-                quality=85
+                quality=90
             )
         
         output.seek(0)
