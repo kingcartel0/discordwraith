@@ -26,13 +26,13 @@ class LunarClientMonitor:
         self.monitoring_active = False
         self.update_interval = 300  # 5 minutes
         
-        # Lunar Client API endpoints and web scraping targets
+        # Lunar Client monitoring targets (web scraping based)
         self.endpoints = {
-            'shop': 'https://store.lunarclient.com/api/shop/items',
-            'cosmetics': 'https://store.lunarclient.com/api/cosmetics',
+            'shop': 'https://store.lunarclient.com/',  # Store website for cosmetics
+            'cosmetics': 'https://store.lunarclient.com/category/cosmetics',  # Cosmetics category
             'announcements': 'https://www.lunarclient.com',  # Main website
-            'news': 'https://www.lunarclient.com',  # Main website for news
-            'versions': 'https://api.github.com/repos/LunarClient/Launcher/releases/latest',  # GitHub releases as fallback
+            'news': 'https://www.lunarclient.com/news',  # News page
+            'versions': 'https://github.com/LunarClient/Apollo/releases',  # Apollo releases
             'discord': 'https://discord.com/api/v10/guilds/861822308887773184/messages',  # Lunar Client Discord
             'website_main': 'https://www.lunarclient.com'
         }
@@ -302,6 +302,85 @@ class LunarClientMonitor:
             logger.error(f"Error getting fallback version info: {e}")
             return None
     
+    def extract_shop_items(self, soup) -> List[Dict]:
+        """Extract shop items from HTML soup"""
+        try:
+            items = []
+            # Look for product cards or item containers
+            product_containers = soup.find_all(['div', 'article'], class_=lambda x: x and any(
+                keyword in x.lower() for keyword in ['product', 'item', 'card', 'cosmetic']
+            ))
+            
+            for container in product_containers[:20]:  # Limit to prevent spam
+                try:
+                    # Extract item name
+                    name_elem = container.find(['h1', 'h2', 'h3', 'h4', 'span'], class_=lambda x: x and any(
+                        keyword in x.lower() for keyword in ['name', 'title', 'product']
+                    ))
+                    name = name_elem.get_text(strip=True) if name_elem else "Unknown Item"
+                    
+                    # Extract price
+                    price_elem = container.find(['span', 'div'], class_=lambda x: x and 'price' in x.lower())
+                    price = price_elem.get_text(strip=True) if price_elem else "N/A"
+                    
+                    # Extract image
+                    img_elem = container.find('img', src=True)
+                    image = img_elem['src'] if img_elem else None
+                    
+                    # Extract link
+                    link_elem = container.find('a', href=True)
+                    link = link_elem['href'] if link_elem else None
+                    
+                    items.append({
+                        'id': hashlib.md5(name.encode()).hexdigest()[:8],
+                        'name': name,
+                        'price': price,
+                        'image': image,
+                        'link': link,
+                        'type': 'cosmetic'
+                    })
+                    
+                except Exception as e:
+                    logger.debug(f"Error parsing shop item: {e}")
+                    continue
+            
+            return items
+            
+        except Exception as e:
+            logger.error(f"Error extracting shop items: {e}")
+            return []
+    
+    def extract_version_info(self, soup) -> Optional[Dict]:
+        """Extract version information from GitHub releases page"""
+        try:
+            # Look for release information
+            release_elem = soup.find(['h1', 'h2'], class_=lambda x: x and 'release' in x.lower())
+            if not release_elem:
+                release_elem = soup.find(text=lambda text: text and 'v' in text and any(
+                    char.isdigit() for char in text
+                ))
+            
+            if release_elem:
+                # Extract version number
+                version_text = release_elem.get_text() if hasattr(release_elem, 'get_text') else str(release_elem)
+                import re
+                version_match = re.search(r'v?([0-9]+\.[0-9]+(?:\.[0-9]+)?)', version_text)
+                
+                if version_match:
+                    version = version_match.group(1)
+                    return {
+                        'version': version,
+                        'changelog': 'Visit GitHub releases for full changelog',
+                        'download_url': 'https://github.com/LunarClient/Apollo/releases',
+                        'source': 'github_scrape'
+                    }
+            
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error extracting version info: {e}")
+            return None
+
     def create_content_hash(self, data: Any) -> str:
         """Create a hash of content to detect changes"""
         content_str = json.dumps(data, sort_keys=True)
@@ -345,17 +424,21 @@ class LunarClientMonitor:
             logger.error(f"Failed to save update history: {e}")
     
     async def monitor_shop_updates(self):
-        """Monitor shop changes"""
+        """Monitor shop changes via web scraping"""
         while self.monitoring_active:
             try:
-                shop_data = await self.fetch_data(self.endpoints['shop'])
+                soup = await self.fetch_data(self.endpoints['shop'], 'html')
                 
-                if shop_data and 'items' in shop_data:
-                    content_hash = self.create_content_hash(shop_data['items'])
+                if soup:
+                    # Extract shop items from HTML
+                    shop_items = self.extract_shop_items(soup)
                     
-                    if self.is_new_content('shop', content_hash):
-                        await self.process_shop_changes(shop_data['items'])
-                        self.save_update_history('shop', content_hash, 'Shop Update', 'Lunar Client shop items changed', shop_data)
+                    if shop_items:
+                        content_hash = self.create_content_hash(shop_items)
+                        
+                        if self.is_new_content('shop', content_hash):
+                            await self.process_shop_changes(shop_items)
+                            self.save_update_history('shop', content_hash, 'Shop Update', 'Lunar Client shop items changed', {'items': shop_items})
                 
                 await asyncio.sleep(self.update_interval)
                 
@@ -364,13 +447,17 @@ class LunarClientMonitor:
                 await asyncio.sleep(60)
     
     async def monitor_version_updates(self):
-        """Monitor version updates with fallback methods"""
+        """Monitor version updates via web scraping"""
         while self.monitoring_active:
             try:
-                # Try primary endpoint first
-                version_data = await self.fetch_data(self.endpoints['versions'])
+                # Scrape Apollo releases page for version info
+                soup = await self.fetch_data(self.endpoints['versions'], 'html')
+                version_data = None
                 
-                # If primary fails, try fallback
+                if soup:
+                    version_data = self.extract_version_info(soup)
+                
+                # If web scraping fails, try fallback
                 if not version_data:
                     version_data = await self.get_fallback_version_info()
                 
