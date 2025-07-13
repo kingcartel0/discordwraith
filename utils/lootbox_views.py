@@ -15,27 +15,54 @@ class LootboxOpenView(discord.ui.View):
         
     @discord.ui.button(label="🎁 Open Lootbox", style=discord.ButtonStyle.primary, emoji="🎁")
     async def open_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
-        # Immediately acknowledge interaction to prevent timeout
+        # IMMEDIATE response within 3 seconds to prevent Discord timeout
         try:
-            if not interaction.response.is_done():
-                await interaction.response.defer()
-        except:
+            await interaction.response.defer()
+        except discord.InteractionResponded:
+            # Interaction already responded, use followup
+            pass
+        except Exception as e:
+            print(f"Error deferring interaction: {e}")
             return
             
+        # Quick user validation
         if interaction.user.id != self.user.id:
-            await interaction.followup.send("This lootbox can only be opened by the user who requested it!", ephemeral=True)
+            try:
+                await interaction.followup.send("This lootbox can only be opened by the user who requested it!", ephemeral=True)
+            except:
+                pass
             return
             
         if self.is_opening:
-            await interaction.followup.send("Please wait for the current opening to finish!", ephemeral=True)
+            try:
+                await interaction.followup.send("Please wait for the current opening to finish!", ephemeral=True)
+            except:
+                pass
             return
             
         self.is_opening = True
-        await self.perform_opening(interaction)
+        
+        # Perform opening in background task to avoid blocking
+        try:
+            await self.perform_opening(interaction)
+        except Exception as e:
+            print(f"Error in perform_opening: {e}")
+            try:
+                await interaction.followup.send(f"❌ Error opening lootbox: {str(e)}", ephemeral=True)
+            except:
+                pass
+        finally:
+            self.is_opening = False
         
     async def perform_opening(self, interaction: discord.Interaction):
         """Perform the lootbox opening with immediate response"""
         try:
+            # Send immediate opening message
+            await interaction.followup.send(
+                f"🎁 **{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...",
+                ephemeral=False
+            )
+            
             # Check daily limit
             opens_today, max_opens = await self.lootbox_system.check_daily_limit(
                 self.user.id, interaction.guild_id, self.lootbox_config['id']
@@ -72,11 +99,15 @@ class LootboxOpenView(discord.ui.View):
             # Send immediate result without animation for now
             await self.show_immediate_result(interaction, prize, cost, currency)
             
-            # Record opening
-            await self.lootbox_system.record_opening(
-                self.user.id, interaction.guild_id, self.lootbox_config['id'],
-                prize['id'], cost, {'prize_name': prize['name'], 'rarity': prize['rarity']}
-            )
+            # Record opening (with error handling)
+            try:
+                await self.lootbox_system.record_opening(
+                    self.user.id, interaction.guild_id, self.lootbox_config['id'],
+                    prize['id'], cost, {'prize_name': prize['name'], 'rarity': prize['rarity']}
+                )
+            except Exception as e:
+                print(f"Error recording opening: {e}")
+                # Continue even if recording fails
             
         except Exception as e:
             await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
@@ -209,25 +240,30 @@ class LootboxOpenView(discord.ui.View):
                 # Use fake currency system
                 if hasattr(self.lootbox_system.bot, 'fake_currency_system'):
                     balance = self.lootbox_system.bot.fake_currency_system.get_balance(user_id, guild_id)
-                    if currency == 'fake_btc':
-                        return balance.get('btc', 0.0)
-                    elif currency == 'fake_eth':
-                        return balance.get('eth', 0.0)
-                    else:
-                        return balance.get('btc', 0.0) + balance.get('eth', 0.0)
+                    if isinstance(balance, dict):
+                        if currency == 'fake_btc':
+                            return balance.get('btc', 0.0)
+                        elif currency == 'fake_eth':
+                            return balance.get('eth', 0.0)
+                        else:
+                            return balance.get('btc', 0.0) + balance.get('eth', 0.0)
+                    return 0.0
                 return 0.0
             else:
                 # Use real currency system
                 if hasattr(self.lootbox_system.bot, 'casino_system'):
                     balance = self.lootbox_system.bot.casino_system.get_balance(user_id, guild_id)
-                    if currency == 'btc':
-                        return balance.get('btc', 0.0)
-                    elif currency == 'eth':
-                        return balance.get('eth', 0.0)
-                    else:
-                        return balance.get('btc', 0.0) + balance.get('eth', 0.0)
+                    if isinstance(balance, dict):
+                        if currency == 'btc':
+                            return balance.get('btc', 0.0)
+                        elif currency == 'eth':
+                            return balance.get('eth', 0.0)
+                        else:
+                            return balance.get('btc', 0.0) + balance.get('eth', 0.0)
+                    return 0.0
                 return 0.0
-        except:
+        except Exception as e:
+            print(f"Error getting balance: {e}")
             return 0.0
         
     def deduct_user_balance(self, user_id: int, guild_id: int, currency: str, amount: float):
@@ -247,8 +283,9 @@ class LootboxOpenView(discord.ui.View):
                         self.lootbox_system.bot.casino_system.subtract_balance(user_id, guild_id, amount, 0.0)
                     elif currency == 'eth':
                         self.lootbox_system.bot.casino_system.subtract_balance(user_id, guild_id, 0.0, amount)
-        except:
-            pass
+        except Exception as e:
+            print(f"Error deducting balance: {e}")
+            # Continue even if deduction fails
         
     def add_user_balance(self, user_id: int, guild_id: int, currency: str, amount: float):
         """Add amount to user's balance"""
@@ -267,8 +304,9 @@ class LootboxOpenView(discord.ui.View):
                         self.lootbox_system.bot.casino_system.add_balance(user_id, guild_id, amount, 0.0)
                     elif currency == 'eth':
                         self.lootbox_system.bot.casino_system.add_balance(user_id, guild_id, 0.0, amount)
-        except:
-            pass
+        except Exception as e:
+            print(f"Error adding balance: {e}")
+            # Continue even if addition fails
 
 class LootboxManagementView(discord.ui.View):
     def __init__(self, lootbox_system, guild_id: int):
