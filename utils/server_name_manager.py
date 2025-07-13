@@ -206,7 +206,7 @@ class ServerNameManager:
             
             crypto_id = self.crypto_tokens.get(crypto_name.lower())
             if not crypto_id:
-                return crypto_name
+                return f"${crypto_name}"
             
             # Check cache first (cache for 6 minutes to reduce API calls)
             cache_key = f"{crypto_id}_{format_type}"
@@ -457,10 +457,12 @@ class ServerNameManager:
                 
                 if result:
                     logger.info(f"Successfully fetched {crypto_name} price from {provider_name}: {result}")
+                    # Ensure result is a string before caching
+                    result_str = str(result) if result is not None else f"${crypto_name}"
                     # Cache the result for 6 minutes
-                    self.price_cache[cache_key] = result
+                    self.price_cache[cache_key] = result_str
                     self.cache_expiry[cache_key] = now + timedelta(minutes=6)
-                    return result
+                    return result_str
                     
             except Exception as e:
                 logger.warning(f"{provider_name} failed for {crypto_name}: {e}")
@@ -473,7 +475,9 @@ class ServerNameManager:
         
         # Final fallback - return a formatted fallback message
         logger.error(f"All providers failed for {crypto_name}, using fallback")
-        return f"${crypto_name}"
+        # Ensure crypto_name is a string before formatting
+        crypto_name_str = str(crypto_name) if crypto_name else "unknown"
+        return f"${crypto_name_str}"
     
     async def process_dynamic_name(self, name_template: str) -> str:
         """
@@ -512,10 +516,12 @@ class ServerNameManager:
                     processed_name = processed_name.replace(token, price_value)
                 else:
                     # Use fallback if price_value is None
-                    processed_name = processed_name.replace(token, f"${crypto_name}")
+                    fallback_value = f"${str(crypto_name)}"
+                    processed_name = processed_name.replace(token, fallback_value)
             except Exception as e:
                 logger.warning(f"Error processing price token {token}: {e}")
-                processed_name = processed_name.replace(token, f"${crypto_name}")
+                fallback_value = f"${str(crypto_name)}"
+                processed_name = processed_name.replace(token, fallback_value)
         
         return processed_name
     
