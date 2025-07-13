@@ -753,7 +753,50 @@ class LootboxSelectView(discord.ui.View):
         lootbox_id = int(self.select.values[0])
         
         if self.action == "prizes":
-            await interaction.response.send_message("Prize management coming soon!", ephemeral=True)
+            # Get lootbox config
+            lootbox_config = await self.lootbox_system.get_lootbox_config_by_id(lootbox_id)
+            if not lootbox_config:
+                await interaction.response.send_message("Lootbox not found!", ephemeral=True)
+                return
+                
+            # Show prize management view
+            from utils.lootbox_prize_management import PrizeManagementView
+            prize_view = PrizeManagementView(self.lootbox_system, self.guild_id, lootbox_id)
+            
+            # Get current prizes for display
+            prizes = await self.lootbox_system.get_lootbox_prizes(lootbox_id)
+            
+            embed = discord.Embed(
+                title=f"🏆 Prize Management - {lootbox_config['name']}",
+                description=f"Manage prizes for this lootbox\n\n**Current Prizes:** {len(prizes)}",
+                color=discord.Color.gold()
+            )
+            
+            if prizes:
+                # Show rarity distribution
+                rarity_counts = {}
+                for prize in prizes:
+                    rarity = prize['rarity']
+                    rarity_counts[rarity] = rarity_counts.get(rarity, 0) + 1
+                    
+                rarity_text = []
+                for rarity, count in rarity_counts.items():
+                    rarity_text.append(f"{rarity.title()}: {count}")
+                    
+                embed.add_field(
+                    name="📊 Rarity Distribution",
+                    value="\n".join(rarity_text),
+                    inline=False
+                )
+            else:
+                embed.add_field(
+                    name="📝 No Prizes Yet",
+                    value="Click '➕ Add Prize' to add your first prize!",
+                    inline=False
+                )
+            
+            await interaction.response.send_message(embed=embed, view=prize_view, ephemeral=True)
+            
         elif self.action == "delete":
             await interaction.response.send_message("Delete functionality coming soon!", ephemeral=True)
             
