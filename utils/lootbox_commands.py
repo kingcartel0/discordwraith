@@ -15,6 +15,16 @@ class LootboxCommands:
         
     async def lootbox(self, interaction: discord.Interaction, action: str, lootbox_name: Optional[str] = None):
         """Main lootbox command"""
+        # IMMEDIATE response to prevent Discord timeout
+        try:
+            await interaction.response.defer(ephemeral=False)
+        except discord.InteractionResponded:
+            # Already responded, continue with followup
+            pass
+        except Exception as e:
+            print(f"Error deferring interaction: {e}")
+            return
+            
         try:
             if action == "open":
                 await self.handle_open_lootbox(interaction, lootbox_name)
@@ -26,13 +36,10 @@ class LootboxCommands:
                 await self.handle_list_lootboxes(interaction)
         except Exception as e:
             # Handle interaction errors gracefully
-            if not interaction.response.is_done():
-                await interaction.response.send_message(f"❌ An error occurred: {str(e)}", ephemeral=True)
-            else:
-                try:
-                    await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
-                except:
-                    pass
+            try:
+                await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
+            except:
+                pass
             
     async def handle_open_lootbox(self, interaction: discord.Interaction, lootbox_name: Optional[str]):
         """Handle opening a lootbox"""
@@ -42,52 +49,49 @@ class LootboxCommands:
                 lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
                 
                 if not lootboxes:
-                    if not interaction.response.is_done():
-                        await interaction.response.send_message(
-                            "❌ No lootboxes are available in this server!\n"
-                            "Ask a bot manager to create some lootboxes first.",
-                            ephemeral=True
-                        )
+                    await interaction.followup.send(
+                        "❌ No lootboxes are available in this server!\n"
+                        "Ask a bot manager to create some lootboxes first.",
+                        ephemeral=True
+                    )
                     return
                 
-            embed = discord.Embed(
-                title="🎁 Available Lootboxes",
-                description="Select a lootbox to open:",
-                color=0xFFD700
-            )
-            
-            for lootbox in lootboxes:
-                # Check user's daily limit
-                opens_today, max_opens = await self.lootbox_system.check_daily_limit(
-                    interaction.user.id, interaction.guild_id, lootbox['id']
+                embed = discord.Embed(
+                    title="🎁 Available Lootboxes",
+                    description="Select a lootbox to open:",
+                    color=0xFFD700
                 )
                 
-                remaining = max_opens - opens_today
-                status = f"✅ {remaining} left" if remaining > 0 else "❌ Daily limit reached"
-                
-                embed.add_field(
-                    name=f"📦 {lootbox['name']}",
-                    value=f"💰 Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
-                          f"🏆 Prizes: {lootbox['prize_count']}\n"
-                          f"📅 Today: {status}",
-                    inline=True
-                )
-                
-            embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
-            if not interaction.response.is_done():
-                await interaction.response.send_message(embed=embed, ephemeral=True)
-            return
+                for lootbox in lootboxes:
+                    # Check user's daily limit
+                    opens_today, max_opens = await self.lootbox_system.check_daily_limit(
+                        interaction.user.id, interaction.guild_id, lootbox['id']
+                    )
+                    
+                    remaining = max_opens - opens_today
+                    status = f"✅ {remaining} left" if remaining > 0 else "❌ Daily limit reached"
+                    
+                    embed.add_field(
+                        name=f"📦 {lootbox['name']}",
+                        value=f"💰 Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
+                              f"🏆 Prizes: {lootbox['prize_count']}\n"
+                              f"📅 Today: {status}",
+                        inline=True
+                    )
+                    
+                embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
             
             # Find the specific lootbox
             lootbox_config = await self.lootbox_system.get_lootbox_config(interaction.guild_id, lootbox_name)
             
             if not lootbox_config:
-                if not interaction.response.is_done():
-                    await interaction.response.send_message(
-                        f"❌ Lootbox '{lootbox_name}' not found!\n"
-                        "Use `/lootbox list` to see available lootboxes.",
-                        ephemeral=True
-                    )
+                await interaction.followup.send(
+                    f"❌ Lootbox '{lootbox_name}' not found!\n"
+                    "Use `/lootbox list` to see available lootboxes.",
+                    ephemeral=True
+                )
                 return
                 
             # Create the opening interface
@@ -149,18 +153,16 @@ class LootboxCommands:
                 embed.set_thumbnail(url=lootbox_config['custom_image_url'])
             
             # Send the lootbox interface
-            if not interaction.response.is_done():
-                await interaction.response.send_message(embed=embed, view=view, ephemeral=False)
+            await interaction.followup.send(embed=embed, view=view, ephemeral=False)
                 
         except Exception as e:
-            if not interaction.response.is_done():
-                await interaction.response.send_message(f"❌ Error opening lootbox: {str(e)}", ephemeral=True)
+            await interaction.followup.send(f"❌ Error opening lootbox: {str(e)}", ephemeral=True)
         
     async def handle_manage_lootboxes(self, interaction: discord.Interaction):
         """Handle lootbox management (bot managers only)"""
         # Check if user is a bot manager
         if not await self.is_bot_manager(interaction.user.id, interaction.guild_id):
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 "❌ Only bot managers can manage lootboxes!",
                 ephemeral=True
             )
@@ -193,7 +195,7 @@ class LootboxCommands:
             inline=False
         )
         
-        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
         
     async def handle_view_history(self, interaction: discord.Interaction):
         """Handle viewing lootbox history"""
@@ -235,14 +237,14 @@ class LootboxCommands:
                 inline=False
             )
             
-        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
         
     async def handle_list_lootboxes(self, interaction: discord.Interaction):
         """Handle listing available lootboxes"""
         lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
         
         if not lootboxes:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 "❌ No lootboxes are available in this server!\n"
                 "Ask a bot manager to create some lootboxes first.",
                 ephemeral=True
@@ -274,7 +276,7 @@ class LootboxCommands:
             )
             
         embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.followup.send(embed=embed, ephemeral=True)
         
     async def lootbox_prizes(self, interaction: discord.Interaction, lootbox_name: str, action: str,
                            prize_name: Optional[str] = None, rarity: Optional[str] = None,
