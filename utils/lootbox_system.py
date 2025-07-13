@@ -319,43 +319,230 @@ class LootboxSystem:
             gradient.paste((40, 40, 60, alpha), (0, y, self.reel_width, y + 1))
         img.paste(gradient, (0, 0))
         
+        # Draw selection indicator (center line)
+        center_x = self.reel_width // 2
+        draw.line([(center_x, 0), (center_x, self.reel_height)], fill=(255, 255, 255, 100), width=3)
+        
         # Draw items
         for i, item in enumerate(items):
             item_x = i * (self.item_width + self.item_spacing) - offset
             
-            # Skip items that are completely off-screen
-            if item_x + self.item_width < 0 or item_x > self.reel_width:
+            # Skip items that are off-screen
+            if item_x < -self.item_width or item_x > self.reel_width:
                 continue
                 
-            await self.draw_item(draw, item, item_x, 20, self.item_width - 20, self.reel_height - 40)
-            
-        # Draw selection indicator (glowing border in center)
-        center_x = self.reel_width // 2
-        indicator_width = self.item_width + 10
-        indicator_height = self.reel_height - 20
+            await self.draw_item(draw, item, item_x, progress)
         
-        # Animated glow effect
-        glow_intensity = 0.5 + 0.5 * math.sin(progress * 8 * math.pi)
-        glow_color = (255, 215, 0, int(128 * glow_intensity))  # Golden glow
+        # Add motion blur effect for early frames
+        if progress < 0.7:
+            blur_strength = int((1 - progress) * 2)
+            if blur_strength > 0:
+                img = img.filter(ImageFilter.GaussianBlur(radius=blur_strength))
         
-        for thickness in range(5):
-            draw.rectangle([
-                center_x - indicator_width // 2 - thickness,
-                10 - thickness,
-                center_x + indicator_width // 2 + thickness,
-                indicator_height + 10 + thickness
-            ], outline=glow_color, width=2)
-            
         # Convert to bytes
         buffer = io.BytesIO()
         img.save(buffer, format='PNG')
+        buffer.seek(0)
         return buffer.getvalue()
         
-    async def draw_item(self, draw: ImageDraw.Draw, item: dict, x: float, y: float, 
-                       width: float, height: float):
-        """Draw a single item in the reel"""
-        rarity = item['rarity']
-        rarity_info = self.rarities[rarity]
+    async def draw_item(self, draw, item: dict, x: float, progress: float):
+        """Draw a single item on the reel"""
+        # Get rarity info
+        rarity = self.rarities.get(item['rarity'], self.rarities['common'])
+        
+        # Item background
+        item_rect = (x, 20, x + self.item_width, self.reel_height - 20)
+        
+        # Draw item background with rarity color
+        draw.rounded_rectangle(item_rect, radius=10, fill=(*self.hex_to_rgb(rarity['glow']), 80))
+        draw.rounded_rectangle(item_rect, radius=10, outline=(*self.hex_to_rgb(rarity['glow']), 255), width=2)
+        
+        # Draw item name
+        try:
+            font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
+        except:
+            font = ImageFont.load_default()
+            
+        text = item['name'][:12]  # Truncate long names
+        text_bbox = draw.textbbox((0, 0), text, font=font)
+        text_width = text_bbox[2] - text_bbox[0]
+        text_height = text_bbox[3] - text_bbox[1]
+        
+        text_x = x + (self.item_width - text_width) // 2
+        text_y = self.reel_height // 2 - text_height // 2
+        
+        # Draw text with outline
+        for dx in [-1, 0, 1]:
+            for dy in [-1, 0, 1]:
+                if dx != 0 or dy != 0:
+                    draw.text((text_x + dx, text_y + dy), text, fill=(0, 0, 0, 255), font=font)
+        draw.text((text_x, text_y), text, fill=(255, 255, 255, 255), font=font)
+        
+        # Draw rarity indicator
+        rarity_text = rarity['name']
+        try:
+            rarity_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 10)
+        except:
+            rarity_font = ImageFont.load_default()
+            
+        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=rarity_font)
+        rarity_width = rarity_bbox[2] - rarity_bbox[0]
+        rarity_x = x + (self.item_width - rarity_width) // 2
+        rarity_y = self.reel_height - 35
+        
+        draw.text((rarity_x, rarity_y), rarity_text, fill=(*self.hex_to_rgb(rarity['glow']), 255), font=rarity_font)
+        
+    def hex_to_rgb(self, hex_color: str) -> tuple:
+        """Convert hex color to RGB tuple"""
+        hex_color = hex_color.lstrip('#')
+        return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
+        
+    async def create_animated_gif(self, frames: List[bytes]) -> bytes:
+        """Create animated GIF from frames"""
+        if not frames:
+            return None
+            
+        # Convert frames to PIL images
+        pil_frames = []
+        for frame_bytes in frames:
+            frame_img = Image.open(io.BytesIO(frame_bytes))
+            pil_frames.append(frame_img)
+        
+        # Create animated GIF
+        output = io.BytesIO()
+        if pil_frames:
+            pil_frames[0].save(
+                output,
+                format='GIF',
+                save_all=True,
+                append_images=pil_frames[1:],
+                duration=200,  # 200ms per frame
+                loop=0
+            )
+        
+        output.seek(0)
+        return output.getvalue()
+        
+    async def open_lootbox(self, user_id: int, guild_id: int, lootbox_id: int) -> dict:
+        """Open a lootbox and return the result with animation"""
+        # Get lootbox config
+        lootbox_config = await self.get_lootbox_config_by_id(lootbox_id)
+        if not lootbox_config:
+            raise ValueError("Lootbox not found")
+            
+        # Check daily limit
+        opens_today, max_opens = await self.check_daily_limit(user_id, guild_id, lootbox_id)
+        if opens_today >= max_opens:
+            raise ValueError(f"Daily limit reached ({opens_today}/{max_opens})")
+        
+        # Get user's balance
+        from utils.fake_currency_system import FakeCurrencySystem
+        fake_currency = FakeCurrencySystem()
+        
+        balance = fake_currency.get_balance(user_id, guild_id)
+        cost = lootbox_config['cost_amount']
+        
+        # Check balance
+        if balance.get('fake_btc', 0) < cost:
+            raise ValueError(f"Insufficient balance! Need {cost:.8f} fake_btc, have {balance.get('fake_btc', 0):.8f}")
+        
+        # Deduct cost
+        fake_currency.subtract_balance(user_id, guild_id, 'fake_btc', cost)
+        
+        # Select prize
+        prizes = await self.get_lootbox_prizes(lootbox_id)
+        if not prizes:
+            raise ValueError("No prizes available in this lootbox")
+            
+        selected_prize = await self.select_prize(lootbox_id)
+        if not selected_prize:
+            raise ValueError("Failed to select prize")
+        
+        # Generate animation
+        animation_frames = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
+        animation_gif = await self.create_animated_gif(animation_frames)
+        
+        # Record opening
+        await self.record_opening(user_id, guild_id, lootbox_id, selected_prize, cost)
+        
+        # Award prize
+        await self.award_prize(user_id, guild_id, selected_prize)
+        
+        # Update daily limit
+        await self.increment_daily_opens(user_id, guild_id, lootbox_id)
+        
+        return {
+            'lootbox_name': lootbox_config['name'],
+            'prize': selected_prize,
+            'animation_gif': animation_gif,
+            'cost_paid': cost,
+            'remaining_opens': max_opens - opens_today - 1
+        }
+        
+    async def get_lootbox_config_by_id(self, lootbox_id: int) -> dict:
+        """Get lootbox configuration by ID"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('SELECT * FROM lootbox_configs WHERE id = ?', (lootbox_id,))
+        result = cursor.fetchone()
+        conn.close()
+        
+        if result:
+            columns = [desc[0] for desc in cursor.description]
+            return dict(zip(columns, result))
+        return None
+        
+    async def record_opening(self, user_id: int, guild_id: int, lootbox_id: int, prize: dict, cost: float):
+        """Record lootbox opening in history"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            INSERT INTO lootbox_openings 
+            (user_id, guild_id, lootbox_id, prize_id, cost_paid, opened_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ''', (user_id, guild_id, lootbox_id, prize['id'], cost, datetime.now()))
+        
+        conn.commit()
+        conn.close()
+        
+    async def award_prize(self, user_id: int, guild_id: int, prize: dict):
+        """Award the selected prize to the user"""
+        if prize['prize_type'] == 'currency':
+            from utils.fake_currency_system import FakeCurrencySystem
+            fake_currency = FakeCurrencySystem()
+            
+            prize_data = prize['prize_value']
+            currency_type = prize_data.get('currency', 'fake_btc')
+            amount = float(prize_data.get('amount', 0))
+            
+            if amount > 0:
+                fake_currency.add_balance(user_id, guild_id, currency_type, amount)
+                
+        elif prize['prize_type'] == 'role':
+            # Role prizes would be handled by the bot's role management
+            pass
+            
+        elif prize['prize_type'] == 'item':
+            # Item prizes would be stored in user inventory
+            pass
+            
+        # 'nothing' type prizes don't award anything
+        
+    async def increment_daily_opens(self, user_id: int, guild_id: int, lootbox_id: int):
+        """Increment user's daily opens count"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            UPDATE lootbox_daily_limits 
+            SET opens_today = opens_today + 1
+            WHERE user_id = ? AND guild_id = ? AND lootbox_id = ?
+        ''', (user_id, guild_id, lootbox_id))
+        
+        conn.commit()
+        conn.close()
         
         # Item background with rarity color
         item_rect = [x, y, x + width, y + height]
