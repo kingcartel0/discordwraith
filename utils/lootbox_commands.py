@@ -8,22 +8,11 @@ from typing import Optional
 from .lootbox_system import LootboxSystem
 from .lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
 
-class LootboxCommands(commands.Cog):
+class LootboxCommands:
     def __init__(self, bot):
         self.bot = bot
         self.lootbox_system = LootboxSystem(bot)
         
-    @app_commands.command(name="lootbox", description="🎁 Open a lootbox or manage lootboxes")
-    @app_commands.describe(
-        action="Action to perform",
-        lootbox_name="Name of the lootbox to open"
-    )
-    @app_commands.choices(action=[
-        app_commands.Choice(name="🎁 Open Lootbox", value="open"),
-        app_commands.Choice(name="📦 Manage Lootboxes", value="manage"),
-        app_commands.Choice(name="📖 View History", value="history"),
-        app_commands.Choice(name="📊 View Available", value="list")
-    ])
     async def lootbox(self, interaction: discord.Interaction, action: str, lootbox_name: Optional[str] = None):
         """Main lootbox command"""
         if action == "open":
@@ -269,36 +258,6 @@ class LootboxCommands(commands.Cog):
         embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
         await interaction.response.send_message(embed=embed, ephemeral=True)
         
-    @app_commands.command(name="lootbox-prizes", description="🏆 Manage prizes in lootboxes (Bot Managers only)")
-    @app_commands.describe(
-        lootbox_name="Name of the lootbox",
-        action="Action to perform",
-        prize_name="Name of the prize",
-        rarity="Rarity of the prize",
-        prize_type="Type of prize",
-        prize_data="Prize data in JSON format"
-    )
-    @app_commands.choices(
-        action=[
-            app_commands.Choice(name="➕ Add Prize", value="add"),
-            app_commands.Choice(name="📋 List Prizes", value="list"),
-            app_commands.Choice(name="🗑️ Remove Prize", value="remove")
-        ],
-        rarity=[
-            app_commands.Choice(name="Common (60%)", value="common"),
-            app_commands.Choice(name="Uncommon (25%)", value="uncommon"),
-            app_commands.Choice(name="Rare (10%)", value="rare"),
-            app_commands.Choice(name="Epic (4%)", value="epic"),
-            app_commands.Choice(name="Legendary (0.9%)", value="legendary"),
-            app_commands.Choice(name="Mythic (0.1%)", value="mythic")
-        ],
-        prize_type=[
-            app_commands.Choice(name="💰 Currency", value="currency"),
-            app_commands.Choice(name="🎭 Role", value="role"),
-            app_commands.Choice(name="🎁 Item", value="item"),
-            app_commands.Choice(name="❌ Nothing", value="nothing")
-        ]
-    )
     async def lootbox_prizes(self, interaction: discord.Interaction, lootbox_name: str, action: str,
                            prize_name: Optional[str] = None, rarity: Optional[str] = None,
                            prize_type: Optional[str] = None, prize_data: Optional[str] = None):
