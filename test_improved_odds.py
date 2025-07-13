@@ -45,14 +45,14 @@ async def test_improved_odds():
     print("\n🎯 RESULTS:")
     print("=" * 50)
     
-    # Expected vs actual comparison
+    # Expected vs actual comparison (Updated to new generous odds)
     expected_odds = {
-        'common': 45.0,
+        'common': 40.0,
         'uncommon': 30.0,
-        'rare': 15.0,
-        'epic': 6.0,
-        'legendary': 3.5,
-        'mythic': 0.5
+        'rare': 18.0,
+        'epic': 7.0,
+        'legendary': 4.0,
+        'mythic': 1.0
     }
     
     print("Rarity".ljust(12) + "Expected %".ljust(12) + "Actual %".ljust(12) + "Count".ljust(8) + "Status")
