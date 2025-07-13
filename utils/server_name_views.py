@@ -325,7 +325,8 @@ class ServerNameManagementView(discord.ui.View):
             await self.name_manager.rotate_guild_name(
                 interaction.guild_id, 
                 config.get('current_name_index', 0), 
-                config.get('rotation_mode', 'sequential')
+                config.get('rotation_mode', 'sequential'),
+                'manual'
             )
             
             # Get updated guild name
