@@ -492,11 +492,7 @@ class LootboxSystem:
         animation_gif = await self.create_animated_gif(animation_frames)
         
         # Record opening
-        await self.record_opening(user_id, guild_id, lootbox_id, selected_prize['id'], cost, {
-            'prize': selected_prize,
-            'lootbox_name': lootbox_config['name'],
-            'animation_style': lootbox_config['animation_style']
-        })
+        await self.record_opening(user_id, guild_id, lootbox_id, selected_prize, cost)
         
         # Award prize
         await self.award_prize(user_id, guild_id, selected_prize)
