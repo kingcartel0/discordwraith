@@ -15,18 +15,23 @@ class LootboxOpenView(discord.ui.View):
         
     @discord.ui.button(label="🎁 Open Lootbox", style=discord.ButtonStyle.primary, emoji="🎁")
     async def open_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
+        print(f"DEBUG: Lootbox button clicked by user {interaction.user.id}")
+        
         # IMMEDIATE response within 3 seconds to prevent Discord timeout
         try:
             if not interaction.response.is_done():
                 await interaction.response.defer()
+                print(f"DEBUG: Interaction deferred successfully")
         except discord.InteractionResponded:
             # Interaction already responded, use followup
+            print(f"DEBUG: Interaction already responded")
             pass
         except discord.NotFound:
             # Interaction expired or invalid
+            print(f"DEBUG: Interaction not found - expired or invalid")
             return
         except Exception as e:
-            print(f"Error deferring interaction: {e}")
+            print(f"DEBUG: Error deferring interaction: {e}")
             return
             
         # Quick user validation
@@ -48,9 +53,11 @@ class LootboxOpenView(discord.ui.View):
         
         # Perform opening in background task to avoid blocking
         try:
+            print(f"DEBUG: Starting perform_opening for user {interaction.user.id}")
             await self.perform_opening(interaction)
+            print(f"DEBUG: perform_opening completed successfully")
         except Exception as e:
-            print(f"Error in perform_opening: {e}")
+            print(f"DEBUG: Error in perform_opening: {e}")
             try:
                 await interaction.followup.send(f"❌ Error opening lootbox: {str(e)}", ephemeral=True)
             except:
@@ -61,6 +68,8 @@ class LootboxOpenView(discord.ui.View):
     async def perform_opening(self, interaction: discord.Interaction):
         """Perform the lootbox opening with sophisticated animation"""
         try:
+            print(f"DEBUG: perform_opening started for user {interaction.user.id}")
+            
             # Send opening message with spinning animation
             opening_embed = discord.Embed(
                 title="🎁 Opening Lootbox",
@@ -69,18 +78,23 @@ class LootboxOpenView(discord.ui.View):
             )
             opening_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/lootbox.png'))
             
+            print(f"DEBUG: Sending opening message...")
             opening_message = await interaction.followup.send(embed=opening_embed, ephemeral=False)
+            print(f"DEBUG: Opening message sent successfully")
             
             # Use the new comprehensive opening system
             try:
+                print(f"DEBUG: Calling lootbox_system.open_lootbox...")
                 result = await self.lootbox_system.open_lootbox(
                     self.user.id, interaction.guild_id, self.lootbox_config['id']
                 )
+                print(f"DEBUG: open_lootbox returned: {result}")
                 
                 # Show immediate result instead of animated result to avoid timeout
                 await self.show_immediate_result(interaction, opening_message, result)
                 
             except ValueError as e:
+                print(f"DEBUG: ValueError in opening: {e}")
                 # Handle expected errors (insufficient balance, daily limit, etc.)
                 await opening_message.edit(embed=discord.Embed(
                     title="❌ Cannot Open Lootbox",
@@ -89,6 +103,7 @@ class LootboxOpenView(discord.ui.View):
                 ))
                 
         except Exception as e:
+            print(f"DEBUG: Exception in perform_opening: {e}")
             await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
         finally:
             self.is_opening = False
