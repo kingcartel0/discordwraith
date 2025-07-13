@@ -212,7 +212,15 @@ class AnnouncementSystem:
             if bg_image:
                 image.paste(bg_image, (0, 0))
             
-            # No gradient overlay - use background image as configured
+            # Create dark semi-transparent overlay for better text readability
+            overlay = Image.new('RGBA', (original_width, original_height), (0, 0, 0, 0))
+            overlay_draw = ImageDraw.Draw(overlay)
+            
+            # Add semi-transparent black overlay (40% opacity)
+            overlay_draw.rectangle([0, 0, original_width, original_height], fill=(0, 0, 0, 102))
+            
+            # Blend overlay with background
+            image = Image.alpha_composite(image.convert('RGBA'), overlay)
             
             # Create drawing context
             draw = ImageDraw.Draw(image)
@@ -337,9 +345,21 @@ class AnnouncementSystem:
                 draw.text((x, y_offset), line, font=title_font, fill=(255, 20, 147))
                 y_offset += text_height + 8
             
+            # Add separator line between title and content
+            separator_y = y_offset + int(15 * scale_factor)
+            separator_margin = int(100 * scale_factor)  # Margin from edges
+            separator_width = 3  # Line thickness
+            
+            # Draw elegant separator line
+            draw.rectangle([separator_margin, separator_y, 
+                          original_width - separator_margin, separator_y + separator_width], 
+                         fill=(255, 255, 255))  # Clean white separator line
+            
+            y_offset = separator_y + int(25 * scale_factor)  # Add space after separator
+            
             # Draw content - with boundary checking
             content_lines = textwrap.wrap(content, width=content_wrap_width)
-            y_offset += int(30 * scale_factor)  # Reduced spacing
+            # Note: y_offset already adjusted after separator
             content_max_y = int(original_height * 0.85)  # Content can use up to 85% of image height
             
             for line in content_lines:
