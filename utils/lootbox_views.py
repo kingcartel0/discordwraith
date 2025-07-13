@@ -782,12 +782,12 @@ class LootboxSelectView(discord.ui.View):
 
 class LootboxHistoryView(discord.ui.View):
     def __init__(self, lootbox_system, user_id: int, guild_id: int):
-        super().__init__(timeout=300)
+        super().__init__(timeout=None)  # No timeout for persistent views
         self.lootbox_system = lootbox_system
         self.user_id = user_id
         self.guild_id = guild_id
         
-    @discord.ui.button(label="📖 View History", style=discord.ButtonStyle.secondary, emoji="📖")
+    @discord.ui.button(label="📖 View History", style=discord.ButtonStyle.secondary, emoji="📖", custom_id="lootbox_history_button")
     async def view_history(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only view your own history!", ephemeral=True)
