@@ -71,6 +71,46 @@ class PrizeManagementView(discord.ui.View):
             
         bulk_view = BulkOperationsView(self.lootbox_system, self.lootbox_id)
         await interaction.response.send_message("Select a bulk operation:", view=bulk_view, ephemeral=True)
+    
+    @discord.ui.button(label="🎮 Prize Generator", style=discord.ButtonStyle.primary, custom_id="prize_generator")
+    async def prize_generator(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Open the prize generator interface"""
+        if not await self.check_permissions(interaction):
+            return
+            
+        from .prize_generator import PrizeGenerator
+        from .prize_generator_views import PrizeGeneratorView
+        
+        prize_generator = PrizeGenerator(self.lootbox_system.bot)
+        view = PrizeGeneratorView(prize_generator, self.lootbox_id, interaction.user.id)
+        
+        embed = discord.Embed(
+            title="🎮 Prize Generator",
+            description="Generate awesome prizes inspired by popular games like Overwatch, CS:GO, Apex Legends, Valorant, and Fortnite!",
+            color=discord.Color.purple()
+        )
+        
+        embed.add_field(
+            name="🎯 Game Templates",
+            value="Choose from 5 popular games with authentic prize types",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🎨 Custom Creator",
+            value="Create your own unique prizes with custom images",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🎲 Random Generator",
+            value="Generate random prizes with realistic rarity distribution",
+            inline=True
+        )
+        
+        embed.set_footer(text="Select an option below to start generating prizes!")
+        
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
         
     async def check_permissions(self, interaction: discord.Interaction) -> bool:
         """Check if user has permission to manage prizes"""
