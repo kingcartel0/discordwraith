@@ -464,6 +464,9 @@ class LootboxOpenView(discord.ui.View):
                             return balance.get('eth', 0.0)
                         else:
                             return balance.get('btc', 0.0) + balance.get('eth', 0.0)
+                    elif isinstance(balance, (int, float)):
+                        # If balance is a single number, return it for any currency
+                        return float(balance)
                     return 0.0
                 return 0.0
         except Exception as e:

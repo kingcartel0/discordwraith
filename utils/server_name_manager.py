@@ -238,8 +238,20 @@ class ServerNameManager:
                     data = await response.json()
                     
                     if crypto_id in data:
-                        price = float(data[crypto_id]['usd'])
-                        change_24h = float(data[crypto_id].get('usd_24h_change', 0))
+                        crypto_data = data[crypto_id]
+                        
+                        # Handle different API response structures
+                        if isinstance(crypto_data, dict):
+                            # Standard response format
+                            price = float(crypto_data.get('usd', 0))
+                            change_24h = float(crypto_data.get('usd_24h_change', 0))
+                        elif isinstance(crypto_data, (int, float)):
+                            # Simplified response format (just price)
+                            price = float(crypto_data)
+                            change_24h = 0.0
+                        else:
+                            logger.warning(f"Unexpected data format for {crypto_name}: {type(crypto_data)}")
+                            return None
                         
                         # Format price based on format_type
                         if format_type == "short":
