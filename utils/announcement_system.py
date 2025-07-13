@@ -212,15 +212,26 @@ class AnnouncementSystem:
             if bg_image:
                 image.paste(bg_image, (0, 0))
             
-            # Create dark semi-transparent overlay for better text readability
+            # Create Discord Onyx theme-inspired overlay for professional appearance
             overlay = Image.new('RGBA', (original_width, original_height), (0, 0, 0, 0))
             overlay_draw = ImageDraw.Draw(overlay)
             
-            # Add semi-transparent black overlay (40% opacity)
-            overlay_draw.rectangle([0, 0, original_width, original_height], fill=(0, 0, 0, 102))
+            # Add Discord Onyx-inspired dark overlay (darker and more professional)
+            # Using Discord's dark theme colors: #1e1f22 (background) with higher opacity
+            overlay_draw.rectangle([0, 0, original_width, original_height], fill=(30, 31, 34, 140))
             
-            # Blend overlay with background
+            # Add subtle gradient effect for depth
+            gradient_overlay = Image.new('RGBA', (original_width, original_height), (0, 0, 0, 0))
+            gradient_draw = ImageDraw.Draw(gradient_overlay)
+            
+            # Create subtle top-to-bottom gradient for depth
+            for i in range(original_height):
+                opacity = int(20 * (1 - i / original_height))  # Fade from top to bottom
+                gradient_draw.line([(0, i), (original_width, i)], fill=(0, 0, 0, opacity))
+            
+            # Blend overlays with background
             image = Image.alpha_composite(image.convert('RGBA'), overlay)
+            image = Image.alpha_composite(image, gradient_overlay)
             
             # Create drawing context
             draw = ImageDraw.Draw(image)
@@ -311,7 +322,7 @@ class AnnouncementSystem:
                         draw.text((x1+2, y_offset+2), line1, font=title_font, fill=(0, 0, 0))
                         
                         # Draw main text
-                        draw.text((x1, y_offset), line1, font=title_font, fill=(255, 20, 147))
+                        draw.text((x1, y_offset), line1, font=title_font, fill=(255, 255, 255))
                         y_offset += text_height + 8
                         
                         # Check if second part fits
@@ -327,7 +338,7 @@ class AnnouncementSystem:
                             draw.text((x2+2, y_offset+2), line2, font=title_font, fill=(0, 0, 0))
                             
                             # Draw main text
-                            draw.text((x2, y_offset), line2, font=title_font, fill=(255, 20, 147))
+                            draw.text((x2, y_offset), line2, font=title_font, fill=(255, 255, 255))
                             y_offset += text_height + 8
                         continue
                 
@@ -341,19 +352,20 @@ class AnnouncementSystem:
                 draw.text((x-2, y_offset+2), line, font=title_font, fill=(0, 0, 0))
                 draw.text((x+2, y_offset+2), line, font=title_font, fill=(0, 0, 0))
                 
-                # Draw main text using bright pink color
-                draw.text((x, y_offset), line, font=title_font, fill=(255, 20, 147))
+                # Draw main text using Discord Onyx theme colors (professional white/light gray)
+                draw.text((x, y_offset), line, font=title_font, fill=(255, 255, 255))
                 y_offset += text_height + 8
             
-            # Add separator line between title and content
-            separator_y = y_offset + int(15 * scale_factor)
-            separator_margin = int(100 * scale_factor)  # Margin from edges
-            separator_width = 3  # Line thickness
+            # Add Discord Onyx-inspired separator line between title and content
+            separator_y = y_offset + int(20 * scale_factor)
+            separator_margin = int(80 * scale_factor)  # Reduced margin for better proportion
+            separator_width = 2  # Thinner, more elegant line
             
-            # Draw elegant separator line
+            # Draw Discord Onyx-inspired separator line
+            # Using Discord's accent color: #5865f2 (blurple) for professional look
             draw.rectangle([separator_margin, separator_y, 
                           original_width - separator_margin, separator_y + separator_width], 
-                         fill=(255, 255, 255))  # Clean white separator line
+                         fill=(88, 101, 242))  # Discord blurple separator
             
             y_offset = separator_y + int(25 * scale_factor)  # Add space after separator
             
@@ -381,7 +393,7 @@ class AnnouncementSystem:
                     draw.text((ellipsis_x+2, y_offset+2), "...", font=content_font, fill=(0, 0, 0))
                     
                     # Draw main ellipsis
-                    draw.text((ellipsis_x, y_offset), "...", font=content_font, fill=(255, 255, 255))
+                    draw.text((ellipsis_x, y_offset), "...", font=content_font, fill=(181, 186, 193))
                     break  # Stop adding more content to prevent overflow
                 
                 # Check if text width exceeds image bounds
@@ -406,7 +418,7 @@ class AnnouncementSystem:
                         draw.text((x1+2, y_offset+2), line1, font=content_font, fill=(0, 0, 0))
                         
                         # Draw main text
-                        draw.text((x1, y_offset), line1, font=content_font, fill=(255, 255, 255))
+                        draw.text((x1, y_offset), line1, font=content_font, fill=(181, 186, 193))
                         y_offset += text_height + 6
                         
                         # Check if second part fits
@@ -422,7 +434,7 @@ class AnnouncementSystem:
                             draw.text((x2+2, y_offset+2), line2, font=content_font, fill=(0, 0, 0))
                             
                             # Draw main text
-                            draw.text((x2, y_offset), line2, font=content_font, fill=(255, 255, 255))
+                            draw.text((x2, y_offset), line2, font=content_font, fill=(181, 186, 193))
                             y_offset += text_height + 6
                         continue
                 
@@ -435,8 +447,8 @@ class AnnouncementSystem:
                 draw.text((x-2, y_offset+2), line, font=content_font, fill=(0, 0, 0))
                 draw.text((x+2, y_offset+2), line, font=content_font, fill=(0, 0, 0))
                 
-                # Draw main white text - clean and bold
-                draw.text((x, y_offset), line, font=content_font, fill=(255, 255, 255))
+                # Draw main content text using Discord Onyx theme secondary text color
+                draw.text((x, y_offset), line, font=content_font, fill=(181, 186, 193))
                 y_offset += text_height + 6
             
             # Add timestamp
@@ -444,7 +456,7 @@ class AnnouncementSystem:
             bbox = draw.textbbox((0, 0), timestamp, font=subtitle_font)
             text_width = bbox[2] - bbox[0]
             draw.text((original_width - text_width - int(30 * scale_factor), 
-                      original_height - int(50 * scale_factor)), timestamp, font=subtitle_font, fill=(200, 200, 200))
+                      original_height - int(50 * scale_factor)), timestamp, font=subtitle_font, fill=(148, 155, 164))
             
             # Save image to BytesIO
             image_bytes = io.BytesIO()
