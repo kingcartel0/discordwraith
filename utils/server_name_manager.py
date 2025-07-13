@@ -238,8 +238,8 @@ class ServerNameManager:
                     data = await response.json()
                     
                     if crypto_id in data:
-                        price = data[crypto_id]['usd']
-                        change_24h = data[crypto_id].get('usd_24h_change', 0)
+                        price = float(data[crypto_id]['usd'])
+                        change_24h = float(data[crypto_id].get('usd_24h_change', 0))
                         
                         # Format price based on format_type
                         if format_type == "short":
@@ -391,8 +391,8 @@ class ServerNameManager:
                 if response.status == 200:
                     data = await response.json()
                     crypto_data = data['data'][symbol]
-                    price = crypto_data['quote']['USD']['price']
-                    change_24h = crypto_data['quote']['USD']['percent_change_24h']
+                    price = float(crypto_data['quote']['USD']['price'])
+                    change_24h = float(crypto_data['quote']['USD']['percent_change_24h'])
                     
                     # Format price based on format_type
                     if format_type == "short":
@@ -504,8 +504,18 @@ class ServerNameManager:
         
         for crypto_name, format_type in matches:
             token = f"{{{crypto_name}_{format_type}}}"
-            price_value = await self.fetch_crypto_price(crypto_name, format_type)
-            processed_name = processed_name.replace(token, price_value)
+            try:
+                price_value = await self.fetch_crypto_price(crypto_name, format_type)
+                # Ensure price_value is a string before replacement
+                if price_value is not None:
+                    price_value = str(price_value)
+                    processed_name = processed_name.replace(token, price_value)
+                else:
+                    # Use fallback if price_value is None
+                    processed_name = processed_name.replace(token, f"${crypto_name}")
+            except Exception as e:
+                logger.warning(f"Error processing price token {token}: {e}")
+                processed_name = processed_name.replace(token, f"${crypto_name}")
         
         return processed_name
     
