@@ -1,0 +1,460 @@
+import discord
+import asyncio
+import json
+import io
+from datetime import datetime
+from typing import Optional, List
+
+class LootboxOpenView(discord.ui.View):
+    def __init__(self, lootbox_system, lootbox_config: dict, user: discord.Member):
+        super().__init__(timeout=300)
+        self.lootbox_system = lootbox_system
+        self.lootbox_config = lootbox_config
+        self.user = user
+        self.is_opening = False
+        
+    @discord.ui.button(label="🎁 Open Lootbox", style=discord.ButtonStyle.primary, emoji="🎁")
+    async def open_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.user.id:
+            await interaction.response.send_message("This lootbox can only be opened by the user who requested it!", ephemeral=True)
+            return
+            
+        if self.is_opening:
+            await interaction.response.send_message("Please wait for the current opening to finish!", ephemeral=True)
+            return
+            
+        self.is_opening = True
+        await self.perform_opening(interaction)
+        
+    async def perform_opening(self, interaction: discord.Interaction):
+        """Perform the lootbox opening with full animation"""
+        try:
+            # Check daily limit
+            opens_today, max_opens = await self.lootbox_system.check_daily_limit(
+                self.user.id, interaction.guild_id, self.lootbox_config['id']
+            )
+            
+            if opens_today >= max_opens:
+                await interaction.response.send_message(
+                    f"❌ You've reached your daily limit of {max_opens} opens for this lootbox! Try again tomorrow.",
+                    ephemeral=True
+                )
+                return
+                
+            # Check if user has enough currency (this would integrate with your existing currency system)
+            cost = self.lootbox_config['cost_amount']
+            currency = self.lootbox_config['cost_currency']
+            
+            # For now, we'll simulate currency checking
+            user_balance = await self.get_user_balance(self.user.id, interaction.guild_id, currency)
+            if user_balance < cost:
+                await interaction.response.send_message(
+                    f"❌ Insufficient balance! You need {cost:.8f} {currency.upper()} but only have {user_balance:.8f}",
+                    ephemeral=True
+                )
+                return
+                
+            # Deduct cost
+            await self.deduct_user_balance(self.user.id, interaction.guild_id, currency, cost)
+            
+            # Select prize
+            prize = await self.lootbox_system.select_prize(self.lootbox_config['id'])
+            if not prize:
+                await interaction.response.send_message("❌ No prizes configured for this lootbox!", ephemeral=True)
+                return
+                
+            # Get all prizes for animation
+            all_prizes = await self.lootbox_system.get_lootbox_prizes(self.lootbox_config['id'])
+            
+            # Initial response
+            await interaction.response.send_message(
+                f"🎁 **{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox!\n"
+                f"💰 Cost: {cost:.8f} {currency.upper()}\n"
+                f"🎲 Spinning the wheel of fortune...",
+                ephemeral=False
+            )
+            
+            # Create spinning animation
+            await self.show_spinning_animation(interaction, prize, all_prizes)
+            
+            # Award prize
+            await self.award_prize(interaction, prize)
+            
+            # Record opening
+            await self.lootbox_system.record_opening(
+                self.user.id, interaction.guild_id, self.lootbox_config['id'],
+                prize['id'], cost, {'prize_name': prize['name'], 'rarity': prize['rarity']}
+            )
+            
+        except Exception as e:
+            await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
+        finally:
+            self.is_opening = False
+            
+    async def show_spinning_animation(self, interaction: discord.Interaction, 
+                                    final_prize: dict, all_prizes: List[dict]):
+        """Show the spinning animation with multiple frames"""
+        # Generate animation frames
+        frames = await self.lootbox_system.generate_spinning_animation(
+            interaction.guild_id, self.lootbox_config, final_prize, all_prizes
+        )
+        
+        # Show animation frames
+        for i, frame_data in enumerate(frames):
+            # Create file from frame data
+            file = discord.File(io.BytesIO(frame_data), filename=f"spin_frame_{i}.png")
+            
+            # Create embed for this frame
+            embed = discord.Embed(
+                title=f"🎰 Opening {self.lootbox_config['name']}",
+                description=f"🎲 Spinning... ({i+1}/{len(frames)})",
+                color=0xFFD700
+            )
+            embed.set_image(url=f"attachment://spin_frame_{i}.png")
+            
+            # Update message with new frame
+            try:
+                await interaction.edit_original_response(
+                    content=f"🎁 **{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox!",
+                    embed=embed,
+                    attachments=[file]
+                )
+            except:
+                pass  # Continue animation even if one frame fails
+                
+            # Wait between frames for animation effect
+            await asyncio.sleep(0.2)
+            
+    async def award_prize(self, interaction: discord.Interaction, prize: dict):
+        """Award the prize to the user and show final result"""
+        # Create result embed
+        result_embed = await self.lootbox_system.create_result_embed(
+            self.user, self.lootbox_config, prize, self.lootbox_config['cost_amount']
+        )
+        
+        # Award the actual prize
+        prize_value = json.loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
+        
+        if prize['prize_type'] == 'currency':
+            await self.add_user_balance(
+                self.user.id, interaction.guild_id, 
+                prize_value['currency'], prize_value['amount']
+            )
+            
+        elif prize['prize_type'] == 'role':
+            try:
+                role = interaction.guild.get_role(prize_value['role_id'])
+                if role:
+                    await self.user.add_roles(role)
+                    result_embed.add_field(
+                        name="✅ Role Awarded",
+                        value=f"You now have the {role.mention} role!",
+                        inline=False
+                    )
+            except:
+                result_embed.add_field(
+                    name="❌ Role Error",
+                    value="Could not award the role. Please contact an admin.",
+                    inline=False
+                )
+                
+        # Show final result
+        await interaction.edit_original_response(
+            content=f"🎉 **{self.user.mention}** opened a **{self.lootbox_config['name']}** lootbox!",
+            embed=result_embed,
+            attachments=[]
+        )
+        
+    async def get_user_balance(self, user_id: int, guild_id: int, currency: str) -> float:
+        """Get user's balance for the specified currency"""
+        try:
+            if currency.startswith('fake_'):
+                # Use fake currency system
+                if hasattr(self.lootbox_system.bot, 'fake_currency_system'):
+                    balance = self.lootbox_system.bot.fake_currency_system.get_balance(user_id, guild_id)
+                    if currency == 'fake_btc':
+                        return balance.get('btc', 0.0)
+                    elif currency == 'fake_eth':
+                        return balance.get('eth', 0.0)
+                    else:
+                        return balance.get('btc', 0.0) + balance.get('eth', 0.0)
+                return 0.0
+            else:
+                # Use real currency system
+                if hasattr(self.lootbox_system.bot, 'casino_system'):
+                    balance = self.lootbox_system.bot.casino_system.get_balance(user_id, guild_id)
+                    if currency == 'btc':
+                        return balance.get('btc', 0.0)
+                    elif currency == 'eth':
+                        return balance.get('eth', 0.0)
+                    else:
+                        return balance.get('btc', 0.0) + balance.get('eth', 0.0)
+                return 0.0
+        except:
+            return 0.0
+        
+    async def deduct_user_balance(self, user_id: int, guild_id: int, currency: str, amount: float):
+        """Deduct amount from user's balance"""
+        try:
+            if currency.startswith('fake_'):
+                # Use fake currency system
+                if hasattr(self.lootbox_system.bot, 'fake_currency_system'):
+                    if currency == 'fake_btc':
+                        self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, amount, 0.0)
+                    elif currency == 'fake_eth':
+                        self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 0.0, amount)
+            else:
+                # Use real currency system
+                if hasattr(self.lootbox_system.bot, 'casino_system'):
+                    if currency == 'btc':
+                        self.lootbox_system.bot.casino_system.subtract_balance(user_id, guild_id, amount, 0.0)
+                    elif currency == 'eth':
+                        self.lootbox_system.bot.casino_system.subtract_balance(user_id, guild_id, 0.0, amount)
+        except:
+            pass
+        
+    async def add_user_balance(self, user_id: int, guild_id: int, currency: str, amount: float):
+        """Add amount to user's balance"""
+        try:
+            if currency.startswith('fake_'):
+                # Use fake currency system
+                if hasattr(self.lootbox_system.bot, 'fake_currency_system'):
+                    if currency == 'fake_btc':
+                        self.lootbox_system.bot.fake_currency_system.add_balance(user_id, guild_id, amount, 0.0)
+                    elif currency == 'fake_eth':
+                        self.lootbox_system.bot.fake_currency_system.add_balance(user_id, guild_id, 0.0, amount)
+            else:
+                # Use real currency system
+                if hasattr(self.lootbox_system.bot, 'casino_system'):
+                    if currency == 'btc':
+                        self.lootbox_system.bot.casino_system.add_balance(user_id, guild_id, amount, 0.0)
+                    elif currency == 'eth':
+                        self.lootbox_system.bot.casino_system.add_balance(user_id, guild_id, 0.0, amount)
+        except:
+            pass
+
+class LootboxManagementView(discord.ui.View):
+    def __init__(self, lootbox_system, guild_id: int):
+        super().__init__(timeout=300)
+        self.lootbox_system = lootbox_system
+        self.guild_id = guild_id
+        
+    @discord.ui.button(label="📦 Create Lootbox", style=discord.ButtonStyle.primary, emoji="📦")
+    async def create_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
+        modal = CreateLootboxModal(self.lootbox_system, self.guild_id)
+        await interaction.response.send_modal(modal)
+        
+    @discord.ui.button(label="🏆 Manage Prizes", style=discord.ButtonStyle.secondary, emoji="🏆")
+    async def manage_prizes(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message("Select a lootbox to manage prizes:", view=LootboxSelectView(self.lootbox_system, self.guild_id, "prizes"), ephemeral=True)
+        
+    @discord.ui.button(label="📊 View Statistics", style=discord.ButtonStyle.secondary, emoji="📊")
+    async def view_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.show_statistics(interaction)
+        
+    @discord.ui.button(label="🗑️ Delete Lootbox", style=discord.ButtonStyle.danger, emoji="🗑️")
+    async def delete_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message("Select a lootbox to delete:", view=LootboxSelectView(self.lootbox_system, self.guild_id, "delete"), ephemeral=True)
+        
+    async def show_statistics(self, interaction: discord.Interaction):
+        """Show lootbox statistics for the guild"""
+        # Get all lootboxes
+        lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
+        
+        if not lootboxes:
+            await interaction.response.send_message("No lootboxes configured for this server!", ephemeral=True)
+            return
+            
+        embed = discord.Embed(
+            title="📊 Lootbox Statistics",
+            description=f"Statistics for {len(lootboxes)} lootboxes",
+            color=0x00ff00
+        )
+        
+        for lootbox in lootboxes:
+            embed.add_field(
+                name=f"📦 {lootbox['name']}",
+                value=f"💰 Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
+                      f"🏆 Prizes: {lootbox['prize_count']}\n"
+                      f"📅 Daily Limit: {lootbox['max_daily_opens']}",
+                inline=True
+            )
+            
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+class CreateLootboxModal(discord.ui.Modal):
+    def __init__(self, lootbox_system, guild_id: int):
+        super().__init__(title="Create New Lootbox")
+        self.lootbox_system = lootbox_system
+        self.guild_id = guild_id
+        
+        self.name_input = discord.ui.TextInput(
+            label="Lootbox Name",
+            placeholder="Enter lootbox name (e.g., 'Common Crate', 'Legendary Box')",
+            max_length=50,
+            required=True
+        )
+        
+        self.description_input = discord.ui.TextInput(
+            label="Description",
+            placeholder="Enter description of this lootbox",
+            style=discord.TextStyle.paragraph,
+            max_length=200,
+            required=False
+        )
+        
+        self.cost_input = discord.ui.TextInput(
+            label="Cost (amount currency)",
+            placeholder="0.001 fake_btc",
+            max_length=50,
+            required=True
+        )
+        
+        self.daily_limit_input = discord.ui.TextInput(
+            label="Daily Open Limit",
+            placeholder="10",
+            max_length=3,
+            required=True
+        )
+        
+        self.image_url_input = discord.ui.TextInput(
+            label="Custom Image URL (optional)",
+            placeholder="https://example.com/image.png",
+            max_length=200,
+            required=False
+        )
+        
+        self.add_item(self.name_input)
+        self.add_item(self.description_input)
+        self.add_item(self.cost_input)
+        self.add_item(self.daily_limit_input)
+        self.add_item(self.image_url_input)
+        
+    async def on_submit(self, interaction: discord.Interaction):
+        try:
+            # Parse cost input
+            cost_parts = self.cost_input.value.split()
+            if len(cost_parts) != 2:
+                await interaction.response.send_message("❌ Invalid cost format! Use format: `0.001 fake_btc`", ephemeral=True)
+                return
+                
+            cost_amount = float(cost_parts[0])
+            cost_currency = cost_parts[1]
+            
+            # Parse daily limit
+            daily_limit = int(self.daily_limit_input.value)
+            
+            # Create lootbox
+            lootbox_id = await self.lootbox_system.create_lootbox(
+                self.guild_id,
+                self.name_input.value,
+                self.description_input.value,
+                interaction.user.id,
+                cost_currency,
+                cost_amount,
+                daily_limit,
+                self.image_url_input.value or None
+            )
+            
+            embed = discord.Embed(
+                title="✅ Lootbox Created Successfully!",
+                description=f"**{self.name_input.value}** has been created.",
+                color=0x00ff00
+            )
+            
+            embed.add_field(
+                name="📦 Configuration",
+                value=f"💰 Cost: {cost_amount:.8f} {cost_currency.upper()}\n"
+                      f"📅 Daily Limit: {daily_limit}\n"
+                      f"🆔 ID: {lootbox_id}",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="🏆 Next Steps",
+                value="Use the **Manage Prizes** button to add prizes to your lootbox!",
+                inline=False
+            )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            
+        except ValueError as e:
+            await interaction.response.send_message(f"❌ Error: {str(e)}", ephemeral=True)
+        except Exception as e:
+            await interaction.response.send_message(f"❌ An error occurred: {str(e)}", ephemeral=True)
+
+class LootboxSelectView(discord.ui.View):
+    def __init__(self, lootbox_system, guild_id: int, action: str):
+        super().__init__(timeout=300)
+        self.lootbox_system = lootbox_system
+        self.guild_id = guild_id
+        self.action = action
+        
+    @discord.ui.select(placeholder="Select a lootbox...")
+    async def select_lootbox(self, interaction: discord.Interaction, select: discord.ui.Select):
+        lootbox_id = int(select.values[0])
+        
+        if self.action == "prizes":
+            await interaction.response.send_message("Prize management coming soon!", ephemeral=True)
+        elif self.action == "delete":
+            await interaction.response.send_message("Delete functionality coming soon!", ephemeral=True)
+            
+    async def update_options(self):
+        """Update the select options with current lootboxes"""
+        lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
+        
+        options = []
+        for lootbox in lootboxes:
+            options.append(discord.SelectOption(
+                label=lootbox['name'],
+                description=f"Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}",
+                value=str(lootbox['id'])
+            ))
+            
+        if options:
+            self.children[0].options = options
+        else:
+            self.children[0].options = [discord.SelectOption(
+                label="No lootboxes found",
+                description="Create a lootbox first",
+                value="none"
+            )]
+            self.children[0].disabled = True
+
+class LootboxHistoryView(discord.ui.View):
+    def __init__(self, lootbox_system, user_id: int, guild_id: int):
+        super().__init__(timeout=300)
+        self.lootbox_system = lootbox_system
+        self.user_id = user_id
+        self.guild_id = guild_id
+        
+    @discord.ui.button(label="📖 View History", style=discord.ButtonStyle.secondary, emoji="📖")
+    async def view_history(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message("You can only view your own history!", ephemeral=True)
+            return
+            
+        history = await self.lootbox_system.get_user_history(self.user_id, self.guild_id)
+        
+        if not history:
+            await interaction.response.send_message("You haven't opened any lootboxes yet!", ephemeral=True)
+            return
+            
+        embed = discord.Embed(
+            title="📖 Your Lootbox History",
+            description=f"Recent openings (last {len(history)})",
+            color=0x00ff00
+        )
+        
+        for entry in history:
+            rarity_info = self.lootbox_system.rarities.get(entry['rarity'], {'name': 'Unknown', 'color': 0x808080})
+            
+            embed.add_field(
+                name=f"📦 {entry['lootbox_name']}",
+                value=f"🏆 **{entry['prize_name']}** ({rarity_info['name']})\n"
+                      f"💰 Cost: {entry['cost_paid']:.8f}\n"
+                      f"📅 {entry['opened_at'][:16]}",
+                inline=True
+            )
+            
+        await interaction.response.send_message(embed=embed, ephemeral=True)

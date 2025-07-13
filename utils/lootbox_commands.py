@@ -1,0 +1,484 @@
+import discord
+from discord.ext import commands
+from discord import app_commands
+import asyncio
+import json
+import io
+from typing import Optional
+from .lootbox_system import LootboxSystem
+from .lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
+
+class LootboxCommands(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self.lootbox_system = LootboxSystem(bot)
+        
+    @app_commands.command(name="lootbox", description="🎁 Open a lootbox or manage lootboxes")
+    @app_commands.describe(
+        action="Action to perform",
+        lootbox_name="Name of the lootbox to open"
+    )
+    @app_commands.choices(action=[
+        app_commands.Choice(name="🎁 Open Lootbox", value="open"),
+        app_commands.Choice(name="📦 Manage Lootboxes", value="manage"),
+        app_commands.Choice(name="📖 View History", value="history"),
+        app_commands.Choice(name="📊 View Available", value="list")
+    ])
+    async def lootbox(self, interaction: discord.Interaction, action: str, lootbox_name: Optional[str] = None):
+        """Main lootbox command"""
+        if action == "open":
+            await self.handle_open_lootbox(interaction, lootbox_name)
+        elif action == "manage":
+            await self.handle_manage_lootboxes(interaction)
+        elif action == "history":
+            await self.handle_view_history(interaction)
+        elif action == "list":
+            await self.handle_list_lootboxes(interaction)
+            
+    async def handle_open_lootbox(self, interaction: discord.Interaction, lootbox_name: Optional[str]):
+        """Handle opening a lootbox"""
+        if not lootbox_name:
+            # Show available lootboxes
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
+            
+            if not lootboxes:
+                await interaction.response.send_message(
+                    "❌ No lootboxes are available in this server!\n"
+                    "Ask a bot manager to create some lootboxes first.",
+                    ephemeral=True
+                )
+                return
+                
+            embed = discord.Embed(
+                title="🎁 Available Lootboxes",
+                description="Select a lootbox to open:",
+                color=0xFFD700
+            )
+            
+            for lootbox in lootboxes:
+                # Check user's daily limit
+                opens_today, max_opens = await self.lootbox_system.check_daily_limit(
+                    interaction.user.id, interaction.guild_id, lootbox['id']
+                )
+                
+                remaining = max_opens - opens_today
+                status = f"✅ {remaining} left" if remaining > 0 else "❌ Daily limit reached"
+                
+                embed.add_field(
+                    name=f"📦 {lootbox['name']}",
+                    value=f"💰 Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
+                          f"🏆 Prizes: {lootbox['prize_count']}\n"
+                          f"📅 Today: {status}",
+                    inline=True
+                )
+                
+            embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+            
+        # Find the specific lootbox
+        lootbox_config = await self.lootbox_system.get_lootbox_config(interaction.guild_id, lootbox_name)
+        
+        if not lootbox_config:
+            await interaction.response.send_message(
+                f"❌ Lootbox '{lootbox_name}' not found!\n"
+                "Use `/lootbox list` to see available lootboxes.",
+                ephemeral=True
+            )
+            return
+            
+        # Create the opening interface
+        view = LootboxOpenView(self.lootbox_system, lootbox_config, interaction.user)
+        
+        # Create attractive lootbox embed
+        embed = discord.Embed(
+            title=f"🎁 {lootbox_config['name']}",
+            description=lootbox_config['description'] or "A mysterious lootbox awaits!",
+            color=0xFFD700
+        )
+        
+        # Add lootbox info
+        embed.add_field(
+            name="💰 Cost",
+            value=f"{lootbox_config['cost_amount']:.8f} {lootbox_config['cost_currency'].upper()}",
+            inline=True
+        )
+        
+        # Check daily limit
+        opens_today, max_opens = await self.lootbox_system.check_daily_limit(
+            interaction.user.id, interaction.guild_id, lootbox_config['id']
+        )
+        
+        embed.add_field(
+            name="📅 Daily Limit",
+            value=f"{opens_today}/{max_opens} used",
+            inline=True
+        )
+        
+        # Add prize count
+        prizes = await self.lootbox_system.get_lootbox_prizes(lootbox_config['id'])
+        embed.add_field(
+            name="🏆 Prizes",
+            value=f"{len(prizes)} different prizes",
+            inline=True
+        )
+        
+        # Add rarity breakdown
+        rarity_counts = {}
+        for prize in prizes:
+            rarity_counts[prize['rarity']] = rarity_counts.get(prize['rarity'], 0) + 1
+            
+        if rarity_counts:
+            rarity_text = []
+            for rarity in ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']:
+                if rarity in rarity_counts:
+                    rarity_info = self.lootbox_system.rarities[rarity]
+                    rarity_text.append(f"{rarity_info['name']}: {rarity_counts[rarity]} ({rarity_info['chance']}%)")
+                    
+            embed.add_field(
+                name="✨ Rarity Distribution",
+                value="\n".join(rarity_text),
+                inline=False
+            )
+            
+        # Custom image
+        if lootbox_config.get('custom_image_url'):
+            embed.set_thumbnail(url=lootbox_config['custom_image_url'])
+            
+        embed.set_footer(text="Click the button below to open this lootbox!")
+        
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=False)
+        
+    async def handle_manage_lootboxes(self, interaction: discord.Interaction):
+        """Handle lootbox management (bot managers only)"""
+        # Check if user is a bot manager
+        if not await self.is_bot_manager(interaction.user.id, interaction.guild_id):
+            await interaction.response.send_message(
+                "❌ Only bot managers can manage lootboxes!",
+                ephemeral=True
+            )
+            return
+            
+        view = LootboxManagementView(self.lootbox_system, interaction.guild_id)
+        
+        embed = discord.Embed(
+            title="📦 Lootbox Management",
+            description="Manage lootboxes for your server:",
+            color=0x00ff00
+        )
+        
+        # Get current lootbox count
+        lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
+        
+        embed.add_field(
+            name="📊 Current Status",
+            value=f"📦 Active Lootboxes: {len(lootboxes)}\n"
+                  f"🎯 Management Level: Bot Manager",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="🛠️ Available Actions",
+            value="📦 **Create Lootbox** - Create a new lootbox\n"
+                  "🏆 **Manage Prizes** - Add/edit prizes in lootboxes\n"
+                  "📊 **View Statistics** - See lootbox usage stats\n"
+                  "🗑️ **Delete Lootbox** - Remove a lootbox",
+            inline=False
+        )
+        
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        
+    async def handle_view_history(self, interaction: discord.Interaction):
+        """Handle viewing lootbox history"""
+        view = LootboxHistoryView(self.lootbox_system, interaction.user.id, interaction.guild_id)
+        
+        # Get recent history for preview
+        history = await self.lootbox_system.get_user_history(interaction.user.id, interaction.guild_id, 5)
+        
+        embed = discord.Embed(
+            title="📖 Your Lootbox History",
+            description="Your recent lootbox openings:",
+            color=0x00ff00
+        )
+        
+        if history:
+            total_spent = sum(entry['cost_paid'] for entry in history)
+            
+            embed.add_field(
+                name="📊 Quick Stats",
+                value=f"🎁 Recent Opens: {len(history)}\n"
+                      f"💰 Total Spent: {total_spent:.8f}",
+                inline=False
+            )
+            
+            # Show last few openings
+            for i, entry in enumerate(history[:3]):
+                rarity_info = self.lootbox_system.rarities.get(entry['rarity'], {'name': 'Unknown'})
+                embed.add_field(
+                    name=f"#{i+1} {entry['lootbox_name']}",
+                    value=f"🏆 {entry['prize_name']} ({rarity_info['name']})\n"
+                          f"📅 {entry['opened_at'][:16]}",
+                    inline=True
+                )
+        else:
+            embed.add_field(
+                name="📭 No History",
+                value="You haven't opened any lootboxes yet!\n"
+                      "Use `/lootbox open` to get started.",
+                inline=False
+            )
+            
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        
+    async def handle_list_lootboxes(self, interaction: discord.Interaction):
+        """Handle listing available lootboxes"""
+        lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
+        
+        if not lootboxes:
+            await interaction.response.send_message(
+                "❌ No lootboxes are available in this server!\n"
+                "Ask a bot manager to create some lootboxes first.",
+                ephemeral=True
+            )
+            return
+            
+        embed = discord.Embed(
+            title="🎁 Available Lootboxes",
+            description=f"All lootboxes in {interaction.guild.name}:",
+            color=0xFFD700
+        )
+        
+        for lootbox in lootboxes:
+            # Check user's daily limit
+            opens_today, max_opens = await self.lootbox_system.check_daily_limit(
+                interaction.user.id, interaction.guild_id, lootbox['id']
+            )
+            
+            remaining = max_opens - opens_today
+            status = f"✅ {remaining} left" if remaining > 0 else "❌ Daily limit reached"
+            
+            embed.add_field(
+                name=f"📦 {lootbox['name']}",
+                value=f"💰 Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
+                      f"🏆 Prizes: {lootbox['prize_count']}\n"
+                      f"📅 Today: {status}\n"
+                      f"📝 {lootbox['description'][:50]}{'...' if len(lootbox['description'] or '') > 50 else ''}",
+                inline=True
+            )
+            
+        embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        
+    @app_commands.command(name="lootbox-prizes", description="🏆 Manage prizes in lootboxes (Bot Managers only)")
+    @app_commands.describe(
+        lootbox_name="Name of the lootbox",
+        action="Action to perform",
+        prize_name="Name of the prize",
+        rarity="Rarity of the prize",
+        prize_type="Type of prize",
+        prize_data="Prize data in JSON format"
+    )
+    @app_commands.choices(
+        action=[
+            app_commands.Choice(name="➕ Add Prize", value="add"),
+            app_commands.Choice(name="📋 List Prizes", value="list"),
+            app_commands.Choice(name="🗑️ Remove Prize", value="remove")
+        ],
+        rarity=[
+            app_commands.Choice(name="Common (60%)", value="common"),
+            app_commands.Choice(name="Uncommon (25%)", value="uncommon"),
+            app_commands.Choice(name="Rare (10%)", value="rare"),
+            app_commands.Choice(name="Epic (4%)", value="epic"),
+            app_commands.Choice(name="Legendary (0.9%)", value="legendary"),
+            app_commands.Choice(name="Mythic (0.1%)", value="mythic")
+        ],
+        prize_type=[
+            app_commands.Choice(name="💰 Currency", value="currency"),
+            app_commands.Choice(name="🎭 Role", value="role"),
+            app_commands.Choice(name="🎁 Item", value="item"),
+            app_commands.Choice(name="❌ Nothing", value="nothing")
+        ]
+    )
+    async def lootbox_prizes(self, interaction: discord.Interaction, lootbox_name: str, action: str,
+                           prize_name: Optional[str] = None, rarity: Optional[str] = None,
+                           prize_type: Optional[str] = None, prize_data: Optional[str] = None):
+        """Manage prizes in lootboxes"""
+        # Check if user is a bot manager
+        if not await self.is_bot_manager(interaction.user.id, interaction.guild_id):
+            await interaction.response.send_message(
+                "❌ Only bot managers can manage lootbox prizes!",
+                ephemeral=True
+            )
+            return
+            
+        # Get lootbox config
+        lootbox_config = await self.lootbox_system.get_lootbox_config(interaction.guild_id, lootbox_name)
+        
+        if not lootbox_config:
+            await interaction.response.send_message(
+                f"❌ Lootbox '{lootbox_name}' not found!",
+                ephemeral=True
+            )
+            return
+            
+        if action == "add":
+            await self.handle_add_prize(interaction, lootbox_config, prize_name, rarity, prize_type, prize_data)
+        elif action == "list":
+            await self.handle_list_prizes(interaction, lootbox_config)
+        elif action == "remove":
+            await self.handle_remove_prize(interaction, lootbox_config, prize_name)
+            
+    async def handle_add_prize(self, interaction: discord.Interaction, lootbox_config: dict,
+                              prize_name: str, rarity: str, prize_type: str, prize_data: str):
+        """Handle adding a prize to a lootbox"""
+        if not all([prize_name, rarity, prize_type]):
+            await interaction.response.send_message(
+                "❌ Missing required parameters: prize_name, rarity, and prize_type are required!",
+                ephemeral=True
+            )
+            return
+            
+        # Parse prize data
+        try:
+            if prize_data:
+                prize_value = json.loads(prize_data)
+            else:
+                # Default prize values based on type
+                if prize_type == "currency":
+                    prize_value = {"currency": "fake_btc", "amount": 0.001}
+                elif prize_type == "role":
+                    prize_value = {"role_id": 0}
+                elif prize_type == "item":
+                    prize_value = {"description": "Special item"}
+                else:
+                    prize_value = {}
+                    
+        except json.JSONDecodeError:
+            await interaction.response.send_message(
+                "❌ Invalid prize data format! Use JSON format, e.g., `{\"currency\": \"fake_btc\", \"amount\": 0.001}`",
+                ephemeral=True
+            )
+            return
+            
+        try:
+            # Add the prize
+            prize_id = await self.lootbox_system.add_prize(
+                lootbox_config['id'], 
+                prize_name, 
+                f"A {rarity} prize from {lootbox_config['name']}", 
+                rarity, 
+                prize_type, 
+                prize_value
+            )
+            
+            rarity_info = self.lootbox_system.rarities[rarity]
+            
+            embed = discord.Embed(
+                title="✅ Prize Added Successfully!",
+                description=f"Added **{prize_name}** to **{lootbox_config['name']}**",
+                color=rarity_info['color']
+            )
+            
+            embed.add_field(
+                name="🏆 Prize Details",
+                value=f"📛 Name: {prize_name}\n"
+                      f"✨ Rarity: {rarity_info['name']} ({rarity_info['chance']}%)\n"
+                      f"🎯 Type: {prize_type}\n"
+                      f"💎 Value: {json.dumps(prize_value, indent=2)}",
+                inline=False
+            )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            await interaction.response.send_message(f"❌ Error adding prize: {str(e)}", ephemeral=True)
+            
+    async def handle_list_prizes(self, interaction: discord.Interaction, lootbox_config: dict):
+        """Handle listing prizes in a lootbox"""
+        prizes = await self.lootbox_system.get_lootbox_prizes(lootbox_config['id'])
+        
+        if not prizes:
+            await interaction.response.send_message(
+                f"❌ No prizes configured for **{lootbox_config['name']}**!\n"
+                "Use `/lootbox-prizes add` to add some prizes.",
+                ephemeral=True
+            )
+            return
+            
+        embed = discord.Embed(
+            title=f"🏆 Prizes in {lootbox_config['name']}",
+            description=f"All {len(prizes)} prizes:",
+            color=0xFFD700
+        )
+        
+        # Group prizes by rarity
+        rarity_groups = {}
+        for prize in prizes:
+            rarity = prize['rarity']
+            if rarity not in rarity_groups:
+                rarity_groups[rarity] = []
+            rarity_groups[rarity].append(prize)
+            
+        # Display prizes by rarity
+        for rarity in ['mythic', 'legendary', 'epic', 'rare', 'uncommon', 'common']:
+            if rarity in rarity_groups:
+                rarity_info = self.lootbox_system.rarities[rarity]
+                prize_list = []
+                
+                for prize in rarity_groups[rarity]:
+                    prize_value = prize['prize_value']
+                    if prize['prize_type'] == 'currency':
+                        value_text = f"{prize_value['amount']:.8f} {prize_value['currency'].upper()}"
+                    elif prize['prize_type'] == 'role':
+                        value_text = f"Role ID: {prize_value['role_id']}"
+                    elif prize['prize_type'] == 'item':
+                        value_text = prize_value.get('description', 'Special item')
+                    else:
+                        value_text = "Nothing"
+                        
+                    prize_list.append(f"• **{prize['name']}** - {value_text}")
+                    
+                embed.add_field(
+                    name=f"✨ {rarity_info['name']} ({rarity_info['chance']}%)",
+                    value="\n".join(prize_list),
+                    inline=False
+                )
+                
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        
+    async def handle_remove_prize(self, interaction: discord.Interaction, lootbox_config: dict, prize_name: str):
+        """Handle removing a prize from a lootbox"""
+        if not prize_name:
+            await interaction.response.send_message(
+                "❌ Prize name is required to remove a prize!",
+                ephemeral=True
+            )
+            return
+            
+        await interaction.response.send_message(
+            "🚧 Prize removal functionality will be implemented soon!",
+            ephemeral=True
+        )
+        
+    async def is_bot_manager(self, user_id: int, guild_id: int) -> bool:
+        """Check if user is a bot manager"""
+        # Check if user has bot manager role or is the specific bot manager
+        if user_id == 1361945247331913850:
+            return True
+            
+        # Check for bot manager role
+        guild = self.bot.get_guild(guild_id)
+        if guild:
+            member = guild.get_member(user_id)
+            if member:
+                # Check for admin permissions
+                if member.guild_permissions.administrator:
+                    return True
+                # Check for specific bot manager role
+                for role in member.roles:
+                    if role.name.lower() in ['bot manager', 'bot-manager', 'manager']:
+                        return True
+        return False
+        
+async def setup(bot):
+    await bot.add_cog(LootboxCommands(bot))

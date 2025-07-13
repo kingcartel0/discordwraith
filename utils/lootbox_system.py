@@ -1,0 +1,546 @@
+import discord
+import asyncio
+import random
+import json
+import sqlite3
+import io
+import base64
+from datetime import datetime, timedelta
+from typing import Dict, List, Optional, Tuple
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import aiohttp
+import os
+import math
+
+class LootboxSystem:
+    def __init__(self, bot):
+        self.bot = bot
+        self.db_path = "lootbox_system.db"
+        self.init_database()
+        
+        # Rarity configuration with colors and chances
+        self.rarities = {
+            'common': {'color': 0x808080, 'chance': 60.0, 'name': 'Common', 'glow': '#808080'},
+            'uncommon': {'color': 0x00ff00, 'chance': 25.0, 'name': 'Uncommon', 'glow': '#00ff00'},
+            'rare': {'color': 0x0099ff, 'chance': 10.0, 'name': 'Rare', 'glow': '#0099ff'},
+            'epic': {'color': 0x9933ff, 'chance': 4.0, 'name': 'Epic', 'glow': '#9933ff'},
+            'legendary': {'color': 0xff9900, 'chance': 0.9, 'name': 'Legendary', 'glow': '#ff9900'},
+            'mythic': {'color': 0xff0066, 'chance': 0.1, 'name': 'Mythic', 'glow': '#ff0066'}
+        }
+        
+        # Animation settings
+        self.spin_duration = 4.0  # seconds
+        self.spin_frames = 20
+        self.reel_width = 800
+        self.reel_height = 200
+        self.item_width = 120
+        self.item_spacing = 20
+        
+    def init_database(self):
+        """Initialize the lootbox system database"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        # Lootbox configurations table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS lootbox_configs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                guild_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                description TEXT,
+                cost_currency TEXT DEFAULT 'fake_btc',
+                cost_amount REAL DEFAULT 0.001,
+                max_daily_opens INTEGER DEFAULT 10,
+                enabled BOOLEAN DEFAULT 1,
+                custom_image_url TEXT,
+                animation_style TEXT DEFAULT 'horizontal_spin',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                created_by INTEGER NOT NULL,
+                UNIQUE(guild_id, name)
+            )
+        ''')
+        
+        # Lootbox prizes table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS lootbox_prizes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                lootbox_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                description TEXT,
+                rarity TEXT NOT NULL,
+                prize_type TEXT NOT NULL,  -- 'currency', 'role', 'item', 'nothing'
+                prize_value TEXT,  -- JSON data for the prize
+                custom_image_url TEXT,
+                weight REAL DEFAULT 1.0,
+                enabled BOOLEAN DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (lootbox_id) REFERENCES lootbox_configs (id)
+            )
+        ''')
+        
+        # User lootbox history table
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS lootbox_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                guild_id INTEGER NOT NULL,
+                lootbox_id INTEGER NOT NULL,
+                prize_id INTEGER,
+                opened_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                cost_paid REAL,
+                result_data TEXT,  -- JSON data about what they won
+                FOREIGN KEY (lootbox_id) REFERENCES lootbox_configs (id),
+                FOREIGN KEY (prize_id) REFERENCES lootbox_prizes (id)
+            )
+        ''')
+        
+        # Daily limits tracking
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS lootbox_daily_limits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                guild_id INTEGER NOT NULL,
+                lootbox_id INTEGER NOT NULL,
+                opens_today INTEGER DEFAULT 0,
+                last_reset_date DATE DEFAULT CURRENT_DATE,
+                UNIQUE(user_id, guild_id, lootbox_id),
+                FOREIGN KEY (lootbox_id) REFERENCES lootbox_configs (id)
+            )
+        ''')
+        
+        conn.commit()
+        conn.close()
+        
+    async def create_lootbox(self, guild_id: int, name: str, description: str, creator_id: int, 
+                           cost_currency: str = 'fake_btc', cost_amount: float = 0.001,
+                           max_daily_opens: int = 10, custom_image_url: str = None) -> int:
+        """Create a new lootbox configuration"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute('''
+                INSERT INTO lootbox_configs 
+                (guild_id, name, description, cost_currency, cost_amount, max_daily_opens, 
+                 custom_image_url, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (guild_id, name, description, cost_currency, cost_amount, max_daily_opens, 
+                  custom_image_url, creator_id))
+            
+            lootbox_id = cursor.lastrowid
+            conn.commit()
+            return lootbox_id
+            
+        except sqlite3.IntegrityError:
+            raise ValueError(f"Lootbox '{name}' already exists in this server")
+        finally:
+            conn.close()
+            
+    async def add_prize(self, lootbox_id: int, name: str, description: str, rarity: str,
+                       prize_type: str, prize_value: dict, custom_image_url: str = None,
+                       weight: float = 1.0) -> int:
+        """Add a prize to a lootbox"""
+        if rarity not in self.rarities:
+            raise ValueError(f"Invalid rarity: {rarity}")
+            
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            INSERT INTO lootbox_prizes 
+            (lootbox_id, name, description, rarity, prize_type, prize_value, 
+             custom_image_url, weight)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (lootbox_id, name, description, rarity, prize_type, 
+              json.dumps(prize_value), custom_image_url, weight))
+        
+        prize_id = cursor.lastrowid
+        conn.commit()
+        conn.close()
+        
+        return prize_id
+        
+    async def get_lootbox_config(self, guild_id: int, name: str) -> Optional[dict]:
+        """Get lootbox configuration"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT * FROM lootbox_configs 
+            WHERE guild_id = ? AND name = ? AND enabled = 1
+        ''', (guild_id, name))
+        
+        result = cursor.fetchone()
+        conn.close()
+        
+        if result:
+            columns = [desc[0] for desc in cursor.description]
+            return dict(zip(columns, result))
+        return None
+        
+    async def get_lootbox_prizes(self, lootbox_id: int) -> List[dict]:
+        """Get all prizes for a lootbox"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT * FROM lootbox_prizes 
+            WHERE lootbox_id = ? AND enabled = 1
+            ORDER BY rarity, weight DESC
+        ''', (lootbox_id,))
+        
+        results = cursor.fetchall()
+        conn.close()
+        
+        prizes = []
+        for result in results:
+            columns = [desc[0] for desc in cursor.description]
+            prize = dict(zip(columns, result))
+            prize['prize_value'] = json.loads(prize['prize_value'])
+            prizes.append(prize)
+            
+        return prizes
+        
+    async def check_daily_limit(self, user_id: int, guild_id: int, lootbox_id: int) -> Tuple[int, int]:
+        """Check user's daily opens for a lootbox. Returns (opens_today, max_opens)"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        # Get max opens from lootbox config
+        cursor.execute('SELECT max_daily_opens FROM lootbox_configs WHERE id = ?', (lootbox_id,))
+        max_opens = cursor.fetchone()[0]
+        
+        # Check/update daily limit
+        cursor.execute('''
+            INSERT OR REPLACE INTO lootbox_daily_limits 
+            (user_id, guild_id, lootbox_id, opens_today, last_reset_date)
+            VALUES (?, ?, ?, 
+                CASE 
+                    WHEN (SELECT last_reset_date FROM lootbox_daily_limits 
+                          WHERE user_id = ? AND guild_id = ? AND lootbox_id = ?) = DATE('now')
+                    THEN (SELECT opens_today FROM lootbox_daily_limits 
+                          WHERE user_id = ? AND guild_id = ? AND lootbox_id = ?)
+                    ELSE 0
+                END,
+                DATE('now'))
+        ''', (user_id, guild_id, lootbox_id, user_id, guild_id, lootbox_id, 
+              user_id, guild_id, lootbox_id))
+        
+        cursor.execute('''
+            SELECT opens_today FROM lootbox_daily_limits 
+            WHERE user_id = ? AND guild_id = ? AND lootbox_id = ?
+        ''', (user_id, guild_id, lootbox_id))
+        
+        opens_today = cursor.fetchone()[0]
+        
+        conn.commit()
+        conn.close()
+        
+        return opens_today, max_opens
+        
+    async def select_prize(self, lootbox_id: int) -> Optional[dict]:
+        """Select a random prize based on rarity weights"""
+        prizes = await self.get_lootbox_prizes(lootbox_id)
+        
+        if not prizes:
+            return None
+            
+        # Calculate weighted selection based on rarity chances and individual weights
+        weighted_prizes = []
+        for prize in prizes:
+            rarity_chance = self.rarities[prize['rarity']]['chance']
+            final_weight = rarity_chance * prize['weight']
+            weighted_prizes.append((prize, final_weight))
+            
+        # Select prize using weighted random
+        total_weight = sum(weight for _, weight in weighted_prizes)
+        if total_weight == 0:
+            return None
+            
+        rand_val = random.uniform(0, total_weight)
+        current_weight = 0
+        
+        for prize, weight in weighted_prizes:
+            current_weight += weight
+            if rand_val <= current_weight:
+                return prize
+                
+        # Fallback to last prize
+        return weighted_prizes[-1][0] if weighted_prizes else None
+        
+    async def generate_spinning_animation(self, guild_id: int, lootbox_config: dict, 
+                                        final_prize: dict, prizes: List[dict]) -> List[bytes]:
+        """Generate frames for the spinning lootbox animation"""
+        frames = []
+        
+        # Create a pool of items for the reel (including duplicates for smooth animation)
+        reel_items = []
+        for _ in range(50):  # Generate 50 items for the reel
+            if random.random() < 0.3:  # 30% chance to show the final prize
+                reel_items.append(final_prize)
+            else:
+                reel_items.append(random.choice(prizes))
+                
+        # Ensure final prize is at the winning position
+        winning_position = 25  # Middle of the reel
+        reel_items[winning_position] = final_prize
+        
+        # Generate animation frames
+        for frame in range(self.spin_frames):
+            # Calculate spin speed (starts fast, slows down)
+            progress = frame / self.spin_frames
+            speed = 1.0 - (progress ** 2)  # Quadratic slowdown
+            
+            # Calculate offset position
+            base_offset = frame * 40 * speed
+            final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
+            
+            if progress > 0.8:  # Last 20% of animation, ease to final position
+                ease_progress = (progress - 0.8) / 0.2
+                offset = base_offset + (final_offset - base_offset) * ease_progress
+            else:
+                offset = base_offset
+                
+            frame_image = await self.create_reel_frame(reel_items, offset, progress)
+            frames.append(frame_image)
+            
+        return frames
+        
+    async def create_reel_frame(self, items: List[dict], offset: float, progress: float) -> bytes:
+        """Create a single frame of the spinning reel"""
+        # Create image
+        img = Image.new('RGBA', (self.reel_width, self.reel_height), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        
+        # Draw background with gradient
+        gradient = Image.new('RGBA', (self.reel_width, self.reel_height), (20, 20, 30, 255))
+        for y in range(self.reel_height):
+            alpha = int(255 * (1 - y / self.reel_height) * 0.3)
+            gradient.paste((40, 40, 60, alpha), (0, y, self.reel_width, y + 1))
+        img.paste(gradient, (0, 0))
+        
+        # Draw items
+        for i, item in enumerate(items):
+            item_x = i * (self.item_width + self.item_spacing) - offset
+            
+            # Skip items that are completely off-screen
+            if item_x + self.item_width < 0 or item_x > self.reel_width:
+                continue
+                
+            await self.draw_item(draw, item, item_x, 20, self.item_width - 20, self.reel_height - 40)
+            
+        # Draw selection indicator (glowing border in center)
+        center_x = self.reel_width // 2
+        indicator_width = self.item_width + 10
+        indicator_height = self.reel_height - 20
+        
+        # Animated glow effect
+        glow_intensity = 0.5 + 0.5 * math.sin(progress * 8 * math.pi)
+        glow_color = (255, 215, 0, int(128 * glow_intensity))  # Golden glow
+        
+        for thickness in range(5):
+            draw.rectangle([
+                center_x - indicator_width // 2 - thickness,
+                10 - thickness,
+                center_x + indicator_width // 2 + thickness,
+                indicator_height + 10 + thickness
+            ], outline=glow_color, width=2)
+            
+        # Convert to bytes
+        buffer = io.BytesIO()
+        img.save(buffer, format='PNG')
+        return buffer.getvalue()
+        
+    async def draw_item(self, draw: ImageDraw.Draw, item: dict, x: float, y: float, 
+                       width: float, height: float):
+        """Draw a single item in the reel"""
+        rarity = item['rarity']
+        rarity_info = self.rarities[rarity]
+        
+        # Item background with rarity color
+        item_rect = [x, y, x + width, y + height]
+        
+        # Draw rarity background
+        bg_color = (*self.hex_to_rgb(rarity_info['glow']), 100)
+        draw.rectangle(item_rect, fill=bg_color, outline=rarity_info['color'], width=2)
+        
+        # Draw item name
+        try:
+            font = ImageFont.truetype("arial.ttf", 14)
+        except:
+            font = ImageFont.load_default()
+            
+        text = item['name']
+        text_bbox = draw.textbbox((0, 0), text, font=font)
+        text_width = text_bbox[2] - text_bbox[0]
+        text_height = text_bbox[3] - text_bbox[1]
+        
+        text_x = x + (width - text_width) / 2
+        text_y = y + height - text_height - 10
+        
+        # Draw text with outline
+        for dx in [-1, 0, 1]:
+            for dy in [-1, 0, 1]:
+                if dx != 0 or dy != 0:
+                    draw.text((text_x + dx, text_y + dy), text, fill=(0, 0, 0, 255), font=font)
+        draw.text((text_x, text_y), text, fill=(255, 255, 255, 255), font=font)
+        
+        # Draw rarity indicator
+        rarity_text = rarity_info['name']
+        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font)
+        rarity_width = rarity_bbox[2] - rarity_bbox[0]
+        
+        rarity_x = x + (width - rarity_width) / 2
+        rarity_y = y + 10
+        
+        draw.text((rarity_x, rarity_y), rarity_text, fill=rarity_info['color'], font=font)
+        
+    def hex_to_rgb(self, hex_color: str) -> tuple:
+        """Convert hex color to RGB tuple"""
+        hex_color = hex_color.lstrip('#')
+        return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
+        
+    async def create_result_embed(self, user: discord.Member, lootbox_config: dict, 
+                                 prize: dict, cost_paid: float) -> discord.Embed:
+        """Create the result embed showing what the user won"""
+        rarity_info = self.rarities[prize['rarity']]
+        
+        embed = discord.Embed(
+            title=f"🎁 Lootbox Opened: {lootbox_config['name']}",
+            description=f"**{user.mention}** opened a lootbox and received:",
+            color=rarity_info['color']
+        )
+        
+        # Prize information
+        embed.add_field(
+            name=f"🏆 {prize['name']} ({rarity_info['name']})",
+            value=prize['description'] or "No description",
+            inline=False
+        )
+        
+        # Cost information
+        embed.add_field(
+            name="💰 Cost Paid",
+            value=f"{cost_paid:.8f} {lootbox_config['cost_currency'].upper()}",
+            inline=True
+        )
+        
+        # Rarity information
+        embed.add_field(
+            name="✨ Rarity",
+            value=f"{rarity_info['name']} ({rarity_info['chance']:.1f}%)",
+            inline=True
+        )
+        
+        # Prize value
+        prize_value = json.loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
+        if prize['prize_type'] == 'currency':
+            embed.add_field(
+                name="💎 Prize Value",
+                value=f"{prize_value['amount']:.8f} {prize_value['currency'].upper()}",
+                inline=True
+            )
+        elif prize['prize_type'] == 'role':
+            embed.add_field(
+                name="🎭 Role Reward",
+                value=f"<@&{prize_value['role_id']}>",
+                inline=True
+            )
+        elif prize['prize_type'] == 'item':
+            embed.add_field(
+                name="🎁 Item Reward",
+                value=prize_value.get('description', 'Special item'),
+                inline=True
+            )
+        elif prize['prize_type'] == 'nothing':
+            embed.add_field(
+                name="😔 Better Luck Next Time",
+                value="No prize this time, but keep trying!",
+                inline=True
+            )
+            
+        # Custom image
+        if prize.get('custom_image_url'):
+            embed.set_thumbnail(url=prize['custom_image_url'])
+        elif lootbox_config.get('custom_image_url'):
+            embed.set_thumbnail(url=lootbox_config['custom_image_url'])
+            
+        embed.set_footer(text=f"Opened at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+        
+        return embed
+        
+    async def record_opening(self, user_id: int, guild_id: int, lootbox_id: int, 
+                           prize_id: int, cost_paid: float, result_data: dict):
+        """Record a lootbox opening in the database"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        # Record the opening
+        cursor.execute('''
+            INSERT INTO lootbox_history 
+            (user_id, guild_id, lootbox_id, prize_id, cost_paid, result_data)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ''', (user_id, guild_id, lootbox_id, prize_id, cost_paid, json.dumps(result_data)))
+        
+        # Update daily limit
+        cursor.execute('''
+            UPDATE lootbox_daily_limits 
+            SET opens_today = opens_today + 1
+            WHERE user_id = ? AND guild_id = ? AND lootbox_id = ?
+        ''', (user_id, guild_id, lootbox_id))
+        
+        conn.commit()
+        conn.close()
+        
+    async def get_user_history(self, user_id: int, guild_id: int, limit: int = 10) -> List[dict]:
+        """Get user's lootbox opening history"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT h.*, l.name as lootbox_name, p.name as prize_name, p.rarity
+            FROM lootbox_history h
+            JOIN lootbox_configs l ON h.lootbox_id = l.id
+            LEFT JOIN lootbox_prizes p ON h.prize_id = p.id
+            WHERE h.user_id = ? AND h.guild_id = ?
+            ORDER BY h.opened_at DESC
+            LIMIT ?
+        ''', (user_id, guild_id, limit))
+        
+        results = cursor.fetchall()
+        conn.close()
+        
+        history = []
+        for result in results:
+            columns = [desc[0] for desc in cursor.description]
+            entry = dict(zip(columns, result))
+            if entry['result_data']:
+                entry['result_data'] = json.loads(entry['result_data'])
+            history.append(entry)
+            
+        return history
+        
+    async def get_guild_lootboxes(self, guild_id: int) -> List[dict]:
+        """Get all lootboxes configured for a guild"""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT l.*, COUNT(p.id) as prize_count
+            FROM lootbox_configs l
+            LEFT JOIN lootbox_prizes p ON l.id = p.lootbox_id AND p.enabled = 1
+            WHERE l.guild_id = ? AND l.enabled = 1
+            GROUP BY l.id
+            ORDER BY l.name
+        ''', (guild_id,))
+        
+        results = cursor.fetchall()
+        conn.close()
+        
+        lootboxes = []
+        for result in results:
+            columns = [desc[0] for desc in cursor.description]
+            lootbox = dict(zip(columns, result))
+            lootboxes.append(lootbox)
+            
+        return lootboxes
