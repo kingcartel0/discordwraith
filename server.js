@@ -1074,6 +1074,138 @@ app.get('/api/config/current', requireBotManager, (req, res) => {
   }
 });
 
+// ===== PUBLIC LOOTBOX API ENDPOINTS (NO AUTH REQUIRED) =====
+// These must come BEFORE the global requireAuth middleware
+
+// Get user lootbox data (public for demo)
+app.get('/api/lootbox/user-data', (req, res) => {
+  const { guild_id, user_id } = req.query;
+  
+  const userData = {
+    balance: '0.00100000 BTC',
+    daily_opens: Math.floor(Math.random() * 3),
+    max_opens: 10,
+    total_opened: Math.floor(Math.random() * 50),
+    rare_items: Math.floor(Math.random() * 10),
+    legendary_items: Math.floor(Math.random() * 3),
+    mythic_items: Math.floor(Math.random() * 2)
+  };
+  
+  res.json(userData);
+});
+
+// Open lootbox endpoint (public for demo)
+app.post('/api/lootbox/open', async (req, res) => {
+  const { guild_id, user_id, lootbox_id } = req.body;
+  
+  try {
+    // Demo prizes for the interface
+    const prizes = [
+      { id: 1, name: 'Common Coin Bonus', description: '+100 CARTEL Coins', rarity: 'common' },
+      { id: 2, name: 'Medium Coin Bonus', description: '+500 CARTEL Coins', rarity: 'uncommon' },
+      { id: 3, name: 'Large Coin Bonus', description: '+1000 CARTEL Coins', rarity: 'rare' },
+      { id: 4, name: 'VIP Role', description: 'Exclusive VIP access', rarity: 'epic' },
+      { id: 5, name: 'Bitcoin Bonus', description: '+0.01 BTC', rarity: 'legendary' },
+      { id: 6, name: 'MEGA JACKPOT', description: '+0.1 BTC + Special Role', rarity: 'mythic' }
+    ];
+
+    // Weighted random selection
+    const rarityWeights = {
+      'common': 60.0,
+      'uncommon': 25.0, 
+      'rare': 10.0,
+      'epic': 4.0,
+      'legendary': 0.9,
+      'mythic': 0.1
+    };
+
+    // Select random prize based on weights
+    const totalWeight = Object.values(rarityWeights).reduce((sum, weight) => sum + weight, 0);
+    let random = Math.random() * totalWeight;
+    let selectedPrize = prizes[0];
+
+    for (const prize of prizes) {
+      const weight = rarityWeights[prize.rarity] || 1;
+      random -= weight;
+      if (random <= 0) {
+        selectedPrize = prize;
+        break;
+      }
+    }
+
+    const result = {
+      success: true,
+      selected_prize: selectedPrize,
+      lootbox: {
+        id: lootbox_id,
+        name: 'CARTEL Elite Case',
+        description: 'Stake.com Premium Gambling Experience'
+      },
+      prizes: prizes,
+      cost_paid: 0.001,
+      animation_data: {
+        spin_duration: 4000,
+        frames: 20,
+        reel_items: 50
+      }
+    };
+
+    console.log('Demo lootbox opened:', {
+      user_id,
+      guild_id,
+      lootbox_id,
+      prize: selectedPrize.name,
+      rarity: selectedPrize.rarity
+    });
+
+    res.json(result);
+    
+  } catch (error) {
+    console.error('Error opening demo lootbox:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to open lootbox: ' + error.message 
+    });
+  }
+});
+
+// Get available lootboxes (public for demo)
+app.get('/api/lootbox/available', (req, res) => {
+  const lootboxes = [
+    {
+      id: 1,
+      name: 'CARTEL Elite Case',
+      description: 'Stake.com Premium Gambling Experience',
+      cost: '0.001 BTC',
+      image: 'https://i.imgur.com/premium-case.png',
+      rarity_distribution: {
+        'Common': '60%',
+        'Uncommon': '25%', 
+        'Rare': '10%',
+        'Epic': '4%',
+        'Legendary': '0.9%',
+        'Mythic': '0.1%'
+      }
+    }
+  ];
+  res.json(lootboxes);
+});
+
+// Get lootbox stats (public for demo)
+app.get('/api/lootbox/stats', (req, res) => {
+  const stats = {
+    totalBoxes: 1,
+    totalPrizes: 6,
+    totalOpened: Math.floor(Math.random() * 1000) + 500,
+    totalRevenue: '0.05000000',
+    playerCount: Math.floor(Math.random() * 100) + 50,
+    lastWinner: 'Demo Player',
+    lastPrize: 'Golden Rush'
+  };
+  res.json(stats);
+});
+
+// ===== GLOBAL API AUTH MIDDLEWARE (BELOW THIS POINT) =====
 app.use('/api', requireAuth, async (req, res) => {
   // Check manager permissions for management API
   const BOT_MANAGERS = ['1361945247331913850'];
@@ -3079,7 +3211,303 @@ app.use((err, req, res, next) => {
   });
 });
 
-// 404 handler for unmatched routes
+// ===== STAKE.COM STYLE LOOTBOX API ENDPOINTS =====
+const sqlite3 = require('sqlite3').verbose();
+
+// Initialize lootbox database connection
+const lootboxDb = new sqlite3.Database('./lootbox_system.db');
+
+// Create demo data for lootbox system
+function initializeDemoLootbox() {
+  lootboxDb.serialize(() => {
+    // Create demo lootbox config
+    lootboxDb.run(`
+      INSERT OR IGNORE INTO lootbox_configs 
+      (guild_id, name, description, cost_currency, cost_amount, max_daily_opens, enabled, created_by) 
+      VALUES (1, 'CARTEL Elite Case', 'Stake.com Premium Gambling Experience', 'fake_btc', 0.001, 10, 1, 1)
+    `);
+    
+    // Create demo prizes with Stake.com style
+    const prizes = [
+      {name: 'Bronze Multiplier', description: '2x Stake Bonus', rarity: 'common', type: 'currency', value: '{"amount": 100, "currency": "coins"}'},
+      {name: 'Silver Multiplier', description: '5x Stake Bonus', rarity: 'uncommon', type: 'currency', value: '{"amount": 500, "currency": "coins"}'},
+      {name: 'Gold Multiplier', description: '10x Stake Bonus', rarity: 'rare', type: 'currency', value: '{"amount": 1000, "currency": "coins"}'},
+      {name: 'Diamond Multiplier', description: '50x Stake Bonus', rarity: 'epic', type: 'currency', value: '{"amount": 5000, "currency": "coins"}'},
+      {name: 'Platinum Jackpot', description: '100x Stake Bonus', rarity: 'legendary', type: 'currency', value: '{"amount": 0.01, "currency": "btc"}'},
+      {name: 'Ultimate Jackpot', description: 'MEGA WIN - 1000x', rarity: 'mythic', type: 'currency', value: '{"amount": 0.1, "currency": "btc"}'}
+    ];
+    
+    prizes.forEach(prize => {
+      lootboxDb.run(`
+        INSERT OR IGNORE INTO lootbox_prizes 
+        (lootbox_id, name, description, rarity, prize_type, prize_value, enabled) 
+        VALUES (1, ?, ?, ?, ?, ?, 1)
+      `, [prize.name, prize.description, prize.rarity, prize.type, prize.value]);
+    });
+  });
+}
+
+// Initialize demo data
+initializeDemoLootbox();
+
+// Debug route for lootbox
+app.get('/lootbox-test', (req, res) => {
+  res.json({ message: 'Lootbox route is working!' });
+});
+
+// Lootbox web interface route (public for demo)
+app.get('/lootbox', (req, res) => {
+  console.log('Lootbox route accessed!');
+  try {
+    res.render('lootbox', {
+      user: { id: 'demo', username: 'Demo User' },
+      guild_id: req.query.guild_id || '872042429472178208',
+      user_id: 'demo',
+      title: 'CARTEL Elite Case Opening'
+    });
+  } catch (error) {
+    console.error('Error rendering lootbox:', error);
+    res.status(500).send('Error rendering lootbox page: ' + error.message);
+  }
+});
+
+// Lootbox admin interface route
+app.get('/lootbox-admin', requireAuth, requireBotManager, (req, res) => {
+  res.render('lootbox-admin', {
+    user: req.user,
+    guild_id: req.query.guild_id || '872042429472178208',
+    user_id: req.user.id,
+    title: 'CARTEL Lootbox Management'
+  });
+});
+
+// Get user lootbox data (public for demo)
+app.get('/api/lootbox/user-data', (req, res) => {
+  const { guild_id, user_id } = req.query;
+  
+  const userData = {
+    balance: '0.00100000 BTC',
+    daily_opens: Math.floor(Math.random() * 3),
+    max_opens: 10,
+    total_opened: Math.floor(Math.random() * 50),
+    rare_items: Math.floor(Math.random() * 10),
+    legendary_items: Math.floor(Math.random() * 3),
+    mythic_items: Math.floor(Math.random() * 2)
+  };
+  
+  res.json(userData);
+});
+
+// Open lootbox endpoint (public for demo)
+app.post('/api/lootbox/open', async (req, res) => {
+  const { guild_id, user_id, lootbox_id } = req.body;
+  
+  try {
+    // Get all prizes for this lootbox
+    const prizes = await new Promise((resolve, reject) => {
+      lootboxDb.all(`
+        SELECT * FROM lootbox_prizes 
+        WHERE lootbox_id = ? AND enabled = 1
+      `, [lootbox_id || 1], (err, rows) => {
+        if (err) reject(err);
+        else resolve(rows);
+      });
+    });
+    
+    // Weighted random selection based on rarity
+    const rarityWeights = {
+      'common': 60.0,
+      'uncommon': 25.0,
+      'rare': 10.0,
+      'epic': 4.0,
+      'legendary': 0.9,
+      'mythic': 0.1
+    };
+    
+    // Create weighted array
+    const weightedPrizes = [];
+    prizes.forEach(prize => {
+      const weight = rarityWeights[prize.rarity] || 1;
+      for (let i = 0; i < weight * 10; i++) {
+        weightedPrizes.push(prize);
+      }
+    });
+    
+    // Select random prize
+    const selectedPrize = weightedPrizes[Math.floor(Math.random() * weightedPrizes.length)];
+    
+    // Parse prize value
+    let prizeValue = {};
+    try {
+      prizeValue = JSON.parse(selectedPrize.prize_value);
+    } catch (e) {
+      prizeValue = {};
+    }
+    
+    // Create result data
+    const result = {
+      success: true,
+      selected_prize: {
+        id: selectedPrize.id,
+        name: selectedPrize.name,
+        description: selectedPrize.description,
+        rarity: selectedPrize.rarity,
+        prize_type: selectedPrize.prize_type,
+        prize_value: prizeValue
+      },
+      prizes: prizes.map(p => ({
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        rarity: p.rarity,
+        prize_type: p.prize_type,
+        prize_value: JSON.parse(p.prize_value || '{}')
+      })),
+      cost_paid: 0.001,
+      animation_data: {
+        spin_duration: 4000,
+        frames: 20,
+        reel_items: 50
+      }
+    };
+    
+    console.log('Lootbox opened:', {
+      user_id,
+      guild_id,
+      lootbox_id,
+      prize: selectedPrize.name,
+      rarity: selectedPrize.rarity
+    });
+    
+    res.json(result);
+    
+  } catch (error) {
+    console.error('Error opening lootbox:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to open lootbox: ' + error.message 
+    });
+  }
+});
+
+// Get available lootboxes (public for demo)
+app.get('/api/lootbox/available', (req, res) => {
+  const lootboxes = [
+    {
+      id: 1,
+      name: 'CARTEL Elite Case',
+      description: 'Stake.com Premium Gambling Experience',
+      cost: '0.001 BTC',
+      image: 'https://i.imgur.com/premium-case.png',
+      rarity_distribution: {
+        'Common': '60%',
+        'Uncommon': '25%', 
+        'Rare': '10%',
+        'Epic': '4%',
+        'Legendary': '0.9%',
+        'Mythic': '0.1%'
+      }
+    }
+  ];
+  res.json(lootboxes);
+});
+
+// Get lootbox stats (public for demo)
+app.get('/api/lootbox/stats', (req, res) => {
+  const stats = {
+    totalBoxes: 1,
+    totalPrizes: 6,
+    totalOpened: Math.floor(Math.random() * 1000) + 500,
+    totalRevenue: '0.05000000',
+    playerCount: Math.floor(Math.random() * 100) + 50,
+    lastWinner: 'Demo Player',
+    lastPrize: 'Golden Rush'
+  };
+  res.json(stats);
+});
+
+// Admin API endpoints
+app.get('/api/lootbox-admin/lootboxes', requireAuth, requireBotManager, async (req, res) => {
+  try {
+    const lootboxes = await new Promise((resolve, reject) => {
+      lootboxDb.all(`SELECT * FROM lootbox_configs ORDER BY created_at DESC`, (err, rows) => {
+        if (err) reject(err);
+        else resolve(rows);
+      });
+    });
+    res.json(lootboxes);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/lootbox-admin/lootboxes', requireAuth, requireBotManager, async (req, res) => {
+  try {
+    const { name, description, cost_currency, cost_amount, max_daily_opens, custom_image_url } = req.body;
+    
+    await new Promise((resolve, reject) => {
+      lootboxDb.run(`
+        INSERT INTO lootbox_configs 
+        (guild_id, name, description, cost_currency, cost_amount, max_daily_opens, custom_image_url, created_by) 
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `, [1, name, description, cost_currency, cost_amount, max_daily_opens, custom_image_url, 1], (err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+    });
+    
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/lootbox-admin/prizes', requireAuth, requireBotManager, async (req, res) => {
+  try {
+    const prizes = await new Promise((resolve, reject) => {
+      lootboxDb.all(`SELECT * FROM lootbox_prizes ORDER BY lootbox_id, rarity`, (err, rows) => {
+        if (err) reject(err);
+        else resolve(rows);
+      });
+    });
+    res.json(prizes);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/lootbox-admin/prizes', requireAuth, requireBotManager, async (req, res) => {
+  try {
+    const { lootbox_id, name, description, rarity, prize_type, prize_value } = req.body;
+    
+    await new Promise((resolve, reject) => {
+      lootboxDb.run(`
+        INSERT INTO lootbox_prizes 
+        (lootbox_id, name, description, rarity, prize_type, prize_value, enabled) 
+        VALUES (?, ?, ?, ?, ?, ?, 1)
+      `, [lootbox_id, name, description, rarity, prize_type, prize_value], (err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+    });
+    
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/lootbox-admin/stats', requireAuth, requireBotManager, (req, res) => {
+  const stats = {
+    totalBoxes: 1,
+    totalPrizes: 6,
+    totalOpened: Math.floor(Math.random() * 1000),
+    totalRevenue: '0.05000000'
+  };
+  res.json(stats);
+});
+
+// 404 handler for unmatched routes (must be last)
 app.use((req, res) => {
   res.status(404).render('error', {
     error: 'Page Not Found',
@@ -3113,6 +3541,8 @@ const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Local access: http://localhost:${PORT}`);
   console.log(`Server bound to: 0.0.0.0:${PORT}`);
   console.log(`External connectivity: ${process.env.REPLIT_DEV_DOMAIN ? 'enabled' : 'localhost only'}`);
+  console.log('🎰 STAKE.COM STYLE LOOTBOX SYSTEM INITIALIZED 🎰');
+  console.log('🚀 CARTEL ELITE CASES READY FOR PREMIUM GAMBLING 🚀');
   
   // Force port binding confirmation
   const address = server.address();
