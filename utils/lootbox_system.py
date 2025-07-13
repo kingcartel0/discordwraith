@@ -300,53 +300,79 @@ class LootboxSystem:
             conn.close()
         
     async def select_prize(self, lootbox_id: int, user_id: int = None, guild_id: int = None) -> Optional[dict]:
-        """Select a prize using advanced dynamic odds and streak tracking"""
+        """Select a prize using properly normalized rarity distribution"""
         prizes = await self.get_lootbox_prizes(lootbox_id)
         
         if not prizes:
             return None
         
+        # First, determine the rarity based on configured chances
         # Apply advanced dynamic odds if user provided
         if user_id:
-            base_rarity_chances = {prize['rarity']: self.rarities[prize['rarity']]['chance'] for prize in prizes}
+            base_rarity_chances = {rarity: self.rarities[rarity]['chance'] for rarity in self.rarities}
             modified_chances = self.advanced_effects.calculate_dynamic_odds(user_id, guild_id, base_rarity_chances)
-            
-            # Apply modified rarity chances
-            weighted_prizes = []
-            for prize in prizes:
-                modified_rarity_chance = modified_chances.get(prize['rarity'], self.rarities[prize['rarity']]['chance'])
-                final_weight = modified_rarity_chance * prize['weight']
-                weighted_prizes.append((prize, final_weight))
+            rarity_weights = modified_chances
         else:
-            # Standard selection without dynamic odds
-            weighted_prizes = []
-            for prize in prizes:
-                rarity_chance = self.rarities[prize['rarity']]['chance']
-                final_weight = rarity_chance * prize['weight']
-                weighted_prizes.append((prize, final_weight))
-            
-        # Select prize using weighted random
-        total_weight = sum(weight for _, weight in weighted_prizes)
-        if total_weight == 0:
-            return None
-            
-        rand_val = random.uniform(0, total_weight)
-        current_weight = 0
-        selected_prize = None
+            rarity_weights = {rarity: self.rarities[rarity]['chance'] for rarity in self.rarities}
         
-        for prize, weight in weighted_prizes:
+        # Select rarity first using proper distribution
+        total_rarity_weight = sum(rarity_weights.values())
+        rand_val = random.uniform(0, total_rarity_weight)
+        current_weight = 0
+        selected_rarity = None
+        
+        for rarity, weight in rarity_weights.items():
             current_weight += weight
             if rand_val <= current_weight:
-                selected_prize = prize
+                selected_rarity = rarity
                 break
+        
+        # If no rarity selected, default to common
+        if not selected_rarity:
+            selected_rarity = 'common'
+        
+        # Now find all prizes of the selected rarity
+        rarity_prizes = [prize for prize in prizes if prize['rarity'] == selected_rarity]
+        
+        # If no prizes of selected rarity, try common
+        if not rarity_prizes:
+            rarity_prizes = [prize for prize in prizes if prize['rarity'] == 'common']
+        
+        # If still no prizes, use any available prize
+        if not rarity_prizes:
+            rarity_prizes = prizes
+        
+        # Select randomly from prizes of the chosen rarity (weighted by individual prize weight)
+        if len(rarity_prizes) == 1:
+            selected_prize = rarity_prizes[0]
+        else:
+            # Weight by individual prize weight within the rarity
+            weighted_prizes = [(prize, prize['weight']) for prize in rarity_prizes]
+            total_weight = sum(weight for _, weight in weighted_prizes)
+            
+            if total_weight == 0:
+                selected_prize = random.choice(rarity_prizes)
+            else:
+                rand_val = random.uniform(0, total_weight)
+                current_weight = 0
+                selected_prize = None
+                
+                for prize, weight in weighted_prizes:
+                    current_weight += weight
+                    if rand_val <= current_weight:
+                        selected_prize = prize
+                        break
+                
+                # Fallback to last prize if needed
+                if not selected_prize:
+                    selected_prize = weighted_prizes[-1][0]
         
         # Update streak tracking if user provided
         if user_id and selected_prize:
             is_rare = selected_prize['rarity'] in ['rare', 'epic', 'legendary', 'mythic']
             self.advanced_effects.update_user_streak(user_id, is_rare)
                 
-        # Fallback to last prize
-        return selected_prize if selected_prize else (weighted_prizes[-1][0] if weighted_prizes else None)
+        return selected_prize
         
     async def generate_spinning_animation(self, guild_id: int, lootbox_config: dict, 
                                         final_prize: dict, prizes: List[dict]) -> List[bytes]:

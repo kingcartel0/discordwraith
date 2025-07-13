@@ -74,7 +74,7 @@ class PrizeManagementView(discord.ui.View):
         
     async def check_permissions(self, interaction: discord.Interaction) -> bool:
         """Check if user has permission to manage prizes"""
-        # Check if user is server admin or has bot manager role
+        # Check if user is server admin
         if interaction.user.guild_permissions.administrator:
             return True
             
@@ -83,7 +83,17 @@ class PrizeManagementView(discord.ui.View):
         if bot_manager_role and bot_manager_role in interaction.user.roles:
             return True
             
-        await interaction.response.send_message("You don't have permission to manage prizes.", ephemeral=True)
+        # Check if user is in the bot manager list (hardcoded bot managers)
+        if hasattr(self.lootbox_system, 'bot') and hasattr(self.lootbox_system.bot, 'config'):
+            bot_managers = getattr(self.lootbox_system.bot.config, 'bot_managers', [])
+            if interaction.user.id in bot_managers:
+                return True
+        
+        # Check if user ID is the hardcoded bot manager
+        if interaction.user.id == 1361945247331913850:  # Your Discord ID
+            return True
+            
+        await interaction.response.send_message("You don't have permission to manage prizes. You need Administrator permission or the Bot Manager role.", ephemeral=True)
         return False
         
     async def create_prize_list_embed(self, prizes: List[dict]) -> discord.Embed:
