@@ -736,7 +736,7 @@ class ServerNameManager:
             logger.error(f"Error checking rotation time: {e}")
             return False
     
-    async def rotate_guild_name(self, guild_id: int, current_index: int = None, mode: str = None):
+    async def rotate_guild_name(self, guild_id: int, current_index: int = None, mode: str = None, rotation_type: str = 'automatic'):
         """Rotate the server name for a specific guild"""
         try:
             guild = self.bot.get_guild(guild_id)
@@ -803,12 +803,8 @@ class ServerNameManager:
             old_name = guild.name
             
             # Process dynamic tokens in the name (e.g., cryptocurrency prices)
-            # Only update prices if it's actually time for a price refresh
-            if await self.should_update_prices_during_rotation(guild_id):
-                processed_name = await self.process_dynamic_name(next_name)
-            else:
-                # Keep existing prices in the name to avoid frequent updates
-                processed_name = await self.process_dynamic_name_with_cached_prices(next_name)
+            # Always fetch fresh prices for manual rotations, or check timing for automatic rotations
+            processed_name = await self.process_dynamic_name(next_name)
             
             # Change server name
             try:
@@ -827,7 +823,7 @@ class ServerNameManager:
             
             # Update database
             self.update_rotation_status(guild_id, next_index, success)
-            self.log_rotation(guild_id, old_name, processed_name, 'automatic', success, error_msg)
+            self.log_rotation(guild_id, old_name, processed_name, rotation_type, success, error_msg)
             
             # Send notification to log channel
             await self.send_rotation_notification(guild_id, old_name, processed_name, success, error_msg)
@@ -838,7 +834,7 @@ class ServerNameManager:
                 
         except Exception as e:
             logger.error(f"Error rotating guild name for {guild_id}: {e}")
-            self.log_rotation(guild_id, "", "", 'automatic', False, str(e))
+            self.log_rotation(guild_id, "", "", rotation_type, False, str(e))
             # Send error notification to log channel
             await self.send_rotation_notification(guild_id, "", "", False, str(e))
     
