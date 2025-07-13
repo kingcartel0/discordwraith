@@ -13,6 +13,10 @@ class LootboxOpenView(discord.ui.View):
         self.user = user
         self.is_opening = False
         
+        # Add the view to the bot's persistent views
+        if hasattr(lootbox_system, 'bot'):
+            lootbox_system.bot.add_view(self)
+        
     @discord.ui.button(label="🎁 Open Lootbox", style=discord.ButtonStyle.primary, emoji="🎁")
     async def open_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
         print(f"DEBUG: Lootbox button clicked by user {interaction.user.id}")
