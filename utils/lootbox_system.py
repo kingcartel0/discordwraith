@@ -492,7 +492,11 @@ class LootboxSystem:
         animation_gif = await self.create_animated_gif(animation_frames)
         
         # Record opening
-        await self.record_opening(user_id, guild_id, lootbox_id, selected_prize, cost)
+        await self.record_opening(user_id, guild_id, lootbox_id, selected_prize['id'], cost, {
+            'prize': selected_prize,
+            'lootbox_name': lootbox_config['name'],
+            'animation_style': lootbox_config['animation_style']
+        })
         
         # Award prize
         await self.award_prize(user_id, guild_id, selected_prize)
@@ -575,44 +579,6 @@ class LootboxSystem:
         
         conn.commit()
         conn.close()
-        
-        # Item background with rarity color
-        item_rect = [x, y, x + width, y + height]
-        
-        # Draw rarity background
-        bg_color = (*self.hex_to_rgb(rarity_info['glow']), 100)
-        draw.rectangle(item_rect, fill=bg_color, outline=rarity_info['color'], width=2)
-        
-        # Draw item name
-        try:
-            font = ImageFont.truetype("arial.ttf", 14)
-        except:
-            font = ImageFont.load_default()
-            
-        text = item['name']
-        text_bbox = draw.textbbox((0, 0), text, font=font)
-        text_width = text_bbox[2] - text_bbox[0]
-        text_height = text_bbox[3] - text_bbox[1]
-        
-        text_x = x + (width - text_width) / 2
-        text_y = y + height - text_height - 10
-        
-        # Draw text with outline
-        for dx in [-1, 0, 1]:
-            for dy in [-1, 0, 1]:
-                if dx != 0 or dy != 0:
-                    draw.text((text_x + dx, text_y + dy), text, fill=(0, 0, 0, 255), font=font)
-        draw.text((text_x, text_y), text, fill=(255, 255, 255, 255), font=font)
-        
-        # Draw rarity indicator
-        rarity_text = rarity_info['name']
-        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font)
-        rarity_width = rarity_bbox[2] - rarity_bbox[0]
-        
-        rarity_x = x + (width - rarity_width) / 2
-        rarity_y = y + 10
-        
-        draw.text((rarity_x, rarity_y), rarity_text, fill=rarity_info['color'], font=font)
         
     def hex_to_rgb(self, hex_color: str) -> tuple:
         """Convert hex color to RGB tuple"""
