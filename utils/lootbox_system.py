@@ -270,33 +270,49 @@ class LootboxSystem:
         
     async def generate_spinning_animation(self, guild_id: int, lootbox_config: dict, 
                                         final_prize: dict, prizes: List[dict]) -> List[bytes]:
-        """Generate frames for the spinning lootbox animation"""
+        """Generate high-quality frames for the spinning lootbox animation"""
         frames = []
         
         # Create a pool of items for the reel (including duplicates for smooth animation)
         reel_items = []
-        for _ in range(50):  # Generate 50 items for the reel
-            if random.random() < 0.3:  # 30% chance to show the final prize
+        for _ in range(80):  # More items for smoother animation
+            if random.random() < 0.2:  # 20% chance to show the final prize
                 reel_items.append(final_prize)
             else:
                 reel_items.append(random.choice(prizes))
                 
         # Ensure final prize is at the winning position
-        winning_position = 25  # Middle of the reel
+        winning_position = 40  # Middle of the reel
         reel_items[winning_position] = final_prize
         
-        # Generate animation frames
-        for frame in range(self.spin_frames):
-            # Calculate spin speed (starts fast, slows down)
-            progress = frame / self.spin_frames
-            speed = 1.0 - (progress ** 2)  # Quadratic slowdown
+        # Generate more animation frames for smoother motion
+        frame_count = 35  # Increased frame count
+        for frame in range(frame_count):
+            # Calculate spin speed with better easing
+            progress = frame / frame_count
+            
+            # Multi-phase animation: fast → medium → slow → stop
+            if progress < 0.3:
+                # Fast phase
+                speed = 1.0
+                eased_progress = progress / 0.3
+            elif progress < 0.7:
+                # Medium phase
+                speed = 0.7
+                eased_progress = 0.3 + (progress - 0.3) * 0.5
+            else:
+                # Slow phase with cubic ease-out
+                slow_progress = (progress - 0.7) / 0.3
+                speed = 0.7 * (1 - slow_progress ** 3)
+                eased_progress = 0.8 + slow_progress * 0.2
             
             # Calculate offset position
-            base_offset = frame * 40 * speed
+            base_offset = frame * 30 * speed
             final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
             
             if progress > 0.8:  # Last 20% of animation, ease to final position
                 ease_progress = (progress - 0.8) / 0.2
+                ease_progress = ease_progress ** 2  # Quadratic ease
                 offset = base_offset + (final_offset - base_offset) * ease_progress
             else:
                 offset = base_offset
@@ -333,11 +349,10 @@ class LootboxSystem:
                 
             await self.draw_item(draw, item, item_x, progress)
         
-        # Add motion blur effect for early frames
-        if progress < 0.7:
-            blur_strength = int((1 - progress) * 2)
-            if blur_strength > 0:
-                img = img.filter(ImageFilter.GaussianBlur(radius=blur_strength))
+        # Add subtle motion blur only during fast spinning
+        if progress < 0.4:
+            blur_strength = max(1, int((1 - progress) * 1.2))
+            img = img.filter(ImageFilter.GaussianBlur(radius=blur_strength))
         
         # Convert to bytes
         buffer = io.BytesIO()
@@ -398,17 +413,23 @@ class LootboxSystem:
         return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
         
     async def create_animated_gif(self, frames: List[bytes]) -> bytes:
-        """Create animated GIF from frames"""
+        """Create high-quality animated GIF from frames"""
         if not frames:
             return None
             
-        # Convert frames to PIL images
+        # Convert frames to PIL images with better quality
         pil_frames = []
         for frame_bytes in frames:
             frame_img = Image.open(io.BytesIO(frame_bytes))
+            # Convert to RGB with better color handling
+            if frame_img.mode == 'RGBA':
+                # Create white background for better color rendering
+                bg = Image.new('RGB', frame_img.size, (20, 20, 20))
+                bg.paste(frame_img, mask=frame_img.split()[-1])
+                frame_img = bg
             pil_frames.append(frame_img)
         
-        # Create animated GIF
+        # Create high-quality animated GIF
         output = io.BytesIO()
         if pil_frames:
             pil_frames[0].save(
@@ -416,8 +437,10 @@ class LootboxSystem:
                 format='GIF',
                 save_all=True,
                 append_images=pil_frames[1:],
-                duration=200,  # 200ms per frame
-                loop=0
+                duration=150,  # 150ms per frame for smoother animation
+                loop=0,
+                optimize=True,
+                quality=85
             )
         
         output.seek(0)

@@ -1,0 +1,2013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CARTEL ELITE CASE OPENING - STAKE PREMIUM</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: 
+                radial-gradient(ellipse at center, #0a0a0a 0%, #000000 100%),
+                linear-gradient(45deg, #1a0033 0%, #330066 25%, #000033 50%, #003300 75%, #333300 100%);
+            font-family: 'Orbitron', monospace;
+            color: #ffffff;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Insane animated background effects */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 15% 15%, rgba(0, 255, 255, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(255, 0, 255, 0.15) 0%, transparent 40%),
+                radial-gradient(circle at 50% 50%, rgba(255, 255, 0, 0.1) 0%, transparent 60%),
+                conic-gradient(from 0deg at 50% 50%, 
+                    transparent 0deg,
+                    rgba(0, 255, 255, 0.1) 90deg,
+                    transparent 180deg,
+                    rgba(255, 0, 255, 0.1) 270deg,
+                    transparent 360deg);
+            animation: backgroundSpin 20s linear infinite;
+            z-index: -1;
+        }
+
+        @keyframes backgroundSpin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Premium particle effects */
+        .particle-system {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .particle {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: linear-gradient(45deg, #00ffff, #ff00ff);
+            border-radius: 50%;
+            animation: particleFloat 8s infinite linear;
+            box-shadow: 0 0 10px currentColor;
+        }
+
+        @keyframes particleFloat {
+            0% {
+                transform: translateY(100vh) rotate(0deg);
+                opacity: 0;
+            }
+            10% {
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-100px) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        /* Insane neon glow header */
+        .main-header {
+            text-align: center;
+            padding: 40px 20px;
+            background: 
+                linear-gradient(135deg, 
+                    rgba(0, 255, 255, 0.1) 0%,
+                    rgba(255, 0, 255, 0.1) 25%,
+                    rgba(255, 255, 0, 0.1) 50%,
+                    rgba(0, 255, 0, 0.1) 75%,
+                    rgba(255, 0, 0, 0.1) 100%
+                ),
+                linear-gradient(45deg, 
+                    rgba(0, 0, 0, 0.8) 0%,
+                    rgba(20, 20, 20, 0.8) 100%
+                );
+            border: 3px solid transparent;
+            border-image: linear-gradient(90deg, #00ffff, #ff00ff, #ffff00, #00ff00, #ff0000) 1;
+            border-radius: 20px;
+            margin: 20px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 
+                0 0 50px rgba(0, 255, 255, 0.5),
+                0 0 100px rgba(255, 0, 255, 0.3),
+                inset 0 0 50px rgba(255, 255, 255, 0.1);
+        }
+
+        .main-header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, 
+                transparent 0%,
+                rgba(255, 255, 255, 0.2) 50%,
+                transparent 100%
+            );
+            animation: headerShine 3s ease-in-out infinite;
+        }
+
+        @keyframes headerShine {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        .main-title {
+            font-size: 4rem;
+            font-weight: 900;
+            font-family: 'Orbitron', monospace;
+            background: linear-gradient(45deg, 
+                #00ffff 0%,
+                #ff00ff 25%,
+                #ffff00 50%,
+                #00ff00 75%,
+                #ff0000 100%
+            );
+            background-size: 300% 300%;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: titleGlow 2s ease-in-out infinite;
+            text-shadow: 
+                0 0 20px rgba(0, 255, 255, 0.8),
+                0 0 40px rgba(255, 0, 255, 0.6),
+                0 0 60px rgba(255, 255, 0, 0.4);
+            margin-bottom: 20px;
+            position: relative;
+            z-index: 2;
+        }
+
+        @keyframes titleGlow {
+            0%, 100% { 
+                background-position: 0% 50%;
+                transform: scale(1);
+            }
+            50% { 
+                background-position: 100% 50%;
+                transform: scale(1.05);
+            }
+        }
+
+        .subtitle {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #00ffff;
+            text-shadow: 
+                0 0 10px rgba(0, 255, 255, 0.8),
+                0 0 20px rgba(0, 255, 255, 0.6);
+            margin-bottom: 30px;
+            animation: subtitlePulse 3s ease-in-out infinite;
+        }
+
+        @keyframes subtitlePulse {
+            0%, 100% { opacity: 0.8; }
+            50% { opacity: 1; }
+        }
+
+        /* Insane case selection area */
+        .case-selection {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px 20px;
+            background: 
+                linear-gradient(135deg, 
+                    rgba(0, 0, 0, 0.9) 0%,
+                    rgba(10, 10, 10, 0.9) 100%
+                );
+            border: 2px solid transparent;
+            border-image: linear-gradient(90deg, #ff00ff, #00ffff) 1;
+            border-radius: 30px;
+            margin: 20px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 
+                0 0 100px rgba(255, 0, 255, 0.3),
+                inset 0 0 100px rgba(0, 255, 255, 0.1);
+        }
+
+        .case-display {
+            width: 300px;
+            height: 400px;
+            background: 
+                linear-gradient(135deg, 
+                    rgba(255, 215, 0, 0.2) 0%,
+                    rgba(255, 165, 0, 0.2) 50%,
+                    rgba(255, 140, 0, 0.2) 100%
+                );
+            border: 3px solid transparent;
+            border-image: linear-gradient(45deg, #ffd700, #ff8c00, #ffd700) 1;
+            border-radius: 20px;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 
+                0 0 50px rgba(255, 215, 0, 0.5),
+                0 0 100px rgba(255, 165, 0, 0.3),
+                inset 0 0 50px rgba(255, 255, 255, 0.1);
+        }
+
+        .case-display:hover {
+            transform: translateY(-10px) scale(1.05);
+            box-shadow: 
+                0 20px 100px rgba(255, 215, 0, 0.8),
+                0 0 150px rgba(255, 165, 0, 0.5),
+                inset 0 0 50px rgba(255, 255, 255, 0.2);
+        }
+
+        .case-display::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 70% 70%, rgba(255, 215, 0, 0.2) 0%, transparent 50%);
+            animation: caseShimmer 4s ease-in-out infinite;
+        }
+
+        @keyframes caseShimmer {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        .case-image {
+            width: 100%;
+            height: 100%;
+            background: 
+                url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><defs><linearGradient id="caseGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:%23ffd700;stop-opacity:1" /><stop offset="50%" style="stop-color:%23ff8c00;stop-opacity:1" /><stop offset="100%" style="stop-color:%23ffd700;stop-opacity:1" /></linearGradient></defs><rect width="300" height="400" fill="url(%23caseGrad)" /><circle cx="150" cy="200" r="80" fill="rgba(255,255,255,0.3)" /><text x="150" y="210" text-anchor="middle" font-family="Orbitron" font-size="24" fill="%23000">CARTEL</text></svg>');
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .case-title {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #ffd700;
+            text-shadow: 
+                0 0 10px rgba(255, 215, 0, 0.8),
+                0 0 20px rgba(255, 165, 0, 0.6);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 20px;
+            border-radius: 10px;
+            border: 2px solid #ffd700;
+        }
+
+        .case-price {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #00ff00;
+            text-shadow: 
+                0 0 10px rgba(0, 255, 0, 0.8);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 8px 15px;
+            border-radius: 8px;
+            border: 2px solid #00ff00;
+        }
+
+        /* Insane open button */
+        .open-section {
+            text-align: center;
+            padding: 40px 20px;
+            margin: 20px;
+        }
+
+        .open-button {
+            background: 
+                linear-gradient(45deg, 
+                    #ff0000 0%,
+                    #ff4500 25%,
+                    #ff8c00 50%,
+                    #ffd700 75%,
+                    #ffff00 100%
+                );
+            border: none;
+            padding: 25px 60px;
+            font-size: 2rem;
+            font-weight: 900;
+            font-family: 'Orbitron', monospace;
+            color: #000000;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            box-shadow: 
+                0 0 50px rgba(255, 215, 0, 0.6),
+                0 0 100px rgba(255, 165, 0, 0.4),
+                inset 0 0 30px rgba(255, 255, 255, 0.3);
+        }
+
+        .open-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, 
+                transparent 0%,
+                rgba(255, 255, 255, 0.8) 50%,
+                transparent 100%
+            );
+            transition: left 0.5s ease;
+        }
+
+        .open-button:hover::before {
+            left: 100%;
+        }
+
+        .open-button:hover {
+            transform: translateY(-5px) scale(1.1);
+            box-shadow: 
+                0 20px 100px rgba(255, 215, 0, 0.8),
+                0 0 150px rgba(255, 165, 0, 0.6),
+                inset 0 0 50px rgba(255, 255, 255, 0.5);
+        }
+
+        .open-button:active {
+            transform: translateY(-2px) scale(1.05);
+        }
+
+        /* Insane spinning animation container */
+        .spin-container {
+            width: 100%;
+            height: 300px;
+            background: 
+                linear-gradient(135deg, 
+                    rgba(0, 0, 0, 0.95) 0%,
+                    rgba(10, 10, 10, 0.95) 100%
+                );
+            border: 3px solid transparent;
+            border-image: linear-gradient(90deg, #00ffff, #ff00ff, #ffff00, #00ff00, #ff0000) 1;
+            border-radius: 20px;
+            margin: 20px;
+            overflow: hidden;
+            position: relative;
+            display: none;
+            box-shadow: 
+                0 0 100px rgba(0, 255, 255, 0.3),
+                inset 0 0 100px rgba(255, 0, 255, 0.1);
+        }
+
+        .spin-reel {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .spin-items {
+            display: flex;
+            height: 200px;
+            transition: transform 4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            gap: 20px;
+            padding: 0 20px;
+        }
+
+        .spin-item {
+            min-width: 150px;
+            height: 180px;
+            background: 
+                linear-gradient(135deg, 
+                    rgba(255, 255, 255, 0.1) 0%,
+                    rgba(255, 255, 255, 0.05) 100%
+                );
+            border: 2px solid;
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            box-shadow: 
+                0 0 30px rgba(255, 255, 255, 0.2),
+                inset 0 0 30px rgba(255, 255, 255, 0.1);
+        }
+
+        .spin-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, 
+                transparent 0%,
+                rgba(255, 255, 255, 0.2) 50%,
+                transparent 100%
+            );
+            animation: itemShimmer 2s ease-in-out infinite;
+        }
+
+        @keyframes itemShimmer {
+            0%, 100% { opacity: 0; }
+            50% { opacity: 1; }
+        }
+
+        .spin-item.common { border-color: #B0C3D9; }
+        .spin-item.uncommon { border-color: #5E98D9; }
+        .spin-item.rare { border-color: #4B69FF; }
+        .spin-item.epic { border-color: #8847FF; }
+        .spin-item.legendary { border-color: #D2691E; }
+        .spin-item.mythic { border-color: #E4AE33; }
+
+        .spin-item-name {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #ffffff;
+            text-align: center;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
+        }
+
+        .spin-item-description {
+            font-size: 0.9rem;
+            color: #cccccc;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .spin-item-rarity {
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 4px 8px;
+            border-radius: 6px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .spin-item.common .spin-item-rarity { background: #B0C3D9; color: #000; }
+        .spin-item.uncommon .spin-item-rarity { background: #5E98D9; color: #000; }
+        .spin-item.rare .spin-item-rarity { background: #4B69FF; color: #fff; }
+        .spin-item.epic .spin-item-rarity { background: #8847FF; color: #fff; }
+        .spin-item.legendary .spin-item-rarity { background: #D2691E; color: #fff; }
+        .spin-item.mythic .spin-item-rarity { background: #E4AE33; color: #000; }
+
+        /* Selection indicator */
+        .selection-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 170px;
+            height: 200px;
+            border: 4px solid #ffff00;
+            border-radius: 15px;
+            box-shadow: 
+                0 0 50px rgba(255, 255, 0, 0.8),
+                inset 0 0 50px rgba(255, 255, 0, 0.3);
+            animation: selectionGlow 1s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes selectionGlow {
+            0%, 100% { 
+                box-shadow: 
+                    0 0 50px rgba(255, 255, 0, 0.8),
+                    inset 0 0 50px rgba(255, 255, 0, 0.3);
+            }
+            50% { 
+                box-shadow: 
+                    0 0 100px rgba(255, 255, 0, 1),
+                    inset 0 0 100px rgba(255, 255, 0, 0.5);
+            }
+        }
+
+        /* Insane result display */
+        .result-container {
+            display: none;
+            text-align: center;
+            padding: 40px 20px;
+            background: 
+                linear-gradient(135deg, 
+                    rgba(0, 0, 0, 0.95) 0%,
+                    rgba(10, 10, 10, 0.95) 100%
+                );
+            border: 3px solid transparent;
+            border-image: linear-gradient(90deg, #ffd700, #ff8c00, #ffd700) 1;
+            border-radius: 20px;
+            margin: 20px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 
+                0 0 100px rgba(255, 215, 0, 0.5),
+                inset 0 0 100px rgba(255, 165, 0, 0.1);
+        }
+
+        .result-title {
+            font-size: 3rem;
+            font-weight: 900;
+            color: #ffd700;
+            text-shadow: 
+                0 0 20px rgba(255, 215, 0, 0.8),
+                0 0 40px rgba(255, 165, 0, 0.6);
+            margin-bottom: 30px;
+            animation: resultGlow 2s ease-in-out infinite;
+        }
+
+        @keyframes resultGlow {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .result-prize {
+            background: 
+                linear-gradient(135deg, 
+                    rgba(255, 255, 255, 0.1) 0%,
+                    rgba(255, 255, 255, 0.05) 100%
+                );
+            border: 3px solid;
+            border-radius: 20px;
+            padding: 30px;
+            margin: 20px auto;
+            max-width: 400px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 
+                0 0 50px rgba(255, 255, 255, 0.3),
+                inset 0 0 50px rgba(255, 255, 255, 0.1);
+        }
+
+        .result-prize::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, 
+                transparent 0%,
+                rgba(255, 255, 255, 0.3) 50%,
+                transparent 100%
+            );
+            animation: prizeShimmer 3s ease-in-out infinite;
+        }
+
+        @keyframes prizeShimmer {
+            0%, 100% { opacity: 0; }
+            50% { opacity: 1; }
+        }
+
+        .result-prize-name {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #ffffff;
+            margin-bottom: 15px;
+            text-shadow: 0 0 15px rgba(255, 255, 255, 0.8);
+        }
+
+        .result-prize-description {
+            font-size: 1.2rem;
+            color: #cccccc;
+            margin-bottom: 20px;
+        }
+
+        .result-prize-rarity {
+            font-size: 1rem;
+            font-weight: 700;
+            padding: 8px 16px;
+            border-radius: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            display: inline-block;
+        }
+
+        .result-prize.common { border-color: #B0C3D9; }
+        .result-prize.uncommon { border-color: #5E98D9; }
+        .result-prize.rare { border-color: #4B69FF; }
+        .result-prize.epic { border-color: #8847FF; }
+        .result-prize.legendary { border-color: #D2691E; }
+        .result-prize.mythic { border-color: #E4AE33; }
+
+        .result-prize.common .result-prize-rarity { background: #B0C3D9; color: #000; }
+        .result-prize.uncommon .result-prize-rarity { background: #5E98D9; color: #000; }
+        .result-prize.rare .result-prize-rarity { background: #4B69FF; color: #fff; }
+        .result-prize.epic .result-prize-rarity { background: #8847FF; color: #fff; }
+        .result-prize.legendary .result-prize-rarity { background: #D2691E; color: #fff; }
+        .result-prize.mythic .result-prize-rarity { background: #E4AE33; color: #000; }
+
+        /* Stats panel */
+        .stats-panel {
+            background: 
+                linear-gradient(135deg, 
+                    rgba(0, 0, 0, 0.9) 0%,
+                    rgba(10, 10, 10, 0.9) 100%
+                );
+            border: 2px solid transparent;
+            border-image: linear-gradient(90deg, #00ffff, #ff00ff) 1;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            box-shadow: 
+                0 0 50px rgba(0, 255, 255, 0.3),
+                inset 0 0 50px rgba(255, 0, 255, 0.1);
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #00ffff;
+            margin-bottom: 5px;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.8);
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: #cccccc;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Responsive design */
+        @media (max-width: 768px) {
+            .main-title {
+                font-size: 2.5rem;
+            }
+            
+            .case-display {
+                width: 250px;
+                height: 320px;
+            }
+            
+            .open-button {
+                font-size: 1.5rem;
+                padding: 20px 40px;
+            }
+            
+            .spin-item {
+                min-width: 120px;
+                height: 150px;
+            }
+            
+            .stats-panel {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Particle system -->
+    <div class="particle-system" id="particles"></div>
+    
+    <!-- Grid overlay -->
+    <div class="grid-overlay"></div>
+    
+    <!-- Main content -->
+    <div class="main-header">
+        <h1 class="main-title">⚡ CARTEL ELITE CASES ⚡</h1>
+        <p class="subtitle">🎰 STAKE.COM PREMIUM GAMBLING EXPERIENCE 🎰</p>
+    </div>
+
+    <div class="case-selection">
+        <div class="case-display" onclick="selectCase()">
+            <div class="case-image">
+                <div class="case-price">0.001 BTC</div>
+                <div class="case-title">CARTEL ELITE</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="open-section">
+        <button class="open-button" onclick="openCase()" id="openButton">
+            🚀 OPEN CASE 🚀
+        </button>
+    </div>
+
+    <div class="spin-container" id="spinContainer">
+        <div class="spin-reel">
+            <div class="spin-items" id="spinItems"></div>
+            <div class="selection-indicator"></div>
+        </div>
+    </div>
+
+    <div class="result-container" id="resultContainer">
+        <h2 class="result-title">🎉 CONGRATULATIONS! 🎉</h2>
+        <div class="result-prize" id="resultPrize">
+            <div class="result-prize-name" id="prizeName"></div>
+            <div class="result-prize-description" id="prizeDescription"></div>
+            <div class="result-prize-rarity" id="prizeRarity"></div>
+        </div>
+        <button class="open-button" onclick="resetGame()" style="margin-top: 20px;">
+            🔄 OPEN ANOTHER CASE 🔄
+        </button>
+    </div>
+
+    <div class="stats-panel">
+        <div class="stat-item">
+            <div class="stat-value" id="balance">0.00100000</div>
+            <div class="stat-label">BTC Balance</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value" id="dailyOpens">0</div>
+            <div class="stat-label">Daily Opens</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value" id="totalOpened">0</div>
+            <div class="stat-label">Total Opened</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value" id="rareItems">0</div>
+            <div class="stat-label">Rare Items</div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize particles
+        function createParticles() {
+            const particleContainer = document.getElementById('particles');
+            const particleCount = 50;
+            
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 8 + 's';
+                particle.style.animationDuration = (Math.random() * 4 + 4) + 's';
+                particleContainer.appendChild(particle);
+            }
+        }
+
+        // Initialize user data
+        let userData = {
+            balance: '0.00100000',
+            dailyOpens: 0,
+            totalOpened: 0,
+            rareItems: 0
+        };
+
+        // Rarity data
+        const rarities = {
+            common: { color: '#B0C3D9', chance: 60.0, name: 'Common' },
+            uncommon: { color: '#5E98D9', chance: 25.0, name: 'Uncommon' },
+            rare: { color: '#4B69FF', chance: 10.0, name: 'Rare' },
+            epic: { color: '#8847FF', chance: 4.0, name: 'Epic' },
+            legendary: { color: '#D2691E', chance: 0.9, name: 'Legendary' },
+            mythic: { color: '#E4AE33', chance: 0.1, name: 'Mythic' }
+        };
+
+        // Sample prizes
+        const prizes = [
+            {id: 1, name: 'Small Coin Bonus', description: '+100 CARTEL Coins', rarity: 'common'},
+            {id: 2, name: 'Medium Coin Bonus', description: '+500 CARTEL Coins', rarity: 'uncommon'},
+            {id: 3, name: 'Large Coin Bonus', description: '+1000 CARTEL Coins', rarity: 'rare'},
+            {id: 4, name: 'VIP Role', description: 'Exclusive VIP access', rarity: 'epic'},
+            {id: 5, name: 'Bitcoin Bonus', description: '+0.01 BTC', rarity: 'legendary'},
+            {id: 6, name: 'Mythic Jackpot', description: '+0.1 BTC + Special Role', rarity: 'mythic'}
+        ];
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', function() {
+            createParticles();
+            loadUserData();
+            updateStats();
+        });
+
+        // Load user data
+        async function loadUserData() {
+            try {
+                const response = await fetch(`/api/lootbox/user-data?guild_id=<%= guild_id %>&user_id=<%= user_id %>`);
+                const data = await response.json();
+                userData = data;
+                updateStats();
+            } catch (error) {
+                console.error('Error loading user data:', error);
+            }
+        }
+
+        // Update stats display
+        function updateStats() {
+            document.getElementById('balance').textContent = userData.balance || '0.00100000';
+            document.getElementById('dailyOpens').textContent = userData.daily_opens || 0;
+            document.getElementById('totalOpened').textContent = userData.total_opened || 0;
+            document.getElementById('rareItems').textContent = userData.rare_items || 0;
+        }
+
+        // Select case
+        function selectCase() {
+            // Add selection animation
+            const caseDisplay = document.querySelector('.case-display');
+            caseDisplay.style.transform = 'translateY(-10px) scale(1.05)';
+            caseDisplay.style.boxShadow = '0 20px 100px rgba(255, 215, 0, 0.8)';
+            
+            setTimeout(() => {
+                caseDisplay.style.transform = 'translateY(0) scale(1)';
+                caseDisplay.style.boxShadow = '0 0 50px rgba(255, 215, 0, 0.5)';
+            }, 200);
+        }
+
+        // Main lootbox opening function
+        async function openCase() {
+            const openButton = document.getElementById('openButton');
+            const spinContainer = document.getElementById('spinContainer');
+            const resultContainer = document.getElementById('resultContainer');
+            
+            // Disable button
+            openButton.disabled = true;
+            openButton.textContent = '🎰 OPENING... 🎰';
+            
+            try {
+                // Show spin container
+                spinContainer.style.display = 'block';
+                
+                // Call API to open lootbox
+                const response = await fetch('/api/lootbox/open', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        guild_id: '<%= guild_id %>',
+                        user_id: '<%= user_id %>',
+                        lootbox_id: 1
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    // Start spinning animation
+                    await startSpinAnimation(result.prizes, result.selected_prize);
+                    
+                    // Show result
+                    showResult(result.selected_prize);
+                    
+                    // Update user data
+                    userData.daily_opens++;
+                    userData.total_opened++;
+                    if (['rare', 'epic', 'legendary', 'mythic'].includes(result.selected_prize.rarity)) {
+                        userData.rare_items++;
+                    }
+                    updateStats();
+                    
+                } else {
+                    alert('Error opening lootbox: ' + result.error);
+                }
+                
+            } catch (error) {
+                console.error('Error opening lootbox:', error);
+                alert('Error opening lootbox. Please try again.');
+            } finally {
+                // Re-enable button
+                openButton.disabled = false;
+                openButton.textContent = '🚀 OPEN CASE 🚀';
+            }
+        }
+
+        // Start spinning animation
+        async function startSpinAnimation(allPrizes, selectedPrize) {
+            const spinItems = document.getElementById('spinItems');
+            
+            // Create extended reel with random items and selected prize at the end
+            const reelItems = [];
+            
+            // Add 50 random items
+            for (let i = 0; i < 50; i++) {
+                const randomPrize = allPrizes[Math.floor(Math.random() * allPrizes.length)];
+                reelItems.push(randomPrize);
+            }
+            
+            // Add selected prize at position for selection indicator
+            reelItems.push(selectedPrize);
+            
+            // Create HTML for reel items
+            spinItems.innerHTML = '';
+            reelItems.forEach((prize, index) => {
+                const item = document.createElement('div');
+                item.className = `spin-item ${prize.rarity}`;
+                item.innerHTML = `
+                    <div class="spin-item-name">${prize.name}</div>
+                    <div class="spin-item-description">${prize.description}</div>
+                    <div class="spin-item-rarity">${rarities[prize.rarity].name}</div>
+                `;
+                spinItems.appendChild(item);
+            });
+            
+            // Calculate final position (center selected item in selection indicator)
+            const itemWidth = 170; // 150px width + 20px gap
+            const finalPosition = -(reelItems.length - 1) * itemWidth + (window.innerWidth / 2) - (itemWidth / 2);
+            
+            // Start animation
+            spinItems.style.transform = `translateX(${finalPosition}px)`;
+            
+            // Wait for animation to complete
+            await new Promise(resolve => setTimeout(resolve, 4000));
+        }
+
+        // Show result
+        function showResult(selectedPrize) {
+            const resultContainer = document.getElementById('resultContainer');
+            const resultPrize = document.getElementById('resultPrize');
+            const prizeName = document.getElementById('prizeName');
+            const prizeDescription = document.getElementById('prizeDescription');
+            const prizeRarity = document.getElementById('prizeRarity');
+            
+            // Update result content
+            prizeName.textContent = selectedPrize.name;
+            prizeDescription.textContent = selectedPrize.description;
+            prizeRarity.textContent = rarities[selectedPrize.rarity].name;
+            
+            // Update result styling
+            resultPrize.className = `result-prize ${selectedPrize.rarity}`;
+            
+            // Hide spin container and show result
+            document.getElementById('spinContainer').style.display = 'none';
+            resultContainer.style.display = 'block';
+            
+            // Add celebration effects for rare items
+            if (['legendary', 'mythic'].includes(selectedPrize.rarity)) {
+                createCelebrationEffect();
+            }
+        }
+
+        // Create celebration effect
+        function createCelebrationEffect() {
+            // Add screen flash
+            const flash = document.createElement('div');
+            flash.style.position = 'fixed';
+            flash.style.top = '0';
+            flash.style.left = '0';
+            flash.style.width = '100%';
+            flash.style.height = '100%';
+            flash.style.background = 'rgba(255, 215, 0, 0.3)';
+            flash.style.zIndex = '9999';
+            flash.style.animation = 'flash 0.5s ease-out';
+            document.body.appendChild(flash);
+            
+            setTimeout(() => {
+                document.body.removeChild(flash);
+            }, 500);
+        }
+
+        // Reset game
+        function resetGame() {
+            document.getElementById('resultContainer').style.display = 'none';
+            document.getElementById('spinContainer').style.display = 'none';
+        }
+
+        // Add flash animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes flash {
+                0% { opacity: 0; }
+                50% { opacity: 1; }
+                100% { opacity: 0; }
+            }
+            
+            /* Additional premium animations */
+            @keyframes megaWin {
+                0% { transform: scale(1) rotate(0deg); opacity: 0; }
+                50% { transform: scale(1.2) rotate(180deg); opacity: 1; }
+                100% { transform: scale(1) rotate(360deg); opacity: 0; }
+            }
+            
+            @keyframes jackpotShake {
+                0%, 100% { transform: translateX(0); }
+                25% { transform: translateX(-5px); }
+                75% { transform: translateX(5px); }
+            }
+            
+            @keyframes neonPulse {
+                0%, 100% { 
+                    box-shadow: 
+                        0 0 50px rgba(255, 215, 0, 0.5),
+                        0 0 100px rgba(255, 165, 0, 0.3);
+                }
+                50% { 
+                    box-shadow: 
+                        0 0 100px rgba(255, 215, 0, 1),
+                        0 0 200px rgba(255, 165, 0, 0.8);
+                }
+            }
+            
+            /* Sound effect style classes */
+            .sound-effect {
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                z-index: 10000;
+                pointer-events: none;
+                font-size: 4rem;
+                font-weight: 900;
+                color: #ffd700;
+                text-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+                animation: megaWin 2s ease-out;
+            }
+            
+            .jackpot-win {
+                animation: jackpotShake 0.5s ease-in-out infinite;
+            }
+            
+            .mega-glow {
+                animation: neonPulse 1s ease-in-out infinite;
+            }
+        `;
+        document.head.appendChild(style);
+        
+        // Add sound effects and premium animations
+        function playSoundEffect(type) {
+            const soundDiv = document.createElement('div');
+            soundDiv.className = 'sound-effect';
+            
+            switch(type) {
+                case 'win':
+                    soundDiv.textContent = '🎉 WIN! 🎉';
+                    break;
+                case 'mega':
+                    soundDiv.textContent = '💎 MEGA WIN! 💎';
+                    break;
+                case 'jackpot':
+                    soundDiv.textContent = '🚀 JACKPOT! 🚀';
+                    break;
+                case 'spin':
+                    soundDiv.textContent = '🎰 SPINNING... 🎰';
+                    break;
+            }
+            
+            document.body.appendChild(soundDiv);
+            
+            setTimeout(() => {
+                document.body.removeChild(soundDiv);
+            }, 2000);
+        }
+        
+        // Enhanced celebration effects
+        function createEnhancedCelebration(rarity) {
+            const effects = {
+                'common': { color: '#B0C3D9', intensity: 1, sound: 'win' },
+                'uncommon': { color: '#5E98D9', intensity: 2, sound: 'win' },
+                'rare': { color: '#4B69FF', intensity: 3, sound: 'win' },
+                'epic': { color: '#8847FF', intensity: 4, sound: 'mega' },
+                'legendary': { color: '#D2691E', intensity: 5, sound: 'mega' },
+                'mythic': { color: '#E4AE33', intensity: 6, sound: 'jackpot' }
+            };
+            
+            const effect = effects[rarity] || effects.common;
+            
+            // Play sound effect
+            playSoundEffect(effect.sound);
+            
+            // Create screen effects
+            for (let i = 0; i < effect.intensity; i++) {
+                setTimeout(() => {
+                    const flash = document.createElement('div');
+                    flash.style.position = 'fixed';
+                    flash.style.top = '0';
+                    flash.style.left = '0';
+                    flash.style.width = '100%';
+                    flash.style.height = '100%';
+                    flash.style.background = `rgba(${hexToRgb(effect.color).join(',')}, ${0.3 - i * 0.05})`;
+                    flash.style.zIndex = '9999';
+                    flash.style.animation = 'flash 0.5s ease-out';
+                    document.body.appendChild(flash);
+                    
+                    setTimeout(() => {
+                        if (document.body.contains(flash)) {
+                            document.body.removeChild(flash);
+                        }
+                    }, 500);
+                }, i * 200);
+            }
+            
+            // Add special effects for rare items
+            if (['legendary', 'mythic'].includes(rarity)) {
+                createFireworks();
+                if (rarity === 'mythic') {
+                    createRainbowEffect();
+                }
+            }
+        }
+        
+        // Create fireworks effect
+        function createFireworks() {
+            const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff'];
+            
+            for (let i = 0; i < 20; i++) {
+                setTimeout(() => {
+                    const firework = document.createElement('div');
+                    firework.style.position = 'fixed';
+                    firework.style.width = '4px';
+                    firework.style.height = '4px';
+                    firework.style.background = colors[Math.floor(Math.random() * colors.length)];
+                    firework.style.borderRadius = '50%';
+                    firework.style.left = Math.random() * 100 + '%';
+                    firework.style.top = Math.random() * 100 + '%';
+                    firework.style.zIndex = '9998';
+                    firework.style.animation = 'particleFloat 3s ease-out';
+                    document.body.appendChild(firework);
+                    
+                    setTimeout(() => {
+                        if (document.body.contains(firework)) {
+                            document.body.removeChild(firework);
+                        }
+                    }, 3000);
+                }, i * 100);
+            }
+        }
+        
+        // Create rainbow effect for mythic wins
+        function createRainbowEffect() {
+            const rainbow = document.createElement('div');
+            rainbow.style.position = 'fixed';
+            rainbow.style.top = '0';
+            rainbow.style.left = '0';
+            rainbow.style.width = '100%';
+            rainbow.style.height = '100%';
+            rainbow.style.background = 'linear-gradient(45deg, #ff0000, #ff8c00, #ffd700, #00ff00, #0000ff, #4b0082, #9400d3)';
+            rainbow.style.backgroundSize = '400% 400%';
+            rainbow.style.animation = 'backgroundSpin 2s linear infinite';
+            rainbow.style.opacity = '0.2';
+            rainbow.style.zIndex = '9997';
+            rainbow.style.mixBlendMode = 'overlay';
+            document.body.appendChild(rainbow);
+            
+            setTimeout(() => {
+                if (document.body.contains(rainbow)) {
+                    document.body.removeChild(rainbow);
+                }
+            }, 3000);
+        }
+        
+        // Helper function to convert hex to RGB
+        function hexToRgb(hex) {
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? [
+                parseInt(result[1], 16),
+                parseInt(result[2], 16),
+                parseInt(result[3], 16)
+            ] : [255, 255, 255];
+        }
+        
+        // Update the showResult function to use enhanced effects
+        const originalShowResult = showResult;
+        showResult = function(selectedPrize) {
+            originalShowResult(selectedPrize);
+            
+            // Add enhanced celebration effects
+            createEnhancedCelebration(selectedPrize.rarity);
+            
+            // Add special styling for jackpot wins
+            if (['legendary', 'mythic'].includes(selectedPrize.rarity)) {
+                document.getElementById('resultContainer').classList.add('jackpot-win');
+                document.getElementById('resultPrize').classList.add('mega-glow');
+            }
+        };
+        
+        // Add hover sound effects to buttons
+        document.addEventListener('DOMContentLoaded', function() {
+            const buttons = document.querySelectorAll('.open-button, .case-display');
+            buttons.forEach(button => {
+                button.addEventListener('mouseenter', function() {
+                    this.style.transform = 'translateY(-2px) scale(1.02)';
+                });
+                
+                button.addEventListener('mouseleave', function() {
+                    this.style.transform = 'translateY(0) scale(1)';
+                });
+            });
+        });
+        
+        // Add typing effect to title
+        function addTypingEffect() {
+            const title = document.querySelector('.main-title');
+            if (title) {
+                const originalText = title.textContent;
+                title.textContent = '';
+                
+                let i = 0;
+                const typeInterval = setInterval(() => {
+                    if (i < originalText.length) {
+                        title.textContent += originalText.charAt(i);
+                        i++;
+                    } else {
+                        clearInterval(typeInterval);
+                    }
+                }, 100);
+            }
+        }
+        
+        // Initialize enhanced effects
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(addTypingEffect, 500);
+        });
+    </script>
+</body>
+</html>
+
+        /* Premium grid overlay */
+        .grid-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                linear-gradient(rgba(0, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            animation: gridPulse 4s ease-in-out infinite;
+            z-index: 0;
+        }
+
+        @keyframes gridPulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: linear-gradient(135deg, rgba(255, 165, 0, 0.1), rgba(0, 191, 255, 0.1));
+            border-radius: 10px;
+            border: 1px solid rgba(255, 165, 0, 0.3);
+            box-shadow: 0 0 30px rgba(255, 165, 0, 0.2);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #FFA500;
+            text-shadow: 0 0 20px rgba(255, 165, 0, 0.8);
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        .header p {
+            font-size: 1.2rem;
+            color: #00BFFF;
+            font-weight: 400;
+        }
+
+        /* CS:GO Case Display */
+        .case-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 40px;
+        }
+
+        .csgo-case {
+            width: 200px;
+            height: 280px;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            filter: drop-shadow(0 10px 20px rgba(255, 165, 0, 0.3));
+        }
+
+        .csgo-case:hover {
+            transform: translateY(-10px);
+            filter: drop-shadow(0 20px 40px rgba(255, 165, 0, 0.5));
+        }
+
+        .case-body {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, 
+                #2a2a2a 0%, 
+                #1a1a1a 50%, 
+                #0a0a0a 100%);
+            border-radius: 20px;
+            border: 2px solid #FFA500;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .case-body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(45deg, 
+                transparent 30%, 
+                rgba(255, 165, 0, 0.1) 50%, 
+                transparent 70%);
+            transform: translateX(-100%);
+            animation: caseGlow 3s ease-in-out infinite;
+        }
+
+        @keyframes caseGlow {
+            0% { transform: translateX(-100%); }
+            50% { transform: translateX(100%); }
+            100% { transform: translateX(-100%); }
+        }
+
+        .case-label {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #FFA500;
+            text-shadow: 0 0 10px rgba(255, 165, 0, 0.8);
+        }
+
+        .case-icon {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 4rem;
+            color: #00BFFF;
+            text-shadow: 0 0 20px rgba(0, 191, 255, 0.8);
+        }
+
+        .case-opening {
+            animation: caseOpen 1s ease-in-out;
+        }
+
+        @keyframes caseOpen {
+            0% { transform: rotateY(0deg); }
+            50% { transform: rotateY(90deg); }
+            100% { transform: rotateY(0deg); }
+        }
+
+        /* CS:GO Slot Machine */
+        .slot-machine {
+            width: 100%;
+            height: 300px;
+            background: linear-gradient(135deg, #1a1a1a 0%, #2a2a2a 50%, #1a1a1a 100%);
+            border-radius: 15px;
+            border: 2px solid #FFA500;
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 30px;
+            display: none;
+            box-shadow: 
+                0 0 30px rgba(255, 165, 0, 0.5),
+                inset 0 0 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .slot-machine::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                linear-gradient(90deg, 
+                    transparent 0%, 
+                    rgba(255, 165, 0, 0.1) 50%, 
+                    transparent 100%);
+            animation: scanline 2s linear infinite;
+            z-index: 1;
+        }
+
+        @keyframes scanline {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .reel-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .spinning-reel {
+            display: flex;
+            align-items: center;
+            height: 200px;
+            position: relative;
+            transform: translateX(0);
+            transition: none;
+        }
+
+        .reel-item {
+            min-width: 180px;
+            height: 180px;
+            margin: 0 8px;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 1.1rem;
+            border: 3px solid;
+            position: relative;
+            background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.1), transparent);
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+            transition: all 0.3s ease;
+        }
+
+        /* CS:GO Rarity Colors */
+        .reel-item.common { 
+            border-color: #B0C3D9; 
+            background: linear-gradient(135deg, rgba(176, 195, 217, 0.2), rgba(176, 195, 217, 0.1));
+            color: #B0C3D9;
+        }
+        .reel-item.uncommon { 
+            border-color: #5E98D9; 
+            background: linear-gradient(135deg, rgba(94, 152, 217, 0.2), rgba(94, 152, 217, 0.1));
+            color: #5E98D9;
+        }
+        .reel-item.rare { 
+            border-color: #4B69FF; 
+            background: linear-gradient(135deg, rgba(75, 105, 255, 0.2), rgba(75, 105, 255, 0.1));
+            color: #4B69FF;
+        }
+        .reel-item.epic { 
+            border-color: #8847FF; 
+            background: linear-gradient(135deg, rgba(136, 71, 255, 0.2), rgba(136, 71, 255, 0.1));
+            color: #8847FF;
+        }
+        .reel-item.legendary { 
+            border-color: #D2691E; 
+            background: linear-gradient(135deg, rgba(210, 105, 30, 0.2), rgba(210, 105, 30, 0.1));
+            color: #D2691E;
+        }
+        .reel-item.mythic { 
+            border-color: #E4AE33; 
+            background: linear-gradient(135deg, rgba(228, 174, 51, 0.2), rgba(228, 174, 51, 0.1));
+            color: #E4AE33;
+        }
+
+        .reel-item-name {
+            font-size: 1.2rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+            text-shadow: 0 0 10px currentColor;
+        }
+
+        .reel-item-rarity {
+            font-size: 0.9rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.8;
+        }
+
+        .reel-item-icon {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 0 0 15px currentColor;
+        }
+
+        /* Selection Crosshair */
+        .selection-crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 200px;
+            height: 200px;
+            border: 3px solid #FFA500;
+            border-radius: 10px;
+            box-shadow: 
+                0 0 30px rgba(255, 165, 0, 0.8),
+                inset 0 0 30px rgba(255, 165, 0, 0.3);
+            pointer-events: none;
+            z-index: 10;
+            animation: crosshairPulse 1s ease-in-out infinite alternate;
+        }
+
+        @keyframes crosshairPulse {
+            0% { box-shadow: 0 0 30px rgba(255, 165, 0, 0.8), inset 0 0 30px rgba(255, 165, 0, 0.3); }
+            100% { box-shadow: 0 0 50px rgba(255, 165, 0, 1), inset 0 0 50px rgba(255, 165, 0, 0.5); }
+        }
+
+        .selection-crosshair::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 2px;
+            height: 60px;
+            background: linear-gradient(to bottom, transparent, #FFA500, transparent);
+            box-shadow: 0 0 10px #FFA500;
+        }
+
+        .selection-crosshair::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60px;
+            height: 2px;
+            background: linear-gradient(to right, transparent, #FFA500, transparent);
+            box-shadow: 0 0 10px #FFA500;
+        }
+
+        /* CS:GO Result Display */
+        .result-showcase {
+            text-align: center;
+            padding: 40px;
+            background: linear-gradient(135deg, rgba(0, 0, 0, 0.9), rgba(20, 20, 20, 0.9));
+            border-radius: 20px;
+            margin-top: 30px;
+            display: none;
+            border: 2px solid #FFA500;
+            box-shadow: 0 0 50px rgba(255, 165, 0, 0.5);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .result-showcase::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 50% 50%, rgba(255, 165, 0, 0.1), transparent);
+            animation: resultGlow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes resultGlow {
+            0% { opacity: 0.3; }
+            100% { opacity: 0.8; }
+        }
+
+        .result-item {
+            width: 250px;
+            height: 250px;
+            margin: 0 auto 30px;
+            border-radius: 15px;
+            border: 4px solid;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.1), transparent);
+            animation: resultItemFloat 3s ease-in-out infinite;
+            z-index: 1;
+        }
+
+        @keyframes resultItemFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .result-item-icon {
+            font-size: 4rem;
+            margin-bottom: 15px;
+            text-shadow: 0 0 20px currentColor;
+        }
+
+        .result-item-name {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            text-shadow: 0 0 15px currentColor;
+        }
+
+        .result-item-rarity {
+            font-size: 1.2rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            opacity: 0.9;
+        }
+
+        .result-stats {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 30px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+            z-index: 1;
+            position: relative;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #FFA500;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: #ccc;
+            margin-top: 5px;
+        }
+
+        /* CS:GO Open Button */
+        .open-button {
+            background: linear-gradient(135deg, #FFA500 0%, #FF8C00 100%);
+            border: none;
+            padding: 15px 50px;
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 
+                0 0 20px rgba(255, 165, 0, 0.5),
+                0 4px 15px rgba(0, 0, 0, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .open-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .open-button:hover::before {
+            left: 100%;
+        }
+
+        .open-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 
+                0 0 30px rgba(255, 165, 0, 0.8),
+                0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .open-button:disabled {
+            background: linear-gradient(135deg, #666 0%, #555 100%);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Stats Panel */
+        .stats-panel {
+            background: linear-gradient(135deg, rgba(255, 165, 0, 0.1), rgba(0, 191, 255, 0.1));
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 165, 0, 0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .stats-item {
+            text-align: center;
+        }
+
+        .stats-item h3 {
+            font-size: 1.1rem;
+            color: #FFA500;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        .stats-item span {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #00BFFF;
+        }
+
+        .particle-effect {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: radial-gradient(circle, #ffd700, #ff6b6b);
+            border-radius: 50%;
+            animation: particle 2s ease-out infinite;
+        }
+
+        @keyframes particle {
+            0% { transform: scale(0) rotate(0deg); opacity: 1; }
+            100% { transform: scale(1.5) rotate(360deg); opacity: 0; }
+        }
+
+        .glow-effect {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border-radius: 20px;
+            background: radial-gradient(circle, transparent 60%, rgba(255, 215, 0, 0.2) 100%);
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            0% { opacity: 0.3; }
+            100% { opacity: 0.8; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⚡ CARTEL CASE OPENING</h1>
+            <p>Professional CS:GO Style Lootbox Experience</p>
+        </div>
+
+        <div class="stats-panel">
+            <div class="stats-item">
+                <h3>Balance</h3>
+                <span id="balance">Loading...</span>
+            </div>
+            <div class="stats-item">
+                <h3>Daily Opens</h3>
+                <span id="dailyOpens">Loading...</span>
+            </div>
+            <div class="stats-item">
+                <h3>Total Opened</h3>
+                <span id="totalOpened">0</span>
+            </div>
+        </div>
+
+        <div class="case-container">
+            <div class="csgo-case" id="csgoCase" onclick="openCase()">
+                <div class="case-body">
+                    <div class="case-label">CARTEL</div>
+                    <div class="case-icon">📦</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="slot-machine" id="slotMachine">
+            <div class="reel-container">
+                <div class="selection-crosshair"></div>
+                <div class="spinning-reel" id="spinningReel">
+                    <!-- Reel items will be generated here -->
+                </div>
+            </div>
+        </div>
+
+        <div class="result-showcase" id="resultShowcase">
+            <div class="result-item" id="resultItem">
+                <div class="result-item-icon" id="resultIcon">💎</div>
+                <div class="result-item-name" id="resultName">Prize Name</div>
+                <div class="result-item-rarity" id="resultRarity">Legendary</div>
+            </div>
+            <div class="result-stats">
+                <div class="stat-item">
+                    <div class="stat-value" id="statValue">+0.01</div>
+                    <div class="stat-label">BTC Earned</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="statRarity">0.9%</div>
+                    <div class="stat-label">Drop Rate</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="statRemaining">9</div>
+                    <div class="stat-label">Remaining</div>
+                </div>
+            </div>
+        </div>
+
+        <div style="text-align: center;">
+            <button class="open-button" id="openButton" onclick="openCase()">
+                Open Case (0.001 BTC)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let isOpening = false;
+        let lootboxData = null;
+
+        // Initialize the page
+        async function initializePage() {
+            try {
+                // Load user balance and stats
+                const response = await fetch('/api/lootbox/stats');
+                const data = await response.json();
+                
+                document.getElementById('balance').textContent = data.balance;
+                document.getElementById('dailyOpens').textContent = `${data.opensToday}/${data.maxOpens}`;
+                
+                // Disable button if no opens remaining
+                if (data.opensToday >= data.maxOpens) {
+                    document.getElementById('openButton').disabled = true;
+                    document.getElementById('openButton').textContent = 'Daily Limit Reached';
+                }
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+
+        // Open lootbox with enhanced animations
+        async function openLootbox() {
+            if (isOpening) return;
+            isOpening = true;
+            
+            const button = document.getElementById('openButton');
+            const lootboxCube = document.getElementById('lootboxCube');
+            const animationArea = document.getElementById('animationArea');
+            const spinningReel = document.getElementById('spinningReel');
+            const resultDisplay = document.getElementById('resultDisplay');
+            
+            button.disabled = true;
+            button.textContent = 'Opening...';
+            
+            // Add 3D opening animation
+            lootboxCube.classList.add('opening-animation');
+            
+            // Create particle effects
+            createParticleEffects();
+            
+            // Show spinning animation after 1 second
+            setTimeout(() => {
+                animationArea.style.display = 'block';
+                startSpinningAnimation();
+            }, 1000);
+            
+            try {
+                // Call Discord bot API to open lootbox
+                const response = await fetch('/api/lootbox/open', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        lootboxId: 1, // Default lootbox
+                        userId: 'web_user', // Will be replaced with actual user ID
+                        guildId: 'web_guild' // Will be replaced with actual guild ID
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    // Show result after animation completes
+                    setTimeout(() => {
+                        showResult(result.prize);
+                    }, 4000);
+                } else {
+                    throw new Error(result.error || 'Failed to open lootbox');
+                }
+            } catch (error) {
+                console.error('Error opening lootbox:', error);
+                alert('Error opening lootbox: ' + error.message);
+                button.disabled = false;
+                button.textContent = 'Open Lootbox (0.001 BTC)';
+                isOpening = false;
+            }
+        }
+
+        // Create particle effects
+        function createParticleEffects() {
+            const container = document.querySelector('.lootbox-container');
+            
+            for (let i = 0; i < 20; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle-effect';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 2 + 's';
+                container.appendChild(particle);
+                
+                // Remove particle after animation
+                setTimeout(() => {
+                    particle.remove();
+                }, 2000);
+            }
+        }
+
+        // Start spinning reel animation
+        function startSpinningAnimation() {
+            const spinningReel = document.getElementById('spinningReel');
+            
+            // Generate random items for the reel
+            const rarities = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+            const items = [
+                { name: 'Small Coin', rarity: 'common' },
+                { name: 'Medium Coin', rarity: 'uncommon' },
+                { name: 'Large Coin', rarity: 'rare' },
+                { name: 'Rare Gem', rarity: 'epic' },
+                { name: 'Golden Ticket', rarity: 'legendary' },
+                { name: 'Mythic Treasure', rarity: 'mythic' }
+            ];
+            
+            // Clear existing items
+            spinningReel.innerHTML = '';
+            
+            // Generate reel items
+            for (let i = 0; i < 20; i++) {
+                const item = items[Math.floor(Math.random() * items.length)];
+                const reelItem = document.createElement('div');
+                reelItem.className = `reel-item ${item.rarity}`;
+                reelItem.innerHTML = `
+                    <div style="font-size: 1.2rem;">${item.name}</div>
+                    <div style="font-size: 0.9rem; text-transform: uppercase;">${item.rarity}</div>
+                `;
+                spinningReel.appendChild(reelItem);
+            }
+            
+            // Start spinning animation
+            spinningReel.style.animation = 'spin 3s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+        }
+
+        // Show result
+        function showResult(prize) {
+            const resultDisplay = document.getElementById('resultDisplay');
+            const resultPrize = document.getElementById('resultPrize');
+            const resultDescription = document.getElementById('resultDescription');
+            const animationArea = document.getElementById('animationArea');
+            
+            // Hide animation area
+            animationArea.style.display = 'none';
+            
+            // Show result
+            resultPrize.textContent = prize.name;
+            resultPrize.className = `result-prize ${prize.rarity}`;
+            resultDescription.textContent = prize.description || 'Congratulations on your prize!';
+            
+            resultDisplay.style.display = 'block';
+            
+            // Reset button
+            setTimeout(() => {
+                const button = document.getElementById('openButton');
+                button.disabled = false;
+                button.textContent = 'Open Another Lootbox';
+                isOpening = false;
+                
+                // Refresh stats
+                initializePage();
+            }, 2000);
+        }
+
+        // Initialize page when loaded
+        window.addEventListener('load', initializePage);
+    </script>
+</body>
+</html>
