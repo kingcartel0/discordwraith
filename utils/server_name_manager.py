@@ -354,6 +354,10 @@ class ServerNameManager:
     async def fetch_crypto_price_from_coinmarketcap(self, crypto_name: str, format_type: str = "price") -> str:
         """Fetch cryptocurrency price from CoinMarketCap API as fallback"""
         try:
+            # Ensure crypto_name is a string
+            if not isinstance(crypto_name, str):
+                crypto_name = str(crypto_name)
+                
             # CoinMarketCap symbol mapping
             cmc_symbols = {
                 'bitcoin': 'BTC',
