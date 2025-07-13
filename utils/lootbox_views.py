@@ -94,8 +94,8 @@ class LootboxOpenView(discord.ui.View):
                 )
                 print(f"DEBUG: open_lootbox returned: {result}")
                 
-                # Show immediate result instead of animated result to avoid timeout
-                await self.show_immediate_result(interaction, opening_message, result)
+                # Show animated result with GIFs
+                await self.show_animated_result(interaction, opening_message, result)
                 
             except ValueError as e:
                 print(f"DEBUG: ValueError in opening: {e}")
