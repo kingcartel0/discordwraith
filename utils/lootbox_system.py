@@ -388,20 +388,52 @@ class LootboxSystem:
         return buffer.getvalue()
         
     async def draw_item(self, draw, item: dict, x: float, progress: float):
-        """Draw a single item on the reel"""
+        """Draw a single item on the reel with enhanced visuals"""
         # Get rarity info
         rarity = self.rarities.get(item['rarity'], self.rarities['common'])
         
         # Item background
         item_rect = (x, 20, x + self.item_width, self.reel_height - 20)
         
-        # Draw item background with rarity color
+        # Draw item background with rarity color gradient
         draw.rounded_rectangle(item_rect, radius=10, fill=(*self.hex_to_rgb(rarity['glow']), 80))
         draw.rounded_rectangle(item_rect, radius=10, outline=(*self.hex_to_rgb(rarity['glow']), 255), width=2)
         
-        # Draw item name
+        # Draw item image if available
+        image_area_height = 40
+        image_y = 30
+        
+        if item.get('custom_image_url'):
+            try:
+                # Load and resize image
+                import requests
+                response = requests.get(item['custom_image_url'], timeout=5)
+                if response.status_code == 200:
+                    item_image = Image.open(io.BytesIO(response.content))
+                    # Resize to fit in the card
+                    item_image = item_image.resize((self.item_width - 20, image_area_height), Image.Resampling.LANCZOS)
+                    
+                    # Create a mask for the image to match rarity colors
+                    if item_image.mode == 'RGBA':
+                        # Apply rarity color tint
+                        tint_overlay = Image.new('RGBA', item_image.size, (*self.hex_to_rgb(rarity['glow']), 60))
+                        item_image = Image.alpha_composite(item_image, tint_overlay)
+                    
+                    # Paste image onto the card
+                    img_x = int(x + 10)
+                    img_y = int(image_y)
+                    draw._image.paste(item_image, (img_x, img_y), item_image if item_image.mode == 'RGBA' else None)
+            except Exception as e:
+                print(f"Error loading custom image: {e}")
+                # Fall back to default icon
+                await self.draw_default_item_icon(draw, item, x, image_y, rarity)
+        else:
+            # Draw default item icon based on prize type
+            await self.draw_default_item_icon(draw, item, x, image_y, rarity)
+        
+        # Draw item name (positioned below image)
         try:
-            font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
+            font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 12)
         except:
             font = ImageFont.load_default()
             
@@ -411,7 +443,7 @@ class LootboxSystem:
         text_height = text_bbox[3] - text_bbox[1]
         
         text_x = x + (self.item_width - text_width) // 2
-        text_y = self.reel_height // 2 - text_height // 2
+        text_y = image_y + image_area_height + 5  # Position below image
         
         # Draw text with outline
         for dx in [-1, 0, 1]:
@@ -420,7 +452,7 @@ class LootboxSystem:
                     draw.text((text_x + dx, text_y + dy), text, fill=(0, 0, 0, 255), font=font)
         draw.text((text_x, text_y), text, fill=(255, 255, 255, 255), font=font)
         
-        # Draw rarity indicator
+        # Draw rarity indicator at the bottom
         rarity_text = rarity['name']
         try:
             rarity_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 10)
@@ -430,9 +462,59 @@ class LootboxSystem:
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=rarity_font)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_x = x + (self.item_width - rarity_width) // 2
-        rarity_y = self.reel_height - 35
+        rarity_y = self.reel_height - 25
         
         draw.text((rarity_x, rarity_y), rarity_text, fill=(*self.hex_to_rgb(rarity['glow']), 255), font=rarity_font)
+        
+    async def draw_default_item_icon(self, draw, item: dict, x: float, y: float, rarity: dict):
+        """Draw default icons based on prize type"""
+        icon_size = 30
+        icon_x = x + (self.item_width - icon_size) // 2
+        icon_y = y + 5
+        
+        # Draw icon background
+        draw.ellipse([(icon_x, icon_y), (icon_x + icon_size, icon_y + icon_size)], 
+                    fill=(*self.hex_to_rgb(rarity['glow']), 120))
+        
+        # Draw icon based on prize type
+        if item['prize_type'] == 'currency':
+            # Draw coin icon
+            draw.ellipse([(icon_x + 5, icon_y + 5), (icon_x + icon_size - 5, icon_y + icon_size - 5)], 
+                        fill=(255, 215, 0, 255))
+            draw.text((icon_x + 8, icon_y + 8), "₿", fill=(0, 0, 0, 255))
+        elif item['prize_type'] == 'role':
+            # Draw crown icon
+            crown_points = [
+                (icon_x + 10, icon_y + 20),
+                (icon_x + 15, icon_y + 10),
+                (icon_x + 20, icon_y + 15),
+                (icon_x + 25, icon_y + 8),
+                (icon_x + 30, icon_y + 20),
+                (icon_x + 28, icon_y + 25),
+                (icon_x + 12, icon_y + 25)
+            ]
+            draw.polygon(crown_points, fill=(255, 215, 0, 255))
+        elif item['prize_type'] == 'item':
+            # Draw gift box icon
+            draw.rectangle([(icon_x + 5, icon_y + 10), (icon_x + icon_size - 5, icon_y + icon_size - 5)], 
+                          fill=(139, 69, 19, 255))
+            draw.rectangle([(icon_x + 12, icon_y + 5), (icon_x + 18, icon_y + icon_size - 5)], 
+                          fill=(255, 0, 0, 255))
+        else:
+            # Default star icon
+            star_points = [
+                (icon_x + 15, icon_y + 5),
+                (icon_x + 18, icon_y + 12),
+                (icon_x + 25, icon_y + 12),
+                (icon_x + 20, icon_y + 17),
+                (icon_x + 22, icon_y + 24),
+                (icon_x + 15, icon_y + 20),
+                (icon_x + 8, icon_y + 24),
+                (icon_x + 10, icon_y + 17),
+                (icon_x + 5, icon_y + 12),
+                (icon_x + 12, icon_y + 12)
+            ]
+            draw.polygon(star_points, fill=(*self.hex_to_rgb(rarity['glow']), 255))
         
     def hex_to_rgb(self, hex_color: str) -> tuple:
         """Convert hex color to RGB tuple"""
