@@ -4,6 +4,7 @@ from discord import app_commands
 import asyncio
 import json
 import io
+import sqlite3
 from typing import Optional
 from .lootbox_system import LootboxSystem
 from .lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
@@ -434,10 +435,51 @@ class LootboxCommands:
             )
             return
             
-        await interaction.response.send_message(
-            "🚧 Prize removal functionality will be implemented soon!",
-            ephemeral=True
-        )
+        # Find the prize by name
+        prizes = await self.lootbox_system.get_lootbox_prizes(lootbox_config['id'])
+        prize_to_remove = None
+        
+        for prize in prizes:
+            if prize['name'].lower() == prize_name.lower():
+                prize_to_remove = prize
+                break
+                
+        if not prize_to_remove:
+            await interaction.response.send_message(
+                f"❌ Prize '{prize_name}' not found in {lootbox_config['name']}!",
+                ephemeral=True
+            )
+            return
+            
+        try:
+            # Remove the prize from database
+            conn = sqlite3.connect(self.lootbox_system.db_path)
+            cursor = conn.cursor()
+            cursor.execute('DELETE FROM lootbox_prizes WHERE id = ?', (prize_to_remove['id'],))
+            conn.commit()
+            conn.close()
+            
+            rarity_info = self.lootbox_system.rarities[prize_to_remove['rarity']]
+            
+            embed = discord.Embed(
+                title="🗑️ Prize Removed Successfully!",
+                description=f"Removed **{prize_to_remove['name']}** from **{lootbox_config['name']}**",
+                color=discord.Color.red()
+            )
+            
+            embed.add_field(
+                name="🏆 Removed Prize Details",
+                value=f"📛 Name: {prize_to_remove['name']}\n"
+                      f"✨ Rarity: {rarity_info['name']} ({rarity_info['chance']}%)\n"
+                      f"🎯 Type: {prize_to_remove['prize_type']}\n"
+                      f"💎 Value: {json.dumps(prize_to_remove['prize_value'], indent=2)}",
+                inline=False
+            )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            await interaction.response.send_message(f"❌ Error removing prize: {str(e)}", ephemeral=True)
         
     async def is_bot_manager(self, user_id: int, guild_id: int) -> bool:
         """Check if user is a bot manager"""
