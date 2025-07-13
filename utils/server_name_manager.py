@@ -439,7 +439,7 @@ class ServerNameManager:
             required_seconds = interval_minutes * 60
             actual_seconds = time_diff.total_seconds()
             
-            logger.debug(f"Price refresh timing: last={last_time}, current={current_time}, diff={actual_seconds}s, required={required_seconds}s")
+            logger.info(f"Price refresh timing: last={last_time}, current={current_time}, diff={actual_seconds}s, required={required_seconds}s")
             
             return actual_seconds >= required_seconds
             
