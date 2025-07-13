@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CARTEL Lootbox Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #000;
+            color: #fff;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        button {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 10px;
+        }
+        button:hover {
+            opacity: 0.8;
+        }
+        .result {
+            background: #333;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 10px;
+            border-left: 4px solid #4ecdc4;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            background: #222;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .prize-common { color: #B0C3D9; }
+        .prize-uncommon { color: #5E98D9; }
+        .prize-rare { color: #4B69FF; }
+        .prize-epic { color: #8847FF; }
+        .prize-legendary { color: #D2691E; }
+        .prize-mythic { color: #E4AE33; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎰 CARTEL ELITE CASE OPENING TEST 🎰</h1>
+        
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <h3>Balance</h3>
+                <div id="balance">Loading...</div>
+            </div>
+            <div class="stat-card">
+                <h3>Daily Opens</h3>
+                <div id="dailyOpens">Loading...</div>
+            </div>
+            <div class="stat-card">
+                <h3>Total Opened</h3>
+                <div id="totalOpened">Loading...</div>
+            </div>
+            <div class="stat-card">
+                <h3>Rare Items</h3>
+                <div id="rareItems">Loading...</div>
+            </div>
+        </div>
+
+        <button onclick="loadUserData()">🔄 Refresh Stats</button>
+        <button onclick="openCase()">🚀 OPEN CASE</button>
+        <button onclick="openMultipleCases()">💥 OPEN 5 CASES</button>
+
+        <div id="results"></div>
+    </div>
+
+    <script>
+        let userData = {};
+
+        async function loadUserData() {
+            try {
+                const response = await fetch('/api/lootbox/user-data?guild_id=872042429472178208&user_id=demo');
+                const data = await response.json();
+                userData = data;
+                
+                document.getElementById('balance').textContent = data.balance || '0.00100000 BTC';
+                document.getElementById('dailyOpens').textContent = `${data.daily_opens || 0}/${data.max_opens || 10}`;
+                document.getElementById('totalOpened').textContent = data.total_opened || 0;
+                document.getElementById('rareItems').textContent = data.rare_items || 0;
+                
+                addResult('✅ User data loaded successfully', 'success');
+            } catch (error) {
+                addResult('❌ Error loading user data: ' + error.message, 'error');
+            }
+        }
+
+        async function openCase() {
+            try {
+                const response = await fetch('/api/lootbox/open', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        guild_id: '872042429472178208',
+                        user_id: 'demo',
+                        lootbox_id: 1
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    const prize = result.selected_prize;
+                    const rarityClass = `prize-${prize.rarity}`;
+                    
+                    addResult(`
+                        <h3>🎁 CASE OPENED!</h3>
+                        <p><strong>Prize:</strong> <span class="${rarityClass}">${prize.name}</span></p>
+                        <p><strong>Rarity:</strong> <span class="${rarityClass}">${prize.rarity.toUpperCase()}</span></p>
+                        <p><strong>Description:</strong> ${prize.description}</p>
+                        <p><strong>Cost:</strong> ${result.cost_paid} BTC</p>
+                    `, 'success');
+                    
+                    // Update stats
+                    userData.daily_opens++;
+                    userData.total_opened++;
+                    if (['rare', 'epic', 'legendary', 'mythic'].includes(prize.rarity)) {
+                        userData.rare_items++;
+                    }
+                    updateDisplayedStats();
+                    
+                } else {
+                    addResult('❌ Error opening case: ' + result.error, 'error');
+                }
+                
+            } catch (error) {
+                addResult('❌ Error opening case: ' + error.message, 'error');
+            }
+        }
+
+        async function openMultipleCases() {
+            addResult('🎰 Opening 5 cases...', 'info');
+            
+            for (let i = 0; i < 5; i++) {
+                await openCase();
+                await new Promise(resolve => setTimeout(resolve, 300));
+            }
+            
+            addResult('🎉 Finished opening 5 cases!', 'success');
+        }
+
+        function updateDisplayedStats() {
+            document.getElementById('dailyOpens').textContent = `${userData.daily_opens || 0}/${userData.max_opens || 10}`;
+            document.getElementById('totalOpened').textContent = userData.total_opened || 0;
+            document.getElementById('rareItems').textContent = userData.rare_items || 0;
+        }
+
+        function addResult(message, type) {
+            const resultsDiv = document.getElementById('results');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = 'result';
+            resultDiv.innerHTML = message;
+            
+            if (type === 'error') {
+                resultDiv.style.borderLeftColor = '#ff4444';
+            } else if (type === 'success') {
+                resultDiv.style.borderLeftColor = '#44ff44';
+            } else if (type === 'info') {
+                resultDiv.style.borderLeftColor = '#4444ff';
+            }
+            
+            resultsDiv.insertBefore(resultDiv, resultsDiv.firstChild);
+            
+            // Keep only last 10 results
+            while (resultsDiv.children.length > 10) {
+                resultsDiv.removeChild(resultsDiv.lastChild);
+            }
+        }
+
+        // Load initial data
+        document.addEventListener('DOMContentLoaded', loadUserData);
+    </script>
+</body>
+</html>
