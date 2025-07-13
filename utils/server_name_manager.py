@@ -14,6 +14,7 @@ import json
 import random
 import aiohttp
 import re
+import time
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +33,9 @@ class ServerNameManager:
         self.price_refresh_active = False
         # Use PostgreSQL through guild_config_db instead of SQLite
         # self.init_database()  # Skip SQLite initialization
+        
+        # Initialize random seed for better randomness
+        random.seed(time.time())
         
         # Supported cryptocurrency price tokens
         self.crypto_tokens = {
@@ -758,9 +762,33 @@ class ServerNameManager:
             logger.info(f"Rotation mode for guild {guild_id}: {mode}")
             if mode == 'random':
                 logger.info(f"Using random mode with {len(names)} names available")
-                next_name = random.choice(names)
-                next_index = names.index(next_name)
-                logger.info(f"Random selection: chose '{next_name}' at index {next_index}")
+                
+                # For random mode, try to avoid selecting the same name consecutively
+                if len(names) > 1:
+                    # Get current processed name to compare
+                    current_name = guild.name
+                    available_names = []
+                    
+                    # Find names that are different from current
+                    for i, name in enumerate(names):
+                        processed_name = await self.process_dynamic_name(name)
+                        if processed_name != current_name:
+                            available_names.append((name, i))
+                    
+                    # If we have alternatives, choose from them
+                    if available_names:
+                        next_name, next_index = random.choice(available_names)
+                        logger.info(f"Random selection (avoiding current): chose '{next_name}' at index {next_index}")
+                    else:
+                        # Fallback to any name if all are the same (shouldn't happen)
+                        next_name = random.choice(names)
+                        next_index = names.index(next_name)
+                        logger.info(f"Random selection (fallback): chose '{next_name}' at index {next_index}")
+                else:
+                    # Only one name available
+                    next_name = names[0]
+                    next_index = 0
+                    logger.info(f"Random selection (single name): chose '{next_name}' at index {next_index}")
             else:  # sequential mode (default)
                 logger.info(f"Using sequential mode, current index: {current_index}")
                 # Ensure index is within bounds
