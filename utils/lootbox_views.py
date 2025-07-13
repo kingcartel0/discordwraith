@@ -77,8 +77,8 @@ class LootboxOpenView(discord.ui.View):
                     self.user.id, interaction.guild_id, self.lootbox_config['id']
                 )
                 
-                # Create sophisticated result embed
-                await self.show_animated_result(interaction, opening_message, result)
+                # Show immediate result instead of animated result to avoid timeout
+                await self.show_immediate_result(interaction, opening_message, result)
                 
             except ValueError as e:
                 # Handle expected errors (insufficient balance, daily limit, etc.)
@@ -92,6 +92,97 @@ class LootboxOpenView(discord.ui.View):
             await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
         finally:
             self.is_opening = False
+    
+    async def show_immediate_result(self, interaction: discord.Interaction, message: discord.Message, result: dict):
+        """Show immediate lootbox result without timeout issues"""
+        try:
+            # Debug: Check what we got in the result
+            print(f"DEBUG: Result data: {result}")
+            
+            if not result or 'prize' not in result:
+                await message.edit(embed=discord.Embed(
+                    title="❌ Error",
+                    description="Missing result data - please try again",
+                    color=0xFF0000
+                ))
+                return
+                
+            prize = result['prize']
+            if not prize:
+                await message.edit(embed=discord.Embed(
+                    title="❌ Error", 
+                    description="Missing prize data - please try again",
+                    color=0xFF0000
+                ))
+                return
+            
+            print(f"DEBUG: Prize data: {prize}")
+            
+            rarity = self.lootbox_system.rarities.get(prize['rarity'], self.lootbox_system.rarities['common'])
+            
+            # Create result embed with rarity colors
+            result_embed = discord.Embed(
+                title="🎉 Lootbox Opened!",
+                description=f"**{self.user.mention}** opened a **{result['lootbox_name']}** lootbox!",
+                color=rarity['color']
+            )
+            
+            # Add prize information
+            result_embed.add_field(
+                name=f"🏆 Prize Won: {prize['name']}",
+                value=f"**Rarity:** {rarity['name']}\n**Type:** {prize['prize_type'].title()}",
+                inline=False
+            )
+            
+            # Add prize details based on type
+            if prize['prize_type'] == 'currency':
+                prize_value = prize['prize_value']
+                result_embed.add_field(
+                    name="💰 Currency Awarded",
+                    value=f"You received **{prize_value['amount']:.8f} {prize_value['currency'].upper()}**!",
+                    inline=True
+                )
+            elif prize['prize_type'] == 'role':
+                prize_value = prize['prize_value']
+                result_embed.add_field(
+                    name="🎭 Role Awarded",
+                    value=f"You received the role: **{prize_value.get('role_name', 'Unknown Role')}**!",
+                    inline=True
+                )
+            elif prize['prize_type'] == 'item':
+                prize_value = prize['prize_value']
+                result_embed.add_field(
+                    name="📦 Item Awarded",
+                    value=f"You received: **{prize_value.get('item_name', 'Unknown Item')}**!",
+                    inline=True
+                )
+            elif prize['prize_type'] == 'nothing':
+                result_embed.add_field(
+                    name="😅 Better Luck Next Time",
+                    value="You received nothing this time, but keep trying!",
+                    inline=True
+                )
+            
+            # Add remaining opens info
+            if 'remaining_opens' in result and result['remaining_opens'] >= 0:
+                result_embed.add_field(
+                    name="📊 Daily Limit",
+                    value=f"Remaining opens today: **{result['remaining_opens']}**",
+                    inline=True
+                )
+            
+            result_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/lootbox.png'))
+            result_embed.set_footer(text=f"Cost: {result.get('cost_paid', 0):.8f} {result.get('currency', 'CARTEL Dollars').upper()}")
+            
+            await message.edit(embed=result_embed)
+            
+        except Exception as e:
+            print(f"DEBUG: Error in show_immediate_result: {e}")
+            await message.edit(embed=discord.Embed(
+                title="❌ Error",
+                description=f"Failed to display result: {str(e)}",
+                color=0xFF0000
+            ))
             
     async def show_animated_result(self, interaction: discord.Interaction, message: discord.Message, result: dict):
         """Show the animated lootbox result with sophisticated animations"""
