@@ -188,7 +188,7 @@ class ServerNameManager:
         if self.crypto_session and not self.crypto_session.closed:
             await self.crypto_session.close()
     
-    async def fetch_crypto_price(self, crypto_name: str, format_type: str = "price") -> str:
+    async def fetch_crypto_price_from_coingecko(self, crypto_name: str, format_type: str = "price") -> str:
         """
         Fetch cryptocurrency price from CoinGecko API
         
@@ -278,9 +278,190 @@ class ServerNameManager:
         except Exception as e:
             logger.warning(f"Failed to fetch crypto price for {crypto_name}: {e}")
         
-        # Return the crypto name if API fails - this was the bug causing "monero" instead of price
-        logger.error(f"Could not fetch price for {crypto_name}, returning fallback")
-        return f"${crypto_name}"  # Return with $ prefix to show it's a fallback
+        # Return None if API fails so we can try other providers
+        logger.warning(f"CoinGecko API failed for {crypto_name}")
+        return None
+    
+    async def fetch_crypto_price_from_binance(self, crypto_name: str, format_type: str = "price") -> str:
+        """Fetch cryptocurrency price from Binance API as fallback"""
+        try:
+            # Binance symbol mapping
+            binance_symbols = {
+                'bitcoin': 'BTCUSDT',
+                'btc': 'BTCUSDT',
+                'ethereum': 'ETHUSDT',
+                'eth': 'ETHUSDT',
+                'monero': 'XMRUSDT',
+                'xmr': 'XMRUSDT',
+                'solana': 'SOLUSDT',
+                'sol': 'SOLUSDT',
+                'litecoin': 'LTCUSDT',
+                'ltc': 'LTCUSDT',
+                'ton': 'TONUSDT',
+                'toncoin': 'TONUSDT'
+            }
+            
+            symbol = binance_symbols.get(crypto_name.lower())
+            if not symbol:
+                return None
+            
+            session = await self.get_crypto_session()
+            url = f"https://api.binance.com/api/v3/ticker/24hr?symbol={symbol}"
+            
+            async with session.get(url, timeout=aiohttp.ClientTimeout(total=3)) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    price = float(data['lastPrice'])
+                    change_24h = float(data['priceChangePercent'])
+                    
+                    # Format price based on format_type
+                    if format_type == "short":
+                        if price >= 1000:
+                            return f"${price:,.0f}"
+                        elif price >= 1:
+                            return f"${price:,.2f}"
+                        else:
+                            return f"${price:.6f}"
+                    elif format_type == "full":
+                        change_symbol = "📈" if change_24h >= 0 else "📉"
+                        if price >= 1000:
+                            return f"${price:,.0f} {change_symbol}{change_24h:.1f}%"
+                        elif price >= 1:
+                            return f"${price:,.2f} {change_symbol}{change_24h:.1f}%"
+                        else:
+                            return f"${price:.6f} {change_symbol}{change_24h:.1f}%"
+                    else:  # default "price"
+                        if price >= 1000:
+                            return f"${price:,.0f}"
+                        elif price >= 1:
+                            return f"${price:,.2f}"
+                        else:
+                            return f"${price:.6f}"
+                            
+        except Exception as e:
+            logger.warning(f"Binance API failed for {crypto_name}: {e}")
+        
+        return None
+    
+    async def fetch_crypto_price_from_coinmarketcap(self, crypto_name: str, format_type: str = "price") -> str:
+        """Fetch cryptocurrency price from CoinMarketCap API as fallback"""
+        try:
+            # CoinMarketCap symbol mapping
+            cmc_symbols = {
+                'bitcoin': 'BTC',
+                'btc': 'BTC',
+                'ethereum': 'ETH',
+                'eth': 'ETH',
+                'monero': 'XMR',
+                'xmr': 'XMR',
+                'solana': 'SOL',
+                'sol': 'SOL',
+                'litecoin': 'LTC',
+                'ltc': 'LTC',
+                'ton': 'TON',
+                'toncoin': 'TON'
+            }
+            
+            symbol = cmc_symbols.get(crypto_name.lower())
+            if not symbol:
+                return None
+            
+            session = await self.get_crypto_session()
+            url = f"https://pro-api.coinmarketcap.com/v1/cryptocurrency/quotes/latest?symbol={symbol}"
+            
+            # Check for CoinMarketCap API key
+            headers = {}
+            cmc_api_key = os.getenv('COINMARKETCAP_API_KEY')
+            if cmc_api_key:
+                headers['X-CMC_PRO_API_KEY'] = cmc_api_key
+            
+            async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=3)) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    crypto_data = data['data'][symbol]
+                    price = crypto_data['quote']['USD']['price']
+                    change_24h = crypto_data['quote']['USD']['percent_change_24h']
+                    
+                    # Format price based on format_type
+                    if format_type == "short":
+                        if price >= 1000:
+                            return f"${price:,.0f}"
+                        elif price >= 1:
+                            return f"${price:,.2f}"
+                        else:
+                            return f"${price:.6f}"
+                    elif format_type == "full":
+                        change_symbol = "📈" if change_24h >= 0 else "📉"
+                        if price >= 1000:
+                            return f"${price:,.0f} {change_symbol}{change_24h:.1f}%"
+                        elif price >= 1:
+                            return f"${price:,.2f} {change_symbol}{change_24h:.1f}%"
+                        else:
+                            return f"${price:.6f} {change_symbol}{change_24h:.1f}%"
+                    else:  # default "price"
+                        if price >= 1000:
+                            return f"${price:,.0f}"
+                        elif price >= 1:
+                            return f"${price:,.2f}"
+                        else:
+                            return f"${price:.6f}"
+                            
+        except Exception as e:
+            logger.warning(f"CoinMarketCap API failed for {crypto_name}: {e}")
+        
+        return None
+    
+    async def fetch_crypto_price(self, crypto_name: str, format_type: str = "price") -> str:
+        """
+        Fetch cryptocurrency price with multi-provider fallback system
+        
+        Args:
+            crypto_name: Name of the cryptocurrency (e.g., 'bitcoin', 'ethereum')
+            format_type: How to format the price ('price', 'short', 'full')
+            
+        Returns:
+            Formatted price string or fallback if all providers fail
+        """
+        # Check cache first
+        cache_key = f"{crypto_name}_{format_type}"
+        now = datetime.now()
+        
+        if cache_key in self.price_cache and cache_key in self.cache_expiry:
+            if now < self.cache_expiry[cache_key]:
+                logger.debug(f"Using cached price for {crypto_name}")
+                return self.price_cache[cache_key]
+        
+        # Try providers in order: CoinGecko -> Binance -> CoinMarketCap
+        providers = [
+            ("CoinGecko", self.fetch_crypto_price_from_coingecko),
+            ("Binance", self.fetch_crypto_price_from_binance),
+            ("CoinMarketCap", self.fetch_crypto_price_from_coinmarketcap)
+        ]
+        
+        for provider_name, provider_func in providers:
+            try:
+                logger.debug(f"Trying {provider_name} for {crypto_name}")
+                result = await provider_func(crypto_name, format_type)
+                
+                if result:
+                    logger.info(f"Successfully fetched {crypto_name} price from {provider_name}: {result}")
+                    # Cache the result for 6 minutes
+                    self.price_cache[cache_key] = result
+                    self.cache_expiry[cache_key] = now + timedelta(minutes=6)
+                    return result
+                    
+            except Exception as e:
+                logger.warning(f"{provider_name} failed for {crypto_name}: {e}")
+                continue
+        
+        # If all providers fail, try to use stale cached data
+        if cache_key in self.price_cache:
+            logger.warning(f"All providers failed for {crypto_name}, using stale cached data")
+            return self.price_cache[cache_key]
+        
+        # Final fallback - return a formatted fallback message
+        logger.error(f"All providers failed for {crypto_name}, using fallback")
+        return f"${crypto_name}"
     
     async def process_dynamic_name(self, name_template: str) -> str:
         """
