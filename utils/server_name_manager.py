@@ -200,6 +200,10 @@ class ServerNameManager:
             Formatted price string or original name if fetch fails
         """
         try:
+            # Ensure crypto_name is a string
+            if not isinstance(crypto_name, str):
+                crypto_name = str(crypto_name)
+            
             crypto_id = self.crypto_tokens.get(crypto_name.lower())
             if not crypto_id:
                 return crypto_name
@@ -285,6 +289,10 @@ class ServerNameManager:
     async def fetch_crypto_price_from_binance(self, crypto_name: str, format_type: str = "price") -> str:
         """Fetch cryptocurrency price from Binance API as fallback"""
         try:
+            # Ensure crypto_name is a string
+            if not isinstance(crypto_name, str):
+                crypto_name = str(crypto_name)
+                
             # Binance symbol mapping
             binance_symbols = {
                 'bitcoin': 'BTCUSDT',
