@@ -339,17 +339,77 @@ class ServerNameManager:
         
         logger.info("Server name rotation system, cache clearing, and price refresh stopped")
     
+    async def calculate_next_check_interval(self) -> int:
+        """Calculate optimal interval until next rotation check"""
+        try:
+            if not self.guild_config_db:
+                return 60  # Default 1 minute
+            
+            import psycopg2
+            from datetime import timezone
+            
+            with psycopg2.connect(self.guild_config_db.database_url) as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute('''
+                        SELECT guild_id, rotation_interval_hours, last_rotation
+                        FROM server_name_config 
+                        WHERE rotation_enabled = TRUE
+                    ''')
+                    
+                    guilds = cursor.fetchall()
+                    if not guilds:
+                        return 300  # Check every 5 minutes if no active rotations
+                    
+                    current_time = datetime.now(timezone.utc)
+                    min_time_to_next = float('inf')
+                    
+                    for guild_id, interval_hours, last_rotation in guilds:
+                        if last_rotation:
+                            # Handle PostgreSQL timestamp format
+                            if isinstance(last_rotation, str):
+                                last_time = datetime.fromisoformat(last_rotation.replace('Z', '+00:00'))
+                            else:
+                                last_time = last_rotation
+                            
+                            if last_time.tzinfo is None:
+                                last_time = last_time.replace(tzinfo=timezone.utc)
+                            
+                            # Calculate when the next rotation should occur
+                            next_rotation_time = last_time + timedelta(hours=interval_hours)
+                            time_until_next = (next_rotation_time - current_time).total_seconds()
+                            
+                            if time_until_next < min_time_to_next:
+                                min_time_to_next = time_until_next
+                    
+                    # If any rotation is overdue, check immediately
+                    if min_time_to_next <= 0:
+                        return 1
+                    
+                    # Check a bit before the actual rotation time (30 seconds early)
+                    optimal_sleep = max(1, min(min_time_to_next - 30, 300))  # Max 5 minutes, min 1 second
+                    
+                    return int(optimal_sleep)
+                    
+        except Exception as e:
+            logger.error(f"Error calculating next check interval: {e}")
+            return 60  # Default to 1 minute on error
+    
     async def rotation_loop(self):
-        """Main rotation loop that runs every hour and checks for rotations"""
+        """Main rotation loop with precise timing checks"""
         while self.rotation_active:
             try:
                 await self.check_and_rotate_names()
-                await asyncio.sleep(3600)  # Check every hour
+                
+                # Calculate optimal sleep time based on next rotation
+                next_sleep = await self.calculate_next_check_interval()
+                logger.debug(f"Next rotation check in {next_sleep}s")
+                
+                await asyncio.sleep(next_sleep)
             except asyncio.CancelledError:
                 break
             except Exception as e:
                 logger.error(f"Error in name rotation loop: {e}")
-                await asyncio.sleep(300)  # Wait 5 minutes on error
+                await asyncio.sleep(60)  # Wait 1 minute on error
     
     async def cache_clear_loop(self):
         """Cache clearing loop that runs every 2 minutes to prevent inconsistencies"""
@@ -698,20 +758,23 @@ class ServerNameManager:
                         for guild_data in guilds_to_rotate:
                             guild_id, interval_hours, current_index, last_rotation, mode, backup_name = guild_data
                             
-                            logger.info(f"Checking rotation for guild {guild_id}: mode={mode}, last_rotation={last_rotation}")
+                            logger.debug(f"Checking rotation for guild {guild_id}: mode={mode}, last_rotation={last_rotation}")
                             
                             # Check if it's time to rotate
                             if self.should_rotate_name(last_rotation, interval_hours):
-                                logger.info(f"Time to rotate guild {guild_id} using mode: {mode}")
+                                logger.info(f"⏰ ROTATION TIME: Guild {guild_id} interval reached ({interval_hours}h), rotating now using {mode} mode")
                                 await self.rotate_guild_name(guild_id, current_index, mode)
                             else:
-                                logger.info(f"Not time to rotate guild {guild_id} yet")
+                                # Only log timing info every 10 minutes to reduce spam
+                                import time
+                                if int(time.time()) % 600 == 0:  # Log every 10 minutes
+                                    logger.debug(f"Not time to rotate guild {guild_id} yet")
                     
         except Exception as e:
             logger.error(f"Error checking name rotations: {e}")
     
     def should_rotate_name(self, last_rotation: str, interval_hours: int) -> bool:
-        """Check if enough time has passed for rotation"""
+        """Check if enough time has passed for rotation with precise timing"""
         try:
             # Handle PostgreSQL timestamp format - ensure UTC timezone
             if isinstance(last_rotation, str):
@@ -731,8 +794,14 @@ class ServerNameManager:
             required_seconds = interval_hours * 3600
             actual_seconds = time_diff.total_seconds()
             
-            logger.debug(f"Rotation check: {actual_seconds:.0f}s elapsed, {required_seconds:.0f}s required")
+            # Log precise timing information
+            hours_elapsed = actual_seconds / 3600
+            minutes_elapsed = (actual_seconds % 3600) / 60
+            required_hours = required_seconds / 3600
             
+            logger.info(f"Rotation timing check: {hours_elapsed:.2f}h elapsed ({minutes_elapsed:.0f}m), {required_hours:.0f}h required")
+            
+            # Return True if we've reached or exceeded the required time
             return actual_seconds >= required_seconds
         except Exception as e:
             logger.error(f"Error checking rotation time: {e}")
