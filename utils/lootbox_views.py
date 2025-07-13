@@ -45,8 +45,8 @@ class LootboxOpenView(discord.ui.View):
             cost = self.lootbox_config['cost_amount']
             currency = self.lootbox_config['cost_currency']
             
-            # For now, we'll simulate currency checking
-            user_balance = await self.get_user_balance(self.user.id, interaction.guild_id, currency)
+            # Check user balance
+            user_balance = self.get_user_balance(self.user.id, interaction.guild_id, currency)
             if user_balance < cost:
                 await interaction.response.send_message(
                     f"❌ Insufficient balance! You need {cost:.8f} {currency.upper()} but only have {user_balance:.8f}",
@@ -55,7 +55,7 @@ class LootboxOpenView(discord.ui.View):
                 return
                 
             # Deduct cost
-            await self.deduct_user_balance(self.user.id, interaction.guild_id, currency, cost)
+            self.deduct_user_balance(self.user.id, interaction.guild_id, currency, cost)
             
             # Select prize
             prize = await self.lootbox_system.select_prize(self.lootbox_config['id'])
@@ -136,7 +136,7 @@ class LootboxOpenView(discord.ui.View):
         prize_value = json.loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
         
         if prize['prize_type'] == 'currency':
-            await self.add_user_balance(
+            self.add_user_balance(
                 self.user.id, interaction.guild_id, 
                 prize_value['currency'], prize_value['amount']
             )
@@ -165,7 +165,7 @@ class LootboxOpenView(discord.ui.View):
             attachments=[]
         )
         
-    async def get_user_balance(self, user_id: int, guild_id: int, currency: str) -> float:
+    def get_user_balance(self, user_id: int, guild_id: int, currency: str) -> float:
         """Get user's balance for the specified currency"""
         try:
             if currency.startswith('fake_'):
@@ -193,7 +193,7 @@ class LootboxOpenView(discord.ui.View):
         except:
             return 0.0
         
-    async def deduct_user_balance(self, user_id: int, guild_id: int, currency: str, amount: float):
+    def deduct_user_balance(self, user_id: int, guild_id: int, currency: str, amount: float):
         """Deduct amount from user's balance"""
         try:
             if currency.startswith('fake_'):
@@ -213,7 +213,7 @@ class LootboxOpenView(discord.ui.View):
         except:
             pass
         
-    async def add_user_balance(self, user_id: int, guild_id: int, currency: str, amount: float):
+    def add_user_balance(self, user_id: int, guild_id: int, currency: str, amount: float):
         """Add amount to user's balance"""
         try:
             if currency.startswith('fake_'):
