@@ -254,7 +254,9 @@ class ServerNameManager:
         except Exception as e:
             logger.warning(f"Failed to fetch crypto price for {crypto_name}: {e}")
         
-        return crypto_name
+        # Return the crypto name if API fails - this was the bug causing "monero" instead of price
+        logger.error(f"Could not fetch price for {crypto_name}, returning fallback")
+        return f"${crypto_name}"  # Return with $ prefix to show it's a fallback
     
     async def process_dynamic_name(self, name_template: str) -> str:
         """
@@ -803,8 +805,15 @@ class ServerNameManager:
             old_name = guild.name
             
             # Process dynamic tokens in the name (e.g., cryptocurrency prices)
-            # Always fetch fresh prices for manual rotations, or check timing for automatic rotations
+            # For manual rotations, always fetch fresh prices by clearing cache first
+            if rotation_type == 'manual':
+                # Clear price cache to ensure fresh prices for manual rotations
+                self.price_cache.clear()
+                self.cache_expiry.clear()
+                logger.info(f"Manual rotation: cleared price cache to fetch fresh prices")
+            
             processed_name = await self.process_dynamic_name(next_name)
+            logger.info(f"Processed name for {rotation_type} rotation: '{next_name}' -> '{processed_name}'")
             
             # Change server name
             try:
@@ -879,7 +888,10 @@ class ServerNameManager:
                 )
                 embed.add_field(name="Previous Name", value=f"`{old_name}`", inline=True)
                 embed.add_field(name="New Name", value=f"`{new_name}`", inline=True)
-                embed.add_field(name="Rotation Mode", value="Sequential", inline=True)
+                # Get actual rotation mode from database
+                config = self.get_guild_config(guild_id)
+                mode = config.get('rotation_mode', 'sequential').title()
+                embed.add_field(name="Rotation Mode", value=mode, inline=True)
                 embed.set_footer(text="Automatic Server Name Rotation")
             else:
                 embed = discord.Embed(
@@ -972,7 +984,10 @@ class ServerNameManager:
         """Get guild name configuration from PostgreSQL"""
         try:
             if self.guild_config_db:
-                return self.guild_config_db.get_server_name_config(guild_id)
+                # Use the server name config method for consistent data
+                config = self.guild_config_db.get_server_name_config(guild_id)
+                logger.info(f"Retrieved guild config for {guild_id}: {config}")
+                return config
             else:
                 logger.error("No guild_config_db available")
                 return {}
