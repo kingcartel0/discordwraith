@@ -161,13 +161,13 @@ class LootboxSystem:
         return prize_id
         
     async def get_lootbox_config(self, guild_id: int, name: str) -> Optional[dict]:
-        """Get lootbox configuration"""
+        """Get lootbox configuration with case-insensitive search"""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         
         cursor.execute('''
             SELECT * FROM lootbox_configs 
-            WHERE guild_id = ? AND name = ? AND enabled = 1
+            WHERE guild_id = ? AND LOWER(name) = LOWER(?) AND enabled = 1
         ''', (guild_id, name))
         
         result = cursor.fetchone()
