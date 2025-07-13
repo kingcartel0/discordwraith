@@ -184,6 +184,11 @@ class FakeCurrencySystem:
             
             # Get current balance
             current_wallet = self.get_fake_wallet(user_id, guild_id)
+            
+            # Handle currency name normalization - remove fake_ prefix if it exists
+            if currency.startswith('fake_'):
+                currency = currency[5:]  # Remove 'fake_' prefix
+            
             current_balance = current_wallet.get(f'fake_{currency}', 0.0)
             
             # Calculate new balance

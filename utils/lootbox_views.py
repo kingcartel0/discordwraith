@@ -99,7 +99,18 @@ class LootboxOpenView(discord.ui.View):
             # Wait for animation duration
             await asyncio.sleep(2.0)
             
+            # Debug: Check what we got in the result
+            print(f"DEBUG: Result data: {result}")
+            
+            if not result or 'prize' not in result:
+                raise ValueError("Missing result data - no prize information found")
+                
             prize = result['prize']
+            if not prize:
+                raise ValueError("Missing prize data")
+                
+            print(f"DEBUG: Prize data: {prize}")
+            
             rarity = self.lootbox_system.rarities.get(prize['rarity'], self.lootbox_system.rarities['common'])
             
             # Create result embed with rarity colors

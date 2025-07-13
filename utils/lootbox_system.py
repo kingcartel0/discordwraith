@@ -485,6 +485,8 @@ class LootboxSystem:
         if not selected_prize:
             raise ValueError("Failed to select prize")
         
+        print(f"DEBUG: Selected prize: {selected_prize}")
+        
         # Generate animation
         animation_frames = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
         animation_gif = await self.create_animated_gif(animation_frames)
@@ -498,13 +500,16 @@ class LootboxSystem:
         # Update daily limit
         await self.increment_daily_opens(user_id, guild_id, lootbox_id)
         
-        return {
+        result = {
             'lootbox_name': lootbox_config['name'],
             'prize': selected_prize,
             'animation_gif': animation_gif,
             'cost_paid': cost,
             'remaining_opens': max_opens - opens_today - 1
         }
+        
+        print(f"DEBUG: Final result: {result}")
+        return result
         
     async def get_lootbox_config_by_id(self, lootbox_id: int) -> dict:
         """Get lootbox configuration by ID"""
