@@ -34,7 +34,7 @@ class LootboxOpenView(discord.ui.View):
         await self.perform_opening(interaction)
         
     async def perform_opening(self, interaction: discord.Interaction):
-        """Perform the lootbox opening with full animation"""
+        """Perform the lootbox opening with immediate response"""
         try:
             # Check daily limit
             opens_today, max_opens = await self.lootbox_system.check_daily_limit(
@@ -48,11 +48,10 @@ class LootboxOpenView(discord.ui.View):
                 )
                 return
                 
-            # Check if user has enough currency (this would integrate with your existing currency system)
+            # Check balance and deduct cost immediately
             cost = self.lootbox_config['cost_amount']
             currency = self.lootbox_config['cost_currency']
             
-            # Check user balance
             user_balance = self.get_user_balance(self.user.id, interaction.guild_id, currency)
             if user_balance < cost:
                 await interaction.followup.send(
@@ -61,31 +60,17 @@ class LootboxOpenView(discord.ui.View):
                 )
                 return
                 
-            # Deduct cost
+            # Deduct cost immediately
             self.deduct_user_balance(self.user.id, interaction.guild_id, currency, cost)
             
-            # Select prize
+            # Select prize immediately
             prize = await self.lootbox_system.select_prize(self.lootbox_config['id'])
             if not prize:
                 await interaction.followup.send("❌ No prizes configured for this lootbox!", ephemeral=True)
                 return
-                
-            # Get all prizes for animation
-            all_prizes = await self.lootbox_system.get_lootbox_prizes(self.lootbox_config['id'])
             
-            # Initial response
-            await interaction.followup.send(
-                f"🎁 **{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox!\n"
-                f"💰 Cost: {cost:.8f} {currency.upper()}\n"
-                f"🎲 Spinning the wheel of fortune...",
-                ephemeral=False
-            )
-            
-            # Create spinning animation
-            await self.show_spinning_animation(interaction, prize, all_prizes)
-            
-            # Award prize
-            await self.award_prize(interaction, prize)
+            # Send immediate result without animation for now
+            await self.show_immediate_result(interaction, prize, cost, currency)
             
             # Record opening
             await self.lootbox_system.record_opening(
@@ -97,6 +82,51 @@ class LootboxOpenView(discord.ui.View):
             await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
         finally:
             self.is_opening = False
+            
+    async def show_immediate_result(self, interaction: discord.Interaction, prize: dict, cost: float, currency: str):
+        """Show immediate lootbox result without complex animation"""
+        # Create result embed
+        result_embed = await self.lootbox_system.create_result_embed(
+            self.user, self.lootbox_config, prize, cost
+        )
+        
+        # Award the prize
+        prize_value = json.loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
+        
+        if prize['prize_type'] == 'currency':
+            self.add_user_balance(
+                self.user.id, interaction.guild_id, 
+                prize_value['currency'], prize_value['amount']
+            )
+            result_embed.add_field(
+                name="💰 Currency Awarded",
+                value=f"You received {prize_value['amount']:.8f} {prize_value['currency'].upper()}!",
+                inline=False
+            )
+            
+        elif prize['prize_type'] == 'role':
+            try:
+                role = interaction.guild.get_role(prize_value['role_id'])
+                if role:
+                    await self.user.add_roles(role)
+                    result_embed.add_field(
+                        name="✅ Role Awarded",
+                        value=f"You now have the {role.mention} role!",
+                        inline=False
+                    )
+            except:
+                result_embed.add_field(
+                    name="❌ Role Error",
+                    value="Could not award the role. Please contact an admin.",
+                    inline=False
+                )
+        
+        # Send result
+        await interaction.followup.send(
+            content=f"🎉 **{self.user.mention}** opened a **{self.lootbox_config['name']}** lootbox!",
+            embed=result_embed,
+            ephemeral=False
+        )
             
     async def show_spinning_animation(self, interaction: discord.Interaction, 
                                     final_prize: dict, all_prizes: List[dict]):

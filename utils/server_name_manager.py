@@ -15,6 +15,7 @@ import random
 import aiohttp
 import re
 import time
+import os
 
 logger = logging.getLogger(__name__)
 
@@ -203,7 +204,7 @@ class ServerNameManager:
             if not crypto_id:
                 return crypto_name
             
-            # Check cache first (cache for 5 minutes to reduce API calls)
+            # Check cache first (cache for 6 minutes to reduce API calls)
             cache_key = f"{crypto_id}_{format_type}"
             now = datetime.now()
             
@@ -211,14 +212,24 @@ class ServerNameManager:
                 if now < self.cache_expiry[cache_key]:
                     return self.price_cache[cache_key]
             
-            # Fetch from API
+            # Fetch from API with authentication if available
             session = await self.get_crypto_session()
             url = f"https://api.coingecko.com/api/v3/simple/price?ids={crypto_id}&vs_currencies=usd&include_24hr_change=true"
             
-            # Add delay between requests to avoid rate limiting
-            await asyncio.sleep(0.1)
+            # Prepare headers with API key if available
+            headers = {}
+            api_key = os.getenv('COINGECKO_API_KEY')
+            if api_key:
+                headers['X-CG-Demo-API-Key'] = api_key
+                logger.info(f"Using CoinGecko API key for {crypto_name}")
+            else:
+                logger.debug(f"No CoinGecko API key found, using unauthenticated request for {crypto_name}")
             
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=5)) as response:
+            # Add delay between requests (shorter with API key)
+            delay = 0.1 if api_key else 0.2
+            await asyncio.sleep(delay)
+            
+            async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=5)) as response:
                 if response.status == 200:
                     data = await response.json()
                     
@@ -250,9 +261,9 @@ class ServerNameManager:
                             else:
                                 formatted_price = f"${price:.6f}"
                         
-                        # Cache the result for 5 minutes to reduce API calls
+                        # Cache the result for 6 minutes to reduce API calls
                         self.price_cache[cache_key] = formatted_price
-                        self.cache_expiry[cache_key] = now + timedelta(minutes=5)
+                        self.cache_expiry[cache_key] = now + timedelta(minutes=6)
                         
                         return formatted_price
                 elif response.status == 429:
@@ -260,6 +271,8 @@ class ServerNameManager:
                     # Try to return old cached value if available
                     if cache_key in self.price_cache:
                         logger.info(f"Using stale cached value for {crypto_name}")
+                        # Extend cache expiry when using stale data due to rate limiting
+                        self.cache_expiry[cache_key] = now + timedelta(minutes=10)
                         return self.price_cache[cache_key]
                     
         except Exception as e:
