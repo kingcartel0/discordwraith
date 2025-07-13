@@ -265,11 +265,34 @@ class PrizeSelectionView(discord.ui.View):
         # Add prize selection dropdown
         self.add_item(PrizeSelectDropdown(prize_generator, lootbox_id, user_id, game, rarity, prizes))
     
+    async def check_bot_manager_permissions(self, interaction: discord.Interaction) -> bool:
+        """Check if user has bot manager permissions"""
+        # Check if user is server admin
+        if interaction.user.guild_permissions.administrator:
+            return True
+            
+        # Check for bot manager role
+        bot_manager_role = discord.utils.get(interaction.guild.roles, name="Bot Manager")
+        if bot_manager_role and bot_manager_role in interaction.user.roles:
+            return True
+            
+        # Check if user is in the bot manager list (hardcoded bot managers)
+        if hasattr(self.prize_generator, 'bot') and hasattr(self.prize_generator.bot, 'config'):
+            bot_managers = getattr(self.prize_generator.bot.config, 'bot_managers', [])
+            if interaction.user.id in bot_managers:
+                return True
+        
+        # Check if user ID is the hardcoded bot manager
+        if interaction.user.id == 1361945247331913850:  # Your Discord ID
+            return True
+            
+        await interaction.response.send_message("Only bot managers can generate prizes. You need Administrator permission or the Bot Manager role.", ephemeral=True)
+        return False
+    
     @discord.ui.button(label="🎲 Add Random Prize", style=discord.ButtonStyle.success, custom_id="add_random")
     async def add_random_prize(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Add a random prize from this rarity"""
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("Only the command user can use this interface.", ephemeral=True)
+        if not await self.check_bot_manager_permissions(interaction):
             return
             
         await interaction.response.defer(ephemeral=True)
@@ -283,8 +306,7 @@ class PrizeSelectionView(discord.ui.View):
     @discord.ui.button(label="📦 Add All Prizes", style=discord.ButtonStyle.primary, custom_id="add_all")
     async def add_all_prizes(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Add all prizes from this rarity"""
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("Only the command user can use this interface.", ephemeral=True)
+        if not await self.check_bot_manager_permissions(interaction):
             return
             
         await interaction.response.defer(ephemeral=True)
@@ -386,8 +408,10 @@ class PrizeSelectDropdown(discord.ui.Select):
         super().__init__(placeholder="Select a specific prize...", options=options)
     
     async def callback(self, interaction: discord.Interaction):
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("Only the command user can use this interface.", ephemeral=True)
+        # Get the parent view to check permissions
+        parent_view = PrizeSelectionView(self.prize_generator, self.lootbox_id, self.user_id, 
+                                        self.game, self.rarity, self.prizes)
+        if not await parent_view.check_bot_manager_permissions(interaction):
             return
             
         await interaction.response.defer(ephemeral=True)
@@ -397,9 +421,7 @@ class PrizeSelectDropdown(discord.ui.Select):
         prize = self.prizes[prize_index]
         
         # Add to lootbox
-        view = PrizeSelectionView(self.prize_generator, self.lootbox_id, self.user_id, 
-                                self.game, self.rarity, self.prizes)
-        await view.add_prize_to_lootbox(interaction, prize)
+        await parent_view.add_prize_to_lootbox(interaction, prize)
 
 class CustomPrizeModal(discord.ui.Modal):
     """Modal for creating custom prizes"""
@@ -531,11 +553,34 @@ class RandomPrizeView(discord.ui.View):
         self.lootbox_id = lootbox_id
         self.user_id = user_id
     
+    async def check_bot_manager_permissions(self, interaction: discord.Interaction) -> bool:
+        """Check if user has bot manager permissions"""
+        # Check if user is server admin
+        if interaction.user.guild_permissions.administrator:
+            return True
+            
+        # Check for bot manager role
+        bot_manager_role = discord.utils.get(interaction.guild.roles, name="Bot Manager")
+        if bot_manager_role and bot_manager_role in interaction.user.roles:
+            return True
+            
+        # Check if user is in the bot manager list (hardcoded bot managers)
+        if hasattr(self.prize_generator, 'bot') and hasattr(self.prize_generator.bot, 'config'):
+            bot_managers = getattr(self.prize_generator.bot.config, 'bot_managers', [])
+            if interaction.user.id in bot_managers:
+                return True
+        
+        # Check if user ID is the hardcoded bot manager
+        if interaction.user.id == 1361945247331913850:  # Your Discord ID
+            return True
+            
+        await interaction.response.send_message("Only bot managers can generate prizes. You need Administrator permission or the Bot Manager role.", ephemeral=True)
+        return False
+    
     @discord.ui.button(label="🎲 Generate 1 Random Prize", style=discord.ButtonStyle.primary, custom_id="gen_1")
     async def generate_one(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Generate 1 random prize"""
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("Only the command user can use this interface.", ephemeral=True)
+        if not await self.check_bot_manager_permissions(interaction):
             return
             
         await self.generate_random_prizes(interaction, 1)
@@ -543,8 +588,7 @@ class RandomPrizeView(discord.ui.View):
     @discord.ui.button(label="🎲 Generate 5 Random Prizes", style=discord.ButtonStyle.success, custom_id="gen_5")
     async def generate_five(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Generate 5 random prizes"""
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("Only the command user can use this interface.", ephemeral=True)
+        if not await self.check_bot_manager_permissions(interaction):
             return
             
         await self.generate_random_prizes(interaction, 5)
@@ -552,8 +596,7 @@ class RandomPrizeView(discord.ui.View):
     @discord.ui.button(label="🎲 Generate 10 Random Prizes", style=discord.ButtonStyle.secondary, custom_id="gen_10")
     async def generate_ten(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Generate 10 random prizes"""
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("Only the command user can use this interface.", ephemeral=True)
+        if not await self.check_bot_manager_permissions(interaction):
             return
             
         await self.generate_random_prizes(interaction, 10)
