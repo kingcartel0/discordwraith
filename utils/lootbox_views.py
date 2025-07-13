@@ -79,16 +79,38 @@ class LootboxOpenView(discord.ui.View):
             cost = self.lootbox_config['cost_amount']
             currency = self.lootbox_config['cost_currency']
             
-            user_balance = self.get_user_balance(self.user.id, interaction.guild_id, currency)
-            if user_balance < cost:
+            # Get user balance from fake currency system
+            try:
+                from utils.fake_currency_system import FakeCurrencySystem
+                fake_currency = FakeCurrencySystem()
+                
+                # Get balance based on currency type
+                if currency.lower() == 'fake_btc':
+                    user_balance = fake_currency.get_balance(self.user.id, interaction.guild_id)['fake_btc']
+                elif currency.lower() == 'fake_eth':
+                    user_balance = fake_currency.get_balance(self.user.id, interaction.guild_id)['fake_eth']
+                else:
+                    user_balance = 0.0
+                    
+                if user_balance < cost:
+                    await interaction.followup.send(
+                        f"❌ Insufficient balance! You need {cost:.8f} {currency.upper()} but only have {user_balance:.8f}",
+                        ephemeral=True
+                    )
+                    return
+                    
+                # Deduct cost immediately
+                if currency.lower() == 'fake_btc':
+                    fake_currency.subtract_balance(self.user.id, interaction.guild_id, btc_amount=cost)
+                elif currency.lower() == 'fake_eth':
+                    fake_currency.subtract_balance(self.user.id, interaction.guild_id, eth_amount=cost)
+                    
+            except Exception as e:
                 await interaction.followup.send(
-                    f"❌ Insufficient balance! You need {cost:.8f} {currency.upper()} but only have {user_balance:.8f}",
+                    f"❌ Error checking balance: {str(e)}",
                     ephemeral=True
                 )
                 return
-                
-            # Deduct cost immediately
-            self.deduct_user_balance(self.user.id, interaction.guild_id, currency, cost)
             
             # Select prize immediately
             prize = await self.lootbox_system.select_prize(self.lootbox_config['id'])
@@ -125,15 +147,27 @@ class LootboxOpenView(discord.ui.View):
         prize_value = json.loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
         
         if prize['prize_type'] == 'currency':
-            self.add_user_balance(
-                self.user.id, interaction.guild_id, 
-                prize_value['currency'], prize_value['amount']
-            )
-            result_embed.add_field(
-                name="💰 Currency Awarded",
-                value=f"You received {prize_value['amount']:.8f} {prize_value['currency'].upper()}!",
-                inline=False
-            )
+            try:
+                from utils.fake_currency_system import FakeCurrencySystem
+                fake_currency = FakeCurrencySystem()
+                
+                # Award currency based on type
+                if prize_value['currency'].lower() == 'fake_btc':
+                    fake_currency.add_balance(self.user.id, interaction.guild_id, btc_amount=prize_value['amount'])
+                elif prize_value['currency'].lower() == 'fake_eth':
+                    fake_currency.add_balance(self.user.id, interaction.guild_id, eth_amount=prize_value['amount'])
+                    
+                result_embed.add_field(
+                    name="💰 Currency Awarded",
+                    value=f"You received {prize_value['amount']:.8f} {prize_value['currency'].upper()}!",
+                    inline=False
+                )
+            except Exception as e:
+                result_embed.add_field(
+                    name="❌ Currency Error",
+                    value=f"Could not award currency: {str(e)}",
+                    inline=False
+                )
             
         elif prize['prize_type'] == 'role':
             try:
