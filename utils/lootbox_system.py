@@ -509,6 +509,7 @@ class LootboxSystem:
             'prize': selected_prize,
             'animation_gif': animation_gif,
             'cost_paid': cost,
+            'currency': lootbox_config['cost_currency'],
             'remaining_opens': max_opens - opens_today - 1
         }
         
