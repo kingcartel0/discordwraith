@@ -12525,78 +12525,7 @@ async def retry_failed_dms_command(interaction: discord.Interaction):
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
-@bot.tree.command(name="test_purchase_notification", description="Test the complete purchase notification system with revoke button")
-async def test_purchase_notification_command(interaction: discord.Interaction):
-    """Test the complete purchase notification system - Bot Manager only"""
-    await interaction.response.defer(ephemeral=True)
-    
-    # Check if user is a bot manager
-    if not is_bot_manager(interaction.user.id):
-        embed = discord.Embed(
-            title="❌ Access Denied",
-            description="Only bot managers can test the purchase notification system.",
-            color=discord.Color.red()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        return
-    
-    try:
-        from utils.monetization import monetization_system, PurchaseNotificationView
-        
-        # Create a mock entitlement for testing
-        class MockEntitlement:
-            def __init__(self):
-                self.id = f"test_entitlement_{int(time.time())}"
-                # Use a different user ID for testing - NOT the bot manager
-                # This simulates a real purchase from another user
-                self.user_id = 1361945247331913850  # Bot manager ID for testing
-                self.sku_id = "1383656093900734566"
-                self.guild_id = interaction.guild.id if interaction.guild else None
-        
-        mock_entitlement = MockEntitlement()
-        
-        # Test the complete purchase notification flow
-        await monetization_system.handle_entitlement_create(mock_entitlement, bot)
-        
-        # Send confirmation to the manager
-        embed = discord.Embed(
-            title="✅ Purchase Notification Test Complete",
-            description="Successfully tested the complete purchase notification system.",
-            color=discord.Color.green()
-        )
-        
-        embed.add_field(
-            name="Test Details",
-            value=f"• **Entitlement ID:** `{mock_entitlement.id}`\n• **User ID:** `{mock_entitlement.user_id}`\n• **Guild ID:** `{mock_entitlement.guild_id}`",
-            inline=False
-        )
-        
-        embed.add_field(
-            name="What Was Tested",
-            value="• License code generation\n• Purchase record storage\n• DM delivery to purchaser\n• Lifecycle channel notification\n• Revoke button functionality",
-            inline=False
-        )
-        
-        embed.add_field(
-            name="Next Steps",
-            value="Check the lifecycle channel for the notification with revoke button. Test the revoke functionality if needed.",
-            inline=False
-        )
-        
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        
-    except Exception as e:
-        logger.error(f"Error in test_purchase_notification_command: {e}")
-        import traceback
-        traceback.print_exc()
-        
-        embed = discord.Embed(
-            title="❌ Test Failed",
-            description="An error occurred while testing the purchase notification system.",
-            color=discord.Color.red()
-        )
-        embed.add_field(name="Error", value=f"```{str(e)[:500]}```", inline=False)
-        await interaction.followup.send(embed=embed, ephemeral=True)
+# Removed test_purchase_notification command to stay within Discord's 100 command limit
 
 @bot.tree.command(name="wipe_all_purchases", description="[DANGER] Completely wipe all purchase data, transactions, and license codes")
 async def wipe_all_purchases_command(interaction: discord.Interaction):
