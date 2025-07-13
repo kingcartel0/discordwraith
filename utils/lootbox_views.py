@@ -55,86 +55,131 @@ class LootboxOpenView(discord.ui.View):
             self.is_opening = False
         
     async def perform_opening(self, interaction: discord.Interaction):
-        """Perform the lootbox opening with immediate response"""
+        """Perform the lootbox opening with sophisticated animation"""
         try:
-            # Send immediate opening message
-            await interaction.followup.send(
-                f"🎁 **{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...",
-                ephemeral=False
+            # Send opening message with spinning animation
+            opening_embed = discord.Embed(
+                title="🎁 Opening Lootbox",
+                description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...\n\n🌀 **Spinning the wheel...**",
+                color=0xFFD700
             )
+            opening_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/lootbox.png'))
             
-            # Check daily limit
-            opens_today, max_opens = await self.lootbox_system.check_daily_limit(
-                self.user.id, interaction.guild_id, self.lootbox_config['id']
-            )
+            opening_message = await interaction.followup.send(embed=opening_embed, ephemeral=False)
             
-            if opens_today >= max_opens:
-                await interaction.followup.send(
-                    f"❌ You've reached your daily limit of {max_opens} opens for this lootbox! Try again tomorrow.",
-                    ephemeral=True
-                )
-                return
-                
-            # Check balance and deduct cost immediately
-            cost = self.lootbox_config['cost_amount']
-            currency = self.lootbox_config['cost_currency']
-            
-            # Get user balance from fake currency system
+            # Use the new comprehensive opening system
             try:
-                from utils.fake_currency_system import FakeCurrencySystem
-                fake_currency = FakeCurrencySystem()
+                result = await self.lootbox_system.open_lootbox(
+                    self.user.id, interaction.guild_id, self.lootbox_config['id']
+                )
                 
-                # Get balance based on currency type
-                if currency.lower() == 'fake_btc':
-                    user_balance = fake_currency.get_balance(self.user.id, interaction.guild_id)['fake_btc']
-                elif currency.lower() == 'fake_eth':
-                    user_balance = fake_currency.get_balance(self.user.id, interaction.guild_id)['fake_eth']
-                else:
-                    user_balance = 0.0
-                    
-                if user_balance < cost:
-                    await interaction.followup.send(
-                        f"❌ Insufficient balance! You need {cost:.8f} {currency.upper()} but only have {user_balance:.8f}",
-                        ephemeral=True
-                    )
-                    return
-                    
-                # Deduct cost immediately
-                if currency.lower() == 'fake_btc':
-                    fake_currency.subtract_balance(self.user.id, interaction.guild_id, btc_amount=cost)
-                elif currency.lower() == 'fake_eth':
-                    fake_currency.subtract_balance(self.user.id, interaction.guild_id, eth_amount=cost)
-                    
-            except Exception as e:
-                await interaction.followup.send(
-                    f"❌ Error checking balance: {str(e)}",
-                    ephemeral=True
-                )
-                return
-            
-            # Select prize immediately
-            prize = await self.lootbox_system.select_prize(self.lootbox_config['id'])
-            if not prize:
-                await interaction.followup.send("❌ No prizes configured for this lootbox!", ephemeral=True)
-                return
-            
-            # Send immediate result without animation for now
-            await self.show_immediate_result(interaction, prize, cost, currency)
-            
-            # Record opening (with error handling)
-            try:
-                await self.lootbox_system.record_opening(
-                    self.user.id, interaction.guild_id, self.lootbox_config['id'],
-                    prize['id'], cost, {'prize_name': prize['name'], 'rarity': prize['rarity']}
-                )
-            except Exception as e:
-                print(f"Error recording opening: {e}")
-                # Continue even if recording fails
-            
+                # Create sophisticated result embed
+                await self.show_animated_result(interaction, opening_message, result)
+                
+            except ValueError as e:
+                # Handle expected errors (insufficient balance, daily limit, etc.)
+                await opening_message.edit(embed=discord.Embed(
+                    title="❌ Cannot Open Lootbox",
+                    description=str(e),
+                    color=0xFF0000
+                ))
+                
         except Exception as e:
             await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
         finally:
             self.is_opening = False
+            
+    async def show_animated_result(self, interaction: discord.Interaction, message: discord.Message, result: dict):
+        """Show the animated lootbox result with sophisticated animations"""
+        try:
+            # Wait for animation duration
+            await asyncio.sleep(2.0)
+            
+            prize = result['prize']
+            rarity = self.lootbox_system.rarities.get(prize['rarity'], self.lootbox_system.rarities['common'])
+            
+            # Create result embed with rarity colors
+            result_embed = discord.Embed(
+                title="🎉 Lootbox Opened!",
+                description=f"**{self.user.mention}** opened a **{result['lootbox_name']}** lootbox!",
+                color=rarity['color']
+            )
+            
+            # Add prize information
+            result_embed.add_field(
+                name=f"🏆 Prize Won: {prize['name']}",
+                value=f"**Rarity:** {rarity['name']}\n**Type:** {prize['prize_type'].title()}",
+                inline=False
+            )
+            
+            # Add prize details based on type
+            if prize['prize_type'] == 'currency':
+                prize_value = prize['prize_value']
+                result_embed.add_field(
+                    name="💰 Currency Awarded",
+                    value=f"You received **{prize_value['amount']:.8f} {prize_value['currency'].upper()}**!",
+                    inline=True
+                )
+            elif prize['prize_type'] == 'role':
+                prize_value = prize['prize_value']
+                result_embed.add_field(
+                    name="🎭 Role Awarded",
+                    value=f"You received the role: **{prize_value.get('role_name', 'Unknown Role')}**!",
+                    inline=True
+                )
+            elif prize['prize_type'] == 'item':
+                prize_value = prize['prize_value']
+                result_embed.add_field(
+                    name="📦 Item Awarded",
+                    value=f"You received: **{prize_value.get('item_name', 'Unknown Item')}**!",
+                    inline=True
+                )
+            elif prize['prize_type'] == 'nothing':
+                result_embed.add_field(
+                    name="😅 Better Luck Next Time",
+                    value="You received nothing this time, but keep trying!",
+                    inline=True
+                )
+            
+            # Add cost and remaining opens
+            result_embed.add_field(
+                name="💸 Cost",
+                value=f"{result['cost_paid']:.8f} fake_btc",
+                inline=True
+            )
+            
+            result_embed.add_field(
+                name="📅 Daily Opens Remaining",
+                value=f"{result['remaining_opens']} opens left today",
+                inline=True
+            )
+            
+            # Add rarity glow effect
+            result_embed.set_footer(text=f"Rarity: {rarity['name']} • {rarity['chance']}% chance")
+            
+            # Send animation GIF if available
+            if result.get('animation_gif'):
+                try:
+                    gif_file = discord.File(
+                        io.BytesIO(result['animation_gif']),
+                        filename="lootbox_animation.gif"
+                    )
+                    result_embed.set_image(url="attachment://lootbox_animation.gif")
+                    
+                    await message.edit(embed=result_embed, attachments=[gif_file])
+                except Exception as e:
+                    print(f"Error sending animation: {e}")
+                    await message.edit(embed=result_embed)
+            else:
+                await message.edit(embed=result_embed)
+                
+        except Exception as e:
+            error_embed = discord.Embed(
+                title="❌ Error Displaying Result",
+                description=f"An error occurred while displaying the result: {str(e)}",
+                color=0xFF0000
+            )
+            await message.edit(embed=error_embed)
             
     async def show_immediate_result(self, interaction: discord.Interaction, prize: dict, cost: float, currency: str):
         """Show immediate lootbox result without complex animation"""
