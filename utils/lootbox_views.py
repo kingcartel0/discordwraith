@@ -246,7 +246,9 @@ class LootboxManagementView(discord.ui.View):
         
     @discord.ui.button(label="🏆 Manage Prizes", style=discord.ButtonStyle.secondary, emoji="🏆")
     async def manage_prizes(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message("Select a lootbox to manage prizes:", view=LootboxSelectView(self.lootbox_system, self.guild_id, "prizes"), ephemeral=True)
+        view = LootboxSelectView(self.lootbox_system, self.guild_id, "prizes")
+        await view.update_options()
+        await interaction.response.send_message("Select a lootbox to manage prizes:", view=view, ephemeral=True)
         
     @discord.ui.button(label="📊 View Statistics", style=discord.ButtonStyle.secondary, emoji="📊")
     async def view_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -254,7 +256,9 @@ class LootboxManagementView(discord.ui.View):
         
     @discord.ui.button(label="🗑️ Delete Lootbox", style=discord.ButtonStyle.danger, emoji="🗑️")
     async def delete_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message("Select a lootbox to delete:", view=LootboxSelectView(self.lootbox_system, self.guild_id, "delete"), ephemeral=True)
+        view = LootboxSelectView(self.lootbox_system, self.guild_id, "delete")
+        await view.update_options()
+        await interaction.response.send_message("Select a lootbox to delete:", view=view, ephemeral=True)
         
     async def show_statistics(self, interaction: discord.Interaction):
         """Show lootbox statistics for the guild"""
@@ -332,6 +336,10 @@ class CreateLootboxModal(discord.ui.Modal):
         
     async def on_submit(self, interaction: discord.Interaction):
         try:
+            # Check if interaction is still valid
+            if interaction.response.is_done():
+                return
+            
             # Parse cost input
             cost_parts = self.cost_input.value.split()
             if len(cost_parts) != 2:
@@ -341,8 +349,17 @@ class CreateLootboxModal(discord.ui.Modal):
             cost_amount = float(cost_parts[0])
             cost_currency = cost_parts[1]
             
+            # Validate currency
+            valid_currencies = ['fake_btc', 'fake_eth', 'btc', 'eth', 'cartel_dollars']
+            if cost_currency not in valid_currencies:
+                await interaction.response.send_message(f"❌ Invalid currency! Use one of: {', '.join(valid_currencies)}", ephemeral=True)
+                return
+            
             # Parse daily limit
             daily_limit = int(self.daily_limit_input.value)
+            if daily_limit < 1 or daily_limit > 100:
+                await interaction.response.send_message("❌ Daily limit must be between 1 and 100!", ephemeral=True)
+                return
             
             # Create lootbox
             lootbox_id = await self.lootbox_system.create_lootbox(
@@ -379,9 +396,11 @@ class CreateLootboxModal(discord.ui.Modal):
             await interaction.response.send_message(embed=embed, ephemeral=True)
             
         except ValueError as e:
-            await interaction.response.send_message(f"❌ Error: {str(e)}", ephemeral=True)
+            if not interaction.response.is_done():
+                await interaction.response.send_message(f"❌ Error: {str(e)}", ephemeral=True)
         except Exception as e:
-            await interaction.response.send_message(f"❌ An error occurred: {str(e)}", ephemeral=True)
+            if not interaction.response.is_done():
+                await interaction.response.send_message(f"❌ An error occurred: {str(e)}", ephemeral=True)
 
 class LootboxSelectView(discord.ui.View):
     def __init__(self, lootbox_system, guild_id: int, action: str):
@@ -390,9 +409,17 @@ class LootboxSelectView(discord.ui.View):
         self.guild_id = guild_id
         self.action = action
         
-    @discord.ui.select(placeholder="Select a lootbox...")
-    async def select_lootbox(self, interaction: discord.Interaction, select: discord.ui.Select):
-        lootbox_id = int(select.values[0])
+        # Add placeholder select
+        self.select = discord.ui.Select(placeholder="Select a lootbox...")
+        self.select.callback = self.select_callback
+        self.add_item(self.select)
+        
+    async def select_callback(self, interaction: discord.Interaction):
+        if self.select.values[0] == "none":
+            await interaction.response.send_message("No lootboxes available!", ephemeral=True)
+            return
+            
+        lootbox_id = int(self.select.values[0])
         
         if self.action == "prizes":
             await interaction.response.send_message("Prize management coming soon!", ephemeral=True)
@@ -412,14 +439,14 @@ class LootboxSelectView(discord.ui.View):
             ))
             
         if options:
-            self.children[0].options = options
+            self.select.options = options
         else:
-            self.children[0].options = [discord.SelectOption(
+            self.select.options = [discord.SelectOption(
                 label="No lootboxes found",
                 description="Create a lootbox first",
                 value="none"
             )]
-            self.children[0].disabled = True
+            self.select.disabled = True
 
 class LootboxHistoryView(discord.ui.View):
     def __init__(self, lootbox_system, user_id: int, guild_id: int):
