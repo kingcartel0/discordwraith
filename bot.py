@@ -12680,7 +12680,7 @@ async def fake_transactions_command(interaction: discord.Interaction):
             wallet = fake_currency_system.get_fake_wallet(interaction.user.id, interaction.guild.id)
             embed.add_field(
                 name="📊 Current Balance",
-                value=f"🟡 **{wallet['fake_btc']:.6f} Fake BTC**\n🔵 **{wallet['fake_eth']:.4f} Fake ETH**",
+                value=f"🟡 **{wallet['fake_btc']:.6f} {currency_config.get_primary_currency_name()}**\n🔵 **{wallet['fake_eth']:.4f} {currency_config.get_secondary_currency_name()}**",
                 inline=True
             )
             embed.add_field(
@@ -12858,11 +12858,11 @@ async def coinflip_command(interaction: discord.Interaction, user: discord.Membe
             challenged_balance = fake_currency_system.get_balance(user.id, interaction.guild.id)
             
             if challenger_balance <= 0:
-                await interaction.followup.send("❌ You have no CARTEL Dollars balance to wager.", ephemeral=True)
+                await interaction.followup.send(f"❌ You have no {currency_config.get_primary_currency_name()} balance to wager.", ephemeral=True)
                 return
             
             if challenged_balance <= 0:
-                await interaction.followup.send(f"❌ {user.display_name} has no CARTEL Dollars balance to wager.", ephemeral=True)
+                await interaction.followup.send(f"❌ {user.display_name} has no {currency_config.get_primary_currency_name()} balance to wager.", ephemeral=True)
                 return
             
             currency = "fake"  # Use fake currency identifier
@@ -12893,7 +12893,7 @@ async def coinflip_command(interaction: discord.Interaction, user: discord.Membe
             balance = fake_currency_system.get_balance(interaction.user.id, interaction.guild.id)
             if balance < amount:
                 await interaction.followup.send(
-                    f"❌ Insufficient CARTEL Dollars. You need {amount:.2f} but only have {balance:.2f}.", 
+                    f"❌ Insufficient {currency_config.get_primary_currency_name()}. You need {amount:.2f} but only have {balance:.2f}.", 
                     ephemeral=True
                 )
                 return
@@ -12939,7 +12939,7 @@ async def coinflip_command(interaction: discord.Interaction, user: discord.Membe
         else:
             embed.add_field(
                 name="💰 Wager Details", 
-                value=f"**Challenger Balance:** {challenger_balance:.2f} CARTEL Dollars\n**Challenged Balance:** {challenged_balance:.2f} CARTEL Dollars\n**Winner Takes:** All CARTEL Dollars from loser",
+                value=f"**Challenger Balance:** {challenger_balance:.2f} {currency_config.get_primary_currency_name()}\n**Challenged Balance:** {challenged_balance:.2f} {currency_config.get_primary_currency_name()}\n**Winner Takes:** All {currency_config.get_primary_currency_name()} from loser",
                 inline=False
             )
             embed.add_field(
@@ -12989,7 +12989,7 @@ async def coinflip_command(interaction: discord.Interaction, user: discord.Membe
                 wager_value = "All Balance (Winner Takes Everything)"
                 logger.info(f"Set wager_value to: {wager_value}")
             else:
-                wager_value = f"{amount:.2f} CARTEL Dollars"
+                wager_value = f"{amount:.2f} {currency_config.get_primary_currency_name()}"
                 logger.info(f"Set wager_value to: {wager_value}")
             
             embed.add_field(
@@ -13129,9 +13129,9 @@ async def crypto_info_command(interaction: discord.Interaction):
             value=f"**Real BTC:** {real_btc_balance:.8f}\n"
                   f"**Real ETH:** {real_eth_balance:.8f}\n"
                   f"**Portfolio Value:** ${total_portfolio_value:.2f}\n"
-                  f"**CARTEL Dollars:** {fake_total_balance:.8f}\n"
-                  f"└ Fake BTC: {fake_btc_balance:.8f}\n"
-                  f"└ Fake ETH: {fake_eth_balance:.8f}",
+                  f"**{currency_config.get_primary_currency_name()}:** {fake_total_balance:.8f}\n"
+                  f"└ {currency_config.get_primary_currency_name()}: {fake_btc_balance:.8f}\n"
+                  f"└ {currency_config.get_secondary_currency_name()}: {fake_eth_balance:.8f}",
             inline=True
         )
         
@@ -13730,7 +13730,7 @@ async def slash_set_drop_channel(interaction: discord.Interaction, channel: disc
             
             embed.add_field(
                 name="💰 Amount Range",
-                value="0.01 - 0.05 CARTEL Dollars",
+                value=f"0.01 - 0.05 {currency_config.get_primary_currency_name()}",
                 inline=True
             )
             

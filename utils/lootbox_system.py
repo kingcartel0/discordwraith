@@ -11,12 +11,30 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import aiohttp
 import os
 import math
+from .currency_config import CurrencyConfig
 
 class LootboxSystem:
     def __init__(self, bot):
         self.bot = bot
         self.db_path = "lootbox_system.db"
+        self.currency_config = CurrencyConfig()
         self.init_database()
+    
+    def get_currency_display_name(self, currency_code: str) -> str:
+        """Get display name for currency code"""
+        if currency_code.lower() in ['btc', 'fake_btc']:
+            return self.currency_config.get_primary_currency_name()
+        elif currency_code.lower() in ['eth', 'fake_eth']:
+            return self.currency_config.get_secondary_currency_name()
+        return currency_code.upper()
+    
+    def get_primary_currency_code(self) -> str:
+        """Get the primary currency database code"""
+        return self.currency_config.get_primary_currency_code()
+    
+    def get_secondary_currency_code(self) -> str:
+        """Get the secondary currency database code"""
+        return self.currency_config.get_secondary_currency_code()
         
         # Rarity configuration with colors and chances (Generous odds for exciting gameplay)
         self.rarities = {
@@ -157,7 +175,7 @@ class LootboxSystem:
         conn.close()
         
     async def create_lootbox(self, guild_id: int, name: str, description: str, creator_id: int, 
-                           cost_currency: str = 'fake_btc', cost_amount: float = 0.001,
+                           cost_currency: str = None, cost_amount: float = 0.001,
                            max_daily_opens: int = 10, custom_image_url: str = None) -> int:
         """Create a new lootbox configuration"""
         conn = sqlite3.connect(self.db_path)
@@ -991,37 +1009,40 @@ class LootboxSystem:
         
         # Check balance for the specific currency
         cost_currency = lootbox_config['cost_currency']
-        if cost_currency == 'fake_btc':
-            user_balance = wallet.get('fake_btc', 0)
-        elif cost_currency == 'fake_eth':
-            user_balance = wallet.get('fake_eth', 0)
+        primary_code = self.get_primary_currency_code()
+        secondary_code = self.get_secondary_currency_code()
+        
+        if cost_currency == primary_code:
+            user_balance = wallet.get(primary_code, 0)
+        elif cost_currency == secondary_code:
+            user_balance = wallet.get(secondary_code, 0)
         elif cost_currency == 'cartel_dollars':
-            user_balance = wallet.get('fake_btc', 0) + wallet.get('fake_eth', 0)  # Combined balance
+            user_balance = wallet.get(primary_code, 0) + wallet.get(secondary_code, 0)  # Combined balance
         else:
-            user_balance = wallet.get('fake_btc', 0)  # Default to fake_btc
+            user_balance = wallet.get(primary_code, 0)  # Default to primary currency
         
         # Check balance
         if user_balance < cost:
             raise ValueError(f"Insufficient balance! Need {cost:.8f} {cost_currency}, have {user_balance:.8f}")
         
         # Deduct cost from the appropriate currency
-        if cost_currency in ['fake_btc', 'fake_eth']:
+        if cost_currency in [primary_code, secondary_code]:
             fake_currency.subtract_balance(user_id, guild_id, cost_currency, cost)
         elif cost_currency == 'cartel_dollars':
-            # For CARTEL Dollars, deduct from fake_btc first, then fake_eth if needed
-            fake_btc_balance = wallet.get('fake_btc', 0)
-            if fake_btc_balance >= cost:
-                fake_currency.subtract_balance(user_id, guild_id, 'fake_btc', cost)
+            # For combined currency, deduct from primary first, then secondary if needed
+            primary_balance = wallet.get(primary_code, 0)
+            if primary_balance >= cost:
+                fake_currency.subtract_balance(user_id, guild_id, primary_code, cost)
             else:
-                # Use all fake_btc, then remaining from fake_eth
-                if fake_btc_balance > 0:
-                    fake_currency.subtract_balance(user_id, guild_id, 'fake_btc', fake_btc_balance)
-                    remaining_cost = cost - fake_btc_balance
-                    fake_currency.subtract_balance(user_id, guild_id, 'fake_eth', remaining_cost)
+                # Use all primary, then remaining from secondary
+                if primary_balance > 0:
+                    fake_currency.subtract_balance(user_id, guild_id, primary_code, primary_balance)
+                    remaining_cost = cost - primary_balance
+                    fake_currency.subtract_balance(user_id, guild_id, secondary_code, remaining_cost)
                 else:
-                    fake_currency.subtract_balance(user_id, guild_id, 'fake_eth', cost)
+                    fake_currency.subtract_balance(user_id, guild_id, secondary_code, cost)
         else:
-            fake_currency.subtract_balance(user_id, guild_id, 'fake_btc', cost)  # Default fallback
+            fake_currency.subtract_balance(user_id, guild_id, primary_code, cost)  # Default fallback
         
         # Select prize
         prizes = await self.get_lootbox_prizes(lootbox_id)
@@ -1094,7 +1115,7 @@ class LootboxSystem:
             fake_currency = FakeCurrencySystem()
             
             prize_data = prize['prize_value']
-            currency_type = prize_data.get('currency', 'fake_btc')
+            currency_type = prize_data.get('currency', self.get_primary_currency_code())
             amount = float(prize_data.get('amount', 0))
             
             if amount > 0:

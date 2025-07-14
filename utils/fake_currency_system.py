@@ -9,6 +9,7 @@ import logging
 from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Optional, Tuple
 import random
+from .currency_config import CurrencyConfig
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +20,24 @@ class FakeCurrencySystem:
         self.db_path = "fake_currency.db"
         self.bot = None  # Will be set by main bot
         self.guild_config_db = None  # Will be set by main bot
+        self.currency_config = CurrencyConfig()
         self.init_database()
+    
+    def get_currency_display_name(self, currency_code: str) -> str:
+        """Get display name for currency code"""
+        if currency_code.lower() in ['btc', 'fake_btc']:
+            return self.currency_config.get_primary_currency_name()
+        elif currency_code.lower() in ['eth', 'fake_eth']:
+            return self.currency_config.get_secondary_currency_name()
+        return currency_code.upper()
+    
+    def get_currency_symbol(self, currency_code: str) -> str:
+        """Get symbol for currency code"""
+        if currency_code.lower() in ['btc', 'fake_btc']:
+            return self.currency_config.get_primary_currency_symbol()
+        elif currency_code.lower() in ['eth', 'fake_eth']:
+            return self.currency_config.get_secondary_currency_symbol()
+        return currency_code.upper()
     
     def init_database(self):
         """Initialize fake currency database"""
@@ -700,7 +718,7 @@ class FakeCurrencySystem:
             
             embed.add_field(
                 name="Amount",
-                value=f"{abs(amount):.6f} Fake {currency.upper()}",
+                value=f"{abs(amount):.6f} {self.get_currency_display_name(currency)}",
                 inline=True
             )
             
