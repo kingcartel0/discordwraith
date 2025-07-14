@@ -300,7 +300,7 @@ class LootboxSelectionDropdown(discord.ui.Select):
             file = discord.File(card_bytes, filename=f"ai_art_card_{prize['name'].replace(' ', '_')}.png")
             embed.set_image(url=f"attachment://ai_art_card_{prize['name'].replace(' ', '_')}.png")
             
-            await interaction.edit_original_response(content=None, embed=embed, file=file)
+            await interaction.edit_original_response(content=None, embed=embed, attachments=[file])
             
         except Exception as e:
             print(f"Error generating AI art card: {e}")
