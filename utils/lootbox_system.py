@@ -1255,7 +1255,9 @@ class LootboxSystem:
         print(f"DEBUG: Selected prize: {selected_prize}")
         
         # Generate animation
+        print(f"DEBUG: Starting animation generation for {len(prizes)} prizes")
         animation_frames, winner_gif = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
+        print(f"DEBUG: Animation generated - frames: {len(animation_frames)}, gif size: {len(winner_gif) if winner_gif else 0}")
         
         # Record opening
         await self.record_opening(user_id, guild_id, lootbox_id, selected_prize['id'], cost, {
