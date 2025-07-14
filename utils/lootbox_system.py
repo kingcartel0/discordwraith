@@ -911,8 +911,8 @@ class LootboxSystem:
         draw.rounded_rectangle(item_rect, radius=10, outline=(*self.hex_to_rgb(rarity['glow']), 255), width=2)
         
         # Draw item image if available - check for AI artwork first
-        image_area_height = 180  # Increased to fill more of the card
-        image_y = 30
+        image_area_height = self.reel_height - 100  # Fill most of the card space
+        image_y = 25
         
         # Check for stored AI artwork first
         ai_artwork_used = False
