@@ -276,13 +276,25 @@ class PrizeCardGenerator:
             draw.text((line_x, start_y + i * 30), line, 
                      fill='white', font=self.fonts['title'])
         
-        # Add prize icon based on type
-        icon_y = name_y + len(name_lines) * 30 + 20
+        # Add prize icon based on type with background
+        icon_y = start_y + len(name_lines) * 30 + 20
         prize_icon = self._get_prize_icon(prize_type, prize_data)
         if prize_icon:
             icon_bbox = draw.textbbox((0, 0), prize_icon, font=self.fonts['title'])
             icon_width = icon_bbox[2] - icon_bbox[0]
             icon_x = (self.card_width - icon_width) // 2
+            
+            # Add icon background circle for better visibility
+            icon_bg_radius = 25
+            icon_bg_x = self.card_width // 2
+            icon_bg_y = icon_y + 15
+            
+            # Draw circle background
+            draw.ellipse([icon_bg_x - icon_bg_radius, icon_bg_y - icon_bg_radius,
+                         icon_bg_x + icon_bg_radius, icon_bg_y + icon_bg_radius],
+                        fill=(0, 0, 0, 120))
+            
+            # Draw icon
             draw.text((icon_x, icon_y), prize_icon, fill='white', font=self.fonts['title'])
         
         # Add description
@@ -321,33 +333,37 @@ class PrizeCardGenerator:
         return card
     
     def _get_prize_icon(self, prize_type: str, prize_data: Dict) -> str:
-        """Get emoji icon for prize type"""
+        """Get text-based icon for prize type"""
         icons = {
-            'currency': '💰',
-            'role': '🎭',
-            'item': '🎁',
-            'weapon': '⚔️',
-            'skin': '🎨',
-            'character': '👤',
-            'vehicle': '🚗',
-            'emote': '😄',
-            'spray': '🎯',
-            'banner': '🏳️',
-            'nothing': '❌'
+            'currency': '$',
+            'role': '@',
+            'item': '*',
+            'weapon': '!',
+            'skin': '~',
+            'character': '&',
+            'vehicle': '#',
+            'emote': ':)',
+            'spray': '>>',
+            'banner': '[]',
+            'nothing': 'X'
         }
         
         # Check for specific game items
         name = prize_data.get('name', '').lower()
         if 'skin' in name:
-            return '🎨'
+            return '~'
         elif 'weapon' in name:
-            return '⚔️'
+            return '!'
         elif 'character' in name:
-            return '👤'
+            return '&'
         elif 'emote' in name:
-            return '😄'
+            return ':)'
+        elif 'coin' in name or 'dollar' in name or 'btc' in name or 'eth' in name:
+            return '$'
+        elif 'role' in name:
+            return '@'
         
-        return icons.get(prize_type, '🎁')
+        return icons.get(prize_type, '*')
     
     def _format_prize_value(self, prize_data: Dict) -> str:
         """Format prize value for display"""
@@ -527,11 +543,15 @@ class PrizeCardGenerator:
                 name_x = (mini_card_width - name_width) // 2
                 mini_draw.text((name_x, 20), name, fill='white', font=self.fonts['body'])
                 
-                # Prize icon
+                # Prize icon with larger, more visible display
                 icon = self._get_prize_icon(prize.get('prize_type', 'item'), prize)
                 icon_bbox = mini_draw.textbbox((0, 0), icon, font=self.fonts['title'])
                 icon_width = icon_bbox[2] - icon_bbox[0]
                 icon_x = (mini_card_width - icon_width) // 2
+                
+                # Add icon background for better visibility
+                mini_draw.rounded_rectangle([icon_x - 8, 45, icon_x + icon_width + 8, 75],
+                                          radius=5, fill=(0, 0, 0, 100))
                 mini_draw.text((icon_x, 50), icon, fill='white', font=self.fonts['title'])
                 
                 # Prize value
