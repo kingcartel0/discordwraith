@@ -605,9 +605,9 @@ class LootboxSystem:
         """Create a beautiful screenshot of the winning card with premium effects"""
         print(f"DEBUG: Creating final screenshot for prize: {final_prize.get('name', 'Unknown')}")
         
-        # Create a focused image showing just the winning area
-        screenshot_width = 400
-        screenshot_height = 300
+        # Create a focused image showing just the winning area - sized for Discord embed
+        screenshot_width = 500
+        screenshot_height = 650  # Increased to fit card + text properly
         
         # Create premium background - try to use server banner first
         img = Image.new('RGBA', (screenshot_width, screenshot_height), (15, 15, 25, 255))
@@ -700,12 +700,12 @@ class LootboxSystem:
         img = Image.alpha_composite(img, overlay)
         draw = ImageDraw.Draw(img)
         
-        # Calculate winning card position with proper spacing for text elements
-        card_width = 120
-        card_height = 200
+        # Calculate winning card position - smaller size to fit in embed with text
+        card_width = 280  # Reduced from 400 to fit in embed
+        card_height = 420  # Reduced from 600 to fit in embed
         card_x = (screenshot_width - card_width) // 2
-        # Position card lower to leave space for winner text at top
-        card_y = 150  # Fixed position leaving room for winner text (30px) + congratulations (85px) + margin
+        # Position card to leave space for winner text at top
+        card_y = 80  # Reduced from 120 to fit everything
         
         # Get rarity info for premium effects
         rarity = self.rarities.get(final_prize['rarity'], self.rarities['common'])
@@ -734,11 +734,10 @@ class LootboxSystem:
                              radius=12, outline=(*self.hex_to_rgb(rarity['glow']), 255), 
                              width=thickness)
         
-        # Draw premium item image if available - check for AI artwork first
-        image_area_height = card_height - 80  # Fill most of the card height
-        image_y = card_y + 20
+        # Create card exactly like prize card generator system
+        card_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
         
-        # Check for stored AI artwork first
+        # Generate AI artwork background if available (matching prize card generator)
         ai_artwork_used = False
         if 'id' in final_prize:
             ai_artwork_path = f"generated_artwork/prize_{final_prize['id']}.png"
@@ -746,88 +745,249 @@ class LootboxSystem:
                 try:
                     # Load AI artwork
                     ai_artwork = Image.open(ai_artwork_path)
-                    # Resize to fill most of the card in the final screenshot
-                    ai_artwork = ai_artwork.resize((card_width - 10, image_area_height), Image.Resampling.LANCZOS)
+                    # Resize to fill entire card exactly like prize card generator
+                    ai_artwork = ai_artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
                     
-                    # Apply Discord-themed gradient overlay for better text visibility
-                    overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
+                    # Convert to RGBA if needed
+                    if ai_artwork.mode != 'RGBA':
+                        ai_artwork = ai_artwork.convert('RGBA')
+                    
+                    # Create rounded rectangle mask for AI artwork
+                    mask = Image.new('L', (card_width, card_height), 0)
+                    mask_draw = ImageDraw.Draw(mask)
+                    mask_draw.rounded_rectangle([0, 0, card_width, card_height], 
+                                              radius=20, fill=255)  # Match prize card generator radius
+                    
+                    # Apply mask to AI artwork
+                    ai_artwork.putalpha(mask)
+                    
+                    # Create gradient overlay for better text readability (matching prize card generator)
+                    overlay = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
                     overlay_draw = ImageDraw.Draw(overlay)
                     
-                    # Create subtle gradient overlay for final screenshot
+                    # Create rarity-based gradient overlay (matching prize card generator)
                     primary_rgb = self.hex_to_rgb(rarity['glow'])
-                    for y in range(ai_artwork.height):
-                        # Top gradient (moderate for final screenshot)
-                        if y < ai_artwork.height * 0.25:
-                            alpha = int(100 * (1 - y / (ai_artwork.height * 0.25)))
-                            overlay_draw.line([(0, y), (ai_artwork.width, y)], 
+                    for y in range(card_height):
+                        # Top gradient (stronger)
+                        if y < card_height * 0.3:
+                            alpha = int(120 * (1 - y / (card_height * 0.3)))
+                            overlay_draw.line([(0, y), (card_width, y)], 
                                             fill=(*primary_rgb, alpha))
-                        # Bottom gradient (moderate for final screenshot)
-                        elif y > ai_artwork.height * 0.75:
-                            alpha = int(80 * ((y - ai_artwork.height * 0.75) / (ai_artwork.height * 0.25)))
-                            overlay_draw.line([(0, y), (ai_artwork.width, y)], 
+                        # Bottom gradient (moderate)
+                        elif y > card_height * 0.7:
+                            alpha = int(100 * ((y - card_height * 0.7) / (card_height * 0.3)))
+                            overlay_draw.line([(0, y), (card_width, y)], 
                                             fill=(*primary_rgb, alpha))
                     
-                    # Composite AI artwork with gradient overlay
-                    ai_artwork = Image.alpha_composite(ai_artwork.convert('RGBA'), overlay)
-                    
-                    # Paste AI artwork onto the final screenshot
-                    img.paste(ai_artwork, (card_x + 5, image_y), ai_artwork)
+                    # Composite AI artwork with overlay
+                    card_img.paste(ai_artwork, (0, 0), ai_artwork)
+                    card_img.paste(overlay, (0, 0), overlay)
                     ai_artwork_used = True
+                    
                 except Exception as e:
                     print(f"Error loading AI artwork for final screenshot: {e}")
         
-        # If no AI artwork, check for custom image URL
-        if not ai_artwork_used and final_prize.get('custom_image_url'):
-            try:
-                import requests
-                response = requests.get(final_prize['custom_image_url'], timeout=5)
-                if response.status_code == 200:
-                    item_image = Image.open(io.BytesIO(response.content))
-                    item_image = item_image.resize((card_width - 20, image_area_height), Image.Resampling.LANCZOS)
-                    
-                    # Apply premium rarity tint
-                    if item_image.mode == 'RGBA':
-                        tint_overlay = Image.new('RGBA', item_image.size, (*self.hex_to_rgb(rarity['glow']), 40))
-                        item_image = Image.alpha_composite(item_image, tint_overlay)
-                    
-                    img.paste(item_image, (card_x + 10, image_y), item_image if item_image.mode == 'RGBA' else None)
-                    ai_artwork_used = True
-            except Exception:
-                pass
-        
-        # If no AI artwork or custom image, use premium default icon
+        # If no AI artwork, create gradient background (matching prize card generator)
         if not ai_artwork_used:
-            await self.draw_premium_default_icon(draw, final_prize, card_x + 10, image_y, card_width - 20, image_area_height, rarity)
+            # Create gradient background
+            for y in range(card_height):
+                progress = y / card_height
+                primary_rgb = self.hex_to_rgb(rarity['glow'])
+                secondary_rgb = self.hex_to_rgb(rarity['color'])
+                
+                # Blend colors
+                r = int(primary_rgb[0] * (1 - progress) + secondary_rgb[0] * progress)
+                g = int(primary_rgb[1] * (1 - progress) + secondary_rgb[1] * progress)
+                b = int(primary_rgb[2] * (1 - progress) + secondary_rgb[2] * progress)
+                
+                card_draw = ImageDraw.Draw(card_img)
+                card_draw.line([(0, y), (card_width, y)], fill=(r, g, b, 255))
         
-        # Draw premium item name - positioned BELOW the card to prevent overlap
+        # Paste the completed card onto the main image
+        img.paste(card_img, (card_x, card_y), card_img)
+        
+        # Now draw on the main image using prize card generator layout exactly
+        draw = ImageDraw.Draw(img)
+        
+        # Load fonts matching prize card generator
         try:
-            font_large = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
-            font_small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 12)
+            font_title = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 24)
+            font_subtitle = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 18)
+            font_body = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 14)
         except:
-            font_large = ImageFont.load_default()
-            font_small = ImageFont.load_default()
+            font_title = ImageFont.load_default()
+            font_subtitle = ImageFont.load_default()
+            font_body = ImageFont.load_default()
         
-        # Item name with premium styling - positioned below the card
+        # Add rarity border with thickness based on rarity (matching prize card generator)
+        border_thickness = {'common': 2, 'uncommon': 3, 'rare': 4, 'epic': 5, 'legendary': 6, 'mythic': 8}
+        thickness = border_thickness.get(final_prize['rarity'], 2)
+        
+        draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
+                             radius=20, outline=self.hex_to_rgb(rarity['glow']), 
+                             width=thickness)
+        
+        # Add rarity indicator with perfect centering (matching prize card generator exactly)
+        rarity_y = card_y + 25  # Fixed position from top of card
+        rarity_text = f"★ {final_prize['rarity'].upper()} ★"
+        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_subtitle)
+        rarity_width = rarity_bbox[2] - rarity_bbox[0]
+        rarity_height = rarity_bbox[3] - rarity_bbox[1]
+        rarity_x = card_x + (card_width - rarity_width) // 2
+        
+        # Consistent rarity background sizing
+        padding = 12
+        bg_x1 = rarity_x - padding
+        bg_y1 = rarity_y - padding // 2
+        bg_x2 = rarity_x + rarity_width + padding
+        bg_y2 = rarity_y + rarity_height + padding // 2
+        
+        # Rarity background with consistent styling
+        draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
+                             radius=12, fill=self.hex_to_rgb(rarity['color']))
+        
+        # Rarity text
+        draw.text((rarity_x, rarity_y), rarity_text, 
+                 fill=self.hex_to_rgb(rarity['glow']), font=font_subtitle)
+        
+        # Add prize name with perfect centering (matching prize card generator exactly)
+        name_y = card_y + 80
         name_text = final_prize['name']
-        name_y = card_y + card_height + 10  # Position below the card
         
-        # Draw text with premium outline
-        name_bbox = draw.textbbox((0, 0), name_text, font=font_large)
-        name_width = name_bbox[2] - name_bbox[0]
-        name_x = card_x + (card_width - name_width) // 2
+        # Calculate exact text positioning for perfect alignment
+        line_height = 28  # Fixed line height for consistency
+        available_height = 100  # Fixed available height for name area
         
-        # Draw text outline
-        for dx in [-2, -1, 0, 1, 2]:
-            for dy in [-2, -1, 0, 1, 2]:
-                if dx != 0 or dy != 0:
-                    draw.text((name_x + dx, name_y + dy), name_text, fill=(0, 0, 0, 255), font=font_large)
+        # Simple text wrapping for long names
+        max_chars = 20
+        name_lines = []
+        if len(name_text) > max_chars:
+            words = name_text.split()
+            current_line = ""
+            for word in words:
+                test_line = current_line + (" " if current_line else "") + word
+                if len(test_line) <= max_chars:
+                    current_line = test_line
+                else:
+                    if current_line:
+                        name_lines.append(current_line)
+                    current_line = word
+            if current_line:
+                name_lines.append(current_line)
+        else:
+            name_lines = [name_text]
         
-        # Draw main text
-        draw.text((name_x, name_y), name_text, fill=(255, 255, 255, 255), font=font_large)
+        total_text_height = len(name_lines) * line_height
+        start_y = name_y + (available_height - total_text_height) // 2
         
-        # Perfect text layout system - fixed positioning with proper spacing
+        for i, line in enumerate(name_lines):
+            # Use more precise text measurement
+            bbox = draw.textbbox((0, 0), line, font=font_title)
+            text_width = bbox[2] - bbox[0]
+            text_height = bbox[3] - bbox[1]
+            
+            # Perfect horizontal centering
+            line_x = card_x + (card_width - text_width) // 2
+            line_y = start_y + i * line_height
+            
+            # Text shadow for depth
+            draw.text((line_x + 1, line_y + 1), line, 
+                     fill=(0, 0, 0, 180), font=font_title)
+            # Main text
+            draw.text((line_x, line_y), line, 
+                     fill='white', font=font_title)
         
-        # === WINNER TEXT (Top) ===
+        # Add prize icon based on type with background (matching prize card generator)
+        icon_y = card_y + 220  # Fixed position for consistent alignment
+        prize_icon = self._get_prize_icon(final_prize.get('prize_type', 'item'))
+        if prize_icon:
+            # Perfect icon centering
+            icon_bbox = draw.textbbox((0, 0), prize_icon, font=font_title)
+            icon_width = icon_bbox[2] - icon_bbox[0]
+            icon_height = icon_bbox[3] - icon_bbox[1]
+            
+            # Calculate exact center positions
+            icon_bg_radius = 30
+            icon_bg_x = card_x + card_width // 2
+            icon_bg_y = icon_y + icon_bg_radius
+            
+            # Draw circle background with consistent styling
+            draw.ellipse([icon_bg_x - icon_bg_radius, icon_bg_y - icon_bg_radius,
+                         icon_bg_x + icon_bg_radius, icon_bg_y + icon_bg_radius],
+                        fill=(0, 0, 0, 150))
+            
+            # Perfect icon positioning within circle
+            icon_x = icon_bg_x - icon_width // 2
+            icon_y_pos = icon_bg_y - icon_height // 2
+            
+            # Draw icon
+            draw.text((icon_x, icon_y_pos), prize_icon, fill='white', font=font_title)
+        
+        # Add description with fixed positioning (matching prize card generator)
+        desc_y = card_y + 300  # Fixed position for consistent alignment
+        description = final_prize.get('description', '')
+        if description:
+            # Simple text wrapping
+            desc_lines = []
+            max_desc_chars = 30
+            if len(description) > max_desc_chars:
+                words = description.split()
+                current_line = ""
+                for word in words:
+                    test_line = current_line + (" " if current_line else "") + word
+                    if len(test_line) <= max_desc_chars:
+                        current_line = test_line
+                    else:
+                        if current_line:
+                            desc_lines.append(current_line)
+                        current_line = word
+                if current_line:
+                    desc_lines.append(current_line)
+            else:
+                desc_lines = [description]
+            
+            line_height = 18  # Fixed line height for descriptions
+            
+            # Center the description block
+            total_desc_height = len(desc_lines[:3]) * line_height  # Max 3 lines
+            available_desc_height = 80
+            desc_start_y = desc_y + (available_desc_height - total_desc_height) // 2
+            
+            for i, line in enumerate(desc_lines[:3]):  # Max 3 lines for better spacing
+                bbox = draw.textbbox((0, 0), line, font=font_body)
+                text_width = bbox[2] - bbox[0]
+                line_x = card_x + (card_width - text_width) // 2
+                line_y = desc_start_y + i * line_height
+                
+                draw.text((line_x, line_y), line, 
+                         fill=self.hex_to_rgb(rarity['glow']), font=font_body)
+        
+        # Add prize value/details with consistent positioning (matching prize card generator)
+        value_y = card_y + card_height - 60  # Fixed position from bottom
+        value_text = self._format_prize_value(final_prize)
+        if value_text:
+            # Perfect value text centering
+            value_bbox = draw.textbbox((0, 0), value_text, font=font_subtitle)
+            value_width = value_bbox[2] - value_bbox[0]
+            value_height = value_bbox[3] - value_bbox[1]
+            value_x = card_x + (card_width - value_width) // 2
+            
+            # Consistent value background sizing
+            padding = 12
+            bg_x1 = value_x - padding
+            bg_y1 = value_y - padding // 2
+            bg_x2 = value_x + value_width + padding
+            bg_y2 = value_y + value_height + padding // 2
+            
+            # Value background with consistent styling
+            draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
+                                 radius=10, fill=(0, 0, 0, 150))
+            
+            # Value text
+            draw.text((value_x, value_y), value_text, 
+                     fill='white', font=font_subtitle)
+        
+        # Draw winner text below the card (positioned below all card elements)
         winner_text = "🏆 WINNER! 🏆"
         try:
             winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 36)
@@ -837,60 +997,37 @@ class LootboxSystem:
         winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
         winner_width = winner_bbox[2] - winner_bbox[0]
         winner_x = (screenshot_width - winner_width) // 2
-        winner_y = 30  # Fixed top position
+        winner_y = card_y + card_height + 20  # Position below card
         
-        # Draw massive gold glow for winner text
-        for dx in [-4, -3, -2, -1, 0, 1, 2, 3, 4]:
-            for dy in [-4, -3, -2, -1, 0, 1, 2, 3, 4]:
+        # Draw golden glow effect for winner text
+        for dx in [-3, -2, -1, 0, 1, 2, 3]:
+            for dy in [-3, -2, -1, 0, 1, 2, 3]:
                 if dx != 0 or dy != 0:
-                    alpha = max(0, 200 - (abs(dx) + abs(dy)) * 25)
-                    draw.text((winner_x + dx, winner_y + dy), winner_text, fill=(255, 215, 0, alpha), font=winner_font)
+                    draw.text((winner_x + dx, winner_y + dy), winner_text, fill=(255, 215, 0, 150), font=winner_font)
         
-        # Draw main winner text with bright golden color
-        draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 0, 255), font=winner_font)
+        # Draw main winner text
+        draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 255, 255), font=winner_font)
         
-        # === CONGRATULATIONS TEXT (Below Winner) ===
-        secondary_text = "CONGRATULATIONS!"
+        # Draw congratulations text below winner text
+        congrats_text = "CONGRATULATIONS!"
         try:
-            secondary_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 18)
+            congrats_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 18)
         except:
-            secondary_font = ImageFont.load_default()
+            congrats_font = ImageFont.load_default()
         
-        secondary_bbox = draw.textbbox((0, 0), secondary_text, font=secondary_font)
-        secondary_width = secondary_bbox[2] - secondary_bbox[0]
-        secondary_x = (screenshot_width - secondary_width) // 2
-        secondary_y = winner_y + 55  # Fixed spacing below winner text
+        congrats_bbox = draw.textbbox((0, 0), congrats_text, font=congrats_font)
+        congrats_width = congrats_bbox[2] - congrats_bbox[0]
+        congrats_x = (screenshot_width - congrats_width) // 2
+        congrats_y = winner_y + 50  # Position below winner text
         
-        # Draw secondary text with white glow
+        # Draw text with outline
         for dx in [-2, -1, 0, 1, 2]:
             for dy in [-2, -1, 0, 1, 2]:
                 if dx != 0 or dy != 0:
-                    draw.text((secondary_x + dx, secondary_y + dy), secondary_text, fill=(255, 255, 255, 100), font=secondary_font)
+                    draw.text((congrats_x + dx, congrats_y + dy), congrats_text, fill=(0, 0, 0, 255), font=congrats_font)
         
-        draw.text((secondary_x, secondary_y), secondary_text, fill=(255, 255, 255, 255), font=secondary_font)
-        
-        # === RARITY TEXT (Inside Card Top) ===
-        rarity_text = final_prize['rarity'].upper()
-        rarity_y = card_y + 10  # Fixed position inside card
-        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_small)
-        rarity_width = rarity_bbox[2] - rarity_bbox[0]
-        rarity_x = card_x + (card_width - rarity_width) // 2
-        
-        # Draw rarity background with proper padding
-        bg_padding = 5
-        draw.rounded_rectangle([
-            (rarity_x - bg_padding, rarity_y - bg_padding),
-            (rarity_x + rarity_width + bg_padding, rarity_y + 16 + bg_padding)
-        ], radius=8, fill=(0, 0, 0, 200))
-        
-        # Draw rarity text with rarity color and glow
-        rarity_glow_color = self.hex_to_rgb(rarity['glow'])
-        for dx in [-1, 0, 1]:
-            for dy in [-1, 0, 1]:
-                if dx != 0 or dy != 0:
-                    draw.text((rarity_x + dx, rarity_y + dy), rarity_text, fill=(*rarity_glow_color, 150), font=font_small)
-        
-        draw.text((rarity_x, rarity_y), rarity_text, fill=(*rarity_glow_color, 255), font=font_small)
+        # Draw main congratulations text
+        draw.text((congrats_x, congrats_y), congrats_text, fill=(255, 255, 255, 255), font=congrats_font)
         
         print(f"DEBUG: Finished drawing all final screenshot elements")
         
@@ -901,6 +1038,46 @@ class LootboxSystem:
         screenshot_bytes = buffer.getvalue()
         print(f"DEBUG: Final screenshot converted to bytes, size: {len(screenshot_bytes)} bytes")
         return screenshot_bytes
+    
+    def _get_prize_icon(self, prize_type: str) -> str:
+        """Get text-based icon for prize type"""
+        icons = {
+            'currency': '$',
+            'role': '@',
+            'item': '*',
+            'weapon': '!',
+            'skin': '~',
+            'character': '&',
+            'vehicle': '#',
+            'booster': '+',
+            'nothing': 'X'
+        }
+        return icons.get(prize_type, '*')
+    
+    def _format_prize_value(self, prize_data: dict) -> str:
+        """Format prize value for display"""
+        if prize_data.get('prize_type') == 'currency':
+            prize_value = prize_data.get('prize_value', {})
+            if isinstance(prize_value, dict):
+                currency = prize_value.get('currency', '')
+                amount = prize_value.get('amount', 0)
+                if currency == 'fake_btc':
+                    return f"₿ {amount:.6f}"
+                elif currency == 'cartel_coins':
+                    return f"💰 {amount:,.0f}"
+                else:
+                    return f"{amount:,.6f} {currency}"
+            else:
+                return str(prize_value)
+        elif prize_data.get('prize_type') == 'role':
+            return "Role Assignment"
+        elif prize_data.get('prize_type') == 'item':
+            return "Special Item"
+        else:
+            return prize_data.get('description', '')[:20] + "..." if len(prize_data.get('description', '')) > 20 else prize_data.get('description', '')
+        
+        # Convert to bytes - this code should be in create_final_screenshot method
+        # Moving the return statement to proper location
         
     async def draw_premium_default_icon(self, draw, item: dict, x: int, y: int, width: int, height: int, rarity: dict):
         """Draw a premium default icon for items without custom images"""
@@ -1454,10 +1631,18 @@ class LootboxSystem:
         conn.commit()
         conn.close()
         
-    def hex_to_rgb(self, hex_color: str) -> tuple:
+    def hex_to_rgb(self, hex_color) -> tuple:
         """Convert hex color to RGB tuple"""
-        hex_color = hex_color.lstrip('#')
-        return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
+        if isinstance(hex_color, int):
+            # Handle integer color values (Discord color format)
+            return ((hex_color >> 16) & 0xFF, (hex_color >> 8) & 0xFF, hex_color & 0xFF)
+        elif isinstance(hex_color, str):
+            # Handle hex string format
+            hex_color = hex_color.lstrip('#')
+            return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
+        else:
+            # Fallback to white if unknown format
+            return (255, 255, 255)
         
     async def create_result_embed(self, user: discord.Member, lootbox_config: dict, 
                                  prize: dict, cost_paid: float) -> discord.Embed:
