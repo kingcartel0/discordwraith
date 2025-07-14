@@ -85,6 +85,10 @@ class LootboxSystem:
     def get_secondary_currency_code(self) -> str:
         """Get the secondary currency database code"""
         return self.currency_config.get_secondary_currency_code()
+    
+    def ease_out_quart(self, t: float) -> float:
+        """Enhanced easing function for smoother animation"""
+        return 1 - (1 - t) ** 4
         
     def init_database(self):
         """Initialize the lootbox system database"""
@@ -400,8 +404,8 @@ class LootboxSystem:
         
         # Create a pool of items for the reel (including duplicates for ultra-smooth animation)
         reel_items = []
-        for _ in range(150):  # More items for ultra-smooth animation
-            if random.random() < 0.1:  # 10% chance to show the final prize
+        for _ in range(200):  # More items for ultra-smooth animation
+            if random.random() < 0.08:  # 8% chance to show the final prize
                 reel_items.append(final_prize)
             else:
                 reel_items.append(random.choice(prizes))
@@ -411,7 +415,7 @@ class LootboxSystem:
         reel_items[winning_position] = final_prize
         
         # Generate more animation frames for ultra-smooth motion
-        frame_count = 75  # Ultra-smooth frame count for seamless premium experience
+        frame_count = 100  # Ultra-smooth frame count for seamless premium experience
         
         # Pre-calculate the final position where the winning prize should be centered
         final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
