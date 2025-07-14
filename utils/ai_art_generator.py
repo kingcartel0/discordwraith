@@ -123,7 +123,7 @@ class AIArtGenerator:
                 model="gemini-2.0-flash-exp",  # Use the latest model that supports image generation
                 contents=prompt,
                 config=types.GenerateContentConfig(
-                    response_modalities=['TEXT', 'IMAGE']
+                    response_modalities=['IMAGE']
                 )
             )
             
