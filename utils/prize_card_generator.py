@@ -823,6 +823,140 @@ class PrizeCardGenerator:
         
         return collection
     
+    def create_winner_card(self, prize: Dict, rarity: Dict, guild_id: int, user_mention: str) -> bytes:
+        """Create a winner card screenshot showing the prize that was won"""
+        try:
+            # Create winner card with larger size for better visibility
+            winner_width = 500
+            winner_height = 650
+            
+            # Create base image with server banner background
+            winner_image = Image.new('RGBA', (winner_width, winner_height), (30, 30, 30, 255))
+            
+            # Try to load server banner as background
+            try:
+                import discord
+                from bot import bot
+                
+                guild = bot.get_guild(guild_id)
+                if guild and guild.banner:
+                    banner_url = guild.banner.url
+                    response = requests.get(banner_url, timeout=10)
+                    if response.status_code == 200:
+                        banner_image = Image.open(io.BytesIO(response.content))
+                        banner_image = banner_image.resize((winner_width, winner_height), Image.LANCZOS)
+                        banner_image = banner_image.filter(ImageFilter.GaussianBlur(radius=3))
+                        
+                        # Add dark overlay for text readability
+                        overlay = Image.new('RGBA', (winner_width, winner_height), (0, 0, 0, 120))
+                        winner_image = Image.alpha_composite(banner_image.convert('RGBA'), overlay)
+            except Exception as banner_error:
+                print(f"DEBUG: Could not load server banner: {banner_error}")
+                # Use gradient background
+                winner_image = self.create_gradient_background(winner_width, winner_height, 
+                                                             rarity['name'].lower())
+            
+            draw = ImageDraw.Draw(winner_image)
+            
+            # Get rarity colors
+            rarity_name = rarity['name'].lower()
+            colors = self.rarity_colors.get(rarity_name, self.rarity_colors['common'])
+            
+            # Draw main winner text at top
+            winner_text = "🏆 WINNER! 🏆"
+            winner_font = self._get_font(48, bold=True)
+            winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
+            winner_width_text = winner_bbox[2] - winner_bbox[0]
+            winner_x = (winner_width - winner_width_text) // 2
+            winner_y = 40
+            
+            # Add glow effect for winner text
+            glow_color = self.hex_to_rgb(colors['glow'])
+            for offset in [(2, 2), (-2, 2), (2, -2), (-2, -2)]:
+                draw.text((winner_x + offset[0], winner_y + offset[1]), winner_text, 
+                         fill=glow_color, font=winner_font)
+            
+            # Draw main winner text
+            draw.text((winner_x, winner_y), winner_text, fill='white', font=winner_font)
+            
+            # Draw prize card in center
+            card_y = 120
+            card_x = (winner_width - self.card_width) // 2
+            
+            # Create the actual prize card (smaller version)
+            prize_card = self.create_prize_card(prize, rarity=rarity_name)
+            prize_card = prize_card.resize((280, 420), Image.LANCZOS)  # Smaller card for winner display
+            
+            # Add card with border
+            border_width = 4
+            border_color = self.hex_to_rgb(colors['primary'])
+            
+            # Draw border around card
+            border_rect = [card_x - border_width, card_y - border_width, 
+                          card_x + 280 + border_width, card_y + 420 + border_width]
+            draw.rectangle(border_rect, fill=border_color)
+            
+            # Paste the prize card
+            winner_image.paste(prize_card, (card_x, card_y), prize_card)
+            
+            # Add congratulations text below card
+            congrats_text = f"Congratulations {user_mention}!"
+            congrats_font = self._get_font(24, bold=True)
+            congrats_bbox = draw.textbbox((0, 0), congrats_text, font=congrats_font)
+            congrats_width_text = congrats_bbox[2] - congrats_bbox[0]
+            congrats_x = (winner_width - congrats_width_text) // 2
+            congrats_y = card_y + 420 + 30
+            
+            # Draw congratulations text with glow
+            for offset in [(1, 1), (-1, 1), (1, -1), (-1, -1)]:
+                draw.text((congrats_x + offset[0], congrats_y + offset[1]), congrats_text, 
+                         fill=glow_color, font=congrats_font)
+            draw.text((congrats_x, congrats_y), congrats_text, fill='white', font=congrats_font)
+            
+            # Add prize details below
+            prize_details = f"You won: {prize['name']} ({rarity['name']} Rarity)"
+            details_font = self._get_font(18)
+            details_bbox = draw.textbbox((0, 0), prize_details, font=details_font)
+            details_width_text = details_bbox[2] - details_bbox[0]
+            details_x = (winner_width - details_width_text) // 2
+            details_y = congrats_y + 40
+            
+            draw.text((details_x, details_y), prize_details, 
+                     fill=self.hex_to_rgb(colors['accent']), font=details_font)
+            
+            # Convert to bytes
+            buffer = io.BytesIO()
+            winner_image.save(buffer, format='PNG', optimize=True)
+            buffer.seek(0)
+            
+            return buffer.getvalue()
+            
+        except Exception as e:
+            print(f"DEBUG: Error creating winner card: {e}")
+            return None
+    
+    def create_gradient_background(self, width: int, height: int, rarity: str) -> Image.Image:
+        """Create a gradient background based on rarity"""
+        colors = self.rarity_colors.get(rarity, self.rarity_colors['common'])
+        
+        # Create gradient from primary to secondary color
+        primary = self.hex_to_rgb(colors['primary'])
+        secondary = self.hex_to_rgb(colors['secondary'])
+        
+        img = Image.new('RGBA', (width, height), primary)
+        draw = ImageDraw.Draw(img)
+        
+        # Create vertical gradient
+        for y in range(height):
+            ratio = y / height
+            r = int(primary[0] * (1 - ratio) + secondary[0] * ratio)
+            g = int(primary[1] * (1 - ratio) + secondary[1] * ratio)
+            b = int(primary[2] * (1 - ratio) + secondary[2] * ratio)
+            
+            draw.line([(0, y), (width, y)], fill=(r, g, b, 255))
+        
+        return img
+    
     def save_card_as_bytes(self, card: Image.Image) -> io.BytesIO:
         """Save card as bytes for Discord upload"""
         img_bytes = io.BytesIO()
