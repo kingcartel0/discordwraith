@@ -29,6 +29,7 @@ class AIArtGenerator:
     def __init__(self):
         self.openai_client = None
         self.gemini_client = None
+        self.gemini_client_backup = None
         
         # Initialize OpenAI if available
         if OPENAI_AVAILABLE and os.environ.get("OPENAI_API_KEY"):
@@ -38,13 +39,21 @@ class AIArtGenerator:
             except Exception as e:
                 logger.error(f"Failed to initialize OpenAI: {e}")
         
-        # Initialize Gemini if available
+        # Initialize primary Gemini client
         if GEMINI_AVAILABLE and os.environ.get("GEMINI_API_KEY"):
             try:
                 self.gemini_client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
-                logger.info("Gemini AI initialized successfully")
+                logger.info("Primary Gemini AI initialized successfully")
             except Exception as e:
-                logger.error(f"Failed to initialize Gemini: {e}")
+                logger.error(f"Failed to initialize primary Gemini: {e}")
+        
+        # Initialize backup Gemini client
+        if GEMINI_AVAILABLE and os.environ.get("GEMINI_API_KEY_BACKUP"):
+            try:
+                self.gemini_client_backup = genai.Client(api_key=os.environ.get("GEMINI_API_KEY_BACKUP"))
+                logger.info("Backup Gemini AI initialized successfully")
+            except Exception as e:
+                logger.error(f"Failed to initialize backup Gemini: {e}")
     
     def generate_prize_artwork_prompt(self, prize_name: str, prize_description: str, rarity: str, game_theme: str = None) -> str:
         """Generate a detailed prompt for AI art generation based on prize details."""
@@ -114,29 +123,55 @@ class AIArtGenerator:
             return None
     
     def generate_artwork_gemini(self, prompt: str) -> Optional[bytes]:
-        """Generate artwork using Gemini AI."""
-        if not self.gemini_client:
-            return None
-            
-        try:
-            response = self.gemini_client.models.generate_content(
-                model="gemini-2.0-flash-exp",  # Use the latest model that supports image generation
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_modalities=['IMAGE']
+        """Generate artwork using Gemini AI with backup failover."""
+        # Try primary Gemini client first
+        if self.gemini_client:
+            try:
+                response = self.gemini_client.models.generate_content(
+                    model="gemini-2.0-flash-exp",  # Use the experimental model for image generation
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_modalities=['TEXT', 'IMAGE']
+                    )
                 )
-            )
-            
-            if response.candidates and response.candidates[0].content:
-                content = response.candidates[0].content
-                for part in content.parts:
-                    if part.inline_data and part.inline_data.data:
-                        logger.info(f"Successfully generated artwork with Gemini AI")
-                        return part.inline_data.data
+                
+                if response.candidates and response.candidates[0].content:
+                    content = response.candidates[0].content
+                    for part in content.parts:
+                        if part.inline_data and part.inline_data.data:
+                            logger.info("Successfully generated artwork with primary Gemini AI")
+                            return part.inline_data.data
+                            
+                logger.warning("Primary Gemini client failed - trying backup client")
                         
-        except Exception as e:
-            logger.error(f"Gemini artwork generation failed: {e}")
-            return None
+            except Exception as e:
+                logger.error(f"Primary Gemini client failed: {e} - trying backup client")
+        
+        # Try backup Gemini client if primary failed
+        if self.gemini_client_backup:
+            try:
+                response = self.gemini_client_backup.models.generate_content(
+                    model="gemini-2.0-flash-exp",  # Use the experimental model for image generation
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_modalities=['TEXT', 'IMAGE']
+                    )
+                )
+                
+                if response.candidates and response.candidates[0].content:
+                    content = response.candidates[0].content
+                    for part in content.parts:
+                        if part.inline_data and part.inline_data.data:
+                            logger.info("Successfully generated artwork with backup Gemini AI")
+                            return part.inline_data.data
+                            
+                logger.error("Backup Gemini client also failed")
+                        
+            except Exception as e:
+                logger.error(f"Backup Gemini client failed: {e}")
+        
+        logger.error("Both Gemini clients failed")
+        return None
     
     async def generate_prize_artwork(self, prize_name: str, prize_description: str, rarity: str, game_theme: str = None) -> Optional[Image.Image]:
         """Generate artwork for a prize and return as PIL Image."""
@@ -145,13 +180,13 @@ class AIArtGenerator:
         prompt = self.generate_prize_artwork_prompt(prize_name, prize_description, rarity, game_theme)
         logger.info(f"Generated AI art prompt: {prompt}")
         
-        # Try OpenAI first, then Gemini as fallback
+        # Try OpenAI first, then Gemini (with backup) as fallback
         image_data = None
         
         if self.openai_client:
             image_data = await self.generate_artwork_openai(prompt)
         
-        if not image_data and self.gemini_client:
+        if not image_data and (self.gemini_client or self.gemini_client_backup):
             image_data = self.generate_artwork_gemini(prompt)
         
         if image_data:
@@ -168,7 +203,7 @@ class AIArtGenerator:
     
     def is_available(self) -> bool:
         """Check if any AI art generation service is available."""
-        return self.openai_client is not None or self.gemini_client is not None
+        return self.openai_client is not None or self.gemini_client is not None or self.gemini_client_backup is not None
     
     def get_available_services(self) -> list:
         """Get list of available AI art generation services."""
@@ -176,7 +211,9 @@ class AIArtGenerator:
         if self.openai_client:
             services.append("OpenAI DALL-E")
         if self.gemini_client:
-            services.append("Gemini AI")
+            services.append("Gemini AI (Primary)")
+        if self.gemini_client_backup:
+            services.append("Gemini AI (Backup)")
         return services
 
 # Global instance
