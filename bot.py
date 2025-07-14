@@ -3181,7 +3181,8 @@ async def realm_codes_command(interaction: discord.Interaction, action: str, max
     app_commands.Choice(name="🎁 Open Lootbox", value="open"),
     app_commands.Choice(name="📦 Manage Lootboxes", value="manage"),
     app_commands.Choice(name="📖 View History", value="history"),
-    app_commands.Choice(name="📊 View Available", value="list")
+    app_commands.Choice(name="📊 View Available", value="list"),
+    app_commands.Choice(name="🎴 Prize Cards", value="cards")
 ])
 async def lootbox_command(interaction: discord.Interaction, action: str, lootbox_name: Optional[str] = None):
     """Main lootbox command with CSGO/Overwatch-style spinning animations"""

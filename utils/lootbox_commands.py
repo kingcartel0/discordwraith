@@ -35,6 +35,8 @@ class LootboxCommands:
                 await self.handle_view_history(interaction)
             elif action == "list":
                 await self.handle_list_lootboxes(interaction)
+            elif action == "cards":
+                await self.handle_prize_cards(interaction)
         except Exception as e:
             # Handle interaction errors gracefully
             try:
@@ -278,6 +280,43 @@ class LootboxCommands:
             
         embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
         await interaction.followup.send(embed=embed, ephemeral=True)
+    
+    async def handle_prize_cards(self, interaction: discord.Interaction):
+        """Handle prize card visualization"""
+        # Check if user is a bot manager
+        if not await self.is_bot_manager(interaction.user.id, interaction.guild_id):
+            await interaction.followup.send(
+                "❌ Only bot managers can generate prize cards!",
+                ephemeral=True
+            )
+            return
+        
+        # Import and use prize card visualization
+        from .prize_card_views import PrizeCardVisualizationView
+        
+        view = PrizeCardVisualizationView(self.lootbox_system, interaction.guild_id)
+        
+        embed = discord.Embed(
+            title="🎴 Prize Card Visualization",
+            description="Generate beautiful trading card-style visualizations of your prizes!",
+            color=discord.Color.purple()
+        )
+        
+        embed.add_field(
+            name="🎨 Card Features",
+            value="• Rarity-based color schemes\n• Game-themed designs\n• Professional card layouts\n• Glow effects for rare items",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="📊 Visualization Options",
+            value="• Single prize cards\n• Collection galleries\n• Rarity showcases\n• Random card displays",
+            inline=True
+        )
+        
+        embed.set_footer(text="Only bot managers can generate prize cards")
+        
+        await interaction.followup.send(embed=embed, view=view, ephemeral=True)
         
     async def lootbox_prizes(self, interaction: discord.Interaction, lootbox_name: str, action: str,
                            prize_name: Optional[str] = None, rarity: Optional[str] = None,
