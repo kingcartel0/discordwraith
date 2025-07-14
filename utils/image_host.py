@@ -57,51 +57,168 @@ class ImageHostManager:
             return None
     
     async def upload_to_fallback(self, content: bytes, filename: str) -> Optional[str]:
-        """Upload to fallback image host"""
+        """Upload to fallback image host (supports multiple services)"""
         if not self.fallback_host or not self.fallback_api_key:
             return None
             
         try:
-            # Generic image host API (adjust based on your service)
-            upload_url = f"{self.fallback_host}/upload"
-            
-            files = {'file': (filename, content, 'image/gif')}
-            headers = {'Authorization': f'Bearer {self.fallback_api_key}'}
-            
-            print(f"DEBUG: Uploading {len(content)} bytes to fallback host")
-            
-            response = requests.post(upload_url, files=files, headers=headers, timeout=30)
-            
-            if response.status_code == 200:
-                result = response.json()
-                image_url = result.get('url')
-                print(f"DEBUG: Successfully uploaded to fallback host: {image_url}")
-                return image_url
+            # Support for multiple fast image hosting services
+            if 'imgur' in self.fallback_host.lower():
+                return await self.upload_to_imgur(content, filename)
+            elif 'catbox' in self.fallback_host.lower():
+                return await self.upload_to_catbox(content, filename)
+            elif 'imagehost' in self.fallback_host.lower():
+                return await self.upload_to_imagehost(content, filename)
             else:
-                print(f"DEBUG: Fallback upload failed: {response.status_code}")
-                return None
+                # Generic image host API
+                upload_url = f"{self.fallback_host}/upload"
+                
+                files = {'file': (filename, content, 'image/gif')}
+                headers = {'Authorization': f'Bearer {self.fallback_api_key}'}
+                
+                print(f"DEBUG: Uploading {len(content)} bytes to generic fallback host")
+                
+                response = requests.post(upload_url, files=files, headers=headers, timeout=30)
+                
+                if response.status_code == 200:
+                    result = response.json()
+                    image_url = result.get('url')
+                    print(f"DEBUG: Successfully uploaded to generic fallback host: {image_url}")
+                    return image_url
+                else:
+                    print(f"DEBUG: Generic fallback upload failed: {response.status_code}")
+                    return None
                 
         except Exception as e:
             print(f"DEBUG: Error uploading to fallback host: {e}")
             return None
     
+    async def upload_to_imgur(self, content: bytes, filename: str) -> Optional[str]:
+        """Upload to Imgur API"""
+        try:
+            import base64
+            
+            # Imgur API endpoint
+            upload_url = "https://api.imgur.com/3/image"
+            
+            # Convert to base64
+            image_b64 = base64.b64encode(content).decode('utf-8')
+            
+            headers = {
+                'Authorization': f'Client-ID {self.fallback_api_key}',
+                'Content-Type': 'application/json'
+            }
+            
+            data = {
+                'image': image_b64,
+                'type': 'base64',
+                'name': filename
+            }
+            
+            print(f"DEBUG: Uploading {len(content)} bytes to Imgur")
+            
+            response = requests.post(upload_url, json=data, headers=headers, timeout=30)
+            
+            if response.status_code == 200:
+                result = response.json()
+                if result.get('success'):
+                    image_url = result['data']['link']
+                    print(f"DEBUG: Successfully uploaded to Imgur: {image_url}")
+                    return image_url
+                else:
+                    print(f"DEBUG: Imgur upload failed: {result.get('data', {}).get('error')}")
+                    return None
+            else:
+                print(f"DEBUG: Imgur upload failed: {response.status_code}")
+                return None
+                
+        except Exception as e:
+            print(f"DEBUG: Error uploading to Imgur: {e}")
+            return None
+    
+    async def upload_to_catbox(self, content: bytes, filename: str) -> Optional[str]:
+        """Upload to Catbox.moe (very fast, no API key required)"""
+        try:
+            upload_url = "https://catbox.moe/user/api.php"
+            
+            files = {
+                'fileToUpload': (filename, content, 'image/gif'),
+                'reqtype': (None, 'fileupload')
+            }
+            
+            print(f"DEBUG: Uploading {len(content)} bytes to Catbox.moe")
+            
+            response = requests.post(upload_url, files=files, timeout=30)
+            
+            if response.status_code == 200:
+                image_url = response.text.strip()
+                if image_url.startswith('https://'):
+                    print(f"DEBUG: Successfully uploaded to Catbox.moe: {image_url}")
+                    return image_url
+                else:
+                    print(f"DEBUG: Catbox.moe upload failed: {image_url}")
+                    return None
+            else:
+                print(f"DEBUG: Catbox.moe upload failed: {response.status_code}")
+                return None
+                
+        except Exception as e:
+            print(f"DEBUG: Error uploading to Catbox.moe: {e}")
+            return None
+    
+    async def upload_to_imagehost(self, content: bytes, filename: str) -> Optional[str]:
+        """Upload to ImageHost.io (fast hosting service)"""
+        try:
+            upload_url = "https://api.imagehost.io/v1/upload"
+            
+            files = {'file': (filename, content, 'image/gif')}
+            headers = {'Authorization': f'Bearer {self.fallback_api_key}'}
+            
+            print(f"DEBUG: Uploading {len(content)} bytes to ImageHost.io")
+            
+            response = requests.post(upload_url, files=files, headers=headers, timeout=30)
+            
+            if response.status_code == 200:
+                result = response.json()
+                if result.get('success'):
+                    image_url = result['data']['url']
+                    print(f"DEBUG: Successfully uploaded to ImageHost.io: {image_url}")
+                    return image_url
+                else:
+                    print(f"DEBUG: ImageHost.io upload failed: {result.get('message')}")
+                    return None
+            else:
+                print(f"DEBUG: ImageHost.io upload failed: {response.status_code}")
+                return None
+                
+        except Exception as e:
+            print(f"DEBUG: Error uploading to ImageHost.io: {e}")
+            return None
+    
     async def upload_image(self, content: bytes, filename: str = None) -> Optional[str]:
-        """Upload image to available hosting service"""
+        """Upload image to available hosting service with multiple fallbacks"""
         if not filename:
             filename = self.generate_filename(content)
             
-        # Try bunny.net first
+        # Try bunny.net first (fastest if configured)
         if self.enabled:
             url = await self.upload_to_bunny(content, filename)
             if url:
                 return url
         
-        # Try fallback service
-        url = await self.upload_to_fallback(content, filename)
+        # Try configured fallback service
+        if self.fallback_host and self.fallback_api_key:
+            url = await self.upload_to_fallback(content, filename)
+            if url:
+                return url
+        
+        # Try Catbox.moe as final fallback (no API key required, very fast)
+        print("DEBUG: Trying Catbox.moe as final fallback...")
+        url = await self.upload_to_catbox(content, filename)
         if url:
             return url
             
-        print("DEBUG: No image hosting service available")
+        print("DEBUG: All image hosting services failed")
         return None
     
     async def upload_lootbox_animation(self, gif_content: bytes) -> Optional[str]:

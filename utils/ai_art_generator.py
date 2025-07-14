@@ -81,21 +81,36 @@ class AIArtGenerator:
             game_context = f"with {game_theme.lower()} gaming aesthetic integrated into Discord design, "
         
         # Create detailed Discord-themed wallpaper-style prompt for full-card background
-        prompt = f"""Create a stunning high-resolution Discord-themed digital wallpaper artwork for the '{prize_name}' prize with {rarity_style}.
+        prompt = f"""Create a stunning high-resolution Discord-themed digital wallpaper artwork specifically representing the '{prize_name}' prize with {rarity_style}.
         
+        PRIZE FOCUS: The artwork must visually represent '{prize_name}' - {prize_description if prize_description else 'premium gaming reward'}.
         Prize Theme: {prize_elements}
-        Style: Premium Discord Nitro wallpaper quality, abstract gaming aesthetic, {rarity.lower()} tier luxury Discord design
-        Discord Theme: Use Discord's signature dark theme colors (#36393F, #7289DA, #43B581, #5865F2, #FAA61A, #FEE75C), modern Discord UI gradients, Discord's visual language
-        Composition: Full-frame background suitable for Discord card overlay, smooth flowing Discord-style gradients that enhance the prize theme
-        Lighting: Sophisticated Discord ambient lighting with depth, atmospheric effects, premium Discord glow that highlights the prize concept
-        Patterns: Elegant abstract shapes, flowing energy streams, sophisticated geometric elements in Discord style that relate to the prize
-        Quality: Ultra-high detail, professional digital art, Discord Nitro premium aesthetic
         
-        Technical requirements: No text, no logos, no words, pure visual artwork, perfect for Discord card background
-        Mood: Valuable Discord gaming reward representing {prize_name.lower()}, premium Discord collectible, luxurious Discord {rarity.lower()} tier
+        DISCORD AESTHETIC: Premium Discord Nitro wallpaper quality with Discord's signature dark theme colors:
+        - Primary: Discord dark (#36393F, #2C2F33, #23272A) with subtle texture
+        - Accent: Discord blurple (#5865F2, #7289DA) for energy effects
+        - Success: Discord green (#43B581) for positive elements
+        - Warning: Discord yellow (#FAA61A, #FEE75C) for premium highlights
+        - Create smooth Discord-style gradients that enhance the '{prize_name}' theme
         
-        {game_context}Create beautiful abstract Discord-themed artwork that captures the essence of '{prize_name}' as a {rarity.lower()} rarity gaming reward 
-        with sophisticated visual elements that work perfectly as a full-card Discord background while maintaining the prize's thematic identity."""
+        VISUAL COMPOSITION: 
+        - Full-frame background (400x600 pixels, 2:3 aspect ratio) suitable for Discord card overlay
+        - Sophisticated Discord ambient lighting with depth and atmospheric effects
+        - Premium Discord glow effects that highlight the '{prize_name}' concept
+        - Elegant abstract shapes and flowing energy streams related to {prize_name.lower()}
+        - Sophisticated geometric elements in Discord style that represent the prize theme
+        
+        QUALITY REQUIREMENTS:
+        - Ultra-high detail, professional digital art
+        - Discord Nitro premium aesthetic with modern UI gradients
+        - No text, no logos, no words - pure visual artwork
+        - Perfect for Discord card background with text overlay support
+        
+        MOOD & THEME: 
+        Valuable Discord gaming reward representing '{prize_name}', premium Discord collectible feel, luxurious Discord {rarity.lower()} tier presentation.
+        
+        {game_context}Create beautiful abstract Discord-themed artwork that captures the essence and identity of '{prize_name}' as a {rarity.lower()} rarity gaming reward 
+        with sophisticated visual elements that work perfectly as a full-card Discord background while maintaining clear thematic connection to the prize."""
         
         return prompt
     
