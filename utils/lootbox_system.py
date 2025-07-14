@@ -18,23 +18,6 @@ class LootboxSystem:
         self.bot = bot
         self.db_path = "lootbox_system.db"
         self.currency_config = CurrencyConfig()
-        self.init_database()
-    
-    def get_currency_display_name(self, currency_code: str) -> str:
-        """Get display name for currency code"""
-        if currency_code.lower() in ['btc', 'fake_btc']:
-            return self.currency_config.get_primary_currency_name()
-        elif currency_code.lower() in ['eth', 'fake_eth']:
-            return self.currency_config.get_secondary_currency_name()
-        return currency_code.upper()
-    
-    def get_primary_currency_code(self) -> str:
-        """Get the primary currency database code"""
-        return self.currency_config.get_primary_currency_code()
-    
-    def get_secondary_currency_code(self) -> str:
-        """Get the secondary currency database code"""
-        return self.currency_config.get_secondary_currency_code()
         
         # Rarity configuration with colors and chances (Generous odds for exciting gameplay)
         self.rarities = {
@@ -83,21 +66,25 @@ class LootboxSystem:
             from .lootbox_advanced import AdvancedLootboxEffects
             self.advanced_effects = AdvancedLootboxEffects(self)
         except ImportError:
-            print("Advanced lootbox effects not available")
-            
-        try:
-            # Import quantum effects system
-            from .lootbox_quantum import QuantumLootboxSystem
-            self.quantum_effects = QuantumLootboxSystem(self)
-        except ImportError:
-            print("Quantum lootbox effects not available")
-            
-        try:
-            # Import neural AI system
-            from .lootbox_neural import NeuralLootboxAI
-            self.neural_ai = NeuralLootboxAI(self)
-        except ImportError:
-            print("Neural AI lootbox effects not available")
+            pass
+        
+        self.init_database()
+    
+    def get_currency_display_name(self, currency_code: str) -> str:
+        """Get display name for currency code"""
+        if currency_code.lower() in ['btc', 'fake_btc']:
+            return self.currency_config.get_primary_currency_name()
+        elif currency_code.lower() in ['eth', 'fake_eth']:
+            return self.currency_config.get_secondary_currency_name()
+        return currency_code.upper()
+    
+    def get_primary_currency_code(self) -> str:
+        """Get the primary currency database code"""
+        return self.currency_config.get_primary_currency_code()
+    
+    def get_secondary_currency_code(self) -> str:
+        """Get the secondary currency database code"""
+        return self.currency_config.get_secondary_currency_code()
         
     def init_database(self):
         """Initialize the lootbox system database"""
