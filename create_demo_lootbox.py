@@ -31,7 +31,7 @@ def create_demo_lootbox():
         "fake_btc",
         0.001,
         10,
-        "https://i.imgur.com/example.jpg",
+        "https://i.imgur.com/QD8Q6Jq.png",
         creator_id
     ))
     

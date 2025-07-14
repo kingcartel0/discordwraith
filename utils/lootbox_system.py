@@ -1205,6 +1205,9 @@ class LootboxSystem:
             embed.set_thumbnail(url=prize['custom_image_url'])
         elif lootbox_config.get('custom_image_url'):
             embed.set_thumbnail(url=lootbox_config['custom_image_url'])
+        else:
+            # Fallback lootbox thumbnail
+            embed.set_thumbnail(url="https://i.imgur.com/QD8Q6Jq.png")
             
         embed.set_footer(text=f"Opened at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
         
