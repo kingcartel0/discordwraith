@@ -79,6 +79,10 @@ class LootboxSystem:
         """Get the primary currency database code"""
         return 'primary_currency'
     
+    def get_secondary_currency_code(self) -> str:
+        """Get the secondary currency database code"""
+        return 'secondary_currency'
+    
     def ease_out_quart(self, t: float) -> float:
         """Enhanced easing function for smoother animation"""
         return 1 - (1 - t) ** 4
