@@ -216,6 +216,7 @@ class LootboxOpenView(discord.ui.View):
             print(f"DEBUG: show_animated_result called with result keys: {list(result.keys()) if result else 'None'}")
             
             # First, show the spinning animation if available
+            animation_displayed = False
             if result.get('animation_gif'):
                 print(f"DEBUG: Showing spinning animation first...")
                 try:
@@ -233,8 +234,6 @@ class LootboxOpenView(discord.ui.View):
                     
                     gif_size = len(result['animation_gif'])
                     print(f"DEBUG: Animated GIF size: {gif_size/1024/1024:.1f}MB")
-                    
-                    animation_displayed = False
                     
                     try:
                         cdn_url = await image_host.upload_lootbox_animation(result['animation_gif'])
@@ -260,25 +259,19 @@ class LootboxOpenView(discord.ui.View):
                             except Exception as attach_error:
                                 print(f"DEBUG: Discord attachment failed: {attach_error}")
                         
-                    if animation_displayed:
-                        # Wait for animation to play (optimized timing)
-                        await asyncio.sleep(4.0)  # Reduced wait time for faster transition
-                        print(f"DEBUG: Spinning animation complete, now showing winner display...")
-                    else:
-                        print(f"DEBUG: Animation display failed, proceeding to winner display")
-                        await asyncio.sleep(1.0)
-                    
                 except Exception as spin_error:
                     print(f"DEBUG: Error showing spinning animation: {spin_error}")
-                    # Continue to winner display even if spinning fails
-                    await asyncio.sleep(2.0)
+            
+            # Wait for animation to play if shown
+            if animation_displayed:
+                print(f"DEBUG: Waiting for animation to play...")
+                await asyncio.sleep(4.0)  # Let animation play
+                print(f"DEBUG: Animation complete, now showing winner...")
             else:
-                print(f"DEBUG: No spinning animation available")
+                print(f"DEBUG: No animation displayed, proceeding to winner...")
                 await asyncio.sleep(1.0)
             
-            # Debug: Check what we got in the result
-            print(f"DEBUG: Result data: {result}")
-            
+            # Get prize information
             if not result or 'prize' not in result:
                 print(f"DEBUG: Missing prize data in result")
                 raise ValueError("Missing result data - no prize information found")
@@ -289,117 +282,52 @@ class LootboxOpenView(discord.ui.View):
                 raise ValueError("Missing prize data")
                 
             print(f"DEBUG: Prize data: {prize}")
-            print(f"DEBUG: About to create result embed...")
-            
             rarity = self.lootbox_system.rarities.get(prize['rarity'], self.lootbox_system.rarities['common'])
             
-            # Create result embed with rarity colors
-            result_embed = discord.Embed(
-                title="🎉 Lootbox Opened!",
-                description=f"**{self.user.mention}** opened a **{result['lootbox_name']}** lootbox!",
-                color=rarity['color']
-            )
-            
-            # Add prize information
-            result_embed.add_field(
-                name=f"🏆 Prize Won: {prize['name']}",
-                value=f"**Rarity:** {rarity['name']}\n**Type:** {prize['prize_type'].title()}",
-                inline=False
-            )
-            
-            # Add prize details based on type
-            if prize['prize_type'] == 'currency':
-                prize_value = prize['prize_value']
-                result_embed.add_field(
-                    name="💰 Currency Awarded",
-                    value=f"You received **{prize_value['amount']:.8f} {prize_value['currency'].upper()}**!",
-                    inline=True
-                )
-            elif prize['prize_type'] == 'role':
-                prize_value = prize['prize_value']
-                result_embed.add_field(
-                    name="🎭 Role Awarded",
-                    value=f"You received the role: **{prize_value.get('role_name', 'Unknown Role')}**!",
-                    inline=True
-                )
-            elif prize['prize_type'] == 'item':
-                prize_value = prize['prize_value']
-                result_embed.add_field(
-                    name="📦 Item Awarded",
-                    value=f"You received: **{prize_value.get('item_name', 'Unknown Item')}**!",
-                    inline=True
-                )
-            elif prize['prize_type'] == 'nothing':
-                result_embed.add_field(
-                    name="😅 Better Luck Next Time",
-                    value="You received nothing this time, but keep trying!",
-                    inline=True
-                )
-            
-            # Add cost and remaining opens
-            result_embed.add_field(
-                name="💸 Cost",
-                value=f"{result['cost_paid']:.8f} fake_btc",
-                inline=True
-            )
-            
-            result_embed.add_field(
-                name="📅 Daily Opens Remaining",
-                value=f"{result['remaining_opens']} opens left today",
-                inline=True
-            )
-            
-            # Add rarity glow effect
-            result_embed.set_footer(text=f"Rarity: {rarity['name']} • {rarity['chance']}% chance")
-            result_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
-            
-            # After spinning animation, show the winner display with static card
-            print(f"DEBUG: Now showing winner result embed with rarity information...")
-            
-            # Create winner display with proper rarity information
+            # Create WINNER display with clear prize information
             winner_embed = discord.Embed(
                 title="🏆 LOOTBOX WINNER!",
                 description=f"**{self.user.mention}** won from **{result['lootbox_name']}**!",
                 color=rarity['color']
             )
             
-            # Add rarity information prominently
+            # Add the prize they won prominently
             winner_embed.add_field(
-                name=f"✨ {prize['name']}",
-                value=f"**Rarity:** {rarity['name']} ({rarity['chance']}% chance)\n**Type:** {prize['prize_type'].title()}\n**Description:** {prize['description']}",
+                name=f"🎁 **{prize['name']}**",
+                value=f"**Rarity:** {rarity['name']} ({rarity['chance']}% chance)\n**Description:** {prize['description']}",
                 inline=False
             )
             
-            # Add prize details based on type
+            # Add what they actually received
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
                 winner_embed.add_field(
-                    name="💰 Currency Awarded",
-                    value=f"You received **{prize_value['amount']:.8f} {prize_value['currency'].upper()}**!",
+                    name="💰 You Received",
+                    value=f"**{prize_value['amount']:.8f} {prize_value['currency'].upper()}**",
                     inline=True
                 )
             elif prize['prize_type'] == 'role':
                 prize_value = prize['prize_value']
                 winner_embed.add_field(
-                    name="🎭 Role Awarded",
-                    value=f"You received the role: **{prize_value.get('role_name', 'Unknown Role')}**!",
+                    name="🎭 You Received",
+                    value=f"**{prize_value.get('role_name', 'Unknown Role')}** role",
                     inline=True
                 )
             elif prize['prize_type'] == 'item':
                 prize_value = prize['prize_value']
                 winner_embed.add_field(
-                    name="📦 Item Awarded",
-                    value=f"You received: **{prize_value.get('item_name', 'Unknown Item')}**!",
+                    name="📦 You Received",
+                    value=f"**{prize_value.get('item_name', 'Unknown Item')}**",
                     inline=True
                 )
             elif prize['prize_type'] == 'nothing':
                 winner_embed.add_field(
-                    name="😅 Better Luck Next Time",
-                    value="You received nothing this time, but keep trying!",
+                    name="😅 You Received",
+                    value="**Nothing** - Better luck next time!",
                     inline=True
                 )
             
-            # Add cost and remaining opens
+            # Add cost and remaining info
             winner_embed.add_field(
                 name="💸 Cost",
                 value=f"{result['cost_paid']:.8f} {result['currency']}",
@@ -407,19 +335,38 @@ class LootboxOpenView(discord.ui.View):
             )
             
             winner_embed.add_field(
-                name="📅 Daily Opens Remaining",
-                value=f"{result['remaining_opens']} opens left today",
+                name="📅 Remaining Today",
+                value=f"{result['remaining_opens']} opens left",
                 inline=True
             )
             
-            # Set footer with rarity info
-            winner_embed.set_footer(text=f"Rarity: {rarity['name']} • {rarity['chance']}% chance • Prize Type: {prize['prize_type'].title()}")
+            winner_embed.set_footer(text=f"Rarity: {rarity['name']} • Type: {prize['prize_type'].title()}")
             winner_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
             
-            print(f"DEBUG: About to edit message with winner display...")
-            # Clear any previous attachments and replace with winner embed
-            await message.edit(embed=winner_embed, attachments=[])
-            print(f"DEBUG: Winner display with complete rarity info shown successfully")
+            print(f"DEBUG: About to show winner display...")
+            # Show the winner display - try multiple methods to ensure it works
+            try:
+                # Method 1: Edit message with winner embed
+                await message.edit(embed=winner_embed, attachments=[])
+                print(f"DEBUG: Winner display shown successfully via edit")
+            except Exception as edit_error:
+                print(f"DEBUG: Edit failed ({edit_error}), trying followup...")
+                try:
+                    # Method 2: Send as followup
+                    await interaction.followup.send(embed=winner_embed)
+                    print(f"DEBUG: Winner display shown successfully via followup")
+                except Exception as followup_error:
+                    print(f"DEBUG: Followup failed ({followup_error}), trying text message...")
+                    try:
+                        # Method 3: Simple text message
+                        prize_text = f"🏆 **{self.user.mention}** won **{prize['name']}** ({rarity['name']} rarity)!"
+                        if prize['prize_type'] == 'currency':
+                            prize_value = prize['prize_value']
+                            prize_text += f"\n💰 Received: **{prize_value['amount']:.8f} {prize_value['currency'].upper()}**"
+                        await message.edit(content=prize_text, embed=None, attachments=[])
+                        print(f"DEBUG: Winner display shown successfully via text")
+                    except Exception as text_error:
+                        print(f"DEBUG: All methods failed: {text_error}")
                 
             print(f"DEBUG: show_animated_result completed successfully")
                 
