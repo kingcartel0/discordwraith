@@ -657,16 +657,16 @@ class ServerNameManager:
                 await asyncio.sleep(60)  # Wait 1 minute on error
     
     async def cache_clear_loop(self):
-        """Cache clearing loop that runs every 2 minutes to prevent inconsistencies"""
+        """Cache clearing loop that runs every 10 minutes to prevent heartbeat blocking"""
         while self.rotation_active:
             try:
                 await self.clear_cached_data()
-                await asyncio.sleep(120)  # Clear cache every 2 minutes
+                await asyncio.sleep(600)  # Clear cache every 10 minutes
             except asyncio.CancelledError:
                 break
             except Exception as e:
                 logger.error(f"Error in cache clearing loop: {e}")
-                await asyncio.sleep(60)  # Wait 1 minute on error
+                await asyncio.sleep(300)  # Wait 5 minutes on error
     
     async def price_refresh_loop(self):
         """Price refresh loop that updates server names with current prices"""
@@ -848,69 +848,34 @@ class ServerNameManager:
             logger.error(f"Error sending price refresh notification: {e}")
     
     async def clear_cached_data(self):
-        """Clear cached data to prevent inconsistencies - runs every 2 minutes"""
+        """Clear cached data to prevent inconsistencies - lightweight version"""
         try:
-            # Clear ALL cryptocurrency price cache (more aggressive)
-            cache_cleared = len(self.price_cache)
-            self.price_cache.clear()
-            self.cache_expiry.clear()
+            # Clear only expired entries to avoid blocking
+            current_time = time.time()
+            expired_keys = []
             
-            # Log cache clearing
-            if cache_cleared > 0:
-                logger.info(f"Cleared {cache_cleared} price cache entries (aggressive clear)")
+            for key, expiry_time in self.cache_expiry.items():
+                if current_time > expiry_time:
+                    expired_keys.append(key)
             
-            # Force refresh of server name data for all active guilds
-            if self.guild_config_db:
-                try:
-                    import psycopg2
-                    with psycopg2.connect(self.guild_config_db.database_url) as conn:
-                        with conn.cursor() as cursor:
-                            # Get all guilds with rotation enabled
-                            cursor.execute('''
-                                SELECT DISTINCT guild_id 
-                                FROM server_name_config 
-                                WHERE rotation_enabled = TRUE
-                            ''')
-                            
-                            active_guilds = [row[0] for row in cursor.fetchall()]
-                            
-                            if active_guilds:
-                                logger.info(f"Refreshed data consistency for {len(active_guilds)} active guilds")
-                                
-                except Exception as e:
-                    logger.error(f"Error during database consistency refresh: {e}")
+            for key in expired_keys:
+                self.price_cache.pop(key, None)
+                self.cache_expiry.pop(key, None)
+            
+            if expired_keys:
+                logger.info(f"Cleared {len(expired_keys)} expired cache entries")
             
         except Exception as e:
             logger.error(f"Error clearing cached data: {e}")
     
     async def force_refresh_all_data(self):
-        """Force immediate refresh of all cached data - used for real-time updates"""
+        """Force immediate refresh of all cached data - lightweight version"""
         try:
             # Clear all caches immediately
             self.price_cache.clear()
             self.cache_expiry.clear()
             
-            # Force database connection refresh
-            if self.guild_config_db:
-                try:
-                    import psycopg2
-                    with psycopg2.connect(self.guild_config_db.database_url) as conn:
-                        with conn.cursor() as cursor:
-                            # Force PostgreSQL to refresh query cache
-                            cursor.execute('SELECT pg_stat_reset()')
-                            
-                            # Get fresh data for all guilds
-                            cursor.execute('''
-                                SELECT guild_id, rotation_interval_hours, rotation_enabled
-                                FROM server_name_config 
-                                ORDER BY guild_id
-                            ''')
-                            
-                            fresh_configs = cursor.fetchall()
-                            logger.info(f"Force refreshed configuration data for {len(fresh_configs)} guilds")
-                            
-                except Exception as e:
-                    logger.error(f"Error during force refresh: {e}")
+            logger.info("Force refreshed all cached data")
             
         except Exception as e:
             logger.error(f"Error in force refresh: {e}")
