@@ -37,6 +37,8 @@ from utils.crypto_gift_drops import crypto_gift_drop_system
 from utils.crypto_gift_drop_views import GiftDropCreateModal, GiftDropClaimView, GiftDropManagementView
 from utils.fake_currency_system import fake_currency_system
 from utils.fake_currency_views import FakeWalletView, FakeLeaderboardView, FakeNotificationPreferencesView
+from utils.currency_config import currency_config
+from utils.currency_config_views import CurrencyConfigView
 from utils.fake_casino_views import FakeCasinoMainView
 from utils.monetization import PurchaseNotificationView
 from utils.coinflip_system import CoinflipSystem
@@ -3338,6 +3340,68 @@ async def lootbox_reset_command(interaction: discord.Interaction, target_user: O
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="currency-config", description="💰 Configure bot-wide currency settings (Bot Managers only)")
+async def currency_config_command(interaction: discord.Interaction):
+    """Configure bot-wide currency settings"""
+    await interaction.response.defer(ephemeral=True)
+    
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can configure currency settings.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        return
+    
+    # Create currency configuration view
+    view = CurrencyConfigView(interaction.user.id, interaction.guild.id)
+    
+    # Create main embed
+    embed = discord.Embed(
+        title="💰 Currency Configuration",
+        description="Configure bot-wide currency settings for all gambling and reward systems.",
+        color=0x00ff00
+    )
+    
+    # Current configuration preview
+    embed.add_field(
+        name="💰 Current Primary Currency",
+        value=f"**{currency_config.get_primary_currency_name()}** ({currency_config.get_primary_currency_symbol()})",
+        inline=True
+    )
+    
+    embed.add_field(
+        name="🌟 Current Secondary Currency",
+        value=f"**{currency_config.get_secondary_currency_name()}** ({currency_config.get_secondary_currency_symbol()})",
+        inline=True
+    )
+    
+    embed.add_field(
+        name="🎨 Current Theme",
+        value=f"**{currency_config.get_currency_theme()}**",
+        inline=True
+    )
+    
+    embed.add_field(
+        name="⚙️ Display Settings",
+        value=f"**Precision:** {currency_config.get_currency_precision()} decimals\n"
+              f"**Emoji:** {currency_config.get_currency_emoji()}\n"
+              f"**Show Icons:** {currency_config.should_show_currency_icons()}",
+        inline=False
+    )
+    
+    embed.add_field(
+        name="🎯 Affected Systems",
+        value="• Casino & Gambling\n• Lootbox System\n• Fake Currency\n• Gift Drops\n• Server Name Displays",
+        inline=False
+    )
+    
+    embed.set_footer(text="Changes apply immediately to all currency displays")
+    
+    await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
 @bot.tree.command(name="status", description="Check your current verification status")
 async def slash_status(interaction: discord.Interaction):
