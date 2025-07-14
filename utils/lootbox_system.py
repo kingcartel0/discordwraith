@@ -1814,7 +1814,7 @@ class LootboxSystem:
             embed.set_thumbnail(url=lootbox_config['custom_image_url'])
         else:
             # Fallback lootbox thumbnail
-            embed.set_thumbnail(url="https://i.imgur.com/QD8Q6Jq.png")
+            embed.set_thumbnail(url="https://cartel.b-cdn.net/audio/C1-removebg-preview.png")
             
         embed.set_footer(text=f"Opened at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
         

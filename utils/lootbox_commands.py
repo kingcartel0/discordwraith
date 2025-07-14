@@ -160,7 +160,7 @@ class LootboxCommands:
                 embed.set_thumbnail(url=lootbox_config['custom_image_url'])
             else:
                 # Fallback lootbox thumbnail
-                embed.set_thumbnail(url="https://i.imgur.com/QD8Q6Jq.png")
+                embed.set_thumbnail(url="https://cartel.b-cdn.net/audio/C1-removebg-preview.png")
             
             # Send the lootbox interface
             await interaction.followup.send(embed=embed, view=view, ephemeral=False)

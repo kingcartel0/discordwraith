@@ -80,7 +80,7 @@ class LootboxOpenView(discord.ui.View):
                 description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...\n\n🌀 **Spinning the wheel...**",
                 color=0xFFD700
             )
-            opening_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
+            opening_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://cartel.b-cdn.net/audio/C1-removebg-preview.png'))
             
             print(f"DEBUG: Sending opening message...")
             opening_message = await interaction.followup.send(embed=opening_embed, ephemeral=False)
@@ -197,7 +197,7 @@ class LootboxOpenView(discord.ui.View):
                     inline=True
                 )
             
-            result_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
+            result_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://cartel.b-cdn.net/audio/C1-removebg-preview.png'))
             result_embed.set_footer(text=f"Cost: {result.get('cost_paid', 0):.8f} {result.get('currency', 'CARTEL Dollars').upper()}")
             
             await message.edit(embed=result_embed)
@@ -226,7 +226,7 @@ class LootboxOpenView(discord.ui.View):
                         description=f"**{self.user.mention}** is opening a **{result['lootbox_name']}** lootbox...",
                         color=0xFFD700
                     )
-                    spinning_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
+                    spinning_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://cartel.b-cdn.net/audio/C1-removebg-preview.png'))
                     
                     # Try to upload GIF to CDN or use Discord attachment
                     from utils.image_host import ImageHostManager
@@ -341,7 +341,7 @@ class LootboxOpenView(discord.ui.View):
             )
             
             winner_embed.set_footer(text=f"Rarity: {rarity['name']} • Type: {prize['prize_type'].title()}")
-            winner_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
+            winner_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://cartel.b-cdn.net/audio/C1-removebg-preview.png'))
             
             print(f"DEBUG: About to generate winner card screenshot...")
             
