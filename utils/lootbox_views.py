@@ -538,14 +538,20 @@ class LootboxManagementView(discord.ui.View):
     @discord.ui.button(label="📦 Create Lootbox", style=discord.ButtonStyle.primary, emoji="📦", custom_id="lootbox_create_button")
     async def create_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
+            print(f"DEBUG: Create lootbox button clicked by user {interaction.user.id}")
             if not interaction.response.is_done():
+                print("DEBUG: Sending lootbox creation modal")
                 modal = CreateLootboxModal(self.lootbox_system, self.guild_id)
                 await interaction.response.send_modal(modal)
+                print("DEBUG: Modal sent successfully")
         except discord.NotFound:
             # Interaction expired or invalid
+            print("DEBUG: Interaction not found (expired)")
             return
         except Exception as e:
-            print(f"Error sending modal: {e}")
+            print(f"DEBUG: Error sending modal: {e}")
+            import traceback
+            traceback.print_exc()
             return
         
     @discord.ui.button(label="🏆 Manage Prizes", style=discord.ButtonStyle.secondary, emoji="🏆", custom_id="lootbox_manage_prizes_button")
@@ -664,23 +670,29 @@ class CreateLootboxModal(discord.ui.Modal):
         
     async def on_submit(self, interaction: discord.Interaction):
         try:
+            print(f"DEBUG: Lootbox creation started by user {interaction.user.id}")
+            
             # Check if interaction is still valid
             if interaction.response.is_done():
+                print("DEBUG: Interaction already done, returning")
                 return
             
             # Parse cost input
             cost_parts = self.cost_input.value.split()
             if len(cost_parts) != 2:
+                print(f"DEBUG: Invalid cost format: {self.cost_input.value}")
                 if not interaction.response.is_done():
                     await interaction.response.send_message("❌ Invalid cost format! Use format: `0.001 fake_btc`", ephemeral=True)
                 return
                 
             cost_amount = float(cost_parts[0])
             cost_currency = cost_parts[1]
+            print(f"DEBUG: Parsed cost: {cost_amount} {cost_currency}")
             
             # Validate currency
             valid_currencies = ['fake_btc', 'fake_eth', 'btc', 'eth', 'cartel_dollars']
             if cost_currency not in valid_currencies:
+                print(f"DEBUG: Invalid currency: {cost_currency}")
                 if not interaction.response.is_done():
                     await interaction.response.send_message(f"❌ Invalid currency! Use one of: {', '.join(valid_currencies)}", ephemeral=True)
                 return
@@ -688,8 +700,11 @@ class CreateLootboxModal(discord.ui.Modal):
             # Parse daily limit
             daily_limit = int(self.daily_limit_input.value)
             if daily_limit < 1 or daily_limit > 100:
+                print(f"DEBUG: Invalid daily limit: {daily_limit}")
                 await interaction.response.send_message("❌ Daily limit must be between 1 and 100!", ephemeral=True)
                 return
+            
+            print(f"DEBUG: Creating lootbox with params: guild_id={self.guild_id}, name={self.name_input.value}, description={self.description_input.value}, creator_id={interaction.user.id}, cost_currency={cost_currency}, cost_amount={cost_amount}, daily_limit={daily_limit}")
             
             # Create lootbox
             lootbox_id = await self.lootbox_system.create_lootbox(
@@ -702,6 +717,8 @@ class CreateLootboxModal(discord.ui.Modal):
                 daily_limit,
                 self.image_url_input.value or None
             )
+            
+            print(f"DEBUG: Lootbox created successfully with ID: {lootbox_id}")
             
             embed = discord.Embed(
                 title="✅ Lootbox Created Successfully!",
@@ -726,9 +743,13 @@ class CreateLootboxModal(discord.ui.Modal):
             await interaction.response.send_message(embed=embed, ephemeral=True)
             
         except ValueError as e:
+            print(f"DEBUG: ValueError in lootbox creation: {e}")
             if not interaction.response.is_done():
                 await interaction.response.send_message(f"❌ Error: {str(e)}", ephemeral=True)
         except Exception as e:
+            print(f"DEBUG: Exception in lootbox creation: {e}")
+            import traceback
+            traceback.print_exc()
             if not interaction.response.is_done():
                 await interaction.response.send_message(f"❌ An error occurred: {str(e)}", ephemeral=True)
 

@@ -55,17 +55,31 @@ class LootboxSystem:
         self.holographic_effects = True
         self.sound_simulation = True
         
-        # Import advanced effects system
-        from .lootbox_advanced import AdvancedLootboxEffects
-        self.advanced_effects = AdvancedLootboxEffects(self)
+        # Initialize advanced effects system (optional)
+        self.advanced_effects = None
+        self.quantum_effects = None
+        self.neural_ai = None
         
-        # Import quantum effects system
-        from .lootbox_quantum import QuantumLootboxSystem
-        self.quantum_effects = QuantumLootboxSystem(self)
-        
-        # Import neural AI system
-        from .lootbox_neural import NeuralLootboxAI
-        self.neural_ai = NeuralLootboxAI(self)
+        try:
+            # Import advanced effects system
+            from .lootbox_advanced import AdvancedLootboxEffects
+            self.advanced_effects = AdvancedLootboxEffects(self)
+        except ImportError:
+            print("Advanced lootbox effects not available")
+            
+        try:
+            # Import quantum effects system
+            from .lootbox_quantum import QuantumLootboxSystem
+            self.quantum_effects = QuantumLootboxSystem(self)
+        except ImportError:
+            print("Quantum lootbox effects not available")
+            
+        try:
+            # Import neural AI system
+            from .lootbox_neural import NeuralLootboxAI
+            self.neural_ai = NeuralLootboxAI(self)
+        except ImportError:
+            print("Neural AI lootbox effects not available")
         
     def init_database(self):
         """Initialize the lootbox system database"""
@@ -307,8 +321,8 @@ class LootboxSystem:
             return None
         
         # First, determine the rarity based on configured chances
-        # Apply advanced dynamic odds if user provided
-        if user_id:
+        # Apply advanced dynamic odds if user provided and advanced effects available
+        if user_id and self.advanced_effects:
             base_rarity_chances = {rarity: self.rarities[rarity]['chance'] for rarity in self.rarities}
             modified_chances = self.advanced_effects.calculate_dynamic_odds(user_id, guild_id, base_rarity_chances)
             rarity_weights = modified_chances
