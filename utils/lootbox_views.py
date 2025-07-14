@@ -249,6 +249,8 @@ class LootboxOpenView(discord.ui.View):
                     # Wait for animation to play (GIF duration)
                     await asyncio.sleep(6.0)  # Give time for animation to play
                     
+                    print(f"DEBUG: Spinning animation complete, now showing winner display...")
+                    
                 except Exception as spin_error:
                     print(f"DEBUG: Error showing spinning animation: {spin_error}")
                     # Continue to winner display even if spinning fails
@@ -334,80 +336,72 @@ class LootboxOpenView(discord.ui.View):
             result_embed.set_footer(text=f"Rarity: {rarity['name']} • {rarity['chance']}% chance")
             result_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
             
-            # Display the animated GIF
-            print(f"DEBUG: Checking for animated GIF in result...")
-            if result.get('animation_gif'):
-                gif_size = len(result['animation_gif'])
-                print(f"DEBUG: Found animated GIF, size: {gif_size} bytes ({gif_size/1024/1024:.1f}MB)")
-                
-                # Try to upload to CDN first for better performance (for large GIFs)
-                from utils.image_host import ImageHostManager
-                image_host = ImageHostManager()
-                
-                # Use CDN by default for faster loading speeds - prioritize CDN for all files
-                print(f"DEBUG: Animated GIF ({gif_size/1024/1024:.1f}MB), attempting CDN upload for faster loading...")
-                
-                try:
-                    cdn_url = await image_host.upload_lootbox_animation(result['animation_gif'])
-                    if cdn_url:
-                        print(f"DEBUG: Successfully uploaded to CDN: {cdn_url}")
-                        result_embed.set_image(url=cdn_url)
-                        
-                        # Update the embed with premium styling but keep all the original content
-                        result_embed.title = "🎰 LOOTBOX WINNER!"
-                        result_embed.description = f"**{self.user.mention}** won from **{result['lootbox_name']}**!"
-                        result_embed.color = rarity['color']
-                        
-                        print(f"DEBUG: About to edit message with CDN URL...")
-                        await message.edit(embed=result_embed)
-                        print(f"DEBUG: Successfully edited message with CDN URL")
-                        
-                        # The GIF already includes the winner screen - no need to replace the embed
-                        print(f"DEBUG: Animation GIF with winner screen displayed via CDN")
-                        return
-                    else:
-                        print(f"DEBUG: CDN upload failed, falling back to Discord attachment")
-                except Exception as cdn_error:
-                    print(f"DEBUG: Error uploading to CDN: {cdn_error}")
-                
-                # Check if GIF is too large for Discord (25MB limit, but be conservative)
-                if gif_size > 20 * 1024 * 1024:  # 20MB limit
-                    print(f"DEBUG: GIF too large ({gif_size/1024/1024:.1f}MB), falling back to embed")
-                    result_embed.add_field(
-                        name="🏆 Winner",
-                        value="Winner animation too large to display, but you won!",
-                        inline=False
-                    )
-                    await message.edit(embed=result_embed)
-                    return
-                
-                try:
-                    gif_file = discord.File(
-                        io.BytesIO(result['animation_gif']),
-                        filename="lootbox_animation.gif"
-                    )
-                    result_embed.set_image(url="attachment://lootbox_animation.gif")
-                    
-                    # Update the embed with premium styling but keep all the original content
-                    result_embed.title = "🎰 LOOTBOX WINNER!"
-                    result_embed.description = f"**{self.user.mention}** won from **{result['lootbox_name']}**!"
-                    result_embed.color = rarity['color']
-                    
-                    print(f"DEBUG: About to edit message with animated GIF...")
-                    await message.edit(embed=result_embed, attachments=[gif_file])
-                    print(f"DEBUG: Successfully edited message with animated GIF")
-                    
-                    # The GIF includes the spinning animation and winner screen
-                    print(f"DEBUG: Animated GIF with winner screen displayed via Discord attachment")
-                    return
-                    
-                except Exception as gif_error:
-                    print(f"DEBUG: Error displaying animated GIF: {gif_error}")
-                    # Fallback to regular embed if GIF fails
-                    await message.edit(embed=result_embed)
-            else:
-                print(f"DEBUG: No animation_gif found, using regular embed")
-                await message.edit(embed=result_embed)
+            # After spinning animation, show the winner display with static card
+            print(f"DEBUG: Now showing winner result embed with rarity information...")
+            
+            # Create winner display with proper rarity information
+            winner_embed = discord.Embed(
+                title="🏆 LOOTBOX WINNER!",
+                description=f"**{self.user.mention}** won from **{result['lootbox_name']}**!",
+                color=rarity['color']
+            )
+            
+            # Add rarity information prominently
+            winner_embed.add_field(
+                name=f"✨ {prize['name']}",
+                value=f"**Rarity:** {rarity['name']} ({rarity['chance']}% chance)\n**Type:** {prize['prize_type'].title()}\n**Description:** {prize['description']}",
+                inline=False
+            )
+            
+            # Add prize details based on type
+            if prize['prize_type'] == 'currency':
+                prize_value = prize['prize_value']
+                winner_embed.add_field(
+                    name="💰 Currency Awarded",
+                    value=f"You received **{prize_value['amount']:.8f} {prize_value['currency'].upper()}**!",
+                    inline=True
+                )
+            elif prize['prize_type'] == 'role':
+                prize_value = prize['prize_value']
+                winner_embed.add_field(
+                    name="🎭 Role Awarded",
+                    value=f"You received the role: **{prize_value.get('role_name', 'Unknown Role')}**!",
+                    inline=True
+                )
+            elif prize['prize_type'] == 'item':
+                prize_value = prize['prize_value']
+                winner_embed.add_field(
+                    name="📦 Item Awarded",
+                    value=f"You received: **{prize_value.get('item_name', 'Unknown Item')}**!",
+                    inline=True
+                )
+            elif prize['prize_type'] == 'nothing':
+                winner_embed.add_field(
+                    name="😅 Better Luck Next Time",
+                    value="You received nothing this time, but keep trying!",
+                    inline=True
+                )
+            
+            # Add cost and remaining opens
+            winner_embed.add_field(
+                name="💸 Cost",
+                value=f"{result['cost_paid']:.8f} {result['currency']}",
+                inline=True
+            )
+            
+            winner_embed.add_field(
+                name="📅 Daily Opens Remaining",
+                value=f"{result['remaining_opens']} opens left today",
+                inline=True
+            )
+            
+            # Set footer with rarity info
+            winner_embed.set_footer(text=f"Rarity: {rarity['name']} • {rarity['chance']}% chance • Prize Type: {prize['prize_type'].title()}")
+            winner_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
+            
+            print(f"DEBUG: About to edit message with winner display...")
+            await message.edit(embed=winner_embed)
+            print(f"DEBUG: Winner display with complete rarity info shown successfully")
                 
             print(f"DEBUG: show_animated_result completed successfully")
                 
