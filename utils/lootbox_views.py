@@ -206,6 +206,8 @@ class LootboxOpenView(discord.ui.View):
     async def show_animated_result(self, interaction: discord.Interaction, message: discord.Message, result: dict):
         """Show the animated lootbox result with sophisticated animations"""
         try:
+            print(f"DEBUG: show_animated_result called with result keys: {list(result.keys()) if result else 'None'}")
+            
             # Wait for animation duration
             await asyncio.sleep(2.0)
             
@@ -213,13 +215,16 @@ class LootboxOpenView(discord.ui.View):
             print(f"DEBUG: Result data: {result}")
             
             if not result or 'prize' not in result:
+                print(f"DEBUG: Missing prize data in result")
                 raise ValueError("Missing result data - no prize information found")
                 
             prize = result['prize']
             if not prize:
+                print(f"DEBUG: Prize is None or empty")
                 raise ValueError("Missing prize data")
                 
             print(f"DEBUG: Prize data: {prize}")
+            print(f"DEBUG: About to create result embed...")
             
             rarity = self.lootbox_system.rarities.get(prize['rarity'], self.lootbox_system.rarities['common'])
             
@@ -279,11 +284,20 @@ class LootboxOpenView(discord.ui.View):
                 inline=True
             )
             
+            result_embed.add_field(
+                name="📅 Daily Opens Remaining",
+                value=f"{result['remaining_opens']} opens left today",
+                inline=True
+            )
+            
             # Add rarity glow effect
             result_embed.set_footer(text=f"Rarity: {rarity['name']} • {rarity['chance']}% chance")
+            result_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
             
             # Display the new server banner GIF animation (includes spinning + final screenshot)
+            print(f"DEBUG: Checking for animation_gif in result...")
             if result.get('animation_gif'):
+                print(f"DEBUG: Found animation_gif, size: {len(result['animation_gif'])} bytes")
                 try:
                     gif_file = discord.File(
                         io.BytesIO(result['animation_gif']),
@@ -296,7 +310,9 @@ class LootboxOpenView(discord.ui.View):
                     result_embed.description = f"**{self.user.mention}** won from **{result['lootbox_name']}**!"
                     result_embed.color = rarity['color']
                     
+                    print(f"DEBUG: About to edit message with GIF...")
                     await message.edit(embed=result_embed, attachments=[gif_file])
+                    print(f"DEBUG: Successfully edited message with GIF")
                     return  # The GIF already contains the final screenshot with server banner
                     
                 except Exception as gif_error:
@@ -304,18 +320,19 @@ class LootboxOpenView(discord.ui.View):
                     # Fallback to regular embed if GIF fails
                     await message.edit(embed=result_embed)
             else:
+                print(f"DEBUG: No animation_gif found, using regular embed")
                 await message.edit(embed=result_embed)
                 
+            print(f"DEBUG: show_animated_result completed successfully")
+                
         except Exception as e:
+            print(f"DEBUG: Error in show_animated_result: {e}")
             error_embed = discord.Embed(
-                title="❌ Error Displaying Result",
+                title="❌ Error Displaying Result", 
                 description=f"An error occurred while displaying the result: {str(e)}",
                 color=0xFF0000
             )
             await message.edit(embed=error_embed)
-            
-
-            
     async def show_spinning_animation(self, interaction: discord.Interaction, 
                                     final_prize: dict, all_prizes: List[dict]):
         """Show the spinning animation with multiple frames"""
