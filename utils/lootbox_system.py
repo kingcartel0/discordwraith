@@ -927,49 +927,58 @@ class LootboxSystem:
         return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
         
     async def create_animated_gif(self, frames: List[bytes]) -> bytes:
-        """Create high-quality animated GIF from frames"""
+        """Create ultra-high quality animated GIF from frames"""
         if not frames:
             return None
             
-        # Convert frames to PIL images with better quality
+        # Convert frames to PIL images with maximum quality preservation
         pil_frames = []
         for frame_bytes in frames:
             frame_img = Image.open(io.BytesIO(frame_bytes))
-            # Convert to RGB with better color handling
+            
+            # Ensure high quality by using proper color mode
             if frame_img.mode == 'RGBA':
-                # Create white background for better color rendering
-                bg = Image.new('RGB', frame_img.size, (20, 20, 20))
+                # Create dark background for better contrast
+                bg = Image.new('RGB', frame_img.size, (15, 15, 15))
                 bg.paste(frame_img, mask=frame_img.split()[-1])
                 frame_img = bg
+            elif frame_img.mode != 'RGB':
+                frame_img = frame_img.convert('RGB')
+            
+            # Apply slight sharpening for crisper visuals
+            frame_img = frame_img.filter(ImageFilter.UnsharpMask(radius=0.5, percent=120, threshold=2))
             pil_frames.append(frame_img)
         
-        # Create high-quality animated GIF with variable frame duration
+        # Create ultra-high quality animated GIF
         output = io.BytesIO()
         if pil_frames:
-            # Variable frame durations for seamless animation feel
+            # Optimized frame durations for smooth animation
             durations = []
             for i in range(len(pil_frames)):
                 progress = i / len(pil_frames)
-                if progress < 0.12:
-                    durations.append(80)   # Fast start
-                elif progress < 0.45:
-                    durations.append(60)   # Very fast spinning
-                elif progress < 0.75:
-                    durations.append(85)   # Gradual slowdown
-                elif progress < 0.92:
-                    durations.append(120)  # Fine deceleration
+                if progress < 0.15:
+                    durations.append(70)   # Fast start
+                elif progress < 0.50:
+                    durations.append(50)   # Very fast spinning
+                elif progress < 0.80:
+                    durations.append(75)   # Gradual slowdown
+                elif progress < 0.95:
+                    durations.append(100)  # Fine deceleration
                 else:
-                    durations.append(250)  # Slow precision landing
+                    durations.append(200)  # Smooth precision landing
             
+            # Save with maximum quality settings
             pil_frames[0].save(
                 output,
                 format='GIF',
                 save_all=True,
                 append_images=pil_frames[1:],
-                duration=durations,  # Variable frame timing
+                duration=durations,
                 loop=0,
-                optimize=True,
-                quality=90
+                optimize=False,  # Disable optimization for maximum quality
+                transparency=0,
+                disposal=2,  # Restore background for cleaner frames
+                interlace=False  # Disable interlacing for smoother playback
             )
         
         output.seek(0)
