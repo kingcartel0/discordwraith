@@ -181,6 +181,27 @@ class RaritySelectionView(discord.ui.View):
         self.user_id = user_id
         self.game = game
         
+        # Add rarity buttons
+        rarities = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']
+        rarity_emojis = {
+            'common': '⚪',
+            'uncommon': '🟢',
+            'rare': '🔵',
+            'epic': '🟣',
+            'legendary': '🟠',
+            'mythic': '🔴'
+        }
+        
+        for rarity in rarities:
+            emoji = rarity_emojis.get(rarity, '⚫')
+            button = discord.ui.Button(
+                label=f"{emoji} {rarity.title()}",
+                style=discord.ButtonStyle.secondary,
+                custom_id=f"rarity_{rarity}"
+            )
+            button.callback = self.create_rarity_callback(rarity)
+            self.add_item(button)
+        
     async def check_bot_manager_permissions(self, interaction: discord.Interaction) -> bool:
         """Check if user has bot manager permissions"""
         # Check if user is server admin
@@ -204,27 +225,6 @@ class RaritySelectionView(discord.ui.View):
             
         await interaction.response.send_message("Only bot managers can generate prizes. You need Administrator permission or the Bot Manager role.", ephemeral=True)
         return False
-        
-        # Add rarity buttons
-        rarities = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']
-        rarity_emojis = {
-            'common': '⚪',
-            'uncommon': '🟢',
-            'rare': '🔵',
-            'epic': '🟣',
-            'legendary': '🟠',
-            'mythic': '🔴'
-        }
-        
-        for rarity in rarities:
-            emoji = rarity_emojis.get(rarity, '⚫')
-            button = discord.ui.Button(
-                label=f"{emoji} {rarity.title()}",
-                style=discord.ButtonStyle.secondary,
-                custom_id=f"rarity_{rarity}"
-            )
-            button.callback = self.create_rarity_callback(rarity)
-            self.add_item(button)
     
     def create_rarity_callback(self, rarity: str):
         async def callback(interaction: discord.Interaction):
