@@ -77,13 +77,13 @@ class FakeCasinoMainView(discord.ui.View):
         
         embed.add_field(
             name="Fake Bitcoin (BTC)",
-            value=f"{wallet['fake_btc']:.8f} Fake BTC",
+            value=f"{wallet['primary_currency']:.8f} {currency_config.get_primary_currency_name()}",
             inline=True
         )
         
         embed.add_field(
             name="Fake Ethereum (ETH)", 
-            value=f"{wallet['fake_eth']:.8f} Fake ETH",
+            value=f"{wallet.get('secondary_currency', 0.0):.8f} {currency_config.get_secondary_currency_name()}",
             inline=True
         )
         

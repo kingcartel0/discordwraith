@@ -228,7 +228,7 @@ class AddPrizeModal(discord.ui.Modal):
         
         self.prize_value = discord.ui.TextInput(
             label="Prize Value (JSON)",
-            placeholder='{"currency": "fake_btc", "amount": 0.001} or {"role_id": 123456789}',
+            placeholder='{"currency": "primary_currency", "amount": 0.001} or {"role_id": 123456789}',
             style=discord.TextStyle.paragraph,
             max_length=1000,
             required=True
