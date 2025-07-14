@@ -483,8 +483,11 @@ class LootboxCommands:
         
     async def is_bot_manager(self, user_id: int, guild_id: int) -> bool:
         """Check if user is a bot manager"""
-        # Check if user has bot manager role or is the specific bot manager
-        if user_id == 1361945247331913850:
+        # Use the main bot manager function for consistency
+        from bot import is_bot_manager as main_is_bot_manager
+        
+        # Check main bot manager function first
+        if main_is_bot_manager(user_id):
             return True
             
         # Check for bot manager role
