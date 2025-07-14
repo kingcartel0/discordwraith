@@ -493,12 +493,14 @@ class LootboxSystem:
             frames.append(frame_image)
             
         # Generate final screenshot when animation ends with winning card highlighted
+        print(f"DEBUG: Creating final screenshot for prize: {final_prize['name']}")
         final_screenshot = await self.create_final_screenshot(reel_items, final_offset, final_prize)
+        print(f"DEBUG: Final screenshot created, size: {len(final_screenshot)} bytes")
         
-        # Create animated GIF with final screenshot
-        animation_gif = await self.create_winner_animation_gif(frames, final_screenshot)
+        # Return just the static final screenshot instead of animated GIF
+        print(f"DEBUG: Returning static final screenshot instead of animated GIF")
         
-        return frames, animation_gif
+        return frames, final_screenshot
         
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float) -> bytes:
         """Create a single frame of the spinning reel"""
@@ -601,6 +603,8 @@ class LootboxSystem:
     
     async def create_final_screenshot(self, reel_items: List[dict], final_offset: float, final_prize: dict) -> bytes:
         """Create a beautiful screenshot of the winning card with premium effects"""
+        print(f"DEBUG: Creating final screenshot for prize: {final_prize.get('name', 'Unknown')}")
+        
         # Create a focused image showing just the winning area
         screenshot_width = 400
         screenshot_height = 300
@@ -608,47 +612,72 @@ class LootboxSystem:
         # Create premium background - try to use server banner first
         img = Image.new('RGBA', (screenshot_width, screenshot_height), (15, 15, 25, 255))
         draw = ImageDraw.Draw(img)
+        print(f"DEBUG: Created base screenshot image ({screenshot_width}x{screenshot_height})")
         
         # Try to get server banner as background
         banner_loaded = False
         try:
+            print(f"DEBUG: Attempting to load server banner for guild {getattr(self, 'current_guild_id', 'Unknown')}")
+            
             # Get the bot instance to access guild information
-            if hasattr(self, 'bot') and self.bot:
+            if hasattr(self, 'bot') and self.bot and hasattr(self.bot, 'guilds'):
+                print(f"DEBUG: Bot has {len(self.bot.guilds)} guilds")
+                
                 # Find the guild from the bot's guilds
                 guild = None
-                for g in self.bot.guilds:
-                    if g.id == getattr(self, 'current_guild_id', None):
-                        guild = g
-                        break
+                target_guild_id = getattr(self, 'current_guild_id', None)
                 
-                # Use server banner if available
-                if guild and guild.banner:
-                    import aiohttp
-                    banner_url = guild.banner.url
+                if target_guild_id:
+                    for g in self.bot.guilds:
+                        if g.id == target_guild_id:
+                            guild = g
+                            break
                     
-                    try:
-                        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=5)) as session:
-                            async with session.get(banner_url) as response:
-                                if response.status == 200:
-                                    banner_data = await response.read()
-                                    banner_img = Image.open(io.BytesIO(banner_data))
-                                    
-                                    # Resize banner to fit screenshot
-                                    banner_img = banner_img.resize((screenshot_width, screenshot_height), Image.Resampling.LANCZOS)
-                                    
-                                    # Convert to RGBA if needed
-                                    if banner_img.mode != 'RGBA':
-                                        banner_img = banner_img.convert('RGBA')
-                                    
-                                    # Use banner as background
-                                    img.paste(banner_img, (0, 0))
-                                    banner_loaded = True
-                                    print(f"Successfully loaded server banner for guild {guild.name}")
-                    except Exception as banner_error:
-                        print(f"Error loading banner from {banner_url}: {banner_error}")
-                        banner_loaded = False
+                    if guild:
+                        print(f"DEBUG: Found guild: {guild.name}")
+                        
+                        # Use server banner if available
+                        if guild.banner:
+                            import aiohttp
+                            banner_url = guild.banner.url
+                            print(f"DEBUG: Attempting to download banner from: {banner_url}")
+                            
+                            try:
+                                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+                                    async with session.get(banner_url) as response:
+                                        if response.status == 200:
+                                            banner_data = await response.read()
+                                            banner_img = Image.open(io.BytesIO(banner_data))
+                                            print(f"DEBUG: Banner downloaded successfully, size: {banner_img.size}")
+                                            
+                                            # Resize banner to fit screenshot
+                                            banner_img = banner_img.resize((screenshot_width, screenshot_height), Image.Resampling.LANCZOS)
+                                            
+                                            # Convert to RGBA if needed
+                                            if banner_img.mode != 'RGBA':
+                                                banner_img = banner_img.convert('RGBA')
+                                            
+                                            # Use banner as background
+                                            img.paste(banner_img, (0, 0))
+                                            banner_loaded = True
+                                            print(f"DEBUG: Successfully loaded server banner for guild {guild.name}")
+                                        else:
+                                            print(f"DEBUG: Failed to download banner, status: {response.status}")
+                            except Exception as banner_error:
+                                print(f"DEBUG: Error loading banner from {banner_url}: {banner_error}")
+                                banner_loaded = False
+                        else:
+                            print(f"DEBUG: Guild {guild.name} has no banner")
+                    else:
+                        print(f"DEBUG: Guild with ID {target_guild_id} not found in bot.guilds")
+                else:
+                    print(f"DEBUG: No current_guild_id set")
+            else:
+                print(f"DEBUG: Bot instance not available or has no guilds")
         except Exception as e:
-            print(f"Error loading server banner: {e}")
+            print(f"DEBUG: Error in banner loading process: {e}")
+            import traceback
+            traceback.print_exc()
         
         # Apply gradient overlay on top of banner (or create gradient if no banner)
         overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
@@ -847,11 +876,15 @@ class LootboxSystem:
         
         draw.text((secondary_x, secondary_y), secondary_text, fill=(255, 255, 255, 255), font=secondary_font)
         
+        print(f"DEBUG: Finished drawing all final screenshot elements")
+        
         # Convert to bytes
         buffer = io.BytesIO()
         img.save(buffer, format='PNG')
         buffer.seek(0)
-        return buffer.getvalue()
+        screenshot_bytes = buffer.getvalue()
+        print(f"DEBUG: Final screenshot converted to bytes, size: {len(screenshot_bytes)} bytes")
+        return screenshot_bytes
         
     async def draw_premium_default_icon(self, draw, item: dict, x: int, y: int, width: int, height: int, rarity: dict):
         """Draw a premium default icon for items without custom images"""
@@ -1144,9 +1177,30 @@ class LootboxSystem:
     async def create_winner_animation_gif(self, frames: List[bytes], final_screenshot: bytes) -> bytes:
         """Create animated GIF that includes spinning animation plus final screenshot with server banner"""
         try:
+            print(f"DEBUG: Starting GIF creation with {len(frames)} animation frames")
+            
+            # Add timeout to prevent hanging
+            import asyncio
+            return await asyncio.wait_for(self._create_gif_internal(frames, final_screenshot), timeout=30.0)
+            
+        except asyncio.TimeoutError:
+            print(f"ERROR: GIF creation timed out after 30 seconds")
+            # Return just the final screenshot as fallback
+            return final_screenshot
+        except Exception as e:
+            print(f"ERROR: Error creating winner animation GIF: {e}")
+            import traceback
+            traceback.print_exc()
+            # Fallback to regular final screenshot
+            return final_screenshot
+    
+    async def _create_gif_internal(self, frames: List[bytes], final_screenshot: bytes) -> bytes:
+        """Internal method for GIF creation with timeout protection"""
+        try:
+            
             # Load animation frames
             animation_frames = []
-            for frame_data in frames:
+            for i, frame_data in enumerate(frames):
                 frame_image = Image.open(io.BytesIO(frame_data))
                 # Convert to RGB for GIF compatibility
                 if frame_image.mode == 'RGBA':
@@ -1154,20 +1208,24 @@ class LootboxSystem:
                     bg.paste(frame_image, mask=frame_image.split()[-1])
                     frame_image = bg
                 animation_frames.append(frame_image)
+            print(f"DEBUG: Loaded {len(animation_frames)} animation frames")
             
             # Load final screenshot
             final_image = Image.open(io.BytesIO(final_screenshot))
+            print(f"DEBUG: Final screenshot size: {final_image.size}, mode: {final_image.mode}")
             if final_image.mode == 'RGBA':
                 bg = Image.new('RGB', final_image.size, (20, 20, 20))
                 bg.paste(final_image, mask=final_image.split()[-1])
                 final_image = bg
+            print(f"DEBUG: Final screenshot converted to RGB")
             
             # Create complete animation sequence
             all_frames = animation_frames.copy()
             
-            # Add final screenshot frames (hold for 8 seconds for better visibility)
-            for _ in range(80):  # 80 frames * 100ms = 8 seconds
+            # Add final screenshot frames (hold for 3 seconds for better visibility but faster processing)
+            for _ in range(30):  # 30 frames * 100ms = 3 seconds
                 all_frames.append(final_image)
+            print(f"DEBUG: Total frames in GIF: {len(all_frames)} ({len(animation_frames)} animation + 30 final screenshot)")
             
             # Create animated GIF with different timings
             output = io.BytesIO()
@@ -1187,11 +1245,14 @@ class LootboxSystem:
                 else:
                     durations.append(250)  # Slow precision landing
             
-            # Final screenshot frames: 100ms each (total 8 seconds)
-            for i in range(80):
+            # Final screenshot frames: 100ms each (total 3 seconds)
+            for i in range(30):
                 durations.append(100)
             
-            # Save as animated GIF
+            print(f"DEBUG: Frame durations: {len(durations)} durations for {len(all_frames)} frames")
+            
+            # Save as animated GIF with better optimization
+            print(f"DEBUG: Starting GIF save operation...")
             all_frames[0].save(output,
                              format='GIF',
                              save_all=True,
@@ -1199,13 +1260,18 @@ class LootboxSystem:
                              duration=durations,
                              loop=0,
                              optimize=True,
-                             quality=90)
+                             quality=85)  # Slightly reduced quality for faster processing
+            print(f"DEBUG: GIF save operation completed")
             
             output.seek(0)
-            return output.getvalue()
+            gif_bytes = output.getvalue()
+            print(f"DEBUG: GIF successfully created, final size: {len(gif_bytes)} bytes")
+            return gif_bytes
             
         except Exception as e:
-            print(f"Error creating winner animation GIF: {e}")
+            print(f"ERROR: Error creating winner animation GIF: {e}")
+            import traceback
+            traceback.print_exc()
             # Fallback to regular final screenshot
             return final_screenshot
         
