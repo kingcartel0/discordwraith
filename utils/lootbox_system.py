@@ -798,7 +798,7 @@ class LootboxSystem:
         if not ai_artwork_used:
             await self.draw_premium_default_icon(draw, final_prize, card_x + 10, image_y, card_width - 20, image_area_height, rarity)
         
-        # Draw premium item name
+        # Draw premium item name - positioned BELOW the card to prevent overlap
         try:
             font_large = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
             font_small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 12)
@@ -806,9 +806,9 @@ class LootboxSystem:
             font_large = ImageFont.load_default()
             font_small = ImageFont.load_default()
         
-        # Item name with premium styling
+        # Item name with premium styling - positioned below the card
         name_text = final_prize['name']
-        name_y = image_y + image_area_height + 20
+        name_y = card_y + card_height + 10  # Position below the card
         
         # Draw text with premium outline
         name_bbox = draw.textbbox((0, 0), name_text, font=font_large)
@@ -841,17 +841,17 @@ class LootboxSystem:
         # Draw rarity text with rarity color
         draw.text((rarity_x, rarity_y), rarity_text, fill=(*self.hex_to_rgb(rarity['glow']), 255), font=font_small)
         
-        # Add huge prominent "WINNER!" text - positioned above the card
+        # Add huge prominent "WINNER!" text - positioned well above the card
         winner_text = "🏆 WINNER! 🏆"
         try:
-            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 28)
+            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 32)
         except:
             winner_font = ImageFont.load_default()
         
         winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
         winner_width = winner_bbox[2] - winner_bbox[0]
         winner_x = (screenshot_width - winner_width) // 2
-        winner_y = card_y - 80  # Position above the card
+        winner_y = max(20, card_y - 100)  # Position well above the card with minimum margin
         
         # Draw massive gold glow for winner text
         for dx in [-4, -3, -2, -1, 0, 1, 2, 3, 4]:
@@ -866,14 +866,14 @@ class LootboxSystem:
         # Add secondary winner text below - positioned between winner text and card
         secondary_text = "CONGRATULATIONS!"
         try:
-            secondary_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
+            secondary_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
         except:
             secondary_font = ImageFont.load_default()
         
         secondary_bbox = draw.textbbox((0, 0), secondary_text, font=secondary_font)
         secondary_width = secondary_bbox[2] - secondary_bbox[0]
         secondary_x = (screenshot_width - secondary_width) // 2
-        secondary_y = winner_y + 35  # Position between winner text and card
+        secondary_y = winner_y + 50  # Position between winner text and card with more spacing
         
         # Draw secondary text with glow
         for dx in [-2, -1, 0, 1, 2]:
