@@ -365,39 +365,58 @@ class LootboxOpenView(discord.ui.View):
             print(f"DEBUG: About to show winner display...")
             winner_shown = False
             
-            # Method 1: Show winner card image if available
-            if winner_card_data:
-                try:
-                    # Try to upload winner card to CDN
-                    from utils.image_host import ImageHostManager
-                    image_host = ImageHostManager()
+            # Method 1: Show winner card image using the existing final screenshot system
+            try:
+                # Set the guild ID for server banner loading
+                self.lootbox_system.current_guild_id = interaction.guild_id
+                
+                # Use the existing lootbox system's final screenshot method
+                final_screenshot = await self.lootbox_system.create_final_screenshot(
+                    reel_items=[],  # Not needed for final screenshot
+                    final_offset=0.0,  # Not needed for final screenshot
+                    final_prize=prize
+                )
+                
+                if final_screenshot:
+                    print(f"DEBUG: Final screenshot generated successfully")
                     
+                    # Try to upload to CDN first
                     try:
-                        cdn_url = await image_host.upload_winner_card(winner_card_data)
+                        from utils.image_host import ImageHostManager
+                        image_host = ImageHostManager()
+                        cdn_url = await image_host.upload_animation(final_screenshot)
+                        
                         if cdn_url:
                             winner_embed.set_image(url=cdn_url)
                             await message.edit(content="", embed=winner_embed, attachments=[])
-                            print(f"DEBUG: Winner display with card shown via CDN")
+                            print(f"DEBUG: Winner display with screenshot shown via CDN")
                             winner_shown = True
                         else:
                             raise Exception("CDN upload failed")
+                            
                     except Exception as cdn_error:
                         print(f"DEBUG: CDN upload failed, trying Discord attachment...")
+                        
                         # Try Discord attachment
                         try:
                             winner_file = discord.File(
-                                io.BytesIO(winner_card_data),
-                                filename="winner_card.png"
+                                io.BytesIO(final_screenshot),
+                                filename="winner_screenshot.png"
                             )
-                            winner_embed.set_image(url="attachment://winner_card.png")
+                            winner_embed.set_image(url="attachment://winner_screenshot.png")
                             await message.edit(content="", embed=winner_embed, attachments=[winner_file])
-                            print(f"DEBUG: Winner display with card shown via Discord attachment")
+                            print(f"DEBUG: Winner display with screenshot shown via Discord attachment")
                             winner_shown = True
                         except Exception as attach_error:
                             print(f"DEBUG: Discord attachment failed: {attach_error}")
                             
-                except Exception as card_display_error:
-                    print(f"DEBUG: Winner card display failed: {card_display_error}")
+                else:
+                    print(f"DEBUG: Final screenshot generation failed - no data returned")
+                    
+            except Exception as screenshot_error:
+                print(f"DEBUG: Final screenshot generation failed: {screenshot_error}")
+                import traceback
+                traceback.print_exc()
             
             # Method 2: Fallback to embed only if card failed
             if not winner_shown:
