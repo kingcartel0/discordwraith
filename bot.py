@@ -10473,11 +10473,11 @@ async def casino_command(interaction: discord.Interaction):
         
         # Show appropriate balance based on mode
         if is_fake_mode:
-            fake_btc_balance = mode_settings.get('fake_btc_balance', 1.0)
-            fake_eth = mode_settings.get('fake_eth_balance', 10.0)
+            primary_balance = mode_settings.get('primary_currency_balance', 1.0)
+            currency_name = currency_config.get_primary_currency_name()
             embed.add_field(
                 name="💰 Your Practice Balance",
-                value=f"₿ {fake_btc_balance:.6f} BTC (Fake)\nΞ {fake_eth:.6f} ETH (Fake)",
+                value=f"💰 {primary_balance:.6f} {currency_name} (Practice)",
                 inline=True
             )
         else:
@@ -12680,7 +12680,7 @@ async def fake_transactions_command(interaction: discord.Interaction):
             for tx in transactions[:15]:  # Show last 15 transactions
                 amount_str = f"+{tx['amount']:.6f}" if tx['amount'] >= 0 else f"{tx['amount']:.6f}"
                 transaction_text += f"**{tx['transaction_type'].replace('_', ' ').title()}**\n"
-                transaction_text += f"{'📈' if tx['amount'] >= 0 else '📉'} {amount_str} fake {tx['currency'].upper()}\n"
+                transaction_text += f"{'📈' if tx['amount'] >= 0 else '📉'} {amount_str} {currency_config.get_primary_currency_name()}\n"
                 if tx['description']:
                     transaction_text += f"*{tx['description']}*\n"
                 transaction_text += f"<t:{int(datetime.fromisoformat(tx['created_at']).timestamp())}:R>\n\n"
@@ -12695,7 +12695,7 @@ async def fake_transactions_command(interaction: discord.Interaction):
             wallet = fake_currency_system.get_fake_wallet(interaction.user.id, interaction.guild.id)
             embed.add_field(
                 name="📊 Current Balance",
-                value=f"🟡 **{wallet['configured currency']:.6f} {currency_config.get_primary_currency_name()}**\n🔵 **{wallet['fake_eth']:.4f} {currency_config.get_secondary_currency_name()}**",
+                value=f"💰 **{wallet['primary_currency']:.6f} {currency_config.get_primary_currency_name()}**",
                 inline=True
             )
             embed.add_field(
@@ -13079,14 +13079,12 @@ async def crypto_info_command(interaction: discord.Interaction):
             real_eth_balance = user_balance.get('eth', 0.0)
         
         # Get user's fake currency balance with breakdown
-        fake_btc_balance = 0.0
-        fake_eth_balance = 0.0
+        fake_primary_balance = 0.0
         fake_total_balance = 0.0
         if fake_currency_system:
             fake_wallet = fake_currency_system.get_fake_wallet(interaction.user.id, interaction.guild.id)
-            fake_btc_balance = fake_wallet.get('fake_btc', 0.0)
-            fake_eth_balance = fake_wallet.get('fake_eth', 0.0)
-            fake_total_balance = fake_btc_balance + fake_eth_balance
+            fake_primary_balance = fake_wallet.get('primary_currency', 0.0)
+            fake_total_balance = fake_primary_balance
         
         # Create comprehensive embed
         embed = discord.Embed(
@@ -13144,9 +13142,7 @@ async def crypto_info_command(interaction: discord.Interaction):
             value=f"**Real BTC:** {real_btc_balance:.8f}\n"
                   f"**Real ETH:** {real_eth_balance:.8f}\n"
                   f"**Portfolio Value:** ${total_portfolio_value:.2f}\n"
-                  f"**{currency_config.get_primary_currency_name()}:** {fake_total_balance:.8f}\n"
-                  f"└ {currency_config.get_primary_currency_name()}: {fake_btc_balance:.8f}\n"
-                  f"└ {currency_config.get_secondary_currency_name()}: {fake_eth_balance:.8f}",
+                  f"**{currency_config.get_primary_currency_name()}:** {fake_primary_balance:.8f}",
             inline=True
         )
         

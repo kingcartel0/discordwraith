@@ -41,10 +41,7 @@ class CurrencyConfig:
             default_config = [
                 ('primary_currency_name', 'CARTEL Dollars', 'Primary currency display name'),
                 ('primary_currency_symbol', '₿', 'Primary currency symbol'),
-                ('primary_currency_code', 'fake_btc', 'Primary currency database code'),
-                ('secondary_currency_name', 'CARTEL Ethereum', 'Secondary currency display name'),
-                ('secondary_currency_symbol', 'Ξ', 'Secondary currency symbol'),
-                ('secondary_currency_code', 'fake_eth', 'Secondary currency database code'),
+                ('primary_currency_code', 'primary_currency', 'Primary currency database code'),
                 ('currency_precision', '8', 'Number of decimal places to show'),
                 ('currency_emoji', '💰', 'Default currency emoji for embeds'),
                 ('currency_theme', 'CARTEL', 'Currency theme name'),

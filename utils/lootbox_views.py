@@ -14,6 +14,9 @@ class LootboxOpenView(discord.ui.View):
         self.user = user
         self.is_opening = False
         
+        # Currency configuration for unified currency system
+        self.currency_config = CurrencyConfig()
+        
         # Add the view to the bot's persistent views
         if hasattr(lootbox_system, 'bot'):
             lootbox_system.bot.add_view(self)
@@ -164,9 +167,10 @@ class LootboxOpenView(discord.ui.View):
             # Add prize details based on type
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
+                currency_name = self.currency_config.get_primary_currency_name()
                 result_embed.add_field(
                     name="💰 Currency Awarded",
-                    value=f"You received **{prize_value['amount']:.8f} {prize_value['currency'].upper()}**!",
+                    value=f"You received **{prize_value['amount']:.8f} {currency_name}**!",
                     inline=True
                 )
             elif prize['prize_type'] == 'role':
@@ -199,7 +203,7 @@ class LootboxOpenView(discord.ui.View):
                 )
             
             result_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-            result_embed.set_footer(text=f"Cost: {result.get('cost_paid', 0):.8f} {self.lootbox_system.currency_config.get_currency_display_name(result.get('currency', 'configured currency'))}")
+            result_embed.set_footer(text=f"Cost: {result.get('cost_paid', 0):.8f} {self.lootbox_system.get_currency_display_name()}")
             
             await message.edit(embed=result_embed)
             
@@ -302,9 +306,10 @@ class LootboxOpenView(discord.ui.View):
             # Add what they actually received
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
+                currency_name = self.currency_config.get_primary_currency_name()
                 winner_embed.add_field(
                     name="💰 You Received",
-                    value=f"**{prize_value['amount']:.8f} {prize_value['currency'].upper()}**",
+                    value=f"**{prize_value['amount']:.8f} {currency_name}**",
                     inline=True
                 )
             elif prize['prize_type'] == 'role':
@@ -433,7 +438,8 @@ class LootboxOpenView(discord.ui.View):
                         prize_text = f"🏆 **WINNER!** {self.user.mention} won **{prize['name']}** ({rarity['name']} rarity)!"
                         if prize['prize_type'] == 'currency':
                             prize_value = prize['prize_value']
-                            prize_text += f"\n💰 Received: **{prize_value['amount']:.8f} {prize_value['currency'].upper()}**"
+                            currency_name = self.currency_config.get_primary_currency_name()
+                            prize_text += f"\n💰 Received: **{prize_value['amount']:.8f} {currency_name}**"
                         prize_text += f"\n📊 Remaining opens: {result['remaining_opens']}"
                         await message.edit(content=prize_text, embed=None, attachments=[])
                         print(f"DEBUG: Winner display shown via text fallback")
@@ -537,14 +543,8 @@ class LootboxOpenView(discord.ui.View):
                 # Use fake currency system
                 if hasattr(self.lootbox_system.bot, 'fake_currency_system'):
                     wallet = self.lootbox_system.bot.fake_currency_system.get_fake_wallet(user_id, guild_id)
-                    if currency == 'configured currency':
-                        return wallet.get('fake_btc', 0.0)
-                    elif currency == 'fake_eth':
-                        return wallet.get('fake_eth', 0.0)
-                    elif currency == 'cartel_dollars':
-                        return wallet.get('fake_btc', 0.0) + wallet.get('fake_eth', 0.0)
-                    else:
-                        return wallet.get('fake_btc', 0.0)
+                    # All currencies use the single primary currency
+                    return wallet.get('primary_currency', 0.0)
                 return 0.0
             else:
                 # Use real currency system
@@ -572,23 +572,8 @@ class LootboxOpenView(discord.ui.View):
             if currency.startswith('fake_') or currency == 'cartel_dollars':
                 # Use fake currency system
                 if hasattr(self.lootbox_system.bot, 'fake_currency_system'):
-                    if currency == 'configured currency':
-                        self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 'fake_btc', amount)
-                    elif currency == 'fake_eth':
-                        self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 'fake_eth', amount)
-                    elif currency == 'cartel_dollars':
-                        # For configured currency, deduct from configured currency first, then fake_eth
-                        wallet = self.lootbox_system.bot.fake_currency_system.get_fake_wallet(user_id, guild_id)
-                        fake_btc_balance = wallet.get('fake_btc', 0)
-                        if fake_btc_balance >= amount:
-                            self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 'fake_btc', amount)
-                        else:
-                            if fake_btc_balance > 0:
-                                self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 'fake_btc', fake_btc_balance)
-                                remaining_amount = amount - fake_btc_balance
-                                self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 'fake_eth', remaining_amount)
-                            else:
-                                self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 'fake_eth', amount)
+                    # All currencies use the single primary currency
+                    self.lootbox_system.bot.fake_currency_system.subtract_balance(user_id, guild_id, 'primary_currency', amount)
             else:
                 # Use real currency system
                 if hasattr(self.lootbox_system.bot, 'casino_system'):
@@ -606,13 +591,8 @@ class LootboxOpenView(discord.ui.View):
             if currency.startswith('fake_') or currency == 'cartel_dollars':
                 # Use fake currency system
                 if hasattr(self.lootbox_system.bot, 'fake_currency_system'):
-                    if currency == 'configured currency':
-                        self.lootbox_system.bot.fake_currency_system.add_balance(user_id, guild_id, 'fake_btc', amount)
-                    elif currency == 'fake_eth':
-                        self.lootbox_system.bot.fake_currency_system.add_balance(user_id, guild_id, 'fake_eth', amount)
-                    elif currency == 'cartel_dollars':
-                        # For configured currency, add to configured currency by default
-                        self.lootbox_system.bot.fake_currency_system.add_balance(user_id, guild_id, 'fake_btc', amount)
+                    # All currencies use the single primary currency
+                    self.lootbox_system.bot.fake_currency_system.add_balance(user_id, guild_id, 'primary_currency', amount)
             else:
                 # Use real currency system
                 if hasattr(self.lootbox_system.bot, 'casino_system'):
@@ -629,6 +609,9 @@ class LootboxManagementView(discord.ui.View):
         super().__init__(timeout=None)  # No timeout for persistent views
         self.lootbox_system = lootbox_system
         self.guild_id = guild_id
+        
+        # Currency configuration for unified currency system
+        self.currency_config = CurrencyConfig()
         
     @discord.ui.button(label="📦 Create Lootbox", style=discord.ButtonStyle.primary, emoji="📦", custom_id="lootbox_create_button")
     async def create_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -705,9 +688,10 @@ class LootboxManagementView(discord.ui.View):
         )
         
         for lootbox in lootboxes:
+            currency_name = self.lootbox_system.currency_config.get_primary_currency_name()
             embed.add_field(
                 name=f"📦 {lootbox['name']}",
-                value=f"💰 Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
+                value=f"💰 Cost: {lootbox['cost_amount']:.8f} {currency_name}\n"
                       f"🏆 Prizes: {lootbox['prize_count']}\n"
                       f"📅 Daily Limit: {lootbox['max_daily_opens']}",
                 inline=True
@@ -785,7 +769,7 @@ class CreateLootboxModal(discord.ui.Modal):
             print(f"DEBUG: Parsed cost: {cost_amount} {cost_currency}")
             
             # Validate currency
-            valid_currencies = ['configured currency', 'fake_eth', 'btc', 'eth', 'cartel_dollars']
+            valid_currencies = ['primary_currency', 'cartel_dollars']
             if cost_currency not in valid_currencies:
                 print(f"DEBUG: Invalid currency: {cost_currency}")
                 if not interaction.response.is_done():
@@ -821,9 +805,10 @@ class CreateLootboxModal(discord.ui.Modal):
                 color=0x00ff00
             )
             
+            currency_name = self.lootbox_system.currency_config.get_primary_currency_name()
             embed.add_field(
                 name="📦 Configuration",
-                value=f"💰 Cost: {cost_amount:.8f} {cost_currency.upper()}\n"
+                value=f"💰 Cost: {cost_amount:.8f} {currency_name}\n"
                       f"📅 Daily Limit: {daily_limit}\n"
                       f"🆔 ID: {lootbox_id}",
                 inline=False

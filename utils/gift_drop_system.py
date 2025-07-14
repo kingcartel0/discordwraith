@@ -11,6 +11,7 @@ import time
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 import discord
+from utils.currency_config import CurrencyConfig
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,9 @@ class GiftDropSystem:
         
         # Drop task tracking
         self.drop_tasks = {}  # guild_id -> asyncio.Task
+        
+        # Currency configuration for unified currency system
+        self.currency_config = CurrencyConfig()
     
     def get_db_connection(self):
         """Get database connection with proper configuration"""
@@ -196,6 +200,24 @@ class GiftDropSystem:
             logger.error(f"Error toggling drops: {e}")
             return False
     
+    def update_last_drop_time(self, guild_id: int, timestamp: float):
+        """Update the last drop time for a guild"""
+        try:
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                UPDATE drop_configs SET last_drop_time = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE guild_id = ?
+            ''', (timestamp, guild_id))
+            
+            conn.commit()
+            conn.close()
+            logger.info(f"Updated last drop time for guild {guild_id}")
+            
+        except Exception as e:
+            logger.error(f"Error updating last drop time: {e}")
+    
     async def create_drop(self, guild_id: int) -> bool:
         """Create a new gift drop in the configured channel"""
         if not self.bot or not self.fake_currency_system:
@@ -218,9 +240,10 @@ class GiftDropSystem:
             amount = round(random.uniform(config['min_amount'], config['max_amount']), 4)
             
             # Create drop embed
+            currency_name = self.currency_config.get_primary_currency_name()
             embed = discord.Embed(
-                title="💰 CARTEL Dollar Drop!",
-                description=f"**{amount:.4f} CARTEL Dollars** have been dropped!\n\nClick the button below to claim them!",
+                title=f"💰 {currency_name} Drop!",
+                description=f"**{amount:.4f} {currency_name}** have been dropped!\n\nClick the button below to claim them!",
                 color=0x00ff00,
                 timestamp=discord.utils.utcnow()
             )
@@ -269,9 +292,10 @@ class GiftDropSystem:
             }
             
             # Send debug log to lifecycle
-            await self.send_debug_log(guild_id, f"Gift drop created: {amount:.4f} CARTEL Dollars in {channel.mention}")
+            currency_name = self.currency_config.get_primary_currency_name()
+            await self.send_debug_log(guild_id, f"Gift drop created: {amount:.4f} {currency_name} in {channel.mention}")
             
-            logger.info(f"Created gift drop of {amount:.4f} CARTEL Dollars in {guild.name}")
+            logger.info(f"Created gift drop of {amount:.4f} {currency_name} in {guild.name}")
             return True
             
         except Exception as e:
@@ -319,21 +343,22 @@ class GiftDropSystem:
             conn.commit()
             conn.close()
             
-            # Add fake currency to user (CARTEL Dollars as BTC)
+            # Add fake currency to user (primary currency)
             if self.fake_currency_system:
-                self.fake_currency_system.add_balance(user_id, guild_id, 'btc', amount, 'Gift Drop Claim')
+                self.fake_currency_system.add_balance(user_id, guild_id, 'primary_currency', amount, 'Gift Drop Claim')
             
             # Remove from active tracking
             if message_id in self.active_drops:
                 del self.active_drops[message_id]
             
             # Send debug log to lifecycle
-            await self.send_debug_log(guild_id, f"Gift drop claimed: {amount:.4f} CARTEL Dollars by <@{user_id}>")
+            currency_name = self.currency_config.get_primary_currency_name()
+            await self.send_debug_log(guild_id, f"Gift drop claimed: {amount:.4f} {currency_name} by <@{user_id}>")
             
             return {
                 'success': True,
                 'amount': amount,
-                'currency': 'CARTEL Dollars'
+                'currency': currency_name
             }
             
         except Exception as e:
@@ -382,8 +407,33 @@ class GiftDropSystem:
         async def drop_loop():
             while True:
                 try:
-                    await asyncio.sleep(config['interval_minutes'] * 60)
-                    await self.create_drop(guild_id)
+                    # Get current config (in case it changed)
+                    current_config = self.get_drop_config(guild_id)
+                    if not current_config or not current_config['enabled']:
+                        break
+                    
+                    # Check time since last drop
+                    last_drop_time = current_config.get('last_drop_time', 0)
+                    current_time = time.time()
+                    time_since_last = current_time - last_drop_time
+                    interval_seconds = current_config['interval_minutes'] * 60
+                    
+                    if time_since_last >= interval_seconds:
+                        # Time to create a drop
+                        success = await self.create_drop(guild_id)
+                        if success:
+                            # Update last drop time
+                            self.update_last_drop_time(guild_id, current_time)
+                            # Wait the full interval before next drop
+                            await asyncio.sleep(interval_seconds)
+                        else:
+                            # If drop failed, wait 5 minutes before retry
+                            await asyncio.sleep(300)
+                    else:
+                        # Wait remaining time until next drop
+                        remaining_time = interval_seconds - time_since_last
+                        await asyncio.sleep(min(remaining_time, 60))  # Check every minute max
+                        
                 except asyncio.CancelledError:
                     break
                 except Exception as e:
@@ -394,7 +444,7 @@ class GiftDropSystem:
             self.drop_tasks[guild_id].cancel()
         
         self.drop_tasks[guild_id] = asyncio.create_task(drop_loop())
-        logger.info(f"Started drop task for guild {guild_id}")
+        logger.info(f"Started drop task for guild {guild_id} with {config['interval_minutes']} minute intervals")
     
     def restart_drop_task(self, guild_id: int):
         """Restart drop task for a guild"""
