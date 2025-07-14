@@ -302,50 +302,6 @@ class LootboxOpenView(discord.ui.View):
                 except Exception as gif_error:
                     print(f"DEBUG: Error displaying GIF animation: {gif_error}")
                     # Fallback to regular embed if GIF fails
-                        
-                        # Add prize information
-                        rarity_emojis = {
-                            'common': '⚪',
-                            'uncommon': '🟢', 
-                            'rare': '🔵',
-                            'epic': '🟣',
-                            'legendary': '🟠',
-                            'mythic': '🔴'
-                        }
-                        
-                        prize = result['prize']
-                        rarity_emoji = rarity_emojis.get(prize['rarity'], '⚪')
-                        
-                        screenshot_embed.add_field(
-                            name=f"{rarity_emoji} {prize['name']}",
-                            value=f"**{prize['rarity'].title()}** - {prize['description']}",
-                            inline=False
-                        )
-                        
-                        # Add cost and remaining opens
-                        screenshot_embed.add_field(
-                            name="💰 Cost Paid",
-                            value=f"{result['cost_paid']:.8f} {result['currency']}",
-                            inline=True
-                        )
-                        
-                        screenshot_embed.add_field(
-                            name="🔄 Remaining Opens",
-                            value=f"{result['remaining_opens']} opens left today",
-                            inline=True
-                        )
-                        
-                        # Add screenshot
-                        screenshot_file = discord.File(
-                            io.BytesIO(result['final_screenshot']),
-                            filename="winning_card.png"
-                        )
-                        screenshot_embed.set_image(url="attachment://winning_card.png")
-                        
-                        await message.edit(embed=screenshot_embed, attachments=[screenshot_file])
-                        
-                except Exception as e:
-                    print(f"Error sending animation/screenshot: {e}")
                     await message.edit(embed=result_embed)
             else:
                 await message.edit(embed=result_embed)
