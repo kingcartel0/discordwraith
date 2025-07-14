@@ -208,8 +208,54 @@ class LootboxOpenView(discord.ui.View):
         try:
             print(f"DEBUG: show_animated_result called with result keys: {list(result.keys()) if result else 'None'}")
             
-            # Wait for animation duration
-            await asyncio.sleep(2.0)
+            # First, show the spinning animation if available
+            if result.get('animation_gif'):
+                print(f"DEBUG: Showing spinning animation first...")
+                try:
+                    # Create spinning animation embed
+                    spinning_embed = discord.Embed(
+                        title="🎰 Spinning Lootbox",
+                        description=f"**{self.user.mention}** is opening a **{result['lootbox_name']}** lootbox...",
+                        color=0xFFD700
+                    )
+                    spinning_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
+                    
+                    # Try to upload GIF to CDN or use Discord attachment
+                    from utils.image_host import ImageHostManager
+                    image_host = ImageHostManager()
+                    
+                    gif_size = len(result['animation_gif'])
+                    print(f"DEBUG: Animated GIF size: {gif_size/1024/1024:.1f}MB")
+                    
+                    try:
+                        cdn_url = await image_host.upload_lootbox_animation(result['animation_gif'])
+                        if cdn_url:
+                            spinning_embed.set_image(url=cdn_url)
+                            await message.edit(embed=spinning_embed)
+                            print(f"DEBUG: Spinning animation displayed via CDN")
+                        else:
+                            raise Exception("CDN upload failed")
+                    except Exception as cdn_error:
+                        print(f"DEBUG: CDN upload failed: {cdn_error}, using Discord attachment")
+                        if gif_size <= 20 * 1024 * 1024:  # 20MB limit
+                            gif_file = discord.File(
+                                io.BytesIO(result['animation_gif']),
+                                filename="lootbox_spinning.gif"
+                            )
+                            spinning_embed.set_image(url="attachment://lootbox_spinning.gif")
+                            await message.edit(embed=spinning_embed, attachments=[gif_file])
+                            print(f"DEBUG: Spinning animation displayed via Discord attachment")
+                        
+                    # Wait for animation to play (GIF duration)
+                    await asyncio.sleep(6.0)  # Give time for animation to play
+                    
+                except Exception as spin_error:
+                    print(f"DEBUG: Error showing spinning animation: {spin_error}")
+                    # Continue to winner display even if spinning fails
+                    await asyncio.sleep(2.0)
+            else:
+                print(f"DEBUG: No spinning animation available")
+                await asyncio.sleep(2.0)
             
             # Debug: Check what we got in the result
             print(f"DEBUG: Result data: {result}")
@@ -284,28 +330,22 @@ class LootboxOpenView(discord.ui.View):
                 inline=True
             )
             
-            result_embed.add_field(
-                name="📅 Daily Opens Remaining",
-                value=f"{result['remaining_opens']} opens left today",
-                inline=True
-            )
-            
             # Add rarity glow effect
             result_embed.set_footer(text=f"Rarity: {rarity['name']} • {rarity['chance']}% chance")
             result_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
             
-            # Display the static winner screenshot with server banner
-            print(f"DEBUG: Checking for winner screenshot in result...")
-            if result.get('animation_gif'):  # Note: still called animation_gif for backwards compatibility
-                screenshot_size = len(result['animation_gif'])
-                print(f"DEBUG: Found winner screenshot, size: {screenshot_size} bytes ({screenshot_size/1024/1024:.1f}MB)")
+            # Display the animated GIF
+            print(f"DEBUG: Checking for animated GIF in result...")
+            if result.get('animation_gif'):
+                gif_size = len(result['animation_gif'])
+                print(f"DEBUG: Found animated GIF, size: {gif_size} bytes ({gif_size/1024/1024:.1f}MB)")
                 
-                # Try to upload to CDN first for better performance (for large images)
+                # Try to upload to CDN first for better performance (for large GIFs)
                 from utils.image_host import ImageHostManager
                 image_host = ImageHostManager()
                 
                 # Use CDN by default for faster loading speeds - prioritize CDN for all files
-                print(f"DEBUG: Screenshot ({screenshot_size/1024/1024:.1f}MB), attempting CDN upload for faster loading...")
+                print(f"DEBUG: Animated GIF ({gif_size/1024/1024:.1f}MB), attempting CDN upload for faster loading...")
                 
                 try:
                     cdn_url = await image_host.upload_lootbox_animation(result['animation_gif'])
@@ -330,40 +370,40 @@ class LootboxOpenView(discord.ui.View):
                 except Exception as cdn_error:
                     print(f"DEBUG: Error uploading to CDN: {cdn_error}")
                 
-                # Check if screenshot is too large for Discord (25MB limit, but be conservative)
-                if screenshot_size > 20 * 1024 * 1024:  # 20MB limit
-                    print(f"DEBUG: Screenshot too large ({screenshot_size/1024/1024:.1f}MB), falling back to embed")
+                # Check if GIF is too large for Discord (25MB limit, but be conservative)
+                if gif_size > 20 * 1024 * 1024:  # 20MB limit
+                    print(f"DEBUG: GIF too large ({gif_size/1024/1024:.1f}MB), falling back to embed")
                     result_embed.add_field(
                         name="🏆 Winner",
-                        value="Winner screenshot too large to display, but you won!",
+                        value="Winner animation too large to display, but you won!",
                         inline=False
                     )
                     await message.edit(embed=result_embed)
                     return
                 
                 try:
-                    screenshot_file = discord.File(
+                    gif_file = discord.File(
                         io.BytesIO(result['animation_gif']),
-                        filename="lootbox_winner.png"
+                        filename="lootbox_animation.gif"
                     )
-                    result_embed.set_image(url="attachment://lootbox_winner.png")
+                    result_embed.set_image(url="attachment://lootbox_animation.gif")
                     
                     # Update the embed with premium styling but keep all the original content
                     result_embed.title = "🎰 LOOTBOX WINNER!"
                     result_embed.description = f"**{self.user.mention}** won from **{result['lootbox_name']}**!"
                     result_embed.color = rarity['color']
                     
-                    print(f"DEBUG: About to edit message with winner screenshot...")
-                    await message.edit(embed=result_embed, attachments=[screenshot_file])
-                    print(f"DEBUG: Successfully edited message with winner screenshot")
+                    print(f"DEBUG: About to edit message with animated GIF...")
+                    await message.edit(embed=result_embed, attachments=[gif_file])
+                    print(f"DEBUG: Successfully edited message with animated GIF")
                     
-                    # The screenshot shows the winner with server banner - no need to replace the embed
-                    print(f"DEBUG: Winner screenshot with server banner displayed via Discord attachment")
+                    # The GIF includes the spinning animation and winner screen
+                    print(f"DEBUG: Animated GIF with winner screen displayed via Discord attachment")
                     return
                     
-                except Exception as screenshot_error:
-                    print(f"DEBUG: Error displaying winner screenshot: {screenshot_error}")
-                    # Fallback to regular embed if screenshot fails
+                except Exception as gif_error:
+                    print(f"DEBUG: Error displaying animated GIF: {gif_error}")
+                    # Fallback to regular embed if GIF fails
                     await message.edit(embed=result_embed)
             else:
                 print(f"DEBUG: No animation_gif found, using regular embed")

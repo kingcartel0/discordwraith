@@ -497,11 +497,91 @@ class LootboxSystem:
         final_screenshot = await self.create_final_screenshot(reel_items, final_offset, final_prize)
         print(f"DEBUG: Final screenshot created, size: {len(final_screenshot)} bytes")
         
-        # Return just the static final screenshot instead of animated GIF
-        print(f"DEBUG: Returning static final screenshot instead of animated GIF")
+        # Create animated GIF from frames
+        print(f"DEBUG: Creating animated GIF from {len(frames)} frames...")
+        animated_gif = await self.create_animated_gif(frames)
+        print(f"DEBUG: Animated GIF created, size: {len(animated_gif)} bytes")
         
-        return frames, final_screenshot
+        return frames, animated_gif
         
+    async def create_animated_gif(self, frames: List[bytes]) -> bytes:
+        """Create an animated GIF from frame data"""
+        import io
+        from PIL import Image
+        
+        try:
+            # Convert frames to PIL Images
+            pil_frames = []
+            for frame_data in frames:
+                frame_img = Image.open(io.BytesIO(frame_data))
+                pil_frames.append(frame_img)
+            
+            # Create animated GIF
+            gif_buffer = io.BytesIO()
+            
+            # Save with optimized settings for Discord
+            pil_frames[0].save(
+                gif_buffer,
+                format='GIF',
+                save_all=True,
+                append_images=pil_frames[1:],
+                duration=80,  # 80ms per frame for smooth animation
+                loop=0,
+                optimize=True
+            )
+            
+            gif_buffer.seek(0)
+            return gif_buffer.getvalue()
+            
+        except Exception as e:
+            print(f"Error creating animated GIF: {e}")
+            # Return the final screenshot if GIF creation fails
+            return frames[-1] if frames else b''
+    
+    def crop_artwork_for_card(self, artwork: Image.Image, card_width: int, card_height: int) -> Image.Image:
+        """Crop AI artwork to fit naturally in card frame without stretching"""
+        try:
+            # Get original dimensions
+            orig_width, orig_height = artwork.size
+            
+            # Calculate aspect ratios
+            artwork_aspect = orig_width / orig_height
+            card_aspect = card_width / card_height
+            
+            # Determine how to crop to maintain natural proportions
+            if artwork_aspect > card_aspect:
+                # Artwork is wider than card - crop sides
+                new_height = orig_height
+                new_width = int(orig_height * card_aspect)
+                
+                # Center crop horizontally
+                left = (orig_width - new_width) // 2
+                top = 0
+                right = left + new_width
+                bottom = new_height
+                
+            else:
+                # Artwork is taller than card - crop top/bottom
+                new_width = orig_width
+                new_height = int(orig_width / card_aspect)
+                
+                # Center crop vertically
+                left = 0
+                top = (orig_height - new_height) // 2
+                right = new_width
+                bottom = top + new_height
+            
+            # Crop the artwork
+            cropped = artwork.crop((left, top, right, bottom))
+            
+            # Resize to exact card dimensions
+            return cropped.resize((card_width, card_height), Image.Resampling.LANCZOS)
+            
+        except Exception as e:
+            print(f"Error cropping artwork: {e}")
+            # Fallback to simple resize
+            return artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
+    
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float) -> bytes:
         """Create a single frame of the spinning reel"""
         # Create image
@@ -745,8 +825,8 @@ class LootboxSystem:
                 try:
                     # Load AI artwork
                     ai_artwork = Image.open(ai_artwork_path)
-                    # Resize to fill entire card exactly like prize card generator
-                    ai_artwork = ai_artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
+                    # Crop and resize AI artwork to fit naturally in card frame
+                    ai_artwork = self.crop_artwork_for_card(ai_artwork, card_width, card_height)
                     
                     # Convert to RGBA if needed
                     if ai_artwork.mode != 'RGBA':
@@ -1185,8 +1265,8 @@ class LootboxSystem:
                 try:
                     # Load AI artwork
                     ai_artwork = Image.open(ai_artwork_path)
-                    # Resize to fill most of the card space in the animation reel
-                    ai_artwork = ai_artwork.resize((self.item_width - 20, image_area_height), Image.Resampling.LANCZOS)
+                    # Crop and resize AI artwork to fit naturally in animation reel
+                    ai_artwork = self.crop_artwork_for_card(ai_artwork, self.item_width - 20, image_area_height)
                     
                     # Apply Discord-themed gradient overlay for text visibility
                     overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
