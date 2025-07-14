@@ -7847,7 +7847,7 @@ async def slash_bot_status(interaction: discord.Interaction):
             logger.error(f"Failed to send error response: {followup_error}")
 
 # Bot Manager System - Uses database for persistence
-BOT_OWNER_ID = 272659147974148096  # Hardcoded bot owner ID
+BOT_OWNER_ID = 1361945247331913850  # Bot owner ID - must match across all files
 
 def is_bot_manager(user_id: int) -> bool:
     """Check if user is a bot manager or bot owner"""

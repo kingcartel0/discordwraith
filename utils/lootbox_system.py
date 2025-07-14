@@ -745,8 +745,14 @@ class LootboxSystem:
                                             banner_img = Image.open(io.BytesIO(banner_data))
                                             print(f"DEBUG: Banner downloaded successfully, size: {banner_img.size}")
                                             
-                                            # Resize banner to fit screenshot
-                                            banner_img = banner_img.resize((screenshot_width, screenshot_height), Image.Resampling.LANCZOS)
+                                            # Resize banner to be wider for better embed fill
+                                            # Make banner 1.5x wider than screenshot to fill Discord embed better
+                                            banner_width = int(screenshot_width * 1.5)
+                                            banner_img = banner_img.resize((banner_width, screenshot_height), Image.Resampling.LANCZOS)
+                                            
+                                            # Center crop to screenshot width to maintain positioning
+                                            crop_x = (banner_width - screenshot_width) // 2
+                                            banner_img = banner_img.crop((crop_x, 0, crop_x + screenshot_width, screenshot_height))
                                             
                                             # Convert to RGBA if needed
                                             if banner_img.mode != 'RGBA':
