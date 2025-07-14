@@ -1040,8 +1040,27 @@ class LootboxSystem:
         # Apply reflection mask to make it fade out
         card_reflection.putalpha(reflection_mask)
         
-        # Paste the main card onto the main image
-        img.paste(card_img, (card_x, card_y), card_img)
+        # Add vertical shine effect to the card before pasting
+        shine_overlay = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
+        shine_draw = ImageDraw.Draw(shine_overlay)
+        
+        # Create vertical shine gradient (left to right)
+        shine_width = card_width // 3
+        shine_center = card_width // 2
+        
+        # Draw shine gradient
+        for x in range(card_width):
+            distance_from_center = abs(x - shine_center)
+            if distance_from_center <= shine_width:
+                # Create shine intensity that peaks at center
+                intensity = int(60 * (1 - distance_from_center / shine_width))
+                shine_draw.line([(x, 0), (x, card_height)], fill=(255, 255, 255, intensity))
+        
+        # Composite the shine onto the card
+        card_with_shine = Image.alpha_composite(card_img, shine_overlay)
+        
+        # Paste the card with shine onto the main image
+        img.paste(card_with_shine, (card_x, card_y), card_with_shine)
         
         # Position reflection below the card with small gap
         reflection_gap = 8  # Small gap between card and reflection
@@ -1233,28 +1252,28 @@ class LootboxSystem:
             draw.text((value_x, value_y), value_text, 
                      fill='white', font=font_subtitle)
         
-        # Draw winner text below the card (positioned below all card elements) - NO EMOJI TROPHIES
+        # Draw winner text below reflection with proper Discord-themed styling
         winner_text = "*** WINNER! ***"  # Using text symbols instead of emoji trophies
         try:
-            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 36)
+            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 32)
         except:
             winner_font = ImageFont.load_default()
         
         winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
         winner_width = winner_bbox[2] - winner_bbox[0]
         winner_x = (screenshot_width - winner_width) // 2
-        winner_y = card_y + card_height + 20  # Position below card
+        winner_y = card_y + card_height + reflection_height + reflection_gap + 25  # Position below reflection
         
-        # Draw golden glow effect for winner text
-        for dx in [-3, -2, -1, 0, 1, 2, 3]:
-            for dy in [-3, -2, -1, 0, 1, 2, 3]:
+        # Draw Discord-themed golden glow effect for winner text
+        for dx in [-2, -1, 0, 1, 2]:
+            for dy in [-2, -1, 0, 1, 2]:
                 if dx != 0 or dy != 0:
-                    draw.text((winner_x + dx, winner_y + dy), winner_text, fill=(255, 215, 0, 150), font=winner_font)
+                    draw.text((winner_x + dx, winner_y + dy), winner_text, fill=(250, 166, 26, 120), font=winner_font)  # Discord gold (#FAA61A)
         
         # Draw main winner text
         draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 255, 255), font=winner_font)
         
-        # Draw congratulations text below winner text
+        # Draw congratulations text below winner text with Discord blurple
         congrats_text = "CONGRATULATIONS!"
         try:
             congrats_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 18)
@@ -1264,16 +1283,10 @@ class LootboxSystem:
         congrats_bbox = draw.textbbox((0, 0), congrats_text, font=congrats_font)
         congrats_width = congrats_bbox[2] - congrats_bbox[0]
         congrats_x = (screenshot_width - congrats_width) // 2
-        congrats_y = winner_y + 50  # Position below winner text
+        congrats_y = winner_y + 45  # Position below winner text
         
-        # Draw text with outline
-        for dx in [-2, -1, 0, 1, 2]:
-            for dy in [-2, -1, 0, 1, 2]:
-                if dx != 0 or dy != 0:
-                    draw.text((congrats_x + dx, congrats_y + dy), congrats_text, fill=(0, 0, 0, 255), font=congrats_font)
-        
-        # Draw main congratulations text
-        draw.text((congrats_x, congrats_y), congrats_text, fill=(255, 255, 255, 255), font=congrats_font)
+        # Draw text with Discord blurple color
+        draw.text((congrats_x, congrats_y), congrats_text, fill=(88, 101, 242, 255), font=congrats_font)  # Discord blurple (#5865F2)
         
         print(f"DEBUG: Finished drawing all final screenshot elements")
         
@@ -1301,18 +1314,24 @@ class LootboxSystem:
         return icons.get(prize_type, '*')
     
     def _format_prize_value(self, prize_data: dict) -> str:
-        """Format prize value for display"""
+        """Format prize value for display with proper currency names"""
         if prize_data.get('prize_type') == 'currency':
             prize_value = prize_data.get('prize_value', {})
             if isinstance(prize_value, dict):
                 currency = prize_value.get('currency', '')
                 amount = prize_value.get('amount', 0)
+                
+                # Get actual currency name from configuration
+                from utils.currency_config import CurrencyConfig
+                currency_config = CurrencyConfig()
+                currency_name = currency_config.get_currency_name(prize_data.get('guild_id', 0))
+                
                 if currency == 'primary_currency':
-                    return f"₿ {amount:.6f}"
+                    return f"{amount:,.0f} {currency_name}"
                 elif currency == 'cartel_coins':
-                    return f"💰 {amount:,.0f}"
+                    return f"{amount:,.0f} {currency_name}"
                 else:
-                    return f"{amount:,.6f} {currency}"
+                    return f"{amount:,.0f} {currency_name}"
             else:
                 return str(prize_value)
         elif prize_data.get('prize_type') == 'role':
@@ -1407,8 +1426,8 @@ class LootboxSystem:
         
         # Check for stored AI artwork first
         ai_artwork_used = False
-        if 'id' in item:
-            ai_artwork_path = f"generated_artwork/prize_{item['id']}.png"
+        if 'custom_image_url' in item and item['custom_image_url']:
+            ai_artwork_path = f"generated_artwork/{item['custom_image_url']}"
             if os.path.exists(ai_artwork_path):
                 try:
                     # Load AI artwork with better error handling
