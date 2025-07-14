@@ -422,21 +422,7 @@ class PrizeCardGenerator:
         # Create base card
         card = Image.new('RGBA', (self.card_width, self.card_height), (0, 0, 0, 0))
         
-        # Create gradient background
-        bg_gradient = self.create_gradient_background(
-            self.card_width, self.card_height,
-            colors['primary'], colors['secondary']
-        )
-        
-        # Create rounded rectangle
-        card_bg = self.create_rounded_rectangle(bg_gradient, 
-                                              self.hex_to_rgb(colors['primary']),
-                                              self.corner_radius)
-        
-        # Paste background
-        card.paste(card_bg, (0, 0), card_bg)
-        
-        # Generate AI artwork if enabled and available
+        # Generate AI artwork background if enabled and available
         ai_artwork = None
         if use_ai_art and ai_art_generator.is_available():
             try:
@@ -444,24 +430,62 @@ class PrizeCardGenerator:
                     prize_name, description, rarity, game
                 )
                 if ai_artwork:
-                    # Resize and position the AI artwork
-                    artwork_size = (280, 200)  # Adjusted size for card layout
-                    ai_artwork = ai_artwork.resize(artwork_size, Image.Resampling.LANCZOS)
+                    # Resize AI artwork to fill entire card
+                    ai_artwork = ai_artwork.resize((self.card_width, self.card_height), Image.Resampling.LANCZOS)
                     
                     # Convert to RGBA if needed
                     if ai_artwork.mode != 'RGBA':
                         ai_artwork = ai_artwork.convert('RGBA')
                     
-                    # Position artwork in the center area of the card
-                    artwork_x = (self.card_width - artwork_size[0]) // 2
-                    artwork_y = 180  # Position between title and description
+                    # Create rounded rectangle mask for AI artwork
+                    mask = Image.new('L', (self.card_width, self.card_height), 0)
+                    mask_draw = ImageDraw.Draw(mask)
+                    mask_draw.rounded_rectangle([0, 0, self.card_width, self.card_height], 
+                                              radius=self.corner_radius, fill=255)
                     
-                    # Add artwork to card
-                    card.paste(ai_artwork, (artwork_x, artwork_y), ai_artwork)
+                    # Apply mask to AI artwork
+                    ai_artwork.putalpha(mask)
+                    
+                    # Create gradient overlay for better text readability
+                    overlay = Image.new('RGBA', (self.card_width, self.card_height), (0, 0, 0, 0))
+                    overlay_draw = ImageDraw.Draw(overlay)
+                    
+                    # Create rarity-based gradient overlay
+                    for y in range(self.card_height):
+                        # Top gradient (stronger)
+                        if y < self.card_height * 0.3:
+                            alpha = int(120 * (1 - y / (self.card_height * 0.3)))
+                            overlay_draw.line([(0, y), (self.card_width, y)], 
+                                            fill=(*self.hex_to_rgb(colors['primary']), alpha))
+                        # Bottom gradient (moderate)
+                        elif y > self.card_height * 0.7:
+                            alpha = int(100 * ((y - self.card_height * 0.7) / (self.card_height * 0.3)))
+                            overlay_draw.line([(0, y), (self.card_width, y)], 
+                                            fill=(*self.hex_to_rgb(colors['secondary']), alpha))
+                    
+                    # Composite AI artwork with overlay
+                    card.paste(ai_artwork, (0, 0), ai_artwork)
+                    card.paste(overlay, (0, 0), overlay)
                     
             except Exception as e:
                 print(f"AI artwork generation failed: {e}")
                 ai_artwork = None
+        
+        # If no AI artwork, use traditional gradient background
+        if not ai_artwork:
+            # Create gradient background
+            bg_gradient = self.create_gradient_background(
+                self.card_width, self.card_height,
+                colors['primary'], colors['secondary']
+            )
+            
+            # Create rounded rectangle
+            card_bg = self.create_rounded_rectangle(bg_gradient, 
+                                                  self.hex_to_rgb(colors['primary']),
+                                                  self.corner_radius)
+            
+            # Paste background
+            card.paste(card_bg, (0, 0), card_bg)
         
         # Draw on card
         draw = ImageDraw.Draw(card)
