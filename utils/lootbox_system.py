@@ -29,13 +29,13 @@ class LootboxSystem:
             'mythic': {'color': 0xff0066, 'chance': 1.0, 'name': 'Mythic', 'glow': '#ff0066'}
         }
         
-        # Optimized animation settings for quality and speed
-        self.spin_duration = 4.0  # Balanced duration
-        self.spin_frames = 40  # Optimized frame count for smooth playback
-        self.reel_width = 900  # Good resolution without being too heavy
-        self.reel_height = 250  # Balanced height
-        self.item_width = 150  # Optimized width
-        self.item_spacing = 25  # Balanced spacing
+        # Advanced animation settings
+        self.spin_duration = 4.0  # seconds
+        self.spin_frames = 20
+        self.reel_width = 800
+        self.reel_height = 200
+        self.item_width = 120
+        self.item_spacing = 20
         
         # Advanced features
         self.streak_tracking = {}  # Track win/loss streaks for dynamic odds
@@ -927,58 +927,49 @@ class LootboxSystem:
         return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
         
     async def create_animated_gif(self, frames: List[bytes]) -> bytes:
-        """Create ultra-high quality animated GIF from frames"""
+        """Create high-quality animated GIF from frames"""
         if not frames:
             return None
             
-        # Convert frames to PIL images with maximum quality preservation
+        # Convert frames to PIL images with better quality
         pil_frames = []
         for frame_bytes in frames:
             frame_img = Image.open(io.BytesIO(frame_bytes))
-            
-            # Ensure high quality by using proper color mode
+            # Convert to RGB with better color handling
             if frame_img.mode == 'RGBA':
-                # Create dark background for better contrast
-                bg = Image.new('RGB', frame_img.size, (15, 15, 15))
+                # Create white background for better color rendering
+                bg = Image.new('RGB', frame_img.size, (20, 20, 20))
                 bg.paste(frame_img, mask=frame_img.split()[-1])
                 frame_img = bg
-            elif frame_img.mode != 'RGB':
-                frame_img = frame_img.convert('RGB')
-            
-            # Apply slight sharpening for crisper visuals
-            frame_img = frame_img.filter(ImageFilter.UnsharpMask(radius=0.5, percent=120, threshold=2))
             pil_frames.append(frame_img)
         
-        # Create ultra-high quality animated GIF
+        # Create high-quality animated GIF with variable frame duration
         output = io.BytesIO()
         if pil_frames:
-            # Faster, optimized frame durations for quick playback
+            # Variable frame durations for seamless animation feel
             durations = []
             for i in range(len(pil_frames)):
                 progress = i / len(pil_frames)
-                if progress < 0.20:
-                    durations.append(60)   # Fast start
-                elif progress < 0.60:
-                    durations.append(45)   # Very fast spinning
-                elif progress < 0.85:
-                    durations.append(60)   # Gradual slowdown
-                elif progress < 0.95:
-                    durations.append(80)   # Fine deceleration
+                if progress < 0.12:
+                    durations.append(80)   # Fast start
+                elif progress < 0.45:
+                    durations.append(60)   # Very fast spinning
+                elif progress < 0.75:
+                    durations.append(85)   # Gradual slowdown
+                elif progress < 0.92:
+                    durations.append(120)  # Fine deceleration
                 else:
-                    durations.append(150)  # Quick precision landing
+                    durations.append(250)  # Slow precision landing
             
-            # Save with maximum quality settings
             pil_frames[0].save(
                 output,
                 format='GIF',
                 save_all=True,
                 append_images=pil_frames[1:],
-                duration=durations,
+                duration=durations,  # Variable frame timing
                 loop=0,
-                optimize=False,  # Disable optimization for maximum quality
-                transparency=0,
-                disposal=2,  # Restore background for cleaner frames
-                interlace=False  # Disable interlacing for smoother playback
+                optimize=True,
+                quality=90
             )
         
         output.seek(0)
