@@ -344,29 +344,50 @@ class LootboxOpenView(discord.ui.View):
             winner_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
             
             print(f"DEBUG: About to show winner display...")
-            # Show the winner display - try multiple methods to ensure it works
+            # Show the winner display - force it to work with aggressive approach
+            winner_shown = False
+            
+            # Method 1: Edit message with winner embed (clear everything first)
             try:
-                # Method 1: Edit message with winner embed
-                await message.edit(embed=winner_embed, attachments=[])
+                await message.edit(content="", embed=winner_embed, attachments=[])
                 print(f"DEBUG: Winner display shown successfully via edit")
+                winner_shown = True
             except Exception as edit_error:
                 print(f"DEBUG: Edit failed ({edit_error}), trying followup...")
+                
+                # Method 2: Send as followup
                 try:
-                    # Method 2: Send as followup
                     await interaction.followup.send(embed=winner_embed)
                     print(f"DEBUG: Winner display shown successfully via followup")
+                    winner_shown = True
                 except Exception as followup_error:
                     print(f"DEBUG: Followup failed ({followup_error}), trying text message...")
+                    
+                    # Method 3: Simple text message with full winner info
                     try:
-                        # Method 3: Simple text message
-                        prize_text = f"🏆 **{self.user.mention}** won **{prize['name']}** ({rarity['name']} rarity)!"
+                        prize_text = f"🏆 **WINNER!** {self.user.mention} won **{prize['name']}** ({rarity['name']} rarity)!"
                         if prize['prize_type'] == 'currency':
                             prize_value = prize['prize_value']
                             prize_text += f"\n💰 Received: **{prize_value['amount']:.8f} {prize_value['currency'].upper()}**"
+                        prize_text += f"\n📊 Remaining opens: {result['remaining_opens']}"
                         await message.edit(content=prize_text, embed=None, attachments=[])
                         print(f"DEBUG: Winner display shown successfully via text")
+                        winner_shown = True
                     except Exception as text_error:
-                        print(f"DEBUG: All methods failed: {text_error}")
+                        print(f"DEBUG: Text method failed: {text_error}")
+                        
+                        # Method 4: Last resort - new message
+                        try:
+                            await interaction.channel.send(f"🏆 **WINNER!** {self.user.mention} won **{prize['name']}** ({rarity['name']} rarity)!")
+                            print(f"DEBUG: Winner display shown via new message")
+                            winner_shown = True
+                        except Exception as new_msg_error:
+                            print(f"DEBUG: New message failed: {new_msg_error}")
+            
+            if not winner_shown:
+                print(f"DEBUG: CRITICAL - Winner display failed with all methods!")
+            else:
+                print(f"DEBUG: Winner display successfully shown!")
                 
             print(f"DEBUG: show_animated_result completed successfully")
                 
