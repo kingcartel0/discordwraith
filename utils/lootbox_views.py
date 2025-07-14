@@ -80,9 +80,7 @@ class LootboxOpenView(discord.ui.View):
                 description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...\n\n🌀 **Spinning the wheel...**",
                 color=0xFFD700
             )
-            # Use custom image if available, otherwise just use the gift box emoji in the title
-            if self.lootbox_config.get('custom_image_url'):
-                opening_embed.set_thumbnail(url=self.lootbox_config['custom_image_url'])
+            opening_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/lootbox.png'))
             
             print(f"DEBUG: Sending opening message...")
             opening_message = await interaction.followup.send(embed=opening_embed, ephemeral=False)
