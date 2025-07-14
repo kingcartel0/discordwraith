@@ -129,7 +129,7 @@ class AIArtGenerator:
         if self.gemini_client:
             try:
                 response = self.gemini_client.models.generate_content(
-                    model="gemini-2.0-flash-exp",  # Use the experimental model for image generation
+                    model="gemini-2.0-flash-exp",
                     contents=prompt,
                     config=types.GenerateContentConfig(
                         response_modalities=['TEXT', 'IMAGE']
@@ -143,16 +143,14 @@ class AIArtGenerator:
                             logger.info("Successfully generated artwork with primary Gemini AI")
                             return part.inline_data.data
                             
-                logger.warning("Primary Gemini client failed - trying backup client")
-                        
             except Exception as e:
-                logger.error(f"Primary Gemini client failed: {e} - trying backup client")
+                logger.error(f"Primary Gemini client failed: {e}")
         
-        # Try backup Gemini client if primary failed
+        # Try backup Gemini client if primary failed and backup is available
         if self.gemini_client_backup:
             try:
                 response = self.gemini_client_backup.models.generate_content(
-                    model="gemini-2.0-flash-exp",  # Use the experimental model for image generation
+                    model="gemini-2.0-flash-exp",
                     contents=prompt,
                     config=types.GenerateContentConfig(
                         response_modalities=['TEXT', 'IMAGE']
@@ -166,12 +164,10 @@ class AIArtGenerator:
                             logger.info("Successfully generated artwork with backup Gemini AI")
                             return part.inline_data.data
                             
-                logger.error("Backup Gemini client also failed")
-                        
             except Exception as e:
                 logger.error(f"Backup Gemini client failed: {e}")
         
-        logger.error("Both Gemini clients failed")
+        logger.error("All Gemini clients failed")
         return None
     
     async def generate_prize_artwork(self, prize_name: str, prize_description: str, rarity: str, game_theme: str = None) -> Optional[Image.Image]:
