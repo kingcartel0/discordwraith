@@ -47,13 +47,14 @@ class AIArtGenerator:
             except Exception as e:
                 logger.error(f"Failed to initialize primary Gemini: {e}")
         
-        # Initialize backup Gemini client
+        # Initialize backup Gemini client (non-blocking)
         if GEMINI_AVAILABLE and os.environ.get("GEMINI_API_KEY_BACKUP"):
             try:
                 self.gemini_client_backup = genai.Client(api_key=os.environ.get("GEMINI_API_KEY_BACKUP"))
                 logger.info("Backup Gemini AI initialized successfully")
             except Exception as e:
-                logger.error(f"Failed to initialize backup Gemini: {e}")
+                logger.warning(f"Backup Gemini initialization failed (non-critical): {e}")
+                self.gemini_client_backup = None
     
     def generate_prize_artwork_prompt(self, prize_name: str, prize_description: str, rarity: str, game_theme: str = None) -> str:
         """Generate a detailed prompt for AI art generation based on prize details."""
