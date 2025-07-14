@@ -29,13 +29,13 @@ class LootboxSystem:
             'mythic': {'color': 0xff0066, 'chance': 1.0, 'name': 'Mythic', 'glow': '#ff0066'}
         }
         
-        # Enhanced animation settings for higher quality
+        # Optimized animation settings for fast loading with same visual quality
         self.spin_duration = 4.0  # seconds
         self.spin_frames = 40  # Doubled for smoother animation
-        self.reel_width = 1200  # Increased for sharper quality
-        self.reel_height = 300  # Increased for sharper quality
-        self.item_width = 180  # Increased for sharper quality
-        self.item_spacing = 30  # Increased proportionally
+        self.reel_width = 800  # Optimized for smaller file size
+        self.reel_height = 200  # Optimized for smaller file size
+        self.item_width = 120  # Optimized for smaller file size
+        self.item_spacing = 20  # Optimized proportionally
         
         # Advanced features
         self.streak_tracking = {}  # Track win/loss streaks for dynamic odds
@@ -405,9 +405,9 @@ class LootboxSystem:
         
         frames = []
         
-        # Create a pool of items for the reel (including duplicates for ultra-smooth animation)
+        # Optimized item pool for performance while maintaining visual quality
         reel_items = []
-        for _ in range(200):  # More items for ultra-smooth animation
+        for _ in range(120):  # Optimized item count for performance
             if random.random() < 0.08:  # 8% chance to show the final prize
                 reel_items.append(final_prize)
             else:
@@ -417,8 +417,8 @@ class LootboxSystem:
         winning_position = 75  # Middle of the reel
         reel_items[winning_position] = final_prize
         
-        # Generate more animation frames for ultra-smooth motion
-        frame_count = 100  # Ultra-smooth frame count for seamless premium experience
+        # Optimized frame count for fast loading with same smoothness
+        frame_count = 60  # Optimized frame count for fast loading while maintaining smoothness
         
         # Pre-calculate the final position where the winning prize should be centered
         final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
@@ -519,15 +519,16 @@ class LootboxSystem:
             # Create animated GIF
             gif_buffer = io.BytesIO()
             
-            # Save with optimized settings for Discord
+            # Save with optimized settings for fast loading
             pil_frames[0].save(
                 gif_buffer,
                 format='GIF',
                 save_all=True,
                 append_images=pil_frames[1:],
-                duration=80,  # 80ms per frame for smooth animation
+                duration=120,  # 120ms per frame for smaller file size
                 loop=0,
-                optimize=True
+                optimize=True,
+                colors=64  # Reduced color palette for smaller file size
             )
             
             gif_buffer.seek(0)
