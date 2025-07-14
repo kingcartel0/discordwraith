@@ -29,13 +29,13 @@ class LootboxSystem:
             'mythic': {'color': 0xff0066, 'chance': 1.0, 'name': 'Mythic', 'glow': '#ff0066'}
         }
         
-        # Ultra-smooth animation settings for perfect GIFs
-        self.spin_duration = 6.0  # Extended for smoothness
-        self.spin_frames = 75  # Increased for ultra-smooth animation
-        self.reel_width = 1200  # Higher resolution for sharpness
-        self.reel_height = 300  # Higher resolution for sharpness
-        self.item_width = 180  # Scaled for higher resolution
-        self.item_spacing = 30  # Scaled spacing
+        # Optimized animation settings for quality and speed
+        self.spin_duration = 4.0  # Balanced duration
+        self.spin_frames = 40  # Optimized frame count for smooth playback
+        self.reel_width = 900  # Good resolution without being too heavy
+        self.reel_height = 250  # Balanced height
+        self.item_width = 150  # Optimized width
+        self.item_spacing = 25  # Balanced spacing
         
         # Advanced features
         self.streak_tracking = {}  # Track win/loss streaks for dynamic odds
@@ -952,20 +952,20 @@ class LootboxSystem:
         # Create ultra-high quality animated GIF
         output = io.BytesIO()
         if pil_frames:
-            # Optimized frame durations for smooth animation
+            # Faster, optimized frame durations for quick playback
             durations = []
             for i in range(len(pil_frames)):
                 progress = i / len(pil_frames)
-                if progress < 0.15:
-                    durations.append(70)   # Fast start
-                elif progress < 0.50:
-                    durations.append(50)   # Very fast spinning
-                elif progress < 0.80:
-                    durations.append(75)   # Gradual slowdown
+                if progress < 0.20:
+                    durations.append(60)   # Fast start
+                elif progress < 0.60:
+                    durations.append(45)   # Very fast spinning
+                elif progress < 0.85:
+                    durations.append(60)   # Gradual slowdown
                 elif progress < 0.95:
-                    durations.append(100)  # Fine deceleration
+                    durations.append(80)   # Fine deceleration
                 else:
-                    durations.append(200)  # Smooth precision landing
+                    durations.append(150)  # Quick precision landing
             
             # Save with maximum quality settings
             pil_frames[0].save(
