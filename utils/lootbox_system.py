@@ -805,26 +805,47 @@ class LootboxSystem:
         # Draw rarity text with rarity color
         draw.text((rarity_x, rarity_y), rarity_text, fill=(*self.hex_to_rgb(rarity['glow']), 255), font=font_small)
         
-        # Add premium "WINNER!" text
-        winner_text = "★ WINNER! ★"
+        # Add huge prominent "WINNER!" text
+        winner_text = "🏆 WINNER! 🏆"
         try:
-            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 20)
+            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 36)
         except:
             winner_font = ImageFont.load_default()
         
         winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
         winner_width = winner_bbox[2] - winner_bbox[0]
         winner_x = (screenshot_width - winner_width) // 2
-        winner_y = 20
+        winner_y = 15
         
-        # Draw winner text with gold glow
+        # Draw massive gold glow for winner text
+        for dx in [-4, -3, -2, -1, 0, 1, 2, 3, 4]:
+            for dy in [-4, -3, -2, -1, 0, 1, 2, 3, 4]:
+                if dx != 0 or dy != 0:
+                    alpha = max(0, 220 - (abs(dx) + abs(dy)) * 30)
+                    draw.text((winner_x + dx, winner_y + dy), winner_text, fill=(255, 215, 0, alpha), font=winner_font)
+        
+        # Draw main winner text with bright golden color
+        draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 0, 255), font=winner_font)
+        
+        # Add secondary winner text below
+        secondary_text = "CONGRATULATIONS!"
+        try:
+            secondary_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 18)
+        except:
+            secondary_font = ImageFont.load_default()
+        
+        secondary_bbox = draw.textbbox((0, 0), secondary_text, font=secondary_font)
+        secondary_width = secondary_bbox[2] - secondary_bbox[0]
+        secondary_x = (screenshot_width - secondary_width) // 2
+        secondary_y = winner_y + 50
+        
+        # Draw secondary text with glow
         for dx in [-2, -1, 0, 1, 2]:
             for dy in [-2, -1, 0, 1, 2]:
                 if dx != 0 or dy != 0:
-                    draw.text((winner_x + dx, winner_y + dy), winner_text, fill=(255, 215, 0, 180), font=winner_font)
+                    draw.text((secondary_x + dx, secondary_y + dy), secondary_text, fill=(255, 255, 255, 120), font=secondary_font)
         
-        # Draw main winner text with golden color
-        draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 0, 255), font=winner_font)
+        draw.text((secondary_x, secondary_y), secondary_text, fill=(255, 255, 255, 255), font=secondary_font)
         
         # Convert to bytes
         buffer = io.BytesIO()
@@ -1144,8 +1165,8 @@ class LootboxSystem:
             # Create complete animation sequence
             all_frames = animation_frames.copy()
             
-            # Add final screenshot frames (hold for 5 seconds)
-            for _ in range(50):  # 50 frames * 100ms = 5 seconds
+            # Add final screenshot frames (hold for 8 seconds for better visibility)
+            for _ in range(80):  # 80 frames * 100ms = 8 seconds
                 all_frames.append(final_image)
             
             # Create animated GIF with different timings
@@ -1166,8 +1187,8 @@ class LootboxSystem:
                 else:
                     durations.append(250)  # Slow precision landing
             
-            # Final screenshot frames: 100ms each (total 5 seconds)
-            for i in range(50):
+            # Final screenshot frames: 100ms each (total 8 seconds)
+            for i in range(80):
                 durations.append(100)
             
             # Save as animated GIF

@@ -300,6 +300,37 @@ class LootboxOpenView(discord.ui.View):
                 gif_size = len(result['animation_gif'])
                 print(f"DEBUG: Found animation_gif, size: {gif_size} bytes ({gif_size/1024/1024:.1f}MB)")
                 
+                # Try to upload to CDN first for better performance
+                from utils.image_host import ImageHostManager
+                image_host = ImageHostManager()
+                
+                # Check if we should use CDN hosting
+                if gif_size > 8 * 1024 * 1024:  # 8MB+ files should use CDN
+                    print(f"DEBUG: Large GIF ({gif_size/1024/1024:.1f}MB), attempting CDN upload...")
+                    
+                    try:
+                        cdn_url = await image_host.upload_lootbox_animation(result['animation_gif'])
+                        if cdn_url:
+                            print(f"DEBUG: Successfully uploaded to CDN: {cdn_url}")
+                            result_embed.set_image(url=cdn_url)
+                            
+                            # Update the embed with premium styling but keep all the original content
+                            result_embed.title = "🎰 LOOTBOX WINNER!"
+                            result_embed.description = f"**{self.user.mention}** won from **{result['lootbox_name']}**!"
+                            result_embed.color = rarity['color']
+                            
+                            print(f"DEBUG: About to edit message with CDN URL...")
+                            await message.edit(embed=result_embed)
+                            print(f"DEBUG: Successfully edited message with CDN URL")
+                            
+                            # The GIF already includes the winner screen - no need to replace the embed
+                            print(f"DEBUG: Animation GIF with winner screen displayed via CDN")
+                            return
+                        else:
+                            print(f"DEBUG: CDN upload failed, falling back to Discord attachment")
+                    except Exception as cdn_error:
+                        print(f"DEBUG: Error uploading to CDN: {cdn_error}")
+                
                 # Check if GIF is too large for Discord (25MB limit, but be conservative)
                 if gif_size > 20 * 1024 * 1024:  # 20MB limit
                     print(f"DEBUG: GIF too large ({gif_size/1024/1024:.1f}MB), falling back to embed")
@@ -318,7 +349,7 @@ class LootboxOpenView(discord.ui.View):
                     )
                     result_embed.set_image(url="attachment://lootbox_winner_animation.gif")
                     
-                    # Update the embed with premium styling
+                    # Update the embed with premium styling but keep all the original content
                     result_embed.title = "🎰 LOOTBOX WINNER!"
                     result_embed.description = f"**{self.user.mention}** won from **{result['lootbox_name']}**!"
                     result_embed.color = rarity['color']
@@ -327,24 +358,8 @@ class LootboxOpenView(discord.ui.View):
                     await message.edit(embed=result_embed, attachments=[gif_file])
                     print(f"DEBUG: Successfully edited message with GIF")
                     
-                    # Wait for the GIF to finish playing, then show a final winner message
-                    await asyncio.sleep(8)  # Wait for animation + winner display
-                    
-                    # Create final winner announcement
-                    winner_embed = discord.Embed(
-                        title="🏆 CONGRATULATIONS!",
-                        description=f"**{self.user.mention}** won **{prize['name']}**!",
-                        color=rarity['color']
-                    )
-                    winner_embed.add_field(
-                        name="🎁 Prize",
-                        value=f"**{prize['name']}**\n*{prize['description']}*",
-                        inline=False
-                    )
-                    winner_embed.set_footer(text=f"Rarity: {rarity['name']} • {rarity['chance']}% chance")
-                    
-                    await message.edit(embed=winner_embed, attachments=[])
-                    print(f"DEBUG: Final winner message displayed")
+                    # The GIF already includes the winner screen with server banner - no need to replace the embed
+                    print(f"DEBUG: Animation GIF with winner screen displayed via Discord attachment")
                     return
                     
                 except Exception as gif_error:

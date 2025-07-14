@@ -912,6 +912,13 @@ async def sync_slash_commands():
     # Initialize lootbox system
     lootbox_system = LootboxSystem(bot)
     bot.lootbox_system = lootbox_system
+    
+    # Load CDN management commands
+    try:
+        await bot.load_extension('utils.cdn_commands')
+        print("CDN management commands loaded successfully")
+    except Exception as e:
+        print(f"Error loading CDN commands: {e}")
     logger.info("Lootbox system initialized with sophisticated animations and prize management")
     
     # Initialize AI art generator
