@@ -3224,7 +3224,7 @@ function initializeDemoLootbox() {
     lootboxDb.run(`
       INSERT OR IGNORE INTO lootbox_configs 
       (guild_id, name, description, cost_currency, cost_amount, max_daily_opens, enabled, created_by) 
-      VALUES (1, 'CARTEL Elite Case', 'Stake.com Premium Gambling Experience', 'fake_btc', 0.001, 10, 1, 1)
+      VALUES (1, 'CARTEL Elite Case', 'Stake.com Premium Gambling Experience', 'primary_currency', 0.001, 10, 1, 1)
     `);
     
     // Create demo prizes with Stake.com style

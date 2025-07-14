@@ -302,17 +302,17 @@ class FakeCurrencySystem:
                     streak_count = 1  # Reset streak
             
             # Calculate bonus amounts (increases with streak)
-            base_btc = 0.0001
-            base_eth = 0.001
+            base_primary = 0.0001
+            base_secondary = 0.001
             
             streak_multiplier = min(1 + (streak_count - 1) * 0.1, 3.0)  # Max 3x multiplier
-            bonus_btc = base_btc * streak_multiplier
-            bonus_eth = base_eth * streak_multiplier
+            bonus_primary = base_primary * streak_multiplier
+            bonus_secondary = base_secondary * streak_multiplier
             
             # Add some randomness (±20%)
             import random
-            bonus_btc *= random.uniform(0.8, 1.2)
-            bonus_eth *= random.uniform(0.8, 1.2)
+            bonus_primary *= random.uniform(0.8, 1.2)
+            bonus_secondary *= random.uniform(0.8, 1.2)
             
             # Record bonus
             now = datetime.now(timezone.utc).isoformat()
@@ -320,11 +320,11 @@ class FakeCurrencySystem:
                 INSERT INTO daily_bonuses
                 (user_id, guild_id, bonus_date, btc_amount, eth_amount, streak_count, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
-            ''', (user_id, guild_id, today, bonus_btc, bonus_eth, streak_count, now))
+            ''', (user_id, guild_id, today, bonus_primary, bonus_secondary, streak_count, now))
             
-            # Update wallet balances
-            self.update_fake_balance(user_id, guild_id, 'btc', bonus_btc, 'daily_bonus', f'Daily bonus (streak: {streak_count})')
-            self.update_fake_balance(user_id, guild_id, 'eth', bonus_eth, 'daily_bonus', f'Daily bonus (streak: {streak_count})')
+            # Update wallet balances using primary currency
+            self.update_fake_balance(user_id, guild_id, 'primary_currency', bonus_primary, 'daily_bonus', f'Daily bonus (streak: {streak_count})')
+            self.update_fake_balance(user_id, guild_id, 'secondary_currency', bonus_secondary, 'daily_bonus', f'Daily bonus (streak: {streak_count})')
             
             # Update last daily bonus timestamp
             cursor.execute('''
@@ -336,8 +336,8 @@ class FakeCurrencySystem:
             conn.commit()
             
             bonus_info = {
-                'btc_amount': bonus_btc,
-                'eth_amount': bonus_eth,
+                'primary_currency_amount': bonus_primary,
+                'secondary_currency_amount': bonus_secondary,
                 'streak_count': streak_count,
                 'multiplier': streak_multiplier
             }
@@ -559,7 +559,7 @@ class FakeCurrencySystem:
                     
                     cursor.execute('''
                         INSERT INTO fake_wallets 
-                        (user_id, guild_id, fake_btc, fake_eth, total_earned, total_lost, created_at, updated_at)
+                        (user_id, guild_id, primary_currency, secondary_currency, total_earned, total_lost, created_at, updated_at)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     ''', (user_id, guild_id, starting_btc, starting_eth, 
                           starting_btc + starting_eth, 0.0, now, now))
@@ -590,7 +590,7 @@ class FakeCurrencySystem:
             
             cursor.execute('''
                 UPDATE fake_wallets
-                SET fake_btc = ?, fake_eth = ?, total_earned = ?, total_lost = 0.0, updated_at = ?
+                SET primary_currency = ?, secondary_currency = ?, total_earned = ?, total_lost = 0.0, updated_at = ?
                 WHERE user_id = ? AND guild_id = ?
             ''', (starting_btc, starting_eth, starting_btc + starting_eth, now, user_id, guild_id))
             
@@ -624,8 +624,8 @@ class FakeCurrencySystem:
             if guild_id:
                 cursor.execute('''
                     SELECT COUNT(*) as total_users,
-                           SUM(fake_btc) as total_btc,
-                           SUM(fake_eth) as total_eth,
+                           SUM(primary_currency) as total_btc,
+                           SUM(secondary_currency) as total_eth,
                            SUM(total_earned) as total_earned,
                            SUM(total_lost) as total_lost
                     FROM fake_wallets WHERE guild_id = ?
@@ -633,8 +633,8 @@ class FakeCurrencySystem:
             else:
                 cursor.execute('''
                     SELECT COUNT(*) as total_users,
-                           SUM(fake_btc) as total_btc,
-                           SUM(fake_eth) as total_eth,
+                           SUM(primary_currency) as total_btc,
+                           SUM(secondary_currency) as total_eth,
                            SUM(total_earned) as total_earned,
                            SUM(total_lost) as total_lost
                     FROM fake_wallets
