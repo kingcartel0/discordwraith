@@ -164,18 +164,12 @@ class LootboxSelectDropdown(discord.ui.Select):
         self.guild_id = guild_id
         self.card_generator = card_generator
         self.mode = mode
+        self.loaded = False
         
-        # We'll populate options in the callback since async is needed
+        # Create an immediate placeholder while we load
         super().__init__(placeholder="Loading lootboxes...", options=[
             discord.SelectOption(label="Loading...", value="loading")
         ])
-        
-        # Schedule population of options
-        try:
-            asyncio.create_task(self.populate_options())
-        except RuntimeError:
-            # If no event loop is running, we'll populate during the first callback
-            pass
     
     async def populate_options(self):
         """Populate dropdown with lootbox options"""
@@ -210,19 +204,22 @@ class LootboxSelectDropdown(discord.ui.Select):
         try:
             await interaction.response.defer(ephemeral=True)
             
-            # Check if we need to populate options first
-            if self.values[0] == "loading":
-                # Try to populate options now
+            # If options haven't been loaded yet, do it now
+            if not self.loaded:
                 await self.populate_options()
-                if self.values[0] == "loading":
-                    await interaction.followup.send("❌ Still loading lootboxes, please try again in a moment.", ephemeral=True)
-                    return
-            
-            if self.values[0] in ["none", "error"]:
-                await interaction.followup.send("❌ Please try again.", ephemeral=True)
+                self.loaded = True
+                
+            # Check for special cases
+            if self.values[0] in ["loading", "none", "error"]:
+                await interaction.followup.send("❌ Please run the /lootbox cards command again to refresh the list.", ephemeral=True)
                 return
             
-            lootbox_id = int(self.values[0])
+            # Try to parse lootbox ID
+            try:
+                lootbox_id = int(self.values[0])
+            except ValueError:
+                await interaction.followup.send("❌ Invalid lootbox selected. Please try again.", ephemeral=True)
+                return
             
             # Get lootbox info
             lootbox = await self.lootbox_system.get_lootbox(lootbox_id)
