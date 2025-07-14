@@ -400,6 +400,9 @@ class LootboxSystem:
     async def generate_spinning_animation(self, guild_id: int, lootbox_config: dict, 
                                         final_prize: dict, prizes: List[dict]) -> List[bytes]:
         """Generate high-quality frames for the spinning lootbox animation"""
+        # Store guild ID for banner access
+        self.current_guild_id = guild_id
+        
         frames = []
         
         # Create a pool of items for the reel (including duplicates for ultra-smooth animation)
@@ -492,7 +495,10 @@ class LootboxSystem:
         # Generate final screenshot when animation ends with winning card highlighted
         final_screenshot = await self.create_final_screenshot(reel_items, final_offset, final_prize)
         
-        return frames, final_screenshot
+        # Create animated GIF with final screenshot
+        animation_gif = await self.create_winner_animation_gif(frames, final_screenshot)
+        
+        return frames, animation_gif
         
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float) -> bytes:
         """Create a single frame of the spinning reel"""
@@ -599,18 +605,71 @@ class LootboxSystem:
         screenshot_width = 400
         screenshot_height = 300
         
-        # Create premium background
+        # Create premium background - try to use server banner first
         img = Image.new('RGBA', (screenshot_width, screenshot_height), (15, 15, 25, 255))
         draw = ImageDraw.Draw(img)
         
-        # Draw premium gradient background
+        # Try to get server banner as background
+        banner_loaded = False
+        try:
+            # Get the bot instance to access guild information
+            if hasattr(self, 'bot') and self.bot:
+                # Find the guild from the bot's guilds
+                guild = None
+                for g in self.bot.guilds:
+                    if g.id == getattr(self, 'current_guild_id', None):
+                        guild = g
+                        break
+                
+                # Use server banner if available
+                if guild and guild.banner:
+                    import aiohttp
+                    banner_url = guild.banner.url
+                    
+                    try:
+                        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=5)) as session:
+                            async with session.get(banner_url) as response:
+                                if response.status == 200:
+                                    banner_data = await response.read()
+                                    banner_img = Image.open(io.BytesIO(banner_data))
+                                    
+                                    # Resize banner to fit screenshot
+                                    banner_img = banner_img.resize((screenshot_width, screenshot_height), Image.Resampling.LANCZOS)
+                                    
+                                    # Convert to RGBA if needed
+                                    if banner_img.mode != 'RGBA':
+                                        banner_img = banner_img.convert('RGBA')
+                                    
+                                    # Use banner as background
+                                    img.paste(banner_img, (0, 0))
+                                    banner_loaded = True
+                                    print(f"Successfully loaded server banner for guild {guild.name}")
+                    except Exception as banner_error:
+                        print(f"Error loading banner from {banner_url}: {banner_error}")
+                        banner_loaded = False
+        except Exception as e:
+            print(f"Error loading server banner: {e}")
+        
+        # Apply gradient overlay on top of banner (or create gradient if no banner)
+        overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
+        overlay_draw = ImageDraw.Draw(overlay)
+        
         for y in range(screenshot_height):
             progress = y / screenshot_height
-            # Create a premium dark gradient
-            r = int(15 + 25 * progress)
-            g = int(15 + 30 * progress)
-            b = int(25 + 35 * progress)
-            draw.line([(0, y), (screenshot_width, y)], fill=(r, g, b, 255))
+            if banner_loaded:
+                # Darker gradient overlay for banner visibility
+                alpha = int(120 + 80 * progress)  # 120-200 alpha
+                overlay_draw.line([(0, y), (screenshot_width, y)], fill=(15, 15, 25, alpha))
+            else:
+                # Create a premium dark gradient if no banner
+                r = int(15 + 25 * progress)
+                g = int(15 + 30 * progress)
+                b = int(25 + 35 * progress)
+                overlay_draw.line([(0, y), (screenshot_width, y)], fill=(r, g, b, 255))
+        
+        # Apply overlay
+        img = Image.alpha_composite(img, overlay)
+        draw = ImageDraw.Draw(img)
         
         # Calculate winning card position (centered)
         card_width = 120
@@ -645,11 +704,50 @@ class LootboxSystem:
                              radius=12, outline=(*self.hex_to_rgb(rarity['glow']), 255), 
                              width=thickness)
         
-        # Draw premium item image if available
+        # Draw premium item image if available - check for AI artwork first
         image_area_height = 80
         image_y = card_y + 30
         
-        if final_prize.get('custom_image_url'):
+        # Check for stored AI artwork first
+        ai_artwork_used = False
+        if 'id' in final_prize:
+            ai_artwork_path = f"generated_artwork/prize_{final_prize['id']}.png"
+            if os.path.exists(ai_artwork_path):
+                try:
+                    # Load AI artwork
+                    ai_artwork = Image.open(ai_artwork_path)
+                    # Resize to fit in the final screenshot
+                    ai_artwork = ai_artwork.resize((card_width - 20, image_area_height), Image.Resampling.LANCZOS)
+                    
+                    # Apply Discord-themed gradient overlay for better text visibility
+                    overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
+                    overlay_draw = ImageDraw.Draw(overlay)
+                    
+                    # Create subtle gradient overlay for final screenshot
+                    primary_rgb = self.hex_to_rgb(rarity['glow'])
+                    for y in range(ai_artwork.height):
+                        # Top gradient (moderate for final screenshot)
+                        if y < ai_artwork.height * 0.25:
+                            alpha = int(100 * (1 - y / (ai_artwork.height * 0.25)))
+                            overlay_draw.line([(0, y), (ai_artwork.width, y)], 
+                                            fill=(*primary_rgb, alpha))
+                        # Bottom gradient (moderate for final screenshot)
+                        elif y > ai_artwork.height * 0.75:
+                            alpha = int(80 * ((y - ai_artwork.height * 0.75) / (ai_artwork.height * 0.25)))
+                            overlay_draw.line([(0, y), (ai_artwork.width, y)], 
+                                            fill=(*primary_rgb, alpha))
+                    
+                    # Composite AI artwork with gradient overlay
+                    ai_artwork = Image.alpha_composite(ai_artwork.convert('RGBA'), overlay)
+                    
+                    # Paste AI artwork onto the final screenshot
+                    img.paste(ai_artwork, (card_x + 10, image_y), ai_artwork)
+                    ai_artwork_used = True
+                except Exception as e:
+                    print(f"Error loading AI artwork for final screenshot: {e}")
+        
+        # If no AI artwork, check for custom image URL
+        if not ai_artwork_used and final_prize.get('custom_image_url'):
             try:
                 import requests
                 response = requests.get(final_prize['custom_image_url'], timeout=5)
@@ -663,11 +761,12 @@ class LootboxSystem:
                         item_image = Image.alpha_composite(item_image, tint_overlay)
                     
                     img.paste(item_image, (card_x + 10, image_y), item_image if item_image.mode == 'RGBA' else None)
+                    ai_artwork_used = True
             except Exception:
-                # Draw premium default icon
-                await self.draw_premium_default_icon(draw, final_prize, card_x + 10, image_y, card_width - 20, image_area_height, rarity)
-        else:
-            # Draw premium default icon
+                pass
+        
+        # If no AI artwork or custom image, use premium default icon
+        if not ai_artwork_used:
             await self.draw_premium_default_icon(draw, final_prize, card_x + 10, image_y, card_width - 20, image_area_height, rarity)
         
         # Draw premium item name
@@ -808,11 +907,52 @@ class LootboxSystem:
         draw.rounded_rectangle(item_rect, radius=10, fill=(*self.hex_to_rgb(rarity['glow']), 80))
         draw.rounded_rectangle(item_rect, radius=10, outline=(*self.hex_to_rgb(rarity['glow']), 255), width=2)
         
-        # Draw item image if available
+        # Draw item image if available - check for AI artwork first
         image_area_height = 40
         image_y = 30
         
-        if item.get('custom_image_url'):
+        # Check for stored AI artwork first
+        ai_artwork_used = False
+        if 'id' in item:
+            ai_artwork_path = f"generated_artwork/prize_{item['id']}.png"
+            if os.path.exists(ai_artwork_path):
+                try:
+                    # Load AI artwork
+                    ai_artwork = Image.open(ai_artwork_path)
+                    # Resize to fit in the animation reel
+                    ai_artwork = ai_artwork.resize((self.item_width - 20, image_area_height), Image.Resampling.LANCZOS)
+                    
+                    # Apply Discord-themed gradient overlay for text visibility
+                    overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
+                    overlay_draw = ImageDraw.Draw(overlay)
+                    
+                    # Create subtle gradient overlay for reel animation
+                    primary_rgb = self.hex_to_rgb(rarity['glow'])
+                    for y in range(ai_artwork.height):
+                        # Top gradient (lighter for reel animation)
+                        if y < ai_artwork.height * 0.3:
+                            alpha = int(80 * (1 - y / (ai_artwork.height * 0.3)))
+                            overlay_draw.line([(0, y), (ai_artwork.width, y)], 
+                                            fill=(*primary_rgb, alpha))
+                        # Bottom gradient (lighter for reel animation)
+                        elif y > ai_artwork.height * 0.7:
+                            alpha = int(60 * ((y - ai_artwork.height * 0.7) / (ai_artwork.height * 0.3)))
+                            overlay_draw.line([(0, y), (ai_artwork.width, y)], 
+                                            fill=(*primary_rgb, alpha))
+                    
+                    # Composite AI artwork with gradient overlay
+                    ai_artwork = Image.alpha_composite(ai_artwork.convert('RGBA'), overlay)
+                    
+                    # Paste AI artwork onto the card
+                    img_x = int(x + 10)
+                    img_y = int(image_y)
+                    draw._image.paste(ai_artwork, (img_x, img_y), ai_artwork)
+                    ai_artwork_used = True
+                except Exception as e:
+                    print(f"Error loading AI artwork: {e}")
+        
+        # If no AI artwork, check for custom image URL
+        if not ai_artwork_used and item.get('custom_image_url'):
             try:
                 # Load and resize image
                 import requests
@@ -832,12 +972,12 @@ class LootboxSystem:
                     img_x = int(x + 10)
                     img_y = int(image_y)
                     draw._image.paste(item_image, (img_x, img_y), item_image if item_image.mode == 'RGBA' else None)
+                    ai_artwork_used = True
             except Exception as e:
                 print(f"Error loading custom image: {e}")
-                # Fall back to default icon
-                await self.draw_default_item_icon(draw, item, x, image_y, rarity)
-        else:
-            # Draw default item icon based on prize type
+        
+        # If no AI artwork or custom image, use default icon
+        if not ai_artwork_used:
             await self.draw_default_item_icon(draw, item, x, image_y, rarity)
         
         # Draw item name (positioned below image)
@@ -978,6 +1118,74 @@ class LootboxSystem:
         
         output.seek(0)
         return output.getvalue()
+    
+    async def create_winner_animation_gif(self, frames: List[bytes], final_screenshot: bytes) -> bytes:
+        """Create animated GIF that includes spinning animation plus final screenshot with server banner"""
+        try:
+            # Load animation frames
+            animation_frames = []
+            for frame_data in frames:
+                frame_image = Image.open(io.BytesIO(frame_data))
+                # Convert to RGB for GIF compatibility
+                if frame_image.mode == 'RGBA':
+                    bg = Image.new('RGB', frame_image.size, (20, 20, 20))
+                    bg.paste(frame_image, mask=frame_image.split()[-1])
+                    frame_image = bg
+                animation_frames.append(frame_image)
+            
+            # Load final screenshot
+            final_image = Image.open(io.BytesIO(final_screenshot))
+            if final_image.mode == 'RGBA':
+                bg = Image.new('RGB', final_image.size, (20, 20, 20))
+                bg.paste(final_image, mask=final_image.split()[-1])
+                final_image = bg
+            
+            # Create complete animation sequence
+            all_frames = animation_frames.copy()
+            
+            # Add final screenshot frames (hold for 3 seconds)
+            for _ in range(30):  # 30 frames * 100ms = 3 seconds
+                all_frames.append(final_image)
+            
+            # Create animated GIF with different timings
+            output = io.BytesIO()
+            durations = []
+            
+            # Animation frames: variable timing for smooth animation
+            for i in range(len(animation_frames)):
+                progress = i / len(animation_frames)
+                if progress < 0.12:
+                    durations.append(80)   # Fast start
+                elif progress < 0.45:
+                    durations.append(60)   # Very fast spinning
+                elif progress < 0.75:
+                    durations.append(85)   # Gradual slowdown
+                elif progress < 0.92:
+                    durations.append(120)  # Fine deceleration
+                else:
+                    durations.append(250)  # Slow precision landing
+            
+            # Final screenshot frames: 100ms each (total 3 seconds)
+            for i in range(30):
+                durations.append(100)
+            
+            # Save as animated GIF
+            all_frames[0].save(output,
+                             format='GIF',
+                             save_all=True,
+                             append_images=all_frames[1:],
+                             duration=durations,
+                             loop=0,
+                             optimize=True,
+                             quality=90)
+            
+            output.seek(0)
+            return output.getvalue()
+            
+        except Exception as e:
+            print(f"Error creating winner animation GIF: {e}")
+            # Fallback to regular final screenshot
+            return final_screenshot
         
     async def open_lootbox(self, user_id: int, guild_id: int, lootbox_id: int) -> dict:
         """Open a lootbox and return the result with animation"""
@@ -1047,8 +1255,7 @@ class LootboxSystem:
         print(f"DEBUG: Selected prize: {selected_prize}")
         
         # Generate animation
-        animation_frames, final_screenshot = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
-        animation_gif = await self.create_animated_gif(animation_frames)
+        animation_frames, winner_gif = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
         
         # Record opening
         await self.record_opening(user_id, guild_id, lootbox_id, selected_prize['id'], cost, {
@@ -1067,8 +1274,7 @@ class LootboxSystem:
         result = {
             'lootbox_name': lootbox_config['name'],
             'prize': selected_prize,
-            'animation_gif': animation_gif,
-            'final_screenshot': final_screenshot,
+            'animation_gif': winner_gif,
             'cost_paid': cost,
             'currency': lootbox_config['cost_currency'],
             'remaining_opens': max_opens - opens_today - 1
