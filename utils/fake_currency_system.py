@@ -25,7 +25,7 @@ class FakeCurrencySystem:
     
     def get_currency_display_name(self, currency_code: str) -> str:
         """Get display name for currency code"""
-        if currency_code.lower() in ['btc', 'configured currency']:
+        if currency_code.lower() in ['btc', 'fake_btc']:
             return self.currency_config.get_primary_currency_name()
         elif currency_code.lower() in ['eth', 'fake_eth']:
             return self.currency_config.get_secondary_currency_name()
@@ -51,7 +51,7 @@ class FakeCurrencySystem:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     user_id INTEGER NOT NULL,
                     guild_id INTEGER NOT NULL,
-                    configured currency REAL DEFAULT 0.0,
+                    fake_btc REAL DEFAULT 0.0,
                     fake_eth REAL DEFAULT 0.0,
                     last_daily_bonus TEXT,
                     total_earned REAL DEFAULT 0.0,
@@ -142,7 +142,7 @@ class FakeCurrencySystem:
             cursor = conn.cursor()
             
             cursor.execute('''
-                SELECT configured currency, fake_eth, last_daily_bonus, total_earned, total_lost
+                SELECT fake_btc, fake_eth, last_daily_bonus, total_earned, total_lost
                 FROM fake_wallets
                 WHERE user_id = ? AND guild_id = ?
             ''', (user_id, guild_id))
@@ -165,7 +165,7 @@ class FakeCurrencySystem:
                 
                 cursor.execute('''
                     INSERT INTO fake_wallets 
-                    (user_id, guild_id, configured currency, fake_eth, total_earned, created_at, updated_at)
+                    (user_id, guild_id, fake_btc, fake_eth, total_earned, created_at, updated_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
                 ''', (user_id, guild_id, starting_btc, starting_eth, starting_btc + starting_eth, now, now))
                 
@@ -572,7 +572,7 @@ class FakeCurrencySystem:
                     
                     cursor.execute('''
                         INSERT INTO fake_wallets 
-                        (user_id, guild_id, configured currency, fake_eth, total_earned, total_lost, created_at, updated_at)
+                        (user_id, guild_id, fake_btc, fake_eth, total_earned, total_lost, created_at, updated_at)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     ''', (user_id, guild_id, starting_btc, starting_eth, 
                           starting_btc + starting_eth, 0.0, now, now))
@@ -637,7 +637,7 @@ class FakeCurrencySystem:
             if guild_id:
                 cursor.execute('''
                     SELECT COUNT(*) as total_users,
-                           SUM(configured currency) as total_btc,
+                           SUM(fake_btc) as total_btc,
                            SUM(fake_eth) as total_eth,
                            SUM(total_earned) as total_earned,
                            SUM(total_lost) as total_lost
