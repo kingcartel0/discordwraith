@@ -124,6 +124,10 @@ class PrizeCardGenerator:
             
         return fonts
     
+    def _get_font(self, font_type: str = 'body') -> ImageFont.FreeTypeFont:
+        """Get font by type with fallback"""
+        return self.fonts.get(font_type, self.fonts.get('body', ImageFont.load_default()))
+    
     def hex_to_rgb(self, hex_color: str) -> Tuple[int, int, int]:
         """Convert hex color to RGB tuple"""
         hex_color = hex_color.lstrip('#')
