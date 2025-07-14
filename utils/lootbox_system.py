@@ -705,8 +705,8 @@ class LootboxSystem:
                              width=thickness)
         
         # Draw premium item image if available - check for AI artwork first
-        image_area_height = 140  # Increased to show more AI artwork
-        image_y = card_y + 30
+        image_area_height = card_height - 80  # Fill most of the card height
+        image_y = card_y + 20
         
         # Check for stored AI artwork first
         ai_artwork_used = False
@@ -716,8 +716,8 @@ class LootboxSystem:
                 try:
                     # Load AI artwork
                     ai_artwork = Image.open(ai_artwork_path)
-                    # Resize to fit in the final screenshot
-                    ai_artwork = ai_artwork.resize((card_width - 20, image_area_height), Image.Resampling.LANCZOS)
+                    # Resize to fill most of the card in the final screenshot
+                    ai_artwork = ai_artwork.resize((card_width - 10, image_area_height), Image.Resampling.LANCZOS)
                     
                     # Apply Discord-themed gradient overlay for better text visibility
                     overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
@@ -741,7 +741,7 @@ class LootboxSystem:
                     ai_artwork = Image.alpha_composite(ai_artwork.convert('RGBA'), overlay)
                     
                     # Paste AI artwork onto the final screenshot
-                    img.paste(ai_artwork, (card_x + 10, image_y), ai_artwork)
+                    img.paste(ai_artwork, (card_x + 5, image_y), ai_artwork)
                     ai_artwork_used = True
                 except Exception as e:
                     print(f"Error loading AI artwork for final screenshot: {e}")
@@ -825,8 +825,6 @@ class LootboxSystem:
         
         # Draw main winner text with golden color
         draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 0, 255), font=winner_font)
-        
-        draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 255, 255), font=winner_font)
         
         # Convert to bytes
         buffer = io.BytesIO()
