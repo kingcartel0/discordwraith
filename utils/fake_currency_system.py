@@ -25,13 +25,13 @@ class FakeCurrencySystem:
     
     def get_currency_display_name(self, currency_code: str = None) -> str:
         """Get display name for currency code"""
-        # Always return the primary currency name regardless of code
-        return self.currency_config.get_primary_currency_name()
+        # Always return THE currency name regardless of code
+        return self.currency_config.get_currency_name()
     
     def get_currency_symbol(self, currency_code: str = None) -> str:
         """Get symbol for currency code"""
-        # Always return the primary currency symbol regardless of code
-        return self.currency_config.get_primary_currency_symbol()
+        # Always return THE currency symbol regardless of code
+        return self.currency_config.get_currency_symbol()
     
     def init_database(self):
         """Initialize fake currency database"""
@@ -45,7 +45,7 @@ class FakeCurrencySystem:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     user_id INTEGER NOT NULL,
                     guild_id INTEGER NOT NULL,
-                    primary_currency REAL DEFAULT 0.0,
+                    currency REAL DEFAULT 0.0,
                     last_daily_bonus TEXT,
                     total_earned REAL DEFAULT 0.0,
                     total_lost REAL DEFAULT 0.0,
@@ -135,7 +135,7 @@ class FakeCurrencySystem:
             cursor = conn.cursor()
             
             cursor.execute('''
-                SELECT primary_currency, last_daily_bonus, total_earned, total_lost
+                SELECT currency, last_daily_bonus, total_earned, total_lost
                 FROM fake_wallets
                 WHERE user_id = ? AND guild_id = ?
             ''', (user_id, guild_id))
@@ -144,7 +144,7 @@ class FakeCurrencySystem:
             
             if result:
                 wallet = {
-                    'primary_currency': result[0],
+                    'currency': result[0],
                     'last_daily_bonus': result[1],
                     'total_earned': result[2],
                     'total_lost': result[3]
@@ -156,12 +156,12 @@ class FakeCurrencySystem:
                 
                 cursor.execute('''
                     INSERT INTO fake_wallets 
-                    (user_id, guild_id, primary_currency, total_earned, created_at, updated_at)
+                    (user_id, guild_id, currency, total_earned, created_at, updated_at)
                     VALUES (?, ?, ?, ?, ?, ?)
                 ''', (user_id, guild_id, starting_amount, starting_amount, now, now))
                 
                 wallet = {
-                    'primary_currency': starting_amount,
+                    'currency': starting_amount,
                     'last_daily_bonus': None,
                     'total_earned': starting_amount,
                     'total_lost': 0.0
@@ -173,12 +173,12 @@ class FakeCurrencySystem:
             
         except Exception as e:
             logger.error(f"Error getting fake wallet for user {user_id}: {e}")
-            return {'primary_currency': 0.0, 'last_daily_bonus': None, 'total_earned': 0.0, 'total_lost': 0.0}
+            return {'currency': 0.0, 'last_daily_bonus': None, 'total_earned': 0.0, 'total_lost': 0.0}
     
     def get_balance(self, user_id: int, guild_id: int) -> float:
-        """Get user's primary currency balance"""
+        """Get user's currency balance"""
         wallet = self.get_fake_wallet(user_id, guild_id)
-        return wallet['primary_currency']
+        return wallet['currency']
     
     def update_fake_balance(self, user_id: int, guild_id: int, currency: str, amount: float, 
                           transaction_type: str, description: str = None) -> bool:

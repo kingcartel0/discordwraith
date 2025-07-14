@@ -721,16 +721,7 @@ class PrizeCardGenerator:
             draw.text((value_x, value_y), value_text, 
                      fill='white', font=self.fonts['subtitle'])
         
-        # Add "AI Generated" indicator if artwork was used
-        if ai_artwork:
-            ai_indicator_y = self.card_height - 100
-            ai_text = "✨ AI Generated Art ✨"
-            ai_bbox = draw.textbbox((0, 0), ai_text, font=self.fonts['small'])
-            ai_width = ai_bbox[2] - ai_bbox[0]
-            ai_x = (self.card_width - ai_width) // 2
-            
-            draw.text((ai_x, ai_indicator_y), ai_text, 
-                     fill=self.hex_to_rgb(colors['glow']), font=self.fonts['small'])
+        # AI artwork indicator removed as per requirements
         
         # Add glow effect for high rarities
         if rarity in ['epic', 'legendary', 'mythic']:
@@ -744,10 +735,11 @@ class PrizeCardGenerator:
         prize_type = prize_data.get('prize_type', 'item')
         
         if prize_type == 'currency':
+            from .currency_config import CurrencyConfig
+            currency_config = CurrencyConfig()
             value = prize_data.get('prize_value', {})
             amount = value.get('amount', 0)
-            currency = value.get('currency', 'CARTEL')
-            return f"{amount} {currency.upper()}"
+            return f"{currency_config.get_currency_emoji()} {amount:.8f} {currency_config.get_currency_name()}"
         
         elif prize_type == 'role':
             return "Discord Role"

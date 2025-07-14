@@ -81,36 +81,41 @@ class AIArtGenerator:
             game_context = f"with {game_theme.lower()} gaming aesthetic integrated into Discord design, "
         
         # Create detailed Discord-themed wallpaper-style prompt for full-card background
-        prompt = f"""Create a stunning high-resolution Discord-themed digital wallpaper artwork specifically representing the '{prize_name}' prize with {rarity_style}.
+        prompt = f"""Create a stunning high-resolution abstract digital artwork for a gaming prize card background with {rarity_style}.
         
-        PRIZE FOCUS: The artwork must visually represent '{prize_name}' - {prize_description if prize_description else 'premium gaming reward'}.
-        Prize Theme: {prize_elements}
+        VISUAL THEME: Abstract representation of {prize_elements} with sophisticated gaming aesthetics.
         
-        DISCORD AESTHETIC: Premium Discord Nitro wallpaper quality with Discord's signature dark theme colors:
-        - Primary: Discord dark (#36393F, #2C2F33, #23272A) with subtle texture
-        - Accent: Discord blurple (#5865F2, #7289DA) for energy effects
-        - Success: Discord green (#43B581) for positive elements
-        - Warning: Discord yellow (#FAA61A, #FEE75C) for premium highlights
-        - Create smooth Discord-style gradients that enhance the '{prize_name}' theme
+        COLOR PALETTE: Premium dark theme colors:
+        - Primary: Dark grays (#36393F, #2C2F33, #23272A) with subtle texture
+        - Accent: Blue-purple (#5865F2, #7289DA) for energy effects  
+        - Success: Green (#43B581) for positive elements
+        - Warning: Orange-yellow (#FAA61A, #FEE75C) for premium highlights
+        - Create smooth gradients that enhance the thematic elements
         
         VISUAL COMPOSITION: 
-        - Full-frame background (400x600 pixels, 2:3 aspect ratio) suitable for Discord card overlay
-        - Sophisticated Discord ambient lighting with depth and atmospheric effects
-        - Premium Discord glow effects that highlight the '{prize_name}' concept
-        - Elegant abstract shapes and flowing energy streams related to {prize_name.lower()}
-        - Sophisticated geometric elements in Discord style that represent the prize theme
+        - Full-frame background (400x600 pixels, 2:3 aspect ratio) suitable for card overlay
+        - Sophisticated ambient lighting with depth and atmospheric effects
+        - Premium glow effects and energy patterns
+        - Elegant abstract shapes and flowing energy streams
+        - Sophisticated geometric elements that represent the prize theme
         
-        QUALITY REQUIREMENTS:
+        CRITICAL REQUIREMENTS:
+        - ABSOLUTELY NO TEXT, NO WORDS, NO LETTERS, NO LOGOS WHATSOEVER
+        - PURELY ABSTRACT VISUAL ARTWORK ONLY
+        - NO READABLE CHARACTERS OR SYMBOLS
+        - NO "AI GENERATED" TEXT OR WATERMARKS
+        - CLEAN ARTISTIC BACKGROUND FOR CARD OVERLAY
         - Ultra-high detail, professional digital art
-        - Discord Nitro premium aesthetic with modern UI gradients
-        - No text, no logos, no words - pure visual artwork
-        - Perfect for Discord card background with text overlay support
+        - Premium aesthetic with modern UI gradients
+        - Perfect for card background with text overlay support
         
         MOOD & THEME: 
-        Valuable Discord gaming reward representing '{prize_name}', premium Discord collectible feel, luxurious Discord {rarity.lower()} tier presentation.
+        Valuable gaming reward aesthetic, premium collectible feel, luxurious {rarity.lower()} tier presentation.
         
-        {game_context}Create beautiful abstract Discord-themed artwork that captures the essence and identity of '{prize_name}' as a {rarity.lower()} rarity gaming reward 
-        with sophisticated visual elements that work perfectly as a full-card Discord background while maintaining clear thematic connection to the prize."""
+        {game_context}Create beautiful abstract artwork that captures the essence thematically 
+        with sophisticated visual elements that work perfectly as a full-card background while maintaining clear thematic connection to the prize concept.
+        
+        REMEMBER: ZERO TEXT, ZERO LOGOS, ZERO READABLE CONTENT - ONLY PURE ABSTRACT VISUAL ART."""
         
         return prompt
     
@@ -121,15 +126,15 @@ class AIArtGenerator:
         name_lower = prize_name.lower()
         desc_lower = prize_description.lower() if prize_description else ""
         
-        # Currency-based prizes
+        # Currency-based prizes - NO SYMBOLS OR TEXT
         if any(word in name_lower for word in ['bitcoin', 'btc', 'crypto', 'coin', 'currency']):
-            return "Digital cryptocurrency themes with blockchain patterns, golden Bitcoin symbols, crypto network visualizations, digital currency flowing effects, blockchain hexagonal patterns, cyberpunk financial aesthetics in Discord style"
+            return "Digital cryptocurrency themes with abstract blockchain patterns, golden hexagonal networks, crypto energy visualizations, digital flowing effects, blockchain geometric patterns, cyberpunk financial aesthetics with glowing circuits"
         
         elif any(word in name_lower for word in ['ethereum', 'eth']):
-            return "Ethereum diamond crystal structures, blue-purple energy networks, smart contract geometric patterns, decentralized web visualizations, ETH crystal formations in Discord aesthetic"
+            return "Diamond crystal structures, blue-purple energy networks, abstract geometric patterns, decentralized web visualizations, crystal formations with ethereal glow effects"
         
         elif any(word in name_lower for word in ['dollars', 'cash', 'money', 'cartel']):
-            return "Luxury money themes with golden dollar symbols, cash flow patterns, premium wealth visualization, luxury financial elements, golden currency streams in Discord design"
+            return "Luxury wealth themes with golden flowing patterns, cash stream effects, premium wealth visualization, luxury financial elements, golden energy streams with elegant flow"
         
         # Gaming-specific elements
         elif any(word in name_lower for word in ['weapon', 'sword', 'gun', 'blade', 'axe']):
@@ -256,14 +261,16 @@ class AIArtGenerator:
         prompt = self.generate_prize_artwork_prompt(prize_name, prize_description, rarity, game_theme)
         logger.info(f"Generated AI art prompt: {prompt}")
         
-        # Try OpenAI first, then Gemini (with backup) as fallback
+        # Try Gemini first (no rate limits), then OpenAI as fallback
         image_data = None
         
-        if self.openai_client:
-            image_data = await self.generate_artwork_openai(prompt)
-        
-        if not image_data and (self.gemini_client or self.gemini_client_backup):
+        # Gemini AI (primary and backup)
+        if self.gemini_client or self.gemini_client_backup:
             image_data = self.generate_artwork_gemini(prompt)
+        
+        # OpenAI DALL-E fallback (has rate limits)
+        if not image_data and self.openai_client:
+            image_data = await self.generate_artwork_openai(prompt)
         
         if image_data:
             try:
@@ -288,12 +295,12 @@ class AIArtGenerator:
     def get_available_services(self) -> list:
         """Get list of available AI art generation services."""
         services = []
-        if self.openai_client:
-            services.append("OpenAI DALL-E")
         if self.gemini_client:
             services.append("Gemini AI (Primary)")
         if self.gemini_client_backup:
             services.append("Gemini AI (Backup)")
+        if self.openai_client:
+            services.append("OpenAI DALL-E")
         return services
 
 # Global instance

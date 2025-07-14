@@ -16,24 +16,14 @@ class CurrencyConfigView(View):
         self.user_id = user_id
         self.guild_id = guild_id
     
-    @discord.ui.button(label="💰 Primary Currency", style=discord.ButtonStyle.primary, row=0)
-    async def primary_currency_button(self, interaction: discord.Interaction, button: Button):
-        """Configure primary currency settings"""
+    @discord.ui.button(label="💰 Configure Currency", style=discord.ButtonStyle.primary, row=0)
+    async def currency_button(self, interaction: discord.Interaction, button: Button):
+        """Configure currency settings"""
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("❌ Only the command user can interact with this!", ephemeral=True)
             return
         
-        modal = PrimaryCurrencyModal()
-        await interaction.response.send_modal(modal)
-    
-    @discord.ui.button(label="🌟 Secondary Currency", style=discord.ButtonStyle.primary, row=0)
-    async def secondary_currency_button(self, interaction: discord.Interaction, button: Button):
-        """Configure secondary currency settings"""
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("❌ Only the command user can interact with this!", ephemeral=True)
-            return
-        
-        modal = SecondaryCurrencyModal()
+        modal = CurrencyConfigModal(self.user_id, self.guild_id)
         await interaction.response.send_modal(modal)
     
     @discord.ui.button(label="⚙️ Display Settings", style=discord.ButtonStyle.secondary, row=1)
@@ -75,8 +65,7 @@ class CurrencyConfigView(View):
         
         embed.add_field(
             name="📦 Default Settings",
-            value=f"Primary: {currency_config.get_primary_currency_name()} ({currency_config.get_primary_currency_symbol()})\n"
-                  f"Secondary: {currency_config.get_secondary_currency_name()} ({currency_config.get_secondary_currency_symbol()})\n"
+            value=f"Currency: {currency_config.get_currency_name()} ({currency_config.get_currency_symbol()})\n"
                   f"Precision: {currency_config.get_currency_precision()} decimals\n"
                   f"Theme: {currency_config.get_currency_theme()}",
             inline=False
@@ -97,21 +86,12 @@ class CurrencyConfigView(View):
             color=0x00ff00
         )
         
-        # Primary currency
+        # Single currency system
         embed.add_field(
-            name="💰 Primary Currency",
-            value=f"**Name:** {currency_config.get_primary_currency_name()}\n"
-                  f"**Symbol:** {currency_config.get_primary_currency_symbol()}\n"
-                  f"**Code:** {currency_config.get_primary_currency_code()}",
-            inline=True
-        )
-        
-        # Secondary currency
-        embed.add_field(
-            name="🌟 Secondary Currency",
-            value=f"**Name:** {currency_config.get_secondary_currency_name()}\n"
-                  f"**Symbol:** {currency_config.get_secondary_currency_symbol()}\n"
-                  f"**Code:** {currency_config.get_secondary_currency_code()}",
+            name="💰 Currency",
+            value=f"**Name:** {currency_config.get_currency_name()}\n"
+                  f"**Symbol:** {currency_config.get_currency_symbol()}\n"
+                  f"**Emoji:** {currency_config.get_currency_emoji()}",
             inline=True
         )
         
@@ -133,6 +113,98 @@ class CurrencyConfigView(View):
         
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
+class CurrencyConfigModal(Modal):
+    """Modal for configuring currency settings"""
+    
+    def __init__(self, user_id: int, guild_id: int):
+        super().__init__(title="💰 Currency Configuration")
+        self.user_id = user_id
+        self.guild_id = guild_id
+        
+        self.name_input = TextInput(
+            label="Currency Name",
+            placeholder="Enter currency name (e.g., CARTEL Dollars)",
+            default=currency_config.get_currency_name(),
+            max_length=50
+        )
+        
+        self.symbol_input = TextInput(
+            label="Currency Symbol",
+            placeholder="Enter currency symbol (e.g., ₿)",
+            default=currency_config.get_currency_symbol(),
+            max_length=5
+        )
+        
+        self.emoji_input = TextInput(
+            label="Currency Emoji",
+            placeholder="Enter emoji or custom emoji (e.g., 💰 or <:cartel:123>)",
+            default=currency_config.get_currency_emoji(),
+            max_length=50,
+            required=False
+        )
+        
+        self.theme_input = TextInput(
+            label="Currency Theme",
+            placeholder="Enter theme name (e.g., CARTEL)",
+            default=currency_config.get_currency_theme(),
+            max_length=30
+        )
+        
+        self.add_item(self.name_input)
+        self.add_item(self.symbol_input)
+        self.add_item(self.emoji_input)
+        self.add_item(self.theme_input)
+    
+    async def on_submit(self, interaction: discord.Interaction):
+        """Handle currency configuration submission"""
+        try:
+            # Update configuration
+            currency_config.set_config('currency_name', self.name_input.value, 'Currency display name')
+            currency_config.set_config('currency_symbol', self.symbol_input.value, 'Currency symbol')
+            currency_config.set_config('currency_theme', self.theme_input.value, 'Currency theme name')
+            
+            # Set emoji (custom or default)
+            if self.emoji_input.value.strip():
+                if self.emoji_input.value.startswith('<:') or self.emoji_input.value.startswith('<a:'):
+                    # Custom server emoji
+                    currency_config.set_config('custom_currency_emoji', self.emoji_input.value, 'Custom server emoji')
+                else:
+                    # Regular emoji
+                    currency_config.set_config('currency_emoji', self.emoji_input.value, 'Currency emoji')
+                    currency_config.set_config('custom_currency_emoji', '', 'Custom server emoji')
+            
+            # Send success message
+            embed = discord.Embed(
+                title="💰 Currency Configuration Updated",
+                description="Currency settings have been saved successfully!",
+                color=0x00ff00
+            )
+            
+            embed.add_field(
+                name="📦 Updated Settings",
+                value=f"**Name:** {self.name_input.value}\n"
+                      f"**Symbol:** {self.symbol_input.value}\n"
+                      f"**Emoji:** {self.emoji_input.value if self.emoji_input.value else '💰'}\n"
+                      f"**Theme:** {self.theme_input.value}",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="✅ Changes Applied",
+                value="All bot features will now use the new currency configuration:\n"
+                      "• Lootbox system\n"
+                      "• Casino and gambling\n"
+                      "• Daily bonuses\n"
+                      "• Gift drops\n"
+                      "• Transaction history",
+                inline=False
+            )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            await interaction.response.send_message(f"❌ Error updating currency: {str(e)}", ephemeral=True)
+
 class PrimaryCurrencyModal(Modal):
     """Modal for configuring primary currency"""
     
@@ -142,21 +214,21 @@ class PrimaryCurrencyModal(Modal):
         self.name_input = TextInput(
             label="Currency Name",
             placeholder="Enter primary currency name (e.g., CARTEL Dollars)",
-            default=currency_config.get_primary_currency_name(),
+            default=currency_config.get_currency_name(),
             max_length=50
         )
         
         self.symbol_input = TextInput(
             label="Currency Symbol",
             placeholder="Enter currency symbol (e.g., ₿)",
-            default=currency_config.get_primary_currency_symbol(),
+            default=currency_config.get_currency_symbol(),
             max_length=5
         )
         
         self.code_input = TextInput(
             label="Database Code",
             placeholder="Enter database code (e.g., primary_currency)",
-            default=currency_config.get_primary_currency_code(),
+            default='currency',
             max_length=20
         )
         
@@ -167,10 +239,10 @@ class PrimaryCurrencyModal(Modal):
     async def on_submit(self, interaction: discord.Interaction):
         """Handle primary currency configuration submission"""
         try:
-            # Update configuration
-            currency_config.set_config('primary_currency_name', self.name_input.value, 'Primary currency display name')
-            currency_config.set_config('primary_currency_symbol', self.symbol_input.value, 'Primary currency symbol')
-            currency_config.set_config('primary_currency_code', self.code_input.value, 'Primary currency database code')
+            # Update configuration (unified currency system)
+            currency_config.set_config('currency_name', self.name_input.value, 'Currency display name')
+            currency_config.set_config('currency_symbol', self.symbol_input.value, 'Currency symbol')
+            currency_config.set_config('currency_code', self.code_input.value, 'Currency database code')
             
             # Send success message
             embed = discord.Embed(
@@ -201,21 +273,21 @@ class SecondaryCurrencyModal(Modal):
         self.name_input = TextInput(
             label="Currency Name",
             placeholder="Enter secondary currency name (e.g., CARTEL Ethereum)",
-            default=currency_config.get_secondary_currency_name(),
+            default=currency_config.get_currency_name(),
             max_length=50
         )
         
         self.symbol_input = TextInput(
             label="Currency Symbol",
             placeholder="Enter currency symbol (e.g., Ξ)",
-            default=currency_config.get_secondary_currency_symbol(),
+            default=currency_config.get_currency_symbol(),
             max_length=5
         )
         
         self.code_input = TextInput(
             label="Database Code",
             placeholder="Enter database code (e.g., secondary_currency)",
-            default=currency_config.get_secondary_currency_code(),
+            default='currency',
             max_length=20
         )
         
@@ -226,10 +298,10 @@ class SecondaryCurrencyModal(Modal):
     async def on_submit(self, interaction: discord.Interaction):
         """Handle secondary currency configuration submission"""
         try:
-            # Update configuration
-            currency_config.set_config('secondary_currency_name', self.name_input.value, 'Secondary currency display name')
-            currency_config.set_config('secondary_currency_symbol', self.symbol_input.value, 'Secondary currency symbol')
-            currency_config.set_config('secondary_currency_code', self.code_input.value, 'Secondary currency database code')
+            # Update configuration (unified currency system)
+            currency_config.set_config('currency_name', self.name_input.value, 'Currency display name')
+            currency_config.set_config('currency_symbol', self.symbol_input.value, 'Currency symbol')
+            currency_config.set_config('currency_code', self.code_input.value, 'Currency database code')
             
             # Send success message
             embed = discord.Embed(

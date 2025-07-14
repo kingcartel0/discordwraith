@@ -37,14 +37,10 @@ class CurrencyConfig:
                 )
             ''')
             
-            # Insert default currency configuration
+            # Insert default currency configuration (SINGLE CURRENCY SYSTEM)
             default_config = [
-                ('primary_currency_name', 'CARTEL Dollars', 'Primary currency display name'),
-                ('primary_currency_symbol', '₿', 'Primary currency symbol'),
-                ('primary_currency_code', 'primary_currency', 'Primary currency database code'),
-                ('secondary_currency_name', 'CARTEL Tokens', 'Secondary currency display name'),
-                ('secondary_currency_symbol', '🔹', 'Secondary currency symbol'),
-                ('secondary_currency_code', 'secondary_currency', 'Secondary currency database code'),
+                ('currency_name', 'CARTEL Dollars', 'Currency display name'),
+                ('currency_symbol', '₿', 'Currency symbol'),
                 ('currency_precision', '8', 'Number of decimal places to show'),
                 ('currency_emoji', '💰', 'Default currency emoji for embeds'),
                 ('custom_currency_emoji', '', 'Custom server emoji for currency (e.g., <:custom:123456789>)'),
@@ -113,29 +109,38 @@ class CurrencyConfig:
             logger.error(f"Error setting currency config: {e}")
             raise
     
+    def get_currency_name(self) -> str:
+        """Get THE currency display name"""
+        return self.get_config('currency_name', 'CARTEL Dollars')
+    
+    def get_currency_symbol(self) -> str:
+        """Get THE currency symbol"""
+        return self.get_config('currency_symbol', '₿')
+    
+    # Legacy compatibility methods - all return the same single currency
     def get_primary_currency_name(self) -> str:
-        """Get primary currency display name"""
-        return self.get_config('primary_currency_name', 'CARTEL Dollars')
+        """Get THE currency display name (legacy)"""
+        return self.get_currency_name()
     
     def get_primary_currency_symbol(self) -> str:
-        """Get primary currency symbol"""
-        return self.get_config('primary_currency_symbol', '₿')
+        """Get THE currency symbol (legacy)"""
+        return self.get_currency_symbol()
     
     def get_primary_currency_code(self) -> str:
-        """Get primary currency database code"""
-        return self.get_config('primary_currency_code', 'fake_btc')
+        """Get THE currency database code (legacy)"""
+        return 'currency'
     
     def get_secondary_currency_name(self) -> str:
-        """Get secondary currency display name"""
-        return self.get_config('secondary_currency_name', 'CARTEL Ethereum')
+        """Get THE currency display name (legacy)"""
+        return self.get_currency_name()
     
     def get_secondary_currency_symbol(self) -> str:
-        """Get secondary currency symbol"""
-        return self.get_config('secondary_currency_symbol', 'Ξ')
+        """Get THE currency symbol (legacy)"""
+        return self.get_currency_symbol()
     
     def get_secondary_currency_code(self) -> str:
-        """Get secondary currency database code"""
-        return self.get_config('secondary_currency_code', 'fake_eth')
+        """Get THE currency database code (legacy)"""
+        return 'currency'
     
     def get_currency_precision(self) -> int:
         """Get number of decimal places to show"""
@@ -156,32 +161,20 @@ class CurrencyConfig:
         """Check if currency icons should be shown"""
         return self.get_config('show_currency_icons', 'true').lower() == 'true'
     
-    def format_currency(self, amount: float, currency_code: str, show_symbol: bool = True) -> str:
+    def format_currency(self, amount: float, currency_code: str = None, show_symbol: bool = True) -> str:
         """Format currency amount with proper symbol and precision"""
         precision = self.get_currency_precision()
+        symbol = self.get_currency_symbol()
         
-        # Map currency code to symbol
-        if currency_code in ['fake_btc', 'btc']:
-            symbol = self.get_primary_currency_symbol()
-        elif currency_code in ['fake_eth', 'eth']:
-            symbol = self.get_secondary_currency_symbol()
-        else:
-            symbol = self.get_primary_currency_symbol()
-        
-        # Format amount
+        # Format amount with THE currency
         if show_symbol:
             return f"{symbol}{amount:.{precision}f}"
         else:
             return f"{amount:.{precision}f}"
     
-    def format_currency_name(self, currency_code: str) -> str:
-        """Get formatted currency name"""
-        if currency_code in ['fake_btc', 'btc']:
-            return self.get_primary_currency_name()
-        elif currency_code in ['fake_eth', 'eth']:
-            return self.get_secondary_currency_name()
-        else:
-            return self.get_primary_currency_name()
+    def format_currency_name(self, currency_code: str = None) -> str:
+        """Get THE currency name"""
+        return self.get_currency_name()
     
     def get_combined_balance_display(self, balances: Dict[str, float]) -> str:
         """Format combined balance display"""
@@ -218,14 +211,10 @@ class CurrencyConfig:
             # Delete all configuration
             cursor.execute('DELETE FROM currency_config')
             
-            # Re-insert defaults
+            # Re-insert defaults (SINGLE CURRENCY SYSTEM)
             default_config = [
-                ('primary_currency_name', 'CARTEL Dollars', 'Primary currency display name'),
-                ('primary_currency_symbol', '₿', 'Primary currency symbol'),
-                ('primary_currency_code', 'fake_btc', 'Primary currency database code'),
-                ('secondary_currency_name', 'CARTEL Ethereum', 'Secondary currency display name'),
-                ('secondary_currency_symbol', 'Ξ', 'Secondary currency symbol'),
-                ('secondary_currency_code', 'fake_eth', 'Secondary currency database code'),
+                ('currency_name', 'CARTEL Dollars', 'Currency display name'),
+                ('currency_symbol', '₿', 'Currency symbol'),
                 ('currency_precision', '8', 'Number of decimal places to show'),
                 ('currency_emoji', '💰', 'Default currency emoji for embeds'),
                 ('currency_theme', 'CARTEL', 'Currency theme name'),
