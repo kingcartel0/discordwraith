@@ -29,13 +29,13 @@ class LootboxSystem:
             'mythic': {'color': 0xff0066, 'chance': 1.0, 'name': 'Mythic', 'glow': '#ff0066'}
         }
         
-        # Advanced animation settings
-        self.spin_duration = 4.0  # seconds
-        self.spin_frames = 20
-        self.reel_width = 800
-        self.reel_height = 200
-        self.item_width = 120
-        self.item_spacing = 20
+        # Ultra-smooth animation settings for perfect GIFs
+        self.spin_duration = 6.0  # Extended for smoothness
+        self.spin_frames = 75  # Increased for ultra-smooth animation
+        self.reel_width = 1200  # Higher resolution for sharpness
+        self.reel_height = 300  # Higher resolution for sharpness
+        self.item_width = 180  # Scaled for higher resolution
+        self.item_spacing = 30  # Scaled spacing
         
         # Advanced features
         self.streak_tracking = {}  # Track win/loss streaks for dynamic odds
