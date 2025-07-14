@@ -1072,12 +1072,18 @@ class LootboxSystem:
         
         cursor.execute('SELECT * FROM lootbox_configs WHERE id = ?', (lootbox_id,))
         result = cursor.fetchone()
-        conn.close()
         
         if result:
             columns = [desc[0] for desc in cursor.description]
+            conn.close()
             return dict(zip(columns, result))
+        
+        conn.close()
         return None
+    
+    async def get_lootbox(self, lootbox_id: int) -> dict:
+        """Get lootbox by ID (alias for get_lootbox_config_by_id)"""
+        return await self.get_lootbox_config_by_id(lootbox_id)
         
 
         
