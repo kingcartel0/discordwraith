@@ -425,3 +425,134 @@ class PrizeCardGenerator:
         card.save(img_bytes, format='PNG')
         img_bytes.seek(0)
         return img_bytes
+    
+    def create_rarity_showcase(self, prizes: List[Dict], game: str = None) -> Image.Image:
+        """Create a showcase of prizes grouped by rarity"""
+        if not prizes:
+            return None
+        
+        # Group prizes by rarity
+        rarity_groups = {}
+        for prize in prizes:
+            rarity = prize.get('rarity', 'common')
+            if rarity not in rarity_groups:
+                rarity_groups[rarity] = []
+            rarity_groups[rarity].append(prize)
+        
+        # Define rarity order
+        rarity_order = ['mythic', 'legendary', 'epic', 'rare', 'uncommon', 'common']
+        
+        # Calculate layout
+        total_height = 0
+        section_height = 150
+        title_height = 40
+        
+        # Calculate required height
+        for rarity in rarity_order:
+            if rarity in rarity_groups:
+                total_height += title_height + section_height + 20  # spacing
+        
+        showcase_width = 1200
+        showcase = Image.new('RGBA', (showcase_width, total_height), (30, 30, 30, 255))
+        draw = ImageDraw.Draw(showcase)
+        
+        current_y = 0
+        
+        # Create sections for each rarity
+        for rarity in rarity_order:
+            if rarity not in rarity_groups:
+                continue
+                
+            rarity_prizes = rarity_groups[rarity]
+            colors = self.rarity_colors[rarity]
+            
+            # Draw rarity title
+            title_text = f"{rarity.upper()} ({len(rarity_prizes)} items)"
+            title_bbox = draw.textbbox((0, 0), title_text, font=self.fonts['title'])
+            title_width = title_bbox[2] - title_bbox[0]
+            title_x = (showcase_width - title_width) // 2
+            
+            # Title background
+            draw.rounded_rectangle([title_x - 20, current_y, 
+                                   title_x + title_width + 20, current_y + title_height],
+                                 radius=10, fill=self.hex_to_rgb(colors['primary']))
+            
+            # Title text
+            draw.text((title_x, current_y + 8), title_text, 
+                     fill='white', font=self.fonts['title'])
+            
+            current_y += title_height + 10
+            
+            # Create mini cards for this rarity
+            mini_card_width = 180
+            mini_card_height = 120
+            cards_per_row = 6
+            card_spacing = 10
+            
+            for i, prize in enumerate(rarity_prizes[:cards_per_row]):  # Show max 6 per rarity
+                col = i % cards_per_row
+                x = col * (mini_card_width + card_spacing) + (showcase_width - (cards_per_row * (mini_card_width + card_spacing) - card_spacing)) // 2
+                y = current_y
+                
+                # Create mini card
+                mini_card = Image.new('RGBA', (mini_card_width, mini_card_height), (0, 0, 0, 0))
+                mini_draw = ImageDraw.Draw(mini_card)
+                
+                # Card background
+                mini_draw.rounded_rectangle([0, 0, mini_card_width, mini_card_height],
+                                          radius=10, fill=self.hex_to_rgb(colors['primary']))
+                
+                # Border
+                mini_draw.rounded_rectangle([0, 0, mini_card_width, mini_card_height],
+                                          radius=10, outline=self.hex_to_rgb(colors['glow']), width=2)
+                
+                # Prize name
+                name = prize.get('name', 'Unknown')[:15] + ('...' if len(prize.get('name', '')) > 15 else '')
+                name_bbox = mini_draw.textbbox((0, 0), name, font=self.fonts['body'])
+                name_width = name_bbox[2] - name_bbox[0]
+                name_x = (mini_card_width - name_width) // 2
+                mini_draw.text((name_x, 20), name, fill='white', font=self.fonts['body'])
+                
+                # Prize icon
+                icon = self._get_prize_icon(prize.get('prize_type', 'item'), prize)
+                icon_bbox = mini_draw.textbbox((0, 0), icon, font=self.fonts['title'])
+                icon_width = icon_bbox[2] - icon_bbox[0]
+                icon_x = (mini_card_width - icon_width) // 2
+                mini_draw.text((icon_x, 50), icon, fill='white', font=self.fonts['title'])
+                
+                # Prize value
+                value_text = self._format_prize_value(prize)
+                if len(value_text) > 12:
+                    value_text = value_text[:12] + '...'
+                value_bbox = mini_draw.textbbox((0, 0), value_text, font=self.fonts['small'])
+                value_width = value_bbox[2] - value_bbox[0]
+                value_x = (mini_card_width - value_width) // 2
+                mini_draw.text((value_x, 90), value_text, fill=self.hex_to_rgb(colors['accent']), font=self.fonts['small'])
+                
+                # Paste mini card to showcase
+                showcase.paste(mini_card, (x, y), mini_card)
+            
+            current_y += section_height + 20
+        
+        return showcase
+    
+    def create_collection_gallery(self, prizes: List[Dict], game: str = None) -> Image.Image:
+        """Create a gallery view of prize cards"""
+        if not prizes:
+            return None
+        
+        # Use existing collection method but with better layout
+        return self.create_card_collection(prizes, game)
+    
+    def create_random_selection(self, prizes: List[Dict], count: int = 6, game: str = None) -> Image.Image:
+        """Create a random selection of prize cards"""
+        if not prizes:
+            return None
+        
+        # Randomly select prizes
+        selected_prizes = random.sample(prizes, min(count, len(prizes)))
+        
+        # Create cards for selected prizes
+        return self.create_card_collection(selected_prizes, game)
+        img_bytes.seek(0)
+        return img_bytes

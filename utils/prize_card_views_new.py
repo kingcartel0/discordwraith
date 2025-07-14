@@ -275,6 +275,61 @@ class LootboxSelectionDropdown(discord.ui.Select):
             # Generate rarity showcase
             showcase_image = self.card_generator.create_rarity_showcase(prizes)
             
+            if not showcase_image:
+                await interaction.followup.send("❌ No prizes available for rarity showcase.", ephemeral=True)
+                return
+            
+            # Save as bytes
+            showcase_bytes = self.card_generator.save_card_as_bytes(showcase_image)
+            
+            # Create embed
+            embed = discord.Embed(
+                title=f"🌟 Rarity Showcase: {lootbox['name']}",
+                description=f"All rarity levels with sample prizes",
+                color=discord.Color.gold()
+            )
+            
+            # Send showcase
+            file = discord.File(showcase_bytes, filename=f"rarity_showcase_{lootbox['name'].replace(' ', '_')}.png")
+            embed.set_image(url=f"attachment://rarity_showcase_{lootbox['name'].replace(' ', '_')}.png")
+            
+            await interaction.followup.send(embed=embed, file=file, ephemeral=True)
+            
+        except Exception as e:
+            print(f"Error generating rarity showcase: {e}")
+            await interaction.followup.send(f"❌ Error generating rarity showcase: {str(e)}", ephemeral=True)
+    
+    async def generate_random_cards(self, interaction: discord.Interaction, lootbox: Dict, prizes: List[Dict]):
+        """Generate random selection of prize cards"""
+        try:
+            # Generate random selection
+            random_image = self.card_generator.create_random_selection(prizes, count=6)
+            
+            if not random_image:
+                await interaction.followup.send("❌ No prizes available for random selection.", ephemeral=True)
+                return
+            
+            # Save as bytes
+            random_bytes = self.card_generator.save_card_as_bytes(random_image)
+            
+            # Create embed
+            embed = discord.Embed(
+                title=f"🎲 Random Selection: {lootbox['name']}",
+                description=f"Random selection of 6 prizes",
+                color=discord.Color.purple()
+            )
+            
+            # Send random selection
+            file = discord.File(random_bytes, filename=f"random_selection_{lootbox['name'].replace(' ', '_')}.png")
+            embed.set_image(url=f"attachment://random_selection_{lootbox['name'].replace(' ', '_')}.png")
+            
+            await interaction.followup.send(embed=embed, file=file, ephemeral=True)
+            
+        except Exception as e:
+            print(f"Error generating random cards: {e}")
+            await interaction.followup.send(f"❌ Error generating random cards: {str(e)}", ephemeral=True)
+            showcase_image = self.card_generator.create_rarity_showcase(prizes)
+            
             # Save as bytes
             showcase_bytes = self.card_generator.save_card_as_bytes(showcase_image)
             
