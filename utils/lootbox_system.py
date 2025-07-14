@@ -1256,6 +1256,8 @@ class LootboxSystem:
         
         # Generate animation
         print(f"DEBUG: Starting animation generation for {len(prizes)} prizes")
+        has_ai_art = os.path.exists(f"generated_artwork/prize_{selected_prize['id']}.png") if 'id' in selected_prize else False
+        print(f"DEBUG: Selected prize has AI art: {has_ai_art}")
         animation_frames, winner_gif = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
         print(f"DEBUG: Animation generated - frames: {len(animation_frames)}, gif size: {len(winner_gif) if winner_gif else 0}")
         
