@@ -717,6 +717,23 @@ class PrizeCardGenerator:
         img_bytes.seek(0)
         return img_bytes
     
+    async def create_card_with_stored_artwork(self, prize_id: int, prize_name: str, description: str, 
+                                            rarity: str, prize_value: str, ai_batch_generator=None) -> io.BytesIO:
+        """Create a prize card using stored AI artwork if available"""
+        
+        # Try to get stored artwork
+        stored_artwork = None
+        if ai_batch_generator:
+            stored_artwork = await ai_batch_generator.get_prize_artwork(prize_id)
+        
+        if stored_artwork:
+            # Use stored AI artwork
+            return self.create_ai_enhanced_card(prize_name, description, rarity, prize_value, stored_artwork)
+        else:
+            # Fall back to regular card
+            card = self.create_card(prize_name, description, rarity, prize_value)
+            return self.save_card_as_bytes(card)
+    
     def create_rarity_showcase(self, prizes: List[Dict], game: str = None) -> Image.Image:
         """Create a showcase of prizes grouped by rarity"""
         if not prizes:

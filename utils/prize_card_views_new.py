@@ -152,6 +152,82 @@ class PrizeCardControlView(discord.ui.View):
             print(f"Error in generate_random_cards: {e}")
             await interaction.followup.send(f"❌ Error: {str(e)}", ephemeral=True)
     
+    @discord.ui.button(label="🤖 Batch Generate AI Art", style=discord.ButtonStyle.secondary, custom_id="batch_generate_ai", row=1)
+    async def batch_generate_ai(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Generate AI artwork for all prizes in all lootboxes"""
+        if not await self.check_bot_manager_permissions(interaction):
+            return
+        
+        try:
+            await interaction.response.defer(ephemeral=True)
+            
+            # Import here to avoid circular imports
+            from utils.ai_art_batch_generator import get_batch_generator
+            from utils.ai_art_generator import ai_art_generator
+            
+            # Check if AI art generation is available
+            if not ai_art_generator.is_available():
+                await interaction.followup.send("❌ AI art generation is not available! Please configure OpenAI or Gemini API keys.", ephemeral=True)
+                return
+            
+            # Get batch generator
+            batch_generator = get_batch_generator(self.lootbox_system)
+            
+            # Get total prizes count for progress tracking
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
+            if not lootboxes:
+                await interaction.followup.send("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
+                return
+            
+            total_prizes = 0
+            for lootbox in lootboxes:
+                prizes = await self.lootbox_system.get_lootbox_prizes(lootbox['id'])
+                if prizes:
+                    total_prizes += len(prizes)
+            
+            if total_prizes == 0:
+                await interaction.followup.send("❌ No prizes found in any lootbox!", ephemeral=True)
+                return
+            
+            # Send initial progress message
+            progress_message = await interaction.followup.send(
+                f"🤖 **Starting AI artwork generation for {total_prizes} prizes...**\n"
+                f"⏱️ This may take several minutes depending on the number of prizes.\n"
+                f"📊 Progress: 0/{total_prizes} (0%)",
+                ephemeral=True
+            )
+            
+            # Progress callback function
+            async def progress_callback(current: int, total: int, prize_name: str):
+                progress_percent = (current / total) * 100
+                await progress_message.edit(
+                    content=f"🤖 **Generating AI artwork for all prizes...**\n"
+                           f"🎨 Currently processing: {prize_name}\n"
+                           f"📊 Progress: {current}/{total} ({progress_percent:.1f}%)"
+                )
+            
+            # Start batch generation
+            result = await batch_generator.generate_artwork_for_all_prizes(
+                self.guild_id, 
+                progress_callback=progress_callback
+            )
+            
+            if result['success']:
+                await progress_message.edit(
+                    content=f"✅ **Batch AI artwork generation completed!**\n"
+                           f"📊 Generated: {result['generated_count']}/{result['total_prizes']} ({result['success_rate']:.1f}%)\n"
+                           f"❌ Failed: {result['failed_count']}\n"
+                           f"💾 All generated artwork is now stored and will be used automatically in prize cards!"
+                )
+            else:
+                await progress_message.edit(
+                    content=f"❌ **Batch generation failed:** {result['message']}"
+                )
+            
+        except Exception as e:
+            print(f"Error in batch_generate_ai: {e}")
+            await interaction.followup.send(f"❌ Error during batch generation: {str(e)}", ephemeral=True)
+    
     async def create_lootbox_selection_view(self, lootboxes: List[Dict], mode: str) -> discord.ui.View:
         """Create a view with a populated dropdown"""
         view = discord.ui.View(timeout=300)
@@ -243,16 +319,28 @@ class LootboxSelectionDropdown(discord.ui.Select):
             # Select random prize
             prize = random.choice(prizes)
             
-            # Generate card
-            card_image = self.card_generator.create_prize_card(prize)
+            # Try to use stored AI artwork first
+            from utils.ai_art_batch_generator import get_batch_generator
+            batch_generator = get_batch_generator(self.lootbox_system)
             
-            # Save as bytes
-            card_bytes = self.card_generator.save_card_as_bytes(card_image)
+            # Generate card with stored artwork if available
+            card_bytes = await self.card_generator.create_card_with_stored_artwork(
+                prize['id'],
+                prize['name'],
+                prize.get('description', ''),
+                prize['rarity'],
+                self._format_prize_value(prize),
+                ai_batch_generator=batch_generator
+            )
+            
+            # Check if AI artwork was used
+            stored_artwork = await batch_generator.get_prize_artwork(prize['id'])
+            artwork_indicator = "🎨 AI Generated" if stored_artwork else "🎴 Traditional"
             
             # Create embed
             embed = discord.Embed(
                 title=f"🎴 Prize Card: {prize['name']}",
-                description=f"**Lootbox:** {lootbox['name']}\n**Rarity:** {prize['rarity'].title()}",
+                description=f"**Lootbox:** {lootbox['name']}\n**Rarity:** {prize['rarity'].title()}\n**Artwork:** {artwork_indicator}",
                 color=discord.Color.from_str(self.card_generator.rarity_colors[prize['rarity']]['primary'])
             )
             
@@ -265,6 +353,17 @@ class LootboxSelectionDropdown(discord.ui.Select):
         except Exception as e:
             print(f"Error generating single card: {e}")
             await interaction.followup.send(f"❌ Error generating card: {str(e)}", ephemeral=True)
+    
+    def _format_prize_value(self, prize):
+        """Format prize value for display"""
+        if prize['prize_type'] == 'currency':
+            return f"+{prize['amount']} {prize['currency_type']}"
+        elif prize['prize_type'] == 'role':
+            return f"Role: {prize['role_name']}"
+        elif prize['prize_type'] == 'item':
+            return f"Item: {prize['item_name']}"
+        else:
+            return prize.get('description', 'Special Prize')
     
     async def generate_ai_art_card(self, interaction: discord.Interaction, lootbox: Dict, prizes: List[Dict]):
         """Generate a prize card with AI-generated artwork"""
