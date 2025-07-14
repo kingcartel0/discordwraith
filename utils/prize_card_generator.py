@@ -240,17 +240,24 @@ class PrizeCardGenerator:
             draw.text((self.card_width - 50, 20), game_theme['icon'], 
                      fill='white', font=self.fonts['title'])
         
-        # Add rarity indicator
-        rarity_y = 30
+        # Add rarity indicator with perfect centering
+        rarity_y = 25  # Fixed position from top
         rarity_text = f"★ {rarity.upper()} ★"
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=self.fonts['subtitle'])
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
+        rarity_height = rarity_bbox[3] - rarity_bbox[1]
         rarity_x = (self.card_width - rarity_width) // 2
         
-        # Rarity background
-        draw.rounded_rectangle([rarity_x - 10, rarity_y - 5, 
-                               rarity_x + rarity_width + 10, rarity_y + 25],
-                             radius=10, fill=self.hex_to_rgb(colors['accent']))
+        # Consistent rarity background sizing
+        padding = 12
+        bg_x1 = rarity_x - padding
+        bg_y1 = rarity_y - padding // 2
+        bg_x2 = rarity_x + rarity_width + padding
+        bg_y2 = rarity_y + rarity_height + padding // 2
+        
+        # Rarity background with consistent styling
+        draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
+                             radius=12, fill=self.hex_to_rgb(colors['accent']))
         
         # Rarity text
         draw.text((rarity_x, rarity_y), rarity_text, 
@@ -260,66 +267,95 @@ class PrizeCardGenerator:
         name_y = 80
         name_lines = self._wrap_text(prize_name, self.card_width - 40, self.fonts['title'])
         
-        # Center the entire text block
-        total_text_height = len(name_lines) * 30
-        start_y = name_y + (60 - total_text_height) // 2  # Center in available space
+        # Calculate exact text positioning for perfect alignment
+        line_height = 28  # Fixed line height for consistency
+        total_text_height = len(name_lines) * line_height
+        available_height = 100  # Fixed available height for name area
+        start_y = name_y + (available_height - total_text_height) // 2
         
         for i, line in enumerate(name_lines):
-            line_bbox = draw.textbbox((0, 0), line, font=self.fonts['title'])
-            line_width = line_bbox[2] - line_bbox[0]
-            line_x = (self.card_width - line_width) // 2
+            # Use more precise text measurement
+            bbox = draw.textbbox((0, 0), line, font=self.fonts['title'])
+            text_width = bbox[2] - bbox[0]
+            text_height = bbox[3] - bbox[1]
+            
+            # Perfect horizontal centering
+            line_x = (self.card_width - text_width) // 2
+            line_y = start_y + i * line_height
             
             # Text shadow for depth
-            draw.text((line_x + 2, start_y + i * 30 + 2), line, 
-                     fill=(0, 0, 0, 128), font=self.fonts['title'])
+            draw.text((line_x + 1, line_y + 1), line, 
+                     fill=(0, 0, 0, 180), font=self.fonts['title'])
             # Main text
-            draw.text((line_x, start_y + i * 30), line, 
+            draw.text((line_x, line_y), line, 
                      fill='white', font=self.fonts['title'])
         
         # Add prize icon based on type with background
-        icon_y = start_y + len(name_lines) * 30 + 20
+        icon_y = 220  # Fixed position for consistent alignment
         prize_icon = self._get_prize_icon(prize_type, prize_data)
         if prize_icon:
+            # Perfect icon centering
             icon_bbox = draw.textbbox((0, 0), prize_icon, font=self.fonts['title'])
             icon_width = icon_bbox[2] - icon_bbox[0]
-            icon_x = (self.card_width - icon_width) // 2
+            icon_height = icon_bbox[3] - icon_bbox[1]
             
-            # Add icon background circle for better visibility
-            icon_bg_radius = 25
+            # Calculate exact center positions
+            icon_bg_radius = 30
             icon_bg_x = self.card_width // 2
-            icon_bg_y = icon_y + 15
+            icon_bg_y = icon_y + icon_bg_radius
             
-            # Draw circle background
+            # Draw circle background with consistent styling
             draw.ellipse([icon_bg_x - icon_bg_radius, icon_bg_y - icon_bg_radius,
                          icon_bg_x + icon_bg_radius, icon_bg_y + icon_bg_radius],
-                        fill=(0, 0, 0, 120))
+                        fill=(0, 0, 0, 150))
+            
+            # Perfect icon positioning within circle
+            icon_x = icon_bg_x - icon_width // 2
+            icon_y_pos = icon_bg_y - icon_height // 2
             
             # Draw icon
-            draw.text((icon_x, icon_y), prize_icon, fill='white', font=self.fonts['title'])
+            draw.text((icon_x, icon_y_pos), prize_icon, fill='white', font=self.fonts['title'])
         
-        # Add description
-        desc_y = icon_y + 60
+        # Add description with fixed positioning
+        desc_y = 300  # Fixed position for consistent alignment
         if description:
-            desc_lines = self._wrap_text(description, self.card_width - 40, self.fonts['body'])
-            for i, line in enumerate(desc_lines[:4]):  # Max 4 lines
-                line_bbox = draw.textbbox((0, 0), line, font=self.fonts['body'])
-                line_width = line_bbox[2] - line_bbox[0]
-                line_x = (self.card_width - line_width) // 2
-                draw.text((line_x, desc_y + i * 20), line, 
+            desc_lines = self._wrap_text(description, self.card_width - 60, self.fonts['body'])
+            line_height = 18  # Fixed line height for descriptions
+            
+            # Center the description block
+            total_desc_height = len(desc_lines[:3]) * line_height  # Max 3 lines
+            available_desc_height = 80
+            desc_start_y = desc_y + (available_desc_height - total_desc_height) // 2
+            
+            for i, line in enumerate(desc_lines[:3]):  # Max 3 lines for better spacing
+                bbox = draw.textbbox((0, 0), line, font=self.fonts['body'])
+                text_width = bbox[2] - bbox[0]
+                line_x = (self.card_width - text_width) // 2
+                line_y = desc_start_y + i * line_height
+                
+                draw.text((line_x, line_y), line, 
                          fill=self.hex_to_rgb(colors['accent']), font=self.fonts['body'])
         
-        # Add prize value/details
-        value_y = self.card_height - 80
+        # Add prize value/details with consistent positioning
+        value_y = self.card_height - 60  # Fixed position from bottom
         value_text = self._format_prize_value(prize_data)
         if value_text:
+            # Perfect value text centering
             value_bbox = draw.textbbox((0, 0), value_text, font=self.fonts['subtitle'])
             value_width = value_bbox[2] - value_bbox[0]
+            value_height = value_bbox[3] - value_bbox[1]
             value_x = (self.card_width - value_width) // 2
             
-            # Value background
-            draw.rounded_rectangle([value_x - 10, value_y - 5, 
-                                   value_x + value_width + 10, value_y + 25],
-                                 radius=8, fill=(0, 0, 0, 100))
+            # Consistent value background sizing
+            padding = 12
+            bg_x1 = value_x - padding
+            bg_y1 = value_y - padding // 2
+            bg_x2 = value_x + value_width + padding
+            bg_y2 = value_y + value_height + padding // 2
+            
+            # Value background with consistent styling
+            draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
+                                 radius=10, fill=(0, 0, 0, 150))
             
             # Value text
             draw.text((value_x, value_y), value_text, 
@@ -536,32 +572,41 @@ class PrizeCardGenerator:
                 mini_draw.rounded_rectangle([0, 0, mini_card_width, mini_card_height],
                                           radius=10, outline=self.hex_to_rgb(colors['glow']), width=2)
                 
-                # Prize name
+                # Prize name with perfect centering
                 name = prize.get('name', 'Unknown')[:15] + ('...' if len(prize.get('name', '')) > 15 else '')
                 name_bbox = mini_draw.textbbox((0, 0), name, font=self.fonts['body'])
                 name_width = name_bbox[2] - name_bbox[0]
+                name_height = name_bbox[3] - name_bbox[1]
                 name_x = (mini_card_width - name_width) // 2
-                mini_draw.text((name_x, 20), name, fill='white', font=self.fonts['body'])
+                mini_draw.text((name_x, 15), name, fill='white', font=self.fonts['body'])
                 
-                # Prize icon with larger, more visible display
+                # Prize icon with perfect centering
                 icon = self._get_prize_icon(prize.get('prize_type', 'item'), prize)
                 icon_bbox = mini_draw.textbbox((0, 0), icon, font=self.fonts['title'])
                 icon_width = icon_bbox[2] - icon_bbox[0]
-                icon_x = (mini_card_width - icon_width) // 2
+                icon_height = icon_bbox[3] - icon_bbox[1]
                 
-                # Add icon background for better visibility
-                mini_draw.rounded_rectangle([icon_x - 8, 45, icon_x + icon_width + 8, 75],
-                                          radius=5, fill=(0, 0, 0, 100))
-                mini_draw.text((icon_x, 50), icon, fill='white', font=self.fonts['title'])
+                # Perfect icon centering
+                icon_center_x = mini_card_width // 2
+                icon_center_y = 55
+                icon_x = icon_center_x - icon_width // 2
+                icon_y = icon_center_y - icon_height // 2
                 
-                # Prize value
+                # Add icon background for better visibility with perfect centering
+                bg_radius = 15
+                mini_draw.ellipse([icon_center_x - bg_radius, icon_center_y - bg_radius,
+                                  icon_center_x + bg_radius, icon_center_y + bg_radius],
+                                 fill=(0, 0, 0, 120))
+                mini_draw.text((icon_x, icon_y), icon, fill='white', font=self.fonts['title'])
+                
+                # Prize value with perfect centering
                 value_text = self._format_prize_value(prize)
                 if len(value_text) > 12:
                     value_text = value_text[:12] + '...'
                 value_bbox = mini_draw.textbbox((0, 0), value_text, font=self.fonts['small'])
                 value_width = value_bbox[2] - value_bbox[0]
                 value_x = (mini_card_width - value_width) // 2
-                mini_draw.text((value_x, 90), value_text, fill=self.hex_to_rgb(colors['accent']), font=self.fonts['small'])
+                mini_draw.text((value_x, 85), value_text, fill=self.hex_to_rgb(colors['accent']), font=self.fonts['small'])
                 
                 # Paste mini card to showcase
                 showcase.paste(mini_card, (x, y), mini_card)
@@ -588,5 +633,3 @@ class PrizeCardGenerator:
         
         # Create cards for selected prizes using the perfect alignment system
         return self.create_card_collection(selected_prizes, game)
-        img_bytes.seek(0)
-        return img_bytes
