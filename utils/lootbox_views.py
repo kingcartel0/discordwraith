@@ -306,7 +306,7 @@ class LootboxOpenView(discord.ui.View):
             # Add what they actually received
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
-                currency_name = self.currency_config.get_currency_name()
+                currency_name = self.currency_config.get_currency_name() if hasattr(self.currency_config, 'get_currency_name') else "Currency"
                 winner_embed.add_field(
                     name="💰 You Received",
                     value=f"**{prize_value['amount']:.8f} {currency_name}**",
@@ -438,7 +438,7 @@ class LootboxOpenView(discord.ui.View):
                         prize_text = f"🏆 **WINNER!** {self.user.mention} won **{prize['name']}** ({rarity['name']} rarity)!"
                         if prize['prize_type'] == 'currency':
                             prize_value = prize['prize_value']
-                            currency_name = self.currency_config.get_currency_name()
+                            currency_name = self.currency_config.get_currency_name() if hasattr(self.currency_config, 'get_currency_name') else "Currency"
                             prize_text += f"\n💰 Received: **{prize_value['amount']:.8f} {currency_name}**"
                         prize_text += f"\n📊 Remaining opens: {result['remaining_opens']}"
                         await message.edit(content=prize_text, embed=None, attachments=[])

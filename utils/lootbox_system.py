@@ -331,12 +331,14 @@ class LootboxSystem:
         
     async def get_lootbox_prizes(self, lootbox_id: int) -> List[dict]:
         """Get all prizes for a lootbox"""
-        conn = sqlite3.connect(self.db_path)
+        import psycopg2
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
         
         cursor.execute('''
             SELECT * FROM lootbox_prizes 
-            WHERE lootbox_id = ? AND enabled = 1
+            WHERE lootbox_id = %s AND enabled = TRUE
             ORDER BY rarity, weight DESC
         ''', (lootbox_id,))
         
@@ -345,44 +347,59 @@ class LootboxSystem:
         
         prizes = []
         for result in results:
-            columns = [desc[0] for desc in cursor.description]
-            prize = dict(zip(columns, result))
-            prize['prize_value'] = json.loads(prize['prize_value'])
-            prizes.append(prize)
+            prizes.append({
+                'id': result[0],
+                'lootbox_id': result[1],
+                'name': result[2],
+                'description': result[3],
+                'rarity': result[4],
+                'prize_type': result[5],
+                'prize_value': json.loads(result[6]) if result[6] else {},
+                'custom_image_url': result[7],
+                'artwork_path': result[8],
+                'weight': result[9],
+                'enabled': result[10],
+                'created_at': result[11]
+            })
             
         return prizes
         
     async def check_daily_limit(self, user_id: int, guild_id: int, lootbox_id: int) -> Tuple[int, int]:
         """Check user's daily opens for a lootbox. Returns (opens_today, max_opens)"""
-        conn = sqlite3.connect(self.db_path)
+        import psycopg2
+        from datetime import datetime, date
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
         
         # Get max opens from lootbox config
-        cursor.execute('SELECT max_daily_opens FROM lootbox_configs WHERE id = ?', (lootbox_id,))
-        max_opens = cursor.fetchone()[0]
+        cursor.execute('SELECT max_daily_opens FROM lootbox_configs WHERE id = %s', (lootbox_id,))
+        result = cursor.fetchone()
+        if not result:
+            conn.close()
+            return 0, 0
+        max_opens = result[0]
         
-        # Check/update daily limit
-        cursor.execute('''
-            INSERT OR REPLACE INTO lootbox_daily_limits 
-            (user_id, guild_id, lootbox_id, opens_today, last_reset_date)
-            VALUES (?, ?, ?, 
-                CASE 
-                    WHEN (SELECT last_reset_date FROM lootbox_daily_limits 
-                          WHERE user_id = ? AND guild_id = ? AND lootbox_id = ?) = DATE('now')
-                    THEN (SELECT opens_today FROM lootbox_daily_limits 
-                          WHERE user_id = ? AND guild_id = ? AND lootbox_id = ?)
-                    ELSE 0
-                END,
-                DATE('now'))
-        ''', (user_id, guild_id, lootbox_id, user_id, guild_id, lootbox_id, 
-              user_id, guild_id, lootbox_id))
-        
+        # Check today's opens
         cursor.execute('''
             SELECT opens_today FROM lootbox_daily_limits 
-            WHERE user_id = ? AND guild_id = ? AND lootbox_id = ?
+            WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s 
+            AND last_reset_date = CURRENT_DATE
         ''', (user_id, guild_id, lootbox_id))
         
-        opens_today = cursor.fetchone()[0]
+        result = cursor.fetchone()
+        if result:
+            opens_today = result[0]
+        else:
+            opens_today = 0
+            # Insert new record
+            cursor.execute('''
+                INSERT INTO lootbox_daily_limits 
+                (user_id, guild_id, lootbox_id, opens_today, last_reset_date)
+                VALUES (%s, %s, %s, %s, CURRENT_DATE)
+                ON CONFLICT (user_id, guild_id, lootbox_id) 
+                DO UPDATE SET opens_today = 0, last_reset_date = CURRENT_DATE
+            ''', (user_id, guild_id, lootbox_id, opens_today))
         
         conn.commit()
         conn.close()
@@ -391,7 +408,9 @@ class LootboxSystem:
         
     async def reset_daily_limit(self, user_id: int, guild_id: int, lootbox_id: int = None) -> bool:
         """Reset user's daily lootbox limit(s). If lootbox_id is None, resets all lootboxes."""
-        conn = sqlite3.connect(self.db_path)
+        import psycopg2
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
         
         try:
@@ -399,15 +418,15 @@ class LootboxSystem:
                 # Reset all lootboxes for the user in this guild
                 cursor.execute('''
                     UPDATE lootbox_daily_limits 
-                    SET opens_today = 0, last_reset_date = DATE('now')
-                    WHERE user_id = ? AND guild_id = ?
+                    SET opens_today = 0, last_reset_date = CURRENT_DATE
+                    WHERE user_id = %s AND guild_id = %s
                 ''', (user_id, guild_id))
             else:
                 # Reset specific lootbox
                 cursor.execute('''
                     UPDATE lootbox_daily_limits 
-                    SET opens_today = 0, last_reset_date = DATE('now')
-                    WHERE user_id = ? AND guild_id = ? AND lootbox_id = ?
+                    SET opens_today = 0, last_reset_date = CURRENT_DATE
+                    WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
                 ''', (user_id, guild_id, lootbox_id))
             
             conn.commit()
@@ -1001,8 +1020,39 @@ class LootboxSystem:
                 card_draw = ImageDraw.Draw(card_img)
                 card_draw.line([(0, y), (card_width, y)], fill=(r, g, b, 255))
         
-        # Paste the completed card onto the main image
+        # ADD VERTICAL REFLECTION EFFECT
+        # Create reflection of the card
+        card_reflection = card_img.copy()
+        
+        # Flip the card vertically for reflection
+        card_reflection = card_reflection.transpose(Image.FLIP_TOP_BOTTOM)
+        
+        # Create gradient mask for reflection fade effect
+        reflection_mask = Image.new('L', (card_width, card_height), 0)
+        reflection_draw = ImageDraw.Draw(reflection_mask)
+        
+        # Create vertical gradient from top (transparent) to bottom (opaque)
+        for y in range(card_height):
+            # Start strong at top, fade to transparent at bottom
+            alpha = int(120 * (1 - y / card_height))  # Inverted for reflection
+            reflection_draw.line([(0, y), (card_width, y)], fill=alpha)
+        
+        # Apply reflection mask to make it fade out
+        card_reflection.putalpha(reflection_mask)
+        
+        # Paste the main card onto the main image
         img.paste(card_img, (card_x, card_y), card_img)
+        
+        # Position reflection below the card with small gap
+        reflection_gap = 8  # Small gap between card and reflection
+        reflection_y = card_y + card_height + reflection_gap
+        
+        # Make reflection shorter (only show top portion)
+        reflection_height = int(card_height * 0.4)  # Show only 40% of reflection
+        reflection_crop = card_reflection.crop((0, 0, card_width, reflection_height))
+        
+        # Paste reflection with transparency
+        img.paste(reflection_crop, (card_x, reflection_y), reflection_crop)
         
         # Now draw on the main image using prize card generator layout exactly
         draw = ImageDraw.Draw(img)
