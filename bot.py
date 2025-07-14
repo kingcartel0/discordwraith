@@ -14199,9 +14199,9 @@ async def start_web_server():
     try:
         runner = web.AppRunner(app)
         await runner.setup()
-        site = web.TCPSite(runner, '0.0.0.0', 5000)
+        site = web.TCPSite(runner, '0.0.0.0', 5001)
         await site.start()
-        logger.info("Web server started on port 5000 for deployment recognition")
+        logger.info("Web server started on port 5001 for deployment recognition")
         return runner
     except Exception as e:
         logger.error(f"Web server error: {e}")
