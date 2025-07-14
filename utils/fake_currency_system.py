@@ -193,8 +193,8 @@ class FakeCurrencySystem:
             # Get current balance
             current_wallet = self.get_fake_wallet(user_id, guild_id)
             
-            # All currencies use the single primary currency
-            current_balance = current_wallet.get('primary_currency', 0.0)
+            # All currencies use the single unified currency
+            current_balance = current_wallet.get('currency', 0.0)
             
             # Calculate new balance
             new_balance = current_balance + amount
@@ -208,7 +208,7 @@ class FakeCurrencySystem:
             now = datetime.now(timezone.utc).isoformat()
             cursor.execute('''
                 UPDATE fake_wallets 
-                SET primary_currency = ?, updated_at = ?
+                SET currency = ?, updated_at = ?
                 WHERE user_id = ? AND guild_id = ?
             ''', (new_balance, now, user_id, guild_id))
             
@@ -322,9 +322,9 @@ class FakeCurrencySystem:
                 VALUES (?, ?, ?, ?, ?, ?, ?)
             ''', (user_id, guild_id, today, bonus_primary, bonus_secondary, streak_count, now))
             
-            # Update wallet balances using primary currency
-            self.update_fake_balance(user_id, guild_id, 'primary_currency', bonus_primary, 'daily_bonus', f'Daily bonus (streak: {streak_count})')
-            self.update_fake_balance(user_id, guild_id, 'secondary_currency', bonus_secondary, 'daily_bonus', f'Daily bonus (streak: {streak_count})')
+            # Update wallet balances using unified currency
+            total_bonus = bonus_primary + bonus_secondary
+            self.update_fake_balance(user_id, guild_id, 'currency', total_bonus, 'daily_bonus', f'Daily bonus (streak: {streak_count})')
             
             # Update last daily bonus timestamp
             cursor.execute('''
@@ -336,8 +336,7 @@ class FakeCurrencySystem:
             conn.commit()
             
             bonus_info = {
-                'primary_currency_amount': bonus_primary,
-                'secondary_currency_amount': bonus_secondary,
+                'currency_amount': total_bonus,
                 'streak_count': streak_count,
                 'multiplier': streak_multiplier
             }
