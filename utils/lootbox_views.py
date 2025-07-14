@@ -167,7 +167,7 @@ class LootboxOpenView(discord.ui.View):
             # Add prize details based on type
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
-                currency_name = self.currency_config.get_primary_currency_name()
+                currency_name = self.currency_config.get_currency_name()
                 result_embed.add_field(
                     name="💰 Currency Awarded",
                     value=f"You received **{prize_value['amount']:.8f} {currency_name}**!",
@@ -270,7 +270,7 @@ class LootboxOpenView(discord.ui.View):
             # Wait for animation to play if shown
             if animation_displayed:
                 print(f"DEBUG: Waiting for animation to play...")
-                await asyncio.sleep(8.0)  # Match actual animation duration (7.2s) + small buffer
+                await asyncio.sleep(7.0)  # Match actual animation duration (7.0s) + small buffer
                 print(f"DEBUG: Animation complete, now showing winner...")
             else:
                 print(f"DEBUG: No animation displayed, proceeding to winner...")
@@ -306,7 +306,7 @@ class LootboxOpenView(discord.ui.View):
             # Add what they actually received
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
-                currency_name = self.currency_config.get_primary_currency_name()
+                currency_name = self.currency_config.get_currency_name()
                 winner_embed.add_field(
                     name="💰 You Received",
                     value=f"**{prize_value['amount']:.8f} {currency_name}**",
@@ -438,7 +438,7 @@ class LootboxOpenView(discord.ui.View):
                         prize_text = f"🏆 **WINNER!** {self.user.mention} won **{prize['name']}** ({rarity['name']} rarity)!"
                         if prize['prize_type'] == 'currency':
                             prize_value = prize['prize_value']
-                            currency_name = self.currency_config.get_primary_currency_name()
+                            currency_name = self.currency_config.get_currency_name()
                             prize_text += f"\n💰 Received: **{prize_value['amount']:.8f} {currency_name}**"
                         prize_text += f"\n📊 Remaining opens: {result['remaining_opens']}"
                         await message.edit(content=prize_text, embed=None, attachments=[])
