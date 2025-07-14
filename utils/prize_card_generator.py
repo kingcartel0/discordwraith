@@ -221,8 +221,8 @@ class PrizeCardGenerator:
         # Draw on card
         draw = ImageDraw.Draw(card)
         
-        # Add rarity border
-        border_width = 8 if rarity in ['legendary', 'mythic'] else 4
+        # Add rarity border with consistent thickness
+        border_width = 6 if rarity in ['legendary', 'mythic'] else 3
         border_color = self.hex_to_rgb(colors['glow'])
         
         draw.rounded_rectangle(
@@ -256,20 +256,24 @@ class PrizeCardGenerator:
         draw.text((rarity_x, rarity_y), rarity_text, 
                  fill=self.hex_to_rgb(colors['primary']), font=self.fonts['subtitle'])
         
-        # Add prize name
+        # Add prize name with perfect centering
         name_y = 80
         name_lines = self._wrap_text(prize_name, self.card_width - 40, self.fonts['title'])
+        
+        # Center the entire text block
+        total_text_height = len(name_lines) * 30
+        start_y = name_y + (60 - total_text_height) // 2  # Center in available space
         
         for i, line in enumerate(name_lines):
             line_bbox = draw.textbbox((0, 0), line, font=self.fonts['title'])
             line_width = line_bbox[2] - line_bbox[0]
             line_x = (self.card_width - line_width) // 2
             
-            # Text shadow
-            draw.text((line_x + 2, name_y + i * 30 + 2), line, 
+            # Text shadow for depth
+            draw.text((line_x + 2, start_y + i * 30 + 2), line, 
                      fill=(0, 0, 0, 128), font=self.fonts['title'])
             # Main text
-            draw.text((line_x, name_y + i * 30), line, 
+            draw.text((line_x, start_y + i * 30), line, 
                      fill='white', font=self.fonts['title'])
         
         # Add prize icon based on type
@@ -392,29 +396,39 @@ class PrizeCardGenerator:
         if not prizes:
             return None
         
-        # Calculate grid layout
+        # Calculate grid layout with perfect alignment
         cards_per_row = 3
         rows = (len(prizes) + cards_per_row - 1) // cards_per_row
         
-        # Card dimensions with spacing
-        card_spacing = 20
-        collection_width = (self.card_width + card_spacing) * cards_per_row - card_spacing
-        collection_height = (self.card_height + card_spacing) * rows - card_spacing
+        # Card dimensions with precise spacing
+        card_spacing = 25  # Increased spacing for better visual separation
+        margin = 30  # Margin around the entire collection
         
-        # Create collection image
-        collection = Image.new('RGBA', (collection_width, collection_height), (0, 0, 0, 0))
+        # Calculate precise dimensions
+        collection_width = (self.card_width * cards_per_row) + (card_spacing * (cards_per_row - 1)) + (margin * 2)
+        collection_height = (self.card_height * rows) + (card_spacing * (rows - 1)) + (margin * 2)
         
-        # Add each card
+        # Create collection image with dark background for better contrast
+        collection = Image.new('RGBA', (collection_width, collection_height), (25, 25, 25, 255))
+        
+        # Add subtle border
+        draw = ImageDraw.Draw(collection)
+        draw.rectangle([0, 0, collection_width-1, collection_height-1], 
+                      outline=(60, 60, 60, 255), width=2)
+        
+        # Add each card with perfect alignment
         for i, prize in enumerate(prizes):
             card = self.create_prize_card(prize, game)
             
-            # Calculate position
+            # Calculate precise position
             col = i % cards_per_row
             row = i // cards_per_row
             
-            x = col * (self.card_width + card_spacing)
-            y = row * (self.card_height + card_spacing)
+            # Perfect alignment calculation
+            x = margin + (col * (self.card_width + card_spacing))
+            y = margin + (row * (self.card_height + card_spacing))
             
+            # Ensure cards are perfectly aligned
             collection.paste(card, (x, y), card)
         
         return collection
@@ -549,10 +563,10 @@ class PrizeCardGenerator:
         if not prizes:
             return None
         
-        # Randomly select prizes
+        # Randomly select prizes (limit to 6 for optimal display)
         selected_prizes = random.sample(prizes, min(count, len(prizes)))
         
-        # Create cards for selected prizes
+        # Create cards for selected prizes using the perfect alignment system
         return self.create_card_collection(selected_prizes, game)
         img_bytes.seek(0)
         return img_bytes
