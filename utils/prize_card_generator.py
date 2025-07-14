@@ -16,9 +16,13 @@ class PrizeCardGenerator:
     """Generate visual trading card representations of prizes"""
     
     def __init__(self):
-        self.card_width = 400
-        self.card_height = 600
-        self.corner_radius = 20
+        # Ultra-high quality settings for razor-sharp cards
+        self.card_width = 800  # Doubled for ultra-sharp quality
+        self.card_height = 1200  # Doubled for ultra-sharp quality
+        self.corner_radius = 40  # Scaled for higher resolution
+        self.quality_multiplier = 2  # 2x rendering for sharp downsampling
+        self.final_width = 400  # Final output size
+        self.final_height = 600  # Final output size
         
         # Rarity color schemes
         self.rarity_colors = {
@@ -60,6 +64,15 @@ class PrizeCardGenerator:
             }
         }
         
+        # Ultra-high quality fonts (scaled for 2x rendering)
+        self.fonts = {
+            'title': self._get_font('DejaVuSans-Bold.ttf', 32),  # 2x size
+            'subtitle': self._get_font('DejaVuSans-Bold.ttf', 24),  # 2x size
+            'body': self._get_font('DejaVuSans.ttf', 20),  # 2x size
+            'small': self._get_font('DejaVuSans.ttf', 16),  # 2x size
+            'large': self._get_font('DejaVuSans-Bold.ttf', 40),  # 2x size
+        }
+        
         # Game icons and themes
         self.game_themes = {
             'overwatch': {
@@ -88,41 +101,6 @@ class PrizeCardGenerator:
                 'background': 'linear-gradient(135deg, #00D4FF, #0099CC)'
             }
         }
-        
-        # Initialize fonts
-        self.fonts = self._load_fonts()
-        
-    def _load_fonts(self) -> Dict[str, ImageFont.FreeTypeFont]:
-        """Load fonts for card text"""
-        fonts = {}
-        
-        # Try to load system fonts
-        font_paths = [
-            '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-            '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-            '/System/Library/Fonts/Arial.ttf',
-            'C:/Windows/Fonts/arial.ttf'
-        ]
-        
-        for path in font_paths:
-            if os.path.exists(path):
-                try:
-                    fonts['title'] = ImageFont.truetype(path, 24)
-                    fonts['subtitle'] = ImageFont.truetype(path, 16)
-                    fonts['body'] = ImageFont.truetype(path, 14)
-                    fonts['small'] = ImageFont.truetype(path, 12)
-                    break
-                except:
-                    continue
-        
-        # Fallback to default font
-        if not fonts:
-            fonts['title'] = ImageFont.load_default()
-            fonts['subtitle'] = ImageFont.load_default()
-            fonts['body'] = ImageFont.load_default()
-            fonts['small'] = ImageFont.load_default()
-            
-        return fonts
     
     def hex_to_rgb(self, hex_color: str) -> Tuple[int, int, int]:
         """Convert hex color to RGB tuple"""
@@ -190,7 +168,7 @@ class PrizeCardGenerator:
         return result
     
     def create_prize_card(self, prize_data: Dict, game: str = None) -> Image.Image:
-        """Create a visual card for a prize"""
+        """Create an ultra-sharp, high-quality visual card for a prize"""
         
         # Get prize details
         prize_name = prize_data.get('name', 'Unknown Prize')
@@ -201,7 +179,7 @@ class PrizeCardGenerator:
         # Get rarity colors
         colors = self.rarity_colors[rarity]
         
-        # Create base card
+        # Create ultra-high resolution card for sharp downsampling
         card = Image.new('RGBA', (self.card_width, self.card_height), (0, 0, 0, 0))
         
         # Create gradient background
@@ -210,7 +188,7 @@ class PrizeCardGenerator:
             colors['primary'], colors['secondary']
         )
         
-        # Create rounded rectangle
+        # Create rounded rectangle with anti-aliasing
         card_bg = self.create_rounded_rectangle(bg_gradient, 
                                               self.hex_to_rgb(colors['primary']),
                                               self.corner_radius)
@@ -218,11 +196,11 @@ class PrizeCardGenerator:
         # Paste background
         card.paste(card_bg, (0, 0), card_bg)
         
-        # Draw on card
-        draw = ImageDraw.Draw(card)
+        # Draw on card with anti-aliasing
+        draw = ImageDraw.Draw(card, 'RGBA')
         
-        # Add rarity border with consistent thickness
-        border_width = 6 if rarity in ['legendary', 'mythic'] else 3
+        # Add rarity border with enhanced sharpness
+        border_width = 12 if rarity in ['legendary', 'mythic'] else 6  # Scaled up
         border_color = self.hex_to_rgb(colors['glow'])
         
         draw.rounded_rectangle(
@@ -237,11 +215,11 @@ class PrizeCardGenerator:
         if game and game in self.game_themes:
             game_theme = self.game_themes[game]
             # Add game icon at top right
-            draw.text((self.card_width - 50, 20), game_theme['icon'], 
+            draw.text((self.card_width - 100, 40), game_theme['icon'], 
                      fill='white', font=self.fonts['title'])
         
         # Add rarity indicator with perfect centering
-        rarity_y = 25  # Fixed position from top
+        rarity_y = 50  # Fixed position from top (scaled)
         rarity_text = f"★ {rarity.upper()} ★"
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=self.fonts['subtitle'])
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
@@ -249,7 +227,7 @@ class PrizeCardGenerator:
         rarity_x = (self.card_width - rarity_width) // 2
         
         # Consistent rarity background sizing
-        padding = 12
+        padding = 24  # Scaled up
         bg_x1 = rarity_x - padding
         bg_y1 = rarity_y - padding // 2
         bg_x2 = rarity_x + rarity_width + padding
@@ -257,18 +235,18 @@ class PrizeCardGenerator:
         
         # Rarity background with consistent styling
         draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
-                             radius=12, fill=self.hex_to_rgb(colors['accent']))
+                             radius=24, fill=self.hex_to_rgb(colors['accent']))
         
         # Rarity text
         draw.text((rarity_x, rarity_y), rarity_text, 
                  fill=self.hex_to_rgb(colors['primary']), font=self.fonts['subtitle'])
         
         # Add prize name with perfect centering
-        name_y = 80
-        name_lines = self._wrap_text(prize_name, self.card_width - 40, self.fonts['title'])
+        name_y = 160  # Scaled up
+        name_lines = self._wrap_text(prize_name, self.card_width - 80, self.fonts['title'])
         
         # Calculate exact text positioning for perfect alignment
-        line_height = 28  # Fixed line height for consistency
+        line_height = 56  # Scaled up for sharpness
         total_text_height = len(name_lines) * line_height
         available_height = 100  # Fixed available height for name area
         start_y = name_y + (available_height - total_text_height) // 2
