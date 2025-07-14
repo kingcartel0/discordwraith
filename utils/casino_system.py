@@ -1326,14 +1326,14 @@ class CryptoCasinoSystem:
                 conn.close()
             
             # Get fake currency balances if in fake mode
-            fake_btc = 1.0
-            fake_eth = 10.0
+            primary_currency_balance = 1.0
+            secondary_currency_balance = 10.0
             if fake_mode:
                 try:
                     from utils.fake_currency_system import fake_currency_system
                     balances = fake_currency_system.get_user_balance(guild_id, user_id)
-                    fake_btc = balances.get('btc_balance', 1.0)
-                    fake_eth = balances.get('eth_balance', 10.0)
+                    primary_currency_balance = balances.get('btc_balance', 1.0)
+                    secondary_currency_balance = balances.get('eth_balance', 10.0)
                 except Exception as e:
                     logger.error(f"Error getting fake currency balances: {e}")
                     # Use defaults if fake currency system fails
@@ -1342,8 +1342,8 @@ class CryptoCasinoSystem:
             return {
                 'fake_money_mode': fake_mode,
                 'real_money_authorized': is_authorized,
-                'fake_btc_balance': fake_btc,
-                'fake_eth_balance': fake_eth,
+                'primary_currency_balance_balance': primary_currency_balance,
+                'secondary_currency_balance_balance': secondary_currency_balance,
                 'daily_fake_bonus': 0.1,
                 'last_bonus_claim': last_bonus_claim
             }
@@ -1354,8 +1354,8 @@ class CryptoCasinoSystem:
             return {
                 'fake_money_mode': True,
                 'real_money_authorized': False,
-                'fake_btc_balance': 1.0,
-                'fake_eth_balance': 10.0,
+                'primary_currency_balance_balance': 1.0,
+                'secondary_currency_balance_balance': 10.0,
                 'daily_fake_bonus': 0.1,
                 'last_bonus_claim': None
             }

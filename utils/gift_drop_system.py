@@ -218,6 +218,121 @@ class GiftDropSystem:
         except Exception as e:
             logger.error(f"Error updating last drop time: {e}")
     
+    async def create_manual_drop(self, guild_id: int, channel_id: int, amount: float, user_id: int) -> bool:
+        """Create a manual gift drop (admin/bot manager only)"""
+        if not self.bot or not self.fake_currency_system:
+            return False
+            
+        try:
+            guild = self.bot.get_guild(guild_id)
+            if not guild:
+                return False
+            
+            channel = guild.get_channel(channel_id)
+            if not channel:
+                return False
+            
+            # Create manual drop embed
+            currency_name = self.currency_config.get_primary_currency_name()
+            embed = discord.Embed(
+                title=f"🎁 Manual {currency_name} Drop!",
+                description=f"**{amount:.4f} {currency_name}** have been manually dropped!\n\nClick the button below to claim them!",
+                color=0xffd700,  # Gold color for manual drops
+                timestamp=discord.utils.utcnow()
+            )
+            
+            embed.add_field(
+                name="⏰ Expires",
+                value="<t:" + str(int((datetime.now() + timedelta(minutes=10)).timestamp())) + ":R>",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🎯 Rules",
+                value="• First person to claim gets the reward\n• One claim per drop\n• Expires in 10 minutes",
+                inline=False
+            )
+            
+            embed.set_footer(text="Manual Gift Drop • Practice Currency")
+            
+            # Create persistent claim button
+            view = GiftDropClaimView(self, amount, guild_id)
+            
+            # Send drop message
+            message = await channel.send(embed=embed, view=view)
+            
+            # Update view with message ID for persistence
+            view.message_id = message.id
+            
+            # Store drop in database
+            expires_at = datetime.now() + timedelta(minutes=10)
+            conn = self.get_db_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT INTO active_drops (message_id, guild_id, channel_id, amount, expires_at)
+                VALUES (?, ?, ?, ?, ?)
+            ''', (message.id, guild_id, channel.id, amount, expires_at))
+            
+            conn.commit()
+            conn.close()
+            
+            # Track active drop
+            self.active_drops[message.id] = {
+                'amount': amount,
+                'guild_id': guild_id,
+                'expires_at': expires_at
+            }
+            
+            # Send debug log to lifecycle
+            currency_name = self.currency_config.get_primary_currency_name()
+            await self.send_debug_log(guild_id, f"Manual gift drop created: {amount:.4f} {currency_name} in {channel.mention}")
+            
+            logger.info(f"Created manual gift drop of {amount:.4f} {currency_name} in {guild.name}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error creating manual gift drop: {e}")
+            return False
+    
+    async def gift_to_user(self, guild_id: int, giver_id: int, receiver_id: int, amount: float, is_admin: bool = False) -> Dict:
+        """Gift currency to another user (admin override available)"""
+        if not self.fake_currency_system:
+            return {'success': False, 'error': 'System not initialized'}
+        
+        try:
+            # Check if giver has enough balance (unless admin override)
+            if not is_admin:
+                giver_balance = self.fake_currency_system.get_balance(giver_id, guild_id)
+                if giver_balance < amount:
+                    return {'success': False, 'error': f'Insufficient balance. You have {giver_balance:.6f} but need {amount:.6f}'}
+            
+            # For admin override, we skip balance check and add directly
+            if is_admin:
+                # Add to receiver without deducting from giver
+                success = self.fake_currency_system.add_balance(receiver_id, guild_id, 'primary_currency', amount, f'Admin gift from <@{giver_id}>')
+                if success:
+                    return {'success': True, 'message': f'Successfully gifted {amount:.6f} {self.currency_config.get_primary_currency_name()} to <@{receiver_id}>'}
+                else:
+                    return {'success': False, 'error': 'Failed to process admin gift'}
+            else:
+                # Normal gift - deduct from giver and add to receiver
+                deduct_success = self.fake_currency_system.subtract_balance(giver_id, guild_id, 'primary_currency', amount, f'Gift to <@{receiver_id}>')
+                if deduct_success:
+                    add_success = self.fake_currency_system.add_balance(receiver_id, guild_id, 'primary_currency', amount, f'Gift from <@{giver_id}>')
+                    if add_success:
+                        return {'success': True, 'message': f'Successfully gifted {amount:.6f} {self.currency_config.get_primary_currency_name()} to <@{receiver_id}>'}
+                    else:
+                        # Refund the giver if adding to receiver failed
+                        self.fake_currency_system.add_balance(giver_id, guild_id, 'primary_currency', amount, 'Gift refund - transaction failed')
+                        return {'success': False, 'error': 'Failed to complete gift transaction'}
+                else:
+                    return {'success': False, 'error': 'Failed to deduct from your balance'}
+                    
+        except Exception as e:
+            logger.error(f"Error gifting currency: {e}")
+            return {'success': False, 'error': 'An error occurred while processing the gift'}
+
     async def create_drop(self, guild_id: int) -> bool:
         """Create a new gift drop in the configured channel"""
         if not self.bot or not self.fake_currency_system:
@@ -605,7 +720,7 @@ class GiftDropClaimView(discord.ui.View):
         self.message_id = message_id
         self.claimed = False
     
-    @discord.ui.button(label="💰 Claim Gift", style=discord.ButtonStyle.success, emoji="🎁", custom_id="gift_drop_claim")
+    @discord.ui.button(label="Claim Gift", style=discord.ButtonStyle.success, emoji="🎁", custom_id="gift_drop_claim")
     async def claim_gift(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Claim the gift drop"""
         try:
@@ -639,7 +754,7 @@ class GiftDropClaimView(discord.ui.View):
                 # Update embed to show already claimed status
                 embed = discord.Embed(
                     title="✅ Gift Already Claimed",
-                    description=f"**{amount:.4f} CARTEL Dollars** was claimed by {claimer_mention}!",
+                    description=f"{self.currency_config.get_currency_emoji()} **{amount:.4f} {self.currency_config.get_primary_currency_name()}** was claimed by {claimer_mention}!",
                     color=0x808080,  # Gray color for already claimed
                     timestamp=discord.utils.utcnow()
                 )

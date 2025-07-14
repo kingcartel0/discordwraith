@@ -52,8 +52,8 @@ class FakeWalletView(discord.ui.View):
                 )
                 embed.add_field(
                     name="Bonus Received",
-                    value=f"🟡 **{bonus_info['btc_amount']:.6f} Fake BTC**\n"
-                          f"🔵 **{bonus_info['eth_amount']:.4f} Fake ETH**",
+                    value=f"🟡 **{bonus_info['primary_currency_amount']:.6f} {self.currency_config.get_primary_currency_name()}**\n"
+                          f"🔵 **{bonus_info['secondary_currency_amount']:.4f} {self.currency_config.get_secondary_currency_name()}**",
                     inline=False
                 )
                 embed.add_field(
@@ -102,8 +102,8 @@ class FakeWalletView(discord.ui.View):
 
             embed.add_field(
                 name="💰 Current Balance",
-                value=f"🟡 **{wallet['configured currency']:.8f} Fake BTC**\n"
-                      f"🔵 **{wallet['fake_eth']:.8f} Fake ETH**",
+                value=f"🟡 **{wallet['primary_currency']:.8f} {self.currency_config.get_primary_currency_name()}**\n"
+                      f"🔵 **{wallet.get('secondary_currency', 0.0):.8f} {self.currency_config.get_secondary_currency_name()}**",
                 inline=False
             )
 
@@ -166,8 +166,8 @@ class FakeWalletView(discord.ui.View):
 
         embed.add_field(
             name="💰 Current Balance",
-            value=f"🟡 **{wallet['configured currency']:.6f} Fake BTC**\n"
-                  f"🔵 **{wallet['fake_eth']:.4f} Fake ETH**",
+            value=f"🟡 **{wallet['primary_currency']:.6f} {self.currency_config.get_primary_currency_name()}**\n"
+                  f"🔵 **{wallet.get('secondary_currency', 0.0):.4f} {self.currency_config.get_secondary_currency_name()}**",
             inline=True
         )
 
@@ -227,7 +227,7 @@ class FakeWalletResetModal(discord.ui.Modal):
                 )
                 embed.add_field(
                     name="New Balance",
-                    value="🟡 **0.001000 Fake BTC**\n🔵 **0.0100 Fake ETH**",
+                    value="🟡 **0.001000 {self.currency_config.get_primary_currency_name()}**\n🔵 **0.0100 {self.currency_config.get_secondary_currency_name()}**",
                     inline=False
                 )
                 embed.set_footer(text="You can now start fresh with your fake currency gambling!")
@@ -599,8 +599,8 @@ class PersistentFakeWalletView(discord.ui.View):
                 )
                 embed.add_field(
                     name="Bonus Received",
-                    value=f"🟡 **{bonus_info.get('btc_amount', 0):.6f} Fake BTC**\n"
-                          f"🔵 **{bonus_info.get('eth_amount', 0):.4f} Fake ETH**",
+                    value=f"🟡 **{bonus_info.get('btc_amount', 0):.6f} {self.currency_config.get_primary_currency_name()}**\n"
+                          f"🔵 **{bonus_info.get('eth_amount', 0):.4f} {self.currency_config.get_secondary_currency_name()}**",
                     inline=False
                 )
                 embed.add_field(
@@ -653,8 +653,8 @@ class PersistentFakeWalletView(discord.ui.View):
 
             embed.add_field(
                 name="💰 Current Balance",
-                value=f"🟡 **{wallet['configured currency']:.8f} Fake BTC**\n"
-                      f"🔵 **{wallet['fake_eth']:.8f} Fake ETH**",
+                value=f"🟡 **{wallet['primary_currency']:.8f} {self.currency_config.get_primary_currency_name()}**\n"
+                      f"🔵 **{wallet.get('secondary_currency', 0.0):.8f} {self.currency_config.get_secondary_currency_name()}**",
                 inline=False
             )
 

@@ -431,7 +431,7 @@ class CasinoModeView(discord.ui.View):
         if settings['fake_money_mode']:
             embed.add_field(
                 name="🪙 Fake Balances",
-                value=f"₿ {settings['configured currency_balance']:.6f} BTC\n"
+                value=f"₿ {settings.get('primary_currency_balance', 0.0):.6f} BTC\n"
                       f"⧫ {settings.get('primary_currency_balance', 0.0):.6f} {currency_config.get_primary_currency_name()}",
                 inline=True
             )

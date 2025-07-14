@@ -411,7 +411,7 @@ class LootboxCommands:
                     
         except json.JSONDecodeError:
             await interaction.response.send_message(
-                "❌ Invalid prize data format! Use JSON format, e.g., `{\"currency\": \"fake_btc\", \"amount\": 0.001}`",
+                "❌ Invalid prize data format! Use JSON format, e.g., `{\"currency\": \"primary_currency\", \"amount\": 0.001}`",
                 ephemeral=True
             )
             return

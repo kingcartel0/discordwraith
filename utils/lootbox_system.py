@@ -1153,7 +1153,7 @@ class LootboxSystem:
             if isinstance(prize_value, dict):
                 currency = prize_value.get('currency', '')
                 amount = prize_value.get('amount', 0)
-                if currency == 'fake_btc':
+                if currency == 'primary_currency':
                     return f"₿ {amount:.6f}"
                 elif currency == 'cartel_coins':
                     return f"💰 {amount:,.0f}"
@@ -1762,7 +1762,7 @@ class LootboxSystem:
         # Cost information
         embed.add_field(
             name="💰 Cost Paid",
-            value=f"{cost_paid:.8f} {self.currency_config.get_currency_display_name(lootbox_config['cost_currency'])}",
+            value=f"{self.currency_config.get_currency_emoji()} {cost_paid:.8f} {self.currency_config.get_currency_display_name(lootbox_config['cost_currency'])}",
             inline=True
         )
         
@@ -1778,7 +1778,7 @@ class LootboxSystem:
         if prize['prize_type'] == 'currency':
             embed.add_field(
                 name="💎 Prize Value",
-                value=f"{prize_value['amount']:.8f} {self.currency_config.get_currency_display_name(prize_value['currency'])}",
+                value=f"{self.currency_config.get_currency_emoji()} {prize_value['amount']:.8f} {self.currency_config.get_currency_display_name(prize_value['currency'])}",
                 inline=True
             )
         elif prize['prize_type'] == 'role':

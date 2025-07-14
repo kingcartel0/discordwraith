@@ -42,8 +42,12 @@ class CurrencyConfig:
                 ('primary_currency_name', 'CARTEL Dollars', 'Primary currency display name'),
                 ('primary_currency_symbol', '₿', 'Primary currency symbol'),
                 ('primary_currency_code', 'primary_currency', 'Primary currency database code'),
+                ('secondary_currency_name', 'CARTEL Tokens', 'Secondary currency display name'),
+                ('secondary_currency_symbol', '🔹', 'Secondary currency symbol'),
+                ('secondary_currency_code', 'secondary_currency', 'Secondary currency database code'),
                 ('currency_precision', '8', 'Number of decimal places to show'),
                 ('currency_emoji', '💰', 'Default currency emoji for embeds'),
+                ('custom_currency_emoji', '', 'Custom server emoji for currency (e.g., <:custom:123456789>)'),
                 ('currency_theme', 'CARTEL', 'Currency theme name'),
                 ('show_currency_icons', 'true', 'Whether to show currency icons in displays')
             ]
@@ -138,7 +142,10 @@ class CurrencyConfig:
         return int(self.get_config('currency_precision', '8'))
     
     def get_currency_emoji(self) -> str:
-        """Get currency emoji"""
+        """Get currency emoji (custom server emoji or default)"""
+        custom_emoji = self.get_config('custom_currency_emoji', '')
+        if custom_emoji.strip():
+            return custom_emoji
         return self.get_config('currency_emoji', '💰')
     
     def get_currency_theme(self) -> str:
