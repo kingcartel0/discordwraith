@@ -295,13 +295,11 @@ class CoinflipSystem:
                             
                             # Zero both balances by subtracting their actual amounts
                             if challenger_wallet['configured currency'] > 0:
-                                self.fake_currency_system.subtract_balance(challenger_id, guild_id, "btc", challenger_wallet['fake_btc'], "Coinflip versus loss")
-                            if challenger_wallet['fake_eth'] > 0:
-                                self.fake_currency_system.subtract_balance(challenger_id, guild_id, "eth", challenger_wallet['fake_eth'], "Coinflip versus loss")
-                            if challenged_wallet['fake_btc'] > 0:
-                                self.fake_currency_system.subtract_balance(challenged_id, guild_id, "btc", challenged_wallet['fake_btc'], "Coinflip versus loss")
-                            if challenged_wallet['fake_eth'] > 0:
-                                self.fake_currency_system.subtract_balance(challenged_id, guild_id, "eth", challenged_wallet['fake_eth'], "Coinflip versus loss")
+                                self.fake_currency_system.subtract_balance(challenger_id, guild_id, "primary_currency", challenger_wallet['primary_currency'], "Coinflip versus loss")
+                            # Primary currency only in unified system
+                            if challenged_wallet['primary_currency'] > 0:
+                                self.fake_currency_system.subtract_balance(challenged_id, guild_id, "primary_currency", challenged_wallet['primary_currency'], "Coinflip versus loss")
+                            # Primary currency only in unified system
                             
                             # Give total to winner as BTC (simpler)
                             self.fake_currency_system.add_balance(winner_id, guild_id, "btc", total_balance, "Coinflip versus win")

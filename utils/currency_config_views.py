@@ -155,7 +155,7 @@ class PrimaryCurrencyModal(Modal):
         
         self.code_input = TextInput(
             label="Database Code",
-            placeholder="Enter database code (e.g., fake_btc)",
+            placeholder="Enter database code (e.g., primary_currency)",
             default=currency_config.get_primary_currency_code(),
             max_length=20
         )
@@ -214,7 +214,7 @@ class SecondaryCurrencyModal(Modal):
         
         self.code_input = TextInput(
             label="Database Code",
-            placeholder="Enter database code (e.g., fake_eth)",
+            placeholder="Enter database code (e.g., secondary_currency)",
             default=currency_config.get_secondary_currency_code(),
             max_length=20
         )
