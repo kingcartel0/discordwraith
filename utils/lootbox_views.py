@@ -297,7 +297,20 @@ class LootboxOpenView(discord.ui.View):
             # Display the new server banner GIF animation (includes spinning + final screenshot)
             print(f"DEBUG: Checking for animation_gif in result...")
             if result.get('animation_gif'):
-                print(f"DEBUG: Found animation_gif, size: {len(result['animation_gif'])} bytes")
+                gif_size = len(result['animation_gif'])
+                print(f"DEBUG: Found animation_gif, size: {gif_size} bytes ({gif_size/1024/1024:.1f}MB)")
+                
+                # Check if GIF is too large for Discord (25MB limit, but be conservative)
+                if gif_size > 20 * 1024 * 1024:  # 20MB limit
+                    print(f"DEBUG: GIF too large ({gif_size/1024/1024:.1f}MB), falling back to embed")
+                    result_embed.add_field(
+                        name="🎬 Animation",
+                        value="Winner animation too large to display, but you won!",
+                        inline=False
+                    )
+                    await message.edit(embed=result_embed)
+                    return
+                
                 try:
                     gif_file = discord.File(
                         io.BytesIO(result['animation_gif']),
@@ -313,7 +326,26 @@ class LootboxOpenView(discord.ui.View):
                     print(f"DEBUG: About to edit message with GIF...")
                     await message.edit(embed=result_embed, attachments=[gif_file])
                     print(f"DEBUG: Successfully edited message with GIF")
-                    return  # The GIF already contains the final screenshot with server banner
+                    
+                    # Wait for the GIF to finish playing, then show a final winner message
+                    await asyncio.sleep(8)  # Wait for animation + winner display
+                    
+                    # Create final winner announcement
+                    winner_embed = discord.Embed(
+                        title="🏆 CONGRATULATIONS!",
+                        description=f"**{self.user.mention}** won **{prize['name']}**!",
+                        color=rarity['color']
+                    )
+                    winner_embed.add_field(
+                        name="🎁 Prize",
+                        value=f"**{prize['name']}**\n*{prize['description']}*",
+                        inline=False
+                    )
+                    winner_embed.set_footer(text=f"Rarity: {rarity['name']} • {rarity['chance']}% chance")
+                    
+                    await message.edit(embed=winner_embed, attachments=[])
+                    print(f"DEBUG: Final winner message displayed")
+                    return
                     
                 except Exception as gif_error:
                     print(f"DEBUG: Error displaying GIF animation: {gif_error}")
