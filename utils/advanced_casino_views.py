@@ -8,6 +8,7 @@ from discord.ext import commands
 from typing import Dict, List, Optional
 import asyncio
 import sqlite3
+from .currency_config import CurrencyConfig
 import logging
 from utils.casino_system import casino_system
 
@@ -430,7 +431,7 @@ class CasinoModeView(discord.ui.View):
         if settings['fake_money_mode']:
             embed.add_field(
                 name="🪙 Fake Balances",
-                value=f"₿ {settings['fake_btc_balance']:.6f} BTC\n"
+                value=f"₿ {settings['configured currency_balance']:.6f} BTC\n"
                       f"⧫ {settings['fake_eth_balance']:.6f} ETH",
                 inline=True
             )

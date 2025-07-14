@@ -1100,7 +1100,7 @@ async def on_interaction(interaction: discord.Interaction):
                         
                         embed.add_field(
                             name="💰 Balance Updated",
-                            value=f"+{claim_result['amount']:.4f} CARTEL Dollars added to your wallet!",
+                            value=f"+{claim_result['amount']:.4f} {self.currency_config.get_primary_currency_name()} added to your wallet!",
                             inline=False
                         )
                         
@@ -10473,11 +10473,11 @@ async def casino_command(interaction: discord.Interaction):
         
         # Show appropriate balance based on mode
         if is_fake_mode:
-            fake_btc = mode_settings.get('fake_btc_balance', 1.0)
+            fake_btc_balance = mode_settings.get('fake_btc_balance', 1.0)
             fake_eth = mode_settings.get('fake_eth_balance', 10.0)
             embed.add_field(
                 name="💰 Your Practice Balance",
-                value=f"₿ {fake_btc:.6f} BTC (Fake)\nΞ {fake_eth:.6f} ETH (Fake)",
+                value=f"₿ {fake_btc_balance:.6f} BTC (Fake)\nΞ {fake_eth:.6f} ETH (Fake)",
                 inline=True
             )
         else:
@@ -12695,7 +12695,7 @@ async def fake_transactions_command(interaction: discord.Interaction):
             wallet = fake_currency_system.get_fake_wallet(interaction.user.id, interaction.guild.id)
             embed.add_field(
                 name="📊 Current Balance",
-                value=f"🟡 **{wallet['fake_btc']:.6f} {currency_config.get_primary_currency_name()}**\n🔵 **{wallet['fake_eth']:.4f} {currency_config.get_secondary_currency_name()}**",
+                value=f"🟡 **{wallet['configured currency']:.6f} {currency_config.get_primary_currency_name()}**\n🔵 **{wallet['fake_eth']:.4f} {currency_config.get_secondary_currency_name()}**",
                 inline=True
             )
             embed.add_field(

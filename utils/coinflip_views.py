@@ -1,4 +1,5 @@
 import discord
+from .currency_config import CurrencyConfig
 from discord.ext import commands
 import asyncio
 import logging
@@ -15,6 +16,7 @@ class CoinflipChallengeView(discord.ui.View):
         self.coinflip_system = coinflip_system
         self.casino_system = casino_system
         self.fake_currency_system = fake_currency_system
+        self.currency_config = CurrencyConfig()
     
     @discord.ui.button(label="Accept Challenge", style=discord.ButtonStyle.green, emoji="✅")
     async def accept_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -48,7 +50,7 @@ class CoinflipChallengeView(discord.ui.View):
                 )
                 return
         else:
-            # Check CARTEL Dollars balance
+            # Check configured currency balance
             balance = self.fake_currency_system.get_balance(interaction.user.id, interaction.guild.id)
             if balance < challenge['amount']:
                 await interaction.response.send_message(
@@ -156,6 +158,7 @@ class CoinflipChoiceView(discord.ui.View):
         self.coinflip_system = coinflip_system
         self.casino_system = casino_system
         self.fake_currency_system = fake_currency_system
+        self.currency_config = CurrencyConfig()
         self.choices_made = set()
     
     @discord.ui.button(label="Choose Heads", style=discord.ButtonStyle.primary, emoji="🔵")
@@ -297,7 +300,7 @@ class CoinflipChoiceView(discord.ui.View):
                 return base_text + conversion_info
             return base_text
         else:
-            # Format for fake currency (CARTEL Dollars)
+            # Format for fake currency (configured currency)
             amount = float(challenge['amount'])
             return f"**{amount:.2f} CARTEL Dollar{'s' if amount != 1 else ''}**"
     
@@ -396,7 +399,7 @@ class CoinflipChoiceView(discord.ui.View):
                         await interaction.edit_original_response(
                             embed=discord.Embed(
                                 title="❌ Coinflip Failed",
-                                description="One player no longer has any CARTEL Dollars for versus mode.",
+                                description="One player no longer has any configured currency for versus mode.",
                                 color=0xe74c3c
                             ),
                             view=None
@@ -413,7 +416,7 @@ class CoinflipChoiceView(discord.ui.View):
                         await interaction.edit_original_response(
                             embed=discord.Embed(
                                 title="❌ Coinflip Failed",
-                                description="One player no longer has sufficient CARTEL Dollars.",
+                                description="One player no longer has sufficient configured currency.",
                                 color=0xe74c3c
                             ),
                             view=None
@@ -495,7 +498,7 @@ class CoinflipChoiceView(discord.ui.View):
             await self.coinflip_system._send_coinflip_lifecycle_event(
                 result['challenger_id'], result['challenged_id'], challenge['guild_id'],
                 transfer_amount, currency, mode, result['coin_result'],
-                result['winner_id'], f"Coinflip completed - {transfer_amount:.8f if mode == 'real' else transfer_amount:.2f} {currency.upper() if mode == 'real' else 'CARTEL Dollars'} won"
+                result['winner_id'], f"Coinflip completed - {transfer_amount:.8f if mode == 'real' else transfer_amount:.2f} {currency.upper() if mode == 'real' else self.currency_config.get_primary_currency_name()} won"
             )
             
         except Exception as e:
@@ -627,6 +630,7 @@ class CoinflipStatsView(discord.ui.View):
         self.user_id = user_id
         self.coinflip_system = coinflip_system
         self.current_mode = 'all'
+        self.currency_config = CurrencyConfig()
     
     @discord.ui.button(label="All Games", style=discord.ButtonStyle.secondary, emoji="📊")
     @safe_button_interaction
@@ -640,7 +644,7 @@ class CoinflipStatsView(discord.ui.View):
         """Show statistics for real money games"""
         await self.update_stats(interaction, 'real')
     
-    @discord.ui.button(label="CARTEL Dollars", style=discord.ButtonStyle.blurple, emoji="🪙")
+    @discord.ui.button(label="Primary Currency", style=discord.ButtonStyle.blurple, emoji="🪙")
     @safe_button_interaction
     async def show_fake_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Show statistics for CARTEL Dollar games"""
@@ -656,7 +660,7 @@ class CoinflipStatsView(discord.ui.View):
             mode_text = "All Games"
         else:
             stats = self.coinflip_system.get_user_stats(self.user_id, mode)
-            mode_text = "Real Money" if mode == 'real' else "CARTEL Dollars"
+            mode_text = "Real Money" if mode == 'real' else self.currency_config.get_primary_currency_name()
         
         embed = discord.Embed(
             title=f"🪙 Coinflip Statistics - {mode_text}",
@@ -688,7 +692,7 @@ class CoinflipStatsView(discord.ui.View):
             )
         else:
             embed.add_field(
-                name="🪙 CARTEL Dollars",
+                name=f"🪙 {self.currency_config.get_primary_currency_name()}",
                 value=f"**Won:** {stats['total_won']:.2f}\n"
                       f"**Lost:** {stats['total_lost']:.2f}\n"
                       f"**Net:** {stats['net_profit']:.2f}",
@@ -700,7 +704,7 @@ class CoinflipStatsView(discord.ui.View):
             if isinstance(item, discord.ui.Button):
                 if ((mode == 'all' and item.label == "All Games") or
                     (mode == 'real' and item.label == "Real Money") or
-                    (mode == 'fake' and item.label == "CARTEL Dollars")):
+                    (mode == 'fake' and item.label == self.currency_config.get_primary_currency_name())):
                     item.style = discord.ButtonStyle.primary
                 else:
                     item.style = discord.ButtonStyle.secondary
@@ -715,6 +719,7 @@ class CoinflipVersusView(discord.ui.View):
         self.coinflip_system = coinflip_system
         self.casino_system = casino_system
         self.fake_currency_system = fake_currency_system
+        self.currency_config = CurrencyConfig()
     
     @discord.ui.button(label="Accept Challenge", style=discord.ButtonStyle.green, emoji="✅")
     async def accept_versus_challenge(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -752,7 +757,7 @@ class CoinflipVersusView(discord.ui.View):
                 await interaction.response.send_message("❌ You no longer have balance to wager.", ephemeral=True)
                 return
         else:
-            # Check CARTEL Dollars balances
+            # Check configured currency balances
             challenger_balance = self.fake_currency_system.get_balance(challenge['challenger_id'], challenge['guild_id'])
             challenged_balance = self.fake_currency_system.get_balance(interaction.user.id, challenge['guild_id'])
             
@@ -794,7 +799,7 @@ class CoinflipVersusView(discord.ui.View):
         else:
             embed.add_field(
                 name="💰 Stakes",
-                value=f"**Winner takes:** All CARTEL Dollars from loser\n**Mode:** Practice Mode",
+                value=f"**Winner takes:** All {self.currency_config.get_primary_currency_name()} from loser\n**Mode:** Practice Mode",
                 inline=False
             )
         
@@ -838,6 +843,7 @@ class CoinflipVersusChoiceView(discord.ui.View):
         self.coinflip_system = coinflip_system
         self.casino_system = casino_system
         self.fake_currency_system = fake_currency_system
+        self.currency_config = CurrencyConfig()
         self.choices_made = set()
     
     @discord.ui.button(label="Choose Heads", style=discord.ButtonStyle.primary, emoji="🔵")
@@ -966,7 +972,7 @@ class CoinflipVersusChoiceView(discord.ui.View):
                 else:
                     embed.add_field(
                         name="💰 Balance Transfer",
-                        value=f"**{result['amount']:.2f} CARTEL Dollars** transferred from {loser.display_name if hasattr(loser, 'display_name') else loser} to {winner.display_name if hasattr(winner, 'display_name') else winner}",
+                        value=f"**{result['amount']:.2f} {self.currency_config.get_primary_currency_name()}** transferred from {loser.display_name if hasattr(loser, 'display_name') else loser} to {winner.display_name if hasattr(winner, 'display_name') else winner}",
                         inline=False
                     )
                 
@@ -1025,7 +1031,7 @@ class CoinflipVersusChoiceView(discord.ui.View):
         else:
             embed.add_field(
                 name="💰 Stakes",
-                value=f"**Winner takes:** All CARTEL Dollars from loser\n**Mode:** Practice Mode",
+                value=f"**Winner takes:** All {self.currency_config.get_primary_currency_name()} from loser\n**Mode:** Practice Mode",
                 inline=False
             )
         

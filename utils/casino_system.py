@@ -9,6 +9,7 @@ import json
 import logging
 import random
 import sqlite3
+from .currency_config import CurrencyConfig
 import time
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple

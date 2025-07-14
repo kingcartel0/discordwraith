@@ -4,6 +4,7 @@ Completely separate from real cryptocurrency casino system
 """
 
 import discord
+from .currency_config import CurrencyConfig
 import asyncio
 import random
 from typing import Dict, Optional

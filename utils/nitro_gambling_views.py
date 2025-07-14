@@ -3,6 +3,7 @@ from discord.ext import commands
 import random
 import asyncio
 from .interaction_fixes import safe_button_interaction
+from .currency_config import CurrencyConfig
 
 class NitroGamblingView(discord.ui.View):
     def __init__(self, nitro_system, casino_system, fake_currency_system):
@@ -10,6 +11,7 @@ class NitroGamblingView(discord.ui.View):
         self.nitro_system = nitro_system
         self.casino_system = casino_system
         self.fake_currency_system = fake_currency_system
+        self.currency_config = CurrencyConfig()
     
     @discord.ui.button(label="🪙 Play Coinflip", style=discord.ButtonStyle.primary, emoji="🪙")
     async def coinflip_button(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -40,7 +42,7 @@ class NitroGamblingView(discord.ui.View):
         
         # If neither has enough balance, show error
         if not use_real_money and user_balance_fake < bet_amount:
-            await interaction.followup.send(f"❌ Insufficient balance! Need {bet_amount:.6f} BTC or {bet_amount:.4f} CARTEL Dollars to play.", ephemeral=True)
+            await interaction.followup.send(f"❌ Insufficient balance! Need {bet_amount:.6f} BTC or {bet_amount:.4f} self.currency_config.get_primary_currency_name() to play.", ephemeral=True)
             return
         
         # Deduct the bet amount from appropriate balance
@@ -56,12 +58,12 @@ class NitroGamblingView(discord.ui.View):
         else:
             # Check fake money balance again for safety
             if user_balance_fake < bet_amount:
-                await interaction.followup.send(f"❌ Insufficient CARTEL Dollars balance! Need {bet_amount:.4f} CARTEL Dollars to play.", ephemeral=True)
+                await interaction.followup.send(f"❌ Insufficient self.currency_config.get_primary_currency_name() balance! Need {bet_amount:.4f} self.currency_config.get_primary_currency_name() to play.", ephemeral=True)
                 return
             
             # Deduct from fake currency balance
             self.fake_currency_system.subtract_balance(interaction.user.id, interaction.guild.id, "btc", bet_amount, "Nitro coinflip bet")
-            currency_display = f"{bet_amount:.4f} CARTEL Dollars"
+            currency_display = f"{bet_amount:.4f} self.currency_config.get_primary_currency_name()"
         
         # Execute coinflip game
         user_choice = random.choice(["heads", "tails"])
@@ -212,7 +214,7 @@ class NumberGuessModal(discord.ui.Modal, title="🔢 Number Guessing Game"):
         
         # If neither has enough balance, show error
         if not use_real_money and user_balance_fake < bet_amount:
-            await interaction.followup.send(f"❌ Insufficient balance! Need {bet_amount:.6f} BTC or {bet_amount:.4f} CARTEL Dollars to play.", ephemeral=True)
+            await interaction.followup.send(f"❌ Insufficient balance! Need {bet_amount:.6f} BTC or {bet_amount:.4f} self.currency_config.get_primary_currency_name() to play.", ephemeral=True)
             return
         
         # Deduct the bet amount from appropriate balance
@@ -228,12 +230,12 @@ class NumberGuessModal(discord.ui.Modal, title="🔢 Number Guessing Game"):
         else:
             # Check fake money balance again for safety
             if user_balance_fake < bet_amount:
-                await interaction.followup.send(f"❌ Insufficient CARTEL Dollars balance! Need {bet_amount:.4f} CARTEL Dollars to play.", ephemeral=True)
+                await interaction.followup.send(f"❌ Insufficient self.currency_config.get_primary_currency_name() balance! Need {bet_amount:.4f} self.currency_config.get_primary_currency_name() to play.", ephemeral=True)
                 return
             
             # Deduct from fake currency balance
             self.fake_currency_system.subtract_balance(interaction.user.id, interaction.guild.id, "btc", bet_amount, "Nitro number guess bet")
-            currency_display = f"{bet_amount:.4f} CARTEL Dollars"
+            currency_display = f"{bet_amount:.4f} self.currency_config.get_primary_currency_name()"
         
         # Generate winning number
         winning_number = random.randint(self.settings["number_range_min"], self.settings["number_range_max"])

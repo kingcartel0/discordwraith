@@ -1,4 +1,5 @@
 import discord
+from .currency_config import CurrencyConfig
 import random
 import asyncio
 from typing import Optional
@@ -57,7 +58,7 @@ class NitroGamblingView(discord.ui.View):
         elif user_balance_fake >= bet_amount:
             use_real_money = False
         else:
-            await interaction.followup.send(f"❌ Insufficient balance! Need {bet_amount:.6f} BTC or {bet_amount:.4f} CARTEL Dollars to play.", ephemeral=True)
+            await interaction.followup.send(f"❌ Insufficient balance! Need {bet_amount:.6f} BTC or {bet_amount:.4f} {self.currency_config.get_primary_currency_name()} to play.", ephemeral=True)
             return
         
         # Deduct the bet amount from appropriate balance
@@ -73,12 +74,12 @@ class NitroGamblingView(discord.ui.View):
         else:
             # Check fake money balance again for safety
             if user_balance_fake < bet_amount:
-                await interaction.followup.send(f"❌ Insufficient CARTEL Dollars balance! Need {bet_amount:.4f} CARTEL Dollars to play.", ephemeral=True)
+                await interaction.followup.send(f"❌ Insufficient {self.currency_config.get_primary_currency_name()} balance! Need {bet_amount:.4f} configured currency to play.", ephemeral=True)
                 return
             
             # Deduct from fake currency balance
             self.fake_currency_system.subtract_balance(interaction.user.id, bet_amount)
-            currency_display = f"{bet_amount:.4f} CARTEL Dollars"
+            currency_display = f"{bet_amount:.4f} {self.currency_config.get_primary_currency_name()}"
         
         # Execute coinflip game
         user_choice = random.choice(["heads", "tails"])
@@ -188,7 +189,7 @@ class NitroGamblingView(discord.ui.View):
         elif user_balance_fake >= bet_amount:
             use_real_money = False
         else:
-            await interaction.followup.send(f"❌ Insufficient balance! Need {bet_amount:.6f} BTC or {bet_amount:.4f} CARTEL Dollars to play.", ephemeral=True)
+            await interaction.followup.send(f"❌ Insufficient balance! Need {bet_amount:.6f} BTC or {bet_amount:.4f} {self.currency_config.get_primary_currency_name()} to play.", ephemeral=True)
             return
         
         # Deduct the bet amount from appropriate balance
@@ -204,12 +205,12 @@ class NitroGamblingView(discord.ui.View):
         else:
             # Check fake money balance again for safety
             if user_balance_fake < bet_amount:
-                await interaction.followup.send(f"❌ Insufficient CARTEL Dollars balance! Need {bet_amount:.4f} CARTEL Dollars to play.", ephemeral=True)
+                await interaction.followup.send(f"❌ Insufficient {self.currency_config.get_primary_currency_name()} balance! Need {bet_amount:.4f} configured currency to play.", ephemeral=True)
                 return
             
             # Deduct from fake currency balance
             self.fake_currency_system.subtract_balance(interaction.user.id, bet_amount)
-            currency_display = f"{bet_amount:.4f} CARTEL Dollars"
+            currency_display = f"{bet_amount:.4f} {self.currency_config.get_primary_currency_name()}"
         
         # Get USD/EUR conversion for display
         conversion = self.nitro_system.calculate_usd_eur_value(bet_amount, "BTC" if use_real_money else "CARTEL")
@@ -439,7 +440,7 @@ class NumberGuessModal(discord.ui.Modal):
             # Deduct from fake currency balance
             current_balance = self.fake_currency_system.get_balance(self.user_id)
             if current_balance < self.bet_amount:
-                await interaction.followup.send("❌ Insufficient CARTEL Dollars balance!", ephemeral=True)
+                await interaction.followup.send("❌ Insufficient configured currency balance!", ephemeral=True)
                 return
             self.fake_currency_system.subtract_balance(self.user_id, self.bet_amount)
         
