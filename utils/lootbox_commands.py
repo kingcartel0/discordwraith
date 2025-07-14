@@ -306,10 +306,15 @@ class LootboxCommands:
                 )
                 return
             
-            # Import and use prize card visualization
-            from .prize_card_views import PrizeCardVisualizationView
+            # Import and use the new prize card visualization system
+            from .prize_card_views_new import PrizeCardControlView
+            from .prize_card_generator import PrizeCardGenerator
             
-            view = PrizeCardVisualizationView(self.lootbox_system, interaction.guild_id)
+            # Create card generator
+            card_generator = PrizeCardGenerator()
+            
+            # Create view with the new system
+            view = PrizeCardControlView(self.lootbox_system, interaction.guild_id, card_generator)
             
             embed = discord.Embed(
                 title="🎴 Prize Card Visualization",
