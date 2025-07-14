@@ -1,0 +1,47 @@
+{
+  "guild_id": 872042429472178208,
+  "total_prizes": 6,
+  "generated_count": 0,
+  "failed_count": 6,
+  "success_rate": 0.0,
+  "results": {
+    "Premium CARTEL Case": [
+      {
+        "prize_id": 118,
+        "prize_name": "Small Coin Reward",
+        "status": "failed",
+        "error": "AI generation failed"
+      },
+      {
+        "prize_id": 121,
+        "prize_name": "VIP Access Role",
+        "status": "failed",
+        "error": "AI generation failed"
+      },
+      {
+        "prize_id": 122,
+        "prize_name": "Bitcoin Jackpot",
+        "status": "failed",
+        "error": "AI generation failed"
+      },
+      {
+        "prize_id": 123,
+        "prize_name": "MEGA PRIZE",
+        "status": "failed",
+        "error": "AI generation failed"
+      },
+      {
+        "prize_id": 120,
+        "prize_name": "Large Coin Reward",
+        "status": "failed",
+        "error": "AI generation failed"
+      },
+      {
+        "prize_id": 119,
+        "prize_name": "Medium Coin Reward",
+        "status": "failed",
+        "error": "AI generation failed"
+      }
+    ]
+  }
+}
