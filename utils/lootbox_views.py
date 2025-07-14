@@ -282,27 +282,26 @@ class LootboxOpenView(discord.ui.View):
             # Add rarity glow effect
             result_embed.set_footer(text=f"Rarity: {rarity['name']} • {rarity['chance']}% chance")
             
-            # Send animation GIF first, then replace with screenshot for premium effect
+            # Display the new server banner GIF animation (includes spinning + final screenshot)
             if result.get('animation_gif'):
                 try:
                     gif_file = discord.File(
                         io.BytesIO(result['animation_gif']),
-                        filename="lootbox_animation.gif"
+                        filename="lootbox_winner_animation.gif"
                     )
-                    result_embed.set_image(url="attachment://lootbox_animation.gif")
+                    result_embed.set_image(url="attachment://lootbox_winner_animation.gif")
+                    
+                    # Update the embed with premium styling
+                    result_embed.title = "🎰 LOOTBOX WINNER!"
+                    result_embed.description = f"**{self.user.mention}** won from **{result['lootbox_name']}**!"
+                    result_embed.color = rarity['color']
                     
                     await message.edit(embed=result_embed, attachments=[gif_file])
+                    return  # The GIF already contains the final screenshot with server banner
                     
-                    # Wait for animation to finish, then replace with screenshot
-                    if result.get('final_screenshot'):
-                        await asyncio.sleep(6)  # Wait for animation to complete seamlessly
-                        
-                        # Create new embed with screenshot
-                        screenshot_embed = discord.Embed(
-                            title="🎰 Lootbox Opened!",
-                            description=f"**{result['lootbox_name']}** - You won:",
-                            color=discord.Color.green()
-                        )
+                except Exception as gif_error:
+                    print(f"DEBUG: Error displaying GIF animation: {gif_error}")
+                    # Fallback to regular embed if GIF fails
                         
                         # Add prize information
                         rarity_emojis = {
