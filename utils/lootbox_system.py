@@ -824,27 +824,34 @@ class LootboxSystem:
         # Draw main text
         draw.text((name_x, name_y), name_text, fill=(255, 255, 255, 255), font=font_large)
         
-        # Draw rarity text
+        # Draw rarity text INSIDE the card at the top
         rarity_text = final_prize['rarity'].upper()
-        rarity_y = name_y + 30
+        rarity_y = card_y + 5  # Position at top of card
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_small)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_x = card_x + (card_width - rarity_width) // 2
         
+        # Draw rarity text with semi-transparent dark background for visibility
+        bg_padding = 3
+        draw.rounded_rectangle([
+            (rarity_x - bg_padding, rarity_y - bg_padding),
+            (rarity_x + rarity_width + bg_padding, rarity_y + 15 + bg_padding)
+        ], radius=5, fill=(0, 0, 0, 180))
+        
         # Draw rarity text with rarity color
         draw.text((rarity_x, rarity_y), rarity_text, fill=(*self.hex_to_rgb(rarity['glow']), 255), font=font_small)
         
-        # Add huge prominent "WINNER!" text
+        # Add huge prominent "WINNER!" text - positioned above the card
         winner_text = "🏆 WINNER! 🏆"
         try:
-            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 36)
+            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 28)
         except:
             winner_font = ImageFont.load_default()
         
         winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
         winner_width = winner_bbox[2] - winner_bbox[0]
         winner_x = (screenshot_width - winner_width) // 2
-        winner_y = 15
+        winner_y = card_y - 80  # Position above the card
         
         # Draw massive gold glow for winner text
         for dx in [-4, -3, -2, -1, 0, 1, 2, 3, 4]:
@@ -856,17 +863,17 @@ class LootboxSystem:
         # Draw main winner text with bright golden color
         draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 0, 255), font=winner_font)
         
-        # Add secondary winner text below
+        # Add secondary winner text below - positioned between winner text and card
         secondary_text = "CONGRATULATIONS!"
         try:
-            secondary_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 18)
+            secondary_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
         except:
             secondary_font = ImageFont.load_default()
         
         secondary_bbox = draw.textbbox((0, 0), secondary_text, font=secondary_font)
         secondary_width = secondary_bbox[2] - secondary_bbox[0]
         secondary_x = (screenshot_width - secondary_width) // 2
-        secondary_y = winner_y + 50
+        secondary_y = winner_y + 35  # Position between winner text and card
         
         # Draw secondary text with glow
         for dx in [-2, -1, 0, 1, 2]:

@@ -304,32 +304,31 @@ class LootboxOpenView(discord.ui.View):
                 from utils.image_host import ImageHostManager
                 image_host = ImageHostManager()
                 
-                # Check if we should use CDN hosting for large images
-                if screenshot_size > 8 * 1024 * 1024:  # 8MB+ files should use CDN
-                    print(f"DEBUG: Large screenshot ({screenshot_size/1024/1024:.1f}MB), attempting CDN upload...")
-                    
-                    try:
-                        cdn_url = await image_host.upload_lootbox_animation(result['animation_gif'])
-                        if cdn_url:
-                            print(f"DEBUG: Successfully uploaded to CDN: {cdn_url}")
-                            result_embed.set_image(url=cdn_url)
-                            
-                            # Update the embed with premium styling but keep all the original content
-                            result_embed.title = "🎰 LOOTBOX WINNER!"
-                            result_embed.description = f"**{self.user.mention}** won from **{result['lootbox_name']}**!"
-                            result_embed.color = rarity['color']
-                            
-                            print(f"DEBUG: About to edit message with CDN URL...")
-                            await message.edit(embed=result_embed)
-                            print(f"DEBUG: Successfully edited message with CDN URL")
-                            
-                            # The GIF already includes the winner screen - no need to replace the embed
-                            print(f"DEBUG: Animation GIF with winner screen displayed via CDN")
-                            return
-                        else:
-                            print(f"DEBUG: CDN upload failed, falling back to Discord attachment")
-                    except Exception as cdn_error:
-                        print(f"DEBUG: Error uploading to CDN: {cdn_error}")
+                # Use CDN by default for faster loading speeds - prioritize CDN for all files
+                print(f"DEBUG: Screenshot ({screenshot_size/1024/1024:.1f}MB), attempting CDN upload for faster loading...")
+                
+                try:
+                    cdn_url = await image_host.upload_lootbox_animation(result['animation_gif'])
+                    if cdn_url:
+                        print(f"DEBUG: Successfully uploaded to CDN: {cdn_url}")
+                        result_embed.set_image(url=cdn_url)
+                        
+                        # Update the embed with premium styling but keep all the original content
+                        result_embed.title = "🎰 LOOTBOX WINNER!"
+                        result_embed.description = f"**{self.user.mention}** won from **{result['lootbox_name']}**!"
+                        result_embed.color = rarity['color']
+                        
+                        print(f"DEBUG: About to edit message with CDN URL...")
+                        await message.edit(embed=result_embed)
+                        print(f"DEBUG: Successfully edited message with CDN URL")
+                        
+                        # The GIF already includes the winner screen - no need to replace the embed
+                        print(f"DEBUG: Animation GIF with winner screen displayed via CDN")
+                        return
+                    else:
+                        print(f"DEBUG: CDN upload failed, falling back to Discord attachment")
+                except Exception as cdn_error:
+                    print(f"DEBUG: Error uploading to CDN: {cdn_error}")
                 
                 # Check if screenshot is too large for Discord (25MB limit, but be conservative)
                 if screenshot_size > 20 * 1024 * 1024:  # 20MB limit

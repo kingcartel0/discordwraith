@@ -254,6 +254,10 @@ class AIArtGenerator:
             try:
                 # Convert bytes to PIL Image
                 image = Image.open(io.BytesIO(image_data))
+                # Optimize dimensions for lootbox cards (prevent squishing in spinning animation)
+                # Use 400x600 for proper card aspect ratio (2:3 ratio)
+                image = image.resize((400, 600), Image.Resampling.LANCZOS)
+                logger.info(f"AI artwork optimized to 400x600 for lootbox cards")
                 return image
             except Exception as e:
                 logger.error(f"Failed to convert image data to PIL Image: {e}")
