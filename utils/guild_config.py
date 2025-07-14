@@ -59,7 +59,7 @@ class GuildConfigDatabase:
                         CREATE TABLE IF NOT EXISTS server_name_config (
                             guild_id BIGINT PRIMARY KEY,
                             rotation_enabled BOOLEAN DEFAULT FALSE,
-                            rotation_interval_hours INTEGER DEFAULT 3,
+                            rotation_interval_hours INTEGER DEFAULT 1,
                             current_name_index INTEGER DEFAULT 0,
                             last_rotation TIMESTAMP,
                             rotation_mode TEXT DEFAULT 'sequential',
@@ -214,7 +214,7 @@ class GuildConfigDatabase:
                     else:
                         return {
                             'rotation_enabled': False,
-                            'rotation_interval_hours': 3,
+                            'rotation_interval_hours': 1,
                             'current_name_index': 0,
                             'last_rotation': None,
                             'rotation_mode': 'sequential',
