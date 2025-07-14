@@ -4,116 +4,106 @@ Generate AI artwork for Premium CARTEL Case prizes
 """
 
 import os
-import json
+import asyncio
 import psycopg2
 from utils.ai_art_generator import AIArtGenerator
 
 async def generate_premium_artwork():
     """Generate AI artwork for all Premium CARTEL Case prizes"""
     
-    # Initialize AI art generator
-    ai_generator = AIArtGenerator()
-    
     # Connect to database
     conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
     cursor = conn.cursor()
     
-    # Get all prizes for Premium CARTEL Case
+    # Get all prizes without artwork
     cursor.execute('''
-        SELECT p.id, p.name, p.description, p.rarity, p.prize_type, p.prize_value
+        SELECT p.id, p.name, p.description, p.rarity
+        FROM lootbox_prizes p
+        JOIN lootbox_configs l ON p.lootbox_id = l.id
+        WHERE l.name = %s AND p.enabled = true 
+        AND (p.custom_image_url IS NULL OR p.custom_image_url = '')
+        ORDER BY p.rarity, p.name
+    ''', ('Premium CARTEL Case',))
+    
+    prizes_without_artwork = cursor.fetchall()
+    print(f"🎨 Found {len(prizes_without_artwork)} prizes needing artwork")
+    
+    # Initialize AI art generator
+    ai_generator = AIArtGenerator()
+    
+    # Generate artwork for each prize
+    for prize_id, name, description, rarity in prizes_without_artwork:
+        try:
+            print(f"🎯 Generating artwork for {rarity.upper()}: {name}")
+            
+            # Create Discord-themed prompt
+            prompt = f"""
+            Create a premium Discord-themed artwork for '{name}' with the following specifications:
+            - Discord's official color scheme (#36393F dark background, #5865F2 blurple, #FAA61A gold accents)
+            - Modern, sleek design with no text, logos, or words whatsoever
+            - Gaming/technology aesthetic with abstract elements
+            - Rarity level: {rarity}
+            - Theme: {description}
+            - High quality, professional gaming artwork style
+            - Should represent the concept of '{name}' through visual elements only
+            - Discord Nitro premium aesthetic with gradients and modern UI elements
+            """
+            
+            # Generate filename
+            filename = f"{name.lower().replace(' ', '_').replace('-', '_')}.png"
+            filepath = f"generated_artwork/{filename}"
+            
+            # Generate artwork
+            success = await ai_generator.generate_prize_artwork(prompt, filepath, rarity)
+            
+            if success:
+                # Update database with artwork reference
+                cursor.execute('''
+                    UPDATE lootbox_prizes 
+                    SET custom_image_url = %s 
+                    WHERE id = %s
+                ''', (filename, prize_id))
+                
+                print(f"✅ Generated and saved: {filename}")
+            else:
+                print(f"❌ Failed to generate artwork for: {name}")
+                
+        except Exception as e:
+            print(f"❌ Error generating artwork for {name}: {e}")
+    
+    # Commit all database changes
+    conn.commit()
+    
+    # Check final artwork coverage
+    cursor.execute('''
+        SELECT COUNT(*) as total,
+               SUM(CASE WHEN p.custom_image_url IS NOT NULL AND p.custom_image_url != '' THEN 1 ELSE 0 END) as with_artwork
         FROM lootbox_prizes p
         JOIN lootbox_configs l ON p.lootbox_id = l.id
         WHERE l.name = %s AND p.enabled = true
     ''', ('Premium CARTEL Case',))
     
-    prizes = cursor.fetchall()
+    total, with_artwork = cursor.fetchone()
+    coverage = (with_artwork / total * 100) if total > 0 else 0
     
-    if not prizes:
-        print("❌ No prizes found for Premium CARTEL Case!")
-        return
+    print(f"\n📊 Final Artwork Coverage:")
+    print(f"  Total prizes: {total}")
+    print(f"  With artwork: {with_artwork}")
+    print(f"  Coverage: {coverage:.1f}%")
     
-    print(f"✓ Found {len(prizes)} prizes to generate artwork for")
-    
-    # Generate artwork for each prize
-    for i, prize in enumerate(prizes):
-        prize_id, name, description, rarity, prize_type, prize_value = prize
-        
-        print(f"\n🎨 Generating artwork {i+1}/{len(prizes)}: {name} ({rarity})")
-        
-        try:
-            # Create Discord-themed prompt
-            prompt = f"""
-            Create a beautiful digital artwork for a Discord-themed lootbox prize: {name}.
-            
-            Description: {description}
-            
-            Style: Modern Discord aesthetic with dark background (#36393F), purple/blurple accents (#5865F2), 
-            and golden highlights (#FAA61A). The artwork should be abstract and gaming-themed.
-            
-            Requirements:
-            - ABSOLUTELY NO TEXT OR LOGOS WHATSOEVER
-            - Dark Discord color scheme (#36393F, #5865F2, #FAA61A)
-            - Abstract gaming aesthetic
-            - Beautiful gradient effects
-            - Professional quality
-            - 2:3 aspect ratio (400x600 pixels)
-            - Represents the essence of {name} abstractly
-            
-            Theme: {description} - create abstract visual representation without any text or readable symbols.
-            """
-            
-            artwork_filename = f"{name.lower().replace(' ', '_')}.png"
-            artwork_path = f"generated_artwork/{artwork_filename}"
-            
-            # Create directory if it doesn't exist
-            os.makedirs("generated_artwork", exist_ok=True)
-            
-            # Generate artwork using the correct method
-            image = await ai_generator.generate_prize_artwork(
-                prize_name=name,
-                prize_description=description,
-                rarity=rarity,
-                game_theme="Discord"
-            )
-            
-            success = False
-            if image:
-                # Save the generated image
-                image.save(artwork_path)
-                success = True
-            
-            if success:
-                print(f"  ✓ AI artwork generated: {artwork_filename}")
-                
-                # Update database with artwork filename
-                cursor.execute('''
-                    UPDATE lootbox_prizes 
-                    SET custom_image_url = %s
-                    WHERE id = %s
-                ''', (artwork_filename, prize_id))
-                
-                print(f"  ✓ Database updated with artwork reference")
-                
-            else:
-                print(f"  ❌ AI artwork generation failed")
-                
-        except Exception as e:
-            print(f"  ❌ Error generating artwork: {e}")
-            import traceback
-            traceback.print_exc()
-    
-    # Commit all changes
-    conn.commit()
     conn.close()
     
-    print(f"\n🎉 Artwork generation completed!")
-    print("✓ Premium CARTEL Case prizes now have beautiful AI-generated artwork")
-    print("✓ All artwork follows Discord theming with no text or logos")
-    print("✓ Ready for lootbox testing!")
+    # Show generated files
+    print(f"\n📁 Generated artwork files:")
+    if os.path.exists("generated_artwork"):
+        for filename in sorted(os.listdir("generated_artwork")):
+            if filename.endswith(".png"):
+                filepath = os.path.join("generated_artwork", filename)
+                size = os.path.getsize(filepath) / 1024  # KB
+                print(f"  {filename} ({size:.1f} KB)")
 
 async def main():
     await generate_premium_artwork()
 
 if __name__ == "__main__":
-    import asyncio
     asyncio.run(main())
