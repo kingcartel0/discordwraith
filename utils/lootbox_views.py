@@ -80,7 +80,7 @@ class LootboxOpenView(discord.ui.View):
                 description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...\n\n🌀 **Spinning the wheel...**",
                 color=0xFFD700
             )
-            opening_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/lootbox.png'))
+            opening_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
             
             print(f"DEBUG: Sending opening message...")
             opening_message = await interaction.followup.send(embed=opening_embed, ephemeral=False)
@@ -190,7 +190,7 @@ class LootboxOpenView(discord.ui.View):
                     inline=True
                 )
             
-            result_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/lootbox.png'))
+            result_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
             result_embed.set_footer(text=f"Cost: {result.get('cost_paid', 0):.8f} {result.get('currency', 'CARTEL Dollars').upper()}")
             
             await message.edit(embed=result_embed)
