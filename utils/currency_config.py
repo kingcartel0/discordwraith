@@ -109,7 +109,7 @@ class CurrencyConfig:
             logger.error(f"Error setting currency config: {e}")
             raise
     
-    def get_currency_name(self) -> str:
+    def get_currency_name(self, guild_id: int = 0) -> str:
         """Get THE currency display name"""
         return self.get_config('currency_name', 'CARTEL Dollars')
     
