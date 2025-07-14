@@ -398,7 +398,7 @@ class LootboxSystem:
         return selected_prize
         
     async def generate_spinning_animation(self, guild_id: int, lootbox_config: dict, 
-                                        final_prize: dict, prizes: List[dict]) -> List[bytes]:
+                                        final_prize: dict, prizes: List[dict]) -> Tuple[List[bytes], bytes]:
         """Generate high-quality frames for the spinning lootbox animation"""
         # Store guild ID for banner access
         self.current_guild_id = guild_id
