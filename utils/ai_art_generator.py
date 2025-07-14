@@ -59,42 +59,35 @@ class AIArtGenerator:
     def generate_prize_artwork_prompt(self, prize_name: str, prize_description: str, rarity: str, game_theme: str = None) -> str:
         """Generate a detailed prompt for AI art generation based on prize details."""
         
-        # Rarity-based style modifiers
+        # Rarity-based wallpaper style elements
         rarity_styles = {
-            'common': 'simple, clean, minimalist style',
-            'uncommon': 'detailed, polished design',
-            'rare': 'elaborate, shimmering effects',
-            'epic': 'dramatic, glowing aura, epic fantasy style',
-            'legendary': 'majestic, golden light, legendary artifact appearance',
-            'mythic': 'divine, ethereal, otherworldly energy, cosmic background'
+            'common': 'subtle earth tones with gentle gradients, soft ambient lighting, minimalist abstract patterns, calm serene atmosphere',
+            'uncommon': 'cool blues and teals with silver accents, soft luminescent effects, geometric crystalline patterns, sophisticated elegance',
+            'rare': 'deep purples and royal blues with gold highlights, moderate sparkle effects, elegant swirling energy patterns, regal atmosphere',
+            'epic': 'brilliant oranges and crimson reds with platinum accents, intense radiant glow, dynamic flame-like energy, powerful dramatic lighting',
+            'legendary': 'radiant golds and bright yellows with diamond sparkles, majestic light rays, celestial auras, divine luminescence',
+            'mythic': 'ethereal rainbow prismatic colors, cosmic nebula effects, otherworldly phenomena, transcendent magical energy'
         }
         
-        # Game theme styles
-        game_styles = {
-            'overwatch': 'futuristic sci-fi, clean orange and blue tones',
-            'csgo': 'tactical military, realistic weapon styling',
-            'valorant': 'stylized sci-fi, vibrant colors, clean geometric shapes',
-            'apex': 'battle royale, dynamic action, vibrant neon colors',
-            'fortnite': 'colorful cartoon style, playful and vibrant'
-        }
+        # Get rarity-specific elements
+        rarity_style = rarity_styles.get(rarity.lower(), 'neutral balanced tones with soft lighting')
         
-        base_prompt = f"Create artwork for a gaming prize: {prize_name}"
+        # Create detailed wallpaper-style prompt for full-card background
+        prompt = f"""Create a stunning high-resolution digital wallpaper artwork with {rarity_style}.
         
-        if prize_description:
-            base_prompt += f" - {prize_description}"
+        Style: Premium wallpaper quality, abstract gaming aesthetic, {rarity.lower()} tier luxury design
+        Composition: Full-frame background suitable for card overlay, smooth flowing gradients
+        Lighting: Sophisticated ambient lighting with depth, atmospheric effects, premium glow
+        Patterns: Elegant abstract shapes, flowing energy streams, sophisticated geometric elements
+        Quality: Ultra-high detail, professional digital art, Discord Nitro premium aesthetic
         
-        # Add rarity styling
-        rarity_style = rarity_styles.get(rarity.lower(), 'detailed design')
-        base_prompt += f", {rarity_style}"
+        Technical requirements: No text, no logos, no words, pure visual artwork, perfect for card background
+        Mood: Valuable gaming reward, premium collectible, luxurious rarity tier
         
-        # Add game theme if specified
-        if game_theme and game_theme.lower() in game_styles:
-            base_prompt += f", {game_styles[game_theme.lower()]}"
+        Create beautiful abstract artwork that captures the essence of {rarity.lower()} rarity gaming rewards 
+        with sophisticated visual elements that work perfectly as a full-card background."""
         
-        # Add general styling
-        base_prompt += ", high quality digital art, gaming item illustration, centered composition, transparent or simple background, professional game asset style"
-        
-        return base_prompt
+        return prompt
     
     async def generate_artwork_openai(self, prompt: str, size: str = "1024x1024") -> Optional[bytes]:
         """Generate artwork using OpenAI DALL-E."""

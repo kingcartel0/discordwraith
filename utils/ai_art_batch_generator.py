@@ -67,7 +67,7 @@ class AIArtBatchGenerator:
                     if progress_callback:
                         await progress_callback(generated_count + failed_count + 1, total_prizes, prize['name'])
                     
-                    # Generate artwork
+                    # Generate full-card background artwork
                     artwork = await ai_art_generator.generate_prize_artwork(
                         prize['name'], 
                         prize.get('description', ''), 
