@@ -11,6 +11,8 @@ import random
 from typing import Dict, List, Optional, Tuple
 import requests
 import os
+import asyncio
+from .ai_art_generator import ai_art_generator
 
 class PrizeCardGenerator:
     """Generate visual trading card representations of prizes"""
@@ -404,6 +406,225 @@ class PrizeCardGenerator:
             return '@'
         
         return icons.get(prize_type, '*')
+    
+    async def create_ai_enhanced_card(self, prize_data: Dict, game: str = None, use_ai_art: bool = True) -> Image.Image:
+        """Create a prize card with AI-generated artwork"""
+        
+        # Get prize details
+        prize_name = prize_data.get('name', 'Unknown Prize')
+        prize_type = prize_data.get('prize_type', 'item')
+        rarity = prize_data.get('rarity', 'common')
+        description = prize_data.get('description', '')
+        
+        # Get rarity colors
+        colors = self.rarity_colors[rarity]
+        
+        # Create base card
+        card = Image.new('RGBA', (self.card_width, self.card_height), (0, 0, 0, 0))
+        
+        # Create gradient background
+        bg_gradient = self.create_gradient_background(
+            self.card_width, self.card_height,
+            colors['primary'], colors['secondary']
+        )
+        
+        # Create rounded rectangle
+        card_bg = self.create_rounded_rectangle(bg_gradient, 
+                                              self.hex_to_rgb(colors['primary']),
+                                              self.corner_radius)
+        
+        # Paste background
+        card.paste(card_bg, (0, 0), card_bg)
+        
+        # Generate AI artwork if enabled and available
+        ai_artwork = None
+        if use_ai_art and ai_art_generator.is_available():
+            try:
+                ai_artwork = await ai_art_generator.generate_prize_artwork(
+                    prize_name, description, rarity, game
+                )
+                if ai_artwork:
+                    # Resize and position the AI artwork
+                    artwork_size = (280, 200)  # Adjusted size for card layout
+                    ai_artwork = ai_artwork.resize(artwork_size, Image.Resampling.LANCZOS)
+                    
+                    # Convert to RGBA if needed
+                    if ai_artwork.mode != 'RGBA':
+                        ai_artwork = ai_artwork.convert('RGBA')
+                    
+                    # Position artwork in the center area of the card
+                    artwork_x = (self.card_width - artwork_size[0]) // 2
+                    artwork_y = 180  # Position between title and description
+                    
+                    # Add artwork to card
+                    card.paste(ai_artwork, (artwork_x, artwork_y), ai_artwork)
+                    
+            except Exception as e:
+                print(f"AI artwork generation failed: {e}")
+                ai_artwork = None
+        
+        # Draw on card
+        draw = ImageDraw.Draw(card)
+        
+        # Add rarity border with consistent thickness
+        border_width = 6 if rarity in ['legendary', 'mythic'] else 3
+        border_color = self.hex_to_rgb(colors['glow'])
+        
+        draw.rounded_rectangle(
+            [border_width//2, border_width//2, 
+             self.card_width - border_width//2, self.card_height - border_width//2],
+            radius=self.corner_radius,
+            outline=border_color,
+            width=border_width
+        )
+        
+        # Add game icon/theme if available
+        if game and game in self.game_themes:
+            game_theme = self.game_themes[game]
+            # Add game icon at top right
+            draw.text((self.card_width - 50, 20), game_theme['icon'], 
+                     fill='white', font=self.fonts['title'])
+        
+        # Add rarity indicator with perfect centering
+        rarity_y = 25  # Fixed position from top
+        rarity_text = f"★ {rarity.upper()} ★"
+        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=self.fonts['subtitle'])
+        rarity_width = rarity_bbox[2] - rarity_bbox[0]
+        rarity_height = rarity_bbox[3] - rarity_bbox[1]
+        rarity_x = (self.card_width - rarity_width) // 2
+        
+        # Consistent rarity background sizing
+        padding = 12
+        bg_x1 = rarity_x - padding
+        bg_y1 = rarity_y - padding // 2
+        bg_x2 = rarity_x + rarity_width + padding
+        bg_y2 = rarity_y + rarity_height + padding // 2
+        
+        # Rarity background with consistent styling
+        draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
+                             radius=12, fill=self.hex_to_rgb(colors['accent']))
+        
+        # Rarity text
+        draw.text((rarity_x, rarity_y), rarity_text, 
+                 fill=self.hex_to_rgb(colors['primary']), font=self.fonts['subtitle'])
+        
+        # Add prize name with perfect centering
+        name_y = 80
+        name_lines = self._wrap_text(prize_name, self.card_width - 40, self.fonts['title'])
+        
+        # Calculate exact text positioning for perfect alignment
+        line_height = 28  # Fixed line height for consistency
+        total_text_height = len(name_lines) * line_height
+        available_height = 80  # Reduced height to make room for artwork
+        start_y = name_y + (available_height - total_text_height) // 2
+        
+        for i, line in enumerate(name_lines):
+            # Use more precise text measurement
+            bbox = draw.textbbox((0, 0), line, font=self.fonts['title'])
+            text_width = bbox[2] - bbox[0]
+            text_height = bbox[3] - bbox[1]
+            
+            # Perfect horizontal centering
+            line_x = (self.card_width - text_width) // 2
+            line_y = start_y + i * line_height
+            
+            # Text shadow for depth
+            draw.text((line_x + 1, line_y + 1), line, 
+                     fill=(0, 0, 0, 180), font=self.fonts['title'])
+            # Main text
+            draw.text((line_x, line_y), line, 
+                     fill='white', font=self.fonts['title'])
+        
+        # If no AI artwork, add traditional icon
+        if not ai_artwork:
+            # Add prize icon based on type with background
+            icon_y = 220  # Fixed position for consistent alignment
+            prize_icon = self._get_prize_icon(prize_type, prize_data)
+            if prize_icon:
+                # Perfect icon centering
+                icon_bbox = draw.textbbox((0, 0), prize_icon, font=self.fonts['title'])
+                icon_width = icon_bbox[2] - icon_bbox[0]
+                icon_height = icon_bbox[3] - icon_bbox[1]
+                
+                # Calculate exact center positions
+                icon_bg_radius = 30
+                icon_bg_x = self.card_width // 2
+                icon_bg_y = icon_y + icon_bg_radius
+                
+                # Draw circle background with consistent styling
+                draw.ellipse([icon_bg_x - icon_bg_radius, icon_bg_y - icon_bg_radius,
+                             icon_bg_x + icon_bg_radius, icon_bg_y + icon_bg_radius],
+                            fill=(0, 0, 0, 150))
+                
+                # Perfect icon positioning within circle
+                icon_x = icon_bg_x - icon_width // 2
+                icon_y_pos = icon_bg_y - icon_height // 2
+                
+                # Draw icon
+                draw.text((icon_x, icon_y_pos), prize_icon, fill='white', font=self.fonts['title'])
+        
+        # Add description with fixed positioning (moved down if artwork is present)
+        desc_y = 400 if ai_artwork else 300  # Adjusted position based on artwork
+        if description:
+            desc_lines = self._wrap_text(description, self.card_width - 60, self.fonts['body'])
+            line_height = 18  # Fixed line height for descriptions
+            
+            # Center the description block
+            total_desc_height = len(desc_lines[:3]) * line_height  # Max 3 lines
+            available_desc_height = 80
+            desc_start_y = desc_y + (available_desc_height - total_desc_height) // 2
+            
+            for i, line in enumerate(desc_lines[:3]):  # Max 3 lines for better spacing
+                bbox = draw.textbbox((0, 0), line, font=self.fonts['body'])
+                text_width = bbox[2] - bbox[0]
+                line_x = (self.card_width - text_width) // 2
+                line_y = desc_start_y + i * line_height
+                
+                draw.text((line_x, line_y), line, 
+                         fill=self.hex_to_rgb(colors['accent']), font=self.fonts['body'])
+        
+        # Add prize value/details with consistent positioning
+        value_y = self.card_height - 60  # Fixed position from bottom
+        value_text = self._format_prize_value(prize_data)
+        if value_text:
+            # Perfect value text centering
+            value_bbox = draw.textbbox((0, 0), value_text, font=self.fonts['subtitle'])
+            value_width = value_bbox[2] - value_bbox[0]
+            value_height = value_bbox[3] - value_bbox[1]
+            value_x = (self.card_width - value_width) // 2
+            
+            # Consistent value background sizing
+            padding = 12
+            bg_x1 = value_x - padding
+            bg_y1 = value_y - padding // 2
+            bg_x2 = value_x + value_width + padding
+            bg_y2 = value_y + value_height + padding // 2
+            
+            # Value background with consistent styling
+            draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
+                                 radius=10, fill=(0, 0, 0, 150))
+            
+            # Value text
+            draw.text((value_x, value_y), value_text, 
+                     fill='white', font=self.fonts['subtitle'])
+        
+        # Add "AI Generated" indicator if artwork was used
+        if ai_artwork:
+            ai_indicator_y = self.card_height - 100
+            ai_text = "✨ AI Generated Art ✨"
+            ai_bbox = draw.textbbox((0, 0), ai_text, font=self.fonts['small'])
+            ai_width = ai_bbox[2] - ai_bbox[0]
+            ai_x = (self.card_width - ai_width) // 2
+            
+            draw.text((ai_x, ai_indicator_y), ai_text, 
+                     fill=self.hex_to_rgb(colors['glow']), font=self.fonts['small'])
+        
+        # Add glow effect for high rarities
+        if rarity in ['epic', 'legendary', 'mythic']:
+            card = self.add_glow_effect(card, colors['glow'], 
+                                      intensity=15 if rarity == 'mythic' else 10)
+        
+        return card
     
     def _format_prize_value(self, prize_data: Dict) -> str:
         """Format prize value for display"""

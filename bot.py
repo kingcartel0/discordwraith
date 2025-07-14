@@ -71,6 +71,7 @@ from utils.server_name_manager import ServerNameManager
 from utils.server_name_views import ServerNameManagementView, SingleNameChangeModal
 from utils.lootbox_system import LootboxSystem
 from utils.lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
+from utils.ai_art_generator import ai_art_generator
 import signal
 import atexit
 import time
@@ -912,6 +913,13 @@ async def sync_slash_commands():
     lootbox_system = LootboxSystem(bot)
     bot.lootbox_system = lootbox_system
     logger.info("Lootbox system initialized with sophisticated animations and prize management")
+    
+    # Initialize AI art generator
+    if ai_art_generator.is_available():
+        services = ai_art_generator.get_available_services()
+        logger.info(f"AI art generation initialized with: {', '.join(services)}")
+    else:
+        logger.warning("AI art generation unavailable - configure OpenAI or Gemini API keys for enhanced prize cards")
     
     # Initialize feature manager
     global feature_manager
