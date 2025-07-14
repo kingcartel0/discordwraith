@@ -343,27 +343,72 @@ class LootboxOpenView(discord.ui.View):
             winner_embed.set_footer(text=f"Rarity: {rarity['name']} • Type: {prize['prize_type'].title()}")
             winner_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
             
+            print(f"DEBUG: About to generate winner card screenshot...")
+            
+            # Generate winner card screenshot
+            winner_card_data = None
+            try:
+                from utils.prize_card_generator import PrizeCardGenerator
+                card_generator = PrizeCardGenerator()
+                
+                # Create winner card with server banner background
+                winner_card_data = card_generator.create_winner_card(
+                    prize=prize,
+                    rarity=rarity,
+                    guild_id=interaction.guild_id,
+                    user_mention=self.user.mention
+                )
+                print(f"DEBUG: Winner card generated successfully")
+            except Exception as card_error:
+                print(f"DEBUG: Winner card generation failed: {card_error}")
+            
             print(f"DEBUG: About to show winner display...")
-            # Show the winner display - force it to work with aggressive approach
             winner_shown = False
             
-            # Method 1: Edit message with winner embed (clear everything first)
-            try:
-                await message.edit(content="", embed=winner_embed, attachments=[])
-                print(f"DEBUG: Winner display shown successfully via edit")
-                winner_shown = True
-            except Exception as edit_error:
-                print(f"DEBUG: Edit failed ({edit_error}), trying followup...")
-                
-                # Method 2: Send as followup
+            # Method 1: Show winner card image if available
+            if winner_card_data:
                 try:
-                    await interaction.followup.send(embed=winner_embed)
-                    print(f"DEBUG: Winner display shown successfully via followup")
-                    winner_shown = True
-                except Exception as followup_error:
-                    print(f"DEBUG: Followup failed ({followup_error}), trying text message...")
+                    # Try to upload winner card to CDN
+                    from utils.image_host import ImageHostManager
+                    image_host = ImageHostManager()
                     
-                    # Method 3: Simple text message with full winner info
+                    try:
+                        cdn_url = await image_host.upload_winner_card(winner_card_data)
+                        if cdn_url:
+                            winner_embed.set_image(url=cdn_url)
+                            await message.edit(content="", embed=winner_embed, attachments=[])
+                            print(f"DEBUG: Winner display with card shown via CDN")
+                            winner_shown = True
+                        else:
+                            raise Exception("CDN upload failed")
+                    except Exception as cdn_error:
+                        print(f"DEBUG: CDN upload failed, trying Discord attachment...")
+                        # Try Discord attachment
+                        try:
+                            winner_file = discord.File(
+                                io.BytesIO(winner_card_data),
+                                filename="winner_card.png"
+                            )
+                            winner_embed.set_image(url="attachment://winner_card.png")
+                            await message.edit(content="", embed=winner_embed, attachments=[winner_file])
+                            print(f"DEBUG: Winner display with card shown via Discord attachment")
+                            winner_shown = True
+                        except Exception as attach_error:
+                            print(f"DEBUG: Discord attachment failed: {attach_error}")
+                            
+                except Exception as card_display_error:
+                    print(f"DEBUG: Winner card display failed: {card_display_error}")
+            
+            # Method 2: Fallback to embed only if card failed
+            if not winner_shown:
+                try:
+                    await message.edit(content="", embed=winner_embed, attachments=[])
+                    print(f"DEBUG: Winner display shown successfully via embed only")
+                    winner_shown = True
+                except Exception as embed_error:
+                    print(f"DEBUG: Embed display failed: {embed_error}")
+                    
+                    # Method 3: Text fallback
                     try:
                         prize_text = f"🏆 **WINNER!** {self.user.mention} won **{prize['name']}** ({rarity['name']} rarity)!"
                         if prize['prize_type'] == 'currency':
@@ -371,18 +416,10 @@ class LootboxOpenView(discord.ui.View):
                             prize_text += f"\n💰 Received: **{prize_value['amount']:.8f} {prize_value['currency'].upper()}**"
                         prize_text += f"\n📊 Remaining opens: {result['remaining_opens']}"
                         await message.edit(content=prize_text, embed=None, attachments=[])
-                        print(f"DEBUG: Winner display shown successfully via text")
+                        print(f"DEBUG: Winner display shown via text fallback")
                         winner_shown = True
                     except Exception as text_error:
-                        print(f"DEBUG: Text method failed: {text_error}")
-                        
-                        # Method 4: Last resort - new message
-                        try:
-                            await interaction.channel.send(f"🏆 **WINNER!** {self.user.mention} won **{prize['name']}** ({rarity['name']} rarity)!")
-                            print(f"DEBUG: Winner display shown via new message")
-                            winner_shown = True
-                        except Exception as new_msg_error:
-                            print(f"DEBUG: New message failed: {new_msg_error}")
+                        print(f"DEBUG: All display methods failed: {text_error}")
             
             if not winner_shown:
                 print(f"DEBUG: CRITICAL - Winner display failed with all methods!")
