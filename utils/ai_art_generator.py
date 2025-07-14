@@ -72,33 +72,93 @@ class AIArtGenerator:
         # Get rarity-specific elements
         rarity_style = rarity_styles.get(rarity.lower(), 'Discord neutral balanced tones with soft Discord lighting')
         
-        # Include prize name and description for better context
-        prize_context = f"representing the '{prize_name}' prize"
-        if prize_description:
-            prize_context += f" ({prize_description})"
+        # Create prize-specific contextual elements
+        prize_elements = self._get_prize_visual_elements(prize_name, prize_description, game_theme)
         
         # Game-specific Discord styling
         game_context = ""
         if game_theme:
-            game_context = f"with {game_theme} gaming elements in Discord aesthetic, "
+            game_context = f"with {game_theme.lower()} gaming aesthetic integrated into Discord design, "
         
         # Create detailed Discord-themed wallpaper-style prompt for full-card background
-        prompt = f"""Create a stunning high-resolution Discord-themed digital wallpaper artwork {prize_context} with {rarity_style}.
+        prompt = f"""Create a stunning high-resolution Discord-themed digital wallpaper artwork for the '{prize_name}' prize with {rarity_style}.
         
+        Prize Theme: {prize_elements}
         Style: Premium Discord Nitro wallpaper quality, abstract gaming aesthetic, {rarity.lower()} tier luxury Discord design
-        Discord Theme: Use Discord's signature dark theme colors, modern Discord UI gradients, Discord's visual language
-        Composition: Full-frame background suitable for Discord card overlay, smooth flowing Discord-style gradients
-        Lighting: Sophisticated Discord ambient lighting with depth, atmospheric effects, premium Discord glow
-        Patterns: Elegant abstract shapes, flowing energy streams, sophisticated geometric elements in Discord style
+        Discord Theme: Use Discord's signature dark theme colors (#36393F, #7289DA, #43B581, #5865F2, #FAA61A, #FEE75C), modern Discord UI gradients, Discord's visual language
+        Composition: Full-frame background suitable for Discord card overlay, smooth flowing Discord-style gradients that enhance the prize theme
+        Lighting: Sophisticated Discord ambient lighting with depth, atmospheric effects, premium Discord glow that highlights the prize concept
+        Patterns: Elegant abstract shapes, flowing energy streams, sophisticated geometric elements in Discord style that relate to the prize
         Quality: Ultra-high detail, professional digital art, Discord Nitro premium aesthetic
         
         Technical requirements: No text, no logos, no words, pure visual artwork, perfect for Discord card background
-        Mood: Valuable Discord gaming reward, premium Discord collectible, luxurious Discord rarity tier
+        Mood: Valuable Discord gaming reward representing {prize_name.lower()}, premium Discord collectible, luxurious Discord {rarity.lower()} tier
         
-        {game_context}Create beautiful abstract Discord-themed artwork that captures the essence of {rarity.lower()} rarity gaming rewards 
-        with sophisticated visual elements that work perfectly as a full-card Discord background."""
+        {game_context}Create beautiful abstract Discord-themed artwork that captures the essence of '{prize_name}' as a {rarity.lower()} rarity gaming reward 
+        with sophisticated visual elements that work perfectly as a full-card Discord background while maintaining the prize's thematic identity."""
         
         return prompt
+    
+    def _get_prize_visual_elements(self, prize_name: str, prize_description: str, game_theme: str = None) -> str:
+        """Generate contextual visual elements based on prize name and description."""
+        
+        # Analyze prize name for key elements
+        name_lower = prize_name.lower()
+        desc_lower = prize_description.lower() if prize_description else ""
+        
+        # Currency-based prizes
+        if any(word in name_lower for word in ['bitcoin', 'btc', 'crypto', 'coin', 'currency']):
+            return "Digital cryptocurrency themes with blockchain patterns, golden Bitcoin symbols, crypto network visualizations, digital currency flowing effects, blockchain hexagonal patterns, cyberpunk financial aesthetics in Discord style"
+        
+        elif any(word in name_lower for word in ['ethereum', 'eth']):
+            return "Ethereum diamond crystal structures, blue-purple energy networks, smart contract geometric patterns, decentralized web visualizations, ETH crystal formations in Discord aesthetic"
+        
+        elif any(word in name_lower for word in ['dollars', 'cash', 'money', 'cartel']):
+            return "Luxury money themes with golden dollar symbols, cash flow patterns, premium wealth visualization, luxury financial elements, golden currency streams in Discord design"
+        
+        # Gaming-specific elements
+        elif any(word in name_lower for word in ['weapon', 'sword', 'gun', 'blade', 'axe']):
+            return "Weapon-themed abstract patterns with metallic textures, sharp geometric forms, combat energy effects, weapon silhouettes, battle-ready aesthetics in Discord style"
+        
+        elif any(word in name_lower for word in ['armor', 'shield', 'helmet', 'gear']):
+            return "Protective armor themes with defensive patterns, shield-like geometric forms, metallic protective textures, guardian energy auras, defensive barriers in Discord aesthetic"
+        
+        elif any(word in name_lower for word in ['skin', 'cosmetic', 'appearance']):
+            return "Cosmetic beauty themes with stylish patterns, fashion-inspired geometric designs, aesthetic enhancement effects, style transformation visuals, beauty upgrade elements in Discord style"
+        
+        elif any(word in name_lower for word in ['character', 'hero', 'avatar']):
+            return "Character-themed patterns with heroic energy auras, avatar transformation effects, character power visualizations, heroic essence patterns, identity enhancement themes in Discord design"
+        
+        elif any(word in name_lower for word in ['bonus', 'multiplier', 'boost']):
+            return "Power-up enhancement themes with amplification patterns, boost energy effects, multiplier geometric designs, acceleration visualizations, enhancement auras in Discord aesthetic"
+        
+        elif any(word in name_lower for word in ['jackpot', 'lottery', 'prize', 'reward']):
+            return "Jackpot celebration themes with winner energy effects, prize celebration patterns, lottery excitement visualizations, reward achievement auras, victory celebration elements in Discord style"
+        
+        # Game-specific themes
+        elif game_theme:
+            game_lower = game_theme.lower()
+            if 'overwatch' in game_lower:
+                return "Overwatch-inspired futuristic themes with hero energy effects, omnic-style geometric patterns, payload mission aesthetics, hero ability visualizations in Discord design"
+            elif 'csgo' in game_lower or 'counter-strike' in game_lower:
+                return "Counter-Strike tactical themes with bomb defusal patterns, tactical equipment aesthetics, competitive esports energy, precision shooting visualizations in Discord style"
+            elif 'valorant' in game_lower:
+                return "Valorant tactical shooter themes with agent ability effects, spike defusal patterns, tactical precision aesthetics, competitive gaming energy in Discord design"
+            elif 'fortnite' in game_lower:
+                return "Fortnite battle royale themes with building construction patterns, storm circle effects, victory royale aesthetics, creative building visualizations in Discord style"
+            elif 'apex' in game_lower:
+                return "Apex Legends battle royale themes with legend ability effects, ring closing patterns, champion squad aesthetics, arena combat visualizations in Discord design"
+        
+        # Rarity-based or general themes
+        elif any(word in name_lower for word in ['rare', 'epic', 'legendary', 'mythic', 'special']):
+            return "Premium collectible themes with rare item auras, legendary energy effects, mythical power visualizations, special edition patterns, exclusive collector aesthetics in Discord style"
+        
+        elif any(word in name_lower for word in ['mystery', 'unknown', 'surprise']):
+            return "Mysterious themes with unknown energy effects, surprise revelation patterns, mystery box aesthetics, hidden treasure visualizations, enigmatic discovery elements in Discord design"
+        
+        # Default contextual elements
+        else:
+            return f"Abstract gaming prize themes representing '{prize_name}' with sophisticated reward visualization patterns, premium collectible aesthetics, valuable gaming item energy effects, Discord-themed prize celebration elements"
     
     async def generate_artwork_openai(self, prompt: str, size: str = "1024x1024") -> Optional[bytes]:
         """Generate artwork using OpenAI DALL-E."""
