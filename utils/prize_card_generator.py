@@ -195,6 +195,42 @@ class PrizeCardGenerator:
         
         return result
     
+    def create_discord_gradient_overlay(self, colors: dict) -> Image.Image:
+        """Create Discord-themed gradient frame overlay for better text readability"""
+        overlay = Image.new('RGBA', (self.card_width, self.card_height), (0, 0, 0, 0))
+        overlay_draw = ImageDraw.Draw(overlay)
+        
+        # Create strong Discord-themed gradient frame
+        primary_rgb = self.hex_to_rgb(colors['primary'])
+        secondary_rgb = self.hex_to_rgb(colors['secondary'])
+        
+        for y in range(self.card_height):
+            # Top gradient frame (strong for header visibility)
+            if y < self.card_height * 0.35:
+                alpha = int(180 * (1 - y / (self.card_height * 0.35)))
+                overlay_draw.line([(0, y), (self.card_width, y)], 
+                                fill=(*primary_rgb, alpha))
+            # Bottom gradient frame (strong for footer visibility)
+            elif y > self.card_height * 0.65:
+                alpha = int(160 * ((y - self.card_height * 0.65) / (self.card_height * 0.35)))
+                overlay_draw.line([(0, y), (self.card_width, y)], 
+                                fill=(*secondary_rgb, alpha))
+        
+        # Add side frame gradients for better visual framing
+        for x in range(self.card_width):
+            # Left frame
+            if x < self.card_width * 0.08:
+                alpha = int(120 * (1 - x / (self.card_width * 0.08)))
+                overlay_draw.line([(x, 0), (x, self.card_height)], 
+                                fill=(*primary_rgb, alpha))
+            # Right frame
+            elif x > self.card_width * 0.92:
+                alpha = int(120 * ((x - self.card_width * 0.92) / (self.card_width * 0.08)))
+                overlay_draw.line([(x, 0), (x, self.card_height)], 
+                                fill=(*secondary_rgb, alpha))
+        
+        return overlay
+    
     def create_prize_card(self, prize_data: Dict, game: str = None) -> Image.Image:
         """Create a visual card for a prize"""
         
@@ -210,19 +246,72 @@ class PrizeCardGenerator:
         # Create base card
         card = Image.new('RGBA', (self.card_width, self.card_height), (0, 0, 0, 0))
         
-        # Create gradient background
-        bg_gradient = self.create_gradient_background(
-            self.card_width, self.card_height,
-            colors['primary'], colors['secondary']
-        )
+        # Generate AI artwork background if available
+        ai_artwork = None
+        if ai_art_generator.is_available():
+            try:
+                import asyncio
+                loop = asyncio.get_event_loop()
+                ai_artwork = loop.run_until_complete(ai_art_generator.generate_prize_artwork(
+                    prize_name, description, rarity, game
+                ))
+                if ai_artwork:
+                    # Resize AI artwork to fill entire card
+                    ai_artwork = ai_artwork.resize((self.card_width, self.card_height), Image.Resampling.LANCZOS)
+                    
+                    # Convert to RGBA if needed
+                    if ai_artwork.mode != 'RGBA':
+                        ai_artwork = ai_artwork.convert('RGBA')
+                    
+                    # Create rounded rectangle mask for AI artwork
+                    mask = Image.new('L', (self.card_width, self.card_height), 0)
+                    mask_draw = ImageDraw.Draw(mask)
+                    mask_draw.rounded_rectangle([0, 0, self.card_width, self.card_height], 
+                                              radius=self.corner_radius, fill=255)
+                    
+                    # Apply mask to AI artwork
+                    ai_artwork.putalpha(mask)
+                    
+                    # Create gradient overlay for better text readability
+                    overlay = Image.new('RGBA', (self.card_width, self.card_height), (0, 0, 0, 0))
+                    overlay_draw = ImageDraw.Draw(overlay)
+                    
+                    # Create rarity-based gradient overlay
+                    for y in range(self.card_height):
+                        # Top gradient (stronger)
+                        if y < self.card_height * 0.3:
+                            alpha = int(120 * (1 - y / (self.card_height * 0.3)))
+                            overlay_draw.line([(0, y), (self.card_width, y)], 
+                                            fill=(*self.hex_to_rgb(colors['primary']), alpha))
+                        # Bottom gradient (moderate)
+                        elif y > self.card_height * 0.7:
+                            alpha = int(100 * ((y - self.card_height * 0.7) / (self.card_height * 0.3)))
+                            overlay_draw.line([(0, y), (self.card_width, y)], 
+                                            fill=(*self.hex_to_rgb(colors['secondary']), alpha))
+                    
+                    # Composite AI artwork with overlay
+                    card.paste(ai_artwork, (0, 0), ai_artwork)
+                    card.paste(overlay, (0, 0), overlay)
+                    
+            except Exception as e:
+                print(f"AI artwork generation failed: {e}")
+                ai_artwork = None
         
-        # Create rounded rectangle
-        card_bg = self.create_rounded_rectangle(bg_gradient, 
-                                              self.hex_to_rgb(colors['primary']),
-                                              self.corner_radius)
-        
-        # Paste background
-        card.paste(card_bg, (0, 0), card_bg)
+        # If no AI artwork, use traditional gradient background
+        if not ai_artwork:
+            # Create gradient background
+            bg_gradient = self.create_gradient_background(
+                self.card_width, self.card_height,
+                colors['primary'], colors['secondary']
+            )
+            
+            # Create rounded rectangle
+            card_bg = self.create_rounded_rectangle(bg_gradient, 
+                                                  self.hex_to_rgb(colors['primary']),
+                                                  self.corner_radius)
+            
+            # Paste background
+            card.paste(card_bg, (0, 0), card_bg)
         
         # Draw on card
         draw = ImageDraw.Draw(card)

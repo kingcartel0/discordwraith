@@ -57,35 +57,46 @@ class AIArtGenerator:
                 self.gemini_client_backup = None
     
     def generate_prize_artwork_prompt(self, prize_name: str, prize_description: str, rarity: str, game_theme: str = None) -> str:
-        """Generate a detailed prompt for AI art generation based on prize details."""
+        """Generate a detailed Discord-themed prompt for AI art generation based on prize details."""
         
-        # Rarity-based wallpaper style elements
+        # Discord-themed rarity-based wallpaper style elements
         rarity_styles = {
-            'common': 'subtle earth tones with gentle gradients, soft ambient lighting, minimalist abstract patterns, calm serene atmosphere',
-            'uncommon': 'cool blues and teals with silver accents, soft luminescent effects, geometric crystalline patterns, sophisticated elegance',
-            'rare': 'deep purples and royal blues with gold highlights, moderate sparkle effects, elegant swirling energy patterns, regal atmosphere',
-            'epic': 'brilliant oranges and crimson reds with platinum accents, intense radiant glow, dynamic flame-like energy, powerful dramatic lighting',
-            'legendary': 'radiant golds and bright yellows with diamond sparkles, majestic light rays, celestial auras, divine luminescence',
-            'mythic': 'ethereal rainbow prismatic colors, cosmic nebula effects, otherworldly phenomena, transcendent magical energy'
+            'common': 'Discord dark theme gray (#36393F) with subtle blue (#7289DA) highlights, soft Discord ambient lighting, minimalist Discord UI patterns, calm Discord interface atmosphere',
+            'uncommon': 'Discord green (#43B581) with silver accents, Discord success color luminescence, geometric Discord patterns, sophisticated Discord elegance',
+            'rare': 'Discord blurple (#5865F2) with gold highlights, Discord brand color sparkle effects, elegant Discord swirling energy patterns, regal Discord atmosphere',
+            'epic': 'Discord purple (#7289DA) with platinum accents, intense Discord radiant glow, dynamic Discord flame-like energy, powerful Discord dramatic lighting',
+            'legendary': 'Discord orange (#FAA61A) with diamond sparkles, Discord Nitro premium light rays, celestial Discord auras, divine Discord luminescence',
+            'mythic': 'Discord gold (#FEE75C) with rainbow prismatic colors, cosmic Discord nebula effects, otherworldly Discord phenomena, transcendent Discord magical energy'
         }
         
         # Get rarity-specific elements
-        rarity_style = rarity_styles.get(rarity.lower(), 'neutral balanced tones with soft lighting')
+        rarity_style = rarity_styles.get(rarity.lower(), 'Discord neutral balanced tones with soft Discord lighting')
         
-        # Create detailed wallpaper-style prompt for full-card background
-        prompt = f"""Create a stunning high-resolution digital wallpaper artwork with {rarity_style}.
+        # Include prize name and description for better context
+        prize_context = f"representing the '{prize_name}' prize"
+        if prize_description:
+            prize_context += f" ({prize_description})"
         
-        Style: Premium wallpaper quality, abstract gaming aesthetic, {rarity.lower()} tier luxury design
-        Composition: Full-frame background suitable for card overlay, smooth flowing gradients
-        Lighting: Sophisticated ambient lighting with depth, atmospheric effects, premium glow
-        Patterns: Elegant abstract shapes, flowing energy streams, sophisticated geometric elements
+        # Game-specific Discord styling
+        game_context = ""
+        if game_theme:
+            game_context = f"with {game_theme} gaming elements in Discord aesthetic, "
+        
+        # Create detailed Discord-themed wallpaper-style prompt for full-card background
+        prompt = f"""Create a stunning high-resolution Discord-themed digital wallpaper artwork {prize_context} with {rarity_style}.
+        
+        Style: Premium Discord Nitro wallpaper quality, abstract gaming aesthetic, {rarity.lower()} tier luxury Discord design
+        Discord Theme: Use Discord's signature dark theme colors, modern Discord UI gradients, Discord's visual language
+        Composition: Full-frame background suitable for Discord card overlay, smooth flowing Discord-style gradients
+        Lighting: Sophisticated Discord ambient lighting with depth, atmospheric effects, premium Discord glow
+        Patterns: Elegant abstract shapes, flowing energy streams, sophisticated geometric elements in Discord style
         Quality: Ultra-high detail, professional digital art, Discord Nitro premium aesthetic
         
-        Technical requirements: No text, no logos, no words, pure visual artwork, perfect for card background
-        Mood: Valuable gaming reward, premium collectible, luxurious rarity tier
+        Technical requirements: No text, no logos, no words, pure visual artwork, perfect for Discord card background
+        Mood: Valuable Discord gaming reward, premium Discord collectible, luxurious Discord rarity tier
         
-        Create beautiful abstract artwork that captures the essence of {rarity.lower()} rarity gaming rewards 
-        with sophisticated visual elements that work perfectly as a full-card background."""
+        {game_context}Create beautiful abstract Discord-themed artwork that captures the essence of {rarity.lower()} rarity gaming rewards 
+        with sophisticated visual elements that work perfectly as a full-card Discord background."""
         
         return prompt
     
