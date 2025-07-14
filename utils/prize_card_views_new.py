@@ -56,6 +56,30 @@ class PrizeCardControlView(discord.ui.View):
             print(f"Error in generate_single_card: {e}")
             await interaction.followup.send(f"❌ Error: {str(e)}", ephemeral=True)
     
+    @discord.ui.button(label="✨ AI Art Card", style=discord.ButtonStyle.success, custom_id="generate_ai_card")
+    async def generate_ai_card(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Generate a prize card with AI-generated artwork"""
+        if not await self.check_bot_manager_permissions(interaction):
+            return
+        
+        try:
+            await interaction.response.defer(ephemeral=True)
+            
+            # Get lootboxes for this guild
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
+            
+            if not lootboxes:
+                await interaction.followup.send("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
+                return
+            
+            # Create dropdown with pre-populated options for AI art
+            view = await self.create_lootbox_selection_view(lootboxes, "ai_art")
+            await interaction.followup.send("✨ **Select a lootbox to generate an AI art card from:**", view=view, ephemeral=True)
+            
+        except Exception as e:
+            print(f"Error in generate_ai_card: {e}")
+            await interaction.followup.send(f"❌ Error: {str(e)}", ephemeral=True)
+    
     @discord.ui.button(label="🖼️ Collection Gallery", style=discord.ButtonStyle.secondary, custom_id="generate_collection")
     async def generate_collection(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Generate a collection of prize cards"""
@@ -198,6 +222,8 @@ class LootboxSelectionDropdown(discord.ui.Select):
             # Generate cards based on mode
             if self.mode == "single":
                 await self.generate_single_card(interaction, lootbox, prizes)
+            elif self.mode == "ai_art":
+                await self.generate_ai_art_card(interaction, lootbox, prizes)
             elif self.mode == "collection":
                 await self.generate_collection(interaction, lootbox, prizes)
             elif self.mode == "rarity":
@@ -239,6 +265,46 @@ class LootboxSelectionDropdown(discord.ui.Select):
         except Exception as e:
             print(f"Error generating single card: {e}")
             await interaction.followup.send(f"❌ Error generating card: {str(e)}", ephemeral=True)
+    
+    async def generate_ai_art_card(self, interaction: discord.Interaction, lootbox: Dict, prizes: List[Dict]):
+        """Generate a prize card with AI-generated artwork"""
+        import random
+        from utils.ai_art_generator import ai_art_generator
+        
+        try:
+            # Select random prize
+            prize = random.choice(prizes)
+            
+            # Check if AI art is available
+            if not ai_art_generator.is_available():
+                await interaction.followup.send("❌ AI art generation is not available. Please configure OpenAI or Gemini API keys.", ephemeral=True)
+                return
+            
+            # Show loading message
+            await interaction.followup.send("✨ **Generating AI artwork...** This may take a moment.", ephemeral=True)
+            
+            # Generate AI-enhanced card
+            card_image = await self.card_generator.create_ai_enhanced_card(prize, use_ai_art=True)
+            
+            # Save as bytes
+            card_bytes = self.card_generator.save_card_as_bytes(card_image)
+            
+            # Create embed
+            embed = discord.Embed(
+                title=f"✨ AI Art Prize Card: {prize['name']}",
+                description=f"**Lootbox:** {lootbox['name']}\n**Rarity:** {prize['rarity'].title()}\n**AI Services:** {', '.join(ai_art_generator.get_available_services())}",
+                color=discord.Color.from_str(self.card_generator.rarity_colors[prize['rarity']]['primary'])
+            )
+            
+            # Send card
+            file = discord.File(card_bytes, filename=f"ai_art_card_{prize['name'].replace(' ', '_')}.png")
+            embed.set_image(url=f"attachment://ai_art_card_{prize['name'].replace(' ', '_')}.png")
+            
+            await interaction.edit_original_response(content=None, embed=embed, file=file)
+            
+        except Exception as e:
+            print(f"Error generating AI art card: {e}")
+            await interaction.followup.send(f"❌ Error generating AI art card: {str(e)}", ephemeral=True)
     
     async def generate_collection(self, interaction: discord.Interaction, lootbox: Dict, prizes: List[Dict]):
         """Generate a collection of prize cards"""
