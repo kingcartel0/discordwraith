@@ -68,12 +68,14 @@ class AIArtBatchGenerator:
                         await progress_callback(generated_count + failed_count + 1, total_prizes, prize['name'])
                     
                     # Generate full-card background artwork
+                    logger.info(f"Generating artwork for prize: {prize['name']} (rarity: {prize['rarity']})")
                     artwork = await ai_art_generator.generate_prize_artwork(
                         prize['name'], 
                         prize.get('description', ''), 
                         prize['rarity'],
                         game_theme=None  # Can be enhanced later
                     )
+                    logger.info(f"AI artwork generation {'successful' if artwork else 'failed'} for {prize['name']}")
                     
                     if artwork:
                         # Save artwork
@@ -163,17 +165,39 @@ class AIArtBatchGenerator:
         
         # Add artwork_path column if it doesn't exist
         try:
-            await self.lootbox_system.execute_query(
-                "ALTER TABLE lootbox_prizes ADD COLUMN artwork_path TEXT"
+            # Connect to database
+            import psycopg2
+            import os
+            
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+            cursor = conn.cursor()
+            
+            # Check if column exists
+            cursor.execute("""
+                SELECT column_name 
+                FROM information_schema.columns 
+                WHERE table_name='lootbox_prizes' AND column_name='artwork_path'
+            """)
+            
+            if not cursor.fetchone():
+                cursor.execute("ALTER TABLE lootbox_prizes ADD COLUMN artwork_path TEXT")
+                logger.info("Added artwork_path column to lootbox_prizes table")
+            
+            # Update prize with artwork path
+            cursor.execute(
+                "UPDATE lootbox_prizes SET artwork_path = %s WHERE id = %s",
+                (artwork_path, prize_id)
             )
-        except Exception:
-            pass  # Column might already exist
-        
-        # Update prize with artwork path
-        await self.lootbox_system.execute_query(
-            "UPDATE lootbox_prizes SET artwork_path = %s WHERE id = %s",
-            (artwork_path, prize_id)
-        )
+            
+            conn.commit()
+            cursor.close()
+            conn.close()
+            
+            logger.info(f"Updated prize {prize_id} with artwork path: {artwork_path}")
+            
+        except Exception as e:
+            logger.error(f"Failed to update prize artwork: {e}")
+            raise
     
     async def get_prize_artwork(self, prize_id: int) -> Optional[Image.Image]:
         """Get stored artwork for a prize"""

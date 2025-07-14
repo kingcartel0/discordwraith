@@ -72,16 +72,16 @@ class LootboxSystem:
     
     def get_currency_display_name(self, currency_code: str = None) -> str:
         """Get display name for currency code"""
-        # Always return the primary currency name regardless of code
-        return self.currency_config.get_primary_currency_name()
+        # Always return THE currency name regardless of code
+        return self.currency_config.get_currency_name()
     
     def get_primary_currency_code(self) -> str:
-        """Get the primary currency database code"""
-        return 'primary_currency'
+        """Get THE currency database code"""
+        return 'currency'
     
     def get_secondary_currency_code(self) -> str:
-        """Get the secondary currency database code"""
-        return 'secondary_currency'
+        """Get THE currency database code"""
+        return 'currency'
     
     def ease_out_quart(self, t: float) -> float:
         """Enhanced easing function for smoother animation"""
@@ -89,24 +89,27 @@ class LootboxSystem:
         
     def init_database(self):
         """Initialize the lootbox system database"""
-        conn = sqlite3.connect(self.db_path)
+        import psycopg2
+        
+        # Use PostgreSQL instead of SQLite
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
         
         # Lootbox configurations table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS lootbox_configs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                guild_id INTEGER NOT NULL,
+                id SERIAL PRIMARY KEY,
+                guild_id BIGINT NOT NULL,
                 name TEXT NOT NULL,
                 description TEXT,
-                cost_currency TEXT DEFAULT 'primary_currency',
+                cost_currency TEXT DEFAULT 'currency',
                 cost_amount REAL DEFAULT 0.001,
                 max_daily_opens INTEGER DEFAULT 10,
-                enabled BOOLEAN DEFAULT 1,
+                enabled BOOLEAN DEFAULT TRUE,
                 custom_image_url TEXT,
                 animation_style TEXT DEFAULT 'horizontal_spin',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                created_by INTEGER NOT NULL,
+                created_by BIGINT NOT NULL,
                 UNIQUE(guild_id, name)
             )
         ''')
@@ -114,7 +117,7 @@ class LootboxSystem:
         # Lootbox prizes table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS lootbox_prizes (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                id SERIAL PRIMARY KEY,
                 lootbox_id INTEGER NOT NULL,
                 name TEXT NOT NULL,
                 description TEXT,
@@ -122,8 +125,9 @@ class LootboxSystem:
                 prize_type TEXT NOT NULL,  -- 'currency', 'role', 'item', 'nothing'
                 prize_value TEXT,  -- JSON data for the prize
                 custom_image_url TEXT,
+                artwork_path TEXT,
                 weight REAL DEFAULT 1.0,
-                enabled BOOLEAN DEFAULT 1,
+                enabled BOOLEAN DEFAULT TRUE,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (lootbox_id) REFERENCES lootbox_configs (id)
             )
@@ -132,9 +136,9 @@ class LootboxSystem:
         # User lootbox history table
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS lootbox_history (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                guild_id INTEGER NOT NULL,
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                guild_id BIGINT NOT NULL,
                 lootbox_id INTEGER NOT NULL,
                 prize_id INTEGER,
                 opened_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -148,9 +152,9 @@ class LootboxSystem:
         # Daily limits tracking
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS lootbox_daily_limits (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
-                guild_id INTEGER NOT NULL,
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                guild_id BIGINT NOT NULL,
                 lootbox_id INTEGER NOT NULL,
                 opens_today INTEGER DEFAULT 0,
                 last_reset_date DATE DEFAULT CURRENT_DATE,
@@ -166,7 +170,9 @@ class LootboxSystem:
                            cost_currency: str = None, cost_amount: float = 0.001,
                            max_daily_opens: int = 10, custom_image_url: str = None) -> int:
         """Create a new lootbox configuration"""
-        conn = sqlite3.connect(self.db_path)
+        import psycopg2
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
         
         try:
@@ -174,15 +180,15 @@ class LootboxSystem:
                 INSERT INTO lootbox_configs 
                 (guild_id, name, description, cost_currency, cost_amount, max_daily_opens, 
                  custom_image_url, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
             ''', (guild_id, name, description, cost_currency, cost_amount, max_daily_opens, 
                   custom_image_url, creator_id))
             
-            lootbox_id = cursor.lastrowid
+            lootbox_id = cursor.fetchone()[0]
             conn.commit()
             return lootbox_id
             
-        except sqlite3.IntegrityError:
+        except psycopg2.IntegrityError:
             raise ValueError(f"Lootbox '{name}' already exists in this server")
         finally:
             conn.close()
@@ -194,18 +200,20 @@ class LootboxSystem:
         if rarity not in self.rarities:
             raise ValueError(f"Invalid rarity: {rarity}")
             
-        conn = sqlite3.connect(self.db_path)
+        import psycopg2
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
         
         cursor.execute('''
             INSERT INTO lootbox_prizes 
             (lootbox_id, name, description, rarity, prize_type, prize_value, 
              custom_image_url, weight)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
         ''', (lootbox_id, name, description, rarity, prize_type, 
               json.dumps(prize_value), custom_image_url, weight))
         
-        prize_id = cursor.lastrowid
+        prize_id = cursor.fetchone()[0]
         conn.commit()
         conn.close()
         
@@ -213,13 +221,105 @@ class LootboxSystem:
         
     async def get_lootbox_config(self, guild_id: int, name: str) -> Optional[dict]:
         """Get lootbox configuration with case-insensitive search"""
-        conn = sqlite3.connect(self.db_path)
+        import psycopg2
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
         
         cursor.execute('''
             SELECT * FROM lootbox_configs 
-            WHERE guild_id = ? AND LOWER(name) = LOWER(?) AND enabled = 1
+            WHERE guild_id = %s AND LOWER(name) = LOWER(%s) AND enabled = TRUE
         ''', (guild_id, name))
+        
+        row = cursor.fetchone()
+        conn.close()
+        
+        if row:
+            return {
+                'id': row[0],
+                'guild_id': row[1],
+                'name': row[2],
+                'description': row[3],
+                'cost_currency': row[4],
+                'cost_amount': row[5],
+                'max_daily_opens': row[6],
+                'enabled': row[7],
+                'custom_image_url': row[8],
+                'animation_style': row[9],
+                'created_at': row[10],
+                'created_by': row[11]
+            }
+        return None
+    
+    async def get_guild_lootboxes(self, guild_id: int) -> List[dict]:
+        """Get all lootboxes for a guild"""
+        import psycopg2
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT * FROM lootbox_configs 
+            WHERE guild_id = %s AND enabled = TRUE
+            ORDER BY name
+        ''', (guild_id,))
+        
+        rows = cursor.fetchall()
+        conn.close()
+        
+        lootboxes = []
+        for row in rows:
+            lootboxes.append({
+                'id': row[0],
+                'guild_id': row[1],
+                'name': row[2],
+                'description': row[3],
+                'cost_currency': row[4],
+                'cost_amount': row[5],
+                'max_daily_opens': row[6],
+                'enabled': row[7],
+                'custom_image_url': row[8],
+                'animation_style': row[9],
+                'created_at': row[10],
+                'created_by': row[11]
+            })
+        
+        return lootboxes
+    
+    async def get_lootbox_prizes(self, lootbox_id: int) -> List[dict]:
+        """Get all prizes for a lootbox"""
+        import psycopg2
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT * FROM lootbox_prizes 
+            WHERE lootbox_id = %s AND enabled = TRUE
+            ORDER BY rarity, name
+        ''', (lootbox_id,))
+        
+        rows = cursor.fetchall()
+        conn.close()
+        
+        prizes = []
+        for row in rows:
+            prizes.append({
+                'id': row[0],
+                'lootbox_id': row[1],
+                'name': row[2],
+                'description': row[3],
+                'rarity': row[4],
+                'prize_type': row[5],
+                'prize_value': row[6],
+                'custom_image_url': row[7],
+                'artwork_path': row[8],
+                'weight': row[9],
+                'enabled': row[10],
+                'created_at': row[11]
+            })
+        
+        return prizes
         
         result = cursor.fetchone()
         conn.close()
@@ -1588,42 +1688,17 @@ class LootboxSystem:
         wallet = fake_currency.get_fake_wallet(user_id, guild_id)
         cost = lootbox_config['cost_amount']
         
-        # Check balance for the specific currency
-        cost_currency = lootbox_config['cost_currency']
-        primary_code = self.get_primary_currency_code()
-        secondary_code = self.get_secondary_currency_code()
-        
-        if cost_currency == primary_code:
-            user_balance = wallet.get(primary_code, 0)
-        elif cost_currency == secondary_code:
-            user_balance = wallet.get(secondary_code, 0)
-        elif cost_currency == 'cartel_dollars':
-            user_balance = wallet.get(primary_code, 0) + wallet.get(secondary_code, 0)  # Combined balance
-        else:
-            user_balance = wallet.get(primary_code, 0)  # Default to primary currency
+        # Unified currency system - use 'currency' for all transactions
+        cost_currency = 'currency'  # Force unified currency
+        user_balance = wallet.get('currency', 0)
         
         # Check balance
         if user_balance < cost:
-            raise ValueError(f"Insufficient balance! Need {cost:.8f} {cost_currency}, have {user_balance:.8f}")
+            currency_name = self.currency_config.get_currency_name()
+            raise ValueError(f"Insufficient balance! Need {cost:.8f} {currency_name}, have {user_balance:.8f}")
         
-        # Deduct cost from the appropriate currency
-        if cost_currency in [primary_code, secondary_code]:
-            fake_currency.subtract_balance(user_id, guild_id, cost_currency, cost)
-        elif cost_currency == 'cartel_dollars':
-            # For combined currency, deduct from primary first, then secondary if needed
-            primary_balance = wallet.get(primary_code, 0)
-            if primary_balance >= cost:
-                fake_currency.subtract_balance(user_id, guild_id, primary_code, cost)
-            else:
-                # Use all primary, then remaining from secondary
-                if primary_balance > 0:
-                    fake_currency.subtract_balance(user_id, guild_id, primary_code, primary_balance)
-                    remaining_cost = cost - primary_balance
-                    fake_currency.subtract_balance(user_id, guild_id, secondary_code, remaining_cost)
-                else:
-                    fake_currency.subtract_balance(user_id, guild_id, secondary_code, cost)
-        else:
-            fake_currency.subtract_balance(user_id, guild_id, primary_code, cost)  # Default fallback
+        # Deduct cost from unified currency
+        fake_currency.subtract_balance(user_id, guild_id, 'currency', cost)
         
         # Select prize
         prizes = await self.get_lootbox_prizes(lootbox_id)
@@ -1675,10 +1750,12 @@ class LootboxSystem:
         
     async def get_lootbox_config_by_id(self, lootbox_id: int) -> dict:
         """Get lootbox configuration by ID"""
-        conn = sqlite3.connect(self.db_path)
+        import psycopg2
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
         
-        cursor.execute('SELECT * FROM lootbox_configs WHERE id = ?', (lootbox_id,))
+        cursor.execute('SELECT * FROM lootbox_configs WHERE id = %s', (lootbox_id,))
         result = cursor.fetchone()
         
         if result:
@@ -1720,13 +1797,15 @@ class LootboxSystem:
         
     async def increment_daily_opens(self, user_id: int, guild_id: int, lootbox_id: int):
         """Increment user's daily opens count"""
-        conn = sqlite3.connect(self.db_path)
+        import psycopg2
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
         
         cursor.execute('''
             UPDATE lootbox_daily_limits 
             SET opens_today = opens_today + 1
-            WHERE user_id = ? AND guild_id = ? AND lootbox_id = ?
+            WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
         ''', (user_id, guild_id, lootbox_id))
         
         conn.commit()
@@ -1766,7 +1845,7 @@ class LootboxSystem:
         # Cost information
         embed.add_field(
             name="💰 Cost Paid",
-            value=f"{self.currency_config.get_currency_emoji()} {cost_paid:.8f} {self.currency_config.get_currency_display_name(lootbox_config['cost_currency'])}",
+            value=f"{self.currency_config.get_currency_emoji()} {cost_paid:.8f} {self.currency_config.get_currency_name()}",
             inline=True
         )
         
@@ -1782,7 +1861,7 @@ class LootboxSystem:
         if prize['prize_type'] == 'currency':
             embed.add_field(
                 name="💎 Prize Value",
-                value=f"{self.currency_config.get_currency_emoji()} {prize_value['amount']:.8f} {self.currency_config.get_currency_display_name(prize_value['currency'])}",
+                value=f"{self.currency_config.get_currency_emoji()} {prize_value['amount']:.8f} {self.currency_config.get_currency_name()}",
                 inline=True
             )
         elif prize['prize_type'] == 'role':
@@ -1820,21 +1899,23 @@ class LootboxSystem:
     async def record_opening(self, user_id: int, guild_id: int, lootbox_id: int, 
                            prize_id: int, cost_paid: float, result_data: dict):
         """Record a lootbox opening in the database"""
-        conn = sqlite3.connect(self.db_path)
+        import psycopg2
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
         
         # Record the opening
         cursor.execute('''
             INSERT INTO lootbox_history 
             (user_id, guild_id, lootbox_id, prize_id, cost_paid, result_data)
-            VALUES (?, ?, ?, ?, ?, ?)
+            VALUES (%s, %s, %s, %s, %s, %s)
         ''', (user_id, guild_id, lootbox_id, prize_id, cost_paid, json.dumps(result_data)))
         
         # Update daily limit
         cursor.execute('''
             UPDATE lootbox_daily_limits 
             SET opens_today = opens_today + 1
-            WHERE user_id = ? AND guild_id = ? AND lootbox_id = ?
+            WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
         ''', (user_id, guild_id, lootbox_id))
         
         conn.commit()
@@ -1842,7 +1923,9 @@ class LootboxSystem:
         
     async def get_user_history(self, user_id: int, guild_id: int, limit: int = 10) -> List[dict]:
         """Get user's lootbox opening history"""
-        conn = sqlite3.connect(self.db_path)
+        import psycopg2
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
         
         cursor.execute('''
@@ -1850,9 +1933,9 @@ class LootboxSystem:
             FROM lootbox_history h
             JOIN lootbox_configs l ON h.lootbox_id = l.id
             LEFT JOIN lootbox_prizes p ON h.prize_id = p.id
-            WHERE h.user_id = ? AND h.guild_id = ?
+            WHERE h.user_id = %s AND h.guild_id = %s
             ORDER BY h.opened_at DESC
-            LIMIT ?
+            LIMIT %s
         ''', (user_id, guild_id, limit))
         
         results = cursor.fetchall()
@@ -1870,14 +1953,16 @@ class LootboxSystem:
         
     async def get_guild_lootboxes(self, guild_id: int) -> List[dict]:
         """Get all lootboxes configured for a guild"""
-        conn = sqlite3.connect(self.db_path)
+        import psycopg2
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
         
         cursor.execute('''
             SELECT l.*, COUNT(p.id) as prize_count
             FROM lootbox_configs l
-            LEFT JOIN lootbox_prizes p ON l.id = p.lootbox_id AND p.enabled = 1
-            WHERE l.guild_id = ? AND l.enabled = 1
+            LEFT JOIN lootbox_prizes p ON l.id = p.lootbox_id AND p.enabled = true
+            WHERE l.guild_id = %s AND l.enabled = true
             GROUP BY l.id
             ORDER BY l.name
         ''', (guild_id,))

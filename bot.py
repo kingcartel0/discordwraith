@@ -3383,20 +3383,20 @@ async def currency_config_command(interaction: discord.Interaction):
     
     # Current configuration preview
     embed.add_field(
-        name="💰 Current Primary Currency",
-        value=f"**{currency_config.get_primary_currency_name()}** ({currency_config.get_primary_currency_symbol()})",
-        inline=True
-    )
-    
-    embed.add_field(
-        name="🌟 Current Secondary Currency",
-        value=f"**{currency_config.get_secondary_currency_name()}** ({currency_config.get_secondary_currency_symbol()})",
+        name="💰 Current Currency",
+        value=f"**{currency_config.get_currency_name()}** ({currency_config.get_currency_symbol()})",
         inline=True
     )
     
     embed.add_field(
         name="🎨 Current Theme",
         value=f"**{currency_config.get_currency_theme()}**",
+        inline=True
+    )
+    
+    embed.add_field(
+        name="🎯 Emoji Icon",
+        value=f"**{currency_config.get_currency_emoji()}**",
         inline=True
     )
     
