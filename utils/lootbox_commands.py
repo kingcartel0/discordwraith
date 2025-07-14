@@ -1,4 +1,5 @@
 import discord
+from .currency_config import CurrencyConfig
 from discord.ext import commands
 from discord import app_commands
 import asyncio
@@ -160,7 +161,7 @@ class LootboxCommands:
                 embed.set_thumbnail(url=lootbox_config['custom_image_url'])
             else:
                 # Fallback lootbox thumbnail
-                embed.set_thumbnail(url="https://cartel.b-cdn.net/audio/C1-removebg-preview.png")
+                embed.set_thumbnail(url="https://i.ibb.co/gsSdmWb/C1-removebg-preview.png")
             
             # Send the lootbox interface
             await interaction.followup.send(embed=embed, view=view, ephemeral=False)
@@ -400,7 +401,7 @@ class LootboxCommands:
             else:
                 # Default prize values based on type
                 if prize_type == "currency":
-                    prize_value = {"currency": "fake_btc", "amount": 0.001}
+                    prize_value = {"currency": "configured currency", "amount": 0.001}
                 elif prize_type == "role":
                     prize_value = {"role_id": 0}
                 elif prize_type == "item":

@@ -4,6 +4,7 @@ Completely separate from real money gambling operations
 """
 
 import discord
+from .currency_config import CurrencyConfig
 from discord.ext import commands
 import logging
 from typing import Dict, List, Optional, Any
@@ -20,6 +21,7 @@ class FakeWalletView(discord.ui.View):
         super().__init__(timeout=None)
         self.user_id = user_id
         self.guild_id = guild_id
+        self.currency_config = CurrencyConfig()
 
     @discord.ui.button(label='💰 Daily Bonus', style=discord.ButtonStyle.green, custom_id='fake_daily_bonus')
     async def daily_bonus_button(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -100,7 +102,7 @@ class FakeWalletView(discord.ui.View):
 
             embed.add_field(
                 name="💰 Current Balance",
-                value=f"🟡 **{wallet['fake_btc']:.8f} Fake BTC**\n"
+                value=f"🟡 **{wallet['configured currency']:.8f} Fake BTC**\n"
                       f"🔵 **{wallet['fake_eth']:.8f} Fake ETH**",
                 inline=False
             )
@@ -164,7 +166,7 @@ class FakeWalletView(discord.ui.View):
 
         embed.add_field(
             name="💰 Current Balance",
-            value=f"🟡 **{wallet['fake_btc']:.6f} Fake BTC**\n"
+            value=f"🟡 **{wallet['configured currency']:.6f} Fake BTC**\n"
                   f"🔵 **{wallet['fake_eth']:.4f} Fake ETH**",
             inline=True
         )
@@ -651,7 +653,7 @@ class PersistentFakeWalletView(discord.ui.View):
 
             embed.add_field(
                 name="💰 Current Balance",
-                value=f"🟡 **{wallet['fake_btc']:.8f} Fake BTC**\n"
+                value=f"🟡 **{wallet['configured currency']:.8f} Fake BTC**\n"
                       f"🔵 **{wallet['fake_eth']:.8f} Fake ETH**",
                 inline=False
             )

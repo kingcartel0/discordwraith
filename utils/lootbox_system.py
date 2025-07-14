@@ -72,11 +72,11 @@ class LootboxSystem:
     
     def get_currency_display_name(self, currency_code: str) -> str:
         """Get display name for currency code"""
-        if currency_code.lower() in ['btc', 'fake_btc']:
+        if currency_code.lower() in ['btc', 'configured currency']:
             return self.currency_config.get_primary_currency_name()
         elif currency_code.lower() in ['eth', 'fake_eth']:
             return self.currency_config.get_secondary_currency_name()
-        return currency_code.upper()
+        return self.currency_config.get_primary_currency_name()
     
     def get_primary_currency_code(self) -> str:
         """Get the primary currency database code"""
@@ -102,7 +102,7 @@ class LootboxSystem:
                 guild_id INTEGER NOT NULL,
                 name TEXT NOT NULL,
                 description TEXT,
-                cost_currency TEXT DEFAULT 'fake_btc',
+                cost_currency TEXT DEFAULT 'configured currency',
                 cost_amount REAL DEFAULT 0.001,
                 max_daily_opens INTEGER DEFAULT 10,
                 enabled BOOLEAN DEFAULT 1,
@@ -1769,7 +1769,7 @@ class LootboxSystem:
         # Cost information
         embed.add_field(
             name="💰 Cost Paid",
-            value=f"{cost_paid:.8f} {lootbox_config['cost_currency'].upper()}",
+            value=f"{cost_paid:.8f} {self.currency_config.get_currency_display_name(lootbox_config['cost_currency'])}",
             inline=True
         )
         
@@ -1785,7 +1785,7 @@ class LootboxSystem:
         if prize['prize_type'] == 'currency':
             embed.add_field(
                 name="💎 Prize Value",
-                value=f"{prize_value['amount']:.8f} {prize_value['currency'].upper()}",
+                value=f"{prize_value['amount']:.8f} {self.currency_config.get_currency_display_name(prize_value['currency'])}",
                 inline=True
             )
         elif prize['prize_type'] == 'role':
@@ -1814,7 +1814,7 @@ class LootboxSystem:
             embed.set_thumbnail(url=lootbox_config['custom_image_url'])
         else:
             # Fallback lootbox thumbnail
-            embed.set_thumbnail(url="https://cartel.b-cdn.net/audio/C1-removebg-preview.png")
+            embed.set_thumbnail(url="https://i.ibb.co/gsSdmWb/C1-removebg-preview.png")
             
         embed.set_footer(text=f"Opened at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
         

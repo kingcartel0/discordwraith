@@ -1,4 +1,5 @@
 import sqlite3
+from .currency_config import CurrencyConfig
 import asyncio
 import random
 import logging
@@ -293,7 +294,7 @@ class CoinflipSystem:
                             challenged_wallet = self.fake_currency_system.get_fake_wallet(challenged_id, guild_id)
                             
                             # Zero both balances by subtracting their actual amounts
-                            if challenger_wallet['fake_btc'] > 0:
+                            if challenger_wallet['configured currency'] > 0:
                                 self.fake_currency_system.subtract_balance(challenger_id, guild_id, "btc", challenger_wallet['fake_btc'], "Coinflip versus loss")
                             if challenger_wallet['fake_eth'] > 0:
                                 self.fake_currency_system.subtract_balance(challenger_id, guild_id, "eth", challenger_wallet['fake_eth'], "Coinflip versus loss")
