@@ -544,6 +544,10 @@ class LootboxSystem:
             # Get original dimensions
             orig_width, orig_height = artwork.size
             
+            # Validate dimensions
+            if orig_width <= 0 or orig_height <= 0:
+                raise ValueError("Invalid artwork dimensions")
+            
             # Calculate aspect ratios
             artwork_aspect = orig_width / orig_height
             card_aspect = card_width / card_height
@@ -555,10 +559,10 @@ class LootboxSystem:
                 new_width = int(orig_height * card_aspect)
                 
                 # Center crop horizontally
-                left = (orig_width - new_width) // 2
+                left = max(0, (orig_width - new_width) // 2)
                 top = 0
-                right = left + new_width
-                bottom = new_height
+                right = min(orig_width, left + new_width)
+                bottom = orig_height
                 
             else:
                 # Artwork is taller than card - crop top/bottom
@@ -567,9 +571,13 @@ class LootboxSystem:
                 
                 # Center crop vertically
                 left = 0
-                top = (orig_height - new_height) // 2
-                right = new_width
-                bottom = top + new_height
+                top = max(0, (orig_height - new_height) // 2)
+                right = orig_width
+                bottom = min(orig_height, top + new_height)
+            
+            # Validate crop bounds
+            if left >= right or top >= bottom:
+                raise ValueError("Invalid crop bounds")
             
             # Crop the artwork
             cropped = artwork.crop((left, top, right, bottom))
@@ -580,7 +588,13 @@ class LootboxSystem:
         except Exception as e:
             print(f"Error cropping artwork: {e}")
             # Fallback to simple resize
-            return artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
+            try:
+                return artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
+            except Exception as resize_error:
+                print(f"Error resizing artwork: {resize_error}")
+                # Create a colored placeholder if all else fails
+                placeholder = Image.new('RGBA', (card_width, card_height), (100, 100, 100, 255))
+                return placeholder
     
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float) -> bytes:
         """Create a single frame of the spinning reel"""
@@ -1245,10 +1259,15 @@ class LootboxSystem:
             ai_artwork_path = f"generated_artwork/prize_{item['id']}.png"
             if os.path.exists(ai_artwork_path):
                 try:
-                    # Load AI artwork
+                    # Load AI artwork with better error handling
                     ai_artwork = Image.open(ai_artwork_path)
+                    
                     # Crop and resize AI artwork to fit naturally in animation reel
-                    ai_artwork = self.crop_artwork_for_card(ai_artwork, self.item_width - 20, image_area_height)
+                    try:
+                        ai_artwork = self.crop_artwork_for_card(ai_artwork, self.item_width - 20, image_area_height)
+                    except Exception as crop_error:
+                        print(f"Error cropping AI artwork: {crop_error}, using resize fallback")
+                        ai_artwork = ai_artwork.resize((self.item_width - 20, image_area_height), Image.Resampling.LANCZOS)
                     
                     # Apply Discord-themed gradient overlay for text visibility
                     overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
