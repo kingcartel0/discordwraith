@@ -265,7 +265,7 @@ class LootboxOpenView(discord.ui.View):
             # Wait for animation to play if shown
             if animation_displayed:
                 print(f"DEBUG: Waiting for animation to play...")
-                await asyncio.sleep(4.0)  # Let animation play
+                await asyncio.sleep(6.0)  # Increased time to let users see what they land on
                 print(f"DEBUG: Animation complete, now showing winner...")
             else:
                 print(f"DEBUG: No animation displayed, proceeding to winner...")

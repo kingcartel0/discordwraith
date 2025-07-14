@@ -701,7 +701,7 @@ class LootboxSystem:
         print(f"DEBUG: Creating final screenshot for prize: {final_prize.get('name', 'Unknown')}")
         
         # Create a focused image showing just the winning area - sized for Discord embed
-        screenshot_width = 500
+        screenshot_width = 700  # Increased width for better embed fit
         screenshot_height = 650  # Increased to fit card + text properly
         
         # Create premium background - try to use server banner first
@@ -922,28 +922,26 @@ class LootboxSystem:
                              radius=20, outline=self.hex_to_rgb(rarity['glow']), 
                              width=thickness)
         
-        # Add rarity indicator EXACTLY matching prize card generator positioning
-        rarity_y = card_y + 25  # Fixed position from top of card
-        rarity_text = f"* {final_prize['rarity'].upper()} *"  # Using text symbols instead of emojis
+        # Add rarity indicator at top of card
+        rarity_text = f"★ {final_prize['rarity'].upper()} ★"
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_subtitle)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
-        rarity_height = rarity_bbox[3] - rarity_bbox[1]
         rarity_x = card_x + (card_width - rarity_width) // 2
+        rarity_y = card_y + 15  # Position at top of card
         
-        # Consistent rarity background sizing matching prize card generator
-        padding = 12
-        bg_x1 = rarity_x - padding
-        bg_y1 = rarity_y - padding // 2
-        bg_x2 = rarity_x + rarity_width + padding
-        bg_y2 = rarity_y + rarity_height + padding // 2
+        # Add rarity background with rounded corners
+        rarity_bg_padding = 8
+        rarity_bg_x1 = rarity_x - rarity_bg_padding
+        rarity_bg_y1 = rarity_y - rarity_bg_padding // 2
+        rarity_bg_x2 = rarity_x + rarity_width + rarity_bg_padding
+        rarity_bg_y2 = rarity_y + 20 + rarity_bg_padding // 2
         
-        # Rarity background with consistent styling
-        draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
-                             radius=12, fill=self.hex_to_rgb(rarity['color']))
+        draw.rounded_rectangle([rarity_bg_x1, rarity_bg_y1, rarity_bg_x2, rarity_bg_y2],
+                             radius=10, fill=(*self.hex_to_rgb(rarity['color']), 200))
         
-        # Rarity text
+        # Draw rarity text
         draw.text((rarity_x, rarity_y), rarity_text, 
-                 fill=self.hex_to_rgb(rarity['glow']), font=font_subtitle)
+                 fill='white', font=font_subtitle)
         
         # Add prize name with perfect centering (matching prize card generator exactly)
         name_y = card_y + 80
