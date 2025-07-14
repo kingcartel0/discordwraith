@@ -33,7 +33,10 @@ class PrizeCardVisualizationView(discord.ui.View):
         if interaction.user.id == 1361945247331913850:
             return True
             
-        await interaction.response.send_message("Only bot managers can generate prize cards. You need Administrator permission or the Bot Manager role.", ephemeral=True)
+        try:
+            await interaction.response.send_message("Only bot managers can generate prize cards. You need Administrator permission or the Bot Manager role.", ephemeral=True)
+        except discord.InteractionResponded:
+            await interaction.followup.send("Only bot managers can generate prize cards. You need Administrator permission or the Bot Manager role.", ephemeral=True)
         return False
     
     @discord.ui.button(label="🎴 Generate Single Card", style=discord.ButtonStyle.primary, custom_id="generate_single_card")
@@ -42,15 +45,25 @@ class PrizeCardVisualizationView(discord.ui.View):
         if not await self.check_bot_manager_permissions(interaction):
             return
         
-        # Get lootboxes for this guild
-        lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
-        
-        if not lootboxes:
-            await interaction.response.send_message("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
-            return
-        
-        view = LootboxSelectionView(self.lootbox_system, self.guild_id, self.card_generator, mode="single")
-        await interaction.response.send_message("🎴 **Select a lootbox to generate a card from:**", view=view, ephemeral=True)
+        try:
+            # Get lootboxes for this guild
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
+            
+            if not lootboxes:
+                await interaction.response.send_message("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
+                return
+            
+            view = LootboxSelectionView(self.lootbox_system, self.guild_id, self.card_generator, mode="single")
+            await interaction.response.send_message("🎴 **Select a lootbox to generate a card from:**", view=view, ephemeral=True)
+        except discord.InteractionResponded:
+            # Fallback to followup if interaction was already responded to
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
+            if not lootboxes:
+                await interaction.followup.send("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
+                return
+            
+            view = LootboxSelectionView(self.lootbox_system, self.guild_id, self.card_generator, mode="single")
+            await interaction.followup.send("🎴 **Select a lootbox to generate a card from:**", view=view, ephemeral=True)
     
     @discord.ui.button(label="🎰 Generate Card Collection", style=discord.ButtonStyle.secondary, custom_id="generate_collection")
     async def generate_collection(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -58,15 +71,25 @@ class PrizeCardVisualizationView(discord.ui.View):
         if not await self.check_bot_manager_permissions(interaction):
             return
         
-        # Get lootboxes for this guild
-        lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
-        
-        if not lootboxes:
-            await interaction.response.send_message("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
-            return
-        
-        view = LootboxSelectionView(self.lootbox_system, self.guild_id, self.card_generator, mode="collection")
-        await interaction.response.send_message("🎰 **Select a lootbox to generate a card collection from:**", view=view, ephemeral=True)
+        try:
+            # Get lootboxes for this guild
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
+            
+            if not lootboxes:
+                await interaction.response.send_message("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
+                return
+            
+            view = LootboxSelectionView(self.lootbox_system, self.guild_id, self.card_generator, mode="collection")
+            await interaction.response.send_message("🎰 **Select a lootbox to generate a card collection from:**", view=view, ephemeral=True)
+        except discord.InteractionResponded:
+            # Fallback to followup if interaction was already responded to
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
+            if not lootboxes:
+                await interaction.followup.send("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
+                return
+            
+            view = LootboxSelectionView(self.lootbox_system, self.guild_id, self.card_generator, mode="collection")
+            await interaction.followup.send("🎰 **Select a lootbox to generate a card collection from:**", view=view, ephemeral=True)
     
     @discord.ui.button(label="⚡ Generate Rarity Showcase", style=discord.ButtonStyle.success, custom_id="generate_rarity_showcase")
     async def generate_rarity_showcase(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -74,15 +97,25 @@ class PrizeCardVisualizationView(discord.ui.View):
         if not await self.check_bot_manager_permissions(interaction):
             return
         
-        # Get lootboxes for this guild
-        lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
-        
-        if not lootboxes:
-            await interaction.response.send_message("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
-            return
-        
-        view = LootboxSelectionView(self.lootbox_system, self.guild_id, self.card_generator, mode="rarity")
-        await interaction.response.send_message("⚡ **Select a lootbox to generate a rarity showcase from:**", view=view, ephemeral=True)
+        try:
+            # Get lootboxes for this guild
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
+            
+            if not lootboxes:
+                await interaction.response.send_message("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
+                return
+            
+            view = LootboxSelectionView(self.lootbox_system, self.guild_id, self.card_generator, mode="rarity")
+            await interaction.response.send_message("⚡ **Select a lootbox to generate a rarity showcase from:**", view=view, ephemeral=True)
+        except discord.InteractionResponded:
+            # Fallback to followup if interaction was already responded to
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
+            if not lootboxes:
+                await interaction.followup.send("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
+                return
+            
+            view = LootboxSelectionView(self.lootbox_system, self.guild_id, self.card_generator, mode="rarity")
+            await interaction.followup.send("⚡ **Select a lootbox to generate a rarity showcase from:**", view=view, ephemeral=True)
     
     @discord.ui.button(label="🎲 Random Prize Cards", style=discord.ButtonStyle.danger, custom_id="generate_random_cards")
     async def generate_random_cards(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -90,15 +123,25 @@ class PrizeCardVisualizationView(discord.ui.View):
         if not await self.check_bot_manager_permissions(interaction):
             return
         
-        # Get lootboxes for this guild
-        lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
-        
-        if not lootboxes:
-            await interaction.response.send_message("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
-            return
-        
-        view = LootboxSelectionView(self.lootbox_system, self.guild_id, self.card_generator, mode="random")
-        await interaction.response.send_message("🎲 **Select a lootbox to generate random cards from:**", view=view, ephemeral=True)
+        try:
+            # Get lootboxes for this guild
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
+            
+            if not lootboxes:
+                await interaction.response.send_message("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
+                return
+            
+            view = LootboxSelectionView(self.lootbox_system, self.guild_id, self.card_generator, mode="random")
+            await interaction.response.send_message("🎲 **Select a lootbox to generate random cards from:**", view=view, ephemeral=True)
+        except discord.InteractionResponded:
+            # Fallback to followup if interaction was already responded to
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
+            if not lootboxes:
+                await interaction.followup.send("❌ No lootboxes found! Create a lootbox first.", ephemeral=True)
+                return
+            
+            view = LootboxSelectionView(self.lootbox_system, self.guild_id, self.card_generator, mode="random")
+            await interaction.followup.send("🎲 **Select a lootbox to generate random cards from:**", view=view, ephemeral=True)
 
 class LootboxSelectionView(discord.ui.View):
     """View for selecting lootboxes"""
@@ -128,7 +171,11 @@ class LootboxSelectDropdown(discord.ui.Select):
         ])
         
         # Schedule population of options
-        asyncio.create_task(self.populate_options())
+        try:
+            asyncio.create_task(self.populate_options())
+        except RuntimeError:
+            # If no event loop is running, we'll populate during the first callback
+            pass
     
     async def populate_options(self):
         """Populate dropdown with lootbox options"""
@@ -163,7 +210,15 @@ class LootboxSelectDropdown(discord.ui.Select):
         try:
             await interaction.response.defer(ephemeral=True)
             
-            if self.values[0] in ["loading", "none", "error"]:
+            # Check if we need to populate options first
+            if self.values[0] == "loading":
+                # Try to populate options now
+                await self.populate_options()
+                if self.values[0] == "loading":
+                    await interaction.followup.send("❌ Still loading lootboxes, please try again in a moment.", ephemeral=True)
+                    return
+            
+            if self.values[0] in ["none", "error"]:
                 await interaction.followup.send("❌ Please try again.", ephemeral=True)
                 return
             
