@@ -18,7 +18,11 @@ class LootboxCommands:
         """Main lootbox command"""
         # IMMEDIATE response to prevent Discord timeout
         try:
-            await interaction.response.defer(ephemeral=False)
+            if action == "cards":
+                # For cards, use ephemeral=True to prevent issues
+                await interaction.response.defer(ephemeral=True)
+            else:
+                await interaction.response.defer(ephemeral=False)
         except discord.InteractionResponded:
             # Already responded, continue with followup
             pass
