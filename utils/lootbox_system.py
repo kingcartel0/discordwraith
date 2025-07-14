@@ -705,7 +705,7 @@ class LootboxSystem:
                              width=thickness)
         
         # Draw premium item image if available - check for AI artwork first
-        image_area_height = 80
+        image_area_height = 140  # Increased to show more AI artwork
         image_y = card_y + 30
         
         # Check for stored AI artwork first
@@ -823,6 +823,9 @@ class LootboxSystem:
                 if dx != 0 or dy != 0:
                     draw.text((winner_x + dx, winner_y + dy), winner_text, fill=(255, 215, 0, 180), font=winner_font)
         
+        # Draw main winner text with golden color
+        draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 0, 255), font=winner_font)
+        
         draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 255, 255), font=winner_font)
         
         # Convert to bytes
@@ -908,7 +911,7 @@ class LootboxSystem:
         draw.rounded_rectangle(item_rect, radius=10, outline=(*self.hex_to_rgb(rarity['glow']), 255), width=2)
         
         # Draw item image if available - check for AI artwork first
-        image_area_height = 40
+        image_area_height = 180  # Increased to fill more of the card
         image_y = 30
         
         # Check for stored AI artwork first
@@ -919,7 +922,7 @@ class LootboxSystem:
                 try:
                     # Load AI artwork
                     ai_artwork = Image.open(ai_artwork_path)
-                    # Resize to fit in the animation reel
+                    # Resize to fill most of the card space in the animation reel
                     ai_artwork = ai_artwork.resize((self.item_width - 20, image_area_height), Image.Resampling.LANCZOS)
                     
                     # Apply Discord-themed gradient overlay for text visibility
@@ -1258,6 +1261,10 @@ class LootboxSystem:
         print(f"DEBUG: Starting animation generation for {len(prizes)} prizes")
         has_ai_art = os.path.exists(f"generated_artwork/prize_{selected_prize['id']}.png") if 'id' in selected_prize else False
         print(f"DEBUG: Selected prize has AI art: {has_ai_art}")
+        
+        # Set current guild ID for server banner access
+        self.current_guild_id = guild_id
+        
         animation_frames, winner_gif = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
         print(f"DEBUG: Animation generated - frames: {len(animation_frames)}, gif size: {len(winner_gif) if winner_gif else 0}")
         
