@@ -241,7 +241,7 @@ class LootboxOpenView(discord.ui.View):
                         if cdn_url:
                             spinning_embed.set_image(url=cdn_url)
                             await message.edit(embed=spinning_embed)
-                            print(f"DEBUG: Spinning animation displayed via CDN at: {cdn_url}")
+                            print(f"DEBUG: Spinning animation displayed via CDN")
                             animation_displayed = True
                         else:
                             raise Exception("CDN upload failed")
@@ -261,8 +261,8 @@ class LootboxOpenView(discord.ui.View):
                                 print(f"DEBUG: Discord attachment failed: {attach_error}")
                         
                     if animation_displayed:
-                        # Wait for animation to play (GIF duration)
-                        await asyncio.sleep(6.0)  # Give time for animation to play
+                        # Wait for animation to play (optimized timing)
+                        await asyncio.sleep(4.0)  # Reduced wait time for faster transition
                         print(f"DEBUG: Spinning animation complete, now showing winner display...")
                     else:
                         print(f"DEBUG: Animation display failed, proceeding to winner display")
@@ -417,7 +417,8 @@ class LootboxOpenView(discord.ui.View):
             winner_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.imgur.com/QD8Q6Jq.png'))
             
             print(f"DEBUG: About to edit message with winner display...")
-            await message.edit(embed=winner_embed)
+            # Clear any previous attachments and replace with winner embed
+            await message.edit(embed=winner_embed, attachments=[])
             print(f"DEBUG: Winner display with complete rarity info shown successfully")
                 
             print(f"DEBUG: show_animated_result completed successfully")
