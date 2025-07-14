@@ -988,7 +988,7 @@ class LootboxSystem:
                      fill='white', font=font_subtitle)
         
         # Draw winner text below the card (positioned below all card elements)
-        winner_text = "🏆 WINNER! 🏆"
+        winner_text = "WINNER!"
         try:
             winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 36)
         except:
@@ -1007,6 +1007,24 @@ class LootboxSystem:
         
         # Draw main winner text
         draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 255, 255), font=winner_font)
+        
+        # Draw trophy symbols separately to avoid emoji font issues
+        trophy_text = "🏆"
+        try:
+            trophy_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 36)
+        except:
+            trophy_font = ImageFont.load_default()
+        
+        trophy_bbox = draw.textbbox((0, 0), trophy_text, font=trophy_font)
+        trophy_width = trophy_bbox[2] - trophy_bbox[0]
+        
+        # Left trophy
+        left_trophy_x = winner_x - trophy_width - 15  # 15px left of WINNER
+        draw.text((left_trophy_x, winner_y), trophy_text, fill=(255, 215, 0, 255), font=trophy_font)
+        
+        # Right trophy
+        right_trophy_x = winner_x + winner_width + 15  # 15px right of WINNER
+        draw.text((right_trophy_x, winner_y), trophy_text, fill=(255, 215, 0, 255), font=trophy_font)
         
         # Draw congratulations text below winner text
         congrats_text = "CONGRATULATIONS!"
