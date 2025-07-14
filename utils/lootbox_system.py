@@ -700,11 +700,12 @@ class LootboxSystem:
         img = Image.alpha_composite(img, overlay)
         draw = ImageDraw.Draw(img)
         
-        # Calculate winning card position (centered)
+        # Calculate winning card position with proper spacing for text elements
         card_width = 120
         card_height = 200
         card_x = (screenshot_width - card_width) // 2
-        card_y = (screenshot_height - card_height) // 2
+        # Position card lower to leave space for winner text at top
+        card_y = 150  # Fixed position leaving room for winner text (30px) + congratulations (85px) + margin
         
         # Get rarity info for premium effects
         rarity = self.rarities.get(final_prize['rarity'], self.rarities['common'])
@@ -824,64 +825,72 @@ class LootboxSystem:
         # Draw main text
         draw.text((name_x, name_y), name_text, fill=(255, 255, 255, 255), font=font_large)
         
-        # Draw rarity text INSIDE the card at the top
-        rarity_text = final_prize['rarity'].upper()
-        rarity_y = card_y + 5  # Position at top of card
-        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_small)
-        rarity_width = rarity_bbox[2] - rarity_bbox[0]
-        rarity_x = card_x + (card_width - rarity_width) // 2
+        # Perfect text layout system - fixed positioning with proper spacing
         
-        # Draw rarity text with semi-transparent dark background for visibility
-        bg_padding = 3
-        draw.rounded_rectangle([
-            (rarity_x - bg_padding, rarity_y - bg_padding),
-            (rarity_x + rarity_width + bg_padding, rarity_y + 15 + bg_padding)
-        ], radius=5, fill=(0, 0, 0, 180))
-        
-        # Draw rarity text with rarity color
-        draw.text((rarity_x, rarity_y), rarity_text, fill=(*self.hex_to_rgb(rarity['glow']), 255), font=font_small)
-        
-        # Add huge prominent "WINNER!" text - positioned well above the card
+        # === WINNER TEXT (Top) ===
         winner_text = "🏆 WINNER! 🏆"
         try:
-            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 32)
+            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 36)
         except:
             winner_font = ImageFont.load_default()
         
         winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
         winner_width = winner_bbox[2] - winner_bbox[0]
         winner_x = (screenshot_width - winner_width) // 2
-        winner_y = max(20, card_y - 100)  # Position well above the card with minimum margin
+        winner_y = 30  # Fixed top position
         
         # Draw massive gold glow for winner text
         for dx in [-4, -3, -2, -1, 0, 1, 2, 3, 4]:
             for dy in [-4, -3, -2, -1, 0, 1, 2, 3, 4]:
                 if dx != 0 or dy != 0:
-                    alpha = max(0, 220 - (abs(dx) + abs(dy)) * 30)
+                    alpha = max(0, 200 - (abs(dx) + abs(dy)) * 25)
                     draw.text((winner_x + dx, winner_y + dy), winner_text, fill=(255, 215, 0, alpha), font=winner_font)
         
         # Draw main winner text with bright golden color
         draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 0, 255), font=winner_font)
         
-        # Add secondary winner text below - positioned between winner text and card
+        # === CONGRATULATIONS TEXT (Below Winner) ===
         secondary_text = "CONGRATULATIONS!"
         try:
-            secondary_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
+            secondary_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 18)
         except:
             secondary_font = ImageFont.load_default()
         
         secondary_bbox = draw.textbbox((0, 0), secondary_text, font=secondary_font)
         secondary_width = secondary_bbox[2] - secondary_bbox[0]
         secondary_x = (screenshot_width - secondary_width) // 2
-        secondary_y = winner_y + 50  # Position between winner text and card with more spacing
+        secondary_y = winner_y + 55  # Fixed spacing below winner text
         
-        # Draw secondary text with glow
+        # Draw secondary text with white glow
         for dx in [-2, -1, 0, 1, 2]:
             for dy in [-2, -1, 0, 1, 2]:
                 if dx != 0 or dy != 0:
-                    draw.text((secondary_x + dx, secondary_y + dy), secondary_text, fill=(255, 255, 255, 120), font=secondary_font)
+                    draw.text((secondary_x + dx, secondary_y + dy), secondary_text, fill=(255, 255, 255, 100), font=secondary_font)
         
         draw.text((secondary_x, secondary_y), secondary_text, fill=(255, 255, 255, 255), font=secondary_font)
+        
+        # === RARITY TEXT (Inside Card Top) ===
+        rarity_text = final_prize['rarity'].upper()
+        rarity_y = card_y + 10  # Fixed position inside card
+        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_small)
+        rarity_width = rarity_bbox[2] - rarity_bbox[0]
+        rarity_x = card_x + (card_width - rarity_width) // 2
+        
+        # Draw rarity background with proper padding
+        bg_padding = 5
+        draw.rounded_rectangle([
+            (rarity_x - bg_padding, rarity_y - bg_padding),
+            (rarity_x + rarity_width + bg_padding, rarity_y + 16 + bg_padding)
+        ], radius=8, fill=(0, 0, 0, 200))
+        
+        # Draw rarity text with rarity color and glow
+        rarity_glow_color = self.hex_to_rgb(rarity['glow'])
+        for dx in [-1, 0, 1]:
+            for dy in [-1, 0, 1]:
+                if dx != 0 or dy != 0:
+                    draw.text((rarity_x + dx, rarity_y + dy), rarity_text, fill=(*rarity_glow_color, 150), font=font_small)
+        
+        draw.text((rarity_x, rarity_y), rarity_text, fill=(*rarity_glow_color, 255), font=font_small)
         
         print(f"DEBUG: Finished drawing all final screenshot elements")
         
