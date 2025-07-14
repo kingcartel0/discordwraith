@@ -1144,8 +1144,8 @@ class LootboxSystem:
             # Create complete animation sequence
             all_frames = animation_frames.copy()
             
-            # Add final screenshot frames (hold for 3 seconds)
-            for _ in range(30):  # 30 frames * 100ms = 3 seconds
+            # Add final screenshot frames (hold for 5 seconds)
+            for _ in range(50):  # 50 frames * 100ms = 5 seconds
                 all_frames.append(final_image)
             
             # Create animated GIF with different timings
@@ -1166,8 +1166,8 @@ class LootboxSystem:
                 else:
                     durations.append(250)  # Slow precision landing
             
-            # Final screenshot frames: 100ms each (total 3 seconds)
-            for i in range(30):
+            # Final screenshot frames: 100ms each (total 5 seconds)
+            for i in range(50):
                 durations.append(100)
             
             # Save as animated GIF
