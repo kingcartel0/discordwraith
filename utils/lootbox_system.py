@@ -70,21 +70,14 @@ class LootboxSystem:
         
         self.init_database()
     
-    def get_currency_display_name(self, currency_code: str) -> str:
+    def get_currency_display_name(self, currency_code: str = None) -> str:
         """Get display name for currency code"""
-        if currency_code.lower() in ['btc', 'configured currency']:
-            return self.currency_config.get_primary_currency_name()
-        elif currency_code.lower() in ['eth', 'fake_eth']:
-            return self.currency_config.get_secondary_currency_name()
+        # Always return the primary currency name regardless of code
         return self.currency_config.get_primary_currency_name()
     
     def get_primary_currency_code(self) -> str:
         """Get the primary currency database code"""
-        return self.currency_config.get_primary_currency_code()
-    
-    def get_secondary_currency_code(self) -> str:
-        """Get the secondary currency database code"""
-        return self.currency_config.get_secondary_currency_code()
+        return 'primary_currency'
     
     def ease_out_quart(self, t: float) -> float:
         """Enhanced easing function for smoother animation"""
@@ -102,7 +95,7 @@ class LootboxSystem:
                 guild_id INTEGER NOT NULL,
                 name TEXT NOT NULL,
                 description TEXT,
-                cost_currency TEXT DEFAULT 'configured currency',
+                cost_currency TEXT DEFAULT 'primary_currency',
                 cost_amount REAL DEFAULT 0.001,
                 max_daily_opens INTEGER DEFAULT 10,
                 enabled BOOLEAN DEFAULT 1,

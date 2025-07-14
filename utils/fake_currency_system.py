@@ -23,21 +23,15 @@ class FakeCurrencySystem:
         self.currency_config = CurrencyConfig()
         self.init_database()
     
-    def get_currency_display_name(self, currency_code: str) -> str:
+    def get_currency_display_name(self, currency_code: str = None) -> str:
         """Get display name for currency code"""
-        if currency_code.lower() in ['btc', 'fake_btc']:
-            return self.currency_config.get_primary_currency_name()
-        elif currency_code.lower() in ['eth', 'fake_eth']:
-            return self.currency_config.get_secondary_currency_name()
-        return currency_code.upper()
+        # Always return the primary currency name regardless of code
+        return self.currency_config.get_primary_currency_name()
     
-    def get_currency_symbol(self, currency_code: str) -> str:
+    def get_currency_symbol(self, currency_code: str = None) -> str:
         """Get symbol for currency code"""
-        if currency_code.lower() in ['btc', 'fake_btc']:
-            return self.currency_config.get_primary_currency_symbol()
-        elif currency_code.lower() in ['eth', 'fake_eth']:
-            return self.currency_config.get_secondary_currency_symbol()
-        return currency_code.upper()
+        # Always return the primary currency symbol regardless of code
+        return self.currency_config.get_primary_currency_symbol()
     
     def init_database(self):
         """Initialize fake currency database"""
@@ -51,8 +45,7 @@ class FakeCurrencySystem:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     user_id INTEGER NOT NULL,
                     guild_id INTEGER NOT NULL,
-                    fake_btc REAL DEFAULT 0.0,
-                    fake_eth REAL DEFAULT 0.0,
+                    primary_currency REAL DEFAULT 0.0,
                     last_daily_bonus TEXT,
                     total_earned REAL DEFAULT 0.0,
                     total_lost REAL DEFAULT 0.0,
@@ -142,7 +135,7 @@ class FakeCurrencySystem:
             cursor = conn.cursor()
             
             cursor.execute('''
-                SELECT fake_btc, fake_eth, last_daily_bonus, total_earned, total_lost
+                SELECT primary_currency, last_daily_bonus, total_earned, total_lost
                 FROM fake_wallets
                 WHERE user_id = ? AND guild_id = ?
             ''', (user_id, guild_id))
@@ -151,29 +144,26 @@ class FakeCurrencySystem:
             
             if result:
                 wallet = {
-                    'fake_btc': result[0],
-                    'fake_eth': result[1], 
-                    'last_daily_bonus': result[2],
-                    'total_earned': result[3],
-                    'total_lost': result[4]
+                    'primary_currency': result[0],
+                    'last_daily_bonus': result[1],
+                    'total_earned': result[2],
+                    'total_lost': result[3]
                 }
             else:
                 # Create new wallet with starting balance
-                starting_btc = 0.001  # Starting fake BTC
-                starting_eth = 0.01   # Starting fake ETH
+                starting_amount = 0.001  # Starting currency amount
                 now = datetime.now(timezone.utc).isoformat()
                 
                 cursor.execute('''
                     INSERT INTO fake_wallets 
-                    (user_id, guild_id, fake_btc, fake_eth, total_earned, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                ''', (user_id, guild_id, starting_btc, starting_eth, starting_btc + starting_eth, now, now))
+                    (user_id, guild_id, primary_currency, total_earned, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                ''', (user_id, guild_id, starting_amount, starting_amount, now, now))
                 
                 wallet = {
-                    'fake_btc': starting_btc,
-                    'fake_eth': starting_eth,
+                    'primary_currency': starting_amount,
                     'last_daily_bonus': None,
-                    'total_earned': starting_btc + starting_eth,
+                    'total_earned': starting_amount,
                     'total_lost': 0.0
                 }
             
@@ -183,12 +173,12 @@ class FakeCurrencySystem:
             
         except Exception as e:
             logger.error(f"Error getting fake wallet for user {user_id}: {e}")
-            return {'fake_btc': 0.0, 'fake_eth': 0.0, 'last_daily_bonus': None, 'total_earned': 0.0, 'total_lost': 0.0}
+            return {'primary_currency': 0.0, 'last_daily_bonus': None, 'total_earned': 0.0, 'total_lost': 0.0}
     
     def get_balance(self, user_id: int, guild_id: int) -> float:
-        """Get total fake currency balance for user (BTC + ETH combined)"""
+        """Get user's primary currency balance"""
         wallet = self.get_fake_wallet(user_id, guild_id)
-        return wallet['fake_btc'] + wallet['fake_eth']
+        return wallet['primary_currency']
     
     def update_fake_balance(self, user_id: int, guild_id: int, currency: str, amount: float, 
                           transaction_type: str, description: str = None) -> bool:
@@ -203,11 +193,8 @@ class FakeCurrencySystem:
             # Get current balance
             current_wallet = self.get_fake_wallet(user_id, guild_id)
             
-            # Handle currency name normalization - remove fake_ prefix if it exists
-            if currency.startswith('fake_'):
-                currency = currency[5:]  # Remove 'fake_' prefix
-            
-            current_balance = current_wallet.get(f'fake_{currency}', 0.0)
+            # All currencies use the single primary currency
+            current_balance = current_wallet.get('primary_currency', 0.0)
             
             # Calculate new balance
             new_balance = current_balance + amount
@@ -219,9 +206,9 @@ class FakeCurrencySystem:
             
             # Update wallet
             now = datetime.now(timezone.utc).isoformat()
-            cursor.execute(f'''
+            cursor.execute('''
                 UPDATE fake_wallets 
-                SET fake_{currency} = ?, updated_at = ?
+                SET primary_currency = ?, updated_at = ?
                 WHERE user_id = ? AND guild_id = ?
             ''', (new_balance, now, user_id, guild_id))
             
