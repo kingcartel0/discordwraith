@@ -8,16 +8,19 @@ class ImageHostManager:
     """Manages image hosting on external CDN services like bunny.net"""
     
     def __init__(self):
-        # Configuration for bunny.net CDN
+        # Configuration for bunny.net CDN (Primary)
         self.bunny_storage_zone = os.environ.get('BUNNY_STORAGE_ZONE', '')
         self.bunny_api_key = os.environ.get('BUNNY_API_KEY', '')
         self.bunny_cdn_url = os.environ.get('BUNNY_CDN_URL', '')
         
-        # Fallback configuration for other services
-        self.fallback_host = os.environ.get('IMAGE_HOST_URL', '')
-        self.fallback_api_key = os.environ.get('IMAGE_HOST_API_KEY', '')
+        # Alternative service configurations
+        self.imgur_client_id = os.environ.get('IMGUR_CLIENT_ID', '')
+        self.fallback_host = os.environ.get('FALLBACK_IMAGE_HOST', 'catbox')  # Default to catbox
+        self.fallback_api_key = os.environ.get('FALLBACK_IMAGE_API_KEY', '')
         
         self.enabled = bool(self.bunny_storage_zone and self.bunny_api_key and self.bunny_cdn_url)
+        
+        print(f"DEBUG: Image host initialized - Bunny enabled: {self.enabled}, Fallback: {self.fallback_host}")
         
     def generate_filename(self, content: bytes, extension: str = 'gif') -> str:
         """Generate a unique filename based on content hash"""
@@ -58,39 +61,32 @@ class ImageHostManager:
     
     async def upload_to_fallback(self, content: bytes, filename: str) -> Optional[str]:
         """Upload to fallback image host (supports multiple services)"""
-        if not self.fallback_host or not self.fallback_api_key:
-            return None
-            
         try:
-            # Support for multiple fast image hosting services
-            if 'imgur' in self.fallback_host.lower():
-                return await self.upload_to_imgur(content, filename)
-            elif 'catbox' in self.fallback_host.lower():
-                return await self.upload_to_catbox(content, filename)
-            elif 'imagehost' in self.fallback_host.lower():
-                return await self.upload_to_imagehost(content, filename)
-            else:
-                # Generic image host API
-                upload_url = f"{self.fallback_host}/upload"
-                
-                files = {'file': (filename, content, 'image/gif')}
-                headers = {'Authorization': f'Bearer {self.fallback_api_key}'}
-                
-                print(f"DEBUG: Uploading {len(content)} bytes to generic fallback host")
-                
-                response = requests.post(upload_url, files=files, headers=headers, timeout=30)
-                
-                if response.status_code == 200:
-                    result = response.json()
-                    image_url = result.get('url')
-                    print(f"DEBUG: Successfully uploaded to generic fallback host: {image_url}")
-                    return image_url
-                else:
-                    print(f"DEBUG: Generic fallback upload failed: {response.status_code}")
-                    return None
-                
+            # Try Imgur first if client ID is available
+            if self.imgur_client_id:
+                print("DEBUG: Trying Imgur upload...")
+                url = await self.upload_to_imgur(content, filename)
+                if url:
+                    return url
+            
+            # Try configured fallback service
+            if self.fallback_host:
+                if 'imgur' in self.fallback_host.lower() and self.fallback_api_key:
+                    print("DEBUG: Trying configured Imgur fallback...")
+                    return await self.upload_to_imgur_fallback(content, filename)
+                elif 'catbox' in self.fallback_host.lower():
+                    print("DEBUG: Trying Catbox fallback...")
+                    return await self.upload_to_catbox(content, filename)
+                elif 'imagehost' in self.fallback_host.lower() and self.fallback_api_key:
+                    print("DEBUG: Trying ImageHost fallback...")
+                    return await self.upload_to_imagehost(content, filename)
+            
+            # Default to Catbox if no other service works
+            print("DEBUG: Using Catbox as default fallback...")
+            return await self.upload_to_catbox(content, filename)
+            
         except Exception as e:
-            print(f"DEBUG: Error uploading to fallback host: {e}")
+            print(f"DEBUG: Error in fallback upload: {e}")
             return None
     
     async def upload_to_imgur(self, content: bytes, filename: str) -> Optional[str]:
