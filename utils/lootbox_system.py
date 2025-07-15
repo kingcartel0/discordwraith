@@ -1094,24 +1094,28 @@ class LootboxSystem:
                              radius=20, outline=self.hex_to_rgb(rarity['glow']), 
                              width=thickness)
         
-        # Add rarity indicator at top of card
+        # Add rarity indicator at top of card with perfect centering
         rarity_text = f"★ {final_prize['rarity'].upper()} ★"
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_subtitle)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
-        rarity_x = card_x + (card_width - rarity_width) // 2
-        rarity_y = card_y + 15  # Position at top of card
+        rarity_height = rarity_bbox[3] - rarity_bbox[1]
         
-        # Add rarity background with rounded corners
+        # Add rarity background with rounded corners - properly centered
         rarity_bg_padding = 8
-        rarity_bg_x1 = rarity_x - rarity_bg_padding
-        rarity_bg_y1 = rarity_y - rarity_bg_padding // 2
-        rarity_bg_x2 = rarity_x + rarity_width + rarity_bg_padding
-        rarity_bg_y2 = rarity_y + 20 + rarity_bg_padding // 2
+        bg_height = rarity_height + rarity_bg_padding
+        rarity_bg_x1 = card_x + (card_width - rarity_width - rarity_bg_padding * 2) // 2
+        rarity_bg_y1 = card_y + 15 - rarity_bg_padding // 2
+        rarity_bg_x2 = rarity_bg_x1 + rarity_width + rarity_bg_padding * 2
+        rarity_bg_y2 = rarity_bg_y1 + bg_height
         
         draw.rounded_rectangle([rarity_bg_x1, rarity_bg_y1, rarity_bg_x2, rarity_bg_y2],
                              radius=10, fill=(*self.hex_to_rgb(rarity['color']), 200))
         
-        # Draw rarity text
+        # Perfect centering for rarity text within background
+        rarity_x = card_x + (card_width - rarity_width) // 2
+        rarity_y = rarity_bg_y1 + (bg_height - rarity_height) // 2
+        
+        # Draw rarity text with perfect vertical centering
         draw.text((rarity_x, rarity_y), rarity_text, 
                  fill='white', font=font_subtitle)
         
@@ -1791,13 +1795,18 @@ class LootboxSystem:
         animation_frames, winner_gif = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
         print(f"DEBUG: Animation generated - frames: {len(animation_frames)}, gif size: {len(winner_gif) if winner_gif else 0}")
         
-        # Record opening
-        await self.record_opening(user_id, guild_id, lootbox_id, selected_prize['id'], cost, {
-            'prize': selected_prize,
+        # Record opening - ensure all values are JSON serializable
+        result_data = {
+            'prize_name': selected_prize['name'],
+            'prize_id': selected_prize['id'],
+            'rarity': selected_prize['rarity'],
             'lootbox_name': lootbox_config['name'],
             'animation_style': lootbox_config.get('animation_style', 'spinning'),
-            'currency': lootbox_config['cost_currency']
-        })
+            'currency': lootbox_config['cost_currency'],
+            'opened_at': datetime.now().isoformat()  # Convert datetime to ISO string
+        }
+        
+        await self.record_opening(user_id, guild_id, lootbox_id, selected_prize['id'], cost, result_data)
         
         # Award prize
         await self.award_prize(user_id, guild_id, selected_prize)
@@ -1898,6 +1907,12 @@ class LootboxSystem:
         """Create the result embed showing what the user won"""
         rarity_info = self.rarities[prize['rarity']]
         
+        # Initialize currency config with guild_id
+        from utils.currency_config import CurrencyConfig
+        currency_config = CurrencyConfig()
+        currency_name = currency_config.get_currency_name(user.guild.id)
+        currency_emoji = currency_config.get_currency_emoji(user.guild.id)
+        
         embed = discord.Embed(
             title=f"🎁 Lootbox Opened: {lootbox_config['name']}",
             description=f"**{user.mention}** opened a lootbox and received:",
@@ -1914,7 +1929,7 @@ class LootboxSystem:
         # Cost information
         embed.add_field(
             name="💰 Cost Paid",
-            value=f"{self.currency_config.get_currency_emoji()} {cost_paid:.8f} {self.currency_config.get_currency_name()}",
+            value=f"{currency_emoji} {cost_paid:.8f} {currency_name}",
             inline=True
         )
         
@@ -1930,7 +1945,7 @@ class LootboxSystem:
         if prize['prize_type'] == 'currency':
             embed.add_field(
                 name="💎 Prize Value",
-                value=f"{self.currency_config.get_currency_emoji()} {prize_value['amount']:.8f} {self.currency_config.get_currency_name()}",
+                value=f"{currency_emoji} {prize_value['amount']:.8f} {currency_name}",
                 inline=True
             )
         elif prize['prize_type'] == 'role':
