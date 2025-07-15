@@ -167,10 +167,11 @@ class LootboxOpenView(discord.ui.View):
             # Add prize details based on type
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
-                currency_name = self.currency_config.get_currency_name()
+                currency_name = self.currency_config.get_currency_name(interaction.guild_id)
+                currency_emoji = self.currency_config.get_currency_emoji(interaction.guild_id)
                 result_embed.add_field(
                     name="💰 Currency Awarded",
-                    value=f"You received **{prize_value['amount']:.8f} {currency_name}**!",
+                    value=f"You received **{currency_emoji} {prize_value['amount']:.8f} {currency_name}**!",
                     inline=True
                 )
             elif prize['prize_type'] == 'role':
@@ -306,10 +307,11 @@ class LootboxOpenView(discord.ui.View):
             # Add what they actually received
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
-                currency_name = self.currency_config.get_currency_name() if hasattr(self.currency_config, 'get_currency_name') else "Currency"
+                currency_name = self.currency_config.get_currency_name(interaction.guild_id)
+                currency_emoji = self.currency_config.get_currency_emoji(interaction.guild_id)
                 winner_embed.add_field(
                     name="💰 You Received",
-                    value=f"**{prize_value['amount']:.8f} {currency_name}**",
+                    value=f"**{currency_emoji} {prize_value['amount']:.8f} {currency_name}**",
                     inline=True
                 )
             elif prize['prize_type'] == 'role':
