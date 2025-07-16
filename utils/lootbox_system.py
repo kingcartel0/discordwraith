@@ -12,12 +12,33 @@ import aiohttp
 import os
 import math
 from .currency_config import CurrencyConfig
+from .comprehensive_ai_artwork import ComprehensiveAIArtwork
+try:
+    from .pilmoji_integration import PilmojiIntegration
+    PILMOJI_AVAILABLE = True
+except ImportError:
+    PILMOJI_AVAILABLE = False
+    PilmojiIntegration = None
 
 class LootboxSystem:
     def __init__(self, bot):
         self.bot = bot
+        self.ai_artwork = ComprehensiveAIArtwork()
+        
+        # Initialize Pilmoji for emoji support (fallback available)
+        if PILMOJI_AVAILABLE:
+            self.pilmoji = PilmojiIntegration()
+        else:
+            self.pilmoji = None
         self.db_path = "lootbox_system.db"
         self.currency_config = CurrencyConfig()
+        
+        # Initialize 60-second aggressive cache cleaning system
+        self.cache_clean_task = None
+        self.ai_artwork_cache = {}
+        self.animation_cache = {}
+        self.last_cache_clean = datetime.now()
+        self.cache_clean_interval = 60  # 60 seconds as requested
 
         # Rarity configuration with colors and chances (Generous odds for exciting gameplay)
         self.rarities = {
@@ -69,6 +90,9 @@ class LootboxSystem:
             pass
 
         self.init_database()
+        
+        # Start aggressive cache cleaning task
+        self.start_cache_cleaning()
 
     def get_currency_display_name(self, currency_code: str = None) -> str:
         """Get display name for currency code"""
@@ -83,6 +107,48 @@ class LootboxSystem:
         """Get THE currency database code"""
         return 'currency'
 
+    def start_cache_cleaning(self):
+        """Start the aggressive 60-second cache cleaning task"""
+        if self.cache_clean_task is None:
+            self.cache_clean_task = asyncio.create_task(self.cache_clean_loop())
+    
+    async def cache_clean_loop(self):
+        """Aggressive cache cleaning loop that runs every 60 seconds"""
+        while True:
+            try:
+                await asyncio.sleep(self.cache_clean_interval)
+                await self.force_cache_clean()
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                print(f"Cache cleaning error: {e}")
+                await asyncio.sleep(5)  # Brief pause before retrying
+    
+    async def force_cache_clean(self):
+        """Force immediate cache cleaning for performance"""
+        try:
+            # Clear AI artwork cache
+            self.ai_artwork_cache.clear()
+            
+            # Clear animation cache
+            self.animation_cache.clear()
+            
+            # Clear comprehensive AI artwork cache
+            if hasattr(self.ai_artwork, 'artwork_cache'):
+                self.ai_artwork.artwork_cache.clear()
+            
+            # Clear Pilmoji cache
+            if hasattr(self.pilmoji, 'emoji_cache'):
+                self.pilmoji.emoji_cache.clear()
+            
+            # Update last clean time
+            self.last_cache_clean = datetime.now()
+            
+            print(f"DEBUG: Aggressive cache cleaning completed at {self.last_cache_clean}")
+            
+        except Exception as e:
+            print(f"Error during cache cleaning: {e}")
+    
     def ease_out_quart(self, t: float) -> float:
         """Enhanced easing function for smoother animation"""
         return 1 - (1 - t) ** 4
@@ -91,8 +157,17 @@ class LootboxSystem:
         """Initialize the lootbox system database"""
         import psycopg2
 
-        # Use PostgreSQL instead of SQLite
-        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+        # Use PostgreSQL with proper error handling
+        database_url = os.environ.get('DATABASE_URL')
+        if not database_url:
+            print("DATABASE_URL not set, lootbox system will use fallback")
+            return
+        
+        try:
+            conn = psycopg2.connect(database_url)
+        except Exception as e:
+            print(f"Database connection error: {e}")
+            return
         cursor = conn.cursor()
 
         # Lootbox configurations table
@@ -479,9 +554,12 @@ class LootboxSystem:
 
     async def generate_spinning_animation(self, guild_id: int, lootbox_config: dict, 
                                         final_prize: dict, prizes: List[dict]) -> Tuple[List[bytes], bytes]:
-        """Generate high-quality frames for the spinning lootbox animation"""
+        """Generate high-quality frames for the spinning lootbox animation with AI artwork"""
         # Store guild ID for banner access
         self.current_guild_id = guild_id
+        
+        # Ensure AI artwork exists for all prizes
+        await self.ai_artwork.ensure_artwork_exists(guild_id, lootbox_config.get('id', 0), prizes)
 
         frames = []
 
@@ -569,12 +647,12 @@ class LootboxSystem:
                 # Ultra-smooth interpolation to final position
                 offset = current_offset + (diff * ease_curve)
 
-            frame_image = await self.create_reel_frame(reel_items, offset, progress)
+            frame_image = await self.create_reel_frame(reel_items, offset, progress, self.current_guild_id, lootbox_config.get('id', 0))
             frames.append(frame_image)
 
         # Generate final screenshot when animation ends with winning card highlighted
         print(f"DEBUG: Creating final screenshot for prize: {final_prize['name']}")
-        final_screenshot = await self.create_final_screenshot(reel_items, final_offset, final_prize)
+        final_screenshot = await self.create_final_screenshot(reel_items, final_offset, final_prize, self.current_guild_id, lootbox_config.get('id', 0))
         print(f"DEBUG: Final screenshot created, size: {len(final_screenshot)} bytes")
 
         # Create animated GIF from frames
@@ -677,7 +755,7 @@ class LootboxSystem:
                 placeholder = Image.new('RGBA', (card_width, card_height), (100, 100, 100, 255))
                 return placeholder
 
-    async def create_reel_frame(self, items: List[dict], offset: float, progress: float) -> bytes:
+    async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0) -> bytes:
         """Create a single frame of the spinning reel"""
         # Create image
         img = Image.new('RGBA', (self.reel_width, self.reel_height), (0, 0, 0, 0))
@@ -776,7 +854,7 @@ class LootboxSystem:
             draw.ellipse([(x, y), (x + size, y + size)], 
                         fill=(255, 215, 0, alpha))
 
-    async def create_final_screenshot(self, reel_items: List[dict], final_offset: float, final_prize: dict) -> bytes:
+    async def create_final_screenshot(self, reel_items: List[dict], final_offset: float, final_prize: dict, guild_id: int = 0, lootbox_id: int = 0) -> bytes:
         """Create a beautiful screenshot of the winning card with premium effects"""
         print(f"DEBUG: Creating final screenshot for prize: {final_prize.get('name', 'Unknown')}")
 
@@ -903,17 +981,22 @@ class LootboxSystem:
             draw.rounded_rectangle([(glow_x, glow_y), (glow_x + glow_w, glow_y + glow_h)], 
                                  radius=15, fill=(*self.hex_to_rgb(rarity['glow']), glow_alpha))
 
-        # Draw premium card background
+        # Draw premium card background with proper border
         draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
                              radius=12, fill=(30, 30, 40, 255))
 
-        # Draw rarity border with thickness based on rarity
-        border_thickness = {'common': 2, 'uncommon': 3, 'rare': 4, 'epic': 5, 'legendary': 6, 'mythic': 8}
-        thickness = border_thickness.get(final_prize['rarity'], 2)
+        # Draw thick, visible rarity border
+        border_thickness = {'common': 6, 'uncommon': 7, 'rare': 8, 'epic': 9, 'legendary': 10, 'mythic': 12}
+        thickness = border_thickness.get(final_prize['rarity'], 6)
 
-        draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
-                             radius=12, outline=(*self.hex_to_rgb(rarity['glow']), 255), 
-                             width=thickness)
+        # Draw multiple border layers for visibility
+        for i in range(3):
+            alpha = 255 - (i * 40)  # Fade outer layers
+            layer_thickness = thickness - i
+            if layer_thickness > 0:
+                draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
+                                     radius=12, outline=(*self.hex_to_rgb(rarity['glow']), alpha), 
+                                     width=layer_thickness)
 
         # Create card exactly like prize card generator system
         card_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
@@ -921,11 +1004,22 @@ class LootboxSystem:
         # Generate AI artwork background if available (matching prize card generator)
         ai_artwork_used = False
         if 'id' in final_prize:
-            # Try multiple paths for AI artwork
+            # Try multiple paths for AI artwork with comprehensive search
             ai_artwork_paths = [
                 f"generated_artwork/872042429472178208/3/prize_{final_prize['id']}.png",
                 f"generated_artwork/prize_{final_prize['id']}.png",
-                final_prize.get('artwork_path', '')
+                final_prize.get('artwork_path', ''),
+                # Search for any artwork file in the directories
+                f"generated_artwork/872042429472178208/1/prize_{final_prize['id']}.png",
+                f"generated_artwork/872042429472178208/16/prize_{final_prize['id']}.png",
+                # Also check root generated_artwork folder
+                f"generated_artwork/{final_prize['name'].lower().replace(' ', '_')}.png",
+                f"generated_artwork/bitcoin_jackpot.png",
+                f"generated_artwork/ethereum_bonus.png",
+                f"generated_artwork/cartel_coins.png",
+                f"generated_artwork/discord_nitro_boost.png",
+                f"generated_artwork/premium_role.png",
+                f"generated_artwork/small_coin_bundle.png"
             ]
 
             for ai_artwork_path in ai_artwork_paths:
@@ -966,7 +1060,7 @@ class LootboxSystem:
                         mask = Image.new('L', (card_width, card_height), 0)
                         mask_draw = ImageDraw.Draw(mask)
                         mask_draw.rounded_rectangle([0, 0, card_width, card_height], 
-                                                  radius=20, fill=255)  # Match prize card generator radius
+                                                  radius=12, fill=255)  # Match card radius
 
                         # Apply mask to AI artwork
                         ai_artwork.putalpha(mask)
@@ -1001,7 +1095,7 @@ class LootboxSystem:
                         continue
 
             if not ai_artwork_used:
-                print(f"No AI artwork found for prize {final_prize['id']}, using gradient background")
+                print(f"No AI artwork found for prize {final_prize.get('id', 'unknown')} (name: {final_prize.get('name', 'unknown')}), using gradient background")
 
         # If no AI artwork, create gradient background (matching prize card generator)
         if not ai_artwork_used:
@@ -1060,6 +1154,22 @@ class LootboxSystem:
 
         # Paste the card with shine onto the main image
         img.paste(card_with_shine, (card_x, card_y), card_with_shine)
+        
+        # Draw the visible border frame AFTER pasting the card
+        draw = ImageDraw.Draw(img)
+        
+        # Draw thick, visible rarity border frame around the card
+        border_thickness = {'common': 6, 'uncommon': 7, 'rare': 8, 'epic': 9, 'legendary': 10, 'mythic': 12}
+        thickness = border_thickness.get(final_prize['rarity'], 6)
+        
+        # Draw multiple border layers for high visibility
+        for i in range(3):
+            alpha = 255 - (i * 30)  # Stronger visibility
+            layer_thickness = thickness - i
+            if layer_thickness > 0:
+                draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
+                                     radius=12, outline=(*self.hex_to_rgb(rarity['glow']), alpha), 
+                                     width=layer_thickness)
 
         # Position reflection below the card with small gap
         reflection_gap = 8  # Small gap between card and reflection
@@ -1297,7 +1407,7 @@ class LootboxSystem:
         # Draw winner text below reflection with proper Discord-themed styling
         winner_text = "WINNER!"  # Clean text without emojis or symbols
         try:
-            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 32)
+            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 36)
         except:
             winner_font = ImageFont.load_default()
 
@@ -1307,10 +1417,10 @@ class LootboxSystem:
         winner_y = card_y + card_height + reflection_height + reflection_gap + 25  # Position below reflection
 
         # Draw Discord-themed golden glow effect for winner text
-        for dx in [-2, -1, 0, 1, 2]:
-            for dy in [-2, -1, 0, 1, 2]:
+        for dx in [-3, -2, -1, 0, 1, 2, 3]:
+            for dy in [-3, -2, -1, 0, 1, 2, 3]:
                 if dx != 0 or dy != 0:
-                    draw.text((winner_x + dx, winner_y + dy), winner_text, fill=(250, 166, 26, 120), font=winner_font)  # Discord gold (#FAA61A)
+                    draw.text((winner_x + dx, winner_y + dy), winner_text, fill=(250, 166, 26, 80), font=winner_font)  # Discord gold (#FAA61A)
 
         # Draw main winner text
         draw.text((winner_x, winner_y), winner_text, fill=(255, 255, 255, 255), font=winner_font)
@@ -1318,7 +1428,7 @@ class LootboxSystem:
         # Draw congratulations text below winner text with Discord blurple
         congrats_text = "CONGRATULATIONS!"
         try:
-            congrats_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 18)
+            congrats_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 20)
         except:
             congrats_font = ImageFont.load_default()
 
@@ -1462,61 +1572,73 @@ class LootboxSystem:
         draw.rounded_rectangle(item_rect, radius=10, fill=(*self.hex_to_rgb(rarity['glow']), 80))
         draw.rounded_rectangle(item_rect, radius=10, outline=(*self.hex_to_rgb(rarity['glow']), 255), width=2)
 
-        # Draw item image if available - check for AI artwork first
+        # Draw item image using comprehensive AI artwork system
         image_area_height = self.reel_height - 100  # Fill most of the card space
         image_y = 25
 
-        # Check for stored AI artwork first - try multiple paths
+        # Use comprehensive AI artwork system for every card
+        guild_id = getattr(self, 'current_guild_id', 0)
+        lootbox_id = getattr(self, 'current_lootbox_id', 0)
+        
+        # Load AI artwork for this item filling the entire card area
+        ai_artwork = self.ai_artwork.load_artwork_for_card(
+            item, 
+            self.item_width - 20, 
+            image_area_height, 
+            guild_id, 
+            lootbox_id
+        )
+        
         ai_artwork_used = False
-        if 'id' in item:
-            # Try multiple paths for AI artwork
-            ai_artwork_paths = [
-                f"generated_artwork/872042429472178208/3/prize_{item['id']}.png",
-                f"generated_artwork/prize_{item['id']}.png",
-                item.get('artwork_path', ''),
-                f"generated_artwork/{item.get('custom_image_url', '')}"
-            ]
+        if ai_artwork:
+            try:
+                # Apply Discord-themed gradient overlay for text visibility
+                overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
+                overlay_draw = ImageDraw.Draw(overlay)
 
-            for ai_artwork_path in ai_artwork_paths:
-                if ai_artwork_path and os.path.exists(ai_artwork_path):
-                    try:
-                        # Load AI artwork with better error handling
-                        ai_artwork = Image.open(ai_artwork_path)
+                # Create subtle gradient overlay for reel animation
+                primary_rgb = self.hex_to_rgb(rarity['glow'])
+                for y in range(ai_artwork.height):
+                    # Top gradient (lighter for reel animation)
+                    if y < ai_artwork.height * 0.3:
+                        alpha = int(80 * (1 - y / (ai_artwork.height * 0.3)))
+                        overlay_draw.line([(0, y), (ai_artwork.width, y)], 
+                                        fill=(*primary_rgb, alpha))
+                    # Bottom gradient (lighter for reel animation)
+                    elif y > ai_artwork.height * 0.7:
+                        alpha = int(60 * ((y - ai_artwork.height * 0.7) / (ai_artwork.height * 0.3)))
+                        overlay_draw.line([(0, y), (ai_artwork.width, y)], 
+                                        fill=(*primary_rgb, alpha))
 
-                        # Resize AI artwork to fit naturally in animation reel
-                        ai_artwork = ai_artwork.resize((self.item_width - 20, image_area_height), Image.Resampling.LANCZOS)
+                # Composite AI artwork with gradient overlay
+                ai_artwork = Image.alpha_composite(ai_artwork.convert('RGBA'), overlay)
 
-                        # Apply Discord-themed gradient overlay for text visibility
-                        overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
-                        overlay_draw = ImageDraw.Draw(overlay)
-
-                        # Create subtle gradient overlay for reel animation
-                        primary_rgb = self.hex_to_rgb(rarity['glow'])
-                        for y in range(ai_artwork.height):
-                            # Top gradient (lighter for reel animation)
-                            if y < ai_artwork.height * 0.3:
-                                alpha = int(80 * (1 - y / (ai_artwork.height * 0.3)))
-                                overlay_draw.line([(0, y), (ai_artwork.width, y)], 
-                                                fill=(*primary_rgb, alpha))
-                            # Bottom gradient (lighter for reel animation)
-                            elif y > ai_artwork.height * 0.7:
-                                alpha = int(60 * ((y - ai_artwork.height * 0.7) / (ai_artwork.height * 0.3)))
-                                overlay_draw.line([(0, y), (ai_artwork.width, y)], 
-                                                fill=(*primary_rgb, alpha))
-
-                        # Composite AI artwork with gradient overlay
-                        ai_artwork = Image.alpha_composite(ai_artwork.convert('RGBA'), overlay)
-
-                        # Paste AI artwork onto the card
-                        img_x = int(x + 10)
-                        img_y = int(image_y)
-                        draw._image.paste(ai_artwork, (img_x, img_y), ai_artwork)
-                        ai_artwork_used = True
-                        break
-
-                    except Exception as e:
-                        print(f"Error loading AI artwork from {ai_artwork_path}: {e}")
-                        continue
+                # Paste AI artwork onto the card - fills entire card area
+                img_x = int(x + 10)
+                img_y = int(image_y)
+                draw._image.paste(ai_artwork, (img_x, img_y), ai_artwork)
+                ai_artwork_used = True
+                
+            except Exception as e:
+                print(f"Error processing AI artwork for {item.get('name', 'Unknown')}: {e}")
+        
+        # If no AI artwork available, create default artwork
+        if not ai_artwork_used:
+            try:
+                default_artwork = self.ai_artwork.create_default_artwork(
+                    item, 
+                    self.item_width - 20, 
+                    image_area_height
+                )
+                
+                # Paste default artwork onto the card
+                img_x = int(x + 10)
+                img_y = int(image_y)
+                draw._image.paste(default_artwork, (img_x, img_y), default_artwork)
+                ai_artwork_used = True
+                
+            except Exception as e:
+                print(f"Error creating default artwork for {item.get('name', 'Unknown')}: {e}")
 
         # If no AI artwork, check for custom image URL
         if not ai_artwork_used and item.get('custom_image_url'):
@@ -1553,7 +1675,11 @@ class LootboxSystem:
         except:
             font = ImageFont.load_default()
 
-        text = item['name'][:12]  # Truncate long names
+        # Get emoji-free text using Pilmoji integration (with fallback)
+        if self.pilmoji:
+            text = self.pilmoji.get_clean_text(item['name'])[:12]  # Truncate long names
+        else:
+            text = item['name'][:12]  # Truncate long names
         text_bbox = draw.textbbox((0, 0), text, font=font)
         text_width = text_bbox[2] - text_bbox[0]
         text_height = text_bbox[3] - text_bbox[1]
@@ -1561,15 +1687,18 @@ class LootboxSystem:
         text_x = x + (self.item_width - text_width) // 2
         text_y = image_y + image_area_height + 5  # Position below image
 
-        # Draw text with outline
+        # Draw emoji-free text with outline
         for dx in [-1, 0, 1]:
             for dy in [-1, 0, 1]:
                 if dx != 0 or dy != 0:
                     draw.text((text_x + dx, text_y + dy), text, fill=(0, 0, 0, 255), font=font)
         draw.text((text_x, text_y), text, fill=(255, 255, 255, 255), font=font)
 
-        # Draw rarity indicator at the bottom
-        rarity_text = rarity['name']
+        # Draw emoji-free rarity indicator at the bottom
+        if self.pilmoji:
+            rarity_text = self.pilmoji.get_clean_text(rarity['name'])
+        else:
+            rarity_text = rarity['name']
         try:
             rarity_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 10)
         except:
@@ -1969,7 +2098,7 @@ class LootboxSystem:
         from utils.currency_config import CurrencyConfig
         currency_config = CurrencyConfig()
         currency_name = currency_config.get_currency_name(user.guild.id)
-        currency_emoji = currency_config.get_currency_emoji()
+        currency_symbol = '$'  # Text symbol only, no emojis
 
         embed = discord.Embed(
             title=f"Opened: {lootbox_config['name']}",

@@ -67,7 +67,7 @@ class LootboxOpenView(discord.ui.View):
         except Exception as e:
             print(f"DEBUG: Error in perform_opening: {e}")
             try:
-                await interaction.followup.send(f"❌ Error opening lootbox: {str(e)}", ephemeral=True)
+                await interaction.followup.send(f"Error opening lootbox: {str(e)}", ephemeral=True)
             except:
                 pass
         finally:
@@ -121,14 +121,14 @@ class LootboxOpenView(discord.ui.View):
                 print(f"DEBUG: ValueError in opening: {e}")
                 # Handle expected errors (insufficient balance, daily limit, etc.)
                 await opening_message.edit(embed=discord.Embed(
-                    title="❌ Cannot Open Lootbox",
+                    title="Cannot Open Lootbox",
                     description=str(e),
                     color=0xFF0000
                 ))
 
         except Exception as e:
             print(f"DEBUG: Exception in perform_opening: {e}")
-            await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
+            await interaction.followup.send(f"An error occurred: {str(e)}", ephemeral=True)
         finally:
             self.is_opening = False
 
@@ -140,7 +140,7 @@ class LootboxOpenView(discord.ui.View):
 
             if not result or 'prize' not in result:
                 await message.edit(embed=discord.Embed(
-                    title="❌ Error",
+                    title="Error",
                     description="Missing result data - please try again",
                     color=0xFF0000
                 ))
@@ -149,7 +149,7 @@ class LootboxOpenView(discord.ui.View):
             prize = result['prize']
             if not prize:
                 await message.edit(embed=discord.Embed(
-                    title="❌ Error", 
+                    title="Error", 
                     description="Missing prize data - please try again",
                     color=0xFF0000
                 ))
@@ -177,10 +177,10 @@ class LootboxOpenView(discord.ui.View):
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
                 currency_name = self.currency_config.get_currency_name()
-                currency_emoji = self.currency_config.get_currency_emoji()
+                currency_symbol = '$'  # Text symbol only, no emojis
                 result_embed.add_field(
                     name="Currency Awarded",
-                    value=f"You received **{currency_emoji} {prize_value['amount']:.8f} {currency_name}**!",
+                    value=f"You received **{currency_symbol} {prize_value['amount']:.8f} {currency_name}**!",
                     inline=True
                 )
             elif prize['prize_type'] == 'role':
@@ -317,10 +317,10 @@ class LootboxOpenView(discord.ui.View):
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
                 currency_name = self.currency_config.get_currency_name()
-                currency_emoji = self.currency_config.get_currency_emoji()
+                currency_symbol = '$'  # Text symbol only, no emojis
                 winner_embed.add_field(
                     name="You Received",
-                    value=f"**{currency_emoji} {prize_value['amount']:.8f} {currency_name}**",
+                    value=f"**{currency_symbol} {prize_value['amount']:.8f} {currency_name}**",
                     inline=True
                 )
             elif prize['prize_type'] == 'role':
@@ -489,7 +489,7 @@ class LootboxOpenView(discord.ui.View):
             # Create embed for this frame
             embed = discord.Embed(
                 title=f"Opening {self.lootbox_config['name']}",
-                description=f"🎲 Spinning... ({i+1}/{len(frames)})",
+                description=f"Spinning... ({i+1}/{len(frames)})",
                 color=0xFFD700
             )
             embed.set_image(url=f"attachment://spin_frame_{i}.png")
@@ -497,7 +497,7 @@ class LootboxOpenView(discord.ui.View):
             # Update message with new frame
             try:
                 await interaction.edit_original_response(
-                    content=f"🎁 **{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox!",
+                    content=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox!",
                     embed=embed,
                     attachments=[file]
                 )
@@ -542,7 +542,7 @@ class LootboxOpenView(discord.ui.View):
 
         # Show final result
         await interaction.edit_original_response(
-            content=f"🎉 **{self.user.mention}** opened a **{self.lootbox_config['name']}** lootbox!",
+            content=f"**{self.user.mention}** opened a **{self.lootbox_config['name']}** lootbox!",
             embed=result_embed,
             attachments=[]
         )

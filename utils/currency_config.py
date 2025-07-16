@@ -147,11 +147,8 @@ class CurrencyConfig:
         return int(self.get_config('currency_precision', '8'))
     
     def get_currency_emoji(self) -> str:
-        """Get currency emoji (custom server emoji or default)"""
-        custom_emoji = self.get_config('custom_currency_emoji', '')
-        if custom_emoji.strip():
-            return custom_emoji
-        return self.get_config('currency_emoji', '💰')
+        """Get currency symbol (NO EMOJIS - returns text symbol only)"""
+        return '$'  # Always return text symbol, no emojis
     
     def get_currency_theme(self) -> str:
         """Get currency theme name"""

@@ -262,7 +262,7 @@ class ServerNameManager:
                             else:
                                 formatted_price = f"${price:.6f}"
                         elif format_type == "full":
-                            change_symbol = "📈" if change_24h >= 0 else "📉"
+                            change_symbol = "↗" if change_24h >= 0 else "↘"
                             if price >= 1000:
                                 formatted_price = f"${price:,.0f} {change_symbol}{change_24h:.1f}%"
                             elif price >= 1:

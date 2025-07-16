@@ -65,27 +65,27 @@ class PrizeCardGenerator:
         # Game icons and themes
         self.game_themes = {
             'overwatch': {
-                'icon': '🎯',
+                'icon': 'O',
                 'color': '#F99E1A',
                 'background': 'linear-gradient(135deg, #F99E1A, #FF6B35)'
             },
             'csgo': {
-                'icon': '🔫',
+                'icon': 'C',
                 'color': '#FF6B35',
                 'background': 'linear-gradient(135deg, #FF6B35, #F7931E)'
             },
             'apex': {
-                'icon': 'T',
+                'icon': 'A',
                 'color': '#FF6B35',
                 'background': 'linear-gradient(135deg, #FF6B35, #FF8C42)'
             },
             'valorant': {
-                'icon': '⚡',
+                'icon': 'V',
                 'color': '#FF4655',
                 'background': 'linear-gradient(135deg, #FF4655, #BD3944)'
             },
             'fortnite': {
-                'icon': '🏗️',
+                'icon': 'F',
                 'color': '#00D4FF',
                 'background': 'linear-gradient(135deg, #00D4FF, #0099CC)'
             }
@@ -688,7 +688,7 @@ class PrizeCardGenerator:
 
         # Consistent rarity background sizing
         padding = 12
-bg_x1 = rarity_x - padding
+        bg_x1 = rarity_x - padding
         bg_y1 = rarity_y - padding // 2
         bg_x2 = rarity_x + rarity_width + padding
         bg_y2 = rarity_y + rarity_height + padding // 2
@@ -866,7 +866,7 @@ bg_x1 = rarity_x - padding
             currency_config = CurrencyConfig()
             value = prize_data.get('prize_value', {})
             amount = value.get('amount', 0)
-            return f"{currency_config.get_currency_emoji()} {amount:.8f} {currency_config.get_currency_name()}"
+            return f"$ {amount:.8f} {currency_config.get_currency_name()}"
 
         elif prize_type == 'role':
             return "Discord Role"
