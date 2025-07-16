@@ -100,7 +100,7 @@ class AdvancedLootboxCommands:
         
         # Add quantum probability modifications
         embed.add_field(
-            name="🔮 Quantum Probability Enhancements",
+            name="Quantum Probability Enhancements",
             value="\n".join([f"**{rarity.title()}:** {chance:.3%} → {quantum_chances.get(rarity, chance):.3%}" 
                            for rarity, chance in base_chances.items()]),
             inline=False
@@ -140,7 +140,7 @@ class AdvancedLootboxCommands:
         # Risk assessment
         risk_info = neural_status['risk_assessment']
         embed.add_field(
-            name="⚠️ Risk Assessment",
+            name="Risk Assessment",
             value=f"**Overall Risk:** {risk_info['overall_risk']:.2%}\n"
                   f"**Risk Level:** {risk_info['risk_level']}\n"
                   f"**Addiction Risk:** {risk_info['addiction_risk']:.2%}\n"
@@ -152,7 +152,7 @@ class AdvancedLootboxCommands:
         patterns = neural_status['behavioral_patterns']
         if patterns:
             embed.add_field(
-                name="📊 Behavioral Patterns",
+                name="Behavioral Patterns",
                 value=f"**Total Sessions:** {patterns.get('total_sessions', 0)}\n"
                       f"**Avg Session Spend:** {patterns.get('average_session_spend', 0):.4f}\n"
                       f"**Avg Session Length:** {patterns.get('average_session_length', 0):.0f}s\n"
@@ -201,7 +201,7 @@ class AdvancedLootboxCommands:
         
         # Quantum parameters
         embed.add_field(
-            name="⚡ Quantum Parameters",
+            name="Quantum Parameters",
             value=f"**Quantum Power:** {quantum_status['quantum_power']:.2%}\n"
                   f"**Reality Stability:** {quantum_status['reality_stability']:.2%}\n"
                   f"**Multiverse Access:** {quantum_status['multiverse_access']:.2%}\n"
@@ -211,7 +211,7 @@ class AdvancedLootboxCommands:
         
         # Quantum states
         embed.add_field(
-            name="🔮 Quantum States",
+            name="Quantum States",
             value=f"**Entanglement:** {quantum_status['quantum_entanglement']:.2%}\n"
                   f"**Temporal Flux:** {quantum_status['temporal_flux']:.2%}\n"
                   f"**Dimensional Shift:** {quantum_status['dimensional_shift']:.2%}\n"
@@ -228,15 +228,15 @@ class AdvancedLootboxCommands:
         
         # Add quantum tier explanation
         tier_explanations = {
-            "QUANTUM_MASTER": "🌟 Master of quantum probability manipulation",
-            "REALITY_BENDER": "🌀 Capable of bending reality through probability",
-            "PROBABILITY_ADEPT": "🎯 Skilled in probability manipulation",
-            "QUANTUM_INITIATE": "🔰 Beginning to understand quantum mechanics",
-            "CLASSICAL_OBSERVER": "👁️ Observing quantum effects without influence"
+            "QUANTUM_MASTER": "Master of quantum probability manipulation",
+            "REALITY_BENDER": "Capable of bending reality through probability",
+            "PROBABILITY_ADEPT": "Skilled in probability manipulation",
+            "QUANTUM_INITIATE": "Beginning to understand quantum mechanics",
+            "CLASSICAL_OBSERVER": "Observing quantum effects without influence"
         }
         
         embed.add_field(
-            name="🏆 Quantum Tier Explanation",
+            name="Quantum Tier Explanation",
             value=tier_explanations.get(quantum_status['quantum_tier'], "Unknown tier"),
             inline=False
         )
@@ -255,24 +255,24 @@ class AdvancedLootboxCommands:
             return
         
         embed = discord.Embed(
-            title="⚡ PROBABILITY STORM ACTIVATED",
+            title="PROBABILITY STORM ACTIVATED",
             description="Reality is unstable. Probability waves are surging through the quantum field!\n\n"
                        "**Effects:**\n"
                        "🌪️ Chaotic probability fluctuations\n"
-                       "⚡ Enhanced rare item chances\n"
-                       "🔮 Quantum interference patterns\n"
-                       "🌊 Probability lightning strikes",
+                       "Enhanced rare item chances\n"
+                       "Quantum interference patterns\n"
+                       "Probability lightning strikes",
             color=0xFFD700
         )
         
         embed.add_field(
-            name="⚠️ Storm Intensity",
+            name="Storm Intensity",
             value=f"**{quantum_status['quantum_power']:.0%}** - Based on your quantum power",
             inline=False
         )
         
         embed.add_field(
-            name="🎯 Storm Effects",
+            name="Storm Effects",
             value="• Legendary chances increased by 200%\n"
                   "• Mythic chances increased by 300%\n"
                   "• Common chances decreased by 30%\n"
@@ -294,7 +294,7 @@ class AdvancedLootboxCommands:
             return
         
         embed = discord.Embed(
-            title="🌀 MULTIVERSE LOOTBOX OPENING",
+            title="MULTIVERSE LOOTBOX OPENING",
             description="Opening lootboxes across multiple parallel universes simultaneously!\n\n"
                        "**Timeline A:** Red-tinted reality\n"
                        "**Timeline B:** Blue-tinted reality\n"
@@ -304,13 +304,13 @@ class AdvancedLootboxCommands:
         )
         
         embed.add_field(
-            name="🔮 Multiverse Access Level",
+            name="Multiverse Access Level",
             value=f"**{quantum_status['multiverse_access']:.0%}** - Accessing {int(quantum_status['multiverse_access'] * 5)} parallel universes",
             inline=False
         )
         
         embed.add_field(
-            name="⚡ Quantum Advantage",
+            name="Quantum Advantage",
             value="• Best outcome from multiple universes\n"
                   "• Ghostly overlays from alternate realities\n"
                   "• Probability superposition effects\n"
@@ -323,13 +323,13 @@ class AdvancedLootboxCommands:
     async def handle_consciousness_field(self, interaction: discord.Interaction):
         """Handle consciousness field activation"""
         embed = discord.Embed(
-            title="👁️ CONSCIOUSNESS FIELD ACTIVATED",
+            title="CONSCIOUSNESS FIELD ACTIVATED",
             description="The observer effect is now active. Your consciousness is directly influencing quantum probability outcomes!\n\n"
                        "**Observer Effect:**\n"
                        "🧠 Your expectations influence reality\n"
                        "💭 Conscious observation changes outcomes\n"
-                       "🌊 Consciousness ripples through probability\n"
-                       "⚡ Mental focus enhances quantum coherence",
+                       "Consciousness ripples through probability\n"
+                       "Mental focus enhances quantum coherence",
             color=0xFFFFFF
         )
         
@@ -343,7 +343,7 @@ class AdvancedLootboxCommands:
         )
         
         embed.add_field(
-            name="⚠️ Warning",
+            name="Warning",
             value="High consciousness levels may cause:\n"
                   "• Reality distortion\n"
                   "• Temporal anomalies\n"
@@ -394,7 +394,7 @@ class AdvancedLootboxCommands:
         )
         
         embed.add_field(
-            name="📊 Reality Metrics",
+            name="Reality Metrics",
             value=f"**Anchor Strength:** {reality_anchor:.2%}\n"
                   f"**Stability Index:** {reality_anchor * 100:.1f}/100\n"
                   f"**Chaos Level:** {(1 - reality_anchor) * 100:.1f}%",
@@ -413,7 +413,7 @@ class AdvancedLootboxCommands:
             )
         elif reality_anchor < 0.6:
             embed.add_field(
-                name="⚡ Instability Effects",
+                name="Instability Effects",
                 value="• Moderate probability shifts\n"
                       "• Minor reality glitches\n"
                       "• Occasional anomalies\n"
@@ -422,7 +422,7 @@ class AdvancedLootboxCommands:
             )
         else:
             embed.add_field(
-                name="✅ Stable Reality",
+                name="Stable Reality",
                 value="• Predictable outcomes\n"
                       "• Minimal chaos effects\n"
                       "• Standard probability\n"
@@ -435,18 +435,18 @@ class AdvancedLootboxCommands:
     async def handle_dimensional_rift(self, interaction: discord.Interaction, lootbox_name: Optional[str]):
         """Handle dimensional rift opening"""
         embed = discord.Embed(
-            title="🌀 DIMENSIONAL RIFT OPENED",
+            title="DIMENSIONAL RIFT OPENED",
             description="A tear in reality has appeared, connecting to alternate dimensions!\n\n"
                        "**Rift Effects:**\n"
-                       "💫 Reality tears with magenta energy\n"
-                       "⚡ Dimensional instability\n"
-                       "🌊 Cross-dimensional item flow\n"
-                       "🔮 Probability distortion fields",
+                       "Reality tears with magenta energy\n"
+                       "Dimensional instability\n"
+                       "Cross-dimensional item flow\n"
+                       "Probability distortion fields",
             color=0xFF00FF
         )
         
         embed.add_field(
-            name="⚠️ Dimensional Hazards",
+            name="Dimensional Hazards",
             value="• Reality may become unstable\n"
                   "• Probability laws may not apply\n"
                   "• Items from other dimensions possible\n"
@@ -497,7 +497,7 @@ class AdvancedLootboxCommands:
             description = "New to temporal mechanics"
         
         embed = discord.Embed(
-            title="⏰ TEMPORAL FLUX ANALYSIS",
+            title="TEMPORAL FLUX ANALYSIS",
             description=f"**User:** {target_user.display_name}\n"
                        f"**Status:** {status}\n"
                        f"**Description:** {description}",
@@ -505,7 +505,7 @@ class AdvancedLootboxCommands:
         )
         
         embed.add_field(
-            name="🌀 Temporal Metrics",
+            name="Temporal Metrics",
             value=f"**Flux Level:** {temporal_flux:.2%}\n"
                   f"**Time Distortion:** {temporal_flux * 100:.1f}%\n"
                   f"**Chronology Stability:** {(1 - temporal_flux) * 100:.1f}%",
@@ -515,7 +515,7 @@ class AdvancedLootboxCommands:
         # Add temporal effects
         if temporal_flux > 0.7:
             embed.add_field(
-                name="⚡ High Flux Effects",
+                name="High Flux Effects",
                 value="• Past losses influence future wins\n"
                       "• Temporal echoes in probability\n"
                       "• Time-displaced rewards\n"
@@ -524,7 +524,7 @@ class AdvancedLootboxCommands:
             )
         elif temporal_flux > 0.4:
             embed.add_field(
-                name="🔮 Moderate Flux Effects",
+                name="Moderate Flux Effects",
                 value="• Slight temporal influence\n"
                       "• Minor time distortions\n"
                       "• Temporal probability shifts\n"
@@ -560,8 +560,8 @@ class AdvancedLootboxCommands:
                        "**Override Effects:**\n"
                        "🤖 AI-controlled probability enhancement\n"
                        "🧠 Neural network optimization\n"
-                       "⚡ Synaptic gambling pattern analysis\n"
-                       "🔮 Behavioral prediction algorithms",
+                       "Synaptic gambling pattern analysis\n"
+                       "Behavioral prediction algorithms",
             color=0x00CED1
         )
         
@@ -575,7 +575,7 @@ class AdvancedLootboxCommands:
         )
         
         embed.add_field(
-            name="⚠️ Override Warning",
+            name="Override Warning",
             value="Neural override may cause:\n"
                   "• Altered decision-making patterns\n"
                   "• Enhanced risk assessment\n"
@@ -595,7 +595,7 @@ class QuantumLootboxOpenView(discord.ui.View):
         self.lootbox = lootbox
         self.quantum_chances = quantum_chances
         
-    @discord.ui.button(label="🌌 Quantum Open", style=discord.ButtonStyle.primary, emoji="⚡")
+    @discord.ui.button(label="🌌 Quantum Open", style=discord.ButtonStyle.primary, emoji="")
     async def quantum_open(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Quantum-enhanced lootbox opening"""
         try:
@@ -638,17 +638,17 @@ class QuantumLootboxOpenView(discord.ui.View):
             # Add quantum effects description
             quantum_effects = []
             if selected_prize['rarity'] in ['legendary', 'mythic']:
-                quantum_effects.append("⚡ Lightning effects applied")
-                quantum_effects.append("🌊 Energy pulse generated")
+                quantum_effects.append("Lightning effects applied")
+                quantum_effects.append("Energy pulse generated")
             
             if selected_prize['rarity'] == 'mythic':
-                quantum_effects.append("🌀 Dimensional rift opened")
-                quantum_effects.append("👁️ Consciousness field activated")
-                quantum_effects.append("⏰ Time distortion applied")
+                quantum_effects.append("Dimensional rift opened")
+                quantum_effects.append("Consciousness field activated")
+                quantum_effects.append("Time distortion applied")
             
             if quantum_effects:
                 embed.add_field(
-                    name="🔮 Quantum Effects Applied",
+                    name="Quantum Effects Applied",
                     value="\n".join(quantum_effects),
                     inline=False
                 )

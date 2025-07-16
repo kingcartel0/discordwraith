@@ -344,18 +344,18 @@ class QuantumLootboxSystem:
         recommendations = []
         
         if state['quantum_entanglement'] < 0.3:
-            recommendations.append("🔮 Open more lootboxes to increase quantum entanglement")
+            recommendations.append("Open more lootboxes to increase quantum entanglement")
         
         if state['reality_anchor'] < 0.2:
-            recommendations.append("⚡ Reality is unstable - expect chaos mode bonuses")
+            recommendations.append("Reality is unstable - expect chaos mode bonuses")
         
         if state['temporal_flux'] > 0.7:
-            recommendations.append("⏰ Temporal flux is high - perfect time for legendary attempts")
+            recommendations.append("Temporal flux is high - perfect time for legendary attempts")
         
         if state['probability_decay'] > 0.5:
-            recommendations.append("🔄 Probability decay detected - consider quantum reset")
+            recommendations.append("Probability decay detected - consider quantum reset")
         
         if state['quantum_coherence'] < 0.3:
-            recommendations.append("💫 Quantum coherence low - take a break to restore balance")
+            recommendations.append("Quantum coherence low - take a break to restore balance")
         
-        return recommendations if recommendations else ["✨ Quantum state is optimal for lootbox opening"]
+        return recommendations if recommendations else ["Quantum state is optimal for lootbox opening"]
