@@ -581,8 +581,8 @@ class LootboxSystem:
         if winning_position < len(reel_items):
             reel_items[winning_position] = final_prize
 
-        # Reduced frame count for better quality and less blur
-        frame_count = 50  # Reduced for smoother rendering and less blur
+        # Optimized frame count for perfect timing and visibility
+        frame_count = 60  # Increased for better arrow visibility and smoother stop
 
         # Pre-calculate the final position where the winning prize should be centered
         final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
@@ -594,34 +594,34 @@ class LootboxSystem:
             # Calculate spin speed with improved easing
             progress = frame / frame_count
 
-            # Ultra-smooth five-phase animation for seamless experience
-            if progress < 0.12:
+            # Enhanced five-phase animation with better arrow stopping visibility
+            if progress < 0.15:
                 # Initial acceleration phase - smoother start
-                speed_multiplier = 1.8 + (progress / 0.12) * 2.2  # Accelerate to 4.0x
-                eased_progress = progress / 0.12
-            elif progress < 0.45:
+                speed_multiplier = 1.5 + (progress / 0.15) * 2.5  # Accelerate to 4.0x
+                eased_progress = progress / 0.15
+            elif progress < 0.50:
                 # Fast spinning phase with consistent speed
-                speed_multiplier = 4.0  # Faster consistent speed
-                eased_progress = 0.12 + (progress - 0.12) * 0.33
+                speed_multiplier = 4.0  # Fast consistent speed
+                eased_progress = 0.15 + (progress - 0.15) * 0.35
             elif progress < 0.75:
                 # Gradual deceleration phase
-                decel_progress = (progress - 0.45) / 0.3
-                # Ultra-smooth deceleration curve
-                speed_multiplier = 4.0 * (1 - decel_progress * 0.65)  # Slow down to 1.4x
-                eased_progress = 0.45 + decel_progress * 0.3
-            elif progress < 0.92:
-                # Fine deceleration phase
-                fine_decel_progress = (progress - 0.75) / 0.17
+                decel_progress = (progress - 0.50) / 0.25
+                # Smooth deceleration curve
+                speed_multiplier = 4.0 * (1 - decel_progress * 0.7)  # Slow down to 1.2x
+                eased_progress = 0.50 + decel_progress * 0.25
+            elif progress < 0.90:
+                # Fine deceleration phase - more visible
+                fine_decel_progress = (progress - 0.75) / 0.15
                 # Smooth transition to final phase
-                speed_multiplier = 1.4 * (1 - fine_decel_progress * 0.8)  # Slow to 0.28x
-                eased_progress = 0.75 + fine_decel_progress * 0.17
+                speed_multiplier = 1.2 * (1 - fine_decel_progress * 0.85)  # Slow to 0.18x
+                eased_progress = 0.75 + fine_decel_progress * 0.15
             else:
-                # Final precision landing phase - ultra-smooth
-                land_progress = (progress - 0.92) / 0.08
+                # Final precision landing phase - very slow for visibility
+                land_progress = (progress - 0.90) / 0.10
                 # Ultra-smooth exponential ease-out
-                ease_curve = 1 - (1 - land_progress) ** 6
-                speed_multiplier = 0.28 * (1 - ease_curve)  # Nearly stop
-                eased_progress = 0.92 + land_progress * 0.08
+                ease_curve = 1 - (1 - land_progress) ** 8
+                speed_multiplier = 0.18 * (1 - ease_curve)  # Nearly stop
+                eased_progress = 0.90 + land_progress * 0.10
 
             # Calculate movement distance for this frame
             item_total_width = self.item_width + self.item_spacing
@@ -836,38 +836,64 @@ class LootboxSystem:
             gradient.paste((40, 40, 60, alpha), (0, y, self.reel_width, y + 1))
         img.paste(gradient, (0, 0))
 
-        # Draw ultra-premium selection indicator with dynamic effects
+        # Draw prominent golden arrow selector - ALWAYS VISIBLE
         center_x = self.reel_width // 2
-        if progress > 0.90 or highlight_winner:  # Ultra-premium indicator when animation is ending
-            # Draw winning selection box with glow effect
-            selection_width = self.item_width + 16
-            selection_height = self.reel_height - 30
-            selection_x = center_x - selection_width // 2
-            selection_y = 15
-
-            # Draw outer glow effect
-            for i in range(3):
-                glow_alpha = 100 - (i * 30)
-                draw.rectangle([(selection_x - i*2, selection_y - i*2), 
-                              (selection_x + selection_width + i*2, selection_y + selection_height + i*2)], 
-                              outline=(255, 215, 0, glow_alpha), width=2)
-
-            # Draw main selection box outline with premium gold
-            draw.rectangle([(selection_x, selection_y), (selection_x + selection_width, selection_y + selection_height)], 
-                          outline=(255, 215, 0, 255), width=5)  # Thicker gold outline
-
-            # Draw animated center line with pulse effect
-            pulse_intensity = int(180 + 75 * abs(progress - 0.97) * 30)  # Pulse effect
-            draw.line([(center_x, 0), (center_x, self.reel_height)], 
-                     fill=(255, 215, 0, pulse_intensity), width=3)
+        
+        # Calculate glow intensity based on progress
+        if progress > 0.85:
+            # Maximum glow when nearly stopped
+            glow_intensity = 255
+            arrow_size = 25
+            box_thickness = 6
         elif progress > 0.5:
-            # Subtle indicator during deceleration
-            draw.line([(center_x, 0), (center_x, self.reel_height)], 
-                     fill=(255, 255, 255, 120), width=2)
+            # Moderate glow during deceleration
+            glow_intensity = 200
+            arrow_size = 20
+            box_thickness = 4
         else:
-            # Very subtle indicator during fast spinning
-            draw.line([(center_x, 0), (center_x, self.reel_height)], 
-                     fill=(255, 255, 255, 60), width=1)
+            # Base glow during fast spinning
+            glow_intensity = 150
+            arrow_size = 15
+            box_thickness = 3
+
+        # Draw selection box with golden glow
+        selection_width = self.item_width + 20
+        selection_height = self.reel_height - 30
+        selection_x = center_x - selection_width // 2
+        selection_y = 15
+
+        # Multiple glow layers for premium effect
+        for i in range(4):
+            glow_alpha = max(50, glow_intensity - (i * 40))
+            draw.rectangle([(selection_x - i*3, selection_y - i*3), 
+                          (selection_x + selection_width + i*3, selection_y + selection_height + i*3)], 
+                          outline=(255, 215, 0, glow_alpha), width=2)
+
+        # Main selection box outline
+        draw.rectangle([(selection_x, selection_y), (selection_x + selection_width, selection_y + selection_height)], 
+                      outline=(255, 215, 0, 255), width=box_thickness)
+
+        # Draw prominent golden arrow pointing down at selection
+        arrow_y = 5
+        arrow_points = [
+            (center_x, arrow_y + arrow_size),  # Bottom point
+            (center_x - arrow_size//2, arrow_y),  # Top left
+            (center_x + arrow_size//2, arrow_y)   # Top right
+        ]
+        
+        # Draw arrow with glow effect
+        for i in range(3):
+            arrow_glow_alpha = max(100, glow_intensity - (i * 50))
+            arrow_outline = [(x + i, y + i) for x, y in arrow_points]
+            draw.polygon(arrow_outline, fill=(255, 215, 0, arrow_glow_alpha))
+        
+        # Main arrow
+        draw.polygon(arrow_points, fill=(255, 215, 0, 255))
+
+        # Center line with pulsing effect
+        pulse_alpha = max(120, glow_intensity - 40)
+        draw.line([(center_x, 0), (center_x, self.reel_height)], 
+                 fill=(255, 215, 0, pulse_alpha), width=3)
 
         # Draw items
         for i, item in enumerate(items):
