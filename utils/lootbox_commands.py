@@ -58,7 +58,7 @@ class LootboxCommands:
 
                 if not lootboxes:
                     await interaction.followup.send(
-                        "❌ No lootboxes are available in this server!\n"
+                        "No lootboxes are available in this server!\n"
                         "Ask a bot manager to create some lootboxes first.",
                         ephemeral=True
                     )
@@ -256,7 +256,7 @@ class LootboxCommands:
 
         if not lootboxes:
             await interaction.followup.send(
-                "❌ No lootboxes are available in this server!\n"
+                "No lootboxes are available in this server!\n"
                 "Ask a bot manager to create some lootboxes first.",
                 ephemeral=True
             )
@@ -305,7 +305,8 @@ class LootboxCommands:
 
             if not lootboxes:
                 await interaction.followup.send(
-                    "❌ No lootboxes found! Create a lootbox first using `/lootbox manage`.",
+                    "No lootboxes are available in this server!\n"
+                    "Create a lootbox first using `/lootbox manage`.",
                     ephemeral=True
                 )
                 return

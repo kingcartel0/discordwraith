@@ -775,14 +775,6 @@ class LootboxSystem:
             alpha = int(150 * (1 - progress))
             draw.ellipse([(x, y), (x + size, y + size)], 
                         fill=(255, 215, 0, alpha))
-(0, img.width)
-            y = random.randint(0, img.height)
-            size = random.randint(2, 6)
-
-            # Golden particles
-            alpha = int(150 * (1 - progress))
-            draw.ellipse([(x, y), (x + size, y + size)], 
-                        fill=(255, 215, 0, alpha))
 
     async def create_final_screenshot(self, reel_items: List[dict], final_offset: float, final_prize: dict) -> bytes:
         """Create a beautiful screenshot of the winning card with premium effects"""

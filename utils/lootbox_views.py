@@ -745,9 +745,7 @@ class CreateLootboxModal(discord.ui.Modal):
             required=True
         )
 
-        self.image_url_input = discord.ui.TextInput(
-            label="```python
-Custom Image URL (optional)",
+        self.image_url_input = discord.ui.Custom Image URL (optional)",
             placeholder="https://example.com/image.png",
             max_length=200,
             required=False
@@ -902,8 +900,8 @@ class LootboxSelectView(discord.ui.View):
                 )
             else:
                 embed.add_field(
-                    name="📝 No Prizes Yet",
-                    value="Click '➕ Add Prize' to add your first prize!",
+                    name="No Prizes Yet",
+                    value="Click 'Add Prize' to add your first prize!",
                     inline=False
                 )
 
