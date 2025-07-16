@@ -13,18 +13,18 @@ class LootboxOpenView(discord.ui.View):
         self.lootbox_config = lootbox_config
         self.user = user
         self.is_opening = False
-        
+
         # Currency configuration for unified currency system
         self.currency_config = CurrencyConfig()
-        
+
         # Add the view to the bot's persistent views
         if hasattr(lootbox_system, 'bot'):
             lootbox_system.bot.add_view(self)
-        
+
     @discord.ui.button(label="[OPEN] Open Lootbox", style=discord.ButtonStyle.primary, custom_id="lootbox_open_button")
     async def open_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
         print(f"DEBUG: Lootbox button clicked by user {interaction.user.id}")
-        
+
         # IMMEDIATE response within 3 seconds to prevent Discord timeout
         try:
             if not interaction.response.is_done():
@@ -41,7 +41,7 @@ class LootboxOpenView(discord.ui.View):
         except Exception as e:
             print(f"DEBUG: Error deferring interaction: {e}")
             return
-            
+
         # Quick user validation
         if interaction.user.id != self.user.id:
             try:
@@ -49,16 +49,16 @@ class LootboxOpenView(discord.ui.View):
             except:
                 pass
             return
-            
+
         if self.is_opening:
             try:
                 await interaction.followup.send("Please wait for the current opening to finish!", ephemeral=True)
             except:
                 pass
             return
-            
+
         self.is_opening = True
-        
+
         # Perform opening in background task to avoid blocking
         try:
             print(f"DEBUG: Starting perform_opening for user {interaction.user.id}")
@@ -72,12 +72,12 @@ class LootboxOpenView(discord.ui.View):
                 pass
         finally:
             self.is_opening = False
-        
+
     async def perform_opening(self, interaction: discord.Interaction):
         """Perform the lootbox opening with sophisticated animation"""
         try:
             print(f"DEBUG: perform_opening started for user {interaction.user.id}")
-            
+
             # Send opening message with spinning animation
             opening_embed = discord.Embed(
                 title="[OPENING] Opening Lootbox",
@@ -85,11 +85,11 @@ class LootboxOpenView(discord.ui.View):
                 color=0xFFD700
             )
             opening_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-            
+
             print(f"DEBUG: Sending opening message...")
             opening_message = await interaction.followup.send(embed=opening_embed, ephemeral=False)
             print(f"DEBUG: Opening message sent successfully")
-            
+
             # Use the new comprehensive opening system with fallback
             try:
                 print(f"DEBUG: Calling lootbox_system.open_lootbox...")
@@ -97,7 +97,7 @@ class LootboxOpenView(discord.ui.View):
                     self.user.id, interaction.guild_id, self.lootbox_config['id']
                 )
                 print(f"DEBUG: open_lootbox returned: {result}")
-                
+
                 # Try animated result first, fallback to immediate if it fails
                 try:
                     print(f"DEBUG: Attempting animated result...")
@@ -107,7 +107,7 @@ class LootboxOpenView(discord.ui.View):
                     print(f"DEBUG: Animated result failed: {anim_error}, falling back to immediate result")
                     await self.show_immediate_result(interaction, opening_message, result)
                     print(f"DEBUG: Immediate result fallback completed")
-                
+
             except ValueError as e:
                 print(f"DEBUG: ValueError in opening: {e}")
                 # Handle expected errors (insufficient balance, daily limit, etc.)
@@ -116,19 +116,19 @@ class LootboxOpenView(discord.ui.View):
                     description=str(e),
                     color=0xFF0000
                 ))
-                
+
         except Exception as e:
             print(f"DEBUG: Exception in perform_opening: {e}")
             await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
         finally:
             self.is_opening = False
-    
+
     async def show_immediate_result(self, interaction: discord.Interaction, message: discord.Message, result: dict):
         """Show immediate lootbox result without timeout issues"""
         try:
             # Debug: Check what we got in the result
             print(f"DEBUG: Result data: {result}")
-            
+
             if not result or 'prize' not in result:
                 await message.edit(embed=discord.Embed(
                     title="❌ Error",
@@ -136,7 +136,7 @@ class LootboxOpenView(discord.ui.View):
                     color=0xFF0000
                 ))
                 return
-                
+
             prize = result['prize']
             if not prize:
                 await message.edit(embed=discord.Embed(
@@ -145,25 +145,25 @@ class LootboxOpenView(discord.ui.View):
                     color=0xFF0000
                 ))
                 return
-            
+
             print(f"DEBUG: Prize data: {prize}")
-            
+
             rarity = self.lootbox_system.rarities.get(prize['rarity'], self.lootbox_system.rarities['common'])
-            
+
             # Create result embed with rarity colors
             result_embed = discord.Embed(
                 title="[SUCCESS] Lootbox Opened!",
                 description=f"**{self.user.mention}** opened a **{result['lootbox_name']}** lootbox!",
                 color=rarity['color']
             )
-            
+
             # Add prize information
             result_embed.add_field(
                 name=f"[WINNER] Prize Won: {prize['name']}",
                 value=f"**Rarity:** {rarity['name']}\n**Type:** {prize['prize_type'].title()}",
                 inline=False
             )
-            
+
             # Add prize details based on type
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
@@ -194,7 +194,7 @@ class LootboxOpenView(discord.ui.View):
                     value="You received nothing this time, but keep trying!",
                     inline=True
                 )
-            
+
             # Add remaining opens info
             if 'remaining_opens' in result and result['remaining_opens'] >= 0:
                 result_embed.add_field(
@@ -202,12 +202,12 @@ class LootboxOpenView(discord.ui.View):
                     value=f"Remaining opens today: **{result['remaining_opens']}**",
                     inline=True
                 )
-            
+
             result_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
             result_embed.set_footer(text=f"Cost: {result.get('cost_paid', 0):.8f} {self.lootbox_system.get_currency_display_name()}")
-            
+
             await message.edit(embed=result_embed)
-            
+
         except Exception as e:
             print(f"DEBUG: Error in show_immediate_result: {e}")
             await message.edit(embed=discord.Embed(
@@ -215,12 +215,12 @@ class LootboxOpenView(discord.ui.View):
                 description=f"Failed to display result: {str(e)}",
                 color=0xFF0000
             ))
-            
+
     async def show_animated_result(self, interaction: discord.Interaction, message: discord.Message, result: dict):
         """Show the animated lootbox result with sophisticated animations"""
         try:
             print(f"DEBUG: show_animated_result called with result keys: {list(result.keys()) if result else 'None'}")
-            
+
             # First, show the spinning animation if available
             animation_displayed = False
             if result.get('animation_gif'):
@@ -228,19 +228,19 @@ class LootboxOpenView(discord.ui.View):
                 try:
                     # Create spinning animation embed
                     spinning_embed = discord.Embed(
-                        title="[SPINNING] Spinning Lootbox",
+                        title="🎰 Opening Lootbox",
                         description=f"**{self.user.mention}** is opening a **{result['lootbox_name']}** lootbox...",
                         color=0xFFD700
                     )
                     spinning_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-                    
+
                     # Try to upload GIF to CDN or use Discord attachment
                     from utils.image_host import ImageHostManager
                     image_host = ImageHostManager()
-                    
+
                     gif_size = len(result['animation_gif'])
                     print(f"DEBUG: Animated GIF size: {gif_size/1024/1024:.1f}MB")
-                    
+
                     try:
                         cdn_url = await image_host.upload_lootbox_animation(result['animation_gif'])
                         if cdn_url:
@@ -264,10 +264,10 @@ class LootboxOpenView(discord.ui.View):
                                 animation_displayed = True
                             except Exception as attach_error:
                                 print(f"DEBUG: Discord attachment failed: {attach_error}")
-                        
+
                 except Exception as spin_error:
                     print(f"DEBUG: Error showing spinning animation: {spin_error}")
-            
+
             # Wait for animation to play if shown
             if animation_displayed:
                 print(f"DEBUG: Waiting for animation to play...")
@@ -276,34 +276,34 @@ class LootboxOpenView(discord.ui.View):
             else:
                 print(f"DEBUG: No animation displayed, proceeding to winner...")
                 await asyncio.sleep(1.0)
-            
+
             # Get prize information
             if not result or 'prize' not in result:
                 print(f"DEBUG: Missing prize data in result")
                 raise ValueError("Missing result data - no prize information found")
-                
+
             prize = result['prize']
             if not prize:
                 print(f"DEBUG: Prize is None or empty")
                 raise ValueError("Missing prize data")
-                
+
             print(f"DEBUG: Prize data: {prize}")
             rarity = self.lootbox_system.rarities.get(prize['rarity'], self.lootbox_system.rarities['common'])
-            
+
             # Create WINNER display with clear prize information
             winner_embed = discord.Embed(
                 title="[WINNER] LOOTBOX WINNER!",
                 description=f"**{self.user.mention}** won from **{result['lootbox_name']}**!",
                 color=rarity['color']
             )
-            
+
             # Add the prize they won prominently
             winner_embed.add_field(
                 name=f"[PRIZE] **{prize['name']}**",
                 value=f"**Rarity:** {rarity['name']} ({rarity['chance']}% chance)\n**Description:** {prize['description']}",
                 inline=False
             )
-            
+
             # Add what they actually received
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
@@ -334,31 +334,31 @@ class LootboxOpenView(discord.ui.View):
                     value="**Nothing** - Better luck next time!",
                     inline=True
                 )
-            
+
             # Add cost and remaining info
             winner_embed.add_field(
                 name="Cost",
                 value=f"{result['cost_paid']:.8f} {result['currency']}",
                 inline=True
             )
-            
+
             winner_embed.add_field(
                 name="Remaining Today",
                 value=f"{result['remaining_opens']} opens left",
                 inline=True
             )
-            
+
             winner_embed.set_footer(text=f"Rarity: {rarity['name']} • Type: {prize['prize_type'].title()}")
             winner_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-            
+
             print(f"DEBUG: About to generate winner card screenshot...")
-            
+
             # Generate winner card screenshot
             winner_card_data = None
             try:
                 from utils.prize_card_generator import PrizeCardGenerator
                 card_generator = PrizeCardGenerator()
-                
+
                 # Create winner card with server banner background
                 winner_card_data = card_generator.create_winner_card(
                     prize=prize,
@@ -369,31 +369,31 @@ class LootboxOpenView(discord.ui.View):
                 print(f"DEBUG: Winner card generated successfully")
             except Exception as card_error:
                 print(f"DEBUG: Winner card generation failed: {card_error}")
-            
+
             print(f"DEBUG: About to show winner display...")
             winner_shown = False
-            
+
             # Method 1: Show winner card image using the existing final screenshot system
             try:
                 # Set the guild ID for server banner loading
                 self.lootbox_system.current_guild_id = interaction.guild_id
-                
+
                 # Use the existing lootbox system's final screenshot method
                 final_screenshot = await self.lootbox_system.create_final_screenshot(
                     reel_items=[],  # Not needed for final screenshot
                     final_offset=0.0,  # Not needed for final screenshot
                     final_prize=prize
                 )
-                
+
                 if final_screenshot:
                     print(f"DEBUG: Final screenshot generated successfully")
-                    
+
                     # Try to upload to CDN first
                     try:
                         from utils.image_host import ImageHostManager
                         image_host = ImageHostManager()
                         cdn_url = await image_host.upload_animation(final_screenshot)
-                        
+
                         if cdn_url:
                             winner_embed.set_image(url=cdn_url)
                             await message.edit(content="", embed=winner_embed, attachments=[])
@@ -401,10 +401,10 @@ class LootboxOpenView(discord.ui.View):
                             winner_shown = True
                         else:
                             raise Exception("CDN upload failed")
-                            
+
                     except Exception as cdn_error:
                         print(f"DEBUG: CDN upload failed, trying Discord attachment...")
-                        
+
                         # Try Discord attachment
                         try:
                             winner_file = discord.File(
@@ -417,15 +417,15 @@ class LootboxOpenView(discord.ui.View):
                             winner_shown = True
                         except Exception as attach_error:
                             print(f"DEBUG: Discord attachment failed: {attach_error}")
-                            
+
                 else:
                     print(f"DEBUG: Final screenshot generation failed - no data returned")
-                    
+
             except Exception as screenshot_error:
                 print(f"DEBUG: Final screenshot generation failed: {screenshot_error}")
                 import traceback
                 traceback.print_exc()
-            
+
             # Method 2: Fallback to embed only if card failed
             if not winner_shown:
                 try:
@@ -434,7 +434,7 @@ class LootboxOpenView(discord.ui.View):
                     winner_shown = True
                 except Exception as embed_error:
                     print(f"DEBUG: Embed display failed: {embed_error}")
-                    
+
                     # Method 3: Text fallback
                     try:
                         prize_text = f"**WINNER!** {self.user.mention} won **{prize['name']}** ({rarity['name']} rarity)!"
@@ -448,14 +448,14 @@ class LootboxOpenView(discord.ui.View):
                         winner_shown = True
                     except Exception as text_error:
                         print(f"DEBUG: All display methods failed: {text_error}")
-            
+
             if not winner_shown:
                 print(f"DEBUG: CRITICAL - Winner display failed with all methods!")
             else:
                 print(f"DEBUG: Winner display successfully shown!")
-                
+
             print(f"DEBUG: show_animated_result completed successfully")
-                
+
         except Exception as e:
             print(f"DEBUG: Error in show_animated_result: {e}")
             error_embed = discord.Embed(
@@ -471,12 +471,12 @@ class LootboxOpenView(discord.ui.View):
         frames = await self.lootbox_system.generate_spinning_animation(
             interaction.guild_id, self.lootbox_config, final_prize, all_prizes
         )
-        
+
         # Show animation frames
         for i, frame_data in enumerate(frames):
             # Create file from frame data
             file = discord.File(io.BytesIO(frame_data), filename=f"spin_frame_{i}.png")
-            
+
             # Create embed for this frame
             embed = discord.Embed(
                 title=f"Opening {self.lootbox_config['name']}",
@@ -484,7 +484,7 @@ class LootboxOpenView(discord.ui.View):
                 color=0xFFD700
             )
             embed.set_image(url=f"attachment://spin_frame_{i}.png")
-            
+
             # Update message with new frame
             try:
                 await interaction.edit_original_response(
@@ -494,26 +494,26 @@ class LootboxOpenView(discord.ui.View):
                 )
             except:
                 pass  # Continue animation even if one frame fails
-                
+
             # Wait between frames for animation effect
             await asyncio.sleep(0.2)
-            
+
     async def award_prize(self, interaction: discord.Interaction, prize: dict):
         """Award the prize to the user and show final result"""
         # Create result embed
         result_embed = await self.lootbox_system.create_result_embed(
             self.user, self.lootbox_config, prize, self.lootbox_config['cost_amount']
         )
-        
+
         # Award the actual prize
         prize_value = json.loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
-        
+
         if prize['prize_type'] == 'currency':
             self.add_user_balance(
                 self.user.id, interaction.guild_id, 
                 prize_value['currency'], prize_value['amount']
             )
-            
+
         elif prize['prize_type'] == 'role':
             try:
                 role = interaction.guild.get_role(prize_value['role_id'])
@@ -530,14 +530,14 @@ class LootboxOpenView(discord.ui.View):
                     value="Could not award the role. Please contact an admin.",
                     inline=False
                 )
-                
+
         # Show final result
         await interaction.edit_original_response(
             content=f"🎉 **{self.user.mention}** opened a **{self.lootbox_config['name']}** lootbox!",
             embed=result_embed,
             attachments=[]
         )
-        
+
     def get_user_balance(self, user_id: int, guild_id: int, currency: str) -> float:
         """Get user's balance for the specified currency"""
         try:
@@ -567,7 +567,7 @@ class LootboxOpenView(discord.ui.View):
         except Exception as e:
             print(f"Error getting balance: {e}")
             return 0.0
-        
+
     def deduct_user_balance(self, user_id: int, guild_id: int, currency: str, amount: float):
         """Deduct amount from user's balance"""
         try:
@@ -586,7 +586,7 @@ class LootboxOpenView(discord.ui.View):
         except Exception as e:
             print(f"Error deducting balance: {e}")
             # Continue even if deduction fails
-        
+
     def add_user_balance(self, user_id: int, guild_id: int, currency: str, amount: float):
         """Add amount to user's balance"""
         try:
@@ -611,10 +611,10 @@ class LootboxManagementView(discord.ui.View):
         super().__init__(timeout=None)  # No timeout for persistent views
         self.lootbox_system = lootbox_system
         self.guild_id = guild_id
-        
+
         # Currency configuration for unified currency system
         self.currency_config = CurrencyConfig()
-        
+
     @discord.ui.button(label="Create Lootbox", style=discord.ButtonStyle.primary, custom_id="lootbox_create_button")
     async def create_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
@@ -633,7 +633,7 @@ class LootboxManagementView(discord.ui.View):
             import traceback
             traceback.print_exc()
             return
-        
+
     @discord.ui.button(label="Manage Prizes", style=discord.ButtonStyle.secondary, custom_id="lootbox_manage_prizes_button")
     async def manage_prizes(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
@@ -647,7 +647,7 @@ class LootboxManagementView(discord.ui.View):
         except Exception as e:
             print(f"Error managing prizes: {e}")
             return
-        
+
     @discord.ui.button(label="View Statistics", style=discord.ButtonStyle.secondary, emoji="", custom_id="lootbox_view_stats_button")
     async def view_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
@@ -659,7 +659,7 @@ class LootboxManagementView(discord.ui.View):
         except Exception as e:
             print(f"Error viewing statistics: {e}")
             return
-        
+
     @discord.ui.button(label="🗑️ Delete Lootbox", style=discord.ButtonStyle.danger, emoji="🗑️", custom_id="lootbox_delete_button")
     async def delete_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
@@ -673,22 +673,22 @@ class LootboxManagementView(discord.ui.View):
         except Exception as e:
             print(f"Error deleting lootbox: {e}")
             return
-        
+
     async def show_statistics(self, interaction: discord.Interaction):
         """Show lootbox statistics for the guild"""
         # Get all lootboxes
         lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
-        
+
         if not lootboxes:
             await interaction.response.send_message("No lootboxes configured for this server!", ephemeral=True)
             return
-            
+
         embed = discord.Embed(
             title="Lootbox Statistics",
             description=f"Statistics for {len(lootboxes)} lootboxes",
             color=0x00ff00
         )
-        
+
         for lootbox in lootboxes:
             currency_name = self.lootbox_system.currency_config.get_primary_currency_name()
             embed.add_field(
@@ -698,7 +698,7 @@ class LootboxManagementView(discord.ui.View):
                       f"Daily Limit: {lootbox['max_daily_opens']}",
                 inline=True
             )
-            
+
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
 class CreateLootboxModal(discord.ui.Modal):
@@ -706,14 +706,14 @@ class CreateLootboxModal(discord.ui.Modal):
         super().__init__(title="Create New Lootbox")
         self.lootbox_system = lootbox_system
         self.guild_id = guild_id
-        
+
         self.name_input = discord.ui.TextInput(
             label="Lootbox Name",
             placeholder="Enter lootbox name (e.g., 'Common Crate', 'Legendary Box')",
             max_length=50,
             required=True
         )
-        
+
         self.description_input = discord.ui.TextInput(
             label="Description",
             placeholder="Enter description of this lootbox",
@@ -721,43 +721,43 @@ class CreateLootboxModal(discord.ui.Modal):
             max_length=200,
             required=False
         )
-        
+
         self.cost_input = discord.ui.TextInput(
             label="Cost (amount currency)",
             placeholder="0.001 " + self.lootbox_system.currency_config.get_primary_currency_code(),
             max_length=50,
             required=True
         )
-        
+
         self.daily_limit_input = discord.ui.TextInput(
             label="Daily Open Limit",
             placeholder="10",
             max_length=3,
             required=True
         )
-        
+
         self.image_url_input = discord.ui.TextInput(
             label="Custom Image URL (optional)",
             placeholder="https://example.com/image.png",
             max_length=200,
             required=False
         )
-        
+
         self.add_item(self.name_input)
         self.add_item(self.description_input)
         self.add_item(self.cost_input)
         self.add_item(self.daily_limit_input)
         self.add_item(self.image_url_input)
-        
+
     async def on_submit(self, interaction: discord.Interaction):
         try:
             print(f"DEBUG: Lootbox creation started by user {interaction.user.id}")
-            
+
             # Check if interaction is still valid
             if interaction.response.is_done():
                 print("DEBUG: Interaction already done, returning")
                 return
-            
+
             # Parse cost input
             cost_parts = self.cost_input.value.split()
             if len(cost_parts) != 2:
@@ -765,11 +765,11 @@ class CreateLootboxModal(discord.ui.Modal):
                 if not interaction.response.is_done():
                     await interaction.response.send_message(f"❌ Invalid cost format! Use format: `0.001 {self.lootbox_system.currency_config.get_primary_currency_code()}`", ephemeral=True)
                 return
-                
+
             cost_amount = float(cost_parts[0])
             cost_currency = cost_parts[1]
             print(f"DEBUG: Parsed cost: {cost_amount} {cost_currency}")
-            
+
             # Validate currency
             valid_currencies = ['primary_currency', 'cartel_dollars']
             if cost_currency not in valid_currencies:
@@ -777,16 +777,16 @@ class CreateLootboxModal(discord.ui.Modal):
                 if not interaction.response.is_done():
                     await interaction.response.send_message(f"❌ Invalid currency! Use one of: {', '.join(valid_currencies)}", ephemeral=True)
                 return
-            
+
             # Parse daily limit
             daily_limit = int(self.daily_limit_input.value)
             if daily_limit < 1 or daily_limit > 100:
                 print(f"DEBUG: Invalid daily limit: {daily_limit}")
                 await interaction.response.send_message("❌ Daily limit must be between 1 and 100!", ephemeral=True)
                 return
-            
+
             print(f"DEBUG: Creating lootbox with params: guild_id={self.guild_id}, name={self.name_input.value}, description={self.description_input.value}, creator_id={interaction.user.id}, cost_currency={cost_currency}, cost_amount={cost_amount}, daily_limit={daily_limit}")
-            
+
             # Create lootbox
             lootbox_id = await self.lootbox_system.create_lootbox(
                 self.guild_id,
@@ -798,15 +798,15 @@ class CreateLootboxModal(discord.ui.Modal):
                 daily_limit,
                 self.image_url_input.value or None
             )
-            
+
             print(f"DEBUG: Lootbox created successfully with ID: {lootbox_id}")
-            
+
             embed = discord.Embed(
                 title="Lootbox Created Successfully!",
                 description=f"**{self.name_input.value}** has been created.",
                 color=0x00ff00
             )
-            
+
             currency_name = self.lootbox_system.currency_config.get_primary_currency_name()
             embed.add_field(
                 name="Configuration",
@@ -815,15 +815,15 @@ class CreateLootboxModal(discord.ui.Modal):
                       f"ID: {lootbox_id}",
                 inline=False
             )
-            
+
             embed.add_field(
                 name="Next Steps",
                 value="Use the **Manage Prizes** button to add prizes to your lootbox!",
                 inline=False
             )
-            
+
             await interaction.response.send_message(embed=embed, ephemeral=True)
-            
+
         except ValueError as e:
             print(f"DEBUG: ValueError in lootbox creation: {e}")
             if not interaction.response.is_done():
@@ -841,50 +841,50 @@ class LootboxSelectView(discord.ui.View):
         self.lootbox_system = lootbox_system
         self.guild_id = guild_id
         self.action = action
-        
+
         # Add placeholder select with custom ID
         self.select = discord.ui.Select(placeholder="Select a lootbox...", custom_id=f"lootbox_select_{action}")
         self.select.callback = self.select_callback
         self.add_item(self.select)
-        
+
     async def select_callback(self, interaction: discord.Interaction):
         if self.select.values[0] == "none":
             await interaction.response.send_message("No lootboxes available!", ephemeral=True)
             return
-            
+
         lootbox_id = int(self.select.values[0])
-        
+
         if self.action == "prizes":
             # Get lootbox config
             lootbox_config = await self.lootbox_system.get_lootbox_config_by_id(lootbox_id)
             if not lootbox_config:
                 await interaction.response.send_message("Lootbox not found!", ephemeral=True)
                 return
-                
+
             # Show prize management view
             from utils.lootbox_prize_management import PrizeManagementView
             prize_view = PrizeManagementView(self.lootbox_system, self.guild_id, lootbox_id)
-            
+
             # Get current prizes for display
             prizes = await self.lootbox_system.get_lootbox_prizes(lootbox_id)
-            
+
             embed = discord.Embed(
                 title=f"Prize Management - {lootbox_config['name']}",
                 description=f"Manage prizes for this lootbox\n\n**Current Prizes:** {len(prizes)}",
                 color=discord.Color.gold()
             )
-            
+
             if prizes:
                 # Show rarity distribution
                 rarity_counts = {}
                 for prize in prizes:
                     rarity = prize['rarity']
                     rarity_counts[rarity] = rarity_counts.get(rarity, 0) + 1
-                    
+
                 rarity_text = []
                 for rarity, count in rarity_counts.items():
                     rarity_text.append(f"{rarity.title()}: {count}")
-                    
+
                 embed.add_field(
                     name="Rarity Distribution",
                     value="\n".join(rarity_text),
@@ -896,16 +896,16 @@ class LootboxSelectView(discord.ui.View):
                     value="Click '➕ Add Prize' to add your first prize!",
                     inline=False
                 )
-            
+
             await interaction.response.send_message(embed=embed, view=prize_view, ephemeral=True)
-            
+
         elif self.action == "delete":
             await interaction.response.send_message("Delete functionality coming soon!", ephemeral=True)
-            
+
     async def update_options(self):
         """Update the select options with current lootboxes"""
         lootboxes = await self.lootbox_system.get_guild_lootboxes(self.guild_id)
-        
+
         options = []
         for lootbox in lootboxes:
             options.append(discord.SelectOption(
@@ -913,7 +913,7 @@ class LootboxSelectView(discord.ui.View):
                 description=f"Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}",
                 value=str(lootbox['id'])
             ))
-            
+
         if options:
             self.select.options = options
         else:
@@ -930,28 +930,28 @@ class LootboxHistoryView(discord.ui.View):
         self.lootbox_system = lootbox_system
         self.user_id = user_id
         self.guild_id = guild_id
-        
+
     @discord.ui.button(label="View History", style=discord.ButtonStyle.secondary, custom_id="lootbox_history_button")
     async def view_history(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only view your own history!", ephemeral=True)
             return
-            
+
         history = await self.lootbox_system.get_user_history(self.user_id, self.guild_id)
-        
+
         if not history:
             await interaction.response.send_message("You haven't opened any lootboxes yet!", ephemeral=True)
             return
-            
+
         embed = discord.Embed(
             title="Your Lootbox History",
             description=f"Recent openings (last {len(history)})",
             color=0x00ff00
         )
-        
+
         for entry in history:
             rarity_info = self.lootbox_system.rarities.get(entry['rarity'], {'name': 'Unknown', 'color': 0x808080})
-            
+
             embed.add_field(
                 name=f"{entry['lootbox_name']}",
                 value=f"**{entry['prize_name']}** ({rarity_info['name']})\n"
@@ -959,5 +959,5 @@ class LootboxHistoryView(discord.ui.View):
                       f"{entry['opened_at'][:16]}",
                 inline=True
             )
-            
+
         await interaction.response.send_message(embed=embed, ephemeral=True)
