@@ -302,9 +302,11 @@ class LootboxSystem:
         conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
 
+        # Strip whitespace and ensure case-insensitive matching
+        name = name.strip()
         cursor.execute('''
             SELECT * FROM lootbox_configs 
-            WHERE guild_id = %s AND LOWER(name) = LOWER(%s) AND enabled = TRUE
+            WHERE guild_id = %s AND LOWER(TRIM(name)) = LOWER(%s) AND enabled = TRUE
         ''', (guild_id, name))
 
         row = cursor.fetchone()
