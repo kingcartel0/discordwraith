@@ -372,10 +372,11 @@ class PrizeCardGenerator:
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_height = rarity_bbox[3] - rarity_bbox[1]
 
-        # Calculate perfect background dimensions
-        padding = 16
-        bg_width = rarity_width + padding * 2
-        bg_height = rarity_height + padding * 2  # Add padding to top and bottom
+        # Calculate perfect background dimensions - reduced height for smaller oval
+        padding_horizontal = 16
+        padding_vertical = 10  # Reduced vertical padding for smaller height
+        bg_width = rarity_width + padding_horizontal * 2
+        bg_height = rarity_height + padding_vertical * 2  # Smaller oval height
 
         # Perfect horizontal centering for background
         bg_x1 = (self.card_width - bg_width) // 2
@@ -383,9 +384,9 @@ class PrizeCardGenerator:
         bg_x2 = bg_x1 + bg_width
         bg_y2 = bg_y1 + bg_height
 
-        # Draw rarity background with consistent styling
+        # Draw rarity background with consistent styling and smaller radius for reduced height
         draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
-                             radius=15, fill=self.hex_to_rgb(colors['accent']))
+                             radius=12, fill=self.hex_to_rgb(colors['accent']))
 
         # Perfect mathematical centering for rarity text - calculate true center
         bg_center_x = bg_x1 + bg_width // 2
@@ -393,8 +394,8 @@ class PrizeCardGenerator:
 
         # Calculate text position from center point with precise vertical centering
         rarity_x = bg_center_x - rarity_width // 2
-        # Adjust vertical position to be perfectly centered in the oval
-        rarity_text_y = bg_center_y - rarity_height // 2 - 1  # Move up by 1 pixel for better centering
+        # Perfect vertical centering - no additional offset needed
+        rarity_text_y = bg_center_y - rarity_height // 2
 
         # Draw rarity text with perfect vertical and horizontal centering
         draw.text((rarity_x, rarity_text_y), rarity_text, 
@@ -690,14 +691,15 @@ class PrizeCardGenerator:
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_height = rarity_bbox[3] - rarity_bbox[1]
 
-        # Consistent rarity background sizing
-        padding = 16
-        bg_width = rarity_width + padding * 2
-        bg_height = rarity_height + padding * 2
+        # Consistent rarity background sizing - reduced height for smaller oval
+        padding_horizontal = 16
+        padding_vertical = 10  # Reduced vertical padding for smaller height
+        bg_width = rarity_width + padding_horizontal * 2
+        bg_height = rarity_height + padding_vertical * 2  # Smaller oval height
 
         # Perfect horizontal centering for background
         bg_x1 = (self.card_width - bg_width) // 2
-        bg_y1 = rarity_y - padding // 2
+        bg_y1 = rarity_y
         bg_x2 = bg_x1 + bg_width
         bg_y2 = bg_y1 + bg_height
 
@@ -711,7 +713,7 @@ class PrizeCardGenerator:
 
         # Calculate text position from center point with precise vertical centering
         rarity_x = bg_center_x - rarity_width // 2
-        rarity_text_y = bg_center_y - rarity_height // 2 - 1  # Move up by 1 pixel for better centering
+        rarity_text_y = bg_center_y - rarity_height // 2  # Perfect vertical centering
 
         # Rarity text with perfect centering
         draw.text((rarity_x, rarity_text_y), rarity_text, 

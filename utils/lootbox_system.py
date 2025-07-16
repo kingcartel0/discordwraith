@@ -870,46 +870,62 @@ class LootboxSystem:
             if guild_id and guild_id != 0:
                 if hasattr(self, 'bot') and self.bot and hasattr(self.bot, 'get_guild'):
                     guild = self.bot.get_guild(guild_id)
-                    if guild and guild.icon:
-                        import aiohttp
-                        async with aiohttp.ClientSession() as session:
-                            icon_url = str(guild.icon.url)
-                            async with session.get(icon_url) as resp:
-                                if resp.status == 200:
-                                    icon_data = await resp.read()
-                                    guild_icon = Image.open(io.BytesIO(icon_data))
-                                    
-                                    # Create large blurred background banner
-                                    banner_size = min(screenshot_width, screenshot_height)
-                                    guild_icon = guild_icon.resize((banner_size, banner_size), Image.Resampling.LANCZOS)
-                                    guild_icon = guild_icon.convert('RGBA')
-                                    
-                                    # Apply heavy blur for background effect
-                                    from PIL import ImageFilter
-                                    guild_icon = guild_icon.filter(ImageFilter.GaussianBlur(radius=20))
-                                    
-                                    # Make it very transparent and position as full background
-                                    icon_alpha = guild_icon.copy()
-                                    icon_alpha.putalpha(40)  # Subtle blurred background
-                                    
-                                    # Center it perfectly in the background
-                                    icon_x = (screenshot_width - banner_size) // 2
-                                    icon_y = (screenshot_height - banner_size) // 2
-                                    img.paste(icon_alpha, (icon_x, icon_y), icon_alpha)
-                                    print(f"DEBUG: Added heavily blurred guild banner as background")
-                                    
-                                    # Add subtle gradient overlay for depth
-                                    gradient_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
-                                    gradient_draw = ImageDraw.Draw(gradient_overlay)
-                                    
-                                    for y in range(screenshot_height):
-                                        alpha = int(60 * (y / screenshot_height))  # Darker at bottom
-                                        gradient_draw.line([(0, y), (screenshot_width, y)], fill=(0, 0, 0, alpha))
-                                    
-                                    img = Image.alpha_composite(img, gradient_overlay)
-                                    
+                    if guild:
+                        # Try banner first, then fallback to icon
+                        banner_url = None
+                        if guild.banner:
+                            banner_url = str(guild.banner.url)
+                            print(f"DEBUG: Using guild banner: {banner_url}")
+                        elif guild.icon:
+                            banner_url = str(guild.icon.url)
+                            print(f"DEBUG: Using guild icon as fallback: {banner_url}")
+                        
+                        if banner_url:
+                            import aiohttp
+                            async with aiohttp.ClientSession() as session:
+                                async with session.get(banner_url) as resp:
+                                    if resp.status == 200:
+                                        banner_data = await resp.read()
+                                        guild_banner = Image.open(io.BytesIO(banner_data))
+                                        
+                                        # Convert to RGBA if needed
+                                        if guild_banner.mode != 'RGBA':
+                                            guild_banner = guild_banner.convert('RGBA')
+                                        
+                                        # Resize to cover full background
+                                        guild_banner = guild_banner.resize((screenshot_width, screenshot_height), Image.Resampling.LANCZOS)
+                                        
+                                        # Apply heavy Gaussian blur for background effect
+                                        from PIL import ImageFilter
+                                        guild_banner = guild_banner.filter(ImageFilter.GaussianBlur(radius=15))
+                                        
+                                        # Make it transparent and overlay on background
+                                        banner_alpha = guild_banner.copy()
+                                        banner_alpha.putalpha(60)  # Subtle blurred background
+                                        
+                                        # Paste as full background
+                                        img = Image.alpha_composite(img, banner_alpha)
+                                        print(f"DEBUG: Successfully applied server banner background with Gaussian blur")
+                                        
+                                        # Add subtle gradient overlay for depth and text readability
+                                        gradient_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
+                                        gradient_draw = ImageDraw.Draw(gradient_overlay)
+                                        
+                                        for y in range(screenshot_height):
+                                            alpha = int(40 * (y / screenshot_height))  # Darker at bottom
+                                            gradient_draw.line([(0, y), (screenshot_width, y)], fill=(0, 0, 0, alpha))
+                                        
+                                        img = Image.alpha_composite(img, gradient_overlay)
+                                    else:
+                                        print(f"DEBUG: Failed to download banner: HTTP {resp.status}")
+                        else:
+                            print(f"DEBUG: No banner or icon available for guild")
+                    else:
+                        print(f"DEBUG: Guild not found: {guild_id}")
+                else:
+                    print(f"DEBUG: Bot not available for guild lookup")
         except Exception as e:
-            print(f"DEBUG: Could not add guild banner: {e}")
+            print(f"DEBUG: Error adding guild banner: {e}")
 
         # Calculate perfect card positioning - precisely centered
         card_width = 280
