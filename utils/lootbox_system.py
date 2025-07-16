@@ -780,7 +780,8 @@ class LootboxSystem:
             # Draw winning selection box with glow effect
             selection_width = self.item_width + 16
             selection_height = self.reel_height - 30
-            selection_x = center_x - selection_width // 2
+            selection_x =```python
+ center_x - selection_width // 2
             selection_y = 15
 
             # Draw outer glow effect
@@ -867,12 +868,12 @@ class LootboxSystem:
         # Generate the prize card with AI artwork using the prize card generator
         from utils.prize_card_generator import PrizeCardGenerator
         card_generator = PrizeCardGenerator()
-        
+
         # Create the prize card with AI artwork and proper styling
         try:
             # Use the correct method name and get the actual card with AI artwork
             card_img = await card_generator.create_ai_enhanced_card(final_prize, use_ai_art=True)
-            
+
             if card_img and hasattr(card_img, 'size'):
                 # Resize card to fit our layout
                 card_width, card_height = 280, 420
@@ -893,7 +894,7 @@ class LootboxSystem:
         # Create professional gaming stage background with card
         from utils.stage_generator import StageGenerator
         stage_gen = StageGenerator()
-        
+
         try:
             final_img = await stage_gen.create_winner_stage_background(card_img, final_prize.get('name', 'Unknown'))
             if final_img:
@@ -913,7 +914,7 @@ class LootboxSystem:
 
         # Create base background with dark theme
         img = Image.new('RGBA', (screenshot_width, screenshot_height), (25, 30, 40, 255))
-        
+
         # Add server banner as heavily blurred background element
         banner_applied = False
         try:
@@ -931,7 +932,7 @@ class LootboxSystem:
                         elif hasattr(guild, 'icon') and guild.icon:
                             banner_url = str(guild.icon.with_size(1024).url)  # Get higher resolution
                             print(f"DEBUG: Using guild icon as fallback: {banner_url}")
-                        
+
                         if banner_url:
                             import aiohttp
                             timeout = aiohttp.ClientTimeout(total=10)
@@ -940,42 +941,42 @@ class LootboxSystem:
                                     if resp.status == 200:
                                         banner_data = await resp.read()
                                         guild_banner = Image.open(io.BytesIO(banner_data))
-                                        
+
                                         # Convert to RGBA if needed
                                         if guild_banner.mode != 'RGBA':
                                             guild_banner = guild_banner.convert('RGBA')
-                                        
+
                                         # Resize to cover full background with proper aspect ratio
                                         guild_banner = guild_banner.resize((screenshot_width, screenshot_height), Image.Resampling.LANCZOS)
-                                        
+
                                         # Apply moderate Gaussian blur for background effect (reduced for better visibility)
                                         from PIL import ImageFilter
                                         guild_banner = guild_banner.filter(ImageFilter.GaussianBlur(radius=10))
-                                        
+
                                         # Create alpha version for blending
                                         banner_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
                                         banner_overlay.paste(guild_banner, (0, 0))
-                                        
+
                                         # Apply transparency for MAXIMUM visibility - make banner VERY visible
                                         banner_alpha = []
                                         for pixel in banner_overlay.getdata():
                                             # Increase alpha to 90% for MAXIMUM visibility
                                             banner_alpha.append((pixel[0], pixel[1], pixel[2], int(pixel[3] * 0.9)))
                                         banner_overlay.putdata(banner_alpha)
-                                        
+
                                         # Composite with base background
                                         img = Image.alpha_composite(img, banner_overlay)
                                         banner_applied = True
                                         print(f"DEBUG: Successfully applied server banner background with heavy blur")
-                                        
+
                                         # Add dark gradient overlay for better text contrast
                                         gradient_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
                                         gradient_draw = ImageDraw.Draw(gradient_overlay)
-                                        
+
                                         for y in range(screenshot_height):
                                             alpha = int(60 * (y / screenshot_height))  # Darker gradient at bottom
                                             gradient_draw.line([(0, y), (screenshot_width, y)], fill=(0, 0, 0, alpha))
-                                        
+
                                         img = Image.alpha_composite(img, gradient_overlay)
                                     else:
                                         print(f"DEBUG: Failed to download banner: HTTP {resp.status}")
@@ -1003,12 +1004,12 @@ class LootboxSystem:
         # Generate the prize card with AI artwork using the prize card generator
         from utils.prize_card_generator import PrizeCardGenerator
         card_generator = PrizeCardGenerator()
-        
+
         # Create the prize card with AI artwork and proper styling
         try:
             # Use the correct method name and get the actual card with AI artwork
             card_img = await card_generator.create_ai_enhanced_card(final_prize, use_ai_art=True)
-            
+
             if card_img and hasattr(card_img, 'size'):
                 # Resize card to fit our layout
                 if card_img.size != (card_width, card_height):
@@ -1031,23 +1032,23 @@ class LootboxSystem:
         # Add perfect vertical gleam/shine effect spanning entire card height
         card_gleam = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
         gleam_draw = ImageDraw.Draw(card_gleam)
-        
+
         # Create vertical gleam effect centered on card with multi-layered opacity gradients
         gleam_center_x = card_width // 2
         gleam_width = 60  # Width of the vertical shine band
-        
+
         # Create three opacity layers for smooth gradient effect
         opacity_layers = [
             (220, 12),  # Inner bright layer
             (120, 24),  # Middle medium layer  
             (60, 36)    # Outer subtle layer
         ]
-        
+
         for base_opacity, layer_width in opacity_layers:
             # Create vertical shine spanning entire card height
             for x_offset in range(-layer_width, layer_width + 1):
                 x_pos = gleam_center_x + x_offset
-                
+
                 # Only draw within card bounds
                 if 0 <= x_pos < card_width:
                     # Calculate opacity based on distance from center
@@ -1056,7 +1057,7 @@ class LootboxSystem:
                         # Smooth falloff from center
                         opacity_factor = (1 - (distance_from_center / layer_width)) ** 2
                         final_opacity = int(base_opacity * opacity_factor)
-                        
+
                         if final_opacity > 0:
                             # Draw vertical line spanning entire card height
                             gleam_draw.line(
@@ -1064,17 +1065,17 @@ class LootboxSystem:
                                 fill=(255, 255, 255, final_opacity),
                                 width=1
                             )
-        
+
         # Create a temporary image to composite the gleam effect onto the main image
         gleam_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
         gleam_overlay.paste(card_gleam, (card_x, card_y), card_gleam)
-        
+
         # Apply the gleam overlay with proper blending
         img = Image.alpha_composite(img, gleam_overlay)
 
         # Add perfect text alignment and positioning
         draw = ImageDraw.Draw(img)
-        
+
         # Load premium fonts for perfect text rendering
         try:
             # Large font for WINNER text
@@ -1084,38 +1085,38 @@ class LootboxSystem:
         except:
             winner_font = ImageFont.load_default()
             congrats_font = ImageFont.load_default()
-        
+
         # Calculate perfect text positioning below the card
         text_area_y = card_y + card_height + 20  # Start text below card with spacing
-        
+
         # Create "WINNER!" text with perfect centering and golden glow
         winner_text = "WINNER!"
         winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
         winner_width = winner_bbox[2] - winner_bbox[0]
         winner_x = (screenshot_width - winner_width) // 2  # Perfect horizontal center
         winner_y = text_area_y
-        
+
         # Draw multiple layers for golden glow effect
         glow_offsets = [(-3, -3), (-3, 0), (-3, 3), (0, -3), (0, 3), (3, -3), (3, 0), (3, 3)]
         for offset_x, offset_y in glow_offsets:
             draw.text((winner_x + offset_x, winner_y + offset_y), winner_text, 
                      fill=(255, 215, 0, 120), font=winner_font)  # Golden glow
-        
+
         # Draw main winner text with perfect golden color
         draw.text((winner_x, winner_y), winner_text, fill=(255, 223, 0, 255), font=winner_font)
-        
+
         # Create "CONGRATULATIONS!" text with perfect centering
         congrats_text = "CONGRATULATIONS!"
         congrats_bbox = draw.textbbox((0, 0), congrats_text, font=congrats_font)
         congrats_width = congrats_bbox[2] - congrats_bbox[0]
         congrats_x = (screenshot_width - congrats_width) // 2  # Perfect horizontal center
         congrats_y = winner_y + 60  # Positioned below winner text
-        
+
         # Draw subtle glow for congratulations text
         for offset_x, offset_y in [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]:
             draw.text((congrats_x + offset_x, congrats_y + offset_y), congrats_text, 
                      fill=(200, 200, 200, 80), font=congrats_font)  # Subtle glow
-        
+
         # Draw main congratulations text
         draw.text((congrats_x, congrats_y), congrats_text, fill=(240, 240, 240, 255), font=congrats_font)
 
@@ -1132,15 +1133,15 @@ class LootboxSystem:
     async def create_fallback_prize_card(self, final_prize: dict, card_width: int, card_height: int, rarity: dict) -> Image.Image:
         """Create a fallback prize card with all the prize information when AI generation fails"""
         print(f"DEBUG: Creating fallback prize card for {final_prize.get('name', 'Unknown')}")
-        
+
         # Create card with rarity background
         card_img = Image.new('RGBA', (card_width, card_height), (*self.hex_to_rgb(rarity['color']), 200))
         draw = ImageDraw.Draw(card_img)
-        
+
         # Add border
         border_color = (*self.hex_to_rgb(rarity['glow']), 255)
         draw.rounded_rectangle([(0, 0), (card_width-1, card_height-1)], radius=15, outline=border_color, width=3)
-        
+
         # Load fonts
         try:
             title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 24)
@@ -1150,47 +1151,47 @@ class LootboxSystem:
             title_font = ImageFont.load_default()
             subtitle_font = ImageFont.load_default()
             body_font = ImageFont.load_default()
-        
+
         # Draw rarity indicator at top
         rarity_text = final_prize['rarity'].upper()
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=subtitle_font)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_x = (card_width - rarity_width) // 2
         rarity_y = 20
-        
+
         # Rarity background
         draw.rounded_rectangle([
             (rarity_x - 10, rarity_y - 5),
             (rarity_x + rarity_width + 10, rarity_y + 25)
         ], radius=10, fill=(0, 0, 0, 150))
-        
+
         draw.text((rarity_x, rarity_y), rarity_text, fill='white', font=subtitle_font)
-        
+
         # Draw prize name
         prize_name = final_prize.get('name', 'Unknown Prize')
         name_lines = self._wrap_text_simple(prize_name, card_width - 40, title_font)
         name_y = 80
-        
+
         for line in name_lines:
             line_bbox = draw.textbbox((0, 0), line, font=title_font)
             line_width = line_bbox[2] - line_bbox[0]
             line_x = (card_width - line_width) // 2
             draw.text((line_x, name_y), line, fill='white', font=title_font)
             name_y += 30
-        
+
         # Draw prize description
         description = final_prize.get('description', '')
         if description:
             desc_lines = self._wrap_text_simple(description, card_width - 40, body_font)
             desc_y = name_y + 20
-            
+
             for line in desc_lines[:3]:  # Limit to 3 lines
                 line_bbox = draw.textbbox((0, 0), line, font=body_font)
                 line_width = line_bbox[2] - line_bbox[0]
                 line_x = (card_width - line_width) // 2
                 draw.text((line_x, desc_y), line, fill=(220, 220, 220, 255), font=body_font)
                 desc_y += 20
-        
+
         # Draw prize value at bottom
         prize_value_text = self._format_prize_value(final_prize)
         if prize_value_text:
@@ -1198,15 +1199,15 @@ class LootboxSystem:
             value_width = value_bbox[2] - value_bbox[0]
             value_x = (card_width - value_width) // 2
             value_y = card_height - 60
-            
+
             # Value background
             draw.rounded_rectangle([
                 (value_x - 15, value_y - 5),
                 (value_x + value_width + 15, value_y + 25)
             ], radius=10, fill=(*self.hex_to_rgb(rarity['glow']), 200))
-            
+
             draw.text((value_x, value_y), prize_value_text, fill='white', font=subtitle_font)
-        
+
         print(f"DEBUG: Created fallback card with prize info: {prize_name}")
         return card_img
 
@@ -1215,7 +1216,7 @@ class LootboxSystem:
         words = text.split()
         lines = []
         current_line = ""
-        
+
         for word in words:
             test_line = current_line + " " + word if current_line else word
             bbox = font.getbbox(test_line)
@@ -1225,10 +1226,10 @@ class LootboxSystem:
                 if current_line:
                     lines.append(current_line)
                 current_line = word
-        
+
         if current_line:
             lines.append(current_line)
-        
+
         return lines
 
     def _get_prize_icon(self, prize_type: str) -> str:
@@ -1351,7 +1352,7 @@ class LootboxSystem:
 
         # Draw card background with rarity colors
         card_rect = (card_x, card_y, card_x + card_width, card_y + card_height)
-        
+
         # Rarity background with subtle gradient
         draw.rounded_rectangle(card_rect, radius=12, 
                              fill=(*self.hex_to_rgb(rarity['color']), 200))
@@ -1361,51 +1362,51 @@ class LootboxSystem:
         # Load and display AI artwork for ALL cards
         guild_id = getattr(self, 'current_guild_id', 0)
         lootbox_id = getattr(self, 'current_lootbox_id', 0)
-        
+
         # Try to load AI artwork first
         ai_artwork_displayed = False
         try:
             ai_artwork = await self.ai_artwork.load_artwork_for_card(
                 item, card_width - 10, card_height - 60, guild_id, lootbox_id
             )
-            
+
             if ai_artwork and hasattr(ai_artwork, 'size'):
                 # Position AI artwork in the center of the card
                 artwork_x = card_x + 5
                 artwork_y = card_y + 35  # Leave space for rarity text at top
                 artwork_width = card_width - 10
                 artwork_height = card_height - 70  # Leave space for text top/bottom
-                
+
                 # Resize AI artwork to fit card
                 ai_artwork = ai_artwork.resize((artwork_width, artwork_height), Image.Resampling.LANCZOS)
                 if ai_artwork.mode != 'RGBA':
                     ai_artwork = ai_artwork.convert('RGBA')
-                
+
                 # Apply subtle overlay for text readability
                 overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
                 overlay_draw = ImageDraw.Draw(overlay)
-                
+
                 # Top gradient for rarity text area
                 for y in range(min(25, ai_artwork.height)):
                     alpha = int(120 * (1 - y / 25))
                     overlay_draw.line([(0, y), (ai_artwork.width, y)], 
                                     fill=(0, 0, 0, alpha))
-                
+
                 # Bottom gradient for prize name area  
                 start_y = max(0, ai_artwork.height - 25)
                 for y in range(start_y, ai_artwork.height):
                     alpha = int(120 * ((y - start_y) / 25))
                     overlay_draw.line([(0, y), (ai_artwork.width, y)], 
                                     fill=(0, 0, 0, alpha))
-                
+
                 # Apply overlay
                 ai_artwork = Image.alpha_composite(ai_artwork, overlay)
-                
+
                 # Paste AI artwork onto card
                 draw._image.paste(ai_artwork, (artwork_x, artwork_y), ai_artwork)
                 ai_artwork_displayed = True
                 print(f"DEBUG: Successfully displayed AI artwork for {item.get('name', 'Unknown')}")
-                
+
         except Exception as e:
             print(f"DEBUG: Error loading AI artwork for {item.get('name', 'Unknown')}: {e}")
 
@@ -1426,11 +1427,11 @@ class LootboxSystem:
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=rarity_font)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_height = rarity_bbox[3] - rarity_bbox[1]
-        
+
         # Position rarity text at TOP CENTER of card
         rarity_x = card_x + (card_width - rarity_width) // 2
         rarity_y = card_y + 8  # FIXED: Position at top of card, not below
-        
+
         # Rarity background oval
         rarity_bg_rect = (
             rarity_x - 8, rarity_y - 3,
@@ -1438,7 +1439,7 @@ class LootboxSystem:
         )
         draw.rounded_rectangle(rarity_bg_rect, radius=8, 
                              fill=(*self.hex_to_rgb(rarity['glow']), 200))
-        
+
         # Draw rarity text
         draw.text((rarity_x, rarity_y), rarity_text, fill='white', font=rarity_font)
 
@@ -1447,15 +1448,15 @@ class LootboxSystem:
         # Truncate name if too long
         if len(prize_name) > 15:
             prize_name = prize_name[:12] + "..."
-            
+
         name_bbox = draw.textbbox((0, 0), prize_name, font=name_font)
         name_width = name_bbox[2] - name_bbox[0]
         name_height = name_bbox[3] - name_bbox[1]
-        
+
         # Position name text at BOTTOM CENTER of card  
         name_x = card_x + (card_width - name_width) // 2
         name_y = card_y + card_height - name_height - 8  # FIXED: Position at bottom of card
-        
+
         # Name background oval
         name_bg_rect = (
             name_x - 6, name_y - 2,
@@ -1463,59 +1464,45 @@ class LootboxSystem:
         )
         draw.rounded_rectangle(name_bg_rect, radius=6, 
                              fill=(0, 0, 0, 180))
-        
+
         # Draw prize name
         draw.text((name_x, name_y), prize_name, fill='white', font=name_font)
 
     async def draw_default_item_icon(self, draw, item: dict, x: float, y: float, rarity: dict):
         """Draw default icons based on prize type"""
+        # Create a premium icon based on prize type
+        center_x = int(x)
+        center_y = int(y)
         icon_size = 30
-        icon_x = x + (self.item_width - icon_size) // 2
-        icon_y = y + 5
 
-        # Draw icon background
-        draw.ellipse([(icon_x, icon_y), (icon_x + icon_size, icon_y + icon_size)], 
-                    fill=(*self.hex_to_rgb(rarity['glow']), 120))
+        # Draw icon background circle
+        draw.ellipse([center_x - icon_size//2, center_y - icon_size//2, center_x + icon_size//2, center_y + icon_size//2], 
+                    fill=(*self.hex_to_rgb(rarity['glow']), 150))
 
-        # Draw icon based on prize type
-        if item['prize_type'] == 'currency':
-            # Draw coin icon
-            draw.ellipse([(icon_x + 5, icon_y + 5), (icon_x + icon_size - 5, icon_y + icon_size - 5)], 
-                        fill=(255, 215, 0, 255))
-            draw.text((icon_x + 8, icon_y + 8), "₿", fill=(0, 0, 0, 255))
-        elif item['prize_type'] == 'role':
-            # Draw crown icon
-            crown_points = [
-                (icon_x + 10, icon_y + 20),
-                (icon_x + 15, icon_y + 10),
-                (icon_x + 20, icon_y + 15),
-                (icon_x + 25, icon_y + 8),
-                (icon_x + 30, icon_y + 20),
-                (icon_x + 28, icon_y + 25),
-                (icon_x + 12, icon_y + 25)
-            ]
-            draw.polygon(crown_points, fill=(255, 215, 0, 255))
-        elif item['prize_type'] == 'item':
-            # Draw gift box icon
-            draw.rectangle([(icon_x + 5, icon_y + 10), (icon_x + icon_size - 5, icon_y + icon_size - 5)], 
-                          fill=(139, 69, 19, 255))
-            draw.rectangle([(icon_x + 12, icon_y + 5), (icon_x + 18, icon_y + icon_size - 5)], 
-                          fill=(255, 0, 0, 255))
-        else:
-            # Default star icon
-            star_points = [
-                (icon_x + 15, icon_y + 5),
-                (icon_x + 18, icon_y + 12),
-                (icon_x + 25, icon_y + 12),
-                (icon_x + 20, icon_y + 17),
-                (icon_x + 22, icon_y + 24),
-                (icon_x + 15, icon_y + 20),
-                (icon_x + 8, icon_y + 24),
-                (icon_x + 10, icon_y + 17),
-                (icon_x + 5, icon_y + 12),
-                (icon_x + 12, icon_y + 12)
-            ]
-            draw.polygon(star_points, fill=(*self.hex_to_rgb(rarity['glow']), 255))
+        # Get prize icon character
+        prize_icon = self._get_prize_icon(item.get('prize_type', 'item'))
+
+        # Load font for icon
+        try:
+            icon_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
+        except:
+            icon_font = ImageFont.load_default()
+
+        # Calculate icon text position for perfect centering
+        try:
+            icon_bbox = draw.textbbox((0, 0), prize_icon, font=icon_font)
+            icon_text_width = icon_bbox[2] - icon_bbox[0]
+            icon_text_height = icon_bbox[3] - icon_bbox[1]
+        except:
+            icon_text_width = 8
+            icon_text_height = 12
+
+        # Center the icon text
+        text_x = int(center_x - icon_text_width // 2)
+        text_y = int(center_y - icon_text_height // 2)
+
+        # Draw icon text
+        draw.text((text_x, text_y), prize_icon, fill='white', font=icon_font)
 
     def hex_to_rgb(self, hex_color: str) -> tuple:
         """Convert hex color to RGB tuple"""
@@ -1911,9 +1898,9 @@ class LootboxSystem:
             )
 
         # Custom image
-        if prize.get('custom_image_url'):
+        if prize.get('custom_image_url')):
             embed.set_thumbnail(url=prize['custom_image_url'])
-        elif lootbox_config.get('custom_image_url'):
+        elif lootbox_config.get('custom_image_url')):
             embed.set_thumbnail(url=lootbox_config['custom_image_url'])
         else:
             # Fallback lootbox thumbnail
