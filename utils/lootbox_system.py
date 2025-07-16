@@ -568,21 +568,21 @@ class LootboxSystem:
 
         frames = []
 
-        # High-quality item pool for smooth animation
+        # Optimized item pool for better performance and quality
         reel_items = []
-        for _ in range(150):  # More items for smoother scrolling
+        for _ in range(100):  # Reduced items for less blur and better performance
             if random.random() < 0.08:  # 8% chance to show the final prize
                 reel_items.append(final_prize)
             else:
                 reel_items.append(random.choice(prizes))
 
         # Ensure final prize is at the winning position
-        winning_position = 75  # Middle of the reel
+        winning_position = 50  # Middle of the reel
         if winning_position < len(reel_items):
             reel_items[winning_position] = final_prize
 
-        # High-quality frame count for smooth animation
-        frame_count = 80  # Increased frame count for smoother, higher quality animation
+        # Reduced frame count for better quality and less blur
+        frame_count = 50  # Reduced for smoother rendering and less blur
 
         # Pre-calculate the final position where the winning prize should be centered
         final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
@@ -683,16 +683,16 @@ class LootboxSystem:
             # Create animated GIF
             gif_buffer = io.BytesIO()
 
-            # Save with optimized settings for fast loading
+            # Save with optimized settings for quality and performance
             pil_frames[0].save(
                 gif_buffer,
                 format='GIF',
                 save_all=True,
                 append_images=pil_frames[1:],
-                duration=90,  # 90ms per frame for smoother animation
+                duration=120,  # 120ms per frame for better quality
                 loop=0,
                 optimize=True,
-                colors=128  # Higher color quality for better visuals
+                colors=64  # Reduced colors to improve quality
             )
 
             gif_buffer.seek(0)
@@ -817,18 +817,10 @@ class LootboxSystem:
 
             await self.draw_item(draw, item, item_x, progress)
 
-        # Add sophisticated motion blur and particle effects for premium feel
-        if progress < 0.5:  # Blur during spinning phases
-            if progress < 0.15:
-                # Heavy blur during acceleration
-                blur_strength = max(1.2, (1 - progress * 6) * 2.5)
-            elif progress < 0.4:
-                # Medium blur during fast spinning
-                blur_strength = max(0.7, (1 - progress * 2.5) * 1.8)
-            else:
-                # Light blur during deceleration
-                blur_strength = max(0.3, (1 - progress * 2) * 1.0)
-
+        # Minimal motion blur for crisp visuals
+        if progress > 0.15 and progress < 0.4:  # Only during peak speed
+            # Very light blur only during fastest motion
+            blur_strength = 0.5  # Much lighter blur
             img = img.filter(ImageFilter.GaussianBlur(radius=blur_strength))
 
         # Add premium particle effects for epic+ rarities
@@ -1355,49 +1347,46 @@ class LootboxSystem:
         guild_id = getattr(self, 'current_guild_id', 0)
         lootbox_id = getattr(self, 'current_lootbox_id', 0)
 
-        # Try to load AI artwork first - FULL BACKGROUND SIZE WITH RARITY TEXT OVERLAY
+        # First create a clean card background to prevent color flashing
+        draw.rounded_rectangle(
+            (card_x, card_y, card_x + card_width, card_y + card_height),
+            radius=8,
+            fill=(25, 30, 40, 255)  # Dark Discord background
+        )
+
+        # Try to load AI artwork - simplified approach
         ai_artwork_displayed = False
         try:
-            ai_artwork = self.ai_artwork.load_artwork_for_card(
-                item, card_width, card_height, guild_id, lootbox_id
-            )
+            # Load AI artwork without complex processing
+            ai_artwork = None
+            if hasattr(self, 'ai_artwork') and self.ai_artwork:
+                ai_artwork = self.ai_artwork.load_artwork_for_card(
+                    item, card_width, card_height, guild_id, lootbox_id
+                )
 
             if ai_artwork and hasattr(ai_artwork, 'size'):
-                # Position AI artwork to fill ENTIRE card background
-                artwork_x = card_x
-                artwork_y = card_y
-                artwork_width = card_width
-                artwork_height = card_height
-
-                # Resize AI artwork to fill entire card
-                ai_artwork = ai_artwork.resize((artwork_width, artwork_height), Image.Resampling.LANCZOS)
+                # Simple resize and paste without complex overlays
+                ai_artwork = ai_artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
                 if ai_artwork.mode != 'RGBA':
                     ai_artwork = ai_artwork.convert('RGBA')
 
-                # Add subtle top gradient overlay for rarity text readability
-                overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
-                overlay_draw = ImageDraw.Draw(overlay)
-                
-                # Top gradient for rarity text area only
-                for y in range(min(30, ai_artwork.height)):
-                    alpha = int(120 * (1 - y / 30))
-                    overlay_draw.line([(0, y), (ai_artwork.width, y)], 
-                                    fill=(0, 0, 0, alpha))
-
-                # Apply overlay
-                ai_artwork = Image.alpha_composite(ai_artwork, overlay)
-
-                # Paste AI artwork to fill entire card background
-                draw._image.paste(ai_artwork, (artwork_x, artwork_y), ai_artwork)
+                # Paste AI artwork as background
+                draw._image.paste(ai_artwork, (card_x, card_y), ai_artwork)
                 ai_artwork_displayed = True
-                print(f"DEBUG: Successfully displayed FULL BACKGROUND AI artwork for {item.get('name', 'Unknown')}")
-
+                
         except Exception as e:
-            print(f"DEBUG: Error loading AI artwork for {item.get('name', 'Unknown')}: {e}")
+            print(f"DEBUG: AI artwork loading error: {e}")
 
-        # If AI artwork failed, create a beautiful gradient background based on rarity
+        # If AI artwork failed, create simple gradient background
         if not ai_artwork_displayed:
-            await self.create_rarity_gradient_background(draw, card_x, card_y, card_width, card_height, rarity)
+            # Simple rarity-based gradient without complex patterns
+            rarity_color = self.hex_to_rgb(rarity.get('glow', '#FFD700'))
+            
+            # Create simple vertical gradient
+            for y in range(card_height):
+                alpha = int(100 + (50 * y / card_height))  # Gradually increase opacity
+                color = (*rarity_color, alpha)
+                draw.line([(card_x, card_y + y), (card_x + card_width, card_y + y)], fill=color)
 
         # Load fonts for rarity text only
         try:
@@ -1435,9 +1424,12 @@ class LootboxSystem:
         name_bbox = draw.textbbox((0, 0), prize_name, font=name_font)
         name_width = name_bbox[2] - name_bbox[0]
 
-        # Position name text at BOTTOM CENTER of card  
-        name_x = card_x + (card_width - name_width) // 2
-        name_y = card_y + card_height - 35  # Higher up to leave space for description
+        # Ensure text fits within card boundaries
+        max_text_width = card_width - 10  # 5px padding on each side
+        
+        # Position name text at BOTTOM CENTER of card - ensure it fits
+        name_x = card_x + (card_width - min(name_width, max_text_width)) // 2
+        name_y = card_y + card_height - 40  # Higher up to leave space for description
 
         # Draw prize name with shadow - NO BACKGROUND OVAL
         draw.text((name_x + 1, name_y + 1), prize_name, fill='black', font=name_font)  # Shadow
@@ -1445,24 +1437,28 @@ class LootboxSystem:
 
         # Draw prize description below name - NO OVAL BACKGROUND
         description = item.get('description', '')
-        if description:
-            # Truncate description if too long
-            if len(description) > 20:
-                description = description[:17] + "..."
+        if description and name_y + 30 < card_y + card_height:  # Only if space available
+            # Truncate description to fit card width
+            desc_font_size = 12
+            while len(description) > 15:
+                description = description[:len(description)-4] + "..."
+                desc_bbox = draw.textbbox((0, 0), description, font=desc_font)
+                if desc_bbox[2] - desc_bbox[0] <= max_text_width:
+                    break
                 
             desc_bbox = draw.textbbox((0, 0), description, font=desc_font)
             desc_width = desc_bbox[2] - desc_bbox[0]
             
-            # Position description text at BOTTOM CENTER, below name
-            desc_x = card_x + (card_width - desc_width) // 2
-            desc_y = name_y + 15  # Below the name
+            # Position description text at BOTTOM CENTER, below name - ensure it fits
+            desc_x = card_x + (card_width - min(desc_width, max_text_width)) // 2
+            desc_y = min(name_y + 18, card_y + card_height - 15)  # Ensure it stays within card
             
             # Draw description with shadow - NO BACKGROUND OVAL
             draw.text((desc_x + 1, desc_y + 1), description, fill='black', font=desc_font)  # Shadow
-            draw.text((desc_x, desc_y), description, fill=(200, 200, 200, 255), font=desc_font)
+            draw.text((desc_x, desc_y), description, fill=(180, 180, 180, 255), font=desc_font)
         
-        # Force immediate cache clearing for this change
-        await self.force_cache_clean()
+        # Remove excessive cache clearing that's causing performance issues
+        # await self.force_cache_clean()
 
     async def create_rarity_gradient_background(self, draw, card_x: int, card_y: int, card_width: int, card_height: int, rarity: dict):
         """Create a beautiful gradient background based on rarity when AI artwork isn't available"""
