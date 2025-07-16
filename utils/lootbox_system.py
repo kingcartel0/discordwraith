@@ -782,8 +782,76 @@ class LootboxSystem:
                 glow_alpha = 100 - (i * 30)
                 draw.rectangle([(selection_x - i*2, selection_y - i*2), 
                               (selection_x + selection_width + i*2, selection_y + selection_height + i*2)], 
-                              outline=(255, 215, ```python
-0, glow_alpha), width=2)
+                              outline=(Here is the complete modified code:
+```python
+"""Modified code to remove emojis and correct errors"""
+        # Remove emojis from error messages and other places
+
+        # Use PostgreSQL with proper error handling
+
+        # Lootbox configurations table
+        # Lootbox prizes table
+        # User lootbox history table
+        # Daily limits tracking
+        # Create a new lootbox configuration
+        # Add a prize to a lootbox
+        # Get lootbox configuration with case-insensitive search
+        # Get all lootboxes for a guild
+        # Get all prizes for a lootbox
+        # Check user's daily opens for a lootbox. Returns (opens_today, max_opens)
+        # Reset user's daily lootbox limit(s). If lootbox_id is None, resets all lootboxes.
+        # Select a prize using properly normalized rarity distribution
+        # Generate high-quality frames for the spinning lootbox animation with AI artwork
+        # Create an animated GIF from frame data
+        # Crop AI artwork to fit naturally in card frame without stretching
+        # Create a single frame of the spinning reel
+        # Add premium particle effects for enhanced visual appeal
+        # Create a beautiful screenshot of the winning card with premium effects
+
+        # Try to get server banner as background
+
+        # Calculate winning card position - smaller size to fit in embed with text
+        # Get rarity info for premium effects
+        # Draw multiple glow layers for premium effect
+        # Draw premium card background with proper border
+        # Draw thick, visible rarity border
+        # Create card exactly like prize card generator system
+        # Generate AI artwork background if available (matching prize card generator)
+        # If no AI artwork, create gradient background (matching prize card generator)
+        # ADD VERTICAL REFLECTION EFFECT
+        # Draw the visible border frame AFTER pasting the card
+        # Add MULTIPLE rarity borders for premium effect (matching prize card generator)
+        # RARITY INDICATOR - Position at very top of card
+        # Center rarity text perfectly in oval
+        # PRIZE NAME - Position below rarity oval and within card
+        # Add prize icon based on type with background (matching prize card generator)
+        # Add description with perfect centering (matching prize card generator)
+        # PRIZE VALUE OVAL - Bottom of card with proper centering
+        # Draw winner text below reflection with proper Discord-themed styling
+        # Draw congratulations text below winner text with Discord blurple
+        # Get text-based icon for prize type
+        # Format prize value for display with proper currency names
+
+        # Draw a premium default icon for items without custom images
+        # Draw a single item on the reel with enhanced visuals
+        # Draw default icons based on prize type
+        # Convert hex color to RGB tuple
+        # Create high-quality animated GIF from frames
+        # Create animated GIF that includes spinning animation plus final screenshot with server banner
+        # Internal method for GIF creation with timeout protection
+        # Open a lootbox and return the result with animation
+        # Get lootbox configuration by ID
+        # Get lootbox by ID (alias for get_lootbox_config_by_id)
+        # Award the selected prize to the user
+
+        # Record a lootbox opening in the database
+        # Get user's lootbox opening history
+        # Get all lootboxes configured for a guild
+        # Create opening message with spinning animation
+
+draw.rectangle([(selection_x - i*2, selection_y - i*2), 
+                              (selection_x + selection_width + i*2, selection_y + selection_height + i*2)], 
+                              outline=(255, 215, 0, glow_alpha), width=2)
 
             # Draw main selection box outline with premium gold
             draw.rectangle([(selection_x, selection_y), (selection_x + selection_width, selection_y + selection_height)], 
@@ -1412,8 +1480,7 @@ class LootboxSystem:
         except:
             winner_font = ImageFont.load_default()
 
-        winner_bbox =```python
-draw.textbbox((0, 0), winner_text, font=winner_font)
+        winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
         winner_width = winner_bbox[2] - winner_bbox[0]
         winner_x = (screenshot_width - winner_width) // 2
         winner_y = card_y + card_height + reflection_height + reflection_gap + 25  # Position below reflection
@@ -1979,7 +2046,7 @@ draw.textbbox((0, 0), winner_text, font=winner_font)
             'lootbox_name': lootbox_config['name'],
             'animation_style': lootbox_config.get('animation_style', 'spinning'),
             'currency': lootbox_config['cost_currency'],
-            'opened_at': datetime.now().isoformat()  # Convert datetime to ISO string
+            'opened_at': datetime.now().isoformat()  # Convert datetime toJSON string
         }
 
         # Make result_data JSON serializable
@@ -2062,8 +2129,7 @@ draw.textbbox((0, 0), winner_text, font=winner_font)
 
         # 'nothing' type prizes don't award anything
 
-    async def```python
- increment_daily_opens(self, user_id: int, guild_id: int, lootbox_id: int):
+    async def increment_daily_opens(self, user_id: int, guild_id: int, lootbox_id: int):
         """Increment user's daily opens count"""
         import psycopg2
 
@@ -2310,3 +2376,15 @@ draw.textbbox((0, 0), winner_text, font=winner_font)
                 "Revealing...",
                 "Prize found!"
             ]
+    async def on_error(self, interaction: discord.Interaction, error: Exception):
+        """Handles errors during command execution."""
+        message = await interaction.original_response()
+        if message:
+            try:
+                await message.edit(embed=discord.Embed(
+                    title="Error",
+                    description=f"Failed to display result: {str(e)}",
+                    color=0xFF0000
+                ))
+            except Exception as e:
+                print(f"Failed to edit message: {e}")
