@@ -657,7 +657,7 @@ class LootboxManagementView(discord.ui.View):
             print(f"Error managing prizes: {e}")
             return
 
-    @discord.ui.button(label="View Statistics", style=discord.ButtonStyle.secondary, emoji="", custom_id="lootbox_view_stats_button")
+    @discord.ui.button(label="View Statistics", style=discord.ButtonStyle.secondary, custom_id="lootbox_view_stats_button")
     async def view_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             if not interaction.response.is_done():
@@ -669,7 +669,7 @@ class LootboxManagementView(discord.ui.View):
             print(f"Error viewing statistics: {e}")
             return
 
-    @discord.ui.button(label="🗑️ Delete Lootbox", style=discord.ButtonStyle.danger, emoji="🗑️", custom_id="lootbox_delete_button")
+    @discord.ui.button(label="Delete Lootbox", style=discord.ButtonStyle.danger, custom_id="lootbox_delete_button")
     async def delete_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             if not interaction.response.is_done():
@@ -745,7 +745,8 @@ class CreateLootboxModal(discord.ui.Modal):
             required=True
         )
 
-        self.image_url_input = discord.ui.Custom Image URL (optional)",
+        self.image_url_input = discord.ui.TextInput(
+            label="Custom Image URL (optional)",
             placeholder="https://example.com/image.png",
             max_length=200,
             required=False

@@ -767,7 +767,7 @@ class LootboxSystem:
         # Add floating particles for premium feel
         particle_count = 8
         for i in range(particle_count):
-            x = random.randint(0, img.width)
+            x = random.randint(0,img.width)
             y = random.randint(0, img.height)
             size = random.randint(2, 6)
 
@@ -2151,7 +2151,7 @@ class LootboxSystem:
 
     # Create opening message with spinning animation
         opening_embed = discord.Embed(
-            title="🎰 Lootbox Opening!",
-            description=f"Opening **{lootbox_config['name']}**...",
+            title="Opening Lootbox",
+            description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...",
             color=0xFFD700
         )

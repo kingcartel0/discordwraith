@@ -65,7 +65,7 @@ class LootboxCommands:
                     return
 
                 embed = discord.Embed(
-                    title="🎁 Available Lootboxes",
+                    title="Available Lootboxes",
                     description="Select a lootbox to open:",
                     color=0xFFD700
                 )
@@ -107,7 +107,7 @@ class LootboxCommands:
 
             # Create attractive lootbox embed
             embed = discord.Embed(
-                title=f"🎁 {lootbox_config['name']}",
+                title=f"{lootbox_config['name']}",
                 description=lootbox_config['description'] or "A mysterious lootbox awaits!",
                 color=0xFFD700
             )
@@ -263,7 +263,7 @@ class LootboxCommands:
             return
 
         embed = discord.Embed(
-            title="🎁 Available Lootboxes",
+            title="Available Lootboxes",
             description=f"All lootboxes in {interaction.guild.name}:",
             color=0xFFD700
         )
