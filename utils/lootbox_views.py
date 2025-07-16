@@ -177,20 +177,20 @@ class LootboxOpenView(discord.ui.View):
             elif prize['prize_type'] == 'role':
                 prize_value = prize['prize_value']
                 result_embed.add_field(
-                    name="🎭 Role Awarded",
+                    name="Role Awarded",
                     value=f"You received the role: **{prize_value.get('role_name', 'Unknown Role')}**!",
                     inline=True
                 )
             elif prize['prize_type'] == 'item':
                 prize_value = prize['prize_value']
                 result_embed.add_field(
-                    name="📦 Item Awarded",
+                    name="Item Awarded",
                     value=f"You received: **{prize_value.get('item_name', 'Unknown Item')}**!",
                     inline=True
                 )
             elif prize['prize_type'] == 'nothing':
                 result_embed.add_field(
-                    name="😅 Better Luck Next Time",
+                    name="Better Luck Next Time",
                     value="You received nothing this time, but keep trying!",
                     inline=True
                 )
@@ -310,40 +310,40 @@ class LootboxOpenView(discord.ui.View):
                 currency_name = self.currency_config.get_currency_name()
                 currency_emoji = self.currency_config.get_currency_emoji()
                 winner_embed.add_field(
-                    name="💰 You Received",
+                    name="You Received",
                     value=f"**{currency_emoji} {prize_value['amount']:.8f} {currency_name}**",
                     inline=True
                 )
             elif prize['prize_type'] == 'role':
                 prize_value = prize['prize_value']
                 winner_embed.add_field(
-                    name="🎭 You Received",
+                    name="You Received",
                     value=f"**{prize_value.get('role_name', 'Unknown Role')}** role",
                     inline=True
                 )
             elif prize['prize_type'] == 'item':
                 prize_value = prize['prize_value']
                 winner_embed.add_field(
-                    name="📦 You Received",
+                    name="You Received",
                     value=f"**{prize_value.get('item_name', 'Unknown Item')}**",
                     inline=True
                 )
             elif prize['prize_type'] == 'nothing':
                 winner_embed.add_field(
-                    name="😅 You Received",
+                    name="You Received",
                     value="**Nothing** - Better luck next time!",
                     inline=True
                 )
             
             # Add cost and remaining info
             winner_embed.add_field(
-                name="💸 Cost",
+                name="Cost",
                 value=f"{result['cost_paid']:.8f} {result['currency']}",
                 inline=True
             )
             
             winner_embed.add_field(
-                name="📅 Remaining Today",
+                name="Remaining Today",
                 value=f"{result['remaining_opens']} opens left",
                 inline=True
             )
@@ -437,12 +437,12 @@ class LootboxOpenView(discord.ui.View):
                     
                     # Method 3: Text fallback
                     try:
-                        prize_text = f"🏆 **WINNER!** {self.user.mention} won **{prize['name']}** ({rarity['name']} rarity)!"
+                        prize_text = f"**WINNER!** {self.user.mention} won **{prize['name']}** ({rarity['name']} rarity)!"
                         if prize['prize_type'] == 'currency':
                             prize_value = prize['prize_value']
                             currency_name = self.currency_config.get_currency_name() if hasattr(self.currency_config, 'get_currency_name') else "Currency"
-                            prize_text += f"\n💰 Received: **{prize_value['amount']:.8f} {currency_name}**"
-                        prize_text += f"\n📊 Remaining opens: {result['remaining_opens']}"
+                            prize_text += f"\nReceived: **{prize_value['amount']:.8f} {currency_name}**"
+                        prize_text += f"\nRemaining opens: {result['remaining_opens']}"
                         await message.edit(content=prize_text, embed=None, attachments=[])
                         print(f"DEBUG: Winner display shown via text fallback")
                         winner_shown = True
@@ -615,7 +615,7 @@ class LootboxManagementView(discord.ui.View):
         # Currency configuration for unified currency system
         self.currency_config = CurrencyConfig()
         
-    @discord.ui.button(label="📦 Create Lootbox", style=discord.ButtonStyle.primary, emoji="📦", custom_id="lootbox_create_button")
+    @discord.ui.button(label="Create Lootbox", style=discord.ButtonStyle.primary, custom_id="lootbox_create_button")
     async def create_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             print(f"DEBUG: Create lootbox button clicked by user {interaction.user.id}")
@@ -634,7 +634,7 @@ class LootboxManagementView(discord.ui.View):
             traceback.print_exc()
             return
         
-    @discord.ui.button(label="🏆 Manage Prizes", style=discord.ButtonStyle.secondary, emoji="🏆", custom_id="lootbox_manage_prizes_button")
+    @discord.ui.button(label="Manage Prizes", style=discord.ButtonStyle.secondary, custom_id="lootbox_manage_prizes_button")
     async def manage_prizes(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             if not interaction.response.is_done():
@@ -692,10 +692,10 @@ class LootboxManagementView(discord.ui.View):
         for lootbox in lootboxes:
             currency_name = self.lootbox_system.currency_config.get_primary_currency_name()
             embed.add_field(
-                name=f"📦 {lootbox['name']}",
-                value=f"💰 Cost: {lootbox['cost_amount']:.8f} {currency_name}\n"
-                      f"🏆 Prizes: {lootbox['prize_count']}\n"
-                      f"📅 Daily Limit: {lootbox['max_daily_opens']}",
+                name=f"{lootbox['name']}",
+                value=f"Cost: {lootbox['cost_amount']:.8f} {currency_name}\n"
+                      f"Prizes: {lootbox['prize_count']}\n"
+                      f"Daily Limit: {lootbox['max_daily_opens']}",
                 inline=True
             )
             
@@ -809,15 +809,15 @@ class CreateLootboxModal(discord.ui.Modal):
             
             currency_name = self.lootbox_system.currency_config.get_primary_currency_name()
             embed.add_field(
-                name="📦 Configuration",
-                value=f"💰 Cost: {cost_amount:.8f} {currency_name}\n"
-                      f"📅 Daily Limit: {daily_limit}\n"
-                      f"🆔 ID: {lootbox_id}",
+                name="Configuration",
+                value=f"Cost: {cost_amount:.8f} {currency_name}\n"
+                      f"Daily Limit: {daily_limit}\n"
+                      f"ID: {lootbox_id}",
                 inline=False
             )
             
             embed.add_field(
-                name="🏆 Next Steps",
+                name="Next Steps",
                 value="Use the **Manage Prizes** button to add prizes to your lootbox!",
                 inline=False
             )
@@ -869,7 +869,7 @@ class LootboxSelectView(discord.ui.View):
             prizes = await self.lootbox_system.get_lootbox_prizes(lootbox_id)
             
             embed = discord.Embed(
-                title=f"🏆 Prize Management - {lootbox_config['name']}",
+                title=f"Prize Management - {lootbox_config['name']}",
                 description=f"Manage prizes for this lootbox\n\n**Current Prizes:** {len(prizes)}",
                 color=discord.Color.gold()
             )
@@ -931,7 +931,7 @@ class LootboxHistoryView(discord.ui.View):
         self.user_id = user_id
         self.guild_id = guild_id
         
-    @discord.ui.button(label="📖 View History", style=discord.ButtonStyle.secondary, emoji="📖", custom_id="lootbox_history_button")
+    @discord.ui.button(label="View History", style=discord.ButtonStyle.secondary, custom_id="lootbox_history_button")
     async def view_history(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only view your own history!", ephemeral=True)
@@ -944,7 +944,7 @@ class LootboxHistoryView(discord.ui.View):
             return
             
         embed = discord.Embed(
-            title="📖 Your Lootbox History",
+            title="Your Lootbox History",
             description=f"Recent openings (last {len(history)})",
             color=0x00ff00
         )
@@ -953,10 +953,10 @@ class LootboxHistoryView(discord.ui.View):
             rarity_info = self.lootbox_system.rarities.get(entry['rarity'], {'name': 'Unknown', 'color': 0x808080})
             
             embed.add_field(
-                name=f"📦 {entry['lootbox_name']}",
-                value=f"🏆 **{entry['prize_name']}** ({rarity_info['name']})\n"
-                      f"💰 Cost: {entry['cost_paid']:.8f}\n"
-                      f"📅 {entry['opened_at'][:16]}",
+                name=f"{entry['lootbox_name']}",
+                value=f"**{entry['prize_name']}** ({rarity_info['name']})\n"
+                      f"Cost: {entry['cost_paid']:.8f}\n"
+                      f"{entry['opened_at'][:16]}",
                 inline=True
             )
             
