@@ -10,16 +10,35 @@ def get_db_connection():
     """Get database connection with fallback to SQLite"""
     database_url = os.getenv('DATABASE_URL')
     
-    # If DATABASE_URL is not set or is the placeholder, return None
-    if not database_url or database_url == "postgresql://username:password@host:port/database":
-        logger.warning("DATABASE_URL not properly configured, falling back to SQLite")
-        return None
+    # Check for common invalid configurations
+    invalid_urls = [
+        "postgresql://username:password@host:port/database",
+        "${REPLIT_DB_URL}",
+        None,
+        ""
+    ]
+    
+    if database_url in invalid_urls:
+        logger.warning("DATABASE_URL not properly configured, using fallback")
+        # Try to use a simple SQLite fallback for now
+        import sqlite3
+        try:
+            return sqlite3.connect('fallback.db')
+        except Exception as e:
+            logger.error(f"SQLite fallback failed: {e}")
+            return None
     
     try:
         return psycopg2.connect(database_url)
     except Exception as e:
         logger.error(f"PostgreSQL connection failed: {e}")
-        return None
+        # Fallback to SQLite
+        import sqlite3
+        try:
+            return sqlite3.connect('fallback.db')
+        except Exception as e2:
+            logger.error(f"SQLite fallback also failed: {e2}")
+            return None
 
 class GuildConfigDatabase:
     """Handles database operations for guild configuration settings"""
