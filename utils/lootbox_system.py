@@ -1126,8 +1126,8 @@ class LootboxSystem:
         # Refresh draw object after compositing
         draw = ImageDraw.Draw(img)
         
-        # Add rarity indicator at top of card with PERFECT centering
-        rarity_text = f"★ {final_prize['rarity'].upper()} ★"
+        # Add rarity indicator at top of card with PERFECT centering - MOVED UPWARD
+        rarity_text = f"{final_prize['rarity'].upper()}"  # Removed star emojis
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_subtitle)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_height = rarity_bbox[3] - rarity_bbox[1]
@@ -1136,7 +1136,7 @@ class LootboxSystem:
         rarity_bg_padding = 16
         bg_height = rarity_height + rarity_bg_padding
         rarity_bg_x1 = card_x + (card_width - rarity_width - rarity_bg_padding * 2) // 2
-        rarity_bg_y1 = card_y + 25
+        rarity_bg_y1 = card_y + 10  # Moved up from 25 to 10
         rarity_bg_x2 = rarity_bg_x1 + rarity_width + rarity_bg_padding * 2
         rarity_bg_y2 = rarity_bg_y1 + bg_height
         
@@ -1161,8 +1161,8 @@ class LootboxSystem:
         draw.text((rarity_x, rarity_y), rarity_text, 
                  fill='white', font=font_subtitle)
         
-        # Add prize name with perfect centering (matching prize card generator exactly)
-        name_area_y = card_y + 80
+        # Add prize name with perfect centering (matching prize card generator exactly) - MOVED UPWARD
+        name_area_y = card_y + 55  # Moved up from 80 to 55
         name_area_height = 100  # Fixed area height for name section
         name_text = final_prize['name']
         
@@ -1317,7 +1317,7 @@ class LootboxSystem:
                      fill='white', font=font_subtitle)
         
         # Draw winner text below reflection with proper Discord-themed styling
-        winner_text = "*** WINNER! ***"  # Using text symbols instead of emoji trophies
+        winner_text = "WINNER!"  # Clean text without emojis or symbols
         try:
             winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 32)
         except:

@@ -75,7 +75,7 @@ class PrizeCardGenerator:
                 'background': 'linear-gradient(135deg, #FF6B35, #F7931E)'
             },
             'apex': {
-                'icon': '🏆',
+                'icon': 'T',
                 'color': '#FF6B35',
                 'background': 'linear-gradient(135deg, #FF6B35, #FF8C42)'
             },
@@ -365,7 +365,7 @@ class PrizeCardGenerator:
                      fill='white', font=self.fonts['title'])
 
         # Add rarity indicator with PERFECT centering
-        rarity_text = f"★ {rarity.upper()} ★"
+        rarity_text = f"{rarity.upper()}"
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=self.fonts['subtitle'])
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_height = rarity_bbox[3] - rarity_bbox[1]
@@ -680,7 +680,7 @@ class PrizeCardGenerator:
 
         # Add rarity indicator with perfect centering
         rarity_y = 25  # Fixed position from top
-        rarity_text = f"★ {rarity.upper()} ★"
+        rarity_text = f"{rarity.upper()}"
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=self.fonts['subtitle'])
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_height = rarity_bbox[3] - rarity_bbox[1]
@@ -949,7 +949,7 @@ class PrizeCardGenerator:
             colors = self.rarity_colors.get(rarity_name, self.rarity_colors['common'])
 
             # Draw main winner text at top
-            winner_text = "🏆 WINNER! 🏆"
+            winner_text = "WINNER!"
             winner_font = self._get_font(48, bold=True)
             winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
             winner_width_text = winner_bbox[2] - winner_bbox[0]
