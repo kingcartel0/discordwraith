@@ -685,8 +685,7 @@ class PrizeCardGenerator:
         # Add rarity indicator with perfect centering
         rarity_y = 25  # Fixed position from top
         rarity_text = f"{rarity.upper()}"
-        # Use slightly larger font for```python
- better visibility
+        # Use slightly larger font for better visibility
         rarity_font = self.fonts['title'] if hasattr(self, 'fonts') and 'title' in self.fonts else self.fonts['subtitle']
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=rarity_font)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
