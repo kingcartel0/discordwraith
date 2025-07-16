@@ -899,19 +899,19 @@ class LootboxSystem:
                                         # Resize to cover full background with proper aspect ratio
                                         guild_banner = guild_banner.resize((screenshot_width, screenshot_height), Image.Resampling.LANCZOS)
                                         
-                                        # Apply heavy Gaussian blur for background effect
+                                        # Apply moderate Gaussian blur for background effect (reduced for better visibility)
                                         from PIL import ImageFilter
-                                        guild_banner = guild_banner.filter(ImageFilter.GaussianBlur(radius=20))
+                                        guild_banner = guild_banner.filter(ImageFilter.GaussianBlur(radius=10))
                                         
                                         # Create alpha version for blending
                                         banner_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
                                         banner_overlay.paste(guild_banner, (0, 0))
                                         
-                                        # Apply transparency for subtle background effect
+                                        # Apply transparency for visible but not overwhelming background effect
                                         banner_alpha = []
                                         for pixel in banner_overlay.getdata():
-                                            # Reduce alpha to 40% for subtle effect
-                                            banner_alpha.append((pixel[0], pixel[1], pixel[2], int(pixel[3] * 0.4)))
+                                            # Reduce alpha to 60% for better visibility while maintaining text readability
+                                            banner_alpha.append((pixel[0], pixel[1], pixel[2], int(pixel[3] * 0.6)))
                                         banner_overlay.putdata(banner_alpha)
                                         
                                         # Composite with base background
@@ -976,80 +976,45 @@ class LootboxSystem:
             # Create a fallback card with the prize information displayed
             card_img = await self.create_fallback_prize_card(final_prize, card_width, card_height, rarity)
 
-        # Add thick border around card area first (before placing card)
-        draw = ImageDraw.Draw(img)
-        border_thickness = 12  # Even thicker border as requested
-        border_color = (*self.hex_to_rgb(rarity['glow']), 255)
-        
-        # Draw thick border with rounded corners
-        border_x1 = card_x - border_thickness
-        border_y1 = card_y - border_thickness
-        border_x2 = card_x + card_width + border_thickness
-        border_y2 = card_y + card_height + border_thickness
-        
-        # Draw rounded rectangle border
-        draw.rounded_rectangle([border_x1, border_y1, border_x2, border_y2], 
-                             radius=20, outline=border_color, width=border_thickness)
-
-        # Place the prize card with perfect positioning (card will be inside the border)
+        # Place the prize card with perfect positioning (no outer border frame - only card border)
         img.paste(card_img, (card_x, card_y), card_img)
 
-        # Add proper diagonal gleam/shine effect ONLY within the card area
+        # Add perfect vertical gleam/shine effect spanning entire card height
         card_gleam = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
         gleam_draw = ImageDraw.Draw(card_gleam)
         
-        # Create a realistic diagonal shine effect like holographic cards
-        gleam_width = 40  # Width of the shine band (reduced for cleaner look)
-        gleam_angle = 45  # 45-degree angle for natural light reflection
+        # Create vertical gleam effect centered on card with multi-layered opacity gradients
+        gleam_center_x = card_width // 2
+        gleam_width = 60  # Width of the vertical shine band
         
-        # Calculate diagonal shine path across ONLY the card surface
-        import math
-        angle_rad = math.radians(gleam_angle)
+        # Create three opacity layers for smooth gradient effect
+        opacity_layers = [
+            (220, 12),  # Inner bright layer
+            (120, 24),  # Middle medium layer  
+            (60, 36)    # Outer subtle layer
+        ]
         
-        # Create diagonal shine that sweeps across the card surface only
-        for offset in range(-gleam_width, gleam_width):
-            # Calculate the diagonal line points relative to card
-            start_x = offset
-            start_y = 0
-            end_x = card_width + offset
-            end_y = card_height
-            
-            # Calculate opacity based on distance from center of gleam
-            distance_from_center = abs(offset)
-            max_distance = gleam_width
-            
-            if distance_from_center < max_distance:
-                # Create smooth falloff for realistic shine
-                opacity_factor = (1 - (distance_from_center / max_distance)) ** 2
-                base_opacity = int(120 * opacity_factor)  # Reduced opacity for subtlety
+        for base_opacity, layer_width in opacity_layers:
+            # Create vertical shine spanning entire card height
+            for x_offset in range(-layer_width, layer_width + 1):
+                x_pos = gleam_center_x + x_offset
                 
-                # Create the diagonal shine line
-                steps = max(card_width, card_height) // 3
-                
-                for step in range(steps):
-                    t = step / (steps - 1)
-                    x = int(start_x + (end_x - start_x) * t)
-                    y = int(start_y + (end_y - start_y) * t)
-                    
-                    # Only draw within card bounds (0,0 to card_width,card_height)
-                    if (0 <= x <= card_width and 0 <= y <= card_height):
+                # Only draw within card bounds
+                if 0 <= x_pos < card_width:
+                    # Calculate opacity based on distance from center
+                    distance_from_center = abs(x_offset)
+                    if distance_from_center <= layer_width:
+                        # Smooth falloff from center
+                        opacity_factor = (1 - (distance_from_center / layer_width)) ** 2
+                        final_opacity = int(base_opacity * opacity_factor)
                         
-                        # Create gradient width for the shine band
-                        line_width = max(1, int(4 * opacity_factor))
-                        
-                        # Draw the shine with varying opacity
-                        for w in range(line_width):
-                            w_opacity = int(base_opacity * (1 - w / line_width))
-                            if w_opacity > 0:
-                                shine_color = (255, 255, 255, w_opacity)
-                                
-                                # Draw diagonal line segments within card bounds
-                                if (0 <= x-w <= card_width and 0 <= y-w <= card_height and
-                                    0 <= x+w <= card_width and 0 <= y+w <= card_height):
-                                    gleam_draw.rectangle([
-                                        (x - w, y - w),
-                                        (x + w, y + w)
-                                    ], fill=shine_color)
+                        if final_opacity > 0:
+                            # Draw vertical line spanning entire card height
+                            gleam_draw.line(
+                                [(x_pos, 0), (x_pos, card_height)], 
+                                fill=(255, 255, 255, final_opacity),
+                                width=1
+                            )
         
         # Create a temporary image to composite the gleam effect onto the main image
         gleam_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
