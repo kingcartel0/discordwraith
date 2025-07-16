@@ -707,3 +707,4 @@ class PersistentFakeWalletView(discord.ui.View):
         except Exception as e:
             logger.error(f"Error in persistent reset button: {e}")
             await interaction.response.send_message("❌ An error occurred while resetting wallet.", ephemeral=True)
+```

@@ -940,7 +940,7 @@ class LootboxHistoryView(discord.ui.View):
         self.user_id = user_id
         self.guild_id = guild_id
 
-    @discord.ui.button(label="View History", style=discord.ButtonStyle.secondary, custom_id="lootbox_history_button")
+    @discord.ui.button(label="View History", style=discord.ButtonStyle.secondary, custom_id="view_history")
     async def view_history(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("You can only view your own history!", ephemeral=True)
