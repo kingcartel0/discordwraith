@@ -1340,8 +1340,6 @@ class LootboxSystem:
         # Rarity background with subtle gradient
         draw.rounded_rectangle(card_rect, radius=12, 
                              fill=(*self.hex_to_rgb(rarity['color']), 200))
-        draw.rounded_rectangle(card_rect, radius=12, 
-                             outline=(*self.hex_to_rgb(rarity['glow']), 255), width=3)
 
         # Load and display AI artwork for ALL cards
         guild_id = getattr(self, 'current_guild_id', 0)
@@ -1456,6 +1454,10 @@ class LootboxSystem:
             # Draw description with shadow - NO BACKGROUND OVAL
             draw.text((desc_x + 1, desc_y + 1), description, fill='black', font=desc_font)  # Shadow
             draw.text((desc_x, desc_y), description, fill=(180, 180, 180, 255), font=desc_font)
+        
+        # Draw frame border AFTER artwork and text - this ensures it's always visible
+        draw.rounded_rectangle(card_rect, radius=12, 
+                             outline=(*self.hex_to_rgb(rarity['glow']), 255), width=3)
         
         # Remove excessive cache clearing that's causing performance issues
         # await self.force_cache_clean()
