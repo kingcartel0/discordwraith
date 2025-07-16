@@ -862,10 +862,11 @@ class LootboxSystem:
         screenshot_width = 700
         screenshot_height = 650
 
-        # Create base background
-        img = Image.new('RGBA', (screenshot_width, screenshot_height), (25, 30, 40, 255))  # Darker professional background
+        # Create base background with dark theme
+        img = Image.new('RGBA', (screenshot_width, screenshot_height), (25, 30, 40, 255))
         
         # Add server banner as heavily blurred background element
+        banner_applied = False
         try:
             if guild_id and guild_id != 0:
                 if hasattr(self, 'bot') and self.bot and hasattr(self.bot, 'get_guild'):
@@ -874,15 +875,16 @@ class LootboxSystem:
                         # Try banner first, then fallback to icon
                         banner_url = None
                         if guild.banner:
-                            banner_url = str(guild.banner.url)
+                            banner_url = str(guild.banner.with_size(1024).url)  # Get higher resolution
                             print(f"DEBUG: Using guild banner: {banner_url}")
                         elif guild.icon:
-                            banner_url = str(guild.icon.url)
+                            banner_url = str(guild.icon.with_size(1024).url)  # Get higher resolution
                             print(f"DEBUG: Using guild icon as fallback: {banner_url}")
                         
                         if banner_url:
                             import aiohttp
-                            async with aiohttp.ClientSession() as session:
+                            timeout = aiohttp.ClientTimeout(total=10)
+                            async with aiohttp.ClientSession(timeout=timeout) as session:
                                 async with session.get(banner_url) as resp:
                                     if resp.status == 200:
                                         banner_data = await resp.read()
@@ -892,27 +894,35 @@ class LootboxSystem:
                                         if guild_banner.mode != 'RGBA':
                                             guild_banner = guild_banner.convert('RGBA')
                                         
-                                        # Resize to cover full background
+                                        # Resize to cover full background with proper aspect ratio
                                         guild_banner = guild_banner.resize((screenshot_width, screenshot_height), Image.Resampling.LANCZOS)
                                         
                                         # Apply heavy Gaussian blur for background effect
                                         from PIL import ImageFilter
-                                        guild_banner = guild_banner.filter(ImageFilter.GaussianBlur(radius=15))
+                                        guild_banner = guild_banner.filter(ImageFilter.GaussianBlur(radius=20))
                                         
-                                        # Make it transparent and overlay on background
-                                        banner_alpha = guild_banner.copy()
-                                        banner_alpha.putalpha(60)  # Subtle blurred background
+                                        # Create alpha version for blending
+                                        banner_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
+                                        banner_overlay.paste(guild_banner, (0, 0))
                                         
-                                        # Paste as full background
-                                        img = Image.alpha_composite(img, banner_alpha)
-                                        print(f"DEBUG: Successfully applied server banner background with Gaussian blur")
+                                        # Apply transparency for subtle background effect
+                                        banner_alpha = []
+                                        for pixel in banner_overlay.getdata():
+                                            # Reduce alpha to 40% for subtle effect
+                                            banner_alpha.append((pixel[0], pixel[1], pixel[2], int(pixel[3] * 0.4)))
+                                        banner_overlay.putdata(banner_alpha)
                                         
-                                        # Add subtle gradient overlay for depth and text readability
+                                        # Composite with base background
+                                        img = Image.alpha_composite(img, banner_overlay)
+                                        banner_applied = True
+                                        print(f"DEBUG: Successfully applied server banner background with heavy blur")
+                                        
+                                        # Add dark gradient overlay for better text contrast
                                         gradient_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
                                         gradient_draw = ImageDraw.Draw(gradient_overlay)
                                         
                                         for y in range(screenshot_height):
-                                            alpha = int(40 * (y / screenshot_height))  # Darker at bottom
+                                            alpha = int(60 * (y / screenshot_height))  # Darker gradient at bottom
                                             gradient_draw.line([(0, y), (screenshot_width, y)], fill=(0, 0, 0, alpha))
                                         
                                         img = Image.alpha_composite(img, gradient_overlay)
@@ -926,6 +936,9 @@ class LootboxSystem:
                     print(f"DEBUG: Bot not available for guild lookup")
         except Exception as e:
             print(f"DEBUG: Error adding guild banner: {e}")
+
+        if not banner_applied:
+            print(f"DEBUG: No server banner applied, using default gradient background")
 
         # Calculate perfect card positioning - precisely centered
         card_width = 280
@@ -961,28 +974,43 @@ class LootboxSystem:
             # Create a fallback card with the prize information displayed
             card_img = await self.create_fallback_prize_card(final_prize, card_width, card_height, rarity)
 
-        # Place the prize card with perfect positioning
+        # Add thick border around card area first (before placing card)
+        draw = ImageDraw.Draw(img)
+        border_thickness = 8  # Much thicker border
+        border_color = (*self.hex_to_rgb(rarity['glow']), 255)
+        
+        # Draw thick border with rounded corners
+        border_x1 = card_x - border_thickness
+        border_y1 = card_y - border_thickness
+        border_x2 = card_x + card_width + border_thickness
+        border_y2 = card_y + card_height + border_thickness
+        
+        # Draw rounded rectangle border
+        draw.rounded_rectangle([border_x1, border_y1, border_x2, border_y2], 
+                             radius=20, outline=border_color, width=border_thickness)
+
+        # Place the prize card with perfect positioning (card will be inside the border)
         img.paste(card_img, (card_x, card_y), card_img)
 
-        # Add proper diagonal gleam/shine effect across the card surface
-        gleam_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
-        gleam_draw = ImageDraw.Draw(gleam_overlay)
+        # Add proper diagonal gleam/shine effect ONLY within the card area
+        card_gleam = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
+        gleam_draw = ImageDraw.Draw(card_gleam)
         
         # Create a realistic diagonal shine effect like holographic cards
-        gleam_width = 60  # Width of the shine band
+        gleam_width = 40  # Width of the shine band (reduced for cleaner look)
         gleam_angle = 45  # 45-degree angle for natural light reflection
         
-        # Calculate diagonal shine path across the card
+        # Calculate diagonal shine path across ONLY the card surface
         import math
         angle_rad = math.radians(gleam_angle)
         
-        # Create diagonal shine that sweeps across the card surface
+        # Create diagonal shine that sweeps across the card surface only
         for offset in range(-gleam_width, gleam_width):
-            # Calculate the diagonal line points
-            start_x = card_x + offset
-            start_y = card_y
-            end_x = card_x + card_width + offset
-            end_y = card_y + card_height
+            # Calculate the diagonal line points relative to card
+            start_x = offset
+            start_y = 0
+            end_x = card_width + offset
+            end_y = card_height
             
             # Calculate opacity based on distance from center of gleam
             distance_from_center = abs(offset)
@@ -991,23 +1019,21 @@ class LootboxSystem:
             if distance_from_center < max_distance:
                 # Create smooth falloff for realistic shine
                 opacity_factor = (1 - (distance_from_center / max_distance)) ** 2
-                base_opacity = int(180 * opacity_factor)  # Stronger shine
+                base_opacity = int(120 * opacity_factor)  # Reduced opacity for subtlety
                 
                 # Create the diagonal shine line
-                shine_points = []
-                steps = max(card_width, card_height) // 2
+                steps = max(card_width, card_height) // 3
                 
                 for step in range(steps):
                     t = step / (steps - 1)
                     x = int(start_x + (end_x - start_x) * t)
                     y = int(start_y + (end_y - start_y) * t)
                     
-                    # Only draw within card bounds
-                    if (card_x <= x <= card_x + card_width and 
-                        card_y <= y <= card_y + card_height):
+                    # Only draw within card bounds (0,0 to card_width,card_height)
+                    if (0 <= x <= card_width and 0 <= y <= card_height):
                         
                         # Create gradient width for the shine band
-                        line_width = max(1, int(6 * opacity_factor))
+                        line_width = max(1, int(4 * opacity_factor))
                         
                         # Draw the shine with varying opacity
                         for w in range(line_width):
@@ -1015,11 +1041,17 @@ class LootboxSystem:
                             if w_opacity > 0:
                                 shine_color = (255, 255, 255, w_opacity)
                                 
-                                # Draw diagonal line segments
-                                gleam_draw.rectangle([
-                                    (x - w, y - w),
-                                    (x + w, y + w)
-                                ], fill=shine_color)
+                                # Draw diagonal line segments within card bounds
+                                if (0 <= x-w <= card_width and 0 <= y-w <= card_height and
+                                    0 <= x+w <= card_width and 0 <= y+w <= card_height):
+                                    gleam_draw.rectangle([
+                                        (x - w, y - w),
+                                        (x + w, y + w)
+                                    ], fill=shine_color)
+        
+        # Create a temporary image to composite the gleam effect onto the main image
+        gleam_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
+        gleam_overlay.paste(card_gleam, (card_x, card_y), card_gleam)
         
         # Apply the gleam overlay with proper blending
         img = Image.alpha_composite(img, gleam_overlay)
