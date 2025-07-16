@@ -1358,7 +1358,7 @@ class LootboxSystem:
         # Try to load AI artwork first - FULL BACKGROUND SIZE WITH RARITY TEXT OVERLAY
         ai_artwork_displayed = False
         try:
-            ai_artwork = await self.ai_artwork.load_artwork_for_card(
+            ai_artwork = self.ai_artwork.load_artwork_for_card(
                 item, card_width, card_height, guild_id, lootbox_id
             )
 
@@ -1395,9 +1395,9 @@ class LootboxSystem:
         except Exception as e:
             print(f"DEBUG: Error loading AI artwork for {item.get('name', 'Unknown')}: {e}")
 
-        # If AI artwork failed, draw default icon
+        # If AI artwork failed, create a beautiful gradient background based on rarity
         if not ai_artwork_displayed:
-            await self.draw_default_item_icon(draw, item, card_x + card_width//2, card_y + card_height//2, rarity)
+            await self.create_rarity_gradient_background(draw, card_x, card_y, card_width, card_height, rarity)
 
         # Load fonts for rarity text only
         try:
@@ -1405,31 +1405,111 @@ class LootboxSystem:
         except:
             rarity_font = ImageFont.load_default()
 
-        # Draw ONLY rarity text at TOP of card (keep this, remove prize name)
+        # Load additional fonts for name and description
+        try:
+            name_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 12)
+            desc_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 10)
+        except:
+            name_font = ImageFont.load_default()
+            desc_font = ImageFont.load_default()
+
+        # Draw rarity text at TOP of card - NO OVAL BACKGROUND
         rarity_text = item['rarity'].upper()
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=rarity_font)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
-        rarity_height = rarity_bbox[3] - rarity_bbox[1]
 
         # Position rarity text at TOP CENTER of card
         rarity_x = card_x + (card_width - rarity_width) // 2
         rarity_y = card_y + 8
 
-        # Rarity background oval
-        rarity_bg_rect = (
-            rarity_x - 8, rarity_y - 3,
-            rarity_x + rarity_width + 8, rarity_y + rarity_height + 3
-        )
-        draw.rounded_rectangle(rarity_bg_rect, radius=8, 
-                             fill=(*self.hex_to_rgb(rarity['glow']), 200))
-
-        # Draw rarity text
+        # Draw rarity text with shadow for better visibility - NO BACKGROUND OVAL
+        draw.text((rarity_x + 1, rarity_y + 1), rarity_text, fill='black', font=rarity_font)  # Shadow
         draw.text((rarity_x, rarity_y), rarity_text, fill='white', font=rarity_font)
-        
-        # REMOVED: Prize name text at bottom (this was the circled text you wanted removed)
+
+        # Draw prize name at BOTTOM of card - NO OVAL BACKGROUND
+        prize_name = item.get('name', 'Unknown')
+        # Truncate name if too long
+        if len(prize_name) > 15:
+            prize_name = prize_name[:12] + "..."
+
+        name_bbox = draw.textbbox((0, 0), prize_name, font=name_font)
+        name_width = name_bbox[2] - name_bbox[0]
+
+        # Position name text at BOTTOM CENTER of card  
+        name_x = card_x + (card_width - name_width) // 2
+        name_y = card_y + card_height - 35  # Higher up to leave space for description
+
+        # Draw prize name with shadow - NO BACKGROUND OVAL
+        draw.text((name_x + 1, name_y + 1), prize_name, fill='black', font=name_font)  # Shadow
+        draw.text((name_x, name_y), prize_name, fill='white', font=name_font)
+
+        # Draw prize description below name - NO OVAL BACKGROUND
+        description = item.get('description', '')
+        if description:
+            # Truncate description if too long
+            if len(description) > 20:
+                description = description[:17] + "..."
+                
+            desc_bbox = draw.textbbox((0, 0), description, font=desc_font)
+            desc_width = desc_bbox[2] - desc_bbox[0]
+            
+            # Position description text at BOTTOM CENTER, below name
+            desc_x = card_x + (card_width - desc_width) // 2
+            desc_y = name_y + 15  # Below the name
+            
+            # Draw description with shadow - NO BACKGROUND OVAL
+            draw.text((desc_x + 1, desc_y + 1), description, fill='black', font=desc_font)  # Shadow
+            draw.text((desc_x, desc_y), description, fill=(200, 200, 200, 255), font=desc_font)
         
         # Force immediate cache clearing for this change
         await self.force_cache_clean()
+
+    async def create_rarity_gradient_background(self, draw, card_x: int, card_y: int, card_width: int, card_height: int, rarity: dict):
+        """Create a beautiful gradient background based on rarity when AI artwork isn't available"""
+        try:
+            # Create gradient background image
+            gradient_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
+            gradient_draw = ImageDraw.Draw(gradient_img)
+            
+            # Get rarity colors
+            rarity_color = self.hex_to_rgb(rarity['glow'])
+            dark_color = (max(0, rarity_color[0] - 100), max(0, rarity_color[1] - 100), max(0, rarity_color[2] - 100))
+            
+            # Create vertical gradient
+            for y in range(card_height):
+                # Calculate gradient position (0.0 to 1.0)
+                gradient_pos = y / card_height
+                
+                # Interpolate between dark and bright rarity color
+                r = int(dark_color[0] + (rarity_color[0] - dark_color[0]) * gradient_pos)
+                g = int(dark_color[1] + (rarity_color[1] - dark_color[1]) * gradient_pos)  
+                b = int(dark_color[2] + (rarity_color[2] - dark_color[2]) * gradient_pos)
+                
+                alpha = 200  # Semi-transparent
+                color = (r, g, b, alpha)
+                
+                gradient_draw.line([(0, y), (card_width, y)], fill=color)
+            
+            # Add some geometric patterns for visual interest
+            pattern_alpha = 30
+            for i in range(0, card_width, 20):
+                gradient_draw.line([(i, 0), (i, card_height)], fill=(*rarity_color, pattern_alpha), width=1)
+            
+            for i in range(0, card_height, 20):
+                gradient_draw.line([(0, i), (card_width, i)], fill=(*rarity_color, pattern_alpha), width=1)
+            
+            # Paste gradient onto card
+            draw._image.paste(gradient_img, (card_x, card_y), gradient_img)
+            print(f"DEBUG: Created beautiful gradient background for rarity: {rarity['name']}")
+            
+        except Exception as e:
+            print(f"DEBUG: Error creating gradient background: {e}")
+            # Fallback to simple solid color
+            draw.rounded_rectangle(
+                (card_x, card_y, card_x + card_width, card_y + card_height),
+                radius=12, 
+                fill=(*self.hex_to_rgb(rarity['color']), 150)
+            )
 
     async def draw_default_item_icon(self, draw, item: dict, x: float, y: float, rarity: dict):
         """Draw default icons based on prize type"""
