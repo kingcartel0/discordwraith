@@ -869,15 +869,17 @@ class LootboxSystem:
         banner_applied = False
         try:
             if guild_id and guild_id != 0:
-                if hasattr(self, 'bot') and self.bot and hasattr(self.bot, 'get_guild'):
-                    guild = self.bot.get_guild(guild_id)
+                # Get the bot instance from the lootbox system
+                bot_instance = getattr(self, 'bot', None)
+                if bot_instance and hasattr(bot_instance, 'get_guild'):
+                    guild = bot_instance.get_guild(guild_id)
                     if guild:
                         # Try banner first, then fallback to icon
                         banner_url = None
-                        if guild.banner:
+                        if hasattr(guild, 'banner') and guild.banner:
                             banner_url = str(guild.banner.with_size(1024).url)  # Get higher resolution
                             print(f"DEBUG: Using guild banner: {banner_url}")
-                        elif guild.icon:
+                        elif hasattr(guild, 'icon') and guild.icon:
                             banner_url = str(guild.icon.with_size(1024).url)  # Get higher resolution
                             print(f"DEBUG: Using guild icon as fallback: {banner_url}")
                         
@@ -976,7 +978,7 @@ class LootboxSystem:
 
         # Add thick border around card area first (before placing card)
         draw = ImageDraw.Draw(img)
-        border_thickness = 8  # Much thicker border
+        border_thickness = 12  # Even thicker border as requested
         border_color = (*self.hex_to_rgb(rarity['glow']), 255)
         
         # Draw thick border with rounded corners
