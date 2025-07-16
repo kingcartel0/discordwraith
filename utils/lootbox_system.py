@@ -782,7 +782,7 @@ class LootboxSystem:
                 glow_alpha = 100 - (i * 30)
                 draw.rectangle([(selection_x - i*2, selection_y - i*2), 
                               (selection_x + selection_width + i*2, selection_y + selection_height + i*2)], 
-                              outline=(Here is the complete modified code:
+                              outline=(255, 215, 0, glow_alpha), width=2)
 ```python
 """Modified code to remove emojis and correct errors"""
         # Remove emojis from error messages and other places
