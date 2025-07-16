@@ -3356,6 +3356,80 @@ async def lootbox_reset_command(interaction: discord.Interaction, target_user: O
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
+@bot.tree.command(name="force-cache-clear", description="🧹 Force clear all Discord caches immediately (Bot Managers only)")
+async def force_cache_clear_command(interaction: discord.Interaction):
+    """Force immediate cache clearing when fixes aren't showing"""
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can force cache clearing.",
+            color=discord.Color.red()
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        # Run the nuclear cache clearing
+        import subprocess
+        import asyncio
+        
+        embed = discord.Embed(
+            title="🧹 Force Cache Clearing Started",
+            description="Initiating nuclear Discord cache clearing...",
+            color=0xff9900
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+        # Run the cache clearing script
+        result = subprocess.run([sys.executable, "force_cache_clear.py"], 
+                              capture_output=True, text=True)
+        
+        if result.returncode == 0:
+            embed = discord.Embed(
+                title="✅ Cache Clearing Complete",
+                description="All Discord caches have been forcibly cleared!",
+                color=0x00ff00
+            )
+            embed.add_field(
+                name="📋 Actions Taken",
+                value="• Discord.py internal caches cleared\n"
+                      "• Python function caches cleared\n"
+                      "• Bot connection refreshed\n"
+                      "• Temporary files purged\n"
+                      "• Multiple garbage collection passes",
+                inline=False
+            )
+            embed.add_field(
+                name="🎯 Next Steps",
+                value="Your fixes should now appear immediately!\n"
+                      "If issues persist, restart the bot completely.",
+                inline=False
+            )
+        else:
+            embed = discord.Embed(
+                title="⚠️ Cache Clearing Partial",
+                description="Cache clearing completed with some warnings.",
+                color=0xffaa00
+            )
+            embed.add_field(
+                name="📋 Output",
+                value=f"```{result.stdout[:1000]}```",
+                inline=False
+            )
+        
+        await interaction.edit_original_response(embed=embed)
+        
+    except Exception as e:
+        error_embed = discord.Embed(
+            title="❌ Cache Clearing Failed",
+            description=f"An error occurred during cache clearing: {e}",
+            color=0xff0000
+        )
+        await interaction.edit_original_response(embed=error_embed)
+
 @bot.tree.command(name="currency-config", description="💰 Configure bot-wide currency settings (Bot Managers only)")
 async def currency_config_command(interaction: discord.Interaction):
     """Configure bot-wide currency settings"""

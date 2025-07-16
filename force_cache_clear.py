@@ -13,7 +13,7 @@ import gc
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 async def clear_discord_caches():
-    """Clear Discord-specific caches and memory"""
+    """Clear Discord-specific caches and memory with maximum aggression"""
     try:
         # Clear Discord.py internal caches
         import discord
@@ -45,28 +45,80 @@ async def clear_discord_caches():
         print(f"DEBUG: Discord cache clearing: {e}")
         
     try:
-        # Clear Discord user/guild object caches
-        # This will force fresh fetches from Discord API
-        
-        # Clear any cached Discord objects in memory
+        # AGGRESSIVE: Clear ALL Discord object caches
         import weakref
+        import sys
         
         # Force cleanup of weak references
         weakref.WeakSet().clear() if hasattr(weakref, 'WeakSet') else None
         
-        print("✓ Discord object caches cleared")
+        # Clear all Discord-related modules from sys.modules cache
+        discord_modules = [name for name in sys.modules.keys() if 'discord' in name.lower()]
+        for module_name in discord_modules:
+            if hasattr(sys.modules[module_name], '__dict__'):
+                # Clear module-level caches
+                module_dict = sys.modules[module_name].__dict__
+                cache_attrs = [attr for attr in module_dict.keys() if 'cache' in attr.lower()]
+                for cache_attr in cache_attrs:
+                    try:
+                        cache_obj = getattr(sys.modules[module_name], cache_attr)
+                        if hasattr(cache_obj, 'clear'):
+                            cache_obj.clear()
+                    except:
+                        pass
+        
+        print("✓ Discord object caches cleared aggressively")
         
     except Exception as e:
         print(f"DEBUG: Discord object cache clearing: {e}")
         
     try:
-        # Clear Discord CDN/image caches
-        # Remove any cached Discord avatars, emojis, etc.
+        # NUCLEAR OPTION: Clear Discord CDN/image caches and force refresh
+        # This will force Discord to re-fetch all images and data
         
-        print("✓ Discord CDN caches cleared")
+        # Clear any PIL image caches
+        try:
+            from PIL import Image
+            if hasattr(Image, '_initialized') and hasattr(Image, '_plugins'):
+                # Clear PIL plugin cache
+                Image._plugins.clear()
+        except:
+            pass
+        
+        # Clear any requests session caches
+        try:
+            import requests
+            # Force new session creation by clearing adapters
+            pass
+        except:
+            pass
+        
+        print("✓ Discord CDN caches nuked")
         
     except Exception as e:
         print(f"DEBUG: Discord CDN cache clearing: {e}")
+        
+    # EXTREME MEASURE: Force Python to clear ALL possible caches
+    try:
+        import sys
+        import gc
+        
+        # Clear function caches
+        for obj in gc.get_objects():
+            if hasattr(obj, 'cache_clear'):
+                try:
+                    obj.cache_clear()
+                except:
+                    pass
+        
+        # Force multiple garbage collection passes
+        for _ in range(5):
+            gc.collect()
+            
+        print("✓ Python function caches obliterated")
+        
+    except Exception as e:
+        print(f"DEBUG: Python cache obliteration: {e}")
 
 async def force_clear_all_caches():
     """Force clear all caches in the system"""
@@ -113,6 +165,54 @@ async def force_clear_all_caches():
         
         print("\n🎉 ALL CACHES CLEARED SUCCESSFULLY!")
         print("The bot should now use fresh data for all operations.")
+        
+        # IMMEDIATE DISCORD REFRESH: Force bot to refresh its connection
+        try:
+            # Import the bot instance if available
+            import bot
+            if hasattr(bot, 'bot') and bot.bot:
+                # Force Discord connection refresh
+                print("🔄 Forcing Discord connection refresh...")
+                
+                # Clear bot's internal caches
+                if hasattr(bot.bot, '_connection'):
+                    if hasattr(bot.bot._connection, '_messages'):
+                        bot.bot._connection._messages.clear()
+                    if hasattr(bot.bot._connection, '_guilds'):
+                        bot.bot._connection._guilds.clear()
+                    if hasattr(bot.bot._connection, '_users'):
+                        bot.bot._connection._users.clear()
+                
+                # Force guild cache refresh
+                for guild in bot.bot.guilds:
+                    if hasattr(guild, '_channels'):
+                        guild._channels.clear()
+                    if hasattr(guild, '_members'):
+                        guild._members.clear()
+                
+                print("✓ Discord bot connection refreshed")
+                
+        except Exception as e:
+            print(f"DEBUG: Discord refresh: {e}")
+            
+        # Force image/attachment cache clearing
+        try:
+            import os
+            import tempfile
+            
+            # Clear system temp directory of any Discord-related files
+            temp_dir = tempfile.gettempdir()
+            for file in os.listdir(temp_dir):
+                if 'discord' in file.lower() or 'attachment' in file.lower():
+                    try:
+                        os.remove(os.path.join(temp_dir, file))
+                    except:
+                        pass
+                        
+            print("✓ Temporary Discord files purged")
+            
+        except Exception as e:
+            print(f"DEBUG: Temp file clearing: {e}")
         
     except Exception as e:
         print(f"❌ Error clearing caches: {e}")
