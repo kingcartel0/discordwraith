@@ -91,8 +91,8 @@ class LootboxCommands:
                 await interaction.followup.send(embed=embed, ephemeral=True)
                 return
 
-            # Find the specific lootbox
-            lootbox_config = await self.lootbox_system.get_lootbox_config(interaction.guild_id, lootbox_name)
+            # Find the specific lootbox (case-insensitive)
+            lootbox_config = await self.lootbox_system.get_lootbox_config(interaction.guild_id, lootbox_name.strip())
 
             if not lootbox_config:
                 await interaction.followup.send(
@@ -368,8 +368,8 @@ class LootboxCommands:
             )
             return
 
-        # Get lootbox config
-        lootbox_config = await self.lootbox_system.get_lootbox_config(interaction.guild_id, lootbox_name)
+        # Get lootbox config (case-insensitive)
+        lootbox_config = await self.lootbox_system.get_lootbox_config(interaction.guild_id, lootbox_name.strip())
 
         if not lootbox_config:
             await interaction.response.send_message(
