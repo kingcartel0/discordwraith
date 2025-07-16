@@ -1334,30 +1334,13 @@ class LootboxSystem:
         card_width = self.item_width - 10  # Account for margins
         card_height = self.reel_height - 50  # Account for top/bottom margins
 
-        # Draw card background with rarity colors
-        card_rect = (card_x, card_y, card_x + card_width, card_y + card_height)
-
-        # Rarity background with subtle gradient
-        draw.rounded_rectangle(card_rect, radius=12, 
-                             fill=(*self.hex_to_rgb(rarity['color']), 200))
-        draw.rounded_rectangle(card_rect, radius=12, 
-                             outline=(*self.hex_to_rgb(rarity['glow']), 255), width=3)
-
-        # Load and display AI artwork for ALL cards
+        # Load and display AI artwork FIRST as background
         guild_id = getattr(self, 'current_guild_id', 0)
         lootbox_id = getattr(self, 'current_lootbox_id', 0)
 
-        # First create a clean card background to prevent color flashing
-        draw.rounded_rectangle(
-            (card_x, card_y, card_x + card_width, card_y + card_height),
-            radius=8,
-            fill=(25, 30, 40, 255)  # Dark Discord background
-        )
-
-        # Try to load AI artwork - simplified approach
+        # Try to load AI artwork first
         ai_artwork_displayed = False
         try:
-            # Load AI artwork without complex processing
             ai_artwork = None
             if hasattr(self, 'ai_artwork') and self.ai_artwork:
                 ai_artwork = self.ai_artwork.load_artwork_for_card(
@@ -1365,28 +1348,61 @@ class LootboxSystem:
                 )
 
             if ai_artwork and hasattr(ai_artwork, 'size'):
-                # Simple resize and paste without complex overlays
+                # Create mask for rounded corners
+                from PIL import Image, ImageDraw as PILImageDraw
+                mask = Image.new('L', (card_width, card_height), 0)
+                mask_draw = PILImageDraw.Draw(mask)
+                mask_draw.rounded_rectangle((0, 0, card_width, card_height), radius=12, fill=255)
+                
+                # Resize and apply mask to AI artwork
                 ai_artwork = ai_artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
                 if ai_artwork.mode != 'RGBA':
                     ai_artwork = ai_artwork.convert('RGBA')
-
+                
+                # Apply rounded corner mask
+                ai_artwork.putalpha(mask)
+                
                 # Paste AI artwork as background
                 draw._image.paste(ai_artwork, (card_x, card_y), ai_artwork)
                 ai_artwork_displayed = True
+                print(f"DEBUG: AI artwork displayed for {item.get('name', 'Unknown')}")
                 
         except Exception as e:
             print(f"DEBUG: AI artwork loading error: {e}")
 
-        # If AI artwork failed, create simple gradient background
+        # Create card base (transparent overlay) for rarity theming
+        card_rect = (card_x, card_y, card_x + card_width, card_y + card_height)
+        
         if not ai_artwork_displayed:
-            # Simple rarity-based gradient without complex patterns
+            # Create gradient background when no AI artwork
             rarity_color = self.hex_to_rgb(rarity.get('glow', '#FFD700'))
+            dark_color = tuple(max(0, c - 80) for c in rarity_color)
             
-            # Create simple vertical gradient
+            # Draw gradient background
             for y in range(card_height):
-                alpha = int(100 + (50 * y / card_height))  # Gradually increase opacity
-                color = (*rarity_color, alpha)
-                draw.line([(card_x, card_y + y), (card_x + card_width, card_y + y)], fill=color)
+                gradient_pos = y / card_height
+                r = int(dark_color[0] + (rarity_color[0] - dark_color[0]) * gradient_pos)
+                g = int(dark_color[1] + (rarity_color[1] - dark_color[1]) * gradient_pos)
+                b = int(dark_color[2] + (rarity_color[2] - dark_color[2]) * gradient_pos)
+                draw.line([(card_x, card_y + y), (card_x + card_width, card_y + y)], 
+                         fill=(r, g, b, 200))
+
+        # Add subtle overlay for text readability (over AI artwork or gradient)
+        overlay_color = (*self.hex_to_rgb(rarity['color']), 60)  # Very transparent overlay
+        draw.rounded_rectangle(card_rect, radius=12, fill=overlay_color)
+        
+        # Draw rarity border with glow effect
+        rarity_glow = self.hex_to_rgb(rarity['glow'])
+        
+        # Inner glow effect
+        for width in range(3, 0, -1):
+            alpha = int(180 * (width / 3))  # Fade from center outward
+            draw.rounded_rectangle(card_rect, radius=12, 
+                                 outline=(*rarity_glow, alpha), width=width)
+        
+        # Main border
+        draw.rounded_rectangle(card_rect, radius=12, 
+                             outline=(*rarity_glow, 255), width=2)
 
         # Load fonts for rarity text only
         try:
