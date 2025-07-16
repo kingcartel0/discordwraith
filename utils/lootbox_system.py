@@ -1132,30 +1132,24 @@ class LootboxSystem:
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_height = rarity_bbox[3] - rarity_bbox[1]
         
-        # Calculate perfect background dimensions
+        # Calculate background dimensions with proper centering
         rarity_bg_padding = 16
-        bg_height = rarity_height + rarity_bg_padding
-        rarity_bg_x1 = card_x + (card_width - rarity_width - rarity_bg_padding * 2) // 2
+        bg_width = rarity_width + (rarity_bg_padding * 2)
+        bg_height = rarity_height + (rarity_bg_padding * 2)
+        
+        # Center the background horizontally on the card
+        rarity_bg_x1 = card_x + (card_width - bg_width) // 2
         rarity_bg_y1 = card_y - 25  # Moved up from -5 to -25 (20 pixels higher)
-        rarity_bg_x2 = rarity_bg_x1 + rarity_width + rarity_bg_padding * 2
+        rarity_bg_x2 = rarity_bg_x1 + bg_width
         rarity_bg_y2 = rarity_bg_y1 + bg_height
         
         # Draw rarity background with consistent styling
         draw.rounded_rectangle([rarity_bg_x1, rarity_bg_y1, rarity_bg_x2, rarity_bg_y2],
                              radius=15, fill=(*self.hex_to_rgb(rarity['color']), 200))
         
-        # Perfect mathematical centering for rarity text - calculate true center
-        bg_width = rarity_bg_x2 - rarity_bg_x1
-        bg_center_x = rarity_bg_x1 + bg_width // 2
-        bg_center_y = rarity_bg_y1 + bg_height // 2
-        
-        # Calculate text position from center point - using precise bbox measurements
-        text_ascent = -rarity_bbox[1]  # Distance from baseline to top of text
-        text_descent = rarity_bbox[3]  # Distance from baseline to bottom of text
-        text_baseline_offset = text_ascent // 2  # Offset to center text vertically
-        
-        rarity_x = bg_center_x - rarity_width // 2
-        rarity_y = bg_center_y - text_baseline_offset
+        # Simple, reliable centering for rarity text
+        rarity_x = card_x + (card_width - rarity_width) // 2
+        rarity_y = rarity_bg_y1 + rarity_bg_padding
         
         # Draw rarity text with perfect vertical and horizontal centering
         draw.text((rarity_x, rarity_y), rarity_text, 
@@ -1185,23 +1179,17 @@ class LootboxSystem:
         else:
             name_lines = [name_text]
         
-        # Calculate exact text positioning for perfect vertical alignment
-        line_height = 28  # Fixed line height for consistency
-        total_text_height = len(name_lines) * line_height
-        
-        # Perfect vertical centering within the name area
-        name_area_center_y = name_area_y + name_area_height // 2
-        start_y = name_area_center_y - total_text_height // 2
+        # Simple, reliable centering for prize name
+        line_height = 28
         
         for i, line in enumerate(name_lines):
-            # Use more precise text measurement
+            # Get text dimensions
             bbox = draw.textbbox((0, 0), line, font=font_title)
             text_width = bbox[2] - bbox[0]
-            text_height = bbox[3] - bbox[1]
             
-            # Perfect horizontal centering
+            # Simple horizontal centering on the card
             line_x = card_x + (card_width - text_width) // 2
-            line_y = start_y + i * line_height
+            line_y = name_area_y + (i * line_height)
             
             # Text shadow for depth
             draw.text((line_x + 1, line_y + 1), line, 
