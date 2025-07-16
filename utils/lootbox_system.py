@@ -780,9 +780,8 @@ class LootboxSystem:
             # Draw winning selection box with glow effect
             selection_width = self.item_width + 16
             selection_height = self.reel_height - 30
-            selection_x =```python
- center_x - selection_width // 2
-            selection_y = 15
+            selection_x = center_x - selection_width // 2
+ selection_y = 15
 
             # Draw outer glow effect
             for i in range(3):
