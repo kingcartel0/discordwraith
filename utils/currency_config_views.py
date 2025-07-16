@@ -65,7 +65,7 @@ class CurrencyConfigView(View):
         
         embed.add_field(
             name="📦 Default Settings",
-            value=f"Currency: {currency_config.get_currency_name()} ({currency_config.get_currency_symbol()})\n"
+            value=f"Currency: {currency_config.get_currency_name(self.guild_id)} ({currency_config.get_currency_symbol()})\n"
                   f"Precision: {currency_config.get_currency_precision()} decimals\n"
                   f"Theme: {currency_config.get_currency_theme()}",
             inline=False
@@ -89,7 +89,7 @@ class CurrencyConfigView(View):
         # Single currency system
         embed.add_field(
             name="💰 Currency",
-            value=f"**Name:** {currency_config.get_currency_name()}\n"
+            value=f"**Name:** {currency_config.get_currency_name(self.guild_id)}\n"
                   f"**Symbol:** {currency_config.get_currency_symbol()}\n"
                   f"**Emoji:** {currency_config.get_currency_emoji()}",
             inline=True
@@ -124,7 +124,7 @@ class CurrencyConfigModal(Modal):
         self.name_input = TextInput(
             label="Currency Name",
             placeholder="Enter currency name (e.g., CARTEL Dollars)",
-            default=currency_config.get_currency_name(),
+            default=currency_config.get_currency_name(self.guild_id),
             max_length=50
         )
         

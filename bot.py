@@ -3458,7 +3458,7 @@ async def currency_config_command(interaction: discord.Interaction):
     # Current configuration preview
     embed.add_field(
         name="💰 Current Currency",
-        value=f"**{currency_config.get_currency_name()}** ({currency_config.get_currency_symbol()})",
+        value=f"**{currency_config.get_currency_name(interaction.guild_id)}** ({currency_config.get_currency_symbol()})",
         inline=True
     )
     

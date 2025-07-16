@@ -176,7 +176,7 @@ class LootboxOpenView(discord.ui.View):
             # Add prize details based on type
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
-                currency_name = self.currency_config.get_currency_name()
+                currency_name = self.currency_config.get_currency_name(interaction.guild_id)
                 currency_symbol = '$'  # Text symbol only, no emojis
                 result_embed.add_field(
                     name="Currency Awarded",
@@ -213,7 +213,7 @@ class LootboxOpenView(discord.ui.View):
                 )
 
             result_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-            result_embed.set_footer(text=f"Cost: {result.get('cost_paid', 0):.8f} {self.lootbox_system.get_currency_display_name()}")
+            result_embed.set_footer(text=f"Cost: {result.get('cost_paid', 0):.8f} {self.currency_config.get_currency_name(interaction.guild_id)}")
 
             await message.edit(embed=result_embed)
 
@@ -335,7 +335,7 @@ class LootboxOpenView(discord.ui.View):
             # Add what they actually received
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
-                currency_name = self.currency_config.get_currency_name()
+                currency_name = self.currency_config.get_currency_name(interaction.guild_id)
                 currency_symbol = '$'  # Text symbol only, no emojis
                 winner_embed.add_field(
                     name="You Received",
@@ -366,7 +366,7 @@ class LootboxOpenView(discord.ui.View):
             # Add cost and remaining info
             winner_embed.add_field(
                 name="Cost",
-                value=f"{result['cost_paid']:.8f} {result['currency']}",
+                value=f"{result['cost_paid']:.8f} {self.currency_config.get_currency_name(interaction.guild_id)}",
                 inline=True
             )
 
