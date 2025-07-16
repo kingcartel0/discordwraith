@@ -277,10 +277,29 @@ class LootboxOpenView(discord.ui.View):
                 except Exception as spin_error:
                     print(f"DEBUG: Error showing spinning animation: {spin_error}")
 
-            # Wait for animation to play if shown
+            # Wait for animation to play if shown, then stop it
             if animation_displayed:
                 print(f"DEBUG: Waiting for animation to play...")
-                await asyncio.sleep(7.0)  # Match actual animation duration (7.0s) + small buffer
+                await asyncio.sleep(7.0)  # Match actual animation duration (7.0s)
+                
+                # Stop the spinning animation by removing the GIF
+                try:
+                    reveal_embed = discord.Embed(
+                        title="🎰 REVEALING WINNER...",
+                        description="Processing your prize...",
+                        color=0x5865F2
+                    )
+                    reveal_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
+                    
+                    await message.edit(embed=reveal_embed, attachments=[])
+                    print(f"DEBUG: Stopped spinning animation, showing reveal message")
+                    
+                    # Brief pause for reveal effect
+                    await asyncio.sleep(2)
+                    
+                except Exception as e:
+                    print(f"DEBUG: Error stopping animation: {e}")
+                
                 print(f"DEBUG: Animation complete, now showing winner...")
             else:
                 print(f"DEBUG: No animation displayed, proceeding to winner...")
@@ -362,40 +381,22 @@ class LootboxOpenView(discord.ui.View):
 
             print(f"DEBUG: About to generate winner card screenshot...")
 
-            # Generate winner card screenshot
-            winner_card_data = None
-            try:
-                from utils.prize_card_generator import PrizeCardGenerator
-                card_generator = PrizeCardGenerator()
-
-                # Create winner card with server banner background
-                winner_card_data = card_generator.create_winner_card(
-                    prize=prize,
-                    rarity=rarity,
-                    guild_id=interaction.guild_id,
-                    user_mention=self.user.mention
-                )
-                print(f"DEBUG: Winner card generated successfully")
-            except Exception as card_error:
-                print(f"DEBUG: Winner card generation failed: {card_error}")
-
-            print(f"DEBUG: About to show winner display...")
+            print(f"DEBUG: About to show winner display with professional gaming stage...")
             winner_shown = False
 
-            # Method 1: Show winner card image using the existing final screenshot system
+            # Generate the professional gaming stage winner display
             try:
-                # Set the guild ID for server banner loading
-                self.lootbox_system.current_guild_id = interaction.guild_id
-
-                # Use the existing lootbox system's final screenshot method
+                # Use the lootbox system's final screenshot method with stage generator
                 final_screenshot = await self.lootbox_system.create_final_screenshot(
                     reel_items=[],  # Not needed for final screenshot
                     final_offset=0.0,  # Not needed for final screenshot
-                    final_prize=prize
+                    final_prize=prize,
+                    guild_id=interaction.guild_id,
+                    lootbox_id=self.lootbox_config.get('id', 0)
                 )
 
                 if final_screenshot:
-                    print(f"DEBUG: Final screenshot generated successfully")
+                    print(f"DEBUG: Professional gaming stage screenshot generated successfully")
 
                     # Try to upload to CDN first
                     try:

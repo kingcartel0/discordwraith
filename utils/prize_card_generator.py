@@ -970,40 +970,10 @@ class PrizeCardGenerator:
             # Create base image with server banner background
             winner_image = Image.new('RGBA', (winner_width, winner_height), (30, 30, 30, 255))
 
-            # Try to load server banner as background
-            try:
-                import discord
-                from bot import bot
-                from PIL import ImageFilter
-
-                guild = bot.get_guild(guild_id)
-                if guild and guild.banner:
-                    banner_url = guild.banner.url
-                    response = requests.get(banner_url, timeout=10)
-                    if response.status_code == 200:
-                        banner_image = Image.open(io.BytesIO(response.content))
-                        # Convert to RGBA if needed
-                        if banner_image.mode != 'RGBA':
-                            banner_image = banner_image.convert('RGBA')
-
-                        # Resize to fit winner card dimensions
-                        banner_image = banner_image.resize((winner_width, winner_height), Image.Resampling.LANCZOS)
-
-                        # Apply gaussian blur
-                        banner_image = banner_image.filter(ImageFilter.GaussianBlur(radius=3))
-
-                        # Add dark overlay for text readability
-                        overlay = Image.new('RGBA', (winner_width, winner_height), (0, 0, 0, 120))
-
-                        # Composite the banner with overlay
-                        winner_image = Image.alpha_composite(banner_image, overlay)
-                        print(f"DEBUG: Successfully applied server banner background with blur")
-            except Exception as banner_error:
-                print(f"DEBUG: Could not load server banner: {banner_error}")
-                # Use gradient background
-                rarity_name = rarity['name'].lower() if isinstance(rarity, dict) else rarity.lower()
-                winner_image = self.create_gradient_background(winner_width, winner_height, 
-                                                             rarity_name)
+            # Skip server banner loading to prevent circular imports - using gradient background
+            print(f"DEBUG: Using gradient background (server banner disabled to prevent circular imports)")
+            rarity_name = rarity['name'].lower() if isinstance(rarity, dict) else rarity.lower()
+            winner_image = self.create_gradient_background(winner_width, winner_height, rarity_name)
 
             draw = ImageDraw.Draw(winner_image)
 
