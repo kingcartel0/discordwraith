@@ -1355,49 +1355,49 @@ class LootboxSystem:
         guild_id = getattr(self, 'current_guild_id', 0)
         lootbox_id = getattr(self, 'current_lootbox_id', 0)
 
-        # Try to load AI artwork first
+        # Try to load AI artwork first and make it fill entire card background
         ai_artwork_displayed = False
         try:
             ai_artwork = await self.ai_artwork.load_artwork_for_card(
-                item, card_width - 10, card_height - 60, guild_id, lootbox_id
+                item, card_width, card_height, guild_id, lootbox_id
             )
 
             if ai_artwork and hasattr(ai_artwork, 'size'):
-                # Position AI artwork in the center of the card
-                artwork_x = card_x + 5
-                artwork_y = card_y + 35  # Leave space for rarity text at top
-                artwork_width = card_width - 10
-                artwork_height = card_height - 70  # Leave space for text top/bottom
+                # Make AI artwork fill ENTIRE card background
+                artwork_x = card_x
+                artwork_y = card_y
+                artwork_width = card_width
+                artwork_height = card_height
 
-                # Resize AI artwork to fit card
+                # Resize AI artwork to fill entire card
                 ai_artwork = ai_artwork.resize((artwork_width, artwork_height), Image.Resampling.LANCZOS)
                 if ai_artwork.mode != 'RGBA':
                     ai_artwork = ai_artwork.convert('RGBA')
 
-                # Apply subtle overlay for text readability
+                # Apply subtle overlay for text readability over entire card
                 overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
                 overlay_draw = ImageDraw.Draw(overlay)
 
-                # Top gradient for rarity text area
-                for y in range(min(25, ai_artwork.height)):
-                    alpha = int(120 * (1 - y / 25))
+                # Top gradient for rarity text area - stronger overlay
+                for y in range(min(30, ai_artwork.height)):
+                    alpha = int(140 * (1 - y / 30))
                     overlay_draw.line([(0, y), (ai_artwork.width, y)], 
                                     fill=(0, 0, 0, alpha))
 
-                # Bottom gradient for prize name area  
-                start_y = max(0, ai_artwork.height - 25)
+                # Bottom gradient for prize name area - stronger overlay
+                start_y = max(0, ai_artwork.height - 30)
                 for y in range(start_y, ai_artwork.height):
-                    alpha = int(120 * ((y - start_y) / 25))
+                    alpha = int(140 * ((y - start_y) / 30))
                     overlay_draw.line([(0, y), (ai_artwork.width, y)], 
                                     fill=(0, 0, 0, alpha))
 
                 # Apply overlay
-                ai_artwork = Image.alpha_composite(aiartwork, overlay)
+                ai_artwork = Image.alpha_composite(ai_artwork, overlay)
 
-                # Paste AI artwork onto card
+                # Paste AI artwork onto entire card background
                 draw._image.paste(ai_artwork, (artwork_x, artwork_y), ai_artwork)
                 ai_artwork_displayed = True
-                print(f"DEBUG: Successfully displayed AI artwork for {item.get('name', 'Unknown')}")
+                print(f"DEBUG: Successfully displayed full-card AI artwork for {item.get('name', 'Unknown')}")
 
         except Exception as e:
             print(f"DEBUG: Error loading AI artwork for {item.get('name', 'Unknown')}: {e}")
@@ -1414,28 +1414,34 @@ class LootboxSystem:
             rarity_font = ImageFont.load_default()
             name_font = ImageFont.load_default()
 
-        # Draw rarity text at TOP of card (FIXED POSITIONING)
+        # Draw rarity text at TOP of card with PERFECT CENTERING
         rarity_text = item['rarity'].upper()
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=rarity_font)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_height = rarity_bbox[3] - rarity_bbox[1]
 
-        # Position rarity text at TOP CENTER of card
-        rarity_x = card_x + (card_width - rarity_width) // 2
-        rarity_y = card_y + 8  # FIXED: Position at top of card, not below
+        # Background oval dimensions for rarity text
+        oval_padding = 8
+        oval_width = rarity_width + (oval_padding * 2)
+        oval_height = rarity_height + 6
 
-        # Rarity background oval
-        rarity_bg_rect = (
-            rarity_x - 8, rarity_y - 3,
-            rarity_x + rarity_width + 8, rarity_y + rarity_height + 3
-        )
+        # Center the oval horizontally on the card
+        oval_x = card_x + (card_width - oval_width) // 2
+        oval_y = card_y + 5  # Fixed position at top
+
+        # Draw rarity background oval first
+        rarity_bg_rect = (oval_x, oval_y, oval_x + oval_width, oval_y + oval_height)
         draw.rounded_rectangle(rarity_bg_rect, radius=8, 
                              fill=(*self.hex_to_rgb(rarity['glow']), 200))
 
-        # Draw rarity text
-        draw.text((rarity_x, rarity_y), rarity_text, fill='white', font=rarity_font)
+        # Perfect mathematical centering of text INSIDE the oval
+        text_x = oval_x + oval_padding
+        text_y = oval_y + (oval_height - rarity_height) // 2
 
-        # Draw prize name at BOTTOM of card (FIXED POSITIONING)
+        # Draw rarity text with perfect centering
+        draw.text((text_x, text_y), rarity_text, fill='white', font=rarity_font)
+
+        # Draw prize name at BOTTOM of card with PERFECT CENTERING
         prize_name = item.get('name', 'Unknown')
         # Truncate name if too long
         if len(prize_name) > 15:
@@ -1445,20 +1451,25 @@ class LootboxSystem:
         name_width = name_bbox[2] - name_bbox[0]
         name_height = name_bbox[3] - name_bbox[1]
 
-        # Position name text at BOTTOM CENTER of card  
-        name_x = card_x + (card_width - name_width) // 2
-        name_y = card_y + card_height - name_height - 8  # FIXED: Position at bottom of card
+        # Background oval dimensions for prize name
+        name_oval_padding = 6
+        name_oval_width = name_width + (name_oval_padding * 2)
+        name_oval_height = name_height + 4
 
-        # Name background oval
-        name_bg_rect = (
-            name_x - 6, name_y - 2,
-            name_x + name_width + 6, name_y + name_height + 2
-        )
-        draw.rounded_rectangle(name_bg_rect, radius=6, 
-                             fill=(0, 0, 0, 180))
+        # Center the oval horizontally on the card at bottom
+        name_oval_x = card_x + (card_width - name_oval_width) // 2
+        name_oval_y = card_y + card_height - name_oval_height - 5  # Fixed position at bottom
 
-        # Draw prize name
-        draw.text((name_x, name_y), prize_name, fill='white', font=name_font)
+        # Draw name background oval first
+        name_bg_rect = (name_oval_x, name_oval_y, name_oval_x + name_oval_width, name_oval_y + name_oval_height)
+        draw.rounded_rectangle(name_bg_rect, radius=6, fill=(0, 0, 0, 180))
+
+        # Perfect mathematical centering of text INSIDE the oval
+        name_text_x = name_oval_x + name_oval_padding
+        name_text_y = name_oval_y + (name_oval_height - name_height) // 2
+
+        # Draw prize name with perfect centering
+        draw.text((name_text_x, name_text_y), prize_name, fill='white', font=name_font)
 
     async def draw_default_item_icon(self, draw, item: dict, x: float, y: float, rarity: dict):
         """Draw default icons based on prize type"""
