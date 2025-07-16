@@ -9,6 +9,13 @@ import sys
 import json
 import psycopg2
 from psycopg2.extras import RealDictCursor
+from datetime import datetime
+
+def json_serial(obj):
+    """JSON serializer for objects not serializable by default json code"""
+    if isinstance(obj, datetime):
+        return obj.isoformat()
+    raise TypeError(f"Type {type(obj)} not serializable")
 
 DATABASE_URL = os.getenv('DATABASE_URL')
 
@@ -58,7 +65,7 @@ def execute_operation():
                             config['created_at'] = str(config['created_at'])
                         if config.get('updated_at'):
                             config['updated_at'] = str(config['updated_at'])
-                        print(json.dumps({"success": True, "config": config}))
+                        print(json.dumps({"success": True, "config": config}, default=json_serial))
                     else:
                         print(json.dumps({"success": False, "error": "No configuration found"}))
         else:
