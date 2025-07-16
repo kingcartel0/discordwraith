@@ -50,13 +50,14 @@ class LootboxSystem:
             'mythic': {'color': 0xff0066, 'chance': 1.0, 'name': 'Mythic', 'glow': '#ff0066'}
         }
 
-        # Optimized animation settings for fast loading with same visual quality
-        self.spin_duration = 4.0  # seconds
-        self.spin_frames = 40  # Doubled for smoother animation
-        self.reel_width = 800  # Optimized for smaller file size
-        self.reel_height = 200  # Optimized for smaller file size
-        self.item_width = 120  # Optimized for smaller file size
-        self.item_spacing = 20  # Optimized proportionally
+        # High-quality animation settings for crisp visuals and smooth animation
+        self.spin_duration = 7.0  # 7 seconds for perfect timing
+        self.spin_frames = 80  # Higher frame count for ultra-smooth animation
+        self.reel_width = 1000  # Increased width for better quality
+        self.reel_height = 250   # Increased height for better quality
+        self.item_width = 140    # Larger item width for better artwork display
+        self.item_spacing = 15   # More spacing for cleaner look
+        self.item_height = self.reel_height - 50
 
         # Advanced features
         self.streak_tracking = {}  # Track win/loss streaks for dynamic odds
@@ -558,14 +559,18 @@ class LootboxSystem:
         # Store guild ID for banner access
         self.current_guild_id = guild_id
 
-        # Ensure AI artwork exists for all prizes
-        await self.ai_artwork.ensure_artwork_exists(guild_id, lootbox_config.get('id', 0), prizes)
+        # Ensure AI artwork exists for all prizes including final prize
+        all_prizes = list(prizes)
+        if final_prize not in all_prizes:
+            all_prizes.append(final_prize)
+        await self.ai_artwork.ensure_artwork_exists(guild_id, lootbox_config.get('id', 0), all_prizes)
+        print(f"DEBUG: Ensured AI artwork exists for {len(all_prizes)} prizes")
 
         frames = []
 
-        # Optimized item pool for performance while maintaining visual quality
+        # High-quality item pool for smooth animation
         reel_items = []
-        for _ in range(120):  # Optimized item count for performance
+        for _ in range(150):  # More items for smoother scrolling
             if random.random() < 0.08:  # 8% chance to show the final prize
                 reel_items.append(final_prize)
             else:
@@ -573,10 +578,11 @@ class LootboxSystem:
 
         # Ensure final prize is at the winning position
         winning_position = 75  # Middle of the reel
-        reel_items[winning_position] = final_prize
+        if winning_position < len(reel_items):
+            reel_items[winning_position] = final_prize
 
-        # Optimized frame count for fast loading with same smoothness
-        frame_count = 60  # Optimized frame count for fast loading while maintaining smoothness
+        # High-quality frame count for smooth animation
+        frame_count = 80  # Increased frame count for smoother, higher quality animation
 
         # Pre-calculate the final position where the winning prize should be centered
         final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
@@ -683,10 +689,10 @@ class LootboxSystem:
                 format='GIF',
                 save_all=True,
                 append_images=pil_frames[1:],
-                duration=120,  # 120ms per frame for smaller file size
+                duration=90,  # 90ms per frame for smoother animation
                 loop=0,
                 optimize=True,
-                colors=64  # Reduced color palette for smaller file size
+                colors=128  # Higher color quality for better visuals
             )
 
             gif_buffer.seek(0)
@@ -1333,159 +1339,133 @@ class LootboxSystem:
                      fill=(255, 255, 255, 255), width=3)
 
     async def draw_item(self, draw, item: dict, x: float, progress: float):
-        """Draw a single item on the reel with enhanced visuals"""
+        """Draw a single item on the reel with enhanced visuals and AI artwork"""
         # Get rarity info
         rarity = self.rarities.get(item['rarity'], self.rarities['common'])
 
-        # Item background
-        item_rect = (x, 20, x + self.item_width, self.reel_height - 20)
+        # Calculate card dimensions and position
+        card_x = int(x + 5)  # Small margin from left edge
+        card_y = 25  # Position within reel height
+        card_width = self.item_width - 10  # Account for margins
+        card_height = self.reel_height - 50  # Account for top/bottom margins
 
-        # Draw item background with rarity color gradient
-        draw.rounded_rectangle(item_rect, radius=10, fill=(*self.hex_to_rgb(rarity['glow']), 80))
-        draw.rounded_rectangle(item_rect, radius=10, outline=(*self.hex_to_rgb(rarity['glow']), 255), width=2)
+        # Draw card background with rarity colors
+        card_rect = (card_x, card_y, card_x + card_width, card_y + card_height)
+        
+        # Rarity background with subtle gradient
+        draw.rounded_rectangle(card_rect, radius=12, 
+                             fill=(*self.hex_to_rgb(rarity['color']), 200))
+        draw.rounded_rectangle(card_rect, radius=12, 
+                             outline=(*self.hex_to_rgb(rarity['glow']), 255), width=3)
 
-        # Draw item image using comprehensive AI artwork system
-        image_area_height = self.reel_height - 100  # Fill most of the card space
-        image_y = 25
-
-        # Use comprehensive AI artwork system for every card
+        # Load and display AI artwork for ALL cards
         guild_id = getattr(self, 'current_guild_id', 0)
         lootbox_id = getattr(self, 'current_lootbox_id', 0)
-
-        # Load AI artwork for this item filling the entire card area
-        ai_artwork = self.ai_artwork.load_artwork_for_card(
-            item, 
-            self.item_width - 20, 
-            image_area_height, 
-            guild_id, 
-            lootbox_id
-        )
-
-        ai_artwork_used = False
-        if ai_artwork:
-            try:
-                # Apply Discord-themed gradient overlay for text visibility
+        
+        # Try to load AI artwork first
+        ai_artwork_displayed = False
+        try:
+            ai_artwork = await self.ai_artwork.load_artwork_for_card(
+                item, card_width - 10, card_height - 60, guild_id, lootbox_id
+            )
+            
+            if ai_artwork and hasattr(ai_artwork, 'size'):
+                # Position AI artwork in the center of the card
+                artwork_x = card_x + 5
+                artwork_y = card_y + 35  # Leave space for rarity text at top
+                artwork_width = card_width - 10
+                artwork_height = card_height - 70  # Leave space for text top/bottom
+                
+                # Resize AI artwork to fit card
+                ai_artwork = ai_artwork.resize((artwork_width, artwork_height), Image.Resampling.LANCZOS)
+                if ai_artwork.mode != 'RGBA':
+                    ai_artwork = ai_artwork.convert('RGBA')
+                
+                # Apply subtle overlay for text readability
                 overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
                 overlay_draw = ImageDraw.Draw(overlay)
+                
+                # Top gradient for rarity text area
+                for y in range(min(25, ai_artwork.height)):
+                    alpha = int(120 * (1 - y / 25))
+                    overlay_draw.line([(0, y), (ai_artwork.width, y)], 
+                                    fill=(0, 0, 0, alpha))
+                
+                # Bottom gradient for prize name area  
+                start_y = max(0, ai_artwork.height - 25)
+                for y in range(start_y, ai_artwork.height):
+                    alpha = int(120 * ((y - start_y) / 25))
+                    overlay_draw.line([(0, y), (ai_artwork.width, y)], 
+                                    fill=(0, 0, 0, alpha))
+                
+                # Apply overlay
+                ai_artwork = Image.alpha_composite(ai_artwork, overlay)
+                
+                # Paste AI artwork onto card
+                draw._image.paste(ai_artwork, (artwork_x, artwork_y), ai_artwork)
+                ai_artwork_displayed = True
+                print(f"DEBUG: Successfully displayed AI artwork for {item.get('name', 'Unknown')}")
+                
+        except Exception as e:
+            print(f"DEBUG: Error loading AI artwork for {item.get('name', 'Unknown')}: {e}")
 
-                # Create subtle gradient overlay for reel animation
-                primary_rgb = self.hex_to_rgb(rarity['glow'])
-                for y in range(ai_artwork.height):
-                    # Top gradient (lighter for reel animation)
-                    if y < ai_artwork.height * 0.3:
-                        alpha = int(80 * (1 - y / (ai_artwork.height * 0.3)))
-                        overlay_draw.line([(0, y), (ai_artwork.width, y)], 
-                                        fill=(*primary_rgb, alpha))
-                    # Bottom gradient (lighter for reel animation)
-                    elif y > ai_artwork.height * 0.7:
-                        alpha = int(60 * ((y - ai_artwork.height * 0.7) / (ai_artwork.height * 0.3)))
-                        overlay_draw.line([(0, y), (ai_artwork.width, y)], 
-                                        fill=(*primary_rgb, alpha))
+        # If AI artwork failed, draw default icon
+        if not ai_artwork_displayed:
+            await self.draw_default_item_icon(draw, item, card_x + card_width//2, card_y + card_height//2, rarity)
 
-                # Composite AI artwork with gradient overlay
-                ai_artwork = Image.alpha_composite(ai_artwork.convert('RGBA'), overlay)
-
-                # Paste AI artwork onto the card - fills ENTIRE card area as requested
-                img_x = int(x)  # Remove padding to fill entire card
-                img_y = int(y)  # Start from card top
-                # Resize AI artwork to fill entire card area
-                card_fill_width = self.item_width
-                card_fill_height = self.item_height
-                ai_artwork = ai_artwork.resize((card_fill_width, card_fill_height), Image.Resampling.LANCZOS)
-                draw._image.paste(ai_artwork, (img_x, img_y), ai_artwork)
-                ai_artwork_used = True
-
-            except Exception as e:
-                print(f"Error processing AI artwork for {item.get('name', 'Unknown')}: {e}")
-
-        # If no AI artwork available, create default artwork
-        if not ai_artwork_used:
-            try:
-                default_artwork = self.ai_artwork.create_default_artwork(
-                    item, 
-                    self.item_width - 20, 
-                    image_area_height
-                )
-
-                # Paste default artwork onto the card
-                img_x = int(x + 10)
-                img_y = int(image_y)
-                draw._image.paste(default_artwork, (img_x, img_y), default_artwork)
-                ai_artwork_used = True
-
-            except Exception as e:
-                print(f"Error creating default artwork for {item.get('name', 'Unknown')}: {e}")
-
-        # If no AI artwork, check for custom image URL
-        if not ai_artwork_used and item.get('custom_image_url'):
-            try:
-                # Load and resize image
-                import requests
-                response = requests.get(item['custom_image_url'], timeout=5)
-                if response.status_code == 200:
-                    item_image = Image.open(io.BytesIO(response.content))
-                    # Resize to fit in the card
-                    item_image = item_image.resize((self.item_width - 20, image_area_height), Image.Resampling.LANCZOS)
-
-                    # Create a mask for the image to match rarity colors
-                    if item_image.mode == 'RGBA':
-                        # Apply rarity color tint
-                        tint_overlay = Image.new('RGBA', item_image.size, (*self.hex_to_rgb(rarity['glow']), 60))
-                        item_image = Image.alpha_composite(item_image, tint_overlay)
-
-                    # Paste image onto the card
-                    img_x = int(x + 10)
-                    img_y = int(image_y)
-                    draw._image.paste(item_image, (img_x, img_y), item_image if item_image.mode == 'RGBA' else None)
-                    ai_artwork_used = True
-            except Exception as e:
-                print(f"Error loading custom image: {e}")
-
-        # If no AI artwork or custom image, use default icon
-        if not ai_artwork_used:
-            await self.draw_default_item_icon(draw, item, x, image_y, rarity)
-
-        # Draw item name (positioned below image)
+        # Load fonts for text
         try:
-            font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 12)
-        except:
-            font = ImageFont.load_default()
-
-        # Get emoji-free text using Pilmoji integration (with fallback)
-        if self.pilmoji:
-            text = self.pilmoji.get_clean_text(item['name'])[:12]  # Truncate long names
-        else:
-            text = item['name'][:12]  # Truncate long names
-        text_bbox = draw.textbbox((0, 0), text, font=font)
-        text_width = text_bbox[2] - text_bbox[0]
-        text_height = text_bbox[3] - text_bbox[1]
-
-        text_x = x + (self.item_width - text_width) // 2
-        text_y = image_y + image_area_height + 5  # Position below image
-
-        # Draw emoji-free text with outline
-        for dx in [-1, 0, 1]:
-            for dy in [-1, 0, 1]:
-                if dx != 0 or dy != 0:
-                    draw.text((text_x + dx, text_y + dy), text, fill=(0, 0, 0, 255), font=font)
-        draw.text((text_x, text_y), text, fill=(255, 255, 255, 255), font=font)
-
-        # Draw emoji-free rarity indicator at the bottom
-        if self.pilmoji:
-            rarity_text = self.pilmoji.get_clean_text(rarity['name'])
-        else:
-            rarity_text = rarity['name']
-        try:
-            rarity_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 10)
+            rarity_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
+            name_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 12)
         except:
             rarity_font = ImageFont.load_default()
+            name_font = ImageFont.load_default()
 
+        # Draw rarity text at TOP of card (FIXED POSITIONING)
+        rarity_text = item['rarity'].upper()
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=rarity_font)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
-        rarity_x = x + (self.item_width - rarity_width) // 2
-        rarity_y = self.reel_height - 25
+        rarity_height = rarity_bbox[3] - rarity_bbox[1]
+        
+        # Position rarity text at TOP CENTER of card
+        rarity_x = card_x + (card_width - rarity_width) // 2
+        rarity_y = card_y + 8  # FIXED: Position at top of card, not below
+        
+        # Rarity background oval
+        rarity_bg_rect = (
+            rarity_x - 8, rarity_y - 3,
+            rarity_x + rarity_width + 8, rarity_y + rarity_height + 3
+        )
+        draw.rounded_rectangle(rarity_bg_rect, radius=8, 
+                             fill=(*self.hex_to_rgb(rarity['glow']), 200))
+        
+        # Draw rarity text
+        draw.text((rarity_x, rarity_y), rarity_text, fill='white', font=rarity_font)
 
-        draw.text((rarity_x, rarity_y), rarity_text, fill=(*self.hex_to_rgb(rarity['glow']), 255), font=rarity_font)
+        # Draw prize name at BOTTOM of card (FIXED POSITIONING)
+        prize_name = item.get('name', 'Unknown')
+        # Truncate name if too long
+        if len(prize_name) > 15:
+            prize_name = prize_name[:12] + "..."
+            
+        name_bbox = draw.textbbox((0, 0), prize_name, font=name_font)
+        name_width = name_bbox[2] - name_bbox[0]
+        name_height = name_bbox[3] - name_bbox[1]
+        
+        # Position name text at BOTTOM CENTER of card  
+        name_x = card_x + (card_width - name_width) // 2
+        name_y = card_y + card_height - name_height - 8  # FIXED: Position at bottom of card
+        
+        # Name background oval
+        name_bg_rect = (
+            name_x - 6, name_y - 2,
+            name_x + name_width + 6, name_y + name_height + 2
+        )
+        draw.rounded_rectangle(name_bg_rect, radius=6, 
+                             fill=(0, 0, 0, 180))
+        
+        # Draw prize name
+        draw.text((name_x, name_y), prize_name, fill='white', font=name_font)
 
     async def draw_default_item_icon(self, draw, item: dict, x: float, y: float, rarity: dict):
         """Draw default icons based on prize type"""
