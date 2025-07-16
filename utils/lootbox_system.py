@@ -901,57 +901,99 @@ class LootboxSystem:
         # Get rarity info
         rarity = self.rarities.get(final_prize['rarity'], self.rarities['common'])
 
-        # Generate the prize card using the prize card generator
+        # Generate the prize card with AI artwork using the prize card generator
         from utils.prize_card_generator import PrizeCardGenerator
         card_generator = PrizeCardGenerator()
         
-        # Create the prize card with exact same styling as /lootbox cards command
+        # Create the prize card with AI artwork and proper styling
         try:
-            card_bytes = await card_generator.create_card(final_prize)
-            if card_bytes:
-                card_img = Image.open(io.BytesIO(card_bytes))
-                # Ensure it's the right size and format
+            # Use the correct method name and get the actual card with AI artwork
+            card_img = await card_generator.create_ai_enhanced_card(final_prize, use_ai_art=True)
+            
+            if card_img and hasattr(card_img, 'size'):
+                # Resize card to fit our layout
                 if card_img.size != (card_width, card_height):
                     card_img = card_img.resize((card_width, card_height), Image.Resampling.LANCZOS)
                 if card_img.mode != 'RGBA':
                     card_img = card_img.convert('RGBA')
+                print(f"DEBUG: Successfully generated AI-enhanced prize card with size {card_img.size}")
             else:
-                # Fallback to simple card if generator fails
-                card_img = Image.new('RGBA', (card_width, card_height), (40, 45, 55, 255))
+                print(f"DEBUG: Card generation returned None or invalid object, creating fallback with prize info")
+                # Create a fallback card with the prize information displayed
+                card_img = await self.create_fallback_prize_card(final_prize, card_width, card_height, rarity)
         except Exception as e:
-            print(f"Error generating card: {e}")
-            # Fallback to simple card
-            card_img = Image.new('RGBA', (card_width, card_height), (40, 45, 55, 255))
+            print(f"DEBUG: Error generating AI-enhanced card: {e}")
+            # Create a fallback card with the prize information displayed
+            card_img = await self.create_fallback_prize_card(final_prize, card_width, card_height, rarity)
 
         # Place the prize card in the center of the frame
         img.paste(card_img, (card_x, card_y), card_img)
 
-        # Add vertical gleam/shine effect like in the reference image
+        # Add vertical gleam/shine effect covering the entire frame like in the reference image
         gleam_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
         gleam_draw = ImageDraw.Draw(gleam_overlay)
         
-        # Create a vertical shine effect moving across the card
-        gleam_width = 80
-        gleam_x = card_x + card_width // 3  # Position gleam on card
+        # Create a vertical shine effect that spans the entire frame height
+        gleam_width = 100
+        gleam_x = frame_x + frame_width // 3  # Position gleam across the frame
         
         # Draw multiple layers of the gleam for smooth gradient effect
         for i in range(gleam_width):
             # Calculate opacity - strongest in center, fading to edges
             distance_from_center = abs(i - gleam_width // 2)
             max_distance = gleam_width // 2
-            opacity = int(120 * (1 - distance_from_center / max_distance))
+            opacity = int(140 * (1 - distance_from_center / max_distance))
             
             if opacity > 0:
                 gleam_color = (255, 255, 255, opacity)
                 
-                # Draw vertical line from top to bottom of card
+                # Draw vertical line from top to bottom of entire frame
                 gleam_draw.rectangle([
-                    (gleam_x + i, card_y),
-                    (gleam_x + i + 1, card_y + card_height)
+                    (gleam_x + i, frame_y),
+                    (gleam_x + i + 1, frame_y + frame_height)
                 ], fill=gleam_color)
         
         # Apply the gleam overlay to the main image
         img = Image.alpha_composite(img, gleam_overlay)
+
+        # Add server banner/icon in the background if available
+        try:
+            if guild_id and guild_id != 0:
+                # Try to get guild from bot to access icon
+                if hasattr(self, 'bot') and self.bot and hasattr(self.bot, 'get_guild'):
+                    guild = self.bot.get_guild(guild_id)
+                    if guild and guild.icon:
+                        # Download and add guild icon as background element
+                        import aiohttp
+                        async with aiohttp.ClientSession() as session:
+                            icon_url = str(guild.icon.url)
+                            async with session.get(icon_url) as resp:
+                                if resp.status == 200:
+                                    icon_data = await resp.read()
+                                    guild_icon = Image.open(io.BytesIO(icon_data))
+                                    
+                                    # Resize and position guild icon in background
+                                    icon_size = 150
+                                    guild_icon = guild_icon.resize((icon_size, icon_size), Image.Resampling.LANCZOS)
+                                    guild_icon = guild_icon.convert('RGBA')
+                                    
+                                    # Create semi-transparent version
+                                    icon_alpha = guild_icon.copy()
+                                    icon_alpha.putalpha(60)  # Very subtle
+                                    
+                                    # Position icon in background
+                                    icon_x = screenshot_width - icon_size - 20
+                                    icon_y = 20
+                                    img.paste(icon_alpha, (icon_x, icon_y), icon_alpha)
+                                    print(f"DEBUG: Added guild icon to winner display")
+                                else:
+                                    print(f"DEBUG: Failed to download guild icon, status: {resp.status}")
+                    else:
+                        print(f"DEBUG: Guild {guild_id} not found or has no icon")
+                else:
+                    print(f"DEBUG: Bot instance not available for guild icon access")
+        except Exception as e:
+            print(f"DEBUG: Could not add guild icon: {e}")
 
         # Draw yellow "WINNER!" text at the bottom with stars (exactly like reference image)
         draw = ImageDraw.Draw(img)
@@ -995,6 +1037,108 @@ class LootboxSystem:
         screenshot_bytes = buffer.getvalue()
         print(f"DEBUG: Final screenshot converted to bytes, size: {len(screenshot_bytes)} bytes")
         return screenshot_bytes
+
+    async def create_fallback_prize_card(self, final_prize: dict, card_width: int, card_height: int, rarity: dict) -> Image.Image:
+        """Create a fallback prize card with all the prize information when AI generation fails"""
+        print(f"DEBUG: Creating fallback prize card for {final_prize.get('name', 'Unknown')}")
+        
+        # Create card with rarity background
+        card_img = Image.new('RGBA', (card_width, card_height), (*self.hex_to_rgb(rarity['color']), 200))
+        draw = ImageDraw.Draw(card_img)
+        
+        # Add border
+        border_color = (*self.hex_to_rgb(rarity['glow']), 255)
+        draw.rounded_rectangle([(0, 0), (card_width-1, card_height-1)], radius=15, outline=border_color, width=3)
+        
+        # Load fonts
+        try:
+            title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 24)
+            subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 18)
+            body_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 14)
+        except:
+            title_font = ImageFont.load_default()
+            subtitle_font = ImageFont.load_default()
+            body_font = ImageFont.load_default()
+        
+        # Draw rarity indicator at top
+        rarity_text = final_prize['rarity'].upper()
+        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=subtitle_font)
+        rarity_width = rarity_bbox[2] - rarity_bbox[0]
+        rarity_x = (card_width - rarity_width) // 2
+        rarity_y = 20
+        
+        # Rarity background
+        draw.rounded_rectangle([
+            (rarity_x - 10, rarity_y - 5),
+            (rarity_x + rarity_width + 10, rarity_y + 25)
+        ], radius=10, fill=(0, 0, 0, 150))
+        
+        draw.text((rarity_x, rarity_y), rarity_text, fill='white', font=subtitle_font)
+        
+        # Draw prize name
+        prize_name = final_prize.get('name', 'Unknown Prize')
+        name_lines = self._wrap_text_simple(prize_name, card_width - 40, title_font)
+        name_y = 80
+        
+        for line in name_lines:
+            line_bbox = draw.textbbox((0, 0), line, font=title_font)
+            line_width = line_bbox[2] - line_bbox[0]
+            line_x = (card_width - line_width) // 2
+            draw.text((line_x, name_y), line, fill='white', font=title_font)
+            name_y += 30
+        
+        # Draw prize description
+        description = final_prize.get('description', '')
+        if description:
+            desc_lines = self._wrap_text_simple(description, card_width - 40, body_font)
+            desc_y = name_y + 20
+            
+            for line in desc_lines[:3]:  # Limit to 3 lines
+                line_bbox = draw.textbbox((0, 0), line, font=body_font)
+                line_width = line_bbox[2] - line_bbox[0]
+                line_x = (card_width - line_width) // 2
+                draw.text((line_x, desc_y), line, fill=(220, 220, 220, 255), font=body_font)
+                desc_y += 20
+        
+        # Draw prize value at bottom
+        prize_value_text = self._format_prize_value(final_prize)
+        if prize_value_text:
+            value_bbox = draw.textbbox((0, 0), prize_value_text, font=subtitle_font)
+            value_width = value_bbox[2] - value_bbox[0]
+            value_x = (card_width - value_width) // 2
+            value_y = card_height - 60
+            
+            # Value background
+            draw.rounded_rectangle([
+                (value_x - 15, value_y - 5),
+                (value_x + value_width + 15, value_y + 25)
+            ], radius=10, fill=(*self.hex_to_rgb(rarity['glow']), 200))
+            
+            draw.text((value_x, value_y), prize_value_text, fill='white', font=subtitle_font)
+        
+        print(f"DEBUG: Created fallback card with prize info: {prize_name}")
+        return card_img
+
+    def _wrap_text_simple(self, text: str, max_width: int, font) -> list:
+        """Simple text wrapping for fallback cards"""
+        words = text.split()
+        lines = []
+        current_line = ""
+        
+        for word in words:
+            test_line = current_line + " " + word if current_line else word
+            bbox = font.getbbox(test_line)
+            if bbox[2] - bbox[0] <= max_width:
+                current_line = test_line
+            else:
+                if current_line:
+                    lines.append(current_line)
+                current_line = word
+        
+        if current_line:
+            lines.append(current_line)
+        
+        return lines
 
     def _get_prize_icon(self, prize_type: str) -> str:
         """Get text-based icon for prize type"""
