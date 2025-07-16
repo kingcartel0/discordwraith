@@ -285,31 +285,17 @@ class LootboxOpenView(discord.ui.View):
                 # Stop the spinning animation by removing the GIF
                 try:
                     reveal_embed = discord.Embed(
-                        title="🎯 ARROW STOPPED!",
-                        description="**The golden arrow has stopped!**\n\nRevealing your prize...",
-                        color=0xFFD700
+                        title="🎰 REVEALING WINNER...",
+                        description="Processing your prize...",
+                        color=0x5865F2
                     )
                     reveal_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
 
                     await message.edit(embed=reveal_embed, attachments=[])
-                    print(f"DEBUG: Stopped spinning animation, showing arrow stopped message")
+                    print(f"DEBUG: Stopped spinning animation, showing reveal message")
 
-                    # Longer pause to build suspense before revealing winner
-                    await asyncio.sleep(4)  # Increased from 2 to 4 seconds
-
-                    # Show which card was selected
-                    selected_embed = discord.Embed(
-                        title="🎲 SELECTED CARD",
-                        description=f"**The arrow selected:** {prize['name']}\n**Rarity:** {rarity['name']}\n\nCalculating your reward...",
-                        color=rarity['color']
-                    )
-                    selected_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-
-                    await message.edit(embed=selected_embed, attachments=[])
-                    print(f"DEBUG: Showing selected card: {prize['name']}")
-
-                    # Final pause before winner display
-                    await asyncio.sleep(3)
+                    # Brief pause for reveal effect
+                    await asyncio.sleep(2)
 
                 except Exception as e:
                     print(f"DEBUG: Error stopping animation: {e}")
