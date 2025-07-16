@@ -1147,9 +1147,9 @@ class LootboxSystem:
         draw.rounded_rectangle([rarity_bg_x1, rarity_bg_y1, rarity_bg_x2, rarity_bg_y2],
                              radius=15, fill=(*self.hex_to_rgb(rarity['color']), 200))
         
-        # Simple, reliable centering for rarity text
-        rarity_x = card_x + (card_width - rarity_width) // 2
-        rarity_y = rarity_bg_y1 + rarity_bg_padding
+        # Perfect centering for rarity text within its background
+        rarity_x = rarity_bg_x1 + (bg_width - rarity_width) // 2
+        rarity_y = rarity_bg_y1 + (bg_height - rarity_height) // 2
         
         # Draw rarity text with perfect vertical and horizontal centering
         draw.text((rarity_x, rarity_y), rarity_text, 
@@ -1179,21 +1179,26 @@ class LootboxSystem:
         else:
             name_lines = [name_text]
         
-        # Simple, reliable centering for prize name
-        line_height = 28
+        # Perfect centering for prize name
+        line_height = 30
+        total_text_height = len(name_lines) * line_height
+        
+        # Center the entire text block vertically within the name area
+        text_start_y = name_area_y + (name_area_height - total_text_height) // 2
         
         for i, line in enumerate(name_lines):
             # Get text dimensions
             bbox = draw.textbbox((0, 0), line, font=font_title)
             text_width = bbox[2] - bbox[0]
+            text_height = bbox[3] - bbox[1]
             
-            # Simple horizontal centering on the card
+            # Perfect horizontal and vertical centering
             line_x = card_x + (card_width - text_width) // 2
-            line_y = name_area_y + (i * line_height)
+            line_y = text_start_y + (i * line_height)
             
             # Text shadow for depth
-            draw.text((line_x + 1, line_y + 1), line, 
-                     fill=(0, 0, 0, 180), font=font_title)
+            draw.text((line_x + 2, line_y + 2), line, 
+                     fill=(0, 0, 0, 150), font=font_title)
             # Main text
             draw.text((line_x, line_y), line, 
                      fill='white', font=font_title)
