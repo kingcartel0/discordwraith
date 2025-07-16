@@ -1441,35 +1441,7 @@ class LootboxSystem:
         # Draw rarity text with perfect centering
         draw.text((text_x, text_y), rarity_text, fill='white', font=rarity_font)
 
-        # Draw prize name at BOTTOM of card with PERFECT CENTERING
-        prize_name = item.get('name', 'Unknown')
-        # Truncate name if too long
-        if len(prize_name) > 15:
-            prize_name = prize_name[:12] + "..."
-
-        name_bbox = draw.textbbox((0, 0), prize_name, font=name_font)
-        name_width = name_bbox[2] - name_bbox[0]
-        name_height = name_bbox[3] - name_bbox[1]
-
-        # Background oval dimensions for prize name
-        name_oval_padding = 6
-        name_oval_width = name_width + (name_oval_padding * 2)
-        name_oval_height = name_height + 4
-
-        # Center the oval horizontally on the card at bottom
-        name_oval_x = card_x + (card_width - name_oval_width) // 2
-        name_oval_y = card_y + card_height - name_oval_height - 5  # Fixed position at bottom
-
-        # Draw name background oval first
-        name_bg_rect = (name_oval_x, name_oval_y, name_oval_x + name_oval_width, name_oval_y + name_oval_height)
-        draw.rounded_rectangle(name_bg_rect, radius=6, fill=(0, 0, 0, 180))
-
-        # Perfect mathematical centering of text INSIDE the oval
-        name_text_x = name_oval_x + name_oval_padding
-        name_text_y = name_oval_y + (name_oval_height - name_height) // 2
-
-        # Draw prize name with perfect centering
-        draw.text((name_text_x, name_text_y), prize_name, fill='white', font=name_font)
+        # Prize name text removed from spinning animation cards for cleaner appearance
 
     async def draw_default_item_icon(self, draw, item: dict, x: float, y: float, rarity: dict):
         """Draw default icons based on prize type"""
