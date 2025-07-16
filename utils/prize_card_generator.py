@@ -246,56 +246,61 @@ class PrizeCardGenerator:
         # Create base card
         card = Image.new('RGBA', (self.card_width, self.card_height), (0, 0, 0, 0))
         
-        # Generate AI artwork background if available
+        # Try to load stored AI artwork first
         ai_artwork = None
-        if ai_art_generator.is_available():
-            try:
-                import asyncio
-                loop = asyncio.get_event_loop()
-                ai_artwork = loop.run_until_complete(ai_art_generator.generate_prize_artwork(
-                    prize_name, description, rarity, game
-                ))
-                if ai_artwork:
-                    # Resize AI artwork to fill entire card
-                    ai_artwork = ai_artwork.resize((self.card_width, self.card_height), Image.Resampling.LANCZOS)
-                    
-                    # Convert to RGBA if needed
-                    if ai_artwork.mode != 'RGBA':
-                        ai_artwork = ai_artwork.convert('RGBA')
-                    
-                    # Create rounded rectangle mask for AI artwork
-                    mask = Image.new('L', (self.card_width, self.card_height), 0)
-                    mask_draw = ImageDraw.Draw(mask)
-                    mask_draw.rounded_rectangle([0, 0, self.card_width, self.card_height], 
-                                              radius=self.corner_radius, fill=255)
-                    
-                    # Apply mask to AI artwork
-                    ai_artwork.putalpha(mask)
-                    
-                    # Create gradient overlay for better text readability
-                    overlay = Image.new('RGBA', (self.card_width, self.card_height), (0, 0, 0, 0))
-                    overlay_draw = ImageDraw.Draw(overlay)
-                    
-                    # Create rarity-based gradient overlay
-                    for y in range(self.card_height):
-                        # Top gradient (stronger)
-                        if y < self.card_height * 0.3:
-                            alpha = int(120 * (1 - y / (self.card_height * 0.3)))
-                            overlay_draw.line([(0, y), (self.card_width, y)], 
-                                            fill=(*self.hex_to_rgb(colors['primary']), alpha))
-                        # Bottom gradient (moderate)
-                        elif y > self.card_height * 0.7:
-                            alpha = int(100 * ((y - self.card_height * 0.7) / (self.card_height * 0.3)))
-                            overlay_draw.line([(0, y), (self.card_width, y)], 
-                                            fill=(*self.hex_to_rgb(colors['secondary']), alpha))
-                    
-                    # Composite AI artwork with overlay
-                    card.paste(ai_artwork, (0, 0), ai_artwork)
-                    card.paste(overlay, (0, 0), overlay)
-                    
-            except Exception as e:
-                print(f"AI artwork generation failed: {e}")
-                ai_artwork = None
+        if 'id' in prize_data:
+            # Try multiple paths for AI artwork
+            ai_artwork_paths = [
+                f"generated_artwork/872042429472178208/3/prize_{prize_data['id']}.png",
+                f"generated_artwork/prize_{prize_data['id']}.png",
+                prize_data.get('artwork_path', '')
+            ]
+            
+            for ai_artwork_path in ai_artwork_paths:
+                if ai_artwork_path and os.path.exists(ai_artwork_path):
+                    try:
+                        # Load AI artwork
+                        ai_artwork = Image.open(ai_artwork_path)
+                        ai_artwork = ai_artwork.resize((self.card_width, self.card_height), Image.Resampling.LANCZOS)
+                        
+                        # Convert to RGBA if needed
+                        if ai_artwork.mode != 'RGBA':
+                            ai_artwork = ai_artwork.convert('RGBA')
+                        
+                        # Create rounded rectangle mask for AI artwork
+                        mask = Image.new('L', (self.card_width, self.card_height), 0)
+                        mask_draw = ImageDraw.Draw(mask)
+                        mask_draw.rounded_rectangle([0, 0, self.card_width, self.card_height], 
+                                                  radius=self.corner_radius, fill=255)
+                        
+                        # Apply mask to AI artwork
+                        ai_artwork.putalpha(mask)
+                        
+                        # Create gradient overlay for better text readability
+                        overlay = Image.new('RGBA', (self.card_width, self.card_height), (0, 0, 0, 0))
+                        overlay_draw = ImageDraw.Draw(overlay)
+                        
+                        # Create rarity-based gradient overlay
+                        for y in range(self.card_height):
+                            # Top gradient (stronger)
+                            if y < self.card_height * 0.3:
+                                alpha = int(120 * (1 - y / (self.card_height * 0.3)))
+                                overlay_draw.line([(0, y), (self.card_width, y)], 
+                                                fill=(*self.hex_to_rgb(colors['primary']), alpha))
+                            # Bottom gradient (moderate)
+                            elif y > self.card_height * 0.7:
+                                alpha = int(100 * ((y - self.card_height * 0.7) / (self.card_height * 0.3)))
+                                overlay_draw.line([(0, y), (self.card_width, y)], 
+                                                fill=(*self.hex_to_rgb(colors['secondary']), alpha))
+                        
+                        # Composite AI artwork with overlay
+                        card.paste(ai_artwork, (0, 0), ai_artwork)
+                        card.paste(overlay, (0, 0), overlay)
+                        break
+                        
+                    except Exception as e:
+                        print(f"Error loading AI artwork from {ai_artwork_path}: {e}")
+                        continue
         
         # If no AI artwork, use traditional gradient background
         if not ai_artwork:
@@ -335,44 +340,54 @@ class PrizeCardGenerator:
             draw.text((self.card_width - 50, 20), game_theme['icon'], 
                      fill='white', font=self.fonts['title'])
         
-        # Add rarity indicator with perfect centering
+        # Add rarity indicator with PERFECT centering
         rarity_text = f"★ {rarity.upper()} ★"
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=self.fonts['subtitle'])
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_height = rarity_bbox[3] - rarity_bbox[1]
         
-        # Consistent rarity background sizing with proper centering
-        padding = 12
-        bg_height = rarity_height + padding
-        bg_x1 = (self.card_width - rarity_width - padding * 2) // 2
-        bg_y1 = 25 - padding // 2
-        bg_x2 = bg_x1 + rarity_width + padding * 2
+        # Calculate perfect background dimensions
+        padding = 16
+        bg_width = rarity_width + padding * 2
+        bg_height = rarity_height + padding * 2  # Add padding to top and bottom
+        
+        # Perfect horizontal centering for background
+        bg_x1 = (self.card_width - bg_width) // 2
+        bg_y1 = 25
+        bg_x2 = bg_x1 + bg_width
         bg_y2 = bg_y1 + bg_height
         
-        # Rarity background with consistent styling
+        # Draw rarity background with consistent styling
         draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
-                             radius=12, fill=self.hex_to_rgb(colors['accent']))
+                             radius=15, fill=self.hex_to_rgb(colors['accent']))
         
-        # Center rarity text perfectly within the background oval
-        rarity_x = (self.card_width - rarity_width) // 2
-        rarity_text_y = bg_y1 + (bg_height - rarity_height) // 2
+        # Perfect mathematical centering for rarity text - calculate true center
+        bg_center_x = bg_x1 + bg_width // 2
+        bg_center_y = bg_y1 + bg_height // 2
         
-        # Rarity text with perfect vertical centering
+        # Calculate text position from center point
+        rarity_x = bg_center_x - rarity_width // 2
+        rarity_text_y = bg_center_y - rarity_height // 2
+        
+        # Draw rarity text with perfect vertical and horizontal centering
         draw.text((rarity_x, rarity_text_y), rarity_text, 
                  fill=self.hex_to_rgb(colors['primary']), font=self.fonts['subtitle'])
         
         # Add prize name with perfect centering
-        name_y = 80
+        name_area_y = 80
+        name_area_height = 100  # Fixed area height for name section
         name_lines = self._wrap_text(prize_name, self.card_width - 40, self.fonts['title'])
         
-        # Calculate exact text positioning for perfect alignment
+        # Calculate exact text positioning for perfect vertical alignment
         line_height = 28  # Fixed line height for consistency
         total_text_height = len(name_lines) * line_height
-        available_height = 100  # Fixed available height for name area
-        start_y = name_y + (available_height - total_text_height) // 2
+        
+        # Perfect vertical centering within the name area
+        name_area_center_y = name_area_y + name_area_height // 2
+        start_y = name_area_center_y - total_text_height // 2
         
         for i, line in enumerate(name_lines):
-            # Use more precise text measurement
+            # Use precise text measurement
             bbox = draw.textbbox((0, 0), line, font=self.fonts['title'])
             text_width = bbox[2] - bbox[0]
             text_height = bbox[3] - bbox[1]
@@ -389,7 +404,8 @@ class PrizeCardGenerator:
                      fill='white', font=self.fonts['title'])
         
         # Add prize icon based on type with background
-        icon_y = 220  # Fixed position for consistent alignment
+        icon_area_y = 220  # Fixed position for consistent alignment
+        icon_area_height = 60  # Fixed area height for icon section
         prize_icon = self._get_prize_icon(prize_type, prize_data)
         if prize_icon:
             # Perfect icon centering
@@ -399,31 +415,32 @@ class PrizeCardGenerator:
             
             # Calculate exact center positions
             icon_bg_radius = 30
-            icon_bg_x = self.card_width // 2
-            icon_bg_y = icon_y + icon_bg_radius
+            icon_bg_x = self.card_width // 2  # Perfect horizontal center
+            icon_bg_y = icon_area_y + icon_area_height // 2  # Perfect vertical center
             
             # Draw circle background with consistent styling
             draw.ellipse([icon_bg_x - icon_bg_radius, icon_bg_y - icon_bg_radius,
                          icon_bg_x + icon_bg_radius, icon_bg_y + icon_bg_radius],
                         fill=(0, 0, 0, 150))
             
-            # Perfect icon positioning within circle
+            # Perfect icon positioning within circle - true center calculation
             icon_x = icon_bg_x - icon_width // 2
             icon_y_pos = icon_bg_y - icon_height // 2
             
             # Draw icon
             draw.text((icon_x, icon_y_pos), prize_icon, fill='white', font=self.fonts['title'])
         
-        # Add description with fixed positioning
-        desc_y = 300  # Fixed position for consistent alignment
+        # Add description with perfect centering
+        desc_area_y = 300  # Fixed position for consistent alignment
+        desc_area_height = 80  # Fixed area height for description section
         if description:
             desc_lines = self._wrap_text(description, self.card_width - 60, self.fonts['body'])
             line_height = 18  # Fixed line height for descriptions
             
-            # Center the description block
+            # Perfect vertical centering within description area
             total_desc_height = len(desc_lines[:3]) * line_height  # Max 3 lines
-            available_desc_height = 80
-            desc_start_y = desc_y + (available_desc_height - total_desc_height) // 2
+            desc_area_center_y = desc_area_y + desc_area_height // 2
+            desc_start_y = desc_area_center_y - total_desc_height // 2
             
             for i, line in enumerate(desc_lines[:3]):  # Max 3 lines for better spacing
                 bbox = draw.textbbox((0, 0), line, font=self.fonts['body'])

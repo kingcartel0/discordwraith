@@ -21,7 +21,7 @@ class LootboxOpenView(discord.ui.View):
         if hasattr(lootbox_system, 'bot'):
             lootbox_system.bot.add_view(self)
         
-    @discord.ui.button(label="🎁 Open Lootbox", style=discord.ButtonStyle.primary, emoji="🎁", custom_id="lootbox_open_button")
+    @discord.ui.button(label="[OPEN] Open Lootbox", style=discord.ButtonStyle.primary, custom_id="lootbox_open_button")
     async def open_lootbox(self, interaction: discord.Interaction, button: discord.ui.Button):
         print(f"DEBUG: Lootbox button clicked by user {interaction.user.id}")
         
@@ -80,8 +80,8 @@ class LootboxOpenView(discord.ui.View):
             
             # Send opening message with spinning animation
             opening_embed = discord.Embed(
-                title="🎁 Opening Lootbox",
-                description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...\n\n🌀 **Spinning the wheel...**",
+                title="[OPENING] Opening Lootbox",
+                description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...\n\n[SPINNING] **Spinning the wheel...**",
                 color=0xFFD700
             )
             opening_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
@@ -152,14 +152,14 @@ class LootboxOpenView(discord.ui.View):
             
             # Create result embed with rarity colors
             result_embed = discord.Embed(
-                title="🎉 Lootbox Opened!",
+                title="[SUCCESS] Lootbox Opened!",
                 description=f"**{self.user.mention}** opened a **{result['lootbox_name']}** lootbox!",
                 color=rarity['color']
             )
             
             # Add prize information
             result_embed.add_field(
-                name=f"🏆 Prize Won: {prize['name']}",
+                name=f"[WINNER] Prize Won: {prize['name']}",
                 value=f"**Rarity:** {rarity['name']}\n**Type:** {prize['prize_type'].title()}",
                 inline=False
             )
@@ -167,10 +167,10 @@ class LootboxOpenView(discord.ui.View):
             # Add prize details based on type
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
-                currency_name = self.currency_config.get_currency_name(interaction.guild_id)
-                currency_emoji = self.currency_config.get_currency_emoji(interaction.guild_id)
+                currency_name = self.currency_config.get_currency_name()
+                currency_emoji = self.currency_config.get_currency_emoji()
                 result_embed.add_field(
-                    name="💰 Currency Awarded",
+                    name="[CURRENCY] Currency Awarded",
                     value=f"You received **{currency_emoji} {prize_value['amount']:.8f} {currency_name}**!",
                     inline=True
                 )
@@ -228,7 +228,7 @@ class LootboxOpenView(discord.ui.View):
                 try:
                     # Create spinning animation embed
                     spinning_embed = discord.Embed(
-                        title="🎰 Spinning Lootbox",
+                        title="[SPINNING] Spinning Lootbox",
                         description=f"**{self.user.mention}** is opening a **{result['lootbox_name']}** lootbox...",
                         color=0xFFD700
                     )
@@ -292,14 +292,14 @@ class LootboxOpenView(discord.ui.View):
             
             # Create WINNER display with clear prize information
             winner_embed = discord.Embed(
-                title="🏆 LOOTBOX WINNER!",
+                title="[WINNER] LOOTBOX WINNER!",
                 description=f"**{self.user.mention}** won from **{result['lootbox_name']}**!",
                 color=rarity['color']
             )
             
             # Add the prize they won prominently
             winner_embed.add_field(
-                name=f"🎁 **{prize['name']}**",
+                name=f"[PRIZE] **{prize['name']}**",
                 value=f"**Rarity:** {rarity['name']} ({rarity['chance']}% chance)\n**Description:** {prize['description']}",
                 inline=False
             )
@@ -307,8 +307,8 @@ class LootboxOpenView(discord.ui.View):
             # Add what they actually received
             if prize['prize_type'] == 'currency':
                 prize_value = prize['prize_value']
-                currency_name = self.currency_config.get_currency_name(interaction.guild_id)
-                currency_emoji = self.currency_config.get_currency_emoji(interaction.guild_id)
+                currency_name = self.currency_config.get_currency_name()
+                currency_emoji = self.currency_config.get_currency_emoji()
                 winner_embed.add_field(
                     name="💰 You Received",
                     value=f"**{currency_emoji} {prize_value['amount']:.8f} {currency_name}**",

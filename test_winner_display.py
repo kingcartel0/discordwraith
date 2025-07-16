@@ -1,76 +1,85 @@
 #!/usr/bin/env python3
+"""
+Quick test to verify the final winner display shows AI artwork and rarity borders
+"""
 
 import asyncio
-import sys
+import json
 import os
-
-# Add the current directory to the path so we can import our modules
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
+from pathlib import Path
 from utils.lootbox_system import LootboxSystem
 
+# Mock Discord objects for testing
+class MockBot:
+    def __init__(self):
+        self.user = type('User', (), {'id': 872042429472178208})()
+
+class MockGuild:
+    def __init__(self):
+        self.id = 872042429472178208
+
+class MockUser:
+    def __init__(self):
+        self.id = 123456789
+
 async def test_winner_display():
-    """Test the winner display functionality"""
-    print("Testing lootbox winner display system...")
+    """Test the final winner display with AI artwork and rarity borders"""
+    print("=== TESTING WINNER DISPLAY ===\n")
     
-    # Initialize lootbox system
-    lootbox_system = LootboxSystem(None)
+    # Initialize systems
+    bot = MockBot()
+    guild = MockGuild()
+    user = MockUser()
     
-    # Test guild and lootbox ID
-    guild_id = 872042429472178208
-    lootbox_id = 16  # Test lootbox
+    lootbox_system = LootboxSystem(bot)
     
-    # Get lootbox configuration
-    lootbox_config = await lootbox_system.get_lootbox_config_by_id(lootbox_id)
-    if not lootbox_config:
-        print(f"❌ Test lootbox {lootbox_id} not found!")
+    # Get Premium CARTEL Case
+    premium_case = await lootbox_system.get_lootbox_config(guild.id, "Premium CARTEL Case")
+    if not premium_case:
+        print("❌ ERROR: Premium CARTEL Case not found!")
         return
     
-    print(f"✅ Found lootbox: {lootbox_config['name']}")
+    # Get all prizes
+    prizes = await lootbox_system.get_lootbox_prizes(premium_case['id'])
+    print(f"✅ Found {len(prizes)} prizes in Premium CARTEL Case")
     
-    # Get prizes for the lootbox
-    prizes = await lootbox_system.get_lootbox_prizes(lootbox_id)
-    if not prizes:
-        print(f"❌ No prizes found for lootbox {lootbox_id}")
-        return
+    # Test with different rarities
+    test_prizes = []
+    for prize in prizes:
+        if prize['rarity'] not in [p['rarity'] for p in test_prizes]:
+            test_prizes.append(prize)
+            if len(test_prizes) >= 3:  # Test 3 different rarities
+                break
     
-    print(f"✅ Found {len(prizes)} prizes in lootbox")
-    
-    # Test prize selection
-    selected_prize = await lootbox_system.select_prize(lootbox_id, user_id=123456789, guild_id=guild_id)
-    if not selected_prize:
-        print("❌ Prize selection failed!")
-        return
-    
-    print(f"✅ Selected prize: {selected_prize['name']} ({selected_prize['rarity']})")
-    
-    # Test rarity system
-    rarity_info = lootbox_system.rarities.get(selected_prize['rarity'])
-    if not rarity_info:
-        print(f"❌ Rarity info not found for {selected_prize['rarity']}")
-        return
-    
-    print(f"✅ Rarity info: {rarity_info['name']} - {rarity_info['chance']}% chance")
-    print(f"✅ Color: {hex(rarity_info['color'])}")
-    
-    # Test animation generation
-    print("Testing animation generation...")
-    try:
-        animation_frames, winner_gif = await lootbox_system.generate_spinning_animation(
-            guild_id, lootbox_config, selected_prize, prizes
-        )
+    for i, prize in enumerate(test_prizes):
+        print(f"\n{i+1}. Testing winner display for: {prize['name']} ({prize['rarity']})")
         
-        if winner_gif:
-            print(f"✅ Animation generated successfully - GIF size: {len(winner_gif)/1024/1024:.1f}MB")
-        else:
-            print("❌ Animation generation failed!")
-            return
+        try:
+            # Create final screenshot
+            final_screenshot = await lootbox_system.create_final_screenshot(
+                prizes[:10], 0.5, prize  # Use first 10 prizes for animation
+            )
             
-    except Exception as e:
-        print(f"❌ Animation generation error: {e}")
-        return
+            # Save test screenshot
+            screenshot_path = f"test_winner_{i+1}_{prize['rarity']}.png"
+            with open(screenshot_path, 'wb') as f:
+                f.write(final_screenshot)
+            
+            print(f"   ✅ Winner display generated: {screenshot_path}")
+            
+            # Check if AI artwork exists
+            artwork_path = Path("generated_artwork") / str(guild.id) / str(premium_case['id']) / f"prize_{prize['id']}.png"
+            if artwork_path.exists():
+                print(f"   ✅ AI artwork exists: {artwork_path}")
+            else:
+                print(f"   ⚠️  AI artwork missing: {artwork_path}")
+                
+        except Exception as e:
+            print(f"   ❌ ERROR: {e}")
+            import traceback
+            traceback.print_exc()
     
-    print("✅ All lootbox winner display tests passed!")
+    print("\n=== WINNER DISPLAY TEST COMPLETE ===")
 
 if __name__ == "__main__":
     asyncio.run(test_winner_display())

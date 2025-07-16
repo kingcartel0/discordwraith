@@ -246,7 +246,7 @@ class LootboxSystem:
                 'enabled': row[7],
                 'custom_image_url': row[8],
                 'animation_style': row[9],
-                'created_at': row[10],
+                'created_at': row[10].isoformat() if row[10] else None,
                 'created_by': row[11]
             }
         return None
@@ -280,55 +280,12 @@ class LootboxSystem:
                 'enabled': row[7],
                 'custom_image_url': row[8],
                 'animation_style': row[9],
-                'created_at': row[10],
+                'created_at': row[10].isoformat() if row[10] else None,
                 'created_by': row[11]
             })
         
         return lootboxes
     
-    async def get_lootbox_prizes(self, lootbox_id: int) -> List[dict]:
-        """Get all prizes for a lootbox"""
-        import psycopg2
-        
-        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
-        cursor = conn.cursor()
-        
-        cursor.execute('''
-            SELECT * FROM lootbox_prizes 
-            WHERE lootbox_id = %s AND enabled = TRUE
-            ORDER BY rarity, name
-        ''', (lootbox_id,))
-        
-        rows = cursor.fetchall()
-        conn.close()
-        
-        prizes = []
-        for row in rows:
-            prizes.append({
-                'id': row[0],
-                'lootbox_id': row[1],
-                'name': row[2],
-                'description': row[3],
-                'rarity': row[4],
-                'prize_type': row[5],
-                'prize_value': row[6],
-                'custom_image_url': row[7],
-                'artwork_path': row[8],
-                'weight': row[9],
-                'enabled': row[10],
-                'created_at': row[11]
-            })
-        
-        return prizes
-        
-        result = cursor.fetchone()
-        conn.close()
-        
-        if result:
-            columns = [desc[0] for desc in cursor.description]
-            return dict(zip(columns, result))
-        return None
-        
     async def get_lootbox_prizes(self, lootbox_id: int) -> List[dict]:
         """Get all prizes for a lootbox"""
         import psycopg2
@@ -347,6 +304,9 @@ class LootboxSystem:
         
         prizes = []
         for result in results:
+            # Convert datetime to ISO string for JSON serialization
+            created_at = result[11].isoformat() if result[11] else None
+            
             prizes.append({
                 'id': result[0],
                 'lootbox_id': result[1],
@@ -359,7 +319,7 @@ class LootboxSystem:
                 'artwork_path': result[8],
                 'weight': result[9],
                 'enabled': result[10],
-                'created_at': result[11]
+                'created_at': created_at
             })
             
         return prizes
@@ -510,6 +470,10 @@ class LootboxSystem:
         if user_id and selected_prize:
             is_rare = selected_prize['rarity'] in ['rare', 'epic', 'legendary', 'mythic']
             self.advanced_effects.update_user_streak(user_id, is_rare)
+        
+        # Make selected prize JSON serializable to prevent datetime errors
+        if selected_prize:
+            selected_prize = self._make_json_serializable(selected_prize)
                 
         return selected_prize
         
@@ -957,52 +921,87 @@ class LootboxSystem:
         # Generate AI artwork background if available (matching prize card generator)
         ai_artwork_used = False
         if 'id' in final_prize:
-            ai_artwork_path = f"generated_artwork/prize_{final_prize['id']}.png"
-            if os.path.exists(ai_artwork_path):
-                try:
-                    # Load AI artwork
-                    ai_artwork = Image.open(ai_artwork_path)
-                    # Crop and resize AI artwork to fit naturally in card frame
-                    ai_artwork = self.crop_artwork_for_card(ai_artwork, card_width, card_height)
-                    
-                    # Convert to RGBA if needed
-                    if ai_artwork.mode != 'RGBA':
-                        ai_artwork = ai_artwork.convert('RGBA')
-                    
-                    # Create rounded rectangle mask for AI artwork
-                    mask = Image.new('L', (card_width, card_height), 0)
-                    mask_draw = ImageDraw.Draw(mask)
-                    mask_draw.rounded_rectangle([0, 0, card_width, card_height], 
-                                              radius=20, fill=255)  # Match prize card generator radius
-                    
-                    # Apply mask to AI artwork
-                    ai_artwork.putalpha(mask)
-                    
-                    # Create gradient overlay for better text readability (matching prize card generator)
-                    overlay = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
-                    overlay_draw = ImageDraw.Draw(overlay)
-                    
-                    # Create rarity-based gradient overlay (matching prize card generator)
-                    primary_rgb = self.hex_to_rgb(rarity['glow'])
-                    for y in range(card_height):
-                        # Top gradient (stronger)
-                        if y < card_height * 0.3:
-                            alpha = int(120 * (1 - y / (card_height * 0.3)))
-                            overlay_draw.line([(0, y), (card_width, y)], 
-                                            fill=(*primary_rgb, alpha))
-                        # Bottom gradient (moderate)
-                        elif y > card_height * 0.7:
-                            alpha = int(100 * ((y - card_height * 0.7) / (card_height * 0.3)))
-                            overlay_draw.line([(0, y), (card_width, y)], 
-                                            fill=(*primary_rgb, alpha))
-                    
-                    # Composite AI artwork with overlay
-                    card_img.paste(ai_artwork, (0, 0), ai_artwork)
-                    card_img.paste(overlay, (0, 0), overlay)
-                    ai_artwork_used = True
-                    
-                except Exception as e:
-                    print(f"Error loading AI artwork for final screenshot: {e}")
+            # Try multiple paths for AI artwork
+            ai_artwork_paths = [
+                f"generated_artwork/872042429472178208/3/prize_{final_prize['id']}.png",
+                f"generated_artwork/prize_{final_prize['id']}.png",
+                final_prize.get('artwork_path', '')
+            ]
+            
+            for ai_artwork_path in ai_artwork_paths:
+                if ai_artwork_path and os.path.exists(ai_artwork_path):
+                    try:
+                        print(f"Loading AI artwork from: {ai_artwork_path}")
+                        
+                        # Load AI artwork
+                        ai_artwork = Image.open(ai_artwork_path)
+                        
+                        # Convert to RGBA if needed
+                        if ai_artwork.mode != 'RGBA':
+                            ai_artwork = ai_artwork.convert('RGBA')
+                        
+                        # FULL CARD FRAME COVERAGE WITHOUT STRETCHING
+                        # Calculate proper crop and resize to fill entire card frame
+                        orig_width, orig_height = ai_artwork.size
+                        card_aspect = card_width / card_height
+                        art_aspect = orig_width / orig_height
+                        
+                        if art_aspect > card_aspect:
+                            # AI artwork is wider - crop sides and resize to fill card height
+                            new_height = orig_height
+                            new_width = int(orig_height * card_aspect)
+                            crop_x = (orig_width - new_width) // 2
+                            ai_artwork = ai_artwork.crop((crop_x, 0, crop_x + new_width, orig_height))
+                        else:
+                            # AI artwork is taller - crop top/bottom and resize to fill card width  
+                            new_width = orig_width
+                            new_height = int(orig_width / card_aspect)
+                            crop_y = (orig_height - new_height) // 2
+                            ai_artwork = ai_artwork.crop((0, crop_y, orig_width, crop_y + new_height))
+                        
+                        # Now resize to exact card dimensions - this fills the ENTIRE card frame
+                        ai_artwork = ai_artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
+                        
+                        # Create rounded rectangle mask for AI artwork
+                        mask = Image.new('L', (card_width, card_height), 0)
+                        mask_draw = ImageDraw.Draw(mask)
+                        mask_draw.rounded_rectangle([0, 0, card_width, card_height], 
+                                                  radius=20, fill=255)  # Match prize card generator radius
+                        
+                        # Apply mask to AI artwork
+                        ai_artwork.putalpha(mask)
+                        
+                        # Create gradient overlay for better text readability (matching prize card generator)
+                        overlay = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
+                        overlay_draw = ImageDraw.Draw(overlay)
+                        
+                        # Create rarity-based gradient overlay (matching prize card generator)
+                        primary_rgb = self.hex_to_rgb(rarity['glow'])
+                        for y in range(card_height):
+                            # Top gradient (stronger)
+                            if y < card_height * 0.3:
+                                alpha = int(120 * (1 - y / (card_height * 0.3)))
+                                overlay_draw.line([(0, y), (card_width, y)], 
+                                                fill=(*primary_rgb, alpha))
+                            # Bottom gradient (moderate)
+                            elif y > card_height * 0.7:
+                                alpha = int(100 * ((y - card_height * 0.7) / (card_height * 0.3)))
+                                overlay_draw.line([(0, y), (card_width, y)], 
+                                                fill=(*primary_rgb, alpha))
+                        
+                        # Composite AI artwork with overlay
+                        card_img.paste(ai_artwork, (0, 0), ai_artwork)
+                        card_img.paste(overlay, (0, 0), overlay)
+                        ai_artwork_used = True
+                        print(f"Successfully loaded AI artwork: {ai_artwork_path}")
+                        break
+                        
+                    except Exception as e:
+                        print(f"Error loading AI artwork from {ai_artwork_path}: {e}")
+                        continue
+            
+            if not ai_artwork_used:
+                print(f"No AI artwork found for prize {final_prize['id']}, using gradient background")
         
         # If no AI artwork, create gradient background (matching prize card generator)
         if not ai_artwork_used:
@@ -1086,46 +1085,86 @@ class LootboxSystem:
             font_subtitle = ImageFont.load_default()
             font_body = ImageFont.load_default()
         
-        # Add rarity border with thickness based on rarity (matching prize card generator)
-        border_thickness = {'common': 2, 'uncommon': 3, 'rare': 4, 'epic': 5, 'legendary': 6, 'mythic': 8}
-        thickness = border_thickness.get(final_prize['rarity'], 2)
+        # Add MULTIPLE rarity borders for premium effect (matching prize card generator)
+        border_thickness = {'common': 3, 'uncommon': 4, 'rare': 5, 'epic': 6, 'legendary': 8, 'mythic': 10}
+        thickness = border_thickness.get(final_prize['rarity'], 3)
         
-        draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
-                             radius=20, outline=self.hex_to_rgb(rarity['glow']), 
-                             width=thickness)
+        # Draw multiple border layers for premium effect
+        for i in range(3):
+            border_alpha = 255 - (i * 60)  # Fade outer borders
+            border_color = (*self.hex_to_rgb(rarity['glow']), border_alpha)
+            border_width = thickness + (i * 2)
+            
+            # Draw border with transparency
+            border_img = Image.new('RGBA', img.size, (0, 0, 0, 0))
+            border_draw = ImageDraw.Draw(border_img)
+            
+            border_draw.rounded_rectangle(
+                [(card_x - i, card_y - i), (card_x + card_width + i, card_y + card_height + i)], 
+                radius=20 + i, outline=border_color, width=border_width
+            )
+            
+            # Composite border onto main image
+            img = Image.alpha_composite(img, border_img)
         
-        # Add rarity indicator at top of card with perfect centering
+        # Add glow effect around the entire card
+        glow_radius = 15
+        glow_color = (*self.hex_to_rgb(rarity['glow']), 80)
+        
+        for offset in range(glow_radius):
+            glow_alpha = int(80 * (1 - offset / glow_radius))
+            glow_img = Image.new('RGBA', img.size, (0, 0, 0, 0))
+            glow_draw = ImageDraw.Draw(glow_img)
+            
+            glow_draw.rounded_rectangle(
+                [(card_x - offset, card_y - offset), (card_x + card_width + offset, card_y + card_height + offset)], 
+                radius=20 + offset, outline=(*self.hex_to_rgb(rarity['glow']), glow_alpha), width=1
+            )
+            
+            img = Image.alpha_composite(img, glow_img)
+        
+        # Refresh draw object after compositing
+        draw = ImageDraw.Draw(img)
+        
+        # Add rarity indicator at top of card with PERFECT centering
         rarity_text = f"★ {final_prize['rarity'].upper()} ★"
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_subtitle)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_height = rarity_bbox[3] - rarity_bbox[1]
         
-        # Add rarity background with rounded corners - properly centered
-        rarity_bg_padding = 8
+        # Calculate perfect background dimensions
+        rarity_bg_padding = 16
         bg_height = rarity_height + rarity_bg_padding
         rarity_bg_x1 = card_x + (card_width - rarity_width - rarity_bg_padding * 2) // 2
-        rarity_bg_y1 = card_y + 15 - rarity_bg_padding // 2
+        rarity_bg_y1 = card_y + 25
         rarity_bg_x2 = rarity_bg_x1 + rarity_width + rarity_bg_padding * 2
         rarity_bg_y2 = rarity_bg_y1 + bg_height
         
+        # Draw rarity background with consistent styling
         draw.rounded_rectangle([rarity_bg_x1, rarity_bg_y1, rarity_bg_x2, rarity_bg_y2],
-                             radius=10, fill=(*self.hex_to_rgb(rarity['color']), 200))
+                             radius=15, fill=(*self.hex_to_rgb(rarity['color']), 200))
         
-        # Perfect centering for rarity text within background
-        rarity_x = card_x + (card_width - rarity_width) // 2
-        rarity_y = rarity_bg_y1 + (bg_height - rarity_height) // 2
+        # Perfect mathematical centering for rarity text - calculate true center
+        bg_width = rarity_bg_x2 - rarity_bg_x1
+        bg_center_x = rarity_bg_x1 + bg_width // 2
+        bg_center_y = rarity_bg_y1 + bg_height // 2
         
-        # Draw rarity text with perfect vertical centering
+        # Calculate text position from center point - using precise bbox measurements
+        text_ascent = -rarity_bbox[1]  # Distance from baseline to top of text
+        text_descent = rarity_bbox[3]  # Distance from baseline to bottom of text
+        text_baseline_offset = text_ascent // 2  # Offset to center text vertically
+        
+        rarity_x = bg_center_x - rarity_width // 2
+        rarity_y = bg_center_y - text_baseline_offset
+        
+        # Draw rarity text with perfect vertical and horizontal centering
         draw.text((rarity_x, rarity_y), rarity_text, 
                  fill='white', font=font_subtitle)
         
         # Add prize name with perfect centering (matching prize card generator exactly)
-        name_y = card_y + 80
+        name_area_y = card_y + 80
+        name_area_height = 100  # Fixed area height for name section
         name_text = final_prize['name']
-        
-        # Calculate exact text positioning for perfect alignment
-        line_height = 28  # Fixed line height for consistency
-        available_height = 100  # Fixed available height for name area
         
         # Simple text wrapping for long names
         max_chars = 20
@@ -1146,8 +1185,13 @@ class LootboxSystem:
         else:
             name_lines = [name_text]
         
+        # Calculate exact text positioning for perfect vertical alignment
+        line_height = 28  # Fixed line height for consistency
         total_text_height = len(name_lines) * line_height
-        start_y = name_y + (available_height - total_text_height) // 2
+        
+        # Perfect vertical centering within the name area
+        name_area_center_y = name_area_y + name_area_height // 2
+        start_y = name_area_center_y - total_text_height // 2
         
         for i, line in enumerate(name_lines):
             # Use more precise text measurement
@@ -1167,7 +1211,8 @@ class LootboxSystem:
                      fill='white', font=font_title)
         
         # Add prize icon based on type with background (matching prize card generator)
-        icon_y = card_y + 220  # Fixed position for consistent alignment
+        icon_area_y = card_y + 220  # Fixed position for consistent alignment
+        icon_area_height = 60  # Fixed area height for icon section
         prize_icon = self._get_prize_icon(final_prize.get('prize_type', 'item'))
         if prize_icon:
             # Perfect icon centering
@@ -1177,8 +1222,8 @@ class LootboxSystem:
             
             # Calculate exact center positions
             icon_bg_radius = 30
-            icon_bg_x = card_x + card_width // 2
-            icon_bg_y = icon_y + icon_bg_radius
+            icon_bg_x = card_x + card_width // 2  # Perfect horizontal center
+            icon_bg_y = icon_area_y + icon_area_height // 2  # Perfect vertical center
             
             # Draw circle background with consistent styling
             draw.ellipse([icon_bg_x - icon_bg_radius, icon_bg_y - icon_bg_radius,
@@ -1192,8 +1237,9 @@ class LootboxSystem:
             # Draw icon
             draw.text((icon_x, icon_y_pos), prize_icon, fill='white', font=font_title)
         
-        # Add description with fixed positioning (matching prize card generator)
-        desc_y = card_y + 300  # Fixed position for consistent alignment
+        # Add description with perfect centering (matching prize card generator)
+        desc_area_y = card_y + 300  # Fixed position for consistent alignment
+        desc_area_height = 80  # Fixed area height for description section
         description = final_prize.get('description', '')
         if description:
             # Simple text wrapping
@@ -1217,10 +1263,10 @@ class LootboxSystem:
             
             line_height = 18  # Fixed line height for descriptions
             
-            # Center the description block
+            # Perfect vertical centering within description area
             total_desc_height = len(desc_lines[:3]) * line_height  # Max 3 lines
-            available_desc_height = 80
-            desc_start_y = desc_y + (available_desc_height - total_desc_height) // 2
+            desc_area_center_y = desc_area_y + desc_area_height // 2
+            desc_start_y = desc_area_center_y - total_desc_height // 2
             
             for i, line in enumerate(desc_lines[:3]):  # Max 3 lines for better spacing
                 bbox = draw.textbbox((0, 0), line, font=font_body)
@@ -1241,19 +1287,33 @@ class LootboxSystem:
             value_height = value_bbox[3] - value_bbox[1]
             value_x = card_x + (card_width - value_width) // 2
             
-            # Consistent value background sizing
+            # Consistent value background sizing with proper centering
             padding = 12
+            bg_height = value_height + padding
             bg_x1 = value_x - padding
             bg_y1 = value_y - padding // 2
             bg_x2 = value_x + value_width + padding
-            bg_y2 = value_y + value_height + padding // 2
+            bg_y2 = bg_y1 + bg_height
             
             # Value background with consistent styling
             draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
                                  radius=10, fill=(0, 0, 0, 150))
             
-            # Value text
-            draw.text((value_x, value_y), value_text, 
+            # Perfect mathematical centering for value text
+            bg_width = bg_x2 - bg_x1
+            bg_center_x = bg_x1 + bg_width // 2
+            bg_center_y = bg_y1 + bg_height // 2
+            
+            # Calculate text position from center point - using precise bbox measurements
+            text_ascent = -value_bbox[1]  # Distance from baseline to top of text
+            text_descent = value_bbox[3]  # Distance from baseline to bottom of text
+            text_baseline_offset = text_ascent // 2  # Offset to center text vertically
+            
+            centered_value_x = bg_center_x - value_width // 2
+            centered_value_y = bg_center_y - text_baseline_offset
+            
+            # Value text with perfect centering
+            draw.text((centered_value_x, centered_value_y), value_text, 
                      fill='white', font=font_subtitle)
         
         # Draw winner text below reflection with proper Discord-themed styling
@@ -1428,50 +1488,57 @@ class LootboxSystem:
         image_area_height = self.reel_height - 100  # Fill most of the card space
         image_y = 25
         
-        # Check for stored AI artwork first
+        # Check for stored AI artwork first - try multiple paths
         ai_artwork_used = False
-        if 'custom_image_url' in item and item['custom_image_url']:
-            ai_artwork_path = f"generated_artwork/{item['custom_image_url']}"
-            if os.path.exists(ai_artwork_path):
-                try:
-                    # Load AI artwork with better error handling
-                    ai_artwork = Image.open(ai_artwork_path)
-                    
-                    # Crop and resize AI artwork to fit naturally in animation reel
+        if 'id' in item:
+            # Try multiple paths for AI artwork
+            ai_artwork_paths = [
+                f"generated_artwork/872042429472178208/3/prize_{item['id']}.png",
+                f"generated_artwork/prize_{item['id']}.png",
+                item.get('artwork_path', ''),
+                f"generated_artwork/{item.get('custom_image_url', '')}"
+            ]
+            
+            for ai_artwork_path in ai_artwork_paths:
+                if ai_artwork_path and os.path.exists(ai_artwork_path):
                     try:
-                        ai_artwork = self.crop_artwork_for_card(ai_artwork, self.item_width - 20, image_area_height)
-                    except Exception as crop_error:
-                        print(f"Error cropping AI artwork: {crop_error}, using resize fallback")
+                        # Load AI artwork with better error handling
+                        ai_artwork = Image.open(ai_artwork_path)
+                        
+                        # Resize AI artwork to fit naturally in animation reel
                         ai_artwork = ai_artwork.resize((self.item_width - 20, image_area_height), Image.Resampling.LANCZOS)
-                    
-                    # Apply Discord-themed gradient overlay for text visibility
-                    overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
-                    overlay_draw = ImageDraw.Draw(overlay)
-                    
-                    # Create subtle gradient overlay for reel animation
-                    primary_rgb = self.hex_to_rgb(rarity['glow'])
-                    for y in range(ai_artwork.height):
-                        # Top gradient (lighter for reel animation)
-                        if y < ai_artwork.height * 0.3:
-                            alpha = int(80 * (1 - y / (ai_artwork.height * 0.3)))
-                            overlay_draw.line([(0, y), (ai_artwork.width, y)], 
-                                            fill=(*primary_rgb, alpha))
-                        # Bottom gradient (lighter for reel animation)
-                        elif y > ai_artwork.height * 0.7:
-                            alpha = int(60 * ((y - ai_artwork.height * 0.7) / (ai_artwork.height * 0.3)))
-                            overlay_draw.line([(0, y), (ai_artwork.width, y)], 
-                                            fill=(*primary_rgb, alpha))
-                    
-                    # Composite AI artwork with gradient overlay
-                    ai_artwork = Image.alpha_composite(ai_artwork.convert('RGBA'), overlay)
-                    
-                    # Paste AI artwork onto the card
-                    img_x = int(x + 10)
-                    img_y = int(image_y)
-                    draw._image.paste(ai_artwork, (img_x, img_y), ai_artwork)
-                    ai_artwork_used = True
-                except Exception as e:
-                    print(f"Error loading AI artwork: {e}")
+                        
+                        # Apply Discord-themed gradient overlay for text visibility
+                        overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
+                        overlay_draw = ImageDraw.Draw(overlay)
+                        
+                        # Create subtle gradient overlay for reel animation
+                        primary_rgb = self.hex_to_rgb(rarity['glow'])
+                        for y in range(ai_artwork.height):
+                            # Top gradient (lighter for reel animation)
+                            if y < ai_artwork.height * 0.3:
+                                alpha = int(80 * (1 - y / (ai_artwork.height * 0.3)))
+                                overlay_draw.line([(0, y), (ai_artwork.width, y)], 
+                                                fill=(*primary_rgb, alpha))
+                            # Bottom gradient (lighter for reel animation)
+                            elif y > ai_artwork.height * 0.7:
+                                alpha = int(60 * ((y - ai_artwork.height * 0.7) / (ai_artwork.height * 0.3)))
+                                overlay_draw.line([(0, y), (ai_artwork.width, y)], 
+                                                fill=(*primary_rgb, alpha))
+                        
+                        # Composite AI artwork with gradient overlay
+                        ai_artwork = Image.alpha_composite(ai_artwork.convert('RGBA'), overlay)
+                        
+                        # Paste AI artwork onto the card
+                        img_x = int(x + 10)
+                        img_y = int(image_y)
+                        draw._image.paste(ai_artwork, (img_x, img_y), ai_artwork)
+                        ai_artwork_used = True
+                        break
+                        
+                    except Exception as e:
+                        print(f"Error loading AI artwork from {ai_artwork_path}: {e}")
+                        continue
         
         # If no AI artwork, check for custom image URL
         if not ai_artwork_used and item.get('custom_image_url'):
@@ -1806,6 +1873,9 @@ class LootboxSystem:
             'opened_at': datetime.now().isoformat()  # Convert datetime to ISO string
         }
         
+        # Make result_data JSON serializable
+        result_data = self._make_json_serializable(result_data)
+        
         await self.record_opening(user_id, guild_id, lootbox_id, selected_prize['id'], cost, result_data)
         
         # Award prize
@@ -1816,12 +1886,15 @@ class LootboxSystem:
         
         result = {
             'lootbox_name': lootbox_config['name'],
-            'prize': selected_prize,
+            'prize': self._make_json_serializable(selected_prize),
             'animation_gif': winner_gif,
             'cost_paid': cost,
             'currency': lootbox_config['cost_currency'],
             'remaining_opens': max_opens - opens_today - 1
         }
+        
+        # Make entire result JSON serializable to prevent any datetime errors
+        result = self._make_json_serializable(result)
         
         print(f"DEBUG: Final result: {result}")
         return result
@@ -1838,8 +1911,15 @@ class LootboxSystem:
         
         if result:
             columns = [desc[0] for desc in cursor.description]
+            lootbox_config = dict(zip(columns, result))
+            
+            # Convert datetime objects to ISO strings for JSON serialization
+            for key, value in lootbox_config.items():
+                if isinstance(value, datetime):
+                    lootbox_config[key] = value.isoformat()
+                    
             conn.close()
-            return dict(zip(columns, result))
+            return lootbox_config
         
         conn.close()
         return None
@@ -1911,31 +1991,31 @@ class LootboxSystem:
         from utils.currency_config import CurrencyConfig
         currency_config = CurrencyConfig()
         currency_name = currency_config.get_currency_name(user.guild.id)
-        currency_emoji = currency_config.get_currency_emoji(user.guild.id)
+        currency_emoji = currency_config.get_currency_emoji()
         
         embed = discord.Embed(
-            title=f"🎁 Lootbox Opened: {lootbox_config['name']}",
+            title=f"[LOOTBOX] Opened: {lootbox_config['name']}",
             description=f"**{user.mention}** opened a lootbox and received:",
             color=rarity_info['color']
         )
         
         # Prize information
         embed.add_field(
-            name=f"🏆 {prize['name']} ({rarity_info['name']})",
+            name=f"[WINNER] {prize['name']} ({rarity_info['name']})",
             value=prize['description'] or "No description",
             inline=False
         )
         
         # Cost information
         embed.add_field(
-            name="💰 Cost Paid",
+            name="[COST] Cost Paid",
             value=f"{currency_emoji} {cost_paid:.8f} {currency_name}",
             inline=True
         )
         
         # Rarity information
         embed.add_field(
-            name="✨ Rarity",
+            name="[RARITY] Rarity",
             value=f"{rarity_info['name']} ({rarity_info['chance']:.1f}%)",
             inline=True
         )
@@ -1944,25 +2024,25 @@ class LootboxSystem:
         prize_value = json.loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
         if prize['prize_type'] == 'currency':
             embed.add_field(
-                name="💎 Prize Value",
+                name="[VALUE] Prize Value",
                 value=f"{currency_emoji} {prize_value['amount']:.8f} {currency_name}",
                 inline=True
             )
         elif prize['prize_type'] == 'role':
             embed.add_field(
-                name="🎭 Role Reward",
+                name="[ROLE] Role Reward",
                 value=f"<@&{prize_value['role_id']}>",
                 inline=True
             )
         elif prize['prize_type'] == 'item':
             embed.add_field(
-                name="🎁 Item Reward",
+                name="[ITEM] Item Reward",
                 value=prize_value.get('description', 'Special item'),
                 inline=True
             )
         elif prize['prize_type'] == 'nothing':
             embed.add_field(
-                name="😔 Better Luck Next Time",
+                name="[EMPTY] Better Luck Next Time",
                 value="No prize this time, but keep trying!",
                 inline=True
             )
@@ -1980,6 +2060,20 @@ class LootboxSystem:
         
         return embed
         
+    def _make_json_serializable(self, obj):
+        """Convert objects to JSON-serializable format"""
+        from datetime import datetime, date
+        if isinstance(obj, (datetime, date)):
+            return obj.isoformat()
+        elif isinstance(obj, dict):
+            return {k: self._make_json_serializable(v) for k, v in obj.items()}
+        elif isinstance(obj, (list, tuple)):
+            return [self._make_json_serializable(item) for item in obj]
+        elif hasattr(obj, '__dict__'):
+            return self._make_json_serializable(obj.__dict__)
+        else:
+            return obj
+    
     async def record_opening(self, user_id: int, guild_id: int, lootbox_id: int, 
                            prize_id: int, cost_paid: float, result_data: dict):
         """Record a lootbox opening in the database"""
@@ -1988,12 +2082,15 @@ class LootboxSystem:
         conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
         
+        # Make result_data JSON serializable
+        serializable_result_data = self._make_json_serializable(result_data)
+        
         # Record the opening
         cursor.execute('''
             INSERT INTO lootbox_history 
             (user_id, guild_id, lootbox_id, prize_id, cost_paid, result_data)
             VALUES (%s, %s, %s, %s, %s, %s)
-        ''', (user_id, guild_id, lootbox_id, prize_id, cost_paid, json.dumps(result_data)))
+        ''', (user_id, guild_id, lootbox_id, prize_id, cost_paid, json.dumps(serializable_result_data)))
         
         # Update daily limit
         cursor.execute('''
@@ -2029,6 +2126,12 @@ class LootboxSystem:
         for result in results:
             columns = [desc[0] for desc in cursor.description]
             entry = dict(zip(columns, result))
+            
+            # Convert datetime objects to ISO strings for JSON serialization
+            for key, value in entry.items():
+                if isinstance(value, datetime):
+                    entry[key] = value.isoformat()
+            
             if entry['result_data']:
                 entry['result_data'] = json.loads(entry['result_data'])
             history.append(entry)
@@ -2058,6 +2161,12 @@ class LootboxSystem:
         for result in results:
             columns = [desc[0] for desc in cursor.description]
             lootbox = dict(zip(columns, result))
+            
+            # Convert datetime objects to ISO strings for JSON serialization
+            for key, value in lootbox.items():
+                if isinstance(value, datetime):
+                    lootbox[key] = value.isoformat()
+                    
             lootboxes.append(lootbox)
             
         return lootboxes
