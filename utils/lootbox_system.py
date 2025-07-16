@@ -964,41 +964,64 @@ class LootboxSystem:
         # Place the prize card with perfect positioning
         img.paste(card_img, (card_x, card_y), card_img)
 
-        # Add perfect vertical gleam/shine effect directly across the card
+        # Add proper diagonal gleam/shine effect across the card surface
         gleam_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
         gleam_draw = ImageDraw.Draw(gleam_overlay)
         
-        # Create a stunning vertical shine effect that flows down the entire card
-        gleam_width = 80
-        gleam_x = card_x + (card_width // 2) - (gleam_width // 2)  # Center the gleam perfectly on card
+        # Create a realistic diagonal shine effect like holographic cards
+        gleam_width = 60  # Width of the shine band
+        gleam_angle = 45  # 45-degree angle for natural light reflection
         
-        # Draw multi-layered gleam effect for professional shine
-        for i in range(gleam_width):
-            # Calculate opacity with smooth falloff from center
-            distance_from_center = abs(i - gleam_width // 2)
-            max_distance = gleam_width // 2
+        # Calculate diagonal shine path across the card
+        import math
+        angle_rad = math.radians(gleam_angle)
+        
+        # Create diagonal shine that sweeps across the card surface
+        for offset in range(-gleam_width, gleam_width):
+            # Calculate the diagonal line points
+            start_x = card_x + offset
+            start_y = card_y
+            end_x = card_x + card_width + offset
+            end_y = card_y + card_height
             
-            # Multiple layers for depth
-            if distance_from_center <= max_distance // 3:
-                # Core bright center
-                opacity = int(220 * (1 - (distance_from_center / (max_distance // 3))))
-            elif distance_from_center <= max_distance // 1.5:
-                # Mid layer
-                opacity = int(120 * (1 - (distance_from_center / (max_distance // 1.5))))
-            else:
-                # Outer glow
-                opacity = int(60 * (1 - (distance_from_center / max_distance)))
+            # Calculate opacity based on distance from center of gleam
+            distance_from_center = abs(offset)
+            max_distance = gleam_width
             
-            if opacity > 0:
-                gleam_color = (255, 255, 255, opacity)
+            if distance_from_center < max_distance:
+                # Create smooth falloff for realistic shine
+                opacity_factor = (1 - (distance_from_center / max_distance)) ** 2
+                base_opacity = int(180 * opacity_factor)  # Stronger shine
                 
-                # Draw perfect vertical line covering entire card height
-                gleam_draw.rectangle([
-                    (gleam_x + i, card_y),
-                    (gleam_x + i + 1, card_y + card_height)
-                ], fill=gleam_color)
+                # Create the diagonal shine line
+                shine_points = []
+                steps = max(card_width, card_height) // 2
+                
+                for step in range(steps):
+                    t = step / (steps - 1)
+                    x = int(start_x + (end_x - start_x) * t)
+                    y = int(start_y + (end_y - start_y) * t)
+                    
+                    # Only draw within card bounds
+                    if (card_x <= x <= card_x + card_width and 
+                        card_y <= y <= card_y + card_height):
+                        
+                        # Create gradient width for the shine band
+                        line_width = max(1, int(6 * opacity_factor))
+                        
+                        # Draw the shine with varying opacity
+                        for w in range(line_width):
+                            w_opacity = int(base_opacity * (1 - w / line_width))
+                            if w_opacity > 0:
+                                shine_color = (255, 255, 255, w_opacity)
+                                
+                                # Draw diagonal line segments
+                                gleam_draw.rectangle([
+                                    (x - w, y - w),
+                                    (x + w, y + w)
+                                ], fill=shine_color)
         
-        # Apply the gleam overlay with perfect blending
+        # Apply the gleam overlay with proper blending
         img = Image.alpha_composite(img, gleam_overlay)
 
         # Add perfect text alignment and positioning
