@@ -366,7 +366,9 @@ class PrizeCardGenerator:
 
         # Add rarity indicator with PERFECT centering
         rarity_text = f"{rarity.upper()}"
-        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=self.fonts['subtitle'])
+        # Use slightly larger font for better visibility
+        rarity_font = self.fonts['title'] if hasattr(self, 'fonts') and 'title' in self.fonts else self.fonts['subtitle']
+        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=rarity_font)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_height = rarity_bbox[3] - rarity_bbox[1]
 
@@ -389,13 +391,14 @@ class PrizeCardGenerator:
         bg_center_x = bg_x1 + bg_width // 2
         bg_center_y = bg_y1 + bg_height // 2
 
-        # Calculate text position from center point
+        # Calculate text position from center point with precise vertical centering
         rarity_x = bg_center_x - rarity_width // 2
-        rarity_text_y = bg_center_y - rarity_height // 2
+        # Adjust vertical position to be perfectly centered in the oval
+        rarity_text_y = bg_center_y - rarity_height // 2 - 1  # Move up by 1 pixel for better centering
 
         # Draw rarity text with perfect vertical and horizontal centering
         draw.text((rarity_x, rarity_text_y), rarity_text, 
-                 fill=self.hex_to_rgb(colors['primary']), font=self.fonts['subtitle'])
+                 fill=self.hex_to_rgb(colors['primary']), font=rarity_font)
 
         # Add prize name with perfect centering
         name_area_y = 80
@@ -681,25 +684,38 @@ class PrizeCardGenerator:
         # Add rarity indicator with perfect centering
         rarity_y = 25  # Fixed position from top
         rarity_text = f"{rarity.upper()}"
-        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=self.fonts['subtitle'])
+        # Use slightly larger font for better visibility
+        rarity_font = self.fonts['title'] if hasattr(self, 'fonts') and 'title' in self.fonts else self.fonts['subtitle']
+        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=rarity_font)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_height = rarity_bbox[3] - rarity_bbox[1]
-        rarity_x = (self.card_width - rarity_width) // 2
 
         # Consistent rarity background sizing
-        padding = 12
-        bg_x1 = rarity_x - padding
+        padding = 16
+        bg_width = rarity_width + padding * 2
+        bg_height = rarity_height + padding * 2
+
+        # Perfect horizontal centering for background
+        bg_x1 = (self.card_width - bg_width) // 2
         bg_y1 = rarity_y - padding // 2
-        bg_x2 = rarity_x + rarity_width + padding
-        bg_y2 = rarity_y + rarity_height + padding // 2
+        bg_x2 = bg_x1 + bg_width
+        bg_y2 = bg_y1 + bg_height
 
         # Rarity background with consistent styling
         draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
                              radius=12, fill=self.hex_to_rgb(colors['accent']))
 
-        # Rarity text
-        draw.text((rarity_x, rarity_y), rarity_text, 
-                 fill=self.hex_to_rgb(colors['primary']), font=self.fonts['subtitle'])
+        # Perfect mathematical centering for rarity text
+        bg_center_x = bg_x1 + bg_width // 2
+        bg_center_y = bg_y1 + bg_height // 2
+
+        # Calculate text position from center point with precise vertical centering
+        rarity_x = bg_center_x - rarity_width // 2
+        rarity_text_y = bg_center_y - rarity_height // 2 - 1  # Move up by 1 pixel for better centering
+
+        # Rarity text with perfect centering
+        draw.text((rarity_x, rarity_text_y), rarity_text, 
+                 fill=self.hex_to_rgb(colors['primary']), font=rarity_font)
 
         # Add prize name with perfect centering
         name_y = 80
@@ -956,6 +972,7 @@ class PrizeCardGenerator:
             try:
                 import discord
                 from bot import bot
+                from PIL import ImageFilter
 
                 guild = bot.get_guild(guild_id)
                 if guild and guild.banner:
@@ -963,17 +980,28 @@ class PrizeCardGenerator:
                     response = requests.get(banner_url, timeout=10)
                     if response.status_code == 200:
                         banner_image = Image.open(io.BytesIO(response.content))
-                        banner_image = banner_image.resize((winner_width, winner_height), Image.LANCZOS)
+                        # Convert to RGBA if needed
+                        if banner_image.mode != 'RGBA':
+                            banner_image = banner_image.convert('RGBA')
+                        
+                        # Resize to fit winner card dimensions
+                        banner_image = banner_image.resize((winner_width, winner_height), Image.Resampling.LANCZOS)
+                        
+                        # Apply gaussian blur
                         banner_image = banner_image.filter(ImageFilter.GaussianBlur(radius=3))
 
                         # Add dark overlay for text readability
                         overlay = Image.new('RGBA', (winner_width, winner_height), (0, 0, 0, 120))
-                        winner_image = Image.alpha_composite(banner_image.convert('RGBA'), overlay)
+                        
+                        # Composite the banner with overlay
+                        winner_image = Image.alpha_composite(banner_image, overlay)
+                        print(f"DEBUG: Successfully applied server banner background with blur")
             except Exception as banner_error:
                 print(f"DEBUG: Could not load server banner: {banner_error}")
                 # Use gradient background
+                rarity_name = rarity['name'].lower() if isinstance(rarity, dict) else rarity.lower()
                 winner_image = self.create_gradient_background(winner_width, winner_height, 
-                                                             rarity['name'].lower())
+                                                             rarity_name)
 
             draw = ImageDraw.Draw(winner_image)
 
