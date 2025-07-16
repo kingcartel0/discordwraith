@@ -1127,33 +1127,33 @@ class LootboxSystem:
         # Refresh draw object after compositing
         draw = ImageDraw.Draw(img)
 
-        # RARITY INDICATOR - Position at very top of card
+        # RARITY INDICATOR - Position at very top of card with cleaner sizing
         rarity_text = f"{final_prize['rarity'].upper()}"
-        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_subtitle)
+        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_body)  # Use smaller font
         rarity_text_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_text_height = rarity_bbox[3] - rarity_bbox[1]
 
-        # Create rarity oval background with proper padding
-        rarity_padding = 12
+        # Reduced padding for cleaner look
+        rarity_padding = 8
         rarity_oval_width = rarity_text_width + (rarity_padding * 2)
         rarity_oval_height = rarity_text_height + (rarity_padding * 2)
 
         # Position rarity oval at top of card (above card frame)
         rarity_oval_x = card_x + (card_width - rarity_oval_width) // 2
-        rarity_oval_y = card_y - 35  # Position above card
+        rarity_oval_y = card_y - 30  # Position above card, slightly closer
 
-        # Draw rarity oval background
+        # Draw rarity oval background with smaller radius
         draw.rounded_rectangle([
             rarity_oval_x, rarity_oval_y, 
             rarity_oval_x + rarity_oval_width, rarity_oval_y + rarity_oval_height
-        ], radius=12, fill=(*self.hex_to_rgb(rarity['color']), 220))
+        ], radius=8, fill=(*self.hex_to_rgb(rarity['color']), 220))
 
         # Center rarity text perfectly in oval
         rarity_text_x = rarity_oval_x + rarity_padding
         rarity_text_y = rarity_oval_y + rarity_padding
 
         draw.text((rarity_text_x, rarity_text_y), rarity_text, 
-                 fill='white', font=font_subtitle)
+                 fill='white', font=font_body)
 
         # PRIZE NAME - Position below rarity oval and within card
         name_text = final_prize['name']
@@ -1266,34 +1266,34 @@ class LootboxSystem:
                 draw.text((line_x, line_y), line, 
                          fill=self.hex_to_rgb(rarity['glow']), font=font_body)
 
-        # PRIZE VALUE OVAL - Bottom of card with proper centering
+        # PRIZE VALUE OVAL - Bottom of card with cleaner, smaller sizing
         value_text = self._format_prize_value(final_prize)
         if value_text:
-            value_bbox = draw.textbbox((0, 0), value_text, font=font_subtitle)
+            value_bbox = draw.textbbox((0, 0), value_text, font=font_body)  # Use smaller font
             value_text_width = value_bbox[2] - value_bbox[0]
             value_text_height = value_bbox[3] - value_bbox[1]
 
-            # Create value oval with proper padding
-            value_padding = 14
+            # Reduced padding for cleaner look
+            value_padding = 8
             value_oval_width = value_text_width + (value_padding * 2)
             value_oval_height = value_text_height + (value_padding * 2)
 
             # Position value oval at bottom of card
             value_oval_x = card_x + (card_width - value_oval_width) // 2
-            value_oval_y = card_y + card_height - 45  # Position near bottom
+            value_oval_y = card_y + card_height - 40  # Position near bottom, moved up slightly
 
-            # Draw value oval background
+            # Draw value oval background with smaller radius
             draw.rounded_rectangle([
                 value_oval_x, value_oval_y,
                 value_oval_x + value_oval_width, value_oval_y + value_oval_height
-            ], radius=12, fill=(0, 0, 0, 160))
+            ], radius=6, fill=(0, 0, 0, 160))
 
             # Center value text perfectly in oval
             value_text_x = value_oval_x + value_padding
             value_text_y = value_oval_y + value_padding
 
             draw.text((value_text_x, value_text_y), value_text, 
-                     fill='white', font=font_subtitle)
+                     fill='white', font=font_body)
 
         # Draw winner text below reflection with proper Discord-themed styling
         winner_text = "WINNER!"  # Clean text without emojis or symbols
