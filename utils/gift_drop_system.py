@@ -52,7 +52,7 @@ class GiftDropSystem:
             CREATE TABLE IF NOT EXISTS drop_configs (
                 guild_id INTEGER PRIMARY KEY,
                 channel_id INTEGER NOT NULL,
-                interval_minutes INTEGER DEFAULT 30,
+                interval_minutes INTEGER DEFAULT 120,
                 min_amount REAL DEFAULT 0.01,
                 max_amount REAL DEFAULT 0.05,
                 enabled BOOLEAN DEFAULT 1,
@@ -104,7 +104,7 @@ class GiftDropSystem:
         conn.close()
         logger.info("Gift drop database initialized successfully")
 
-    def set_drop_channel(self, guild_id: int, channel_id: int, interval_minutes: int = 30) -> bool:
+    def set_drop_channel(self, guild_id: int, channel_id: int, interval_minutes: int = 120) -> bool:
         """Set or update drop channel configuration for a guild"""
         try:
             conn = self.get_db_connection()
@@ -233,7 +233,7 @@ class GiftDropSystem:
                 return False
 
             # Create manual drop embed
-            currency_name = self.currency_config.get_primary_currency_name()
+            currency_name = self.currency_config.get_currency_name(guild_id)
             embed = discord.Embed(
                 title=f"🎁 Manual {currency_name} Drop!",
                 description=f"**{amount:.4f} {currency_name}** have been manually dropped!\n\nClick the button below to claim them!",
@@ -285,7 +285,7 @@ class GiftDropSystem:
             }
 
             # Send debug log to lifecycle
-            currency_name = self.currency_config.get_primary_currency_name()
+            currency_name = self.currency_config.get_currency_name(guild_id)
             await self.send_debug_log(guild_id, f"Manual gift drop created: {amount:.4f} {currency_name} in {channel.mention}")
 
             logger.info(f"Created manual gift drop of {amount:.4f} {currency_name} in {guild.name}")
@@ -351,11 +351,17 @@ class GiftDropSystem:
             if not channel:
                 return False
 
+            # Check for recent chat activity (last 30 minutes)
+            has_recent_activity = await self.check_channel_activity(channel)
+            if not has_recent_activity:
+                logger.debug(f"No recent chat activity in {guild.name}, skipping drop")
+                return False
+
             # Generate random amount below 0.05
             amount = round(random.uniform(config['min_amount'], config['max_amount']), 4)
 
-            # Create drop embed
-            currency_name = self.currency_config.get_primary_currency_name()
+            # Get actual currency name from configuration
+            currency_name = self.currency_config.get_currency_name(guild_id)
             embed = discord.Embed(
                 title=f"💰 {currency_name} Drop!",
                 description=f"**{amount:.4f} {currency_name}** have been dropped!\n\nClick the button below to claim them!",
@@ -407,7 +413,7 @@ class GiftDropSystem:
             }
 
             # Send debug log to lifecycle
-            currency_name = self.currency_config.get_primary_currency_name()
+            currency_name = self.currency_config.get_currency_name(guild_id)
             await self.send_debug_log(guild_id, f"Gift drop created: {amount:.4f} {currency_name} in {channel.mention}")
 
             logger.info(f"Created gift drop of {amount:.4f} {currency_name} in {guild.name}")
@@ -416,6 +422,29 @@ class GiftDropSystem:
         except Exception as e:
             logger.error(f"Error creating gift drop: {e}")
             return False
+
+    async def check_channel_activity(self, channel) -> bool:
+        """Check if there has been recent chat activity in the channel"""
+        try:
+            # Get messages from last 30 minutes
+            import datetime
+            from datetime import timezone
+            
+            thirty_minutes_ago = datetime.datetime.now(timezone.utc) - datetime.timedelta(minutes=30)
+            
+            # Check for recent messages (limit to 10 for efficiency)
+            async for message in channel.history(limit=10, after=thirty_minutes_ago):
+                # Skip bot messages
+                if not message.author.bot:
+                    logger.debug(f"Found recent activity in {channel.guild.name} from {message.author.name}")
+                    return True
+            
+            logger.debug(f"No recent human activity in {channel.guild.name}")
+            return False
+            
+        except Exception as e:
+            logger.error(f"Error checking channel activity: {e}")
+            return False  # Default to no activity if check fails
 
     async def claim_drop(self, message_id: int, user_id: int) -> Dict:
         """Claim a gift drop"""
@@ -467,7 +496,7 @@ class GiftDropSystem:
                 del self.active_drops[message_id]
 
             # Send debug log to lifecycle
-            currency_name = self.currency_config.get_primary_currency_name()
+            currency_name = self.currency_config.get_currency_name(guild_id)
             await self.send_debug_log(guild_id, f"Gift drop claimed: {amount:.4f} {currency_name} by <@{user_id}>")
 
             return {
