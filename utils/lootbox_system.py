@@ -855,10 +855,53 @@ class LootboxSystem:
                         fill=(255, 215, 0, alpha))
 
     async def create_final_screenshot(self, reel_items: List[dict], final_offset: float, final_prize: dict, guild_id: int = 0, lootbox_id: int = 0) -> bytes:
-        """Create a perfect screenshot of the winning card with blurred server banner background and perfect alignment"""
+        """Create a perfect screenshot with professional gaming stage background"""
         print(f"DEBUG: Creating perfect final screenshot for prize: {final_prize.get('name', 'Unknown')}")
 
-        # Create screenshot sized for Discord embed
+        # Generate the prize card with AI artwork using the prize card generator
+        from utils.prize_card_generator import PrizeCardGenerator
+        card_generator = PrizeCardGenerator()
+        
+        # Create the prize card with AI artwork and proper styling
+        try:
+            # Use the correct method name and get the actual card with AI artwork
+            card_img = await card_generator.create_ai_enhanced_card(final_prize, use_ai_art=True)
+            
+            if card_img and hasattr(card_img, 'size'):
+                # Resize card to fit our layout
+                card_width, card_height = 280, 420
+                if card_img.size != (card_width, card_height):
+                    card_img = card_img.resize((card_width, card_height), Image.Resampling.LANCZOS)
+                if card_img.mode != 'RGBA':
+                    card_img = card_img.convert('RGBA')
+                print(f"DEBUG: Successfully generated AI-enhanced prize card with size {card_img.size}")
+            else:
+                print(f"DEBUG: Card generation returned None or invalid object, creating fallback")
+                rarity = self.rarities.get(final_prize['rarity'], self.rarities['common'])
+                card_img = await self.create_fallback_prize_card(final_prize, 280, 420, rarity)
+        except Exception as e:
+            print(f"DEBUG: Error generating AI-enhanced card: {e}")
+            rarity = self.rarities.get(final_prize['rarity'], self.rarities['common'])
+            card_img = await self.create_fallback_prize_card(final_prize, 280, 420, rarity)
+
+        # Create professional gaming stage background with card
+        from utils.stage_generator import StageGenerator
+        stage_gen = StageGenerator()
+        
+        try:
+            final_img = await stage_gen.create_winner_stage_background(card_img, final_prize.get('name', 'Unknown'))
+            if final_img:
+                print("DEBUG: Successfully created winner display with professional gaming stage")
+                # Convert to bytes
+                buffer = io.BytesIO()
+                final_img.save(buffer, format='PNG')
+                buffer.seek(0)
+                return buffer.getvalue()
+        except Exception as e:
+            print(f"DEBUG: Error creating stage background: {e}")
+
+        # Fallback to original method if stage generation fails
+        print("DEBUG: Using fallback background method")
         screenshot_width = 700
         screenshot_height = 650
 
@@ -907,11 +950,11 @@ class LootboxSystem:
                                         banner_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
                                         banner_overlay.paste(guild_banner, (0, 0))
                                         
-                                        # Apply transparency for visible but not overwhelming background effect
+                                        # Apply transparency for MAXIMUM visibility - make banner VERY visible
                                         banner_alpha = []
                                         for pixel in banner_overlay.getdata():
-                                            # Reduce alpha to 60% for better visibility while maintaining text readability
-                                            banner_alpha.append((pixel[0], pixel[1], pixel[2], int(pixel[3] * 0.6)))
+                                            # Increase alpha to 90% for MAXIMUM visibility
+                                            banner_alpha.append((pixel[0], pixel[1], pixel[2], int(pixel[3] * 0.9)))
                                         banner_overlay.putdata(banner_alpha)
                                         
                                         # Composite with base background
@@ -1342,9 +1385,13 @@ class LootboxSystem:
                 # Composite AI artwork with gradient overlay
                 ai_artwork = Image.alpha_composite(ai_artwork.convert('RGBA'), overlay)
 
-                # Paste AI artwork onto the card - fills entire card area
-                img_x = int(x + 10)
-                img_y = int(image_y)
+                # Paste AI artwork onto the card - fills ENTIRE card area as requested
+                img_x = int(x)  # Remove padding to fill entire card
+                img_y = int(y)  # Start from card top
+                # Resize AI artwork to fill entire card area
+                card_fill_width = self.item_width
+                card_fill_height = self.item_height
+                ai_artwork = ai_artwork.resize((card_fill_width, card_fill_height), Image.Resampling.LANCZOS)
                 draw._image.paste(ai_artwork, (img_x, img_y), ai_artwork)
                 ai_artwork_used = True
 
