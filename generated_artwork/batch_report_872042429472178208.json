@@ -1,46 +1,196 @@
 {
   "guild_id": 872042429472178208,
-  "total_prizes": 6,
-  "generated_count": 0,
-  "failed_count": 6,
-  "success_rate": 0.0,
+  "total_prizes": 31,
+  "generated_count": 31,
+  "failed_count": 0,
+  "success_rate": 100.0,
   "results": {
     "Premium CARTEL Case": [
       {
-        "prize_id": 118,
-        "prize_name": "Small Coin Reward",
-        "status": "failed",
-        "error": "AI generation failed"
+        "prize_id": 10,
+        "prize_name": "Small Coin Bundle",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_10.png",
+        "status": "success"
       },
       {
-        "prize_id": 121,
-        "prize_name": "VIP Access Role",
-        "status": "failed",
-        "error": "AI generation failed"
+        "prize_id": 21,
+        "prize_name": "Daily Login Bonus",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_21.png",
+        "status": "success"
       },
       {
-        "prize_id": 122,
+        "prize_id": 23,
+        "prize_name": "Emoji Pack Access",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_23.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 11,
+        "prize_name": "Medium Coin Bundle",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_11.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 22,
+        "prize_name": "Server Boost Token",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_22.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 8,
+        "prize_name": "Small Coin Bundle",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_8.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 7,
+        "prize_name": "Discord Nitro Boost",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_7.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 29,
+        "prize_name": "Discord Nitro Gift",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_29.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 5,
+        "prize_name": "Ethereum Bonus",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_5.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 17,
+        "prize_name": "Kingpin Role",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_17.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 16,
+        "prize_name": "Steam Gift Card",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_16.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 30,
+        "prize_name": "Server Partnership",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_30.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 18,
+        "prize_name": "Karuta Gems",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_18.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 19,
         "prize_name": "Bitcoin Jackpot",
-        "status": "failed",
-        "error": "AI generation failed"
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_19.png",
+        "status": "success"
       },
       {
-        "prize_id": 123,
-        "prize_name": "MEGA PRIZE",
-        "status": "failed",
-        "error": "AI generation failed"
+        "prize_id": 31,
+        "prize_name": "Admin Role Access",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_31.png",
+        "status": "success"
       },
       {
-        "prize_id": 120,
-        "prize_name": "Large Coin Reward",
-        "status": "failed",
-        "error": "AI generation failed"
+        "prize_id": 32,
+        "prize_name": "Custom Bot Commands",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_32.png",
+        "status": "success"
       },
       {
-        "prize_id": 119,
-        "prize_name": "Medium Coin Reward",
-        "status": "failed",
-        "error": "AI generation failed"
+        "prize_id": 4,
+        "prize_name": "Bitcoin Jackpot",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_4.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 33,
+        "prize_name": "Server Ownership Trial",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_33.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 34,
+        "prize_name": "Discord Developer Access",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_34.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 20,
+        "prize_name": "Ultimate Jackpot",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_20.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 14,
+        "prize_name": "Discord Nitro",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_14.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 27,
+        "prize_name": "Moderator Powers",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_27.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 15,
+        "prize_name": "Mega Coin Bonus",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_15.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 9,
+        "prize_name": "Premium Role",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_9.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 28,
+        "prize_name": "VIP Channel Access",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_28.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 6,
+        "prize_name": "CARTEL Coins",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_6.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 13,
+        "prize_name": "VIP Role",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_13.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 25,
+        "prize_name": "Custom Status Badge",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_25.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 12,
+        "prize_name": "Large Coin Bundle",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_12.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 26,
+        "prize_name": "Message Reactions Plus",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_26.png",
+        "status": "success"
+      },
+      {
+        "prize_id": 24,
+        "prize_name": "Voice Channel Priority",
+        "artwork_path": "generated_artwork/872042429472178208/3/prize_24.png",
+        "status": "success"
       }
     ]
   }
