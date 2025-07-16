@@ -668,93 +668,31 @@ class LootboxSystem:
 
         return frames, animated_gif
 
-    async def create_final_reel_frame(self, items: List[dict], offset: float, progress: float, winning_prize: dict, guild_id: int = 0, lootbox_id: int = 0) -> bytes:
-        """Create the final frame showing the winning card clearly highlighted"""
-        # Create image
-        img = Image.new('RGBA', (self.reel_width, self.reel_height), (0, 0, 0, 0))
-        draw = ImageDraw.Draw(img)
-
-        # Draw background with gradient
-        gradient = Image.new('RGBA', (self.reel_width, self.reel_height), (20, 20, 30, 255))
-        for y in range(self.reel_height):
-            alpha = int(255 * (1 - y / self.reel_height) * 0.3)
-            gradient.paste((40, 40, 60, alpha), (0, y, self.reel_width, y + 1))
-        img.paste(gradient, (0, 0))
-
-        # Draw STRONG selection indicator for winning card
-        center_x = self.reel_width // 2
-        selection_width = self.item_width + 20
-        selection_height = self.reel_height - 20
-        selection_x = center_x - selection_width // 2
-        selection_y = 10
-
-        # Draw multiple glow layers for strong highlight
-        for i in range(5):
-            glow_alpha = 150 - (i * 25)
-            draw.rectangle([(selection_x - i*3, selection_y - i*3), 
-                          (selection_x + selection_width + i*3, selection_y + selection_height + i*3)], 
-                          outline=(255, 215, 0, glow_alpha), width=3)
-
-        # Draw main selection box with thick golden border
-        draw.rectangle([(selection_x, selection_y), (selection_x + selection_width, selection_y + selection_height)], 
-                      outline=(255, 215, 0, 255), width=8)
-
-        # Draw center line with strong pulse
-        draw.line([(center_x, 0), (center_x, self.reel_height)], 
-                 fill=(255, 215, 0, 255), width=5)
-
-        # Draw items with winning card highlighted
-        for i, item in enumerate(items):
-            item_x = i * (self.item_width + self.item_spacing) - offset
-
-            # Skip items that are off-screen
-            if item_x < -self.item_width or item_x > self.reel_width:
-                continue
-
-            # Check if this is the winning card (center position)
-            is_winning_card = (item_x + self.item_width // 2) >= (center_x - 25) and (item_x + self.item_width // 2) <= (center_x + 25)
-
-            await self.draw_item(draw, item, item_x, progress, highlight_winner=is_winning_card, winning_prize=winning_prize)
-
-        # Convert to bytes
-        buffer = io.BytesIO()
-        img.save(buffer, format='PNG')
-        buffer.seek(0)
-        return buffer.getvalue()
-
-    async def create_animated_gif(self, frames: List[bytes], final_pause_frames: int = 0) -> bytes:
-        """Create an animated GIF from frame data with variable frame timing"""
+    async def create_animated_gif(self, frames: List[bytes]) -> bytes:
+        """Create an animated GIF from frame data"""
         import io
         from PIL import Image
 
         try:
             # Convert frames to PIL Images
             pil_frames = []
-            durations = []
-
-            for i, frame_data in enumerate(frames):
+            for frame_data in frames:
                 frame_img = Image.open(io.BytesIO(frame_data))
                 pil_frames.append(frame_img)
-
-                # Set frame duration - slower for final pause frames
-                if final_pause_frames > 0 and i >= (len(frames) - final_pause_frames):
-                    durations.append(300)  # 300ms for final pause frames (slow)
-                else:
-                    durations.append(120)  # 120ms for normal animation frames
 
             # Create animated GIF
             gif_buffer = io.BytesIO()
 
-            # Save with variable timing for better winner display
+            # Save with optimized settings for quality and performance
             pil_frames[0].save(
                 gif_buffer,
                 format='GIF',
                 save_all=True,
                 append_images=pil_frames[1:],
-                duration=durations,  # Variable timing
+                duration=120,  # 120ms per frame for better quality
                 loop=0,
                 optimize=True,
-                colors=64
+                colors=64  # Reduced colors to improve quality
             )
 
             gif_buffer.seek(0)
@@ -823,7 +761,7 @@ class LootboxSystem:
                 placeholder = Image.new('RGBA', (card_width, card_height), (100, 100, 100, 255))
                 return placeholder
 
-    async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0, highlight_winner: bool = False, winning_prize: dict = None) -> bytes:
+    async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0) -> bytes:
         """Create a single frame of the spinning reel"""
         # Create image
         img = Image.new('RGBA', (self.reel_width, self.reel_height), (0, 0, 0, 0))
@@ -836,30 +774,30 @@ class LootboxSystem:
             gradient.paste((40, 40, 60, alpha), (0, y, self.reel_width, y + 1))
         img.paste(gradient, (0, 0))
 
-        # Draw CLASSIC BRIGHT selection indicator with enhanced effects
+        # Draw ultra-premium selection indicator with dynamic effects
         center_x = self.reel_width // 2
-        if progress > 0.90 or highlight_winner:  # Enhanced indicator when animation is ending
-            # Draw MUCH BRIGHTER winning selection box with massive glow effect
-            selection_width = self.item_width + 20
-            selection_height = self.reel_height - 20
+        if progress > 0.90:  # Ultra-premium indicator when animation is ending
+            # Draw winning selection box with glow effect
+            selection_width = self.item_width + 16
+            selection_height = self.reel_height - 30
             selection_x = center_x - selection_width // 2
-            selection_y = 10
+            selection_y = 15
 
-            # Draw MASSIVE outer glow effect - much brighter and bigger
-            for i in range(8):  # More glow layers
-                glow_alpha = 200 - (i * 20)  # Brighter glow
-                draw.rectangle([(selection_x - i*3, selection_y - i*3), 
-                              (selection_x + selection_width + i*3, selection_y + selection_height + i*3)], 
-                              outline=(255, 215, 0, glow_alpha), width=3)
+            # Draw outer glow effect
+            for i in range(3):
+                glow_alpha = 100 - (i * 30)
+                draw.rectangle([(selection_x - i*2, selection_y - i*2), 
+                              (selection_x + selection_width + i*2, selection_y + selection_height + i*2)], 
+                              outline=(255, 215, 0, glow_alpha), width=2)
 
-            # Draw MUCH BRIGHTER main selection box outline
+            # Draw main selection box outline with premium gold
             draw.rectangle([(selection_x, selection_y), (selection_x + selection_width, selection_y + selection_height)], 
-                          outline=(255, 255, 0, 255), width=8)  # Much thicker bright yellow outline
+                          outline=(255, 215, 0, 255), width=5)  # Thicker gold outline
 
-            # Draw MUCH BRIGHTER animated center line with strong pulse effect
-            pulse_intensity = 255  # Maximum brightness
+            # Draw animated center line with pulse effect
+            pulse_intensity = int(180 + 75 * abs(progress - 0.97) * 30)  # Pulse effect
             draw.line([(center_x, 0), (center_x, self.reel_height)], 
-                     fill=(255, 255, 255, pulse_intensity), width=6)  # Bright white center line
+                     fill=(255, 215, 0, pulse_intensity), width=3)
         elif progress > 0.5:
             # Subtle indicator during deceleration
             draw.line([(center_x, 0), (center_x, self.reel_height)], 
@@ -886,7 +824,7 @@ class LootboxSystem:
             img = img.filter(ImageFilter.GaussianBlur(radius=blur_strength))
 
         # Add premium particle effects for epic+ rarities
-        if progress > 0.9 or highlight_winner:  # Only when nearly stopped or highlighting winner
+        if progress > 0.9:  # Only when nearly stopped
             await self.add_premium_particles(img, progress)
 
         # Convert to bytes
@@ -1385,7 +1323,7 @@ class LootboxSystem:
             draw.line([(center_x, center_y - box_size), (center_x, center_y + box_size)], 
                      fill=(255, 255, 255, 255), width=3)
 
-    async def draw_item(self, draw, item: dict, x: float, progress: float, highlight_winner: bool = False, winning_prize: dict = None):
+    async def draw_item(self, draw, item: dict, x: float, progress: float):
         """Draw a single item on the reel with enhanced visuals and AI artwork"""
         # Get rarity info
         rarity = self.rarities.get(item['rarity'], self.rarities['common'])
@@ -1396,13 +1334,30 @@ class LootboxSystem:
         card_width = self.item_width - 10  # Account for margins
         card_height = self.reel_height - 50  # Account for top/bottom margins
 
-        # Load and display AI artwork FIRST as background
+        # Draw card background with rarity colors
+        card_rect = (card_x, card_y, card_x + card_width, card_y + card_height)
+
+        # Rarity background with subtle gradient
+        draw.rounded_rectangle(card_rect, radius=12, 
+                             fill=(*self.hex_to_rgb(rarity['color']), 200))
+        draw.rounded_rectangle(card_rect, radius=12, 
+                             outline=(*self.hex_to_rgb(rarity['glow']), 255), width=3)
+
+        # Load and display AI artwork for ALL cards
         guild_id = getattr(self, 'current_guild_id', 0)
         lootbox_id = getattr(self, 'current_lootbox_id', 0)
 
-        # Try to load AI artwork first
+        # First create a clean card background to prevent color flashing
+        draw.rounded_rectangle(
+            (card_x, card_y, card_x + card_width, card_y + card_height),
+            radius=8,
+            fill=(25, 30, 40, 255)  # Dark Discord background
+        )
+
+        # Try to load AI artwork - simplified approach
         ai_artwork_displayed = False
         try:
+            # Load AI artwork without complex processing
             ai_artwork = None
             if hasattr(self, 'ai_artwork') and self.ai_artwork:
                 ai_artwork = self.ai_artwork.load_artwork_for_card(
@@ -1410,89 +1365,28 @@ class LootboxSystem:
                 )
 
             if ai_artwork and hasattr(ai_artwork, 'size'):
-                # Create mask for rounded corners
-                from PIL import Image, ImageDraw as PILImageDraw
-                mask = Image.new('L', (card_width, card_height), 0)
-                mask_draw = PILImageDraw.Draw(mask)
-                mask_draw.rounded_rectangle((0, 0, card_width, card_height), radius=12, fill=255)
-
-                # Resize and apply mask to AI artwork
+                # Simple resize and paste without complex overlays
                 ai_artwork = ai_artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
                 if ai_artwork.mode != 'RGBA':
                     ai_artwork = ai_artwork.convert('RGBA')
 
-                # Apply rounded corner mask
-                ai_artwork.putalpha(mask)
-
                 # Paste AI artwork as background
                 draw._image.paste(ai_artwork, (card_x, card_y), ai_artwork)
                 ai_artwork_displayed = True
-                print(f"DEBUG: AI artwork displayed for {item.get('name', 'Unknown')}")
-
+                
         except Exception as e:
             print(f"DEBUG: AI artwork loading error: {e}")
 
-        # Create card base (transparent overlay) for rarity theming
-        card_rect = (card_x, card_y, card_x + card_width, card_y + card_height)
-
+        # If AI artwork failed, create simple gradient background
         if not ai_artwork_displayed:
-            # Create CLASSIC DARKER gradient background when no AI artwork
+            # Simple rarity-based gradient without complex patterns
             rarity_color = self.hex_to_rgb(rarity.get('glow', '#FFD700'))
-            # Much darker base colors for classic look
-            dark_color = tuple(max(0, c - 150) for c in rarity_color)  # Much darker
-            very_dark_color = tuple(max(0, c - 200) for c in rarity_color)  # Even darker
-
-            # Draw classic darker gradient background
-            for y in range(card_height):
-                gradient_pos = y / card_height
-                # Create darker gradient from very dark to dark (not bright)
-                r = int(very_dark_color[0] + (dark_color[0] - very_dark_color[0]) * gradient_pos)
-                g = int(very_dark_color[1] + (dark_color[1] - very_dark_color[1]) * gradient_pos)
-                b = int(very_dark_color[2] + (dark_color[2] - very_dark_color[2]) * gradient_pos)
-                draw.line([(card_x, card_y + y), (card_x + card_width, card_y + y)], 
-                         fill=(r, g, b, 220))  # Slightly more opaque for darker look
-
-        # Add DARKER overlay for classic card interior look (over AI artwork or gradient)
-        overlay_color = (*self.hex_to_rgb(rarity['color']), 120)  # Much darker overlay for classic look
-        draw.rounded_rectangle(card_rect, radius=12, fill=overlay_color)
-        
-        # Add additional dark interior shadow for depth
-        dark_interior = (20, 20, 30, 80)  # Dark semi-transparent interior
-        draw.rounded_rectangle(card_rect, radius=12, fill=dark_interior)
-
-        # Draw MUCH BRIGHTER rarity border with enhanced glow effect
-        rarity_glow = self.hex_to_rgb(rarity['glow'])
-
-        # Enhanced outer glow effect - multiple layers for brightness
-        for width in range(6, 0, -1):
-            alpha = int(220 * (width / 6))  # Much brighter glow
-            draw.rounded_rectangle(card_rect, radius=12, 
-                                 outline=(*rarity_glow, alpha), width=width)
-
-        # MUCH BRIGHTER main border - thicker and more prominent
-        draw.rounded_rectangle(card_rect, radius=12, 
-                             outline=(*rarity_glow, 255), width=4)  # Thicker border
-        
-        # Additional bright inner border for extra prominence
-        inner_rect = (card_x + 2, card_y + 2, card_x + card_width - 2, card_y + card_height - 2)
-        draw.rounded_rectangle(inner_rect, radius=10, 
-                             outline=(255, 255, 255, 180), width=1)  # Bright inner highlight
-
-        # Enhance visual for winning card with CLASSIC BRIGHT BORDER STYLE
-        if highlight_winner and winning_prize and item['id'] == winning_prize['id']:
-            # Draw MASSIVE golden glow for winning card
-            for i in range(8):  # Even more layers for maximum brightness
-                glow_alpha = int(255 - (i * 25))  # Bright golden glow
-                draw.rounded_rectangle(card_rect, radius=12,
-                                     outline=(255, 215, 0, glow_alpha), width=5 + i) # Much thicker golden border
-
-            # Draw ultra-bright inner golden border
-            draw.rounded_rectangle(card_rect, radius=12,
-                                 outline=(255, 255, 0, 200), width=2)  # Bright yellow inner border
             
-            # Additional pulsing effect
-            draw.rounded_rectangle(card_rect, radius=12,
-                                 outline=(255, 255, 255, 150), width=1)  # White highlight
+            # Create simple vertical gradient
+            for y in range(card_height):
+                alpha = int(100 + (50 * y / card_height))  # Gradually increase opacity
+                color = (*rarity_color, alpha)
+                draw.line([(card_x, card_y + y), (card_x + card_width, card_y + y)], fill=color)
 
         # Load fonts for rarity text only
         try:
@@ -1532,7 +1426,7 @@ class LootboxSystem:
 
         # Ensure text fits within card boundaries
         max_text_width = card_width - 10  # 5px padding on each side
-
+        
         # Position name text at BOTTOM CENTER of card - ensure it fits
         name_x = card_x + (card_width - min(name_width, max_text_width)) // 2
         name_y = card_y + card_height - 40  # Higher up to leave space for description
@@ -1551,18 +1445,18 @@ class LootboxSystem:
                 desc_bbox = draw.textbbox((0, 0), description, font=desc_font)
                 if desc_bbox[2] - desc_bbox[0] <= max_text_width:
                     break
-
+                
             desc_bbox = draw.textbbox((0, 0), description, font=desc_font)
             desc_width = desc_bbox[2] - desc_bbox[0]
-
+            
             # Position description text at BOTTOM CENTER, below name - ensure it fits
             desc_x = card_x + (card_width - min(desc_width, max_text_width)) // 2
             desc_y = min(name_y + 18, card_y + card_height - 15)  # Ensure it stays within card
-
+            
             # Draw description with shadow - NO BACKGROUND OVAL
             draw.text((desc_x + 1, desc_y + 1), description, fill='black', font=desc_font)  # Shadow
             draw.text((desc_x, desc_y), description, fill=(180, 180, 180, 255), font=desc_font)
-
+        
         # Remove excessive cache clearing that's causing performance issues
         # await self.force_cache_clean()
 
@@ -1572,38 +1466,38 @@ class LootboxSystem:
             # Create gradient background image
             gradient_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
             gradient_draw = ImageDraw.Draw(gradient_img)
-
+            
             # Get rarity colors
             rarity_color = self.hex_to_rgb(rarity['glow'])
             dark_color = (max(0, rarity_color[0] - 100), max(0, rarity_color[1] - 100), max(0, rarity_color[2] - 100))
-
+            
             # Create vertical gradient
             for y in range(card_height):
                 # Calculate gradient position (0.0 to 1.0)
                 gradient_pos = y / card_height
-
+                
                 # Interpolate between dark and bright rarity color
                 r = int(dark_color[0] + (rarity_color[0] - dark_color[0]) * gradient_pos)
                 g = int(dark_color[1] + (rarity_color[1] - dark_color[1]) * gradient_pos)  
                 b = int(dark_color[2] + (rarity_color[2] - dark_color[2]) * gradient_pos)
-
+                
                 alpha = 200  # Semi-transparent
                 color = (r, g, b, alpha)
-
+                
                 gradient_draw.line([(0, y), (card_width, y)], fill=color)
-
+            
             # Add some geometric patterns for visual interest
             pattern_alpha = 30
             for i in range(0, card_width, 20):
                 gradient_draw.line([(i, 0), (i, card_height)], fill=(*rarity_color, pattern_alpha), width=1)
-
+            
             for i in range(0, card_height, 20):
                 gradient_draw.line([(0, i), (card_width, i)], fill=(*rarity_color, pattern_alpha), width=1)
-
+            
             # Paste gradient onto card
             draw._image.paste(gradient_img, (card_x, card_y), gradient_img)
             print(f"DEBUG: Created beautiful gradient background for rarity: {rarity['name']}")
-
+            
         except Exception as e:
             print(f"DEBUG: Error creating gradient background: {e}")
             # Fallback to simple solid color
@@ -1653,6 +1547,55 @@ class LootboxSystem:
         """Convert hex color to RGB tuple"""
         hex_color = hex_color.lstrip('#')
         return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
+
+    async def create_animated_gif(self, frames: List[bytes]) -> bytes:
+        """Create high-quality animated GIF from frames"""
+        if not frames:
+            return None
+
+        # Convert frames to PIL images with better quality
+        pil_frames = []
+        for frame_bytes in frames:
+            frame_img = Image.open(io.BytesIO(frame_bytes))
+            # Convert to RGB with better color handling
+            if frame_img.mode == 'RGBA':
+                # Create white background for better color rendering
+                bg = Image.new('RGB', frame_img.size, (20, 20, 20))
+                bg.paste(frame_img, mask=frame_img.split()[-1])
+                frame_img = bg
+            pil_frames.append(frame_img)
+
+        # Create high-quality animated GIF with variable frame duration
+        output = io.BytesIO()
+        if pil_frames:
+            # Variable frame durations for seamless animation feel
+            durations = []
+            for i in range(len(pil_frames)):
+                progress = i / len(pil_frames)
+                if progress < 0.12:
+                    durations.append(80)   # Fast start
+                elif progress < 0.45:
+                    durations.append(60)   # Very fast spinning
+                elif progress < 0.75:
+                    durations.append(85)   # Gradual slowdown
+                elif progress < 0.92:
+                    durations.append(120)  # Fine deceleration
+                else:
+                    durations.append(250)  # Slow precision landing
+
+            pil_frames[0].save(
+                output,
+                format='GIF',
+                save_all=True,
+                append_images=pil_frames[1:],
+                duration=durations,  # Variable frame timing
+                loop=0,
+                optimize=True,
+                quality=90
+            )
+
+        output.seek(0)
+        return output.getvalue()
 
     async def create_winner_animation_gif(self, frames: List[bytes], final_screenshot: bytes) -> bytes:
         """Create animated GIF that includes spinning animation plus final screenshot with server banner"""
