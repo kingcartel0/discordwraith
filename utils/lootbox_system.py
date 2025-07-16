@@ -1459,6 +1459,23 @@ class LootboxSystem:
         draw.rounded_rectangle(card_rect, radius=12, 
                              outline=(*self.hex_to_rgb(rarity['glow']), 255), width=3)
         
+        # Add yellow indicator at top of card when animation stops on winning card
+        if progress > 0.95:  # Only when animation is nearly complete
+            # Check if this card is centered in the reel (winning position)
+            reel_center = self.reel_width // 2
+            card_center = x + (self.item_width // 2)
+            
+            # If card is centered (within a reasonable range), draw yellow indicator
+            if abs(card_center - reel_center) < 20:  # Within 20 pixels of center
+                # Draw yellow indicator spanning entire card width at the top
+                indicator_height = 8
+                indicator_y = card_y - 2  # Slightly above the card
+                
+                draw.rounded_rectangle([
+                    (card_x, indicator_y),
+                    (card_x + card_width, indicator_y + indicator_height)
+                ], radius=4, fill=(255, 255, 0, 255))  # Bright yellow
+        
         # Remove excessive cache clearing that's causing performance issues
         # await self.force_cache_clean()
 
