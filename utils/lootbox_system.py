@@ -780,6 +780,7 @@ class LootboxSystem:
             # Draw winning selection box with glow effect
             selection_width = self.item_width + 16
             selection_height = self.reel_height - 30
+```python
             selection_x = center_x - selection_width // 2
             selection_y = 15
 
@@ -1338,718 +1339,359 @@ class LootboxSystem:
             draw.line([(center_x, center_y - box_size), (center_x, center_y + box_size)], 
                      fill=(255, 255, 255, 255), width=3)
 
-    async def draw_item(self, draw, item: dict, x: float, progress: float):
-        """Draw a single item on the reel with enhanced visuals and AI artwork"""
-        # Get rarity info
-        rarity = self.rarities.get(item['rarity'], self.rarities['common'])
-
-        # Calculate card dimensions and position
-        card_x = int(x + 5)  # Small margin from left edge
-        card_y = 25  # Position within reel height
-        card_width = self.item_width - 10  # Account for margins
-        card_height = self.reel_height - 50  # Account for top/bottom margins
-
-        # Draw card background with rarity colors
-        card_rect = (card_x, card_y, card_x + card_width, card_y + card_height)
-
-        # Rarity background with subtle gradient
-        draw.rounded_rectangle(card_rect, radius=12, 
-                             fill=(*self.hex_to_rgb(rarity['color']), 200))
-        draw.rounded_rectangle(card_rect, radius=12, 
-                             outline=(*self.hex_to_rgb(rarity['glow']), 255), width=3)
-
-        # Load and display AI artwork for ALL cards
-        guild_id = getattr(self, 'current_guild_id', 0)
-        lootbox_id = getattr(self, 'current_lootbox_id', 0)
-
-        # Try to load AI artwork first
-        ai_artwork_displayed = False
-        try:
-            ai_artwork = await self.ai_artwork.load_artwork_for_card(
-                item, card_width - 10, card_height - 60, guild_id, lootbox_id
-            )
-
-            if ai_artwork and hasattr(ai_artwork, 'size'):
-                # Position AI artwork in the center of the card
-                artwork_x = card_x + 5
-                artwork_y = card_y + 35  # Leave space for rarity text at top
-                artwork_width = card_width - 10
-                artwork_height = card_height - 70  # Leave space for text top/bottom
-
-                # Resize AI artwork to fit card
-                ai_artwork = ai_artwork.resize((artwork_width, artwork_height), Image.Resampling.LANCZOS)
-                if ai_artwork.mode != 'RGBA':
-                    ai_artwork = ai_artwork.convert('RGBA')
-
-                # Apply subtle overlay for text readability
-                overlay = Image.new('RGBA', ai_artwork.size, (0, 0, 0, 0))
-                overlay_draw = ImageDraw.Draw(overlay)
-
-                # Top gradient for rarity text area
-                for y in range(min(25, ai_artwork.height)):
-                    alpha = int(120 * (1 - y / 25))
-                    overlay_draw.line([(0, y), (ai_artwork.width, y)], 
-                                    fill=(0, 0, 0, alpha))
-
-                # Bottom gradient for prize name area  
-                start_y = max(0, ai_artwork.height - 25)
-                for y in range(start_y, ai_artwork.height):
-                    alpha = int(120 * ((y - start_y) / 25))
-                    overlay_draw.line([(0, y), (ai_artwork.width, y)], 
-                                    fill=(0, 0, 0, alpha))
-
-                # Apply overlay
-                ai_artwork = Image.alpha_composite(ai_artwork, overlay)
-
-                # Paste AI artwork onto card
-                draw._image.paste(ai_artwork, (artwork_x, artwork_y), ai_artwork)
-                ai_artwork_displayed = True
-                print(f"DEBUG: Successfully displayed AI artwork for {item.get('name', 'Unknown')}")
-
-        except Exception as e:
-            print(f"DEBUG: Error loading AI artwork for {item.get('name', 'Unknown')}: {e}")
-
-        # If AI artwork failed, draw default icon
-        if not ai_artwork_displayed:
-            await self.draw_default_item_icon(draw, item, card_x + card_width//2, card_y + card_height//2, rarity)
-
-        # Load fonts for text
-        try:
-            rarity_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
-            name_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 12)
-        except:
-            rarity_font = ImageFont.load_default()
-            name_font = ImageFont.load_default()
-
-        # Draw rarity text at TOP of card (FIXED POSITIONING)
-        rarity_text = item['rarity'].upper()
-        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=rarity_font)
-        rarity_width = rarity_bbox[2] - rarity_bbox[0]
-        rarity_height = rarity_bbox[3] - rarity_bbox[1]
-
-        # Position rarity text at TOP CENTER of card
-        rarity_x = card_x + (card_width - rarity_width) // 2
-        rarity_y = card_y + 8  # FIXED: Position at top of card, not below
-
-        # Rarity background oval
-        rarity_bg_rect = (
-            rarity_x - 8, rarity_y - 3,
-            rarity_x + rarity_width + 8, rarity_y + rarity_height + 3
-        )
-        draw.rounded_rectangle(rarity_bg_rect, radius=8, 
-                             fill=(*self.hex_to_rgb(rarity['glow']), 200))
-
-        # Draw rarity text
-        draw.text((rarity_x, rarity_y), rarity_text, fill='white', font=rarity_font)
-
-        # Draw prize name at BOTTOM of card (FIXED POSITIONING)
-        prize_name = item.get('name', 'Unknown')
-        # Truncate name if too long
-        if len(prize_name) > 15:
-            prize_name = prize_name[:12] + "..."
-
-        name_bbox = draw.textbbox((0, 0), prize_name, font=name_font)
-        name_width = name_bbox[2] - name_bbox[0]
-        name_height = name_bbox[3] - name_bbox[1]
-
-        # Position name text at BOTTOM CENTER of card  
-        name_x = card_x + (card_width - name_width) // 2
-        name_y = card_y + card_height - name_height - 8  # FIXED: Position at bottom of card
-
-        # Name background oval
-        name_bg_rect = (
-            name_x - 6, name_y - 2,
-            name_x + name_width + 6, name_y + name_height + 2
-        )
-        draw.rounded_rectangle(name_bg_rect, radius=6, 
-                             fill=(0, 0, 0, 180))
-
-        # Draw prize name
-        draw.text((name_x, name_y), prize_name, fill='white', font=name_font)
-
-    async def draw_default_item_icon(self, draw, item: dict, x: float, y: float, rarity: dict):
-        """Draw default icons based on prize type"""
-        # Create a premium icon based on prize type
-        center_x = int(x)
-        center_y = int(y)
-        icon_size = 30
-
-        # Draw icon background circle
-        draw.ellipse([center_x - icon_size//2, center_y - icon_size//2, center_x + icon_size//2, center_y + icon_size//2], 
-                    fill=(*self.hex_to_rgb(rarity['glow']), 150))
-
-        # Get prize icon character
-        prize_icon = self._get_prize_icon(item.get('prize_type', 'item'))
-
-        # Load font for icon
-        try:
-            icon_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
-        except:
-            icon_font = ImageFont.load_default()
-
-        # Calculate icon text position for perfect centering
-        try:
-            icon_bbox = draw.textbbox((0, 0), prize_icon, font=icon_font)
-            icon_text_width = icon_bbox[2] - icon_bbox[0]
-            icon_text_height = icon_bbox[3] - icon_bbox[1]
-        except:
-            icon_text_width = 8
-            icon_text_height = 12
-
-        # Center the icon text
-        text_x = int(center_x - icon_text_width // 2)
-        text_y = int(center_y - icon_text_height // 2)
-
-        # Draw icon text
-        draw.text((text_x, text_y), prize_icon, fill='white', font=icon_font)
-
-    def hex_to_rgb(self, hex_color: str) -> tuple:
-        """Convert hex color to RGB tuple"""
-        hex_color = hex_color.lstrip('#')
-        return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
-
-    async def create_animated_gif(self, frames: List[bytes]) -> bytes:
-        """Create high-quality animated GIF from frames"""
-        if not frames:
-            return None
-
-        # Convert frames to PIL images with better quality
-        pil_frames = []
-        for frame_bytes in frames:
-            frame_img = Image.open(io.BytesIO(frame_bytes))
-            # Convert to RGB with better color handling
-            if frame_img.mode == 'RGBA':
-                # Create white background for better color rendering
-                bg = Image.new('RGB', frame_img.size, (20, 20, 20))
-                bg.paste(frame_img, mask=frame_img.split()[-1])
-                frame_img = bg
-            pil_frames.append(frame_img)
-
-        # Create high-quality animated GIF with variable frame duration
-        output = io.BytesIO()
-        if pil_frames:
-            # Variable frame durations for seamless animation feel
-            durations = []
-            for i in range(len(pil_frames)):
-                progress = i / len(pil_frames)
-                if progress < 0.12:
-                    durations.append(80)   # Fast start
-                elif progress < 0.45:
-                    durations.append(60)   # Very fast spinning
-                elif progress < 0.75:
-                    durations.append(85)   # Gradual slowdown
-                elif progress < 0.92:
-                    durations.append(120)  # Fine deceleration
-                else:
-                    durations.append(250)  # Slow precision landing
-
-            pil_frames[0].save(
-                output,
-                format='GIF',
-                save_all=True,
-                append_images=pil_frames[1:],
-                duration=durations,  # Variable frame timing
-                loop=0,
-                optimize=True,
-                quality=90
-            )
-
-        output.seek(0)
-        return output.getvalue()
-
-    async def create_winner_animation_gif(self, frames: List[bytes], final_screenshot: bytes) -> bytes:
-        """Create animated GIF that includes spinning animation plus final screenshot with server banner"""
-        try:
-            print(f"DEBUG: Starting GIF creation with {len(frames)} animation frames")
-
-            # Add timeout to prevent hanging
-            import asyncio
-            return await asyncio.wait_for(self._create_gif_internal(frames, final_screenshot), timeout=30.0)
-
-        except asyncio.TimeoutError:
-            print(f"ERROR: GIF creation timed out after 30 seconds")
-            # Return just the final screenshot as fallback
-            return final_screenshot
-        except Exception as e:
-            print(f"ERROR: Error creating winner animation GIF: {e}")
-            import traceback
-            traceback.print_exc()
-            # Fallback to regular final screenshot
-            return final_screenshot
-
-    async def _create_gif_internal(self, frames: List[bytes], final_screenshot: bytes) -> bytes:
-        """Internal method for GIF creation with timeout protection"""
-        try:
-
-            # Load animation frames
-            animation_frames = []
-            for i, frame_data in enumerate(frames):
-                frame_image = Image.open(io.BytesIO(frame_data))
-                # Convert to RGB for GIF compatibility
-                if frame_image.mode == 'RGBA':
-                    bg = Image.new('RGB', frame_image.size, (20, 20, 20))
-                    bg.paste(frame_image, mask=frame_image.split()[-1])
-                    frame_image = bg
-                animation_frames.append(frame_image)
-            print(f"DEBUG: Loaded {len(animation_frames)} animation frames")
-
-            # Load final screenshot
-            final_image = Image.open(io.BytesIO(final_screenshot))
-            print(f"DEBUG: Final screenshot size: {final_image.size}, mode: {final_image.mode}")
-            if final_image.mode == 'RGBA':
-                bg = Image.new('RGB', final_image.size, (20, 20, 20))
-                bg.paste(final_image, mask=final_image.split()[-1])
-                final_image = bg
-            print(f"DEBUG: Final screenshot converted to RGB")
-
-            # Create complete animation sequence
-            all_frames = animation_frames.copy()
-
-            # Add final screenshot frames (hold for 3 seconds for better visibility but faster processing)
-            for _ in range(30):  # 30 frames * 100ms = 3 seconds
-                all_frames.append(final_image)
-            print(f"DEBUG: Total frames in GIF: {len(all_frames)} ({len(animation_frames)} animation + 30 final screenshot)")
-
-            # Create animated GIF with different timings
-            output = io.BytesIO()
-            durations = []
-
-            # Animation frames: variable timing for smooth animation
-            for i in range(len(animation_frames)):
-                progress = i / len(animation_frames)
-                if progress < 0.12:
-                    durations.append(80)   # Fast start
-                elif progress < 0.45:
-                    durations.append(60)   # Very fast spinning
-                elif progress < 0.75:
-                    durations.append(85)   # Gradual slowdown
-                elif progress < 0.92:
-                    durations.append(120)  # Fine deceleration
-                else:
-                    durations.append(250)  # Slow precision landing
-
-            # Final screenshot frames: 100ms each (total 3 seconds)
-            for i in range(30):
-                durations.append(100)
-
-            print(f"DEBUG: Frame durations: {len(durations)} durations for {len(all_frames)} frames")
-
-            # Save as animated GIF with better optimization
-            print(f"DEBUG: Starting GIF save operation...")
-            all_frames[0].save(output,
-                             format='GIF',
-                             save_all=True,
-                             append_images=all_frames[1:],
-                             duration=durations,
-                             loop=0,
-                             optimize=True,
-                             quality=85)  # Slightly reduced quality for faster processing
-            print(f"DEBUG: GIF save operation completed")
-
-            output.seek(0)
-            gif_bytes = output.getvalue()
-            print(f"DEBUG: GIF successfully created, final size: {len(gif_bytes)} bytes")
-            return gif_bytes
-
-        except Exception as e:
-            print(f"ERROR: Error creating winner animation GIF: {e}")
-            import traceback
-            traceback.print_exc()
-            # Fallback to regular final screenshot
-            return final_screenshot
-
-    async def open_lootbox(self, user_id: int, guild_id: int, lootbox_id: int) -> dict:
-        """Open a lootbox and return the result with animation"""
-        # Get lootbox config
-        lootbox_config = await self.get_lootbox_config_by_id(lootbox_id)
-        if not lootbox_config:
-            raise ValueError("Lootbox not found")
-
-        # Check daily limit
-        opens_today, max_opens = await self.check_daily_limit(user_id, guild_id, lootbox_id)
-        if opens_today >= max_opens:
-            raise ValueError(f"Daily limit reached ({opens_today}/{max_opens})")
-
-        # Get user's balance
-        from utils.fake_currency_system import FakeCurrencySystem
-        fake_currency = FakeCurrencySystem()
-
-        wallet = fake_currency.get_fake_wallet(user_id, guild_id)
-        cost = lootbox_config['cost_amount']
-
-        # Unified currency system - use 'currency' for all transactions
-        cost_currency = 'currency'  # Force unified currency
-        user_balance = wallet.get('currency', 0)
-
-        # Check balance
-        if user_balance < cost:
-            currency_name = self.currency_config.get_currency_name()
-            raise ValueError(f"Insufficient balance! Need {cost:.8f} {currency_name}, have {user_balance:.8f}")
-
-        # Deduct cost from unified currency
-        fake_currency.subtract_balance(user_id, guild_id, 'currency', cost)
-
-        # Select prize
-        prizes = await self.get_lootbox_prizes(lootbox_id)
-        if not prizes:
-            raise ValueError("No prizes available in this lootbox")
-
-        selected_prize = await self.select_prize(lootbox_id)
-        if not selected_prize:
-            raise ValueError("Failed to select prize")
-
-        print(f"DEBUG: Selected prize: {selected_prize}")
-
-        # Generate animation
-        print(f"DEBUG: Starting animation generation for {len(prizes)} prizes")
-        has_ai_art = os.path.exists(f"generated_artwork/prize_{selected_prize['id']}.png") if 'id' in selected_prize else False
-        print(f"DEBUG: Selected prize has AI art: {has_ai_art}")
-
-        # Set current guild ID for server banner access
-        self.current_guild_id = guild_id
-
-        animation_frames, winner_gif = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
-        print(f"DEBUG: Animation generated - frames: {len(animation_frames)}, gif size: {len(winner_gif) if winner_gif else 0}")
-
-        # Record opening - ensure all values are JSON serializable
-        result_data = {
-            'prize_name': selected_prize['name'],
-            'prize_id': selected_prize['id'],
-            'rarity': selected_prize['rarity'],
-            'lootbox_name': lootbox_config['name'],
-            'animation_style': lootbox_config.get('animation_style', 'spinning'),
-            'currency': lootbox_config['cost_currency'],
-            'opened_at': datetime.now().isoformat()  # Convert datetime toJSON string
-        }
-
-        # Make result_data JSON serializable
-        result_data = self._make_json_serializable(result_data)
-
-        await self.record_opening(user_id, guild_id, lootbox_id, selected_prize['id'], cost, result_data)
-
-        # Award prize
-        await self.award_prize(user_id, guild_id, selected_prize)
-
-        # Update daily limit
-        await self.increment_daily_opens(user_id, guild_id, lootbox_id)
-
-        result = {
-            'lootbox_name': lootbox_config['name'],
-            'prize': self._make_json_serializable(selected_prize),
-            'animation_gif': winner_gif,
-            'cost_paid': cost,
-            'currency': lootbox_config['cost_currency'],
-            'remaining_opens': max_opens - opens_today - 1
-        }
-
-        # Make entire result JSON serializable to prevent any datetime errors
-        result = self._make_json_serializable(result)
-
-        print(f"DEBUG: Final result: {result}")
-        return result
-
-    async def get_lootbox_config_by_id(self, lootbox_id: int) -> dict:
-        """Get lootbox configuration by ID"""
-        import psycopg2
-
-        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
-        cursor = conn.cursor()
-
-        cursor.execute('SELECT * FROM lootbox_configs WHERE id = %s', (lootbox_id,))
-        result = cursor.fetchone()
-
-        if result:
-            columns = [desc[0] for desc in cursor.description]
-            lootbox_config = dict(zip(columns, result))
-
-            # Convert datetime objects to ISO strings for JSON serialization
-            for key, value in lootbox_config.items():
-                if isinstance(value, datetime):
-                    lootbox_config[key] = value.isoformat()
-
-            conn.close()
-            return lootbox_config
-
-        conn.close()
-        return None
-
-    async def get_lootbox(self, lootbox_id: int) -> dict:
-        """Get lootbox by ID (alias for get_lootbox_config_by_id)"""
-        return await self.get_lootbox_config_by_id(lootbox_id)
-
-
-
-    async def award_prize(self, user_id: int, guild_id: int, prize: dict):
-        """Award the selected prize to the user"""
-        if prize['prize_type'] == 'currency':
-            from utils.fake_currency_system import FakeCurrencySystem
-            fake_currency = FakeCurrencySystem()
-
-            prize_data = prize['prize_value']
-            currency_type = prize_data.get('currency', self.get_primary_currency_code())
-            amount = float(prize_data.get('amount', 0))
-
-            if amount > 0:
-                fake_currency.add_balance(user_id, guild_id, currency_type, amount)
-
-        elif prize['prize_type'] == 'role':
-            # Role prizes would be handled by the bot's role management
-            pass
-
-        elif prize['prize_type'] == 'item':
-            # Item prizes would be stored in user inventory
-            pass
-
-        # 'nothing' type prizes don't award anything
-
-    async def increment_daily_opens(self, user_id: int, guild_id: int, lootbox_id: int):
-        """Increment user's daily opens count"""
-        import psycopg2
-
-        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
-        cursor = conn.cursor()
-
-        cursor.execute('''
-            UPDATE lootbox_daily_limits 
-            SET opens_today = opens_today + 1
-            WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
-        ''', (user_id, guild_id, lootbox_id))
-
-        conn.commit()
-        conn.close()
-
-    def hex_to_rgb(self, hex_color) -> tuple:
-        """Convert hex color to RGB tuple"""
-        if isinstance(hex_color, int):
-            # Handle integer color values (Discord color format)
-            return ((hex_color >> 16) & 0xFF, (hex_color >> 8) & 0xFF, hex_color & 0xFF)
-        elif isinstance(hex_color, str):
-            # Handle hex string format
-            hex_color = hex_color.lstrip('#')
-            return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
-        else:
-            # Fallback to white if unknown format
-            return (255, 255, 255)
-
-    async def create_result_embed(self, user: discord.Member, lootbox_config: dict, 
-                                 prize: dict, cost_paid: float) -> discord.Embed:
-        """Create the result embed showing what the user won"""
-        rarity_info = self.rarities[prize['rarity']]
-
-        # Initialize currency config with guild_id
-        from utils.currency_config import CurrencyConfig
-        currency_config = CurrencyConfig()
-        currency_name = currency_config.get_currency_name(user.guild.id)
-        currency_symbol = '$'  # Text symbol only, no emojis
-
-        embed = discord.Embed(
-            title=f"Opened: {lootbox_config['name']}",
-            description=f"**{user.mention}** opened a lootbox and received:",
-            color=rarity_info['color']
-        )
-
-        # Prize information
-        embed.add_field(
-            name=f"{prize['name']} ({rarity_info['name']})",
-            value=prize['description'] or "No description",
-            inline=False
-        )
-
-        # Cost information
-        embed.add_field(
-            name="Cost Paid",
-            value=f"{cost_paid:.8f} {currency_name}",
-            inline=True
-        )
-
-        # Rarity information
-        embed.add_field(
-            name="Rarity",
-            value=f"{rarity_info['name']} ({rarity_info['chance']:.1f}%)",
-            inline=True
-        )
-
-        # Prize value
-        prize_value = json.loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
-        if prize['prize_type'] == 'currency':
-            embed.add_field(
-                name="Prize Value",
-                value=f"{prize_value['amount']:.8f} {currency_name}",
-                inline=True
-            )
-        elif prize['prize_type'] == 'role':
-            embed.add_field(
-                name="Role Reward",
-                value=f"<@&{prize_value['role_id']}>",
-                inline=True
-            )
-        elif prize['prize_type'] == 'item':
-            embed.add_field(
-                name="Item Reward",
-                value=prize_value.get('description', 'Special item'),
-                inline=True
-            )
-        elif prize['prize_type'] == 'nothing':
-            embed.add_field(
-                name="Better Luck Next Time",
-                value="No prize this time, but keep trying!",
-                inline=True
-            )
-
-        # Custom image
-        if prize.get('custom_image_url'):
-            embed.set_thumbnail(url=prize['custom_image_url'])
-        elif lootbox_config.get('custom_image_url'):
-            embed.set_thumbnail(url=lootbox_config['custom_image_url'])
-        else:
-            # Fallback lootbox thumbnail
-            embed.set_thumbnail(url="https://i.ibb.co/gsSdmWb/C1-removebg-preview.png")
-
-        embed.set_footer(text=f"Opened at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-
-        return embed
-
-    def _make_json_serializable(self, obj):
-        """Convert objects to JSON-serializable format"""
-        from datetime import datetime, date
-        if isinstance(obj, (datetime, date)):
-            return obj.isoformat()
-        elif isinstance(obj, dict):
-            return {k: self._make_json_serializable(v) for k, v in obj.items()}
-        elif isinstance(obj, (list, tuple)):
-            return [self._make_json_serializable(item) for item in obj]
-        elif hasattr(obj, '__dict__'):
-            return self._make_json_serializable(obj.__dict__)
-        else:
-            return obj
-
-    async def record_opening(self, user_id: int, guild_id: int, lootbox_id: int, 
-                           prize_id: int, cost_paid: float, result_data: dict):
-        """Record a lootbox opening in the database"""
-        import psycopg2
-
-        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
-        cursor = conn.cursor()
-
-        # Make result_data JSON serializable
-        serializable_result_data = self._make_json_serializable(result_data)
-
-        # Record the opening
-        cursor.execute('''
-            INSERT INTO lootbox_history 
-            (user_id, guild_id, lootbox_id, prize_id, cost_paid, result_data)
-            VALUES (%s, %s, %s, %s, %s, %s)
-        ''', (user_id, guild_id, lootbox_id, prize_id, cost_paid, json.dumps(serializable_result_data)))
-
-        # Update daily limit
-        cursor.execute('''
-            UPDATE lootbox_daily_limits 
-            SET opens_today = opens_today + 1
-            WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
-        ''', (user_id, guild_id, lootbox_id))
-
-        conn.commit()
-        conn.close()
-
-    async def get_user_history(self, user_id: int, guild_id: int, limit: int = 10) -> List[dict]:
-        """Get user's lootbox opening history"""
-        import psycopg2
-
-        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
-        cursor = conn.cursor()
-
-        cursor.execute('''
-            SELECT h.*, l.name as lootbox_name, p.name as prize_name, p.rarity
-            FROM lootbox_history h
-            JOIN lootbox_configs l ON h.lootbox_id = l.id
-            LEFT JOIN lootbox_prizes p ON h.prize_id = p.id
-            WHERE h.user_id = %s AND h.guild_id = %s
-            ORDER BY h.opened_at DESC
-            LIMIT %s
-        ''', (user_id, guild_id, limit))
-
-        results = cursor.fetchall()
-        conn.close()
-
-        history = []
-        for result in results:
-            columns = [desc[0] for desc in cursor.description]
-            entry = dict(zip(columns, result))
-
-            # Convert datetime objects to ISO strings for JSON serialization
-            for key, value in entry.items():
-                if isinstance(value, datetime):
-                    entry[key] = value.isoformat()
-
-            if entry['result_data']:
-                entry['result_data'] = json.loads(entry['result_data'])
-            history.append(entry)
-
-        return history
-
-    async def get_guild_lootboxes(self, guild_id: int) -> List[dict]:
-        """Get all lootboxes configured for a guild"""
-        import psycopg2
-
-        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
-        cursor = conn.cursor()
-
-        cursor.execute('''
-            SELECT l.*, COUNT(p.id) as prize_count
-            FROM lootbox_configs l
-            LEFT JOIN lootbox_prizes p ON l.id = p.lootbox_id AND p.enabled = true
-            WHERE l.guild_id = %s AND l.enabled = true
-            GROUP BY l.id
-            ORDER BY l.name
-        ''', (guild_id,))
-
-        results = cursor.fetchall()
-        conn.close()
-
-        lootboxes = []
-        for result in results:
-            columns = [desc[0] for desc in cursor.description]
-            lootbox = dict(zip(columns, result))
-
-            # Convert datetime objects to ISO strings for JSON serialization
-            for key, value in lootbox.items():
-                if isinstance(value, datetime):
-                    lootbox[key] = value.isoformat()
-
-            lootboxes.append(lootbox)
-
-        return lootboxes
-
-    # Create opening message with spinning animation
-        opening_embed = discord.Embed(
-            title="Opening Lootbox",
-            description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...",
-            color=0xFFD700
-        )
-
-        # Map prize types to clean text icons
-        icon_mapping = {
-            'currency': '$',
-            'role': '@', 
-            'item': '*',
-            'nothing': 'X'
-        }
-
-        # Map prize types to clean text icons
-        icon_mapping = {
-            'currency': '$',
-            'role': '@', 
-            'item': '*',
-            'nothing': 'X'
-        }
-
-        frames = [
-                "Opening...",
-                "Spinning...", 
-                "Revealing...",
-                "Prize found!"
-            ]
-    async def on_error(self, interaction: discord.Interaction, error: Exception):
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+```python
+async def on_error(self, interaction: discord.Interaction, error: Exception):
         """Handles errors during command execution."""
         message = await interaction.original_response()
         if message:
