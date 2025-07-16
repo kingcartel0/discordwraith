@@ -24,7 +24,7 @@ class LootboxSystem:
     def __init__(self, bot):
         self.bot = bot
         self.ai_artwork = ComprehensiveAIArtwork()
-        
+
         # Initialize Pilmoji for emoji support (fallback available)
         if PILMOJI_AVAILABLE:
             self.pilmoji = PilmojiIntegration()
@@ -32,7 +32,7 @@ class LootboxSystem:
             self.pilmoji = None
         self.db_path = "lootbox_system.db"
         self.currency_config = CurrencyConfig()
-        
+
         # Initialize 60-second aggressive cache cleaning system
         self.cache_clean_task = None
         self.ai_artwork_cache = {}
@@ -90,7 +90,7 @@ class LootboxSystem:
             pass
 
         self.init_database()
-        
+
         # Start aggressive cache cleaning task
         self.start_cache_cleaning()
 
@@ -111,7 +111,7 @@ class LootboxSystem:
         """Start the aggressive 60-second cache cleaning task"""
         if self.cache_clean_task is None:
             self.cache_clean_task = asyncio.create_task(self.cache_clean_loop())
-    
+
     async def cache_clean_loop(self):
         """Aggressive cache cleaning loop that runs every 60 seconds"""
         while True:
@@ -123,32 +123,32 @@ class LootboxSystem:
             except Exception as e:
                 print(f"Cache cleaning error: {e}")
                 await asyncio.sleep(5)  # Brief pause before retrying
-    
+
     async def force_cache_clean(self):
         """Force immediate cache cleaning for performance"""
         try:
             # Clear AI artwork cache
             self.ai_artwork_cache.clear()
-            
+
             # Clear animation cache
             self.animation_cache.clear()
-            
+
             # Clear comprehensive AI artwork cache
             if hasattr(self.ai_artwork, 'artwork_cache'):
                 self.ai_artwork.artwork_cache.clear()
-            
+
             # Clear Pilmoji cache
             if hasattr(self.pilmoji, 'emoji_cache'):
                 self.pilmoji.emoji_cache.clear()
-            
+
             # Update last clean time
             self.last_cache_clean = datetime.now()
-            
+
             print(f"DEBUG: Aggressive cache cleaning completed at {self.last_cache_clean}")
-            
+
         except Exception as e:
             print(f"Error during cache cleaning: {e}")
-    
+
     def ease_out_quart(self, t: float) -> float:
         """Enhanced easing function for smoother animation"""
         return 1 - (1 - t) ** 4
@@ -162,7 +162,7 @@ class LootboxSystem:
         if not database_url:
             print("DATABASE_URL not set, lootbox system will use fallback")
             return
-        
+
         try:
             conn = psycopg2.connect(database_url)
         except Exception as e:
@@ -557,7 +557,7 @@ class LootboxSystem:
         """Generate high-quality frames for the spinning lootbox animation with AI artwork"""
         # Store guild ID for banner access
         self.current_guild_id = guild_id
-        
+
         # Ensure AI artwork exists for all prizes
         await self.ai_artwork.ensure_artwork_exists(guild_id, lootbox_config.get('id', 0), prizes)
 
@@ -782,7 +782,8 @@ class LootboxSystem:
                 glow_alpha = 100 - (i * 30)
                 draw.rectangle([(selection_x - i*2, selection_y - i*2), 
                               (selection_x + selection_width + i*2, selection_y + selection_height + i*2)], 
-                              outline=(255, 215, 0, glow_alpha), width=2)
+                              outline=(255, 215, ```python
+0, glow_alpha), width=2)
 
             # Draw main selection box outline with premium gold
             draw.rectangle([(selection_x, selection_y), (selection_x + selection_width, selection_y + selection_height)], 
@@ -1154,14 +1155,14 @@ class LootboxSystem:
 
         # Paste the card with shine onto the main image
         img.paste(card_with_shine, (card_x, card_y), card_with_shine)
-        
+
         # Draw the visible border frame AFTER pasting the card
         draw = ImageDraw.Draw(img)
-        
+
         # Draw thick, visible rarity border frame around the card
         border_thickness = {'common': 6, 'uncommon': 7, 'rare': 8, 'epic': 9, 'legendary': 10, 'mythic': 12}
         thickness = border_thickness.get(final_prize['rarity'], 6)
-        
+
         # Draw multiple border layers for high visibility
         for i in range(3):
             alpha = 255 - (i * 30)  # Stronger visibility
@@ -1411,7 +1412,8 @@ class LootboxSystem:
         except:
             winner_font = ImageFont.load_default()
 
-        winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
+        winner_bbox =```python
+draw.textbbox((0, 0), winner_text, font=winner_font)
         winner_width = winner_bbox[2] - winner_bbox[0]
         winner_x = (screenshot_width - winner_width) // 2
         winner_y = card_y + card_height + reflection_height + reflection_gap + 25  # Position below reflection
@@ -1579,7 +1581,7 @@ class LootboxSystem:
         # Use comprehensive AI artwork system for every card
         guild_id = getattr(self, 'current_guild_id', 0)
         lootbox_id = getattr(self, 'current_lootbox_id', 0)
-        
+
         # Load AI artwork for this item filling the entire card area
         ai_artwork = self.ai_artwork.load_artwork_for_card(
             item, 
@@ -1588,7 +1590,7 @@ class LootboxSystem:
             guild_id, 
             lootbox_id
         )
-        
+
         ai_artwork_used = False
         if ai_artwork:
             try:
@@ -1618,10 +1620,10 @@ class LootboxSystem:
                 img_y = int(image_y)
                 draw._image.paste(ai_artwork, (img_x, img_y), ai_artwork)
                 ai_artwork_used = True
-                
+
             except Exception as e:
                 print(f"Error processing AI artwork for {item.get('name', 'Unknown')}: {e}")
-        
+
         # If no AI artwork available, create default artwork
         if not ai_artwork_used:
             try:
@@ -1630,13 +1632,13 @@ class LootboxSystem:
                     self.item_width - 20, 
                     image_area_height
                 )
-                
+
                 # Paste default artwork onto the card
                 img_x = int(x + 10)
                 img_y = int(image_y)
                 draw._image.paste(default_artwork, (img_x, img_y), default_artwork)
                 ai_artwork_used = True
-                
+
             except Exception as e:
                 print(f"Error creating default artwork for {item.get('name', 'Unknown')}: {e}")
 
@@ -2060,7 +2062,8 @@ class LootboxSystem:
 
         # 'nothing' type prizes don't award anything
 
-    async def increment_daily_opens(self, user_id: int, guild_id: int, lootbox_id: int):
+    async def```python
+ increment_daily_opens(self, user_id: int, guild_id: int, lootbox_id: int):
         """Increment user's daily opens count"""
         import psycopg2
 
@@ -2284,3 +2287,26 @@ class LootboxSystem:
             description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...",
             color=0xFFD700
         )
+
+        # Map prize types to clean text icons
+        icon_mapping = {
+            'currency': '$',
+            'role': '@', 
+            'item': '*',
+            'nothing': 'X'
+        }
+
+        # Map prize types to clean text icons
+        icon_mapping = {
+            'currency': '$',
+            'role': '@', 
+            'item': '*',
+            'nothing': 'X'
+        }
+
+        frames = [
+                "Opening...",
+                "Spinning...", 
+                "Revealing...",
+                "Prize found!"
+            ]
