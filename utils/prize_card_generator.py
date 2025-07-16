@@ -261,11 +261,32 @@ class PrizeCardGenerator:
                     try:
                         # Load AI artwork
                         ai_artwork = Image.open(ai_artwork_path)
-                        ai_artwork = ai_artwork.resize((self.card_width, self.card_height), Image.Resampling.LANCZOS)
                         
                         # Convert to RGBA if needed
                         if ai_artwork.mode != 'RGBA':
                             ai_artwork = ai_artwork.convert('RGBA')
+                        
+                        # FULL CARD FRAME COVERAGE WITHOUT STRETCHING
+                        # Calculate proper crop and resize to fill entire card frame
+                        orig_width, orig_height = ai_artwork.size
+                        card_aspect = self.card_width / self.card_height
+                        art_aspect = orig_width / orig_height
+                        
+                        if art_aspect > card_aspect:
+                            # AI artwork is wider - crop sides and resize to fill card height
+                            new_height = orig_height
+                            new_width = int(orig_height * card_aspect)
+                            crop_x = (orig_width - new_width) // 2
+                            ai_artwork = ai_artwork.crop((crop_x, 0, crop_x + new_width, orig_height))
+                        else:
+                            # AI artwork is taller - crop top/bottom and resize to fill card width  
+                            new_width = orig_width
+                            new_height = int(orig_width / card_aspect)
+                            crop_y = (orig_height - new_height) // 2
+                            ai_artwork = ai_artwork.crop((0, crop_y, orig_width, crop_y + new_height))
+                        
+                        # Now resize to exact card dimensions - this fills the ENTIRE card frame
+                        ai_artwork = ai_artwork.resize((self.card_width, self.card_height), Image.Resampling.LANCZOS)
                         
                         # Create rounded rectangle mask for AI artwork
                         mask = Image.new('L', (self.card_width, self.card_height), 0)
@@ -276,24 +297,27 @@ class PrizeCardGenerator:
                         # Apply mask to AI artwork
                         ai_artwork.putalpha(mask)
                         
-                        # Create gradient overlay for better text readability
+                        # Create subtle gradient overlay for better text readability (reduced opacity)
                         overlay = Image.new('RGBA', (self.card_width, self.card_height), (0, 0, 0, 0))
                         overlay_draw = ImageDraw.Draw(overlay)
                         
-                        # Create rarity-based gradient overlay
-                        for y in range(self.card_height):
-                            # Top gradient (stronger)
-                            if y < self.card_height * 0.3:
-                                alpha = int(120 * (1 - y / (self.card_height * 0.3)))
-                                overlay_draw.line([(0, y), (self.card_width, y)], 
-                                                fill=(*self.hex_to_rgb(colors['primary']), alpha))
-                            # Bottom gradient (moderate)
-                            elif y > self.card_height * 0.7:
-                                alpha = int(100 * ((y - self.card_height * 0.7) / (self.card_height * 0.3)))
-                                overlay_draw.line([(0, y), (self.card_width, y)], 
-                                                fill=(*self.hex_to_rgb(colors['secondary']), alpha))
+                        # Create lighter rarity-based gradient overlay that doesn't dominate the artwork
+                        primary_rgb = self.hex_to_rgb(colors['primary'])
+                        secondary_rgb = self.hex_to_rgb(colors['secondary'])
                         
-                        # Composite AI artwork with overlay
+                        for y in range(self.card_height):
+                            # Top gradient (lighter for better artwork visibility)
+                            if y < self.card_height * 0.25:
+                                alpha = int(80 * (1 - y / (self.card_height * 0.25)))
+                                overlay_draw.line([(0, y), (self.card_width, y)], 
+                                                fill=(*primary_rgb, alpha))
+                            # Bottom gradient (lighter for better artwork visibility)
+                            elif y > self.card_height * 0.75:
+                                alpha = int(70 * ((y - self.card_height * 0.75) / (self.card_height * 0.25)))
+                                overlay_draw.line([(0, y), (self.card_width, y)], 
+                                                fill=(*secondary_rgb, alpha))
+                        
+                        # Composite AI artwork with overlay - artwork fills entire card background
                         card.paste(ai_artwork, (0, 0), ai_artwork)
                         card.paste(overlay, (0, 0), overlay)
                         break
@@ -539,12 +563,31 @@ class PrizeCardGenerator:
                     prize_name, description, rarity, game
                 )
                 if ai_artwork:
-                    # Resize AI artwork to fill entire card
-                    ai_artwork = ai_artwork.resize((self.card_width, self.card_height), Image.Resampling.LANCZOS)
-                    
                     # Convert to RGBA if needed
                     if ai_artwork.mode != 'RGBA':
                         ai_artwork = ai_artwork.convert('RGBA')
+                    
+                    # FULL CARD FRAME COVERAGE WITHOUT STRETCHING
+                    # Calculate proper crop and resize to fill entire card frame
+                    orig_width, orig_height = ai_artwork.size
+                    card_aspect = self.card_width / self.card_height
+                    art_aspect = orig_width / orig_height
+                    
+                    if art_aspect > card_aspect:
+                        # AI artwork is wider - crop sides and resize to fill card height
+                        new_height = orig_height
+                        new_width = int(orig_height * card_aspect)
+                        crop_x = (orig_width - new_width) // 2
+                        ai_artwork = ai_artwork.crop((crop_x, 0, crop_x + new_width, orig_height))
+                    else:
+                        # AI artwork is taller - crop top/bottom and resize to fill card width  
+                        new_width = orig_width
+                        new_height = int(orig_width / card_aspect)
+                        crop_y = (orig_height - new_height) // 2
+                        ai_artwork = ai_artwork.crop((0, crop_y, orig_width, crop_y + new_height))
+                    
+                    # Now resize to exact card dimensions - this fills the ENTIRE card frame
+                    ai_artwork = ai_artwork.resize((self.card_width, self.card_height), Image.Resampling.LANCZOS)
                     
                     # Create rounded rectangle mask for AI artwork
                     mask = Image.new('L', (self.card_width, self.card_height), 0)
@@ -555,24 +598,27 @@ class PrizeCardGenerator:
                     # Apply mask to AI artwork
                     ai_artwork.putalpha(mask)
                     
-                    # Create gradient overlay for better text readability
+                    # Create subtle gradient overlay for better text readability (reduced opacity)
                     overlay = Image.new('RGBA', (self.card_width, self.card_height), (0, 0, 0, 0))
                     overlay_draw = ImageDraw.Draw(overlay)
                     
-                    # Create rarity-based gradient overlay
-                    for y in range(self.card_height):
-                        # Top gradient (stronger)
-                        if y < self.card_height * 0.3:
-                            alpha = int(120 * (1 - y / (self.card_height * 0.3)))
-                            overlay_draw.line([(0, y), (self.card_width, y)], 
-                                            fill=(*self.hex_to_rgb(colors['primary']), alpha))
-                        # Bottom gradient (moderate)
-                        elif y > self.card_height * 0.7:
-                            alpha = int(100 * ((y - self.card_height * 0.7) / (self.card_height * 0.3)))
-                            overlay_draw.line([(0, y), (self.card_width, y)], 
-                                            fill=(*self.hex_to_rgb(colors['secondary']), alpha))
+                    # Create lighter rarity-based gradient overlay that doesn't dominate the artwork
+                    primary_rgb = self.hex_to_rgb(colors['primary'])
+                    secondary_rgb = self.hex_to_rgb(colors['secondary'])
                     
-                    # Composite AI artwork with overlay
+                    for y in range(self.card_height):
+                        # Top gradient (lighter for better artwork visibility)
+                        if y < self.card_height * 0.25:
+                            alpha = int(80 * (1 - y / (self.card_height * 0.25)))
+                            overlay_draw.line([(0, y), (self.card_width, y)], 
+                                            fill=(*primary_rgb, alpha))
+                        # Bottom gradient (lighter for better artwork visibility)
+                        elif y > self.card_height * 0.75:
+                            alpha = int(70 * ((y - self.card_height * 0.75) / (self.card_height * 0.25)))
+                            overlay_draw.line([(0, y), (self.card_width, y)], 
+                                            fill=(*secondary_rgb, alpha))
+                    
+                    # Composite AI artwork with overlay - artwork fills entire card background
                     card.paste(ai_artwork, (0, 0), ai_artwork)
                     card.paste(overlay, (0, 0), overlay)
                     
