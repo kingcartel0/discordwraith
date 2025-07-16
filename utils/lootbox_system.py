@@ -1126,42 +1126,41 @@ class LootboxSystem:
         # Refresh draw object after compositing
         draw = ImageDraw.Draw(img)
         
-        # Add rarity indicator at top of card with PERFECT centering - MOVED UPWARD
-        rarity_text = f"{final_prize['rarity'].upper()}"  # Removed star emojis
+        # RARITY INDICATOR - Position at very top of card
+        rarity_text = f"{final_prize['rarity'].upper()}"
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_subtitle)
-        rarity_width = rarity_bbox[2] - rarity_bbox[0]
-        rarity_height = rarity_bbox[3] - rarity_bbox[1]
+        rarity_text_width = rarity_bbox[2] - rarity_bbox[0]
+        rarity_text_height = rarity_bbox[3] - rarity_bbox[1]
         
-        # Calculate background dimensions with proper centering
-        rarity_bg_padding = 16
-        bg_width = rarity_width + (rarity_bg_padding * 2)
-        bg_height = rarity_height + (rarity_bg_padding * 2)
+        # Create rarity oval background with proper padding
+        rarity_padding = 12
+        rarity_oval_width = rarity_text_width + (rarity_padding * 2)
+        rarity_oval_height = rarity_text_height + (rarity_padding * 2)
         
-        # Center the background horizontally on the card
-        rarity_bg_x1 = card_x + (card_width - bg_width) // 2
-        rarity_bg_y1 = card_y - 25  # Moved up from -5 to -25 (20 pixels higher)
-        rarity_bg_x2 = rarity_bg_x1 + bg_width
-        rarity_bg_y2 = rarity_bg_y1 + bg_height
+        # Position rarity oval at top of card (above card frame)
+        rarity_oval_x = card_x + (card_width - rarity_oval_width) // 2
+        rarity_oval_y = card_y - 35  # Position above card
         
-        # Draw rarity background with consistent styling
-        draw.rounded_rectangle([rarity_bg_x1, rarity_bg_y1, rarity_bg_x2, rarity_bg_y2],
-                             radius=15, fill=(*self.hex_to_rgb(rarity['color']), 200))
+        # Draw rarity oval background
+        draw.rounded_rectangle([
+            rarity_oval_x, rarity_oval_y, 
+            rarity_oval_x + rarity_oval_width, rarity_oval_y + rarity_oval_height
+        ], radius=12, fill=(*self.hex_to_rgb(rarity['color']), 220))
         
-        # Perfect centering for rarity text within its background
-        rarity_x = rarity_bg_x1 + (bg_width - rarity_width) // 2
-        rarity_y = rarity_bg_y1 + (bg_height - rarity_height) // 2
+        # Center rarity text perfectly in oval
+        rarity_text_x = rarity_oval_x + rarity_padding
+        rarity_text_y = rarity_oval_y + rarity_padding
         
-        # Draw rarity text with perfect vertical and horizontal centering
-        draw.text((rarity_x, rarity_y), rarity_text, 
+        draw.text((rarity_text_x, rarity_text_y), rarity_text, 
                  fill='white', font=font_subtitle)
         
-        # Add prize name with perfect centering (matching prize card generator exactly) - MOVED UPWARD
-        name_area_y = card_y + 10  # Moved up from 35 to 10 (25 pixels higher)
-        name_area_height = 100  # Fixed area height for name section
+        # PRIZE NAME - Position below rarity oval and within card
         name_text = final_prize['name']
+        name_area_y = card_y + 15  # Position well below rarity oval
+        name_area_height = 60  # Adequate height for name
         
         # Simple text wrapping for long names
-        max_chars = 20
+        max_chars = 18
         name_lines = []
         if len(name_text) > max_chars:
             words = name_text.split()
@@ -1179,26 +1178,22 @@ class LootboxSystem:
         else:
             name_lines = [name_text]
         
-        # Perfect centering for prize name
-        line_height = 30
+        # Position name lines with proper spacing
+        line_height = 26
         total_text_height = len(name_lines) * line_height
-        
-        # Center the entire text block vertically within the name area
         text_start_y = name_area_y + (name_area_height - total_text_height) // 2
         
         for i, line in enumerate(name_lines):
-            # Get text dimensions
             bbox = draw.textbbox((0, 0), line, font=font_title)
             text_width = bbox[2] - bbox[0]
-            text_height = bbox[3] - bbox[1]
             
-            # Perfect horizontal and vertical centering
+            # Center horizontally on card
             line_x = card_x + (card_width - text_width) // 2
             line_y = text_start_y + (i * line_height)
             
-            # Text shadow for depth
-            draw.text((line_x + 2, line_y + 2), line, 
-                     fill=(0, 0, 0, 150), font=font_title)
+            # Add text shadow
+            draw.text((line_x + 1, line_y + 1), line, 
+                     fill=(0, 0, 0, 120), font=font_title)
             # Main text
             draw.text((line_x, line_y), line, 
                      fill='white', font=font_title)
@@ -1270,43 +1265,33 @@ class LootboxSystem:
                 draw.text((line_x, line_y), line, 
                          fill=self.hex_to_rgb(rarity['glow']), font=font_body)
         
-        # Add prize value/details with consistent positioning (matching prize card generator)
-        value_y = card_y + card_height - 60  # Fixed position from bottom
+        # PRIZE VALUE OVAL - Bottom of card with proper centering
         value_text = self._format_prize_value(final_prize)
         if value_text:
-            # Perfect value text centering
             value_bbox = draw.textbbox((0, 0), value_text, font=font_subtitle)
-            value_width = value_bbox[2] - value_bbox[0]
-            value_height = value_bbox[3] - value_bbox[1]
-            value_x = card_x + (card_width - value_width) // 2
+            value_text_width = value_bbox[2] - value_bbox[0]
+            value_text_height = value_bbox[3] - value_bbox[1]
             
-            # Consistent value background sizing with proper centering
-            padding = 12
-            bg_height = value_height + padding
-            bg_x1 = value_x - padding
-            bg_y1 = value_y - padding // 2
-            bg_x2 = value_x + value_width + padding
-            bg_y2 = bg_y1 + bg_height
+            # Create value oval with proper padding
+            value_padding = 14
+            value_oval_width = value_text_width + (value_padding * 2)
+            value_oval_height = value_text_height + (value_padding * 2)
             
-            # Value background with consistent styling
-            draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
-                                 radius=10, fill=(0, 0, 0, 150))
+            # Position value oval at bottom of card
+            value_oval_x = card_x + (card_width - value_oval_width) // 2
+            value_oval_y = card_y + card_height - 45  # Position near bottom
             
-            # Perfect mathematical centering for value text
-            bg_width = bg_x2 - bg_x1
-            bg_center_x = bg_x1 + bg_width // 2
-            bg_center_y = bg_y1 + bg_height // 2
+            # Draw value oval background
+            draw.rounded_rectangle([
+                value_oval_x, value_oval_y,
+                value_oval_x + value_oval_width, value_oval_y + value_oval_height
+            ], radius=12, fill=(0, 0, 0, 160))
             
-            # Calculate text position from center point - using precise bbox measurements
-            text_ascent = -value_bbox[1]  # Distance from baseline to top of text
-            text_descent = value_bbox[3]  # Distance from baseline to bottom of text
-            text_baseline_offset = text_ascent // 2  # Offset to center text vertically
+            # Center value text perfectly in oval
+            value_text_x = value_oval_x + value_padding
+            value_text_y = value_oval_y + value_padding
             
-            centered_value_x = bg_center_x - value_width // 2
-            centered_value_y = bg_center_y - text_baseline_offset
-            
-            # Value text with perfect centering
-            draw.text((centered_value_x, centered_value_y), value_text, 
+            draw.text((value_text_x, value_text_y), value_text, 
                      fill='white', font=font_subtitle)
         
         # Draw winner text below reflection with proper Discord-themed styling
