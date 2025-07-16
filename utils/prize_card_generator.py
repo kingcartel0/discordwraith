@@ -345,8 +345,8 @@ class PrizeCardGenerator:
         # Draw on card
         draw = ImageDraw.Draw(card)
 
-        # Add rarity border with significantly thicker thickness as requested
-        border_width = 8 if rarity in ['legendary', 'mythic'] else 6  # Much thicker borders
+        # Add rarity border with cleaner, reduced thickness
+        border_width = 4 if rarity in ['legendary', 'mythic'] else 2  # Reduced thickness
         border_color = self.hex_to_rgb(colors['glow'])
 
         draw.rounded_rectangle(
@@ -663,8 +663,8 @@ class PrizeCardGenerator:
         # Draw on card
         draw = ImageDraw.Draw(card)
 
-        # Add rarity border with significantly thicker thickness as requested
-        border_width = 8 if rarity in ['legendary', 'mythic'] else 6  # Much thicker borders
+        # Add rarity border with cleaner, reduced thickness
+        border_width = 4 if rarity in ['legendary', 'mythic'] else 2  # Reduced thickness
         border_color = self.hex_to_rgb(colors['glow'])
 
         draw.rounded_rectangle(
@@ -685,8 +685,7 @@ class PrizeCardGenerator:
         # Add rarity indicator with perfect centering
         rarity_y = 25  # Fixed position from top
         rarity_text = f"{rarity.upper()}"
-        # Use slightly larger font for```python
- better visibility
+        # Use slightly larger font for better visibility
         rarity_font = self.fonts['title'] if hasattr(self, 'fonts') and 'title' in self.fonts else self.fonts['subtitle']
         rarity_bbox = draw.textbbox((0, 0), rarity_text, font=rarity_font)
         rarity_width = rarity_bbox[2] - rarity_bbox[0]
@@ -986,16 +985,16 @@ class PrizeCardGenerator:
                         # Convert to RGBA if needed
                         if banner_image.mode != 'RGBA':
                             banner_image = banner_image.convert('RGBA')
-
+                        
                         # Resize to fit winner card dimensions
                         banner_image = banner_image.resize((winner_width, winner_height), Image.Resampling.LANCZOS)
-
+                        
                         # Apply gaussian blur
                         banner_image = banner_image.filter(ImageFilter.GaussianBlur(radius=3))
 
                         # Add dark overlay for text readability
                         overlay = Image.new('RGBA', (winner_width, winner_height), (0, 0, 0, 120))
-
+                        
                         # Composite the banner with overlay
                         winner_image = Image.alpha_composite(banner_image, overlay)
                         print(f"DEBUG: Successfully applied server banner background with blur")
@@ -1014,7 +1013,7 @@ class PrizeCardGenerator:
 
             # Draw main winner text at top
             winner_text = "WINNER!"
-            winner_font = self._get_font('title')
+            winner_font = self._get_font(48, bold=True)
             winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
             winner_width_text = winner_bbox[2] - winner_bbox[0]
             winner_x = (winner_width - winner_width_text) // 2
@@ -1051,7 +1050,7 @@ class PrizeCardGenerator:
 
             # Add congratulations text below card
             congrats_text = f"Congratulations {user_mention}!"
-            congrats_font = self._get_font('body')
+            congrats_font = self._get_font(24, bold=True)
             congrats_bbox = draw.textbbox((0, 0), congrats_text, font=congrats_font)
             congrats_width_text = congrats_bbox[2] - congrats_bbox[0]
             congrats_x = (winner_width - congrats_width_text) // 2
@@ -1065,7 +1064,7 @@ class PrizeCardGenerator:
 
             # Add prize details below
             prize_details = f"You won: {prize['name']} ({rarity['name']} Rarity)"
-            details_font = self._get_font('small')
+            details_font = self._get_font(18)
             details_bbox = draw.textbbox((0, 0), prize_details, font=details_font)
             details_width_text = details_bbox[2] - details_bbox[0]
             details_x = (winner_width - details_width_text) // 2
