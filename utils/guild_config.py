@@ -6,6 +6,21 @@ import os
 
 logger = logging.getLogger(__name__)
 
+def get_db_connection():
+    """Get database connection with fallback to SQLite"""
+    database_url = os.getenv('DATABASE_URL')
+    
+    # If DATABASE_URL is not set or is the placeholder, return None
+    if not database_url or database_url == "postgresql://username:password@host:port/database":
+        logger.warning("DATABASE_URL not properly configured, falling back to SQLite")
+        return None
+    
+    try:
+        return psycopg2.connect(database_url)
+    except Exception as e:
+        logger.error(f"PostgreSQL connection failed: {e}")
+        return None
+
 class GuildConfigDatabase:
     """Handles database operations for guild configuration settings"""
     
