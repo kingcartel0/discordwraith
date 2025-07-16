@@ -1136,7 +1136,7 @@ class LootboxSystem:
         rarity_bg_padding = 16
         bg_height = rarity_height + rarity_bg_padding
         rarity_bg_x1 = card_x + (card_width - rarity_width - rarity_bg_padding * 2) // 2
-        rarity_bg_y1 = card_y - 5  # Moved up from 10 to -5 (15 pixels higher)
+        rarity_bg_y1 = card_y - 25  # Moved up from -5 to -25 (20 pixels higher)
         rarity_bg_x2 = rarity_bg_x1 + rarity_width + rarity_bg_padding * 2
         rarity_bg_y2 = rarity_bg_y1 + bg_height
         
@@ -1162,7 +1162,7 @@ class LootboxSystem:
                  fill='white', font=font_subtitle)
         
         # Add prize name with perfect centering (matching prize card generator exactly) - MOVED UPWARD
-        name_area_y = card_y + 35  # Moved up from 55 to 35 (20 pixels higher)
+        name_area_y = card_y + 10  # Moved up from 35 to 10 (25 pixels higher)
         name_area_height = 100  # Fixed area height for name section
         name_text = final_prize['name']
         
