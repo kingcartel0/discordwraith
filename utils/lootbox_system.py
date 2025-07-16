@@ -836,30 +836,30 @@ class LootboxSystem:
             gradient.paste((40, 40, 60, alpha), (0, y, self.reel_width, y + 1))
         img.paste(gradient, (0, 0))
 
-        # Draw ultra-premium selection indicator with dynamic effects
+        # Draw CLASSIC BRIGHT selection indicator with enhanced effects
         center_x = self.reel_width // 2
-        if progress > 0.90 or highlight_winner:  # Ultra-premium indicator when animation is ending
-            # Draw winning selection box with glow effect
-            selection_width = self.item_width + 16
-            selection_height = self.reel_height - 30
+        if progress > 0.90 or highlight_winner:  # Enhanced indicator when animation is ending
+            # Draw MUCH BRIGHTER winning selection box with massive glow effect
+            selection_width = self.item_width + 20
+            selection_height = self.reel_height - 20
             selection_x = center_x - selection_width // 2
-            selection_y = 15
+            selection_y = 10
 
-            # Draw outer glow effect
-            for i in range(3):
-                glow_alpha = 100 - (i * 30)
-                draw.rectangle([(selection_x - i*2, selection_y - i*2), 
-                              (selection_x + selection_width + i*2, selection_y + selection_height + i*2)], 
-                              outline=(255, 215, 0, glow_alpha), width=2)
+            # Draw MASSIVE outer glow effect - much brighter and bigger
+            for i in range(8):  # More glow layers
+                glow_alpha = 200 - (i * 20)  # Brighter glow
+                draw.rectangle([(selection_x - i*3, selection_y - i*3), 
+                              (selection_x + selection_width + i*3, selection_y + selection_height + i*3)], 
+                              outline=(255, 215, 0, glow_alpha), width=3)
 
-            # Draw main selection box outline with premium gold
+            # Draw MUCH BRIGHTER main selection box outline
             draw.rectangle([(selection_x, selection_y), (selection_x + selection_width, selection_y + selection_height)], 
-                          outline=(255, 215, 0, 255), width=5)  # Thicker gold outline
+                          outline=(255, 255, 0, 255), width=8)  # Much thicker bright yellow outline
 
-            # Draw animated center line with pulse effect
-            pulse_intensity = int(180 + 75 * abs(progress - 0.97) * 30)  # Pulse effect
+            # Draw MUCH BRIGHTER animated center line with strong pulse effect
+            pulse_intensity = 255  # Maximum brightness
             draw.line([(center_x, 0), (center_x, self.reel_height)], 
-                     fill=(255, 215, 0, pulse_intensity), width=3)
+                     fill=(255, 255, 255, pulse_intensity), width=6)  # Bright white center line
         elif progress > 0.5:
             # Subtle indicator during deceleration
             draw.line([(center_x, 0), (center_x, self.reel_height)], 
@@ -1436,47 +1436,63 @@ class LootboxSystem:
         card_rect = (card_x, card_y, card_x + card_width, card_y + card_height)
 
         if not ai_artwork_displayed:
-            # Create gradient background when no AI artwork
+            # Create CLASSIC DARKER gradient background when no AI artwork
             rarity_color = self.hex_to_rgb(rarity.get('glow', '#FFD700'))
-            dark_color = tuple(max(0, c - 80) for c in rarity_color)
+            # Much darker base colors for classic look
+            dark_color = tuple(max(0, c - 150) for c in rarity_color)  # Much darker
+            very_dark_color = tuple(max(0, c - 200) for c in rarity_color)  # Even darker
 
-            # Draw gradient background
+            # Draw classic darker gradient background
             for y in range(card_height):
                 gradient_pos = y / card_height
-                r = int(dark_color[0] + (rarity_color[0] - dark_color[0]) * gradient_pos)
-                g = int(dark_color[1] + (rarity_color[1] - dark_color[1]) * gradient_pos)
-                b = int(dark_color[2] + (rarity_color[2] - dark_color[2]) * gradient_pos)
+                # Create darker gradient from very dark to dark (not bright)
+                r = int(very_dark_color[0] + (dark_color[0] - very_dark_color[0]) * gradient_pos)
+                g = int(very_dark_color[1] + (dark_color[1] - very_dark_color[1]) * gradient_pos)
+                b = int(very_dark_color[2] + (dark_color[2] - very_dark_color[2]) * gradient_pos)
                 draw.line([(card_x, card_y + y), (card_x + card_width, card_y + y)], 
-                         fill=(r, g, b, 200))
+                         fill=(r, g, b, 220))  # Slightly more opaque for darker look
 
-        # Add subtle overlay for text readability (over AI artwork or gradient)
-        overlay_color = (*self.hex_to_rgb(rarity['color']), 60)  # Very transparent overlay
+        # Add DARKER overlay for classic card interior look (over AI artwork or gradient)
+        overlay_color = (*self.hex_to_rgb(rarity['color']), 120)  # Much darker overlay for classic look
         draw.rounded_rectangle(card_rect, radius=12, fill=overlay_color)
+        
+        # Add additional dark interior shadow for depth
+        dark_interior = (20, 20, 30, 80)  # Dark semi-transparent interior
+        draw.rounded_rectangle(card_rect, radius=12, fill=dark_interior)
 
-        # Draw rarity border with glow effect
+        # Draw MUCH BRIGHTER rarity border with enhanced glow effect
         rarity_glow = self.hex_to_rgb(rarity['glow'])
 
-        # Inner glow effect
-        for width in range(3, 0, -1):
-            alpha = int(180 * (width / 3))  # Fade from center outward
+        # Enhanced outer glow effect - multiple layers for brightness
+        for width in range(6, 0, -1):
+            alpha = int(220 * (width / 6))  # Much brighter glow
             draw.rounded_rectangle(card_rect, radius=12, 
                                  outline=(*rarity_glow, alpha), width=width)
 
-        # Main border
+        # MUCH BRIGHTER main border - thicker and more prominent
         draw.rounded_rectangle(card_rect, radius=12, 
-                             outline=(*rarity_glow, 255), width=2)
+                             outline=(*rarity_glow, 255), width=4)  # Thicker border
+        
+        # Additional bright inner border for extra prominence
+        inner_rect = (card_x + 2, card_y + 2, card_x + card_width - 2, card_y + card_height - 2)
+        draw.rounded_rectangle(inner_rect, radius=10, 
+                             outline=(255, 255, 255, 180), width=1)  # Bright inner highlight
 
-        # Enhance visual for winning card
+        # Enhance visual for winning card with CLASSIC BRIGHT BORDER STYLE
         if highlight_winner and winning_prize and item['id'] == winning_prize['id']:
-            # Draw extra thick border with stronger glow
-            for i in range(4):  # More layers for a stronger glow
-                glow_alpha = int(200 - (i * 30))  # More pronounced fade
+            # Draw MASSIVE golden glow for winning card
+            for i in range(8):  # Even more layers for maximum brightness
+                glow_alpha = int(255 - (i * 25))  # Bright golden glow
                 draw.rounded_rectangle(card_rect, radius=12,
-                                     outline=(255, 215, 0, glow_alpha), width=3 + i) # Thicker border
+                                     outline=(255, 215, 0, glow_alpha), width=5 + i) # Much thicker golden border
 
-            # Draw bright inner glow
+            # Draw ultra-bright inner golden border
             draw.rounded_rectangle(card_rect, radius=12,
-                                 outline=(255, 255, 200, 100), width=1)
+                                 outline=(255, 255, 0, 200), width=2)  # Bright yellow inner border
+            
+            # Additional pulsing effect
+            draw.rounded_rectangle(card_rect, radius=12,
+                                 outline=(255, 255, 255, 150), width=1)  # White highlight
 
         # Load fonts for rarity text only
         try:
