@@ -1899,7 +1899,7 @@ class LootboxSystem:
         # Custom image
         if prize.get('custom_image_url'):
             embed.set_thumbnail(url=prize['custom_image_url'])
-        elif lootbox_config.get('custom_image_url')):
+        elif lootbox_config.get('custom_image_url'):
             embed.set_thumbnail(url=lootbox_config['custom_image_url'])
         else:
             # Fallback lootbox thumbnail
