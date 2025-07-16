@@ -231,7 +231,7 @@ class PrizeCardGenerator:
 
         return overlay
 
-    def create_prize_card(self, prize_data: Dict, game: str = None) -> Image.Image:
+    def create_prize_card(self, prize_data: Dict, game: str = None, winner_display: bool = False) -> Image.Image:
         """Create a visual card for a prize"""
 
         # Get prize details
@@ -404,10 +404,20 @@ class PrizeCardGenerator:
         # Add prize name with perfect centering
         name_area_y = 80
         name_area_height = 100  # Fixed area height for name section
-        name_lines = self._wrap_text(prize_name, self.card_width - 40, self.fonts['title'])
+        
+        # Use bigger font for winner display
+        name_font = self.fonts['title']
+        if winner_display:
+            try:
+                # Load bigger font for winner display prize names
+                name_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 32)  # Bigger than normal 24
+            except:
+                name_font = self.fonts['title']  # Fallback to normal
+        
+        name_lines = self._wrap_text(prize_name, self.card_width - 40, name_font)
 
         # Calculate exact text positioning for perfect vertical alignment
-        line_height = 28  # Fixed line height for consistency
+        line_height = 36 if winner_display else 28  # Bigger line height for winner display
         total_text_height = len(name_lines) * line_height
 
         # Perfect vertical centering within the name area
@@ -416,7 +426,7 @@ class PrizeCardGenerator:
 
         for i, line in enumerate(name_lines):
             # Use precise text measurement
-            bbox = draw.textbbox((0, 0), line, font=self.fonts['title'])
+            bbox = draw.textbbox((0, 0), line, font=name_font)
             text_width = bbox[2] - bbox[0]
             text_height = bbox[3] - bbox[1]
 
@@ -426,10 +436,10 @@ class PrizeCardGenerator:
 
             # Text shadow for depth
             draw.text((line_x + 1, line_y + 1), line, 
-                     fill=(0, 0, 0, 180), font=self.fonts['title'])
+                     fill=(0, 0, 0, 180), font=name_font)
             # Main text
             draw.text((line_x, line_y), line, 
-                     fill='white', font=self.fonts['title'])
+                     fill='white', font=name_font)
 
         # Add prize icon based on type with background
         icon_area_y = 220  # Fixed position for consistent alignment
@@ -558,7 +568,7 @@ class PrizeCardGenerator:
 
         return icons.get(prize_type, '*')
 
-    async def create_ai_enhanced_card(self, prize_data: Dict, game: str = None, use_ai_art: bool = True) -> Image.Image:
+    async def create_ai_enhanced_card(self, prize_data: Dict, game: str = None, use_ai_art: bool = True, winner_display: bool = False) -> Image.Image:
         """Create a prize card with AI-generated artwork"""
 
         # Get prize details
@@ -721,17 +731,27 @@ class PrizeCardGenerator:
 
         # Add prize name with perfect centering
         name_y = 80
-        name_lines = self._wrap_text(prize_name, self.card_width - 40, self.fonts['title'])
+        
+        # Use bigger font for winner display
+        name_font = self.fonts['title']
+        if winner_display:
+            try:
+                # Load bigger font for winner display prize names
+                name_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 32)  # Bigger than normal 24
+            except:
+                name_font = self.fonts['title']  # Fallback to normal
+        
+        name_lines = self._wrap_text(prize_name, self.card_width - 40, name_font)
 
         # Calculate exact text positioning for perfect alignment
-        line_height = 28  # Fixed line height for consistency
+        line_height = 36 if winner_display else 28  # Bigger line height for winner display
         total_text_height = len(name_lines) * line_height
         available_height = 80  # Reduced height to make room for artwork
         start_y = name_y + (available_height - total_text_height) // 2
 
         for i, line in enumerate(name_lines):
             # Use more precise text measurement
-            bbox = draw.textbbox((0, 0), line, font=self.fonts['title'])
+            bbox = draw.textbbox((0, 0), line, font=name_font)
             text_width = bbox[2] - bbox[0]
             text_height = bbox[3] - bbox[1]
 
@@ -741,10 +761,10 @@ class PrizeCardGenerator:
 
             # Text shadow for depth
             draw.text((line_x + 1, line_y + 1), line, 
-                     fill=(0, 0, 0, 180), font=self.fonts['title'])
+                     fill=(0, 0, 0, 180), font=name_font)
             # Main text
             draw.text((line_x, line_y), line, 
-                     fill='white', font=self.fonts['title'])
+                     fill='white', font=name_font)
 
         # If no AI artwork, add traditional icon
         if not ai_artwork:
