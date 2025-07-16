@@ -682,8 +682,8 @@ class PrizeCardGenerator:
             draw.text((self.card_width - 50, 20), game_theme['icon'], 
                      fill='white', font=self.fonts['title'])
 
-        # Add rarity indicator with perfect centering
-        rarity_y = 25  # Fixed position from top
+        # Add rarity indicator with perfect centering - kept text position, only background moved
+        rarity_y = 25  # Keep text at original position
         rarity_text = f"{rarity.upper()}"
         # Use slightly larger font for better visibility
         rarity_font = self.fonts['title'] if hasattr(self, 'fonts') and 'title' in self.fonts else self.fonts['subtitle']
@@ -697,9 +697,9 @@ class PrizeCardGenerator:
         bg_width = rarity_width + padding_horizontal * 2
         bg_height = rarity_height + padding_vertical * 2  # Smaller oval height
 
-        # Perfect horizontal centering for background
+        # Perfect horizontal centering for background - moved background down only
         bg_x1 = (self.card_width - bg_width) // 2
-        bg_y1 = rarity_y
+        bg_y1 = rarity_y + 20  # Move background down by 20px while keeping text at original position
         bg_x2 = bg_x1 + bg_width
         bg_y2 = bg_y1 + bg_height
 
