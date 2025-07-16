@@ -6,6 +6,7 @@ Provides REST API endpoints for the management panel with Discord OAuth2 authent
 
 import os
 import json
+from utils.json_helper import safe_json_dumps
 import time
 import psutil
 import sqlite3
