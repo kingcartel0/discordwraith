@@ -78,10 +78,19 @@ class LootboxOpenView(discord.ui.View):
         try:
             print(f"DEBUG: perform_opening started for user {interaction.user.id}")
 
+            # Force clear Discord cache before opening
+            try:
+                if hasattr(self.lootbox_system.bot, '_connection') and hasattr(self.lootbox_system.bot._connection, '_messages'):
+                    self.lootbox_system.bot._connection._messages.clear()
+                if hasattr(self.lootbox_system.bot, 'cached_messages'):
+                    self.lootbox_system.bot.cached_messages.clear()
+            except:
+                pass
+
             # Send opening message with spinning animation
             opening_embed = discord.Embed(
-                title="[OPENING] Opening Lootbox",
-                description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...\n\n[SPINNING] **Spinning the wheel...**",
+                title="Opening Lootbox",
+                description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...\n\nSpinning the wheel...",
                 color=0xFFD700
             )
             opening_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
@@ -152,14 +161,14 @@ class LootboxOpenView(discord.ui.View):
 
             # Create result embed with rarity colors
             result_embed = discord.Embed(
-                title="[SUCCESS] Lootbox Opened!",
+                title="Lootbox Opened Successfully!",
                 description=f"**{self.user.mention}** opened a **{result['lootbox_name']}** lootbox!",
                 color=rarity['color']
             )
 
             # Add prize information
             result_embed.add_field(
-                name=f"[WINNER] Prize Won: {prize['name']}",
+                name=f"Prize Won: {prize['name']}",
                 value=f"**Rarity:** {rarity['name']}\n**Type:** {prize['prize_type'].title()}",
                 inline=False
             )
@@ -170,7 +179,7 @@ class LootboxOpenView(discord.ui.View):
                 currency_name = self.currency_config.get_currency_name()
                 currency_emoji = self.currency_config.get_currency_emoji()
                 result_embed.add_field(
-                    name="[CURRENCY] Currency Awarded",
+                    name="Currency Awarded",
                     value=f"You received **{currency_emoji} {prize_value['amount']:.8f} {currency_name}**!",
                     inline=True
                 )
@@ -228,7 +237,7 @@ class LootboxOpenView(discord.ui.View):
                 try:
                     # Create spinning animation embed
                     spinning_embed = discord.Embed(
-                        title="🎰 Opening Lootbox",
+                        title="Opening Lootbox",
                         description=f"**{self.user.mention}** is opening a **{result['lootbox_name']}** lootbox...",
                         color=0xFFD700
                     )
@@ -292,14 +301,14 @@ class LootboxOpenView(discord.ui.View):
 
             # Create WINNER display with clear prize information
             winner_embed = discord.Embed(
-                title="[WINNER] LOOTBOX WINNER!",
+                title="LOOTBOX WINNER!",
                 description=f"**{self.user.mention}** won from **{result['lootbox_name']}**!",
                 color=rarity['color']
             )
 
             # Add the prize they won prominently
             winner_embed.add_field(
-                name=f"[PRIZE] **{prize['name']}**",
+                name=f"**{prize['name']}**",
                 value=f"**Rarity:** {rarity['name']} ({rarity['chance']}% chance)\n**Description:** {prize['description']}",
                 inline=False
             )
@@ -737,7 +746,8 @@ class CreateLootboxModal(discord.ui.Modal):
         )
 
         self.image_url_input = discord.ui.TextInput(
-            label="Custom Image URL (optional)",
+            label="```python
+Custom Image URL (optional)",
             placeholder="https://example.com/image.png",
             max_length=200,
             required=False

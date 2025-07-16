@@ -80,10 +80,10 @@ class LootboxCommands:
                     status = f"{remaining} left" if remaining > 0 else "❌ Daily limit reached"
 
                     embed.add_field(
-                        name=f"📦 {lootbox['name']}",
-                        value=f"💰 Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
-                              f"Prizes: {lootbox['prize_count']}\n"
-                              f"📅 Today: {status}",
+                        name=f"{lootbox['name']}",
+                        value=f"Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
+                          f"Prizes: {lootbox['prize_count']}\n"
+                          f"Today: {status}",
                         inline=True
                     )
 
@@ -278,10 +278,10 @@ class LootboxCommands:
             status = f"{remaining} left" if remaining > 0 else "❌ Daily limit reached"
 
             embed.add_field(
-                name=f"📦 {lootbox['name']}",
-                value=f"💰 Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
+                name=f"{lootbox['name']}",
+                value=f"Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
                       f"Prizes: {lootbox['prize_count']}\n"
-                      f"📅 Today: {status}\n"
+                      f"Today: {status}\n"
                       f"📝 {lootbox['description'][:50]}{'...' if len(lootbox['description'] or '') > 50 else ''}",
                 inline=True
             )

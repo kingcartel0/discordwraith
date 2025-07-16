@@ -767,7 +767,14 @@ class LootboxSystem:
         # Add floating particles for premium feel
         particle_count = 8
         for i in range(particle_count):
-            x = random.randint```python
+            x = random.randint(0, img.width)
+            y = random.randint(0, img.height)
+            size = random.randint(2, 6)
+
+            # Golden particles
+            alpha = int(150 * (1 - progress))
+            draw.ellipse([(x, y), (x + size, y + size)], 
+                        fill=(255, 215, 0, alpha))
 (0, img.width)
             y = random.randint(0, img.height)
             size = random.randint(2, 6)
@@ -1127,33 +1134,33 @@ class LootboxSystem:
         # Refresh draw object after compositing
         draw = ImageDraw.Draw(img)
 
-        # RARITY INDICATOR - Position at very top of card with cleaner sizing
+        # RARITY INDICATOR - Position at very top of card
         rarity_text = f"{final_prize['rarity'].upper()}"
-        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_body)  # Use smaller font
+        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=font_subtitle)
         rarity_text_width = rarity_bbox[2] - rarity_bbox[0]
         rarity_text_height = rarity_bbox[3] - rarity_bbox[1]
 
-        # Reduced padding for cleaner look
-        rarity_padding = 8
+        # Create rarity oval background with proper padding
+        rarity_padding = 12
         rarity_oval_width = rarity_text_width + (rarity_padding * 2)
         rarity_oval_height = rarity_text_height + (rarity_padding * 2)
 
         # Position rarity oval at top of card (above card frame)
         rarity_oval_x = card_x + (card_width - rarity_oval_width) // 2
-        rarity_oval_y = card_y - 30  # Position above card, slightly closer
+        rarity_oval_y = card_y - 35  # Position above card
 
-        # Draw rarity oval background with smaller radius
+        # Draw rarity oval background
         draw.rounded_rectangle([
             rarity_oval_x, rarity_oval_y, 
             rarity_oval_x + rarity_oval_width, rarity_oval_y + rarity_oval_height
-        ], radius=8, fill=(*self.hex_to_rgb(rarity['color']), 220))
+        ], radius=12, fill=(*self.hex_to_rgb(rarity['color']), 220))
 
         # Center rarity text perfectly in oval
         rarity_text_x = rarity_oval_x + rarity_padding
         rarity_text_y = rarity_oval_y + rarity_padding
 
         draw.text((rarity_text_x, rarity_text_y), rarity_text, 
-                 fill='white', font=font_body)
+                 fill='white', font=font_subtitle)
 
         # PRIZE NAME - Position below rarity oval and within card
         name_text = final_prize['name']
@@ -1266,34 +1273,34 @@ class LootboxSystem:
                 draw.text((line_x, line_y), line, 
                          fill=self.hex_to_rgb(rarity['glow']), font=font_body)
 
-        # PRIZE VALUE OVAL - Bottom of card with cleaner, smaller sizing
+        # PRIZE VALUE OVAL - Bottom of card with proper centering
         value_text = self._format_prize_value(final_prize)
         if value_text:
-            value_bbox = draw.textbbox((0, 0), value_text, font=font_body)  # Use smaller font
+            value_bbox = draw.textbbox((0, 0), value_text, font=font_subtitle)
             value_text_width = value_bbox[2] - value_bbox[0]
             value_text_height = value_bbox[3] - value_bbox[1]
 
-            # Reduced padding for cleaner look
-            value_padding = 8
+            # Create value oval with proper padding
+            value_padding = 14
             value_oval_width = value_text_width + (value_padding * 2)
             value_oval_height = value_text_height + (value_padding * 2)
 
             # Position value oval at bottom of card
             value_oval_x = card_x + (card_width - value_oval_width) // 2
-            value_oval_y = card_y + card_height - 40  # Position near bottom, moved up slightly
+            value_oval_y = card_y + card_height - 45  # Position near bottom
 
-            # Draw value oval background with smaller radius
+            # Draw value oval background
             draw.rounded_rectangle([
                 value_oval_x, value_oval_y,
                 value_oval_x + value_oval_width, value_oval_y + value_oval_height
-            ], radius=6, fill=(0, 0, 0, 160))
+            ], radius=12, fill=(0, 0, 0, 160))
 
             # Center value text perfectly in oval
             value_text_x = value_oval_x + value_padding
             value_text_y = value_oval_y + value_padding
 
             draw.text((value_text_x, value_text_y), value_text, 
-                     fill='white', font=font_body)
+                     fill='white', font=font_subtitle)
 
         # Draw winner text below reflection with proper Discord-themed styling
         winner_text = "WINNER!"  # Clean text without emojis or symbols
@@ -1973,28 +1980,28 @@ class LootboxSystem:
         currency_emoji = currency_config.get_currency_emoji()
 
         embed = discord.Embed(
-            title=f"[LOOTBOX] Opened: {lootbox_config['name']}",
+            title=f"Opened: {lootbox_config['name']}",
             description=f"**{user.mention}** opened a lootbox and received:",
             color=rarity_info['color']
         )
 
         # Prize information
         embed.add_field(
-            name=f"[WINNER] {prize['name']} ({rarity_info['name']})",
+            name=f"{prize['name']} ({rarity_info['name']})",
             value=prize['description'] or "No description",
             inline=False
         )
 
         # Cost information
         embed.add_field(
-            name="[COST] Cost Paid",
-            value=f"{currency_emoji} {cost_paid:.8f} {currency_name}",
+            name="Cost Paid",
+            value=f"{cost_paid:.8f} {currency_name}",
             inline=True
         )
 
         # Rarity information
         embed.add_field(
-            name="[RARITY] Rarity",
+            name="Rarity",
             value=f"{rarity_info['name']} ({rarity_info['chance']:.1f}%)",
             inline=True
         )
@@ -2003,25 +2010,25 @@ class LootboxSystem:
         prize_value = json.loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
         if prize['prize_type'] == 'currency':
             embed.add_field(
-                name="[VALUE] Prize Value",
-                value=f"{currency_emoji} {prize_value['amount']:.8f} {currency_name}",
+                name="Prize Value",
+                value=f"{prize_value['amount']:.8f} {currency_name}",
                 inline=True
             )
         elif prize['prize_type'] == 'role':
             embed.add_field(
-                name="[ROLE] Role Reward",
+                name="Role Reward",
                 value=f"<@&{prize_value['role_id']}>",
                 inline=True
             )
         elif prize['prize_type'] == 'item':
             embed.add_field(
-                name="[ITEM] Item Reward",
+                name="Item Reward",
                 value=prize_value.get('description', 'Special item'),
                 inline=True
             )
         elif prize['prize_type'] == 'nothing':
             embed.add_field(
-                name="[EMPTY] Better Luck Next Time",
+                name="Better Luck Next Time",
                 value="No prize this time, but keep trying!",
                 inline=True
             )
