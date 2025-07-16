@@ -42,6 +42,8 @@ class LootboxCommands:
                 await self.handle_list_lootboxes(interaction)
             elif action == "cards":
                 await self.handle_prize_cards(interaction)
+            elif action == "delivery":
+                await self.handle_prize_delivery(interaction)
         except Exception as e:
             # Handle interaction errors gracefully
             try:
@@ -288,6 +290,52 @@ class LootboxCommands:
 
         embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
         await interaction.followup.send(embed=embed, ephemeral=True)
+
+    async def handle_prize_delivery(self, interaction: discord.Interaction):
+        """Handle prize delivery management"""
+        try:
+            # Check if user is a bot manager
+            if not await self.is_bot_manager(interaction.user.id, interaction.guild_id):
+                await interaction.followup.send(
+                    "❌ Only bot managers can manage prize delivery!",
+                    ephemeral=True
+                )
+                return
+
+            from utils.prize_delivery_system import PrizeDeliverySystem
+            from utils.prize_delivery_views import PrizeDeliveryManagementView
+            
+            prize_delivery = PrizeDeliverySystem(self.bot)
+            view = PrizeDeliveryManagementView(prize_delivery, interaction.guild_id)
+            
+            embed = discord.Embed(
+                title="🎁 Prize Delivery Management",
+                description="Manage external prizes, role configurations, and delivery settings",
+                color=discord.Color.purple()
+            )
+            
+            embed.add_field(
+                name="🎫 External Prizes",
+                value="• Gift cards & codes\n• Discord Nitro gifts\n• Steam/Amazon cards\n• Karuta gems\n• Custom prizes",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🎭 Role Management",
+                value="• Automatic role assignment\n• Temporary role duration\n• Role-to-prize mapping\n• Permission controls",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="📬 Delivery Features",
+                value="• Automatic DM notifications\n• Delivery tracking\n• Failed delivery retry\n• Statistics & monitoring",
+                inline=True
+            )
+            
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+            
+        except Exception as e:
+            await interaction.followup.send(f"❌ Error loading prize delivery: {e}", ephemeral=True)
 
     async def handle_prize_cards(self, interaction: discord.Interaction):
         """Handle prize card visualization"""
