@@ -198,7 +198,7 @@ class LootboxOpenView(discord.ui.View):
             # Add remaining opens info
             if 'remaining_opens' in result and result['remaining_opens'] >= 0:
                 result_embed.add_field(
-                    name="📊 Daily Limit",
+                    name="Daily Limit",
                     value=f"Remaining opens today: **{result['remaining_opens']}**",
                     inline=True
                 )
@@ -479,7 +479,7 @@ class LootboxOpenView(discord.ui.View):
             
             # Create embed for this frame
             embed = discord.Embed(
-                title=f"🎰 Opening {self.lootbox_config['name']}",
+                title=f"Opening {self.lootbox_config['name']}",
                 description=f"🎲 Spinning... ({i+1}/{len(frames)})",
                 color=0xFFD700
             )
@@ -520,7 +520,7 @@ class LootboxOpenView(discord.ui.View):
                 if role:
                     await self.user.add_roles(role)
                     result_embed.add_field(
-                        name="✅ Role Awarded",
+                        name="Role Awarded",
                         value=f"You now have the {role.mention} role!",
                         inline=False
                     )
@@ -648,7 +648,7 @@ class LootboxManagementView(discord.ui.View):
             print(f"Error managing prizes: {e}")
             return
         
-    @discord.ui.button(label="📊 View Statistics", style=discord.ButtonStyle.secondary, emoji="📊", custom_id="lootbox_view_stats_button")
+    @discord.ui.button(label="View Statistics", style=discord.ButtonStyle.secondary, emoji="", custom_id="lootbox_view_stats_button")
     async def view_stats(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             if not interaction.response.is_done():
@@ -684,7 +684,7 @@ class LootboxManagementView(discord.ui.View):
             return
             
         embed = discord.Embed(
-            title="📊 Lootbox Statistics",
+            title="Lootbox Statistics",
             description=f"Statistics for {len(lootboxes)} lootboxes",
             color=0x00ff00
         )
@@ -802,7 +802,7 @@ class CreateLootboxModal(discord.ui.Modal):
             print(f"DEBUG: Lootbox created successfully with ID: {lootbox_id}")
             
             embed = discord.Embed(
-                title="✅ Lootbox Created Successfully!",
+                title="Lootbox Created Successfully!",
                 description=f"**{self.name_input.value}** has been created.",
                 color=0x00ff00
             )
@@ -886,7 +886,7 @@ class LootboxSelectView(discord.ui.View):
                     rarity_text.append(f"{rarity.title()}: {count}")
                     
                 embed.add_field(
-                    name="📊 Rarity Distribution",
+                    name="Rarity Distribution",
                     value="\n".join(rarity_text),
                     inline=False
                 )

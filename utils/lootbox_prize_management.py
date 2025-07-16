@@ -52,7 +52,7 @@ class PrizeManagementView(discord.ui.View):
         select_view = PrizeSelectionView(self.lootbox_system, self.lootbox_id, "delete")
         await interaction.response.send_message("Select a prize to delete:", view=select_view, ephemeral=True)
         
-    @discord.ui.button(label="📊 View All Prizes", style=discord.ButtonStyle.secondary, custom_id="view_prizes")
+    @discord.ui.button(label="View All Prizes", style=discord.ButtonStyle.secondary, custom_id="view_prizes")
     async def view_prizes(self, interaction: discord.Interaction, button: discord.ui.Button):
         """View all prizes in the lootbox"""
         prizes = await self.lootbox_system.get_lootbox_prizes(self.lootbox_id)
@@ -91,7 +91,7 @@ class PrizeManagementView(discord.ui.View):
         )
         
         embed.add_field(
-            name="🎯 Game Templates",
+            name="Game Templates",
             value="Choose from 5 popular games with authentic prize types",
             inline=True
         )
@@ -283,7 +283,7 @@ class AddPrizeModal(discord.ui.Modal):
             
             # Success embed
             embed = discord.Embed(
-                title="✅ Prize Added Successfully",
+                title="Prize Added Successfully",
                 description=f"Prize '{self.prize_name.value}' has been added to the lootbox.",
                 color=discord.Color.green()
             )
@@ -405,7 +405,7 @@ class PrizeSelectionView(discord.ui.View):
             return
             
         embed = discord.Embed(
-            title="⚠️ Confirm Prize Deletion",
+            title="Confirm Prize Deletion",
             description=f"Are you sure you want to delete this prize?",
             color=discord.Color.red()
         )
@@ -593,7 +593,7 @@ class EditPrizeModal(discord.ui.Modal):
             
             # Success embed
             embed = discord.Embed(
-                title="✅ Prize Updated Successfully",
+                title="Prize Updated Successfully",
                 description=f"Prize '{self.prize_name.value}' has been updated.",
                 color=discord.Color.green()
             )
@@ -641,7 +641,7 @@ class ConfirmDeleteView(discord.ui.View):
         self.lootbox_system = lootbox_system
         self.prize_id = prize_id
         
-    @discord.ui.button(label="✅ Confirm Delete", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="Confirm Delete", style=discord.ButtonStyle.danger)
     async def confirm_delete(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Confirm and delete the prize"""
         # Get prize name before deletion
@@ -691,7 +691,7 @@ class BulkOperationsView(discord.ui.View):
         self.lootbox_system = lootbox_system
         self.lootbox_id = lootbox_id
         
-    @discord.ui.button(label="🔄 Rebalance Rarities", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="Rebalance Rarities", style=discord.ButtonStyle.primary)
     async def rebalance_rarities(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Rebalance prize rarities automatically"""
         await interaction.response.defer(ephemeral=True)
@@ -734,7 +734,7 @@ class BulkOperationsView(discord.ui.View):
         conn.close()
         
         embed = discord.Embed(
-            title="✅ Rarities Rebalanced",
+            title="Rarities Rebalanced",
             description=f"Updated {updated_count} prizes with new rarity distribution.",
             color=discord.Color.green()
         )
@@ -752,7 +752,7 @@ class BulkOperationsView(discord.ui.View):
     async def clear_all_prizes(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Clear all prizes from the lootbox"""
         embed = discord.Embed(
-            title="⚠️ Clear All Prizes",
+            title="Clear All Prizes",
             description="Are you sure you want to delete ALL prizes from this lootbox?\n\n**This action cannot be undone!**",
             color=discord.Color.red()
         )
@@ -802,7 +802,7 @@ class ConfirmClearAllView(discord.ui.View):
         self.lootbox_system = lootbox_system
         self.lootbox_id = lootbox_id
         
-    @discord.ui.button(label="✅ Yes, Clear All", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="Yes, Clear All", style=discord.ButtonStyle.danger)
     async def confirm_clear(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Confirm and clear all prizes"""
         conn = sqlite3.connect(self.lootbox_system.db_path)

@@ -255,19 +255,19 @@ class NeuralLootboxAI:
         recommendations = []
         
         if addiction_score > 0.7:
-            recommendations.append("🛡️ Consider taking a break - your risk indicators are elevated")
-            recommendations.append("💡 Set a spending limit for this session")
-            recommendations.append("⏰ Try setting a time limit for your gaming session")
+            recommendations.append("Consider taking a break - your risk indicators are elevated")
+            recommendations.append("Set a spending limit for this session")
+            recommendations.append("Try setting a time limit for your gaming session")
         
         if pattern_score > 0.8:
-            recommendations.append("🎯 You're in a good flow - this might be a good time to try for rare items")
-            recommendations.append("💪 Your pattern recognition is strong - trust your instincts")
+            recommendations.append("You're in a good flow - this might be a good time to try for rare items")
+            recommendations.append("Your pattern recognition is strong - trust your instincts")
         
         if pattern_score < 0.3:
-            recommendations.append("🔄 Consider trying a different lootbox or strategy")
-            recommendations.append("📊 Your current approach might benefit from adjustment")
+            recommendations.append("Consider trying a different lootbox or strategy")
+            recommendations.append("Your current approach might benefit from adjustment")
         
-        return recommendations if recommendations else ["✨ Continue enjoying your lootbox experience responsibly"]
+        return recommendations if recommendations else ["Continue enjoying your lootbox experience responsibly"]
     
     def update_neural_learning(self, user_id: int, session_data: dict, output: dict):
         """Update neural network learning parameters"""
@@ -449,14 +449,14 @@ class NeuralLootboxAI:
             recommendations.append("🚨 IMMEDIATE ATTENTION: High addiction risk detected")
             recommendations.append("🛑 Consider stopping for today and seeking support")
         elif risk_assessment['risk_level'] == "HIGH":
-            recommendations.append("⚠️ Elevated risk indicators - consider taking a break")
-            recommendations.append("💡 Set strict limits for this session")
+            recommendations.append("Elevated risk indicators - consider taking a break")
+            recommendations.append("Set strict limits for this session")
         elif risk_assessment['risk_level'] == "MODERATE":
-            recommendations.append("📊 Monitor your spending and time carefully")
-            recommendations.append("⏰ Consider setting session time limits")
+            recommendations.append("Monitor your spending and time carefully")
+            recommendations.append("Consider setting session time limits")
         else:
-            recommendations.append("✅ Your gambling behavior appears healthy")
-            recommendations.append("🎯 Continue enjoying responsibly")
+            recommendations.append("Your gambling behavior appears healthy")
+            recommendations.append("Continue enjoying responsibly")
         
         # Add pattern-specific recommendations
         if patterns.get('total_sessions', 0) > 10:

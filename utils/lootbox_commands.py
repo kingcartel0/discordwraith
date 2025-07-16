@@ -77,12 +77,12 @@ class LootboxCommands:
                     )
                     
                     remaining = max_opens - opens_today
-                    status = f"✅ {remaining} left" if remaining > 0 else "❌ Daily limit reached"
+                    status = f"{remaining} left" if remaining > 0 else "❌ Daily limit reached"
                     
                     embed.add_field(
                         name=f"📦 {lootbox['name']}",
                         value=f"💰 Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
-                              f"🏆 Prizes: {lootbox['prize_count']}\n"
+                              f"Prizes: {lootbox['prize_count']}\n"
                               f"📅 Today: {status}",
                         inline=True
                     )
@@ -133,7 +133,7 @@ class LootboxCommands:
             # Add prize count
             prizes = await self.lootbox_system.get_lootbox_prizes(lootbox_config['id'])
             embed.add_field(
-                name="🏆 Prizes",
+                name="Prizes",
                 value=f"{len(prizes)} different prizes",
                 inline=True
             )
@@ -151,7 +151,7 @@ class LootboxCommands:
                         rarity_text.append(f"{rarity_info['name']}: {rarity_counts[rarity]} ({rarity_info['chance']}%)")
                         
                 embed.add_field(
-                    name="✨ Rarity Distribution",
+                    name="Rarity Distribution",
                     value="\n".join(rarity_text),
                     inline=False
                 )
@@ -191,17 +191,17 @@ class LootboxCommands:
         lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
         
         embed.add_field(
-            name="📊 Current Status",
+            name="Current Status",
             value=f"📦 Active Lootboxes: {len(lootboxes)}\n"
-                  f"🎯 Management Level: Bot Manager",
+                  f"Management Level: Bot Manager",
             inline=False
         )
         
         embed.add_field(
             name="🛠️ Available Actions",
             value="📦 **Create Lootbox** - Create a new lootbox\n"
-                  "🏆 **Manage Prizes** - Add/edit prizes in lootboxes\n"
-                  "📊 **View Statistics** - See lootbox usage stats\n"
+                  "**Manage Prizes** - Add/edit prizes in lootboxes\n"
+                  "**View Statistics** - See lootbox usage stats\n"
                   "🗑️ **Delete Lootbox** - Remove a lootbox",
             inline=False
         )
@@ -225,7 +225,7 @@ class LootboxCommands:
             total_spent = sum(entry['cost_paid'] for entry in history)
             
             embed.add_field(
-                name="📊 Quick Stats",
+                name="Quick Stats",
                 value=f"🎁 Recent Opens: {len(history)}\n"
                       f"💰 Total Spent: {total_spent:.8f}",
                 inline=False
@@ -236,7 +236,7 @@ class LootboxCommands:
                 rarity_info = self.lootbox_system.rarities.get(entry['rarity'], {'name': 'Unknown'})
                 embed.add_field(
                     name=f"#{i+1} {entry['lootbox_name']}",
-                    value=f"🏆 {entry['prize_name']} ({rarity_info['name']})\n"
+                    value=f"{entry['prize_name']} ({rarity_info['name']})\n"
                           f"📅 {entry['opened_at'][:16]}",
                     inline=True
                 )
@@ -275,12 +275,12 @@ class LootboxCommands:
             )
             
             remaining = max_opens - opens_today
-            status = f"✅ {remaining} left" if remaining > 0 else "❌ Daily limit reached"
+            status = f"{remaining} left" if remaining > 0 else "❌ Daily limit reached"
             
             embed.add_field(
                 name=f"📦 {lootbox['name']}",
                 value=f"💰 Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
-                      f"🏆 Prizes: {lootbox['prize_count']}\n"
+                      f"Prizes: {lootbox['prize_count']}\n"
                       f"📅 Today: {status}\n"
                       f"📝 {lootbox['description'][:50]}{'...' if len(lootbox['description'] or '') > 50 else ''}",
                 inline=True
@@ -333,7 +333,7 @@ class LootboxCommands:
             )
             
             embed.add_field(
-                name="📊 Visualization Options",
+                name="Visualization Options",
                 value="• Single prize cards\n• Collection galleries\n• Rarity showcases\n• Random card displays",
                 inline=True
             )
@@ -430,17 +430,17 @@ class LootboxCommands:
             rarity_info = self.lootbox_system.rarities[rarity]
             
             embed = discord.Embed(
-                title="✅ Prize Added Successfully!",
+                title="Prize Added Successfully!",
                 description=f"Added **{prize_name}** to **{lootbox_config['name']}**",
                 color=rarity_info['color']
             )
             
             embed.add_field(
-                name="🏆 Prize Details",
-                value=f"📛 Name: {prize_name}\n"
-                      f"✨ Rarity: {rarity_info['name']} ({rarity_info['chance']}%)\n"
-                      f"🎯 Type: {prize_type}\n"
-                      f"💎 Value: {json.dumps(prize_value, indent=2)}",
+                name="Prize Details",
+                value=f"Name: {prize_name}\n"
+                      f"Rarity: {rarity_info['name']} ({rarity_info['chance']}%)\n"
+                      f"Type: {prize_type}\n"
+                      f"Value: {json.dumps(prize_value, indent=2)}",
                 inline=False
             )
             
@@ -462,7 +462,7 @@ class LootboxCommands:
             return
             
         embed = discord.Embed(
-            title=f"🏆 Prizes in {lootbox_config['name']}",
+            title=f"Prizes in {lootbox_config['name']}",
             description=f"All {len(prizes)} prizes:",
             color=0xFFD700
         )
@@ -495,7 +495,7 @@ class LootboxCommands:
                     prize_list.append(f"• **{prize['name']}** - {value_text}")
                     
                 embed.add_field(
-                    name=f"✨ {rarity_info['name']} ({rarity_info['chance']}%)",
+                    name=f"{rarity_info['name']} ({rarity_info['chance']}%)",
                     value="\n".join(prize_list),
                     inline=False
                 )
@@ -544,11 +544,11 @@ class LootboxCommands:
             )
             
             embed.add_field(
-                name="🏆 Removed Prize Details",
-                value=f"📛 Name: {prize_to_remove['name']}\n"
-                      f"✨ Rarity: {rarity_info['name']} ({rarity_info['chance']}%)\n"
-                      f"🎯 Type: {prize_to_remove['prize_type']}\n"
-                      f"💎 Value: {json.dumps(prize_to_remove['prize_value'], indent=2)}",
+                name="Removed Prize Details",
+                value=f"Name: {prize_to_remove['name']}\n"
+                      f"Rarity: {rarity_info['name']} ({rarity_info['chance']}%)\n"
+                      f"Type: {prize_to_remove['prize_type']}\n"
+                      f"Value: {json.dumps(prize_to_remove['prize_value'], indent=2)}",
                 inline=False
             )
             
