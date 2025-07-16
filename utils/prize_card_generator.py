@@ -345,8 +345,8 @@ class PrizeCardGenerator:
         # Draw on card
         draw = ImageDraw.Draw(card)
 
-        # Add rarity border with consistent thickness
-        border_width = 6 if rarity in ['legendary', 'mythic'] else 3
+        # Add rarity border with cleaner, reduced thickness
+        border_width = 4 if rarity in ['legendary', 'mythic'] else 2  # Reduced thickness
         border_color = self.hex_to_rgb(colors['glow'])
 
         draw.rounded_rectangle(
@@ -475,31 +475,31 @@ class PrizeCardGenerator:
                 draw.text((line_x, line_y), line, 
                          fill=self.hex_to_rgb(colors['accent']), font=self.fonts['body'])
 
-        # Add prize value/details with consistent positioning
+        # Add prize value/details with smaller, cleaner sizing
         value_text = self._format_prize_value(prize_data)
         if value_text:
-            # Perfect value text centering
-            value_bbox = draw.textbbox((0, 0), value_text, font=self.fonts['subtitle'])
+            # Perfect value text centering with smaller font
+            value_bbox = draw.textbbox((0, 0), value_text, font=self.fonts['body'])  # Use body font instead of subtitle
             value_width = value_bbox[2] - value_bbox[0]
             value_height = value_bbox[3] - value_bbox[1]
 
-            # Consistent value background sizing
-            padding = 12
+            # Reduced padding for cleaner look
+            padding = 8
             bg_width = value_width + padding * 2
             bg_height = value_height + padding * 2
 
             # Position background at bottom of card
             bg_x1 = (self.card_width - bg_width) // 2
-            bg_y1 = self.card_height - 60 - bg_height // 2
+            bg_y1 = self.card_height - 50 - bg_height // 2  # Moved up slightly
             bg_x2 = bg_x1 + bg_width
             bg_y2 = bg_y1 + bg_height
 
-            # Value background with consistent styling
+            # Value background with smaller radius for cleaner look
             draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
-                                 radius=10, fill=(0, 0, 0, 150))
+                                 radius=6, fill=(0, 0, 0, 150))
 
             # Perfect mathematical centering for value text INSIDE the background oval
-            font_ascent, font_descent = self.fonts['subtitle'].getmetrics()
+            font_ascent, font_descent = self.fonts['body'].getmetrics()
 
             # Calculate exact center position within the background rectangle
             bg_center_x = bg_x1 + bg_width // 2
@@ -512,7 +512,7 @@ class PrizeCardGenerator:
 
             # Value text perfectly centered INSIDE the oval background
             draw.text((value_x, value_y), value_text, 
-                     fill='white', font=self.fonts['subtitle'])
+                     fill='white', font=self.fonts['body'])
 
         # Add glow effect for high rarities
         if rarity in ['epic', 'legendary', 'mythic']:
@@ -659,8 +659,8 @@ class PrizeCardGenerator:
         # Draw on card
         draw = ImageDraw.Draw(card)
 
-        # Add rarity border with consistent thickness
-        border_width = 6 if rarity in ['legendary', 'mythic'] else 3
+        # Add rarity border with cleaner, reduced thickness
+        border_width = 4 if rarity in ['legendary', 'mythic'] else 2  # Reduced thickness
         border_color = self.hex_to_rgb(colors['glow'])
 
         draw.rounded_rectangle(
@@ -688,7 +688,7 @@ class PrizeCardGenerator:
 
         # Consistent rarity background sizing
         padding = 12
-        bg_x1 = rarity_x - padding
+bg_x1 = rarity_x - padding
         bg_y1 = rarity_y - padding // 2
         bg_x2 = rarity_x + rarity_width + padding
         bg_y2 = rarity_y + rarity_height + padding // 2
@@ -776,31 +776,31 @@ class PrizeCardGenerator:
                 draw.text((line_x, line_y), line, 
                          fill=self.hex_to_rgb(colors['accent']), font=self.fonts['body'])
 
-        # Add prize value/details with consistent positioning
+        # Add prize value/details with smaller, cleaner sizing
         value_text = self._format_prize_value(prize_data)
         if value_text:
-            # Perfect value text centering
-            value_bbox = draw.textbbox((0, 0), value_text, font=self.fonts['subtitle'])
+            # Perfect value text centering with smaller font
+            value_bbox = draw.textbbox((0, 0), value_text, font=self.fonts['body'])  # Use body font instead of subtitle
             value_width = value_bbox[2] - value_bbox[0]
             value_height = value_bbox[3] - value_bbox[1]
 
-            # Consistent value background sizing
-            padding = 12
+            # Reduced padding for cleaner look
+            padding = 8
             bg_width = value_width + padding * 2
             bg_height = value_height + padding * 2
 
             # Position background at bottom of card
             bg_x1 = (self.card_width - bg_width) // 2
-            bg_y1 = self.card_height - 60 - bg_height // 2
+            bg_y1 = self.card_height - 50 - bg_height // 2  # Moved up slightly
             bg_x2 = bg_x1 + bg_width
             bg_y2 = bg_y1 + bg_height
 
-            # Value background with consistent styling
+            # Value background with smaller radius for cleaner look
             draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
-                                 radius=10, fill=(0, 0, 0, 150))
+                                 radius=6, fill=(0, 0, 0, 150))
 
             # Perfect mathematical centering for value text INSIDE the background oval
-            font_ascent, font_descent = self.fonts['subtitle'].getmetrics()
+            font_ascent, font_descent = self.fonts['body'].getmetrics()
 
             # Calculate exact center position within the background rectangle
             bg_center_x = bg_x1 + bg_width // 2
@@ -813,7 +813,7 @@ class PrizeCardGenerator:
 
             # Value text perfectly centered INSIDE the oval background
             draw.text((value_x, value_y), value_text, 
-                     fill='white', font=self.fonts['subtitle'])
+                     fill='white', font=self.fonts['body'])
 
         # AI artwork indicator removed as per requirements
 
@@ -823,6 +823,39 @@ class PrizeCardGenerator:
                                       intensity=15 if rarity == 'mythic' else 10)
 
         return card
+
+    def _get_prize_icon(self, prize_type: str, prize_data: Dict) -> str:
+        """Get text-based icon for prize type"""
+        icons = {
+            'currency': '$',
+            'role': '@',
+            'item': '*',
+            'weapon': '!',
+            'skin': '~',
+            'character': '&',
+            'vehicle': '#',
+            'emote': ':)',
+            'spray': '>>',
+            'banner': '[]',
+            'nothing': 'X'
+        }
+
+        # Check for specific game items
+        name = prize_data.get('name', '').lower()
+        if 'skin' in name:
+            return '~'
+        elif 'weapon' in name:
+            return '!'
+        elif 'character' in name:
+            return '&'
+        elif 'emote' in name:
+            return ':)'
+        elif 'coin' in name or 'dollar' in name or 'btc' in name or 'eth' in name:
+            return '$'
+        elif 'role' in name:
+            return '@'
+
+        return icons.get(prize_type, '*')
 
     def _format_prize_value(self, prize_data: Dict) -> str:
         """Format prize value for display"""

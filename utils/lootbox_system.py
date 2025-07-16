@@ -767,7 +767,14 @@ class LootboxSystem:
         # Add floating particles for premium feel
         particle_count = 8
         for i in range(particle_count):
-            x = random.randint```python
+            x = random.randint(0, img.width)
+            y = random.randint(0, img.height)
+            size = random.randint(2, 6)
+
+            # Golden particles
+            alpha = int(150 * (1 - progress))
+            draw.ellipse([(x, y), (x + size, y + size)], 
+                        fill=(255, 215, 0, alpha))
 (0, img.width)
             y = random.randint(0, img.height)
             size = random.randint(2, 6)
@@ -1973,28 +1980,28 @@ class LootboxSystem:
         currency_emoji = currency_config.get_currency_emoji()
 
         embed = discord.Embed(
-            title=f"[LOOTBOX] Opened: {lootbox_config['name']}",
+            title=f"Opened: {lootbox_config['name']}",
             description=f"**{user.mention}** opened a lootbox and received:",
             color=rarity_info['color']
         )
 
         # Prize information
         embed.add_field(
-            name=f"[WINNER] {prize['name']} ({rarity_info['name']})",
+            name=f"{prize['name']} ({rarity_info['name']})",
             value=prize['description'] or "No description",
             inline=False
         )
 
         # Cost information
         embed.add_field(
-            name="[COST] Cost Paid",
-            value=f"{currency_emoji} {cost_paid:.8f} {currency_name}",
+            name="Cost Paid",
+            value=f"{cost_paid:.8f} {currency_name}",
             inline=True
         )
 
         # Rarity information
         embed.add_field(
-            name="[RARITY] Rarity",
+            name="Rarity",
             value=f"{rarity_info['name']} ({rarity_info['chance']:.1f}%)",
             inline=True
         )
@@ -2003,25 +2010,25 @@ class LootboxSystem:
         prize_value = json.loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
         if prize['prize_type'] == 'currency':
             embed.add_field(
-                name="[VALUE] Prize Value",
-                value=f"{currency_emoji} {prize_value['amount']:.8f} {currency_name}",
+                name="Prize Value",
+                value=f"{prize_value['amount']:.8f} {currency_name}",
                 inline=True
             )
         elif prize['prize_type'] == 'role':
             embed.add_field(
-                name="[ROLE] Role Reward",
+                name="Role Reward",
                 value=f"<@&{prize_value['role_id']}>",
                 inline=True
             )
         elif prize['prize_type'] == 'item':
             embed.add_field(
-                name="[ITEM] Item Reward",
+                name="Item Reward",
                 value=prize_value.get('description', 'Special item'),
                 inline=True
             )
         elif prize['prize_type'] == 'nothing':
             embed.add_field(
-                name="[EMPTY] Better Luck Next Time",
+                name="Better Luck Next Time",
                 value="No prize this time, but keep trying!",
                 inline=True
             )
