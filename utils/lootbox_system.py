@@ -855,48 +855,67 @@ class LootboxSystem:
                         fill=(255, 215, 0, alpha))
 
     async def create_final_screenshot(self, reel_items: List[dict], final_offset: float, final_prize: dict, guild_id: int = 0, lootbox_id: int = 0) -> bytes:
-        """Create a beautiful screenshot of the winning card matching the exact design shown in reference image"""
-        print(f"DEBUG: Creating final screenshot for prize: {final_prize.get('name', 'Unknown')}")
+        """Create a perfect screenshot of the winning card with blurred server banner background and perfect alignment"""
+        print(f"DEBUG: Creating perfect final screenshot for prize: {final_prize.get('name', 'Unknown')}")
 
-        # Create screenshot sized for Discord embed - matching reference image dimensions
+        # Create screenshot sized for Discord embed
         screenshot_width = 700
         screenshot_height = 650
 
-        # Create dark background similar to reference image
-        img = Image.new('RGBA', (screenshot_width, screenshot_height), (50, 55, 65, 255))  # Dark gray-blue background
-        draw = ImageDraw.Draw(img)
-
-        # Draw the outer gray frame exactly like in reference image
-        frame_padding = 20
-        frame_width = 320  # Slightly larger than card
-        frame_height = 480  # Slightly larger than card
-        frame_x = (screenshot_width - frame_width) // 2
-        frame_y = 60  # Position from top
-
-        # Draw gray frame border (light gray like in reference)
-        frame_border_color = (160, 160, 160, 255)  # Light gray
-        draw.rounded_rectangle([
-            frame_x, frame_y,
-            frame_x + frame_width, frame_y + frame_height
-        ], radius=15, fill=frame_border_color)
-
-        # Draw inner dark area of frame
-        inner_padding = 8
-        inner_x = frame_x + inner_padding
-        inner_y = frame_y + inner_padding
-        inner_width = frame_width - (inner_padding * 2)
-        inner_height = frame_height - (inner_padding * 2)
+        # Create base background
+        img = Image.new('RGBA', (screenshot_width, screenshot_height), (25, 30, 40, 255))  # Darker professional background
         
-        draw.rounded_rectangle([
-            inner_x, inner_y,
-            inner_x + inner_width, inner_y + inner_height
-        ], radius=10, fill=(40, 45, 55, 255))  # Dark inner area
+        # Add server banner as heavily blurred background element
+        try:
+            if guild_id and guild_id != 0:
+                if hasattr(self, 'bot') and self.bot and hasattr(self.bot, 'get_guild'):
+                    guild = self.bot.get_guild(guild_id)
+                    if guild and guild.icon:
+                        import aiohttp
+                        async with aiohttp.ClientSession() as session:
+                            icon_url = str(guild.icon.url)
+                            async with session.get(icon_url) as resp:
+                                if resp.status == 200:
+                                    icon_data = await resp.read()
+                                    guild_icon = Image.open(io.BytesIO(icon_data))
+                                    
+                                    # Create large blurred background banner
+                                    banner_size = min(screenshot_width, screenshot_height)
+                                    guild_icon = guild_icon.resize((banner_size, banner_size), Image.Resampling.LANCZOS)
+                                    guild_icon = guild_icon.convert('RGBA')
+                                    
+                                    # Apply heavy blur for background effect
+                                    from PIL import ImageFilter
+                                    guild_icon = guild_icon.filter(ImageFilter.GaussianBlur(radius=20))
+                                    
+                                    # Make it very transparent and position as full background
+                                    icon_alpha = guild_icon.copy()
+                                    icon_alpha.putalpha(40)  # Subtle blurred background
+                                    
+                                    # Center it perfectly in the background
+                                    icon_x = (screenshot_width - banner_size) // 2
+                                    icon_y = (screenshot_height - banner_size) // 2
+                                    img.paste(icon_alpha, (icon_x, icon_y), icon_alpha)
+                                    print(f"DEBUG: Added heavily blurred guild banner as background")
+                                    
+                                    # Add subtle gradient overlay for depth
+                                    gradient_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
+                                    gradient_draw = ImageDraw.Draw(gradient_overlay)
+                                    
+                                    for y in range(screenshot_height):
+                                        alpha = int(60 * (y / screenshot_height))  # Darker at bottom
+                                        gradient_draw.line([(0, y), (screenshot_width, y)], fill=(0, 0, 0, alpha))
+                                    
+                                    img = Image.alpha_composite(img, gradient_overlay)
+                                    
+        except Exception as e:
+            print(f"DEBUG: Could not add guild banner: {e}")
 
-        # Calculate card position within the frame (moved down as requested)
+        # Calculate perfect card positioning - precisely centered
         card_width = 280
         card_height = 420
         card_x = (screenshot_width - card_width) // 2
-        card_y = frame_y + 40  # Position lower within frame
+        card_y = 80  # Fixed position with space for text below
 
         # Get rarity info
         rarity = self.rarities.get(final_prize['rarity'], self.rarities['common'])
@@ -926,109 +945,94 @@ class LootboxSystem:
             # Create a fallback card with the prize information displayed
             card_img = await self.create_fallback_prize_card(final_prize, card_width, card_height, rarity)
 
-        # Place the prize card in the center of the frame
+        # Place the prize card with perfect positioning
         img.paste(card_img, (card_x, card_y), card_img)
 
-        # Add vertical gleam/shine effect covering the entire frame like in the reference image
+        # Add perfect vertical gleam/shine effect directly across the card
         gleam_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))
         gleam_draw = ImageDraw.Draw(gleam_overlay)
         
-        # Create a vertical shine effect that spans the entire frame height
-        gleam_width = 100
-        gleam_x = frame_x + frame_width // 3  # Position gleam across the frame
+        # Create a stunning vertical shine effect that flows down the entire card
+        gleam_width = 80
+        gleam_x = card_x + (card_width // 2) - (gleam_width // 2)  # Center the gleam perfectly on card
         
-        # Draw multiple layers of the gleam for smooth gradient effect
+        # Draw multi-layered gleam effect for professional shine
         for i in range(gleam_width):
-            # Calculate opacity - strongest in center, fading to edges
+            # Calculate opacity with smooth falloff from center
             distance_from_center = abs(i - gleam_width // 2)
             max_distance = gleam_width // 2
-            opacity = int(140 * (1 - distance_from_center / max_distance))
+            
+            # Multiple layers for depth
+            if distance_from_center <= max_distance // 3:
+                # Core bright center
+                opacity = int(220 * (1 - (distance_from_center / (max_distance // 3))))
+            elif distance_from_center <= max_distance // 1.5:
+                # Mid layer
+                opacity = int(120 * (1 - (distance_from_center / (max_distance // 1.5))))
+            else:
+                # Outer glow
+                opacity = int(60 * (1 - (distance_from_center / max_distance)))
             
             if opacity > 0:
                 gleam_color = (255, 255, 255, opacity)
                 
-                # Draw vertical line from top to bottom of entire frame
+                # Draw perfect vertical line covering entire card height
                 gleam_draw.rectangle([
-                    (gleam_x + i, frame_y),
-                    (gleam_x + i + 1, frame_y + frame_height)
+                    (gleam_x + i, card_y),
+                    (gleam_x + i + 1, card_y + card_height)
                 ], fill=gleam_color)
         
-        # Apply the gleam overlay to the main image
+        # Apply the gleam overlay with perfect blending
         img = Image.alpha_composite(img, gleam_overlay)
 
-        # Add server banner/icon in the background if available
-        try:
-            if guild_id and guild_id != 0:
-                # Try to get guild from bot to access icon
-                if hasattr(self, 'bot') and self.bot and hasattr(self.bot, 'get_guild'):
-                    guild = self.bot.get_guild(guild_id)
-                    if guild and guild.icon:
-                        # Download and add guild icon as background element
-                        import aiohttp
-                        async with aiohttp.ClientSession() as session:
-                            icon_url = str(guild.icon.url)
-                            async with session.get(icon_url) as resp:
-                                if resp.status == 200:
-                                    icon_data = await resp.read()
-                                    guild_icon = Image.open(io.BytesIO(icon_data))
-                                    
-                                    # Resize and position guild icon in background
-                                    icon_size = 150
-                                    guild_icon = guild_icon.resize((icon_size, icon_size), Image.Resampling.LANCZOS)
-                                    guild_icon = guild_icon.convert('RGBA')
-                                    
-                                    # Create semi-transparent version
-                                    icon_alpha = guild_icon.copy()
-                                    icon_alpha.putalpha(60)  # Very subtle
-                                    
-                                    # Position icon in background
-                                    icon_x = screenshot_width - icon_size - 20
-                                    icon_y = 20
-                                    img.paste(icon_alpha, (icon_x, icon_y), icon_alpha)
-                                    print(f"DEBUG: Added guild icon to winner display")
-                                else:
-                                    print(f"DEBUG: Failed to download guild icon, status: {resp.status}")
-                    else:
-                        print(f"DEBUG: Guild {guild_id} not found or has no icon")
-                else:
-                    print(f"DEBUG: Bot instance not available for guild icon access")
-        except Exception as e:
-            print(f"DEBUG: Could not add guild icon: {e}")
-
-        # Draw yellow "WINNER!" text at the bottom with stars (exactly like reference image)
+        # Add perfect text alignment and positioning
         draw = ImageDraw.Draw(img)
         
-        winner_text = "⭐⭐⭐ WINNER! ⭐⭐⭐"
+        # Load premium fonts for perfect text rendering
         try:
-            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 32)
+            # Large font for WINNER text
+            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 48)
+            # Medium font for congratulations
+            congrats_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 24)
         except:
             winner_font = ImageFont.load_default()
-
-        # Position winner text at bottom
+            congrats_font = ImageFont.load_default()
+        
+        # Calculate perfect text positioning below the card
+        text_area_y = card_y + card_height + 20  # Start text below card with spacing
+        
+        # Create "WINNER!" text with perfect centering and golden glow
+        winner_text = "WINNER!"
         winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
         winner_width = winner_bbox[2] - winner_bbox[0]
-        winner_x = (screenshot_width - winner_width) // 2
-        winner_y = frame_y + frame_height + 15  # Just below the frame
-
-        # Draw winner text in bright yellow (exactly like reference)
-        draw.text((winner_x, winner_y), winner_text, fill=(255, 215, 0, 255), font=winner_font)  # Bright yellow/gold
-
-        # Draw congratulations text below winner text
+        winner_x = (screenshot_width - winner_width) // 2  # Perfect horizontal center
+        winner_y = text_area_y
+        
+        # Draw multiple layers for golden glow effect
+        glow_offsets = [(-3, -3), (-3, 0), (-3, 3), (0, -3), (0, 3), (3, -3), (3, 0), (3, 3)]
+        for offset_x, offset_y in glow_offsets:
+            draw.text((winner_x + offset_x, winner_y + offset_y), winner_text, 
+                     fill=(255, 215, 0, 120), font=winner_font)  # Golden glow
+        
+        # Draw main winner text with perfect golden color
+        draw.text((winner_x, winner_y), winner_text, fill=(255, 223, 0, 255), font=winner_font)
+        
+        # Create "CONGRATULATIONS!" text with perfect centering
         congrats_text = "CONGRATULATIONS!"
-        try:
-            congrats_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 18)
-        except:
-            congrats_font = ImageFont.load_default()
-
         congrats_bbox = draw.textbbox((0, 0), congrats_text, font=congrats_font)
         congrats_width = congrats_bbox[2] - congrats_bbox[0]
-        congrats_x = (screenshot_width - congrats_width) // 2
-        congrats_y = winner_y + 40  # Position below winner text
+        congrats_x = (screenshot_width - congrats_width) // 2  # Perfect horizontal center
+        congrats_y = winner_y + 60  # Positioned below winner text
+        
+        # Draw subtle glow for congratulations text
+        for offset_x, offset_y in [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]:
+            draw.text((congrats_x + offset_x, congrats_y + offset_y), congrats_text, 
+                     fill=(200, 200, 200, 80), font=congrats_font)  # Subtle glow
+        
+        # Draw main congratulations text
+        draw.text((congrats_x, congrats_y), congrats_text, fill=(240, 240, 240, 255), font=congrats_font)
 
-        # Draw congratulations in white
-        draw.text((congrats_x, congrats_y), congrats_text, fill=(255, 255, 255, 255), font=congrats_font)
-
-        print(f"DEBUG: Finished drawing winner card screenshot")
+        print(f"DEBUG: Finished creating perfect winner card screenshot")
 
         # Convert to bytes
         buffer = io.BytesIO()
