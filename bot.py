@@ -13707,68 +13707,7 @@ async def slash_add_nitro_gift(interaction: discord.Interaction, gift_link: str)
     
     await interaction.followup.send(embed=embed, ephemeral=True)
 
-@bot.tree.command(name="nitro-stats", description="View Nitro gambling statistics")
-async def slash_nitro_stats(interaction: discord.Interaction):
-    """View Nitro gambling statistics"""
-    # Check license enforcement first
-    licensed, license_embed, license_view = check_license_status(interaction)
-    if not licensed:
-        if license_view and license_embed:
-            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
-        elif license_embed:
-            await interaction.response.send_message(embed=license_embed, ephemeral=True)
-        return
-    
-    # Defer interaction only if not already responded
-    if not interaction.response.is_done():
-        await interaction.response.defer(ephemeral=True)
-    
-    stats = nitro_gambling_system.get_gambling_stats()
-    guild_stats = nitro_gambling_system.get_gambling_stats(interaction.guild_id)
-    gift_count = nitro_gambling_system.get_gift_count()
-    daily_stats = nitro_gambling_system.get_daily_stats(interaction.user.id, interaction.guild_id)
-    
-    embed = discord.Embed(
-        title="📊 Nitro Gambling Statistics",
-        description="Global and server-specific Nitro gambling statistics",
-        color=0x5865f2
-    )
-    
-    embed.add_field(
-        name="🌍 Global Statistics",
-        value=f"**Total Games:** {stats.get('total_games', 0)}\n**Gifts Won:** {stats.get('total_gifts_won', 0)}\n**Available Stock:** {gift_count}",
-        inline=True
-    )
-    
-    embed.add_field(
-        name=f"🏠 {interaction.guild.name}",
-        value=f"**Server Games:** {guild_stats.get('total_games', 0)}\n**Server Wins:** {guild_stats.get('total_gifts_won', 0)}\n**Win Rate:** {(guild_stats.get('total_gifts_won', 0) / max(guild_stats.get('total_games', 1), 1) * 100):.1f}%",
-        inline=True
-    )
-    
-    # Add daily limit information
-    embed.add_field(
-        name="📅 Daily Limits (Per User)",
-        value=f"**Your Coinflip Attempts:** {daily_stats.get('coinflip_attempts', 0)}/1\n**Your Number Guess Attempts:** {daily_stats.get('number_guess_attempts', 0)}/1\n**Reset Time:** {daily_stats.get('reset_time', 'Unknown')}",
-        inline=False
-    )
-    
-    # Add minimum bet requirements information
-    embed.add_field(
-        name="💰 Minimum Bet Requirements",
-        value="**Coinflip:** 0.001 BTC or 0.01 ETH\n**Number Guess:** 0.001 BTC or 0.01 ETH\n**Range:** 1-10 (Number Guessing)",
-        inline=False
-    )
-    
-    if stats.get('total_games', 0) > 0:
-        global_win_rate = (stats.get('total_gifts_won', 0) / stats.get('total_games', 1)) * 100
-        embed.add_field(
-            name="🎯 Performance Metrics",
-            value=f"**Global Win Rate:** {global_win_rate:.1f}%\n**Most Popular Game:** Coinflip\n**Average Games per Server:** {stats.get('total_games', 0) // max(len(bot.guilds), 1)}",
-            inline=False
-        )
-    
-    await interaction.followup.send(embed=embed, ephemeral=True)
+# Removed nitro-stats command to stay under Discord's 100 command limit
 
 # ==================== GIFT DROP SYSTEM COMMANDS ====================
 
