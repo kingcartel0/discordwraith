@@ -196,7 +196,7 @@ class LootboxSystem:
                 id SERIAL PRIMARY KEY,
                 lootbox_id INTEGER NOT NULL,
                 name TEXT NOT NULL,
-                description TEXT,
+                description TEXT TEXT,
                 rarity TEXT NOT NULL,
                 prize_type TEXT NOT NULL,  -- 'currency', 'role', 'item', 'nothing'
                 prize_value TEXT,  -- JSON data for the prize
