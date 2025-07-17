@@ -14230,10 +14230,35 @@ async def test_prize_confirmation(interaction: discord.Interaction, user: discor
             await interaction.followup.send(embed=embed, ephemeral=True)
             
         else:
+            # Try to get the user to check the specific error
+            try:
+                # Test if we can access the user
+                test_user = await bot.fetch_user(user.id)
+                if test_user:
+                    error_reason = "User has DMs disabled or has blocked the bot"
+                else:
+                    error_reason = "User not found"
+            except discord.NotFound:
+                error_reason = "User not found"
+            except discord.Forbidden:
+                error_reason = "User has DMs disabled or has blocked the bot"
+            except Exception as e:
+                error_reason = f"Unknown error: {str(e)}"
+            
             embed = discord.Embed(
                 title="❌ Test Failed",
-                description=f"Failed to send test prize confirmation to {user.mention}. User may have DMs disabled.",
+                description=f"Failed to send test prize confirmation to {user.mention}",
                 color=discord.Color.red()
+            )
+            embed.add_field(
+                name="Likely Cause",
+                value=error_reason,
+                inline=False
+            )
+            embed.add_field(
+                name="Troubleshooting",
+                value="• Ask the user to enable DMs from server members\n• Check if the user has blocked the bot\n• Verify the user is still in the server",
+                inline=False
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
             
