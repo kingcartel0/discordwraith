@@ -86,6 +86,8 @@ class PrizeDeliverySystem:
                     prize_name TEXT NOT NULL,
                     prize_description TEXT,
                     confirmation_method TEXT,  -- 'button', 'reaction', etc.
+                    screenshot_url TEXT,  -- URL to screenshot if provided
+                    notes TEXT,  -- Additional notes from user
                     confirmed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             ''')
@@ -598,6 +600,18 @@ class PrizeDeliverySystem:
                 screenshot_url = confirmation_data.get('screenshot_url')
                 notes = confirmation_data.get('notes')
 
+            # First, check if the columns exist and add them if they don't
+            try:
+                cursor.execute('''
+                    ALTER TABLE prize_confirmations 
+                    ADD COLUMN IF NOT EXISTS screenshot_url TEXT,
+                    ADD COLUMN IF NOT EXISTS notes TEXT
+                ''')
+                conn.commit()
+            except Exception as alter_error:
+                print(f"Note: Could not alter table (may already exist): {alter_error}")
+                # Continue anyway, the columns might already exist
+
             cursor.execute('''
                 INSERT INTO prize_confirmations 
                 (user_id, guild_id, prize_name, prize_description, confirmation_method, screenshot_url, notes)
@@ -635,7 +649,17 @@ class PrizeDeliverySystem:
                 return
 
             guild = self.bot.get_guild(guild_id)
+            if not guild:
+                print(f"Guild {guild_id} not found")
+                return
+
             user = self.bot.get_user(user_id)
+            if not user:
+                try:
+                    user = await self.bot.fetch_user(user_id)
+                except:
+                    print(f"User {user_id} not found")
+                    return
 
             embed = discord.Embed(
                 title="✅ Prize Confirmation Received",
