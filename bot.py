@@ -3381,21 +3381,11 @@ async def lootbox_reset_command(interaction: discord.Interaction, target_user: O
             lootbox_id = lootbox_config['id']
         
         # Reset daily limits
-        try:
-            success = await lootbox_system.reset_daily_limit(
-                user_to_reset.id, 
-                interaction.guild.id, 
-                lootbox_id
-            )
-        except Exception as e:
-            embed = discord.Embed(
-                title="❌ Database Error",
-                description=f"Failed to connect to database: {str(e)}\n\n"
-                           f"The PostgreSQL database may be sleeping. Please check the Database tab in Replit.",
-                color=discord.Color.red()
-            )
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            return
+        success = await lootbox_system.reset_daily_limit(
+            user_to_reset.id, 
+            interaction.guild.id, 
+            lootbox_id
+        )
         
         if success:
             embed = discord.Embed(
