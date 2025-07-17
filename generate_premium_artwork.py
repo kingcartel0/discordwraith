@@ -1,146 +1,109 @@
 #!/usr/bin/env python3
 """
-Generate AI artwork for Premium Case lootbox prizes using Gemini Pro API
+Generate AI artwork for Premium CARTEL Case prizes
 """
 
 import os
 import asyncio
-from google import genai
-from google.genai import types
-
-# Initialize Gemini AI client
-client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+import psycopg2
+from utils.ai_art_generator import AIArtGenerator
 
 async def generate_premium_artwork():
-    """Generate AI artwork for all Premium Case prizes"""
+    """Generate AI artwork for all Premium CARTEL Case prizes"""
     
-    # Define all Premium Case prizes with their artwork prompts
-    prizes = [
-        {
-            "name": "Small Currency Bonus",
-            "filename": "small_currency_bonus.png",
-            "prompt": "A small stack of golden coins with CARTEL branding, dark gaming theme with subtle glow effects, professional Discord-style design with dark background #36393F, golden accents #FAA61A, no text or logos"
-        },
-        {
-            "name": "Daily Streak Bonus", 
-            "filename": "daily_streak_bonus.png",
-            "prompt": "A fire flame symbol with golden currency coins, streak counter aesthetic, dark gaming theme with orange and gold colors, Discord-style background #36393F, no text or logos"
-        },
-        {
-            "name": "Medium Currency Pack",
-            "filename": "medium_currency_pack.png", 
-            "prompt": "Medium-sized treasure chest filled with diamond-shaped currency tokens, premium gaming aesthetic, dark background #36393F with diamond blue accents #5865F2, no text or logos"
-        },
-        {
-            "name": "Steam Gift Card $10",
-            "filename": "steam_gift_card_10.png",
-            "prompt": "Gaming controller with Steam-inspired aesthetic, blue and black color scheme, premium gift card design, dark background #36393F, gaming elements, no text or logos"
-        },
-        {
-            "name": "Discord Nitro Basic",
-            "filename": "discord_nitro_basic.png",
-            "prompt": "Discord Nitro premium badge with purple gradient, modern Discord UI design, premium subscription aesthetic, dark background #36393F, purple accents #5865F2, no text or logos"
-        },
-        {
-            "name": "Large Currency Pack",
-            "filename": "large_currency_pack.png",
-            "prompt": "Large treasure vault with overflowing golden currency, premium gambling aesthetic, dark background #36393F with bright golden glow effects #FAA61A, no text or logos"
-        },
-        {
-            "name": "Amazon Gift Card $15",
-            "filename": "amazon_gift_card_15.png",
-            "prompt": "Premium package delivery box with Amazon-style aesthetic, orange and black color scheme, gift card design, dark background #36393F, no text or logos"
-        },
-        {
-            "name": "Discord Nitro Premium",
-            "filename": "discord_nitro_premium.png",
-            "prompt": "Royal crown with Discord Nitro premium aesthetic, golden crown with purple gems, premium subscription design, dark background #36393F, royal purple and gold colors, no text or logos"
-        },
-        {
-            "name": "Steam Gift Card $25",
-            "filename": "steam_gift_card_25.png",
-            "prompt": "High-end gaming setup with Steam aesthetic, premium gaming hardware, blue and silver color scheme, dark background #36393F, no text or logos"
-        },
-        {
-            "name": "Cryptocurrency Bonus",
-            "filename": "cryptocurrency_bonus.png",
-            "prompt": "Bitcoin symbol with cryptocurrency aesthetic, golden Bitcoin coin with digital effects, blockchain theme, dark background #36393F, orange and gold accents, no text or logos"
-        },
-        {
-            "name": "Amazon Gift Card $50",
-            "filename": "amazon_gift_card_50.png",
-            "prompt": "Premium trophy-style package with Amazon aesthetic, golden trophy design, luxury gift card presentation, dark background #36393F, gold and orange colors, no text or logos"
-        },
-        {
-            "name": "Discord Nitro Premium (3 months)",
-            "filename": "discord_nitro_premium_3months.png",
-            "prompt": "Ultra-premium Discord crown with multiple gems, royal aesthetic, premium subscription design, dark background #36393F, royal purple and gold with diamond accents, no text or logos"
-        },
-        {
-            "name": "Ultimate Currency Jackpot",
-            "filename": "ultimate_currency_jackpot.png",
-            "prompt": "Massive gold treasure vault explosion with currency overflowing, jackpot aesthetic, golden explosion effects, dark background #36393F, brilliant gold and yellow effects #FAA61A, no text or logos"
-        }
-    ]
+    # Connect to database
+    conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+    cursor = conn.cursor()
     
-    # Create artwork directory if it doesn't exist
-    artwork_dir = "generated_artwork"
-    os.makedirs(artwork_dir, exist_ok=True)
+    # Get all prizes without artwork
+    cursor.execute('''
+        SELECT p.id, p.name, p.description, p.rarity
+        FROM lootbox_prizes p
+        JOIN lootbox_configs l ON p.lootbox_id = l.id
+        WHERE l.name = %s AND p.enabled = true 
+        AND (p.custom_image_url IS NULL OR p.custom_image_url = '')
+        ORDER BY p.rarity, p.name
+    ''', ('Premium CARTEL Case',))
     
-    print("🎨 Starting AI artwork generation for Premium Case prizes...")
-    print(f"📁 Artwork will be saved to: {artwork_dir}/")
+    prizes_without_artwork = cursor.fetchall()
+    print(f"🎨 Found {len(prizes_without_artwork)} prizes needing artwork")
     
-    successful_generations = 0
-    failed_generations = 0
+    # Initialize AI art generator
+    ai_generator = AIArtGenerator()
     
-    for i, prize in enumerate(prizes, 1):
+    # Generate artwork for each prize
+    for prize_id, name, description, rarity in prizes_without_artwork:
         try:
-            print(f"\n🖼️  Generating artwork {i}/{len(prizes)}: {prize['name']}")
+            print(f"🎯 Generating artwork for {rarity.upper()}: {name}")
             
-            # Generate artwork using Gemini 2.0 Flash with image generation capabilities
-            response = client.models.generate_content(
-                model="gemini-2.0-flash-preview-image-generation",
-                contents=prize["prompt"],
-                config=types.GenerateContentConfig(
-                    response_modalities=['TEXT', 'IMAGE']
-                )
-            )
+            # Create Discord-themed prompt
+            prompt = f"""
+            Create a premium Discord-themed artwork for '{name}' with the following specifications:
+            - Discord's official color scheme (#36393F dark background, #5865F2 blurple, #FAA61A gold accents)
+            - Modern, sleek design with no text, logos, or words whatsoever
+            - Gaming/technology aesthetic with abstract elements
+            - Rarity level: {rarity}
+            - Theme: {description}
+            - High quality, professional gaming artwork style
+            - Should represent the concept of '{name}' through visual elements only
+            - Discord Nitro premium aesthetic with gradients and modern UI elements
+            """
             
-            if response.candidates and response.candidates[0].content:
-                content = response.candidates[0].content
+            # Generate filename
+            filename = f"{name.lower().replace(' ', '_').replace('-', '_')}.png"
+            filepath = f"generated_artwork/{filename}"
+            
+            # Generate artwork
+            success = await ai_generator.generate_prize_artwork(prompt, filepath, rarity)
+            
+            if success:
+                # Update database with artwork reference
+                cursor.execute('''
+                    UPDATE lootbox_prizes 
+                    SET custom_image_url = %s 
+                    WHERE id = %s
+                ''', (filename, prize_id))
                 
-                # Save the generated image
-                for part in content.parts:
-                    if part.inline_data and part.inline_data.data:
-                        filepath = os.path.join(artwork_dir, prize["filename"])
-                        with open(filepath, 'wb') as f:
-                            f.write(part.inline_data.data)
-                        
-                        # Get file size for confirmation
-                        file_size = os.path.getsize(filepath)
-                        print(f"✅ Saved: {prize['filename']} ({file_size:,} bytes)")
-                        successful_generations += 1
-                        break
-                else:
-                    print(f"❌ Failed: No image data in response for {prize['name']}")
-                    failed_generations += 1
+                print(f"✅ Generated and saved: {filename}")
             else:
-                print(f"❌ Failed: No response content for {prize['name']}")
-                failed_generations += 1
+                print(f"❌ Failed to generate artwork for: {name}")
                 
         except Exception as e:
-            print(f"❌ Error generating artwork for {prize['name']}: {str(e)}")
-            failed_generations += 1
+            print(f"❌ Error generating artwork for {name}: {e}")
     
-    print(f"\n🎯 AI Artwork Generation Complete!")
-    print(f"✅ Successfully generated: {successful_generations}/{len(prizes)} artworks")
-    print(f"❌ Failed generations: {failed_generations}/{len(prizes)} artworks")
+    # Commit all database changes
+    conn.commit()
     
-    if successful_generations > 0:
-        print(f"📁 All artwork saved to: {artwork_dir}/")
-        print("🎨 Premium Case now has AI-generated artwork for enhanced visual appeal!")
+    # Check final artwork coverage
+    cursor.execute('''
+        SELECT COUNT(*) as total,
+               SUM(CASE WHEN p.custom_image_url IS NOT NULL AND p.custom_image_url != '' THEN 1 ELSE 0 END) as with_artwork
+        FROM lootbox_prizes p
+        JOIN lootbox_configs l ON p.lootbox_id = l.id
+        WHERE l.name = %s AND p.enabled = true
+    ''', ('Premium CARTEL Case',))
     
-    return successful_generations
+    total, with_artwork = cursor.fetchone()
+    coverage = (with_artwork / total * 100) if total > 0 else 0
+    
+    print(f"\n📊 Final Artwork Coverage:")
+    print(f"  Total prizes: {total}")
+    print(f"  With artwork: {with_artwork}")
+    print(f"  Coverage: {coverage:.1f}%")
+    
+    conn.close()
+    
+    # Show generated files
+    print(f"\n📁 Generated artwork files:")
+    if os.path.exists("generated_artwork"):
+        for filename in sorted(os.listdir("generated_artwork")):
+            if filename.endswith(".png"):
+                filepath = os.path.join("generated_artwork", filename)
+                size = os.path.getsize(filepath) / 1024  # KB
+                print(f"  {filename} ({size:.1f} KB)")
+
+async def main():
+    await generate_premium_artwork()
 
 if __name__ == "__main__":
-    asyncio.run(generate_premium_artwork())
+    asyncio.run(main())

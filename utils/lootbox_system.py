@@ -1,4 +1,3 @@
-# Modified code to add support for custom lootbox frame overlay with spinning animation in designated area
 import discord
 import asyncio
 import random
@@ -386,16 +385,6 @@ class LootboxSystem:
             # Convert datetime to ISO string for JSON serialization
             created_at = result[11].isoformat() if result[11] else None
 
-            # Handle prize_value - could be JSON string or plain text
-            prize_value = result[6] if result[6] else {}
-            if isinstance(prize_value, str):
-                try:
-                    # Try to parse as JSON first
-                    prize_value = json.loads(prize_value)
-                except json.JSONDecodeError:
-                    # If it fails, treat as plain text value
-                    prize_value = {'raw_value': prize_value}
-
             prizes.append({
                 'id': result[0],
                 'lootbox_id': result[1],
@@ -403,7 +392,7 @@ class LootboxSystem:
                 'description': result[3],
                 'rarity': result[4],
                 'prize_type': result[5],
-                'prize_value': prize_value,
+                'prize_value': json.loads(result[6]) if result[6] else {},
                 'custom_image_url': result[7],
                 'artwork_path': result[8],
                 'weight': result[9],
@@ -566,32 +555,11 @@ class LootboxSystem:
 
         return selected_prize
 
-    async def generate_spinning_animation(self, guild_id: int, lootbox_config: Dict, 
-                                        final_prize: Dict, prizes: List[Dict], 
-                                        custom_frame_url: str = None) -> Tuple[List[bytes], bytes]:
+    async def generate_spinning_animation(self, guild_id: int, lootbox_config: dict, 
+                                        final_prize: dict, prizes: List[dict]) -> Tuple[List[bytes], bytes]:
         """Generate high-quality frames for the spinning lootbox animation with AI artwork"""
         # Store guild ID for banner access
         self.current_guild_id = guild_id
-        self.current_lootbox_id = lootbox_config.get('id', 0)
-
-        print(f"DEBUG: Starting animation generation for lootbox: {lootbox_config.get('name', 'Unknown')}")
-
-        # Load custom frame if provided
-        custom_frame_image = None
-        if custom_frame_url:
-            try:
-                import requests
-                response = requests.get(custom_frame_url)
-                if response.status_code == 200:
-                    custom_frame_image = Image.open(io.BytesIO(response.content))
-                    custom_frame_image = custom_frame_image.convert('RGBA')
-                    # custom_frame_image = custom_frame_image.resize((frame_width, frame_height), Image.Resampling.LANCZOS) #Resize is done later to calculate dimensions
-                    print(f"DEBUG: Loaded custom frame from {custom_frame_url}")
-                else:
-                    print(f"DEBUG: Failed to load custom frame, status code: {response.status_code}")
-            except Exception as e:
-                print(f"DEBUG: Error loading custom frame: {e}")
-                custom_frame_image = None
 
         # Ensure AI artwork exists for all prizes including final prize
         all_prizes = list(prizes)
@@ -600,129 +568,98 @@ class LootboxSystem:
         await self.ai_artwork.ensure_artwork_exists(guild_id, lootbox_config.get('id', 0), all_prizes)
         print(f"DEBUG: Ensured AI artwork exists for {len(all_prizes)} prizes")
 
-        # Animation parameters - optimized for horizontal reel like reference image
-        frame_count = 60  # Smooth animation frames
-        
-        # Horizontal reel dimensions for Discord embed display
-        reel_width = 1000   # Wide enough for 6-7 cards visible
-        reel_height = 250   # Proper height for card display
-        frame_width = reel_width
-        frame_height = reel_height
-        
-        # Set dimensions for the reel system
-        self.reel_width = reel_width
-        self.reel_height = reel_height
-        self.item_width = 140  # Card width
-        self.item_spacing = 10  # Space between cards
-        
-        # Check if custom frame is provided
-        if custom_frame_image:
-            # Use custom frame dimensions and overlay area
-            frame_width = custom_frame_image.width
-            frame_height = custom_frame_image.height
-            # Define the black area coordinates for animation (adjust based on your frame)
-            animation_area = {
-                'x': 100,  # X position of black area
-                'y': 150,  # Y position of black area  
-                'width': 600,  # Width of black area
-                'height': 300  # Height of black area
-            }
-
-            reel_width = animation_area['width']
-            reel_height = animation_area['height']
-
-            custom_frame_image = custom_frame_image.resize((frame_width, frame_height), Image.Resampling.LANCZOS)
-        else:
-            # Default reel for horizontal spinning
-            animation_area = {
-                'x': 0,
-                'y': 0, 
-                'width': reel_width,
-                'height': reel_height
-            }
-
         frames = []
 
-        # Build horizontal reel with proper item distribution
+        # Optimized item pool for better performance and quality
         reel_items = []
-        for _ in range(120):  # Enough items for smooth scrolling
+        for _ in range(100):  # Reduced items for less blur and better performance
             if random.random() < 0.08:  # 8% chance to show the final prize
                 reel_items.append(final_prize)
             else:
                 reel_items.append(random.choice(prizes))
 
         # Ensure final prize is at the winning position
-        winning_position = 60  # Middle of the reel
+        winning_position = 50  # Middle of the reel
         if winning_position < len(reel_items):
             reel_items[winning_position] = final_prize
 
-        # Use the frame count set earlier for horizontal reel animation
+        # Reduced frame count for better quality and less blur
+        frame_count = 50  # Reduced for smoother rendering and less blur
 
-        # Create the horizontal reel frames
-        for frame_idx in range(frame_count):
-            progress = frame_idx / frame_count
-            
-            # Create base frame
-            if custom_frame_image:
-                # Start with custom frame as base
-                frame = custom_frame_image.copy()
-                # Create animation area within the frame
-                animation_frame = Image.new('RGBA', (animation_area['width'], animation_area['height']), (0, 0, 0, 255))
+        # Pre-calculate the final position where the winning prize should be centered
+        final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
+
+        # Track total distance traveled for smooth motion
+        total_distance = 0
+
+        for frame in range(frame_count):
+            # Calculate spin speed with improved easing
+            progress = frame / frame_count
+
+            # Ultra-smooth five-phase animation for seamless experience
+            if progress < 0.12:
+                # Initial acceleration phase - smoother start
+                speed_multiplier = 1.8 + (progress / 0.12) * 2.2  # Accelerate to 4.0x
+                eased_progress = progress / 0.12
+            elif progress < 0.45:
+                # Fast spinning phase with consistent speed
+                speed_multiplier = 4.0  # Faster consistent speed
+                eased_progress = 0.12 + (progress - 0.12) * 0.33
+            elif progress < 0.75:
+                # Gradual deceleration phase
+                decel_progress = (progress - 0.45) / 0.3
+                # Ultra-smooth deceleration curve
+                speed_multiplier = 4.0 * (1 - decel_progress * 0.65)  # Slow down to 1.4x
+                eased_progress = 0.45 + decel_progress * 0.3
+            elif progress < 0.92:
+                # Fine deceleration phase
+                fine_decel_progress = (progress - 0.75) / 0.17
+                # Smooth transition to final phase
+                speed_multiplier = 1.4 * (1 - fine_decel_progress * 0.8)  # Slow to 0.28x
+                eased_progress = 0.75 + fine_decel_progress * 0.17
             else:
-                # Default frame - horizontal reel background
-                frame = Image.new('RGBA', (reel_width, reel_height), (25, 30, 35, 255))
-                animation_frame = frame
-            
-            # Calculate horizontal scrolling offset based on progress
-            if progress < 0.15:  # Fast acceleration
-                offset = int(progress * 8 * self.item_width)
-            elif progress < 0.45:  # High speed spinning  
-                offset = int((progress - 0.15) * 20 * self.item_width) + int(0.15 * 8 * self.item_width)
-            elif progress < 0.75:  # Gradual deceleration
-                prev_offset = int(0.3 * 20 * self.item_width) + int(0.15 * 8 * self.item_width)
-                offset = prev_offset + int((progress - 0.45) * 4 * self.item_width)
-            elif progress < 0.92:  # Fine deceleration
-                prev_offset = int(0.3 * 20 * self.item_width) + int(0.15 * 8 * self.item_width) + int(0.3 * 4 * self.item_width)
-                offset = prev_offset + int((progress - 0.75) * 2 * self.item_width)
-            else:  # Precision landing - align winning prize with center
-                prev_offset = int(0.3 * 20 * self.item_width) + int(0.15 * 8 * self.item_width) + int(0.3 * 4 * self.item_width) + int(0.17 * 2 * self.item_width)
-                final_offset = (winning_position * (self.item_width + self.item_spacing)) - (reel_width // 2)
-                offset = prev_offset + int((progress - 0.92) / 0.08 * (final_offset - prev_offset))
+                # Final precision landing phase - ultra-smooth
+                land_progress = (progress - 0.92) / 0.08
+                # Ultra-smooth exponential ease-out
+                ease_curve = 1 - (1 - land_progress) ** 6
+                speed_multiplier = 0.28 * (1 - ease_curve)  # Nearly stop
+                eased_progress = 0.92 + land_progress * 0.08
 
-            # Draw selection indicator in center
-            animation_draw = ImageDraw.Draw(animation_frame)
-            center_x = (animation_area['width'] if custom_frame_image else reel_width) // 2
-            
-            # Draw selection line
-            if progress > 0.85:  # Golden selection indicator when stopping
-                animation_draw.line([(center_x, 0), (center_x, animation_area['height'] if custom_frame_image else reel_height)], 
-                                  fill=(255, 215, 0, 255), width=3)
+            # Calculate movement distance for this frame
+            item_total_width = self.item_width + self.item_spacing
+
+            if progress < 0.94:
+                # Normal spinning motion with ultra-smooth velocity
+                distance_increment = 35 * speed_multiplier
+                total_distance += distance_increment
+                offset = total_distance % (len(reel_items) * item_total_width)
             else:
-                animation_draw.line([(center_x, 0), (center_x, animation_area['height'] if custom_frame_image else reel_height)], 
-                                  fill=(255, 255, 255, 120), width=2)
+                # Final phase - ultra-precise positioning to winning position
+                land_progress = (progress - 0.94) / 0.06
+                # Ultra-smooth septic ease-out for perfect landing
+                ease_curve = 1 - (1 - land_progress) ** 7
 
-            # Draw items horizontally across the reel
-            for i, item in enumerate(reel_items):
-                x_pos = i * (self.item_width + self.item_spacing) - offset
-                
-                # Only draw items that are visible in the animation area
-                work_width = animation_area['width'] if custom_frame_image else reel_width
-                if -self.item_width < x_pos < work_width:
-                    await self.draw_item(animation_draw, item, x_pos, progress)
+                # Calculate current spinning position
+                current_offset = total_distance % (len(reel_items) * item_total_width)
 
-            # If using custom frame, composite the animation area onto the frame
-            if custom_frame_image:
-                frame.paste(animation_frame, (animation_area['x'], animation_area['y']), animation_frame)
-            
-            # Convert frame to bytes
-            buffer = io.BytesIO()
-            frame.save(buffer, format='PNG')
-            buffer.seek(0)
-            frames.append(buffer.getvalue())
+                # Find the closest path to the winning position with pixel-perfect accuracy
+                target_offset = final_offset % (len(reel_items) * item_total_width)
+
+                # Calculate the shortest path (considering wrapping)
+                diff = target_offset - current_offset
+                if diff > len(reel_items) * item_total_width / 2:
+                    diff -= len(reel_items) * item_total_width
+                elif diff < -len(reel_items) * item_total_width / 2:
+                    diff += len(reel_items) * item_total_width
+
+                # Ultra-smooth interpolation to final position
+                offset = current_offset + (diff * ease_curve)
+
+            frame_image = await self.create_reel_frame(reel_items, offset, progress, self.current_guild_id, lootbox_config.get('id', 0))
+            frames.append(frame_image)
 
         # Generate final screenshot when animation ends with winning card highlighted
         print(f"DEBUG: Creating final screenshot for prize: {final_prize['name']}")
-        final_offset = winning_position * (self.item_width + self.item_spacing)
         final_screenshot = await self.create_final_screenshot(reel_items, final_offset, final_prize, self.current_guild_id, lootbox_config.get('id', 0))
         print(f"DEBUG: Final screenshot created, size: {len(final_screenshot)} bytes")
 
@@ -796,7 +733,7 @@ class LootboxSystem:
 
             else:
                 # Artwork is taller than card - crop top/bottom
-                new_width = orig_width,
+                new_width = orig_width
                 new_height = int(orig_width / card_aspect)
 
                 # Center crop vertically
@@ -1189,7 +1126,7 @@ class LootboxSystem:
 
         # Add border
         border_color = (*self.hex_to_rgb(rarity['glow']), 255)
-        draw.rectangle([(0, 0), (card_width-1, card_height-1)], outline=border_color, width=3)
+        draw.rounded_rectangle([(0, 0), (card_width-1, card_height-1)], radius=15, outline=border_color, width=3)
 
         # Load fonts
         try:
@@ -1209,10 +1146,10 @@ class LootboxSystem:
         rarity_y = 20
 
         # Rarity background
-        draw.rectangle([
+        draw.rounded_rectangle([
             (rarity_x - 10, rarity_y - 5),
             (rarity_x + rarity_width + 10, rarity_y + 25)
-        ], fill=(0, 0, 0, 150))
+        ], radius=10, fill=(0, 0, 0, 150))
 
         draw.text((rarity_x, rarity_y), rarity_text, fill='white', font=subtitle_font)
 
@@ -1250,10 +1187,10 @@ class LootboxSystem:
             value_y = card_height - 60
 
             # Value background
-            draw.rectangle([
+            draw.rounded_rectangle([
                 (value_x - 15, value_y - 5),
                 (value_x + value_width + 15, value_y + 25)
-            ], fill=(*self.hex_to_rgb(rarity['glow']), 200))
+            ], radius=10, fill=(*self.hex_to_rgb(rarity['glow']), 200))
 
             draw.text((value_x, value_y), prize_value_text, fill='white', font=subtitle_font)
 
@@ -1399,18 +1336,23 @@ class LootboxSystem:
         card_width = self.item_width - 10  # Account for margins
         card_height = self.reel_height - 50  # Account for top/bottom margins
 
-        # Draw card background with rarity colors and rounded corners
+        # Draw card background with rarity colors
         card_rect = (card_x, card_y, card_x + card_width, card_y + card_height)
 
-        # Rarity background with rounded corners
-        self.draw_rounded_rectangle(draw, card_rect, radius=8, fill=(*self.hex_to_rgb(rarity['color']), 200))
+        # Rarity background with subtle gradient
+        draw.rounded_rectangle(card_rect, radius=12, 
+                             fill=(*self.hex_to_rgb(rarity['color']), 200))
 
         # Load and display AI artwork for ALL cards
         guild_id = getattr(self, 'current_guild_id', 0)
         lootbox_id = getattr(self, 'current_lootbox_id', 0)
 
         # First create a clean card background to prevent color flashing
-        draw._image.paste(Image.new('RGBA', (card_width, card_height), (25, 30, 40, 255)), (card_x, card_y))
+        draw.rounded_rectangle(
+            (card_x, card_y, card_x + card_width, card_y + card_height),
+            radius=8,
+            fill=(25, 30, 40, 255)  # Dark Discord background
+        )
 
         # Try to load AI artwork - simplified approach
         ai_artwork_displayed = False
@@ -1431,7 +1373,7 @@ class LootboxSystem:
                 # Paste AI artwork as background
                 draw._image.paste(ai_artwork, (card_x, card_y), ai_artwork)
                 ai_artwork_displayed = True
-
+                
         except Exception as e:
             print(f"DEBUG: AI artwork loading error: {e}")
 
@@ -1439,7 +1381,7 @@ class LootboxSystem:
         if not ai_artwork_displayed:
             # Simple rarity-based gradient without complex patterns
             rarity_color = self.hex_to_rgb(rarity.get('glow', '#FFD700'))
-
+            
             # Create simple vertical gradient
             for y in range(card_height):
                 alpha = int(100 + (50 * y / card_height))  # Gradually increase opacity
@@ -1469,17 +1411,7 @@ class LootboxSystem:
         rarity_x = card_x + (card_width - rarity_width) // 2
         rarity_y = card_y + 8
 
-        # Draw rarity oval background
-        rarity_oval_padding = 8
-        rarity_oval_rect = (
-            rarity_x - rarity_oval_padding, 
-            rarity_y - 4,
-            rarity_x + rarity_width + rarity_oval_padding, 
-            rarity_y + 18
-        )
-        self.draw_rounded_rectangle(draw, rarity_oval_rect, radius=12, fill=(*self.hex_to_rgb(rarity['glow']), 180))
-        
-        # Draw rarity text with shadow for better visibility
+        # Draw rarity text with shadow for better visibility - NO BACKGROUND OVAL
         draw.text((rarity_x + 1, rarity_y + 1), rarity_text, fill='black', font=rarity_font)  # Shadow
         draw.text((rarity_x, rarity_y), rarity_text, fill='white', font=rarity_font)
 
@@ -1494,22 +1426,12 @@ class LootboxSystem:
 
         # Ensure text fits within card boundaries
         max_text_width = card_width - 10  # 5px padding on each side
-
+        
         # Position name text at BOTTOM CENTER of card - ensure it fits
         name_x = card_x + (card_width - min(name_width, max_text_width)) // 2
         name_y = card_y + card_height - 40  # Higher up to leave space for description
 
-        # Draw prize name oval background
-        name_oval_padding = 6
-        name_oval_rect = (
-            name_x - name_oval_padding,
-            name_y - 3,
-            name_x + name_width + name_oval_padding,
-            name_y + 15
-        )
-        self.draw_rounded_rectangle(draw, name_oval_rect, radius=10, fill=(0, 0, 0, 120))
-
-        # Draw prize name with shadow
+        # Draw prize name with shadow - NO BACKGROUND OVAL
         draw.text((name_x + 1, name_y + 1), prize_name, fill='black', font=name_font)  # Shadow
         draw.text((name_x, name_y), prize_name, fill='white', font=name_font)
 
@@ -1523,50 +1445,39 @@ class LootboxSystem:
                 desc_bbox = draw.textbbox((0, 0), description, font=desc_font)
                 if desc_bbox[2] - desc_bbox[0] <= max_text_width:
                     break
-
+                
             desc_bbox = draw.textbbox((0, 0), description, font=desc_font)
             desc_width = desc_bbox[2] - desc_bbox[0]
-
+            
             # Position description text at BOTTOM CENTER, below name - ensure it fits
             desc_x = card_x + (card_width - min(desc_width, max_text_width)) // 2
             desc_y = min(name_y + 18, card_y + card_height - 15)  # Ensure it stays within card
-
-        # Draw description with shadow - NO BACKGROUND OVAL
+            
+            # Draw description with shadow - NO BACKGROUND OVAL
             draw.text((desc_x + 1, desc_y + 1), description, fill='black', font=desc_font)  # Shadow
             draw.text((desc_x, desc_y), description, fill=(180, 180, 180, 255), font=desc_font)
-
-        # Draw enhanced radial border AFTER artwork and text - this ensures it's always visible
-        # Multiple border layers for better visual appeal
-        rarity_glow = self.hex_to_rgb(rarity['glow'])
         
-        # Outer glow border
-        self.draw_rounded_rectangle(draw, card_rect, radius=8, outline=(*rarity_glow, 180), width=4)
+        # Draw frame border AFTER artwork and text - this ensures it's always visible
+        draw.rounded_rectangle(card_rect, radius=12, 
+                             outline=(*self.hex_to_rgb(rarity['glow']), 255), width=3)
         
-        # Inner sharp border
-        inner_rect = (card_x + 2, card_y + 2, card_x + card_width - 2, card_y + card_height - 2)
-        self.draw_rounded_rectangle(draw, inner_rect, radius=6, outline=(*rarity_glow, 255), width=2)
-        
-        # Innermost accent border  
-        accent_rect = (card_x + 4, card_y + 4, card_x + card_width - 4, card_y + card_height - 4)
-        self.draw_rounded_rectangle(draw, accent_rect, radius=4, outline=(255, 255, 255, 120), width=1)
-
         # Add yellow indicator at top of card when animation stops on winning card
         if progress > 0.95:  # Only when animation is nearly complete
             # Check if this card is centered in the reel (winning position)
             reel_center = self.reel_width // 2
             card_center = x + (self.item_width // 2)
-
+            
             # If card is centered (within a reasonable range), draw yellow indicator
             if abs(card_center - reel_center) < 20:  # Within 20 pixels of center
                 # Draw yellow indicator spanning entire card width at the top
                 indicator_height = 8
                 indicator_y = card_y - 2  # Slightly above the card
-
-                draw.rectangle([
+                
+                draw.rounded_rectangle([
                     (card_x, indicator_y),
                     (card_x + card_width, indicator_y + indicator_height)
-                ], fill=(255, 255, 0, 255))  # Bright yellow
-
+                ], radius=4, fill=(255, 255, 0, 255))  # Bright yellow
+        
         # Remove excessive cache clearing that's causing performance issues
         # await self.force_cache_clean()
 
@@ -1576,43 +1487,44 @@ class LootboxSystem:
             # Create gradient background image
             gradient_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
             gradient_draw = ImageDraw.Draw(gradient_img)
-
+            
             # Get rarity colors
             rarity_color = self.hex_to_rgb(rarity['glow'])
             dark_color = (max(0, rarity_color[0] - 100), max(0, rarity_color[1] - 100), max(0, rarity_color[2] - 100))
-
+            
             # Create vertical gradient
             for y in range(card_height):
                 # Calculate gradient position (0.0 to 1.0)
                 gradient_pos = y / card_height
-
+                
                 # Interpolate between dark and bright rarity color
                 r = int(dark_color[0] + (rarity_color[0] - dark_color[0]) * gradient_pos)
                 g = int(dark_color[1] + (rarity_color[1] - dark_color[1]) * gradient_pos)  
                 b = int(dark_color[2] + (rarity_color[2] - dark_color[2]) * gradient_pos)
-
+                
                 alpha = 200  # Semi-transparent
                 color = (r, g, b, alpha)
-
+                
                 gradient_draw.line([(0, y), (card_width, y)], fill=color)
-
+            
             # Add some geometric patterns for visual interest
             pattern_alpha = 30
             for i in range(0, card_width, 20):
                 gradient_draw.line([(i, 0), (i, card_height)], fill=(*rarity_color, pattern_alpha), width=1)
-
+            
             for i in range(0, card_height, 20):
                 gradient_draw.line([(0, i), (card_width, i)], fill=(*rarity_color, pattern_alpha), width=1)
-
+            
             # Paste gradient onto card
             draw._image.paste(gradient_img, (card_x, card_y), gradient_img)
             print(f"DEBUG: Created beautiful gradient background for rarity: {rarity['name']}")
-
+            
         except Exception as e:
             print(f"DEBUG: Error creating gradient background: {e}")
             # Fallback to simple solid color
-            draw.rectangle(
+            draw.rounded_rectangle(
                 (card_x, card_y, card_x + card_width, card_y + card_height),
+                radius=12, 
                 fill=(*self.hex_to_rgb(rarity['color']), 150)
             )
 
@@ -1656,65 +1568,6 @@ class LootboxSystem:
         """Convert hex color to RGB tuple"""
         hex_color = hex_color.lstrip('#')
         return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
-
-    def draw_rounded_rectangle(self, draw, bbox, radius=10, fill=None, outline=None, width=1):
-        """Draw a rounded rectangle using PIL standard methods"""
-        x1, y1, x2, y2 = bbox
-        
-        # Ensure coordinates are valid
-        if x2 <= x1 or y2 <= y1:
-            print(f"DEBUG: Invalid rectangle coordinates: ({x1}, {y1}, {x2}, {y2})")
-            return
-            
-        # Clamp radius to prevent issues
-        max_radius = min((x2 - x1) // 2, (y2 - y1) // 2)
-        radius = min(radius, max_radius)
-        
-        if radius <= 0:
-            # Fallback to regular rectangle
-            if fill:
-                draw.rectangle([x1, y1, x2, y2], fill=fill)
-            if outline:
-                draw.rectangle([x1, y1, x2, y2], outline=outline, width=width)
-            return
-        
-        # Main rectangle body
-        if fill:
-            draw.rectangle([x1, y1+radius, x2, y2-radius], fill=fill)
-            draw.rectangle([x1+radius, y1, x2-radius, y2], fill=fill)
-        
-        # Corner circles
-        if fill:
-            draw.ellipse([x1, y1, x1+2*radius, y1+2*radius], fill=fill)
-            draw.ellipse([x2-2*radius, y1, x2, y1+2*radius], fill=fill)
-            draw.ellipse([x1, y2-2*radius, x1+2*radius, y2], fill=fill)
-            draw.ellipse([x2-2*radius, y2-2*radius, x2, y2], fill=fill)
-        
-        # Outline with radial borders
-        if outline:
-            # Main rectangle edges
-            draw.line([x1+radius, y1, x2-radius, y1], fill=outline, width=width)
-            draw.line([x1+radius, y2, x2-radius, y2], fill=outline, width=width)
-            draw.line([x1, y1+radius, x1, y2-radius], fill=outline, width=width)
-            draw.line([x2, y1+radius, x2, y2-radius], fill=outline, width=width)
-            
-            # Enhanced corner arcs for radial borders
-            draw.arc([x1, y1, x1+2*radius, y1+2*radius], 180, 270, fill=outline, width=width)
-            draw.arc([x2-2*radius, y1, x2, y1+2*radius], 270, 360, fill=outline, width=width)
-            draw.arc([x1, y2-2*radius, x1+2*radius, y2], 90, 180, fill=outline, width=width)
-            draw.arc([x2-2*radius, y2-2*radius, x2, y2], 0, 90, fill=outline, width=width)
-            
-            # Add radial border effect
-            for i in range(1, 4):
-                inner_radius = max(1, radius - i*2)
-                if inner_radius > 0:
-                    opacity = max(50, 255 - i*60)
-                    if isinstance(outline, tuple) and len(outline) >= 3:
-                        radial_color = (*outline[:3], opacity)
-                        draw.arc([x1+i, y1+i, x1+2*inner_radius+i, y1+2*inner_radius+i], 180, 270, fill=radial_color, width=1)
-                        draw.arc([x2-2*inner_radius-i, y1+i, x2-i, y1+2*inner_radius+i], 270, 360, fill=radial_color, width=1)
-                        draw.arc([x1+i, y2-2*inner_radius-i, x1+2*inner_radius+i, y2-i], 90, 180, fill=radial_color, width=1)
-                        draw.arc([x2-2*inner_radius-i, y2-2*inner_radius-i, x2-i, y2-i], 0, 90, fill=radial_color, width=1)
 
     async def create_animated_gif(self, frames: List[bytes]) -> bytes:
         """Create high-quality animated GIF from frames"""
@@ -1916,11 +1769,8 @@ class LootboxSystem:
         # Set current guild ID for server banner access
         self.current_guild_id = guild_id
 
-        animation_frames, horizontal_reel_gif = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes, lootbox_config.get('custom_image_url'))
-        print(f"DEBUG: Animation generated - frames: {len(animation_frames)}, horizontal reel gif size: {len(horizontal_reel_gif) if horizontal_reel_gif else 0}")
-        
-        # Return just the horizontal reel animation (not combined with final screenshot)
-        animation_gif = horizontal_reel_gif
+        animation_frames, winner_gif = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes)
+        print(f"DEBUG: Animation generated - frames: {len(animation_frames)}, gif size: {len(winner_gif) if winner_gif else 0}")
 
         # Record opening - ensure all values are JSON serializable
         result_data = {
@@ -1947,13 +1797,13 @@ class LootboxSystem:
         result = {
             'lootbox_name': lootbox_config['name'],
             'prize': self._make_json_serializable(selected_prize),
-            'animation_gif': animation_gif,  # Keep this as bytes - horizontal reel only
+            'animation_gif': winner_gif,
             'cost_paid': cost,
             'currency': lootbox_config['cost_currency'],
             'remaining_opens': max_opens - opens_today - 1
         }
 
-        # Make entire result JSON serializable to prevent any datetime errors, but preserve animation_gif
+        # Make entire result JSON serializable to prevent any datetime errors
         result = self._make_json_serializable(result)
 
         print(f"DEBUG: Final result: {result}")
@@ -1993,29 +1843,10 @@ class LootboxSystem:
     async def award_prize(self, user_id: int, guild_id: int, prize: dict):
         """Award the selected prize to the user with comprehensive delivery system"""
         try:
-            # Fix prize_value structure for display compatibility
-            if 'prize_value' in prize and isinstance(prize['prize_value'], dict):
-                if 'raw_value' in prize['prize_value'] and 'amount' not in prize['prize_value']:
-                    # Extract numeric amount from raw_value (e.g., "7.50 CARTEL Dollars" -> 7.50)
-                    raw_value = prize['prize_value']['raw_value']
-                    try:
-                        # Extract numeric portion from raw_value
-                        import re
-                        amount_match = re.search(r'(\d+\.?\d*)', str(raw_value))
-                        if amount_match:
-                            prize['prize_value']['amount'] = float(amount_match.group(1))
-                            prize['prize_value']['currency'] = raw_value.replace(amount_match.group(1), '').strip()
-                        else:
-                            prize['prize_value']['amount'] = 0.0
-                            prize['prize_value']['currency'] = str(raw_value)
-                    except:
-                        prize['prize_value']['amount'] = 0.0
-                        prize['prize_value']['currency'] = str(raw_value)
-
             # Initialize prize delivery system
             from utils.prize_delivery_system import PrizeDeliverySystem
             prize_delivery = PrizeDeliverySystem(self.bot)
-
+            
             # Use the comprehensive prize delivery system
             success = await prize_delivery.deliver_prize(
                 user_id=user_id,
@@ -2024,16 +1855,16 @@ class LootboxSystem:
                 lootbox_id=prize.get('lootbox_id'),
                 prize_id=prize.get('id')
             )
-
+            
             # Fallback to original system if delivery fails
             if not success:
                 await self.fallback_prize_award(user_id, guild_id, prize)
-
+                
         except Exception as e:
             print(f"❌ Error in comprehensive prize delivery: {e}")
             # Fallback to original system
             await self.fallback_prize_award(user_id, guild_id, prize)
-
+            
     async def fallback_prize_award(self, user_id: int, guild_id: int, prize: dict):
         """Fallback prize awarding system"""
         if prize['prize_type'] == 'currency':
@@ -2167,31 +1998,16 @@ class LootboxSystem:
     def _make_json_serializable(self, obj):
         """Convert objects to JSON-serializable format"""
         from datetime import datetime, date
-        from decimal import Decimal
-        import uuid
-        
-        if obj is None:
-            return None
-        elif isinstance(obj, (datetime, date)):
+        if isinstance(obj, (datetime, date)):
             return obj.isoformat()
-        elif isinstance(obj, Decimal):
-            return float(obj)
-        elif isinstance(obj, uuid.UUID):
-            return str(obj)
-        elif isinstance(obj, bytes):
-            return obj.decode('utf-8', errors='ignore')
         elif isinstance(obj, dict):
-            # Skip animation_gif to preserve bytes data
-            return {str(k): self._make_json_serializable(v) if k != 'animation_gif' else v for k, v in obj.items()}
+            return {k: self._make_json_serializable(v) for k, v in obj.items()}
         elif isinstance(obj, (list, tuple)):
             return [self._make_json_serializable(item) for item in obj]
         elif hasattr(obj, '__dict__'):
             return self._make_json_serializable(obj.__dict__)
-        elif isinstance(obj, (str, int, float, bool)):
-            return obj
         else:
-            # For any other type, convert to string
-            return str(obj)
+            return obj
 
     async def record_opening(self, user_id: int, guild_id: int, lootbox_id: int, 
                            prize_id: int, cost_paid: float, result_data: dict):
@@ -2201,56 +2017,25 @@ class LootboxSystem:
         conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
 
-        try:
-            # Make result_data JSON serializable
-            serializable_result_data = self._make_json_serializable(result_data)
-            
-            # Validate JSON serialization
-            json_string = json.dumps(serializable_result_data)
-            
-            # Test deserialization to ensure it's valid
-            json.loads(json_string)
-            
-            # Record the opening
-            cursor.execute('''
-                INSERT INTO lootbox_history 
-                (user_id, guild_id, lootbox_id, prize_id, cost_paid, result_data)
-                VALUES (%s, %s, %s, %s, %s, %s)
-            ''', (user_id, guild_id, lootbox_id, prize_id, cost_paid, json_string))
+        # Make result_data JSON serializable
+        serializable_result_data = self._make_json_serializable(result_data)
 
-            # Update daily limit
-            cursor.execute('''
-                UPDATE lootbox_daily_limits 
-                SET opens_today = opens_today + 1
-                WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
-            ''', (user_id, guild_id, lootbox_id))
+        # Record the opening
+        cursor.execute('''
+            INSERT INTO lootbox_history 
+            (user_id, guild_id, lootbox_id, prize_id, cost_paid, result_data)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        ''', (user_id, guild_id, lootbox_id, prize_id, cost_paid, json.dumps(serializable_result_data)))
 
-            conn.commit()
-            
-        except json.JSONDecodeError as e:
-            print(f"JSON serialization error: {e}")
-            print(f"Problematic data: {result_data}")
-            # Store without result_data to avoid breaking the system
-            cursor.execute('''
-                INSERT INTO lootbox_history 
-                (user_id, guild_id, lootbox_id, prize_id, cost_paid, result_data)
-                VALUES (%s, %s, %s, %s, %s, %s)
-            ''', (user_id, guild_id, lootbox_id, prize_id, cost_paid, '{}'))
-            
-            cursor.execute('''
-                UPDATE lootbox_daily_limits 
-                SET opens_today = opens_today + 1
-                WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
-            ''', (user_id, guild_id, lootbox_id))
-            
-            conn.commit()
-            
-        except Exception as e:
-            print(f"Database error in record_opening: {e}")
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
+        # Update daily limit
+        cursor.execute('''
+            UPDATE lootbox_daily_limits 
+            SET opens_today = opens_today + 1
+            WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
+        ''', (user_id, guild_id, lootbox_id))
+
+        conn.commit()
+        conn.close()
 
     async def get_user_history(self, user_id: int, guild_id: int, limit: int = 10) -> List[dict]:
         """Get user's lootbox opening history"""
@@ -2269,30 +2054,96 @@ class LootboxSystem:
             LIMIT %s
         ''', (user_id, guild_id, limit))
 
-        rows = cursor.fetchall()
+        results = cursor.fetchall()
         conn.close()
 
         history = []
-        for row in rows:
-            # Safe JSON parsing for result_data
-            try:
-                result_data = json.loads(row[7]) if row[7] else {}
-            except json.JSONDecodeError as e:
-                print(f"JSON parsing error in history for row {row[0]}: {e}")
-                result_data = {}
-            
-            history.append({
-                'id': row[0],
-                'user_id': row[1],
-                'guild_id': row[2],
-                'lootbox_id': row[3],
-                'prize_id': row[4],
-                'opened_at': row[5].isoformat() if row[5] else None,
-                'cost_paid': row[6],
-                'result_data': result_data,
-                'lootbox_name': row[8],
-                'prize_name': row[9],
-                'prize_rarity': row[10]
-            })
+        for result in results:
+            columns = [desc[0] for desc in cursor.description]
+            entry = dict(zip(columns, result))
+
+            # Convert datetime objects to ISO strings for JSON serialization
+            for key, value in entry.items():
+                if isinstance(value, datetime):
+                    entry[key] = value.isoformat()
+
+            if entry['result_data']:
+                entry['result_data'] = json.loads(entry['result_data'])
+            history.append(entry)
 
         return history
+
+    async def get_guild_lootboxes(self, guild_id: int) -> List[dict]:
+        """Get all lootboxes configured for a guild"""
+        import psycopg2
+
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+        cursor = conn.cursor()
+
+        cursor.execute('''
+            SELECT l.*, COUNT(p.id) as prize_count
+            FROM lootbox_configs l
+            LEFT JOIN lootbox_prizes p ON l.id = p.lootbox_id AND p.enabled = true
+            WHERE l.guild_id = %s AND l.enabled = true
+            GROUP BY l.id
+            ORDER BY l.name
+        ''', (guild_id,))
+
+        results = cursor.fetchall()
+        conn.close()
+
+        lootboxes = []
+        for result in results:
+            columns = [desc[0] for desc in cursor.description]
+            lootbox = dict(zip(columns, result))
+
+            # Convert datetime objects to ISO strings for JSON serialization
+            for key, value in lootbox.items():
+                if isinstance(value, datetime):
+                    lootbox[key] = value.isoformat()
+
+            lootboxes.append(lootbox)
+
+        return lootboxes
+
+    # Create opening message with spinning animation
+        opening_embed = discord.Embed(
+            title="Opening Lootbox",
+            description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...",
+            color=0xFFD700
+        )
+
+        # Map prize types to clean text icons
+        icon_mapping = {
+            'currency': '$',
+            'role': '@', 
+            'item': '*',
+            'nothing': 'X'
+        }
+
+        # Map prize types to clean text icons
+        icon_mapping = {
+            'currency': '$',
+            'role': '@', 
+            'item': '*',
+            'nothing': 'X'
+        }
+
+        frames = [
+                "Opening...",
+                "Spinning...", 
+                "Revealing...",
+                "Prize found!"
+            ]
+    async def on_error(self, interaction: discord.Interaction, error: Exception):
+        """Handles errors during command execution."""
+        message = await interaction.original_response()
+        if message:
+            try:
+                await message.edit(embed=discord.Embed(
+                    title="Error",
+                    description=f"Failed to display result: {str(e)}",
+                    color=0xFF0000
+                ))
+            except Exception as e:
+                print(f"Failed to edit message: {e}")
