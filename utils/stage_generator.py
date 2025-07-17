@@ -217,23 +217,23 @@ class StageGenerator:
         draw = ImageDraw.Draw(final_img)
         
         try:
-            # Try to load fonts with increased sizes for better readability
-            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 60)  # Increased from 48
-            congrats_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 32)  # Increased from 24
+            # Try to load fonts with much larger sizes for maximum readability
+            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 80)  # Increased from 60 to 80
+            congrats_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 48)  # Increased from 32 to 48
         except:
             # Fallback to default fonts
             winner_font = ImageFont.load_default()
             congrats_font = ImageFont.load_default()
         
-        # Winner text positioning with larger font
+        # Winner text positioning with much larger font
         winner_text = "🏆 WINNER! 🏆"
         winner_bbox = draw.textbbox((0, 0), winner_text, font=winner_font)
         winner_width = winner_bbox[2] - winner_bbox[0]
         winner_x = (700 - winner_width) // 2
-        winner_y = 15  # Slightly adjusted for larger text
+        winner_y = 5  # Adjusted for much larger text
         
         # Draw winner text with enhanced golden glow
-        for offset in [(3, 3), (2, 2), (1, 1), (0, 0)]:  # More glow layers for bigger text
+        for offset in [(4, 4), (3, 3), (2, 2), (1, 1), (0, 0)]:  # More glow layers for bigger text
             color = (255, 215, 0) if offset == (0, 0) else (139, 117, 0)
             draw.text((winner_x + offset[0], winner_y + offset[1]), winner_text, 
                      fill=color, font=winner_font)
@@ -243,10 +243,10 @@ class StageGenerator:
         congrats_bbox = draw.textbbox((0, 0), congrats_text, font=congrats_font)
         congrats_width = congrats_bbox[2] - congrats_bbox[0]
         congrats_x = (700 - congrats_width) // 2
-        congrats_y = card_y + card_height + 35  # Adjusted spacing for larger text
+        congrats_y = card_y + card_height + 40  # Adjusted spacing for larger text
         
         # Draw congratulations text with enhanced glow
-        for offset in [(2, 2), (1, 1), (0, 0)]:  # More glow for bigger text
+        for offset in [(3, 3), (2, 2), (1, 1), (0, 0)]:  # More glow for bigger text
             color = (255, 255, 255) if offset == (0, 0) else (100, 100, 100)
             draw.text((congrats_x + offset[0], congrats_y + offset[1]), congrats_text, 
                      fill=color, font=congrats_font)

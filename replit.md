@@ -123,14 +123,16 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
-- **2025-07-17**: Enhanced winner display text readability with increased font sizes
-  - Updated "WINNER!" text from 48px to 60px in stage generator for better visibility
-  - Updated "CONGRATULATIONS!" text from 24px to 32px in stage generator
-  - Enhanced glow effects with additional layers for improved text visibility
-  - Adjusted text positioning to accommodate larger fonts
-  - Verified fallback system uses even larger fonts (72px and 42px) for maximum readability
-  - Winner display now prominently shows golden "WINNER!" text at top and clear "CONGRATULATIONS!" text at bottom
-  - Changes active across all 142 Discord servers with improved user experience
+- **2025-07-17**: Maximized winner display text readability with dramatically increased font sizes
+  - Updated "WINNER!" text from 60px to 80px in stage generator for maximum visibility
+  - Updated "CONGRATULATIONS!" text from 32px to 48px in stage generator
+  - Enhanced fallback system with even larger fonts (96px and 56px) for outstanding readability
+  - Added additional glow layers for improved text visibility with larger fonts
+  - Adjusted text positioning to accommodate much larger fonts
+  - Fixed critical datetime error in prize confirmation system (datetime.datetime.now() to datetime.now())
+  - Prize confirmation notifications now properly sent to confirmation channels
+  - Winner display now shows prominently large golden "WINNER!" text at top and clear "CONGRATULATIONS!" text at bottom
+  - Changes active across all 142 Discord servers with dramatically improved user experience
 - **2025-07-17**: Fixed critical database error in prize confirmation system
   - Corrected SQL query to use existing columns instead of non-existent 'prize_description' column
   - Redesigned confirmation embed to be more compact with consolidated information in single "Details" field

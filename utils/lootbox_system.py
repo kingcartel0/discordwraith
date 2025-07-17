@@ -1086,36 +1086,36 @@ class LootboxSystem:
 
         # Load premium fonts for perfect text rendering
         try:
-            # Try to load a nice font - MUCH BIGGER FONTS FOR WINNER DISPLAY
-            title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 72)  # Increased from 48 to 72
-            subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu.ttf", 42)  # Increased from 24 to 42
+            # Try to load a nice font - MAXIMUM SIZE FONTS FOR WINNER DISPLAY
+            title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 96)  # Increased from 72 to 96
+            subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu.ttf", 56)  # Increased from 42 to 56
         except:
             # Fallback to default
             title_font = ImageFont.load_default()
             subtitle_font = ImageFont.load_default()
 
-        # Winner text positioning
+        # Winner text positioning with maximum size font
         winner_text = "🏆 WINNER! 🏆"
         winner_bbox = draw.textbbox((0, 0), winner_text, font=title_font)
         winner_width = winner_bbox[2] - winner_bbox[0]
         winner_x = (screenshot_width - winner_width) // 2
-        winner_y = 10  # Moved up slightly to accommodate larger text
+        winner_y = 5  # Adjusted for maximum size text
 
         # Draw winner text with golden glow
-        for offset in [(3, 3), (2, 2), (1, 1), (0, 0)]:  # Added more glow layers for bigger text
+        for offset in [(5, 5), (4, 4), (3, 3), (2, 2), (1, 1), (0, 0)]:  # More glow layers for bigger text
             color = (255, 215, 0) if offset == (0, 0) else (139, 117, 0)
             draw.text((winner_x + offset[0], winner_y + offset[1]), winner_text, 
                      fill=color, font=title_font)
 
-        # Congratulations text
+        # Congratulations text with maximum size font
         congrats_text = "CONGRATULATIONS!"
         congrats_bbox = draw.textbbox((0, 0), congrats_text, font=subtitle_font)
         congrats_width = congrats_bbox[2] - congrats_bbox[0]
         congrats_x = (screenshot_width - congrats_width) // 2
-        congrats_y = card_y + card_height + 20  # Adjusted spacing for larger text
+        congrats_y = card_y + card_height + 30  # Adjusted spacing for larger text
 
-        # Draw congratulations text
-        for offset in [(2, 2), (1, 1), (0, 0)]:  # Added more glow for bigger text
+        # Draw congratulations text with enhanced glow
+        for offset in [(4, 4), (3, 3), (2, 2), (1, 1), (0, 0)]:  # More glow for bigger text
             color = (255, 255, 255) if offset == (0, 0) else (100, 100, 100)
             draw.text((congrats_x + offset[0], congrats_y + offset[1]), congrats_text, 
                      fill=color, font=subtitle_font)
