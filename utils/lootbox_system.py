@@ -1669,7 +1669,7 @@ class LootboxSystem:
             draw.ellipse([x1, y2-2*radius, x1+2*radius, y2], fill=fill)
             draw.ellipse([x2-2*radius, y2-2*radius, x2, y2], fill=fill)
         
-        # Outline
+        # Outline with radial borders
         if outline:
             # Main rectangle edges
             draw.line([x1+radius, y1, x2-radius, y1], fill=outline, width=width)
@@ -1677,11 +1677,23 @@ class LootboxSystem:
             draw.line([x1, y1+radius, x1, y2-radius], fill=outline, width=width)
             draw.line([x2, y1+radius, x2, y2-radius], fill=outline, width=width)
             
-            # Corner arcs (simplified as lines)
+            # Enhanced corner arcs for radial borders
             draw.arc([x1, y1, x1+2*radius, y1+2*radius], 180, 270, fill=outline, width=width)
             draw.arc([x2-2*radius, y1, x2, y1+2*radius], 270, 360, fill=outline, width=width)
             draw.arc([x1, y2-2*radius, x1+2*radius, y2], 90, 180, fill=outline, width=width)
             draw.arc([x2-2*radius, y2-2*radius, x2, y2], 0, 90, fill=outline, width=width)
+            
+            # Add radial border effect
+            for i in range(1, 4):
+                inner_radius = max(1, radius - i*2)
+                if inner_radius > 0:
+                    opacity = max(50, 255 - i*60)
+                    if isinstance(outline, tuple) and len(outline) >= 3:
+                        radial_color = (*outline[:3], opacity)
+                        draw.arc([x1+i, y1+i, x1+2*inner_radius+i, y1+2*inner_radius+i], 180, 270, fill=radial_color, width=1)
+                        draw.arc([x2-2*inner_radius-i, y1+i, x2-i, y1+2*inner_radius+i], 270, 360, fill=radial_color, width=1)
+                        draw.arc([x1+i, y2-2*inner_radius-i, x1+2*inner_radius+i, y2-i], 90, 180, fill=radial_color, width=1)
+                        draw.arc([x2-2*inner_radius-i, y2-2*inner_radius-i, x2-i, y2-i], 0, 90, fill=radial_color, width=1)
 
     async def create_animated_gif(self, frames: List[bytes]) -> bytes:
         """Create high-quality animated GIF from frames"""
