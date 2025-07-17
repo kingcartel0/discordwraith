@@ -283,33 +283,14 @@ class LootboxOpenView(discord.ui.View):
                 except Exception as spin_error:
                     print(f"DEBUG: Error showing spinning animation: {spin_error}")
 
-            # Wait for animation to play if shown, then stop it
+            # Wait for animation to play and keep it displayed
             if animation_displayed:
-                print(f"DEBUG: Waiting for animation to play...")
-                await asyncio.sleep(7.0)  # Match actual animation duration (7.0s)
-
-                # Stop the spinning animation by removing the GIF
-                try:
-                    reveal_embed = discord.Embed(
-                        title="🎰 REVEALING WINNER...",
-                        description="Processing your prize...",
-                        color=0x5865F2
-                    )
-                    reveal_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-
-                    await message.edit(embed=reveal_embed, attachments=[])
-                    print(f"DEBUG: Stopped spinning animation, showing reveal message")
-
-                    # Brief pause for reveal effect
-                    await asyncio.sleep(2)
-
-                except Exception as e:
-                    print(f"DEBUG: Error stopping animation: {e}")
-
-                print(f"DEBUG: Animation complete, now showing winner...")
+                print(f"DEBUG: Spinning animation displayed successfully - keeping it visible")
+                return  # Stop here - only show the spinning animation
             else:
-                print(f"DEBUG: No animation displayed, proceeding to winner...")
-                await asyncio.sleep(1.0)
+                print(f"DEBUG: No animation displayed, showing immediate result")
+                await self.show_immediate_result(interaction, message, result)
+                return
 
             # Get prize information
             if not result or 'prize' not in result:
