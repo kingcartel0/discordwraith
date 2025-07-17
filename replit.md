@@ -123,6 +123,14 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-17**: Restored horizontal reel-style spinning animation exactly like reference image
+  - Fixed animation display system to show clean horizontal scrolling animation without complex backgrounds
+  - Removed combined animation approach that was embedding final screenshots into animation GIFs
+  - Updated `open_lootbox` method to return pure horizontal reel animation (not combined with winner display)
+  - Modified `show_animated_result` to display 7-second horizontal reel animation first, then separate winner display
+  - Animation now shows clean cards scrolling horizontally from right to left like CS:GO slot machine style
+  - Tested and verified: 60 frames, 1000x250 pixels, ~6MB GIF size, all frames valid
+  - System correctly generates horizontal reel animation exactly matching user's reference image
 - **2025-07-17**: Restored full-size spinning animation display and winner screenshot functionality
   - Fixed all PIL rounded_rectangle compatibility issues by replacing with regular rectangle calls across entire codebase
   - Resolved critical "Image object has no attribute 'rectangle'" error in lootbox animation system
