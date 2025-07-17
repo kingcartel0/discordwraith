@@ -449,33 +449,54 @@ class LootboxSystem:
         """Reset user's daily lootbox limit(s). If lootbox_id is None, resets all lootboxes."""
         import psycopg2
 
-        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
-        cursor = conn.cursor()
-
         try:
-            if lootbox_id is None:
-                # Reset all lootboxes for the user in this guild
-                cursor.execute('''
-                    UPDATE lootbox_daily_limits 
-                    SET opens_today = 0, last_reset_date = CURRENT_DATE
-                    WHERE user_id = %s AND guild_id = %s
-                ''', (user_id, guild_id))
+            database_url = os.environ.get('DATABASE_URL')
+            if not database_url:
+                print("ERROR: DATABASE_URL not set")
+                return False
+
+            conn = psycopg2.connect(database_url)
+            cursor = conn.cursor()
+
+            try:
+                if lootbox_id is None:
+                    # Reset all lootboxes for the user in this guild
+                    cursor.execute('''
+                        UPDATE lootbox_daily_limits 
+                        SET opens_today = 0, last_reset_date = CURRENT_DATE
+                        WHERE user_id = %s AND guild_id = %s
+                    ''', (user_id, guild_id))
+                else:
+                    # Reset specific lootbox
+                    cursor.execute('''
+                        UPDATE lootbox_daily_limits 
+                        SET opens_today = 0, last_reset_date = CURRENT_DATE
+                        WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
+                    ''', (user_id, guild_id, lootbox_id))
+
+                conn.commit()
+                print(f"Successfully reset daily limits for user {user_id} in guild {guild_id}")
+                return True
+
+            except Exception as e:
+                print(f"Error executing reset query: {e}")
+                return False
+            finally:
+                cursor.close()
+                conn.close()
+
+        except psycopg2.OperationalError as e:
+            if "endpoint is disabled" in str(e):
+                print(f"ERROR: Database endpoint is disabled. The PostgreSQL database needs to be reactivated.")
+                print(f"This can happen when the database goes to sleep due to inactivity.")
+                print(f"Please check the Replit Database tab and ensure the PostgreSQL database is active.")
+                return False
             else:
-                # Reset specific lootbox
-                cursor.execute('''
-                    UPDATE lootbox_daily_limits 
-                    SET opens_today = 0, last_reset_date = CURRENT_DATE
-                    WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
-                ''', (user_id, guild_id, lootbox_id))
-
-            conn.commit()
-            return True
-
+                print(f"Database connection error: {e}")
+                return False
         except Exception as e:
-            print(f"Error resetting daily limit: {e}")
+            print(f"Unexpected error resetting daily limit: {e}")
             return False
-        finally:
-            conn.close()
 
     async def select_prize(self, lootbox_id: int, user_id: int = None, guild_id: int = None) -> Optional[dict]:
         """Select a prize using properly normalized rarity distribution"""
