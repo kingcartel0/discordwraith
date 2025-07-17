@@ -600,9 +600,21 @@ class LootboxSystem:
         await self.ai_artwork.ensure_artwork_exists(guild_id, lootbox_config.get('id', 0), all_prizes)
         print(f"DEBUG: Ensured AI artwork exists for {len(all_prizes)} prizes")
 
-        # Animation parameters - optimized for performance
-        frame_count = 50  # Reduced from 60 for faster loading
-
+        # Animation parameters - optimized for horizontal reel like reference image
+        frame_count = 60  # Smooth animation frames
+        
+        # Horizontal reel dimensions for Discord embed display
+        reel_width = 1000   # Wide enough for 6-7 cards visible
+        reel_height = 250   # Proper height for card display
+        frame_width = reel_width
+        frame_height = reel_height
+        
+        # Set dimensions for the reel system
+        self.reel_width = reel_width
+        self.reel_height = reel_height
+        self.item_width = 140  # Card width
+        self.item_spacing = 10  # Space between cards
+        
         # Check if custom frame is provided
         if custom_frame_image:
             # Use custom frame dimensions and overlay area
@@ -621,11 +633,7 @@ class LootboxSystem:
 
             custom_frame_image = custom_frame_image.resize((frame_width, frame_height), Image.Resampling.LANCZOS)
         else:
-            # Default reel dimensions
-            reel_width = 800   # Reduced from 1200 for smaller files  
-            reel_height = 200  # Reduced from 300 for smaller files
-            frame_width = reel_width
-            frame_height = reel_height
+            # Default reel for horizontal spinning
             animation_area = {
                 'x': 0,
                 'y': 0, 
@@ -635,31 +643,25 @@ class LootboxSystem:
 
         frames = []
 
-        # Optimized item pool for better performance and quality
+        # Build horizontal reel with proper item distribution
         reel_items = []
-        for _ in range(100):  # Reduced items for less blur and better performance
+        for _ in range(120):  # Enough items for smooth scrolling
             if random.random() < 0.08:  # 8% chance to show the final prize
                 reel_items.append(final_prize)
             else:
                 reel_items.append(random.choice(prizes))
 
         # Ensure final prize is at the winning position
-        winning_position = 50  # Middle of the reel
+        winning_position = 60  # Middle of the reel
         if winning_position < len(reel_items):
             reel_items[winning_position] = final_prize
 
-        # Reduced frame count for better quality and less blur
-        frame_count = 50  # Reduced for smoother rendering and less blur
+        # Use the frame count set earlier for horizontal reel animation
 
-        # Pre-calculate the final position where the winning prize should be centered
-        final_offset = (winning_position * (self.item_width + self.item_spacing)) - (reel_width // 2)
-
-        # Track total distance traveled for smooth motion
-        total_distance = 0
-        item_width = self.item_width
-        item_spacing = self.item_spacing
-
+        # Create the horizontal reel frames
         for frame_idx in range(frame_count):
+            progress = frame_idx / frame_count
+            
             # Create base frame
             if custom_frame_image:
                 # Start with custom frame as base
@@ -667,44 +669,52 @@ class LootboxSystem:
                 # Create animation area within the frame
                 animation_frame = Image.new('RGBA', (animation_area['width'], animation_area['height']), (0, 0, 0, 255))
             else:
-                # Default frame creation
-                frame = Image.new('RGBA', (reel_width, reel_height), (30, 30, 30, 255))
+                # Default frame - horizontal reel background
+                frame = Image.new('RGBA', (reel_width, reel_height), (25, 30, 35, 255))
                 animation_frame = frame
-            # Calculate positions for this frame
-            progress = frame_idx / frame_count
-
-            # Determine working dimensions
-            work_width = animation_area['width'] if custom_frame_image else reel_width
-            work_height = animation_area['height'] if custom_frame_image else reel_height
-
-            # Create spinning motion with varying speeds
+            
+            # Calculate horizontal scrolling offset based on progress
             if progress < 0.15:  # Fast acceleration
-                offset = int(progress * 8 * item_width)
+                offset = int(progress * 8 * self.item_width)
             elif progress < 0.45:  # High speed spinning  
-                offset = int((progress - 0.15) * 20 * item_width) + int(0.15 * 8 * item_width)
+                offset = int((progress - 0.15) * 20 * self.item_width) + int(0.15 * 8 * self.item_width)
             elif progress < 0.75:  # Gradual deceleration
-                prev_offset = int(0.3 * 20 * item_width) + int(0.15 * 8 * item_width)
-                offset = prev_offset + int((progress - 0.45) * 4 * item_width)
+                prev_offset = int(0.3 * 20 * self.item_width) + int(0.15 * 8 * self.item_width)
+                offset = prev_offset + int((progress - 0.45) * 4 * self.item_width)
             elif progress < 0.92:  # Fine deceleration
-                prev_offset = int(0.3 * 20 * item_width) + int(0.15 * 8 * item_width) + int(0.3 * 4 * item_width)
-                offset = prev_offset + int((progress - 0.75) * 2 * item_width)
-            else:  # Precision landing
-                prev_offset = int(0.3 * 20 * item_width) + int(0.15 * 8 * item_width) + int(0.3 * 4 * item_width) + int(0.17 * 2 * item_width)
-                final_offset = (len(reel_items) // 2) * item_width  # Center on winning item
+                prev_offset = int(0.3 * 20 * self.item_width) + int(0.15 * 8 * self.item_width) + int(0.3 * 4 * self.item_width)
+                offset = prev_offset + int((progress - 0.75) * 2 * self.item_width)
+            else:  # Precision landing - align winning prize with center
+                prev_offset = int(0.3 * 20 * self.item_width) + int(0.15 * 8 * self.item_width) + int(0.3 * 4 * self.item_width) + int(0.17 * 2 * self.item_width)
+                final_offset = (winning_position * (self.item_width + self.item_spacing)) - (reel_width // 2)
                 offset = prev_offset + int((progress - 0.92) / 0.08 * (final_offset - prev_offset))
 
-            # Draw items on the animation area
+            # Draw selection indicator in center
             animation_draw = ImageDraw.Draw(animation_frame)
-            for i, item in enumerate(reel_items):
-                x_pos = (i * (item_width + item_spacing) - offset) % (len(reel_items) * (item_width+item_spacing))
+            center_x = (animation_area['width'] if custom_frame_image else reel_width) // 2
+            
+            # Draw selection line
+            if progress > 0.85:  # Golden selection indicator when stopping
+                animation_draw.line([(center_x, 0), (center_x, animation_area['height'] if custom_frame_image else reel_height)], 
+                                  fill=(255, 215, 0, 255), width=3)
+            else:
+                animation_draw.line([(center_x, 0), (center_x, animation_area['height'] if custom_frame_image else reel_height)], 
+                                  fill=(255, 255, 255, 120), width=2)
 
+            # Draw items horizontally across the reel
+            for i, item in enumerate(reel_items):
+                x_pos = i * (self.item_width + self.item_spacing) - offset
+                
                 # Only draw items that are visible in the animation area
-                if -item_width < x_pos < work_width:
+                work_width = animation_area['width'] if custom_frame_image else reel_width
+                if -self.item_width < x_pos < work_width:
                     await self.draw_item(animation_draw, item, x_pos, progress)
 
             # If using custom frame, composite the animation area onto the frame
             if custom_frame_image:
                 frame.paste(animation_frame, (animation_area['x'], animation_area['y']), animation_frame)
+            
+            # Convert frame to bytes
             buffer = io.BytesIO()
             frame.save(buffer, format='PNG')
             buffer.seek(0)
@@ -1525,9 +1535,20 @@ class LootboxSystem:
             draw.text((desc_x + 1, desc_y + 1), description, fill='black', font=desc_font)  # Shadow
             draw.text((desc_x, desc_y), description, fill=(180, 180, 180, 255), font=desc_font)
 
-        # Draw frame border AFTER artwork and text - this ensures it's always visible
-        # Use rectangle instead of rounded_rectangle for compatibility
-        draw.rectangle(card_rect, outline=(*self.hex_to_rgb(rarity['glow']), 255), width=3)
+        # Draw enhanced radial border AFTER artwork and text - this ensures it's always visible
+        # Multiple border layers for better visual appeal
+        rarity_glow = self.hex_to_rgb(rarity['glow'])
+        
+        # Outer glow border
+        self.draw_rounded_rectangle(draw, card_rect, radius=8, outline=(*rarity_glow, 180), width=4)
+        
+        # Inner sharp border
+        inner_rect = (card_x + 2, card_y + 2, card_x + card_width - 2, card_y + card_height - 2)
+        self.draw_rounded_rectangle(draw, inner_rect, radius=6, outline=(*rarity_glow, 255), width=2)
+        
+        # Innermost accent border  
+        accent_rect = (card_x + 4, card_y + 4, card_x + card_width - 4, card_y + card_height - 4)
+        self.draw_rounded_rectangle(draw, accent_rect, radius=4, outline=(255, 255, 255, 120), width=1)
 
         # Add yellow indicator at top of card when animation stops on winning card
         if progress > 0.95:  # Only when animation is nearly complete
