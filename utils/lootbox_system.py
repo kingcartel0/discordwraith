@@ -1841,7 +1841,32 @@ class LootboxSystem:
 
 
     async def award_prize(self, user_id: int, guild_id: int, prize: dict):
-        """Award the selected prize to the user"""
+        """Award the selected prize to the user with comprehensive delivery system"""
+        try:
+            # Initialize prize delivery system
+            from utils.prize_delivery_system import PrizeDeliverySystem
+            prize_delivery = PrizeDeliverySystem(self.bot)
+            
+            # Use the comprehensive prize delivery system
+            success = await prize_delivery.deliver_prize(
+                user_id=user_id,
+                guild_id=guild_id,
+                prize_data=prize,
+                lootbox_id=prize.get('lootbox_id'),
+                prize_id=prize.get('id')
+            )
+            
+            # Fallback to original system if delivery fails
+            if not success:
+                await self.fallback_prize_award(user_id, guild_id, prize)
+                
+        except Exception as e:
+            print(f"❌ Error in comprehensive prize delivery: {e}")
+            # Fallback to original system
+            await self.fallback_prize_award(user_id, guild_id, prize)
+            
+    async def fallback_prize_award(self, user_id: int, guild_id: int, prize: dict):
+        """Fallback prize awarding system"""
         if prize['prize_type'] == 'currency':
             from utils.fake_currency_system import FakeCurrencySystem
             fake_currency = FakeCurrencySystem()
