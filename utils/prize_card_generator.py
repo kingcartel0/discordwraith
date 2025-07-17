@@ -159,8 +159,8 @@ class PrizeCardGenerator:
         """Create a rounded rectangle mask"""
         mask = Image.new('L', image.size, 0)
         draw = ImageDraw.Draw(mask)
-        draw.rounded_rectangle([0, 0, image.size[0], image.size[1]], 
-                             radius=radius, fill=255)
+        draw.rectangle([0, 0, image.size[0], image.size[1]], 
+                      fill=255)
 
         result = Image.new('RGBA', image.size, (0, 0, 0, 0))
         result.paste(image, (0, 0))
@@ -181,9 +181,8 @@ class PrizeCardGenerator:
         # Draw multiple glow rings
         for i in range(intensity):
             alpha = int(255 * (intensity - i) / intensity * 0.3)
-            glow_draw.rounded_rectangle(
+            glow_draw.rectangle(
                 [i, i, glow_size[0] - i, glow_size[1] - i],
-                radius=self.corner_radius + i,
                 outline=(*glow_rgb, alpha),
                 width=2
             )
@@ -291,8 +290,8 @@ class PrizeCardGenerator:
                         # Create rounded rectangle mask for AI artwork
                         mask = Image.new('L', (self.card_width, self.card_height), 0)
                         mask_draw = ImageDraw.Draw(mask)
-                        mask_draw.rounded_rectangle([0, 0, self.card_width, self.card_height], 
-                                                  radius=self.corner_radius, fill=255)
+                        mask_draw.rectangle([0, 0, self.card_width, self.card_height], 
+                                            fill=255)
 
                         # Apply mask to AI artwork
                         ai_artwork.putalpha(mask)
@@ -349,10 +348,10 @@ class PrizeCardGenerator:
         border_width = 8 if rarity in ['legendary', 'mythic'] else 6  # Much thicker borders
         border_color = self.hex_to_rgb(colors['glow'])
 
-        draw.rounded_rectangle(
+        draw.rectangle(
             [border_width//2, border_width//2, 
              self.card_width - border_width//2, self.card_height - border_width//2],
-            radius=self.corner_radius,
+            
             outline=border_color,
             width=border_width
         )
@@ -385,8 +384,8 @@ class PrizeCardGenerator:
         bg_y2 = bg_y1 + bg_height
 
         # Draw rarity background with consistent styling and smaller radius for reduced height
-        draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
-                             radius=12, fill=self.hex_to_rgb(colors['accent']))
+        draw.rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
+                              fill=self.hex_to_rgb(colors['accent']))
 
         # Perfect mathematical centering for rarity text - calculate true center
         bg_center_x = bg_x1 + bg_width // 2
@@ -509,8 +508,8 @@ class PrizeCardGenerator:
             bg_y2 = bg_y1 + bg_height
 
             # Value background with smaller radius for cleaner look
-            draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
-                                 radius=6, fill=(0, 0, 0, 150))
+            draw.rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
+                                  fill=(0, 0, 0, 150))
 
             # Perfect mathematical centering for value text INSIDE the background oval
             font_ascent, font_descent = self.fonts['body'].getmetrics()
@@ -620,8 +619,8 @@ class PrizeCardGenerator:
                     # Create rounded rectangle mask for AI artwork
                     mask = Image.new('L', (self.card_width, self.card_height), 0)
                     mask_draw = ImageDraw.Draw(mask)
-                    mask_draw.rounded_rectangle([0, 0, self.card_width, self.card_height], 
-                                              radius=self.corner_radius, fill=255)
+                    mask_draw.rectangle([0, 0, self.card_width, self.card_height], 
+                                               fill=255)
 
                     # Apply mask to AI artwork
                     ai_artwork.putalpha(mask)
@@ -677,10 +676,10 @@ class PrizeCardGenerator:
         border_width = 8 if rarity in ['legendary', 'mythic'] else 6  # Much thicker borders
         border_color = self.hex_to_rgb(colors['glow'])
 
-        draw.rounded_rectangle(
+        draw.rectangle(
             [border_width//2, border_width//2, 
              self.card_width - border_width//2, self.card_height - border_width//2],
-            radius=self.corner_radius,
+            
             outline=border_color,
             width=border_width
         )
@@ -714,8 +713,8 @@ class PrizeCardGenerator:
         bg_y2 = bg_y1 + bg_height
 
         # Rarity background with consistent styling
-        draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
-                             radius=12, fill=self.hex_to_rgb(colors['accent']))
+        draw.rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
+                              fill=self.hex_to_rgb(colors['accent']))
 
         # Perfect mathematical centering for rarity text
         bg_center_x = bg_x1 + bg_width // 2
@@ -834,8 +833,8 @@ class PrizeCardGenerator:
             bg_y2 = bg_y1 + bg_height
 
             # Value background with smaller radius for cleaner look
-            draw.rounded_rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
-                                 radius=6, fill=(0, 0, 0, 150))
+            draw.rectangle([bg_x1, bg_y1, bg_x2, bg_y2],
+                                  fill=(0, 0, 0, 150))
 
             # Perfect mathematical centering for value text INSIDE the background oval
             font_ascent, font_descent = self.fonts['body'].getmetrics()
@@ -1167,7 +1166,7 @@ class PrizeCardGenerator:
             title_x = (showcase_width - title_width) // 2
 
             # Title background
-            draw.rounded_rectangle([title_x - 20, current_y, 
+            draw.rectangle([title_x - 20, current_y, 
                                    title_x + title_width + 20, current_y + title_height],
                                  radius=10, fill=self.hex_to_rgb(colors['primary']))
 
@@ -1193,11 +1192,11 @@ class PrizeCardGenerator:
                 mini_draw = ImageDraw.Draw(mini_card)
 
                 # Card background
-                mini_draw.rounded_rectangle([0, 0, mini_card_width, mini_card_height],
+                mini_draw.rectangle([0, 0, mini_card_width, mini_card_height],
                                           radius=10, fill=self.hex_to_rgb(colors['primary']))
 
                 # Border
-                mini_draw.rounded_rectangle([0, 0, mini_card_width, mini_card_height],
+                mini_draw.rectangle([0, 0, mini_card_width, mini_card_height],
                                           radius=10, outline=self.hex_to_rgb(colors['glow']), width=2)
 
                 # Prize name with perfect centering
