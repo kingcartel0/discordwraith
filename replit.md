@@ -130,9 +130,12 @@ STARCITIZEN_API_KEY=optional
   - Integrated AI artwork display in both spinning animation and winner display
   - Fixed JSON parsing errors and ensured proper database artwork path mapping
   - Enhanced prize card generation with Gemini AI artwork creation
+  - Added yellow indicator bar on top of winning card during animation end (85%+ progress)
+  - Fixed 'amount' error by adding robust handling for empty prize_value dictionaries
   - Maintained clean dark background with professional CS:GO-style aesthetics
   - Cards display: rarity name at top, prize name in center, description at bottom
   - Animation shows smooth horizontal reel scrolling with AI-generated prize artwork
+  - Winner indicator includes glowing yellow bar with rounded corners and glow effect
 - **2025-07-17**: Fixed critical DM delivery bug in prize confirmation system
   - Resolved 'ClientUser' object has no attribute 'send' error
   - Added proper user object validation to prevent bot-self confusion
