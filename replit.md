@@ -123,7 +123,7 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
-- **2025-07-17**: Complete PIL library compatibility fixes and lootbox system error resolution
+- **2025-07-17**: Restored full-size spinning animation display and winner screenshot functionality
   - Fixed all PIL rounded_rectangle compatibility issues by replacing with regular rectangle calls across entire codebase
   - Resolved critical "Image object has no attribute 'rectangle'" error in lootbox animation system
   - Fixed draw_item method to properly use ImageDraw objects instead of Image objects
@@ -135,7 +135,13 @@ STARCITIZEN_API_KEY=optional
   - Enhanced screenshot display system with proper data type conversion for image attachments
   - Fixed spinning animation display by preventing JSON serialization from corrupting animation_gif bytes data
   - Modified _make_json_serializable method to preserve animation_gif bytes while converting other fields
-  - Bot now runs without PIL-related errors and lootbox system fully operational with working animations and winner displays
+  - Fixed rounded rectangle coordinate validation to prevent "y1 must be greater than or equal to y0" errors
+  - Enhanced spinning animation to display in full Discord message embed area instead of small black rectangle
+  - Restored complete winner display functionality with professional gaming stage screenshots
+  - Fixed PIL compatibility issues and coordinate validation throughout lootbox system
+  - Enhanced embed descriptions and visual formatting for better user experience
+  - Spinning animation now shows full-size in Discord message area with proper embed formatting
+  - Winner display includes comprehensive prize information with rarity details and professional screenshots
 - **2025-07-17**: Server name price refresh system fixed and database verification completed
   - Fixed server name price refresh system - now updates cryptocurrency prices every 3 minutes as configured
   - Verified all 19 required database tables exist with proper indexes and functionality
