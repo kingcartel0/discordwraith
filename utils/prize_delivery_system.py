@@ -681,7 +681,7 @@ class PrizeDeliverySystem:
                     currency_name = currency_config.get_currency_name(guild_id)
                     prize_info += f"**Value:** {amount:.2f} {currency_name}\n"
             
-            prize_info += f"**Time:** <t:{int(datetime.datetime.now().timestamp())}:R>"
+            prize_info += f"**Time:** <t:{int(datetime.now().timestamp())}:R>"
             
             embed.add_field(
                 name="Details",
