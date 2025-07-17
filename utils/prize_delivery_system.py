@@ -205,9 +205,21 @@ class PrizeDeliverySystem:
     async def send_prize_dm(self, user_id: int, guild_id: int, prize_data: dict, delivery_success: bool):
         """Send DM to user about their prize"""
         try:
+            print(f"🔍 Attempting to send DM to user_id: {user_id}")
             user = self.bot.get_user(user_id)
             if not user:
-                return
+                print(f"🔍 User not in cache, fetching from API...")
+                user = await self.bot.fetch_user(user_id)
+            if not user:
+                print(f"❌ Could not find user {user_id}")
+                return False
+            
+            print(f"🔍 Found user: {user} (type: {type(user)})")
+            
+            # Verify this is actually a User object, not the bot itself
+            if hasattr(user, 'bot') and user.bot:
+                print(f"❌ Error: Got bot user instead of target user!")
+                return False
 
             guild = self.bot.get_guild(guild_id)
             guild_name = guild.name if guild else "Unknown Server"
