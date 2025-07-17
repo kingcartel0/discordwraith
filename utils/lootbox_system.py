@@ -1640,6 +1640,23 @@ class LootboxSystem:
         """Draw a rounded rectangle using PIL standard methods"""
         x1, y1, x2, y2 = bbox
         
+        # Ensure coordinates are valid
+        if x2 <= x1 or y2 <= y1:
+            print(f"DEBUG: Invalid rectangle coordinates: ({x1}, {y1}, {x2}, {y2})")
+            return
+            
+        # Clamp radius to prevent issues
+        max_radius = min((x2 - x1) // 2, (y2 - y1) // 2)
+        radius = min(radius, max_radius)
+        
+        if radius <= 0:
+            # Fallback to regular rectangle
+            if fill:
+                draw.rectangle([x1, y1, x2, y2], fill=fill)
+            if outline:
+                draw.rectangle([x1, y1, x2, y2], outline=outline, width=width)
+            return
+        
         # Main rectangle body
         if fill:
             draw.rectangle([x1, y1+radius, x2, y2-radius], fill=fill)
