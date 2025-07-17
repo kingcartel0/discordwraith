@@ -1108,13 +1108,37 @@ class LootboxSystem:
         """Create a fallback prize card with all the prize information when AI generation fails"""
         print(f"DEBUG: Creating fallback prize card for {final_prize.get('name', 'Unknown')}")
 
-        # Create card with rarity background
-        card_img = Image.new('RGBA', (card_width, card_height), (*self.hex_to_rgb(rarity['color']), 200))
+        # Try to load AI artwork first
+        ai_artwork = None
+        try:
+            artwork_path = final_prize.get('artwork_path')
+            if artwork_path and os.path.exists(artwork_path):
+                ai_artwork = Image.open(artwork_path)
+                ai_artwork = ai_artwork.convert('RGBA')
+                ai_artwork = ai_artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
+                print(f"DEBUG: Successfully loaded AI artwork from {artwork_path}")
+        except Exception as e:
+            print(f"DEBUG: Could not load AI artwork: {e}")
+
+        # Create card with darker rarity background like the animation
+        rarity_color = self.hex_to_rgb(rarity['color'])
+        darker_color = (max(0, rarity_color[0] - 80), max(0, rarity_color[1] - 80), max(0, rarity_color[2] - 80))
+        
+        if ai_artwork:
+            # Use AI artwork as background
+            card_img = ai_artwork.copy()
+            # Add dark overlay for text readability
+            overlay = Image.new('RGBA', (card_width, card_height), (*darker_color, 120))
+            card_img = Image.alpha_composite(card_img, overlay)
+        else:
+            # Use solid color background
+            card_img = Image.new('RGBA', (card_width, card_height), (*darker_color, 255))
+        
         draw = ImageDraw.Draw(card_img)
 
-        # Add border
-        border_color = (*self.hex_to_rgb(rarity['glow']), 255)
-        draw.rounded_rectangle([(0, 0), (card_width-1, card_height-1)], radius=15, outline=border_color, width=3)
+        # Add bright radial border like the animation
+        bright_color = (min(255, rarity_color[0] + 50), min(255, rarity_color[1] + 50), min(255, rarity_color[2] + 50))
+        draw.rounded_rectangle([(0, 0), (card_width-1, card_height-1)], radius=15, outline=(*bright_color, 255), width=3)
 
         # Load fonts
         try:
@@ -1324,16 +1348,41 @@ class LootboxSystem:
         card_width = self.item_width - 10  # Account for margins
         card_height = self.reel_height - 50  # Account for top/bottom margins
 
-        # Draw darker rarity color background - clean and simple like CS:GO
-        rarity_color = self.hex_to_rgb(rarity['color'])
-        darker_color = (max(0, rarity_color[0] - 80), max(0, rarity_color[1] - 80), max(0, rarity_color[2] - 80))
-        draw.rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
-                      fill=(*darker_color, 255))
+        # Try to load AI artwork first
+        ai_artwork = None
+        try:
+            artwork_path = item.get('artwork_path')
+            if artwork_path and os.path.exists(artwork_path):
+                ai_artwork = Image.open(artwork_path)
+                ai_artwork = ai_artwork.convert('RGBA')
+                ai_artwork = ai_artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
+                
+                # Create a new image for the card with artwork
+                card_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
+                card_img.paste(ai_artwork, (0, 0))
+                
+                # Add the card to the main image
+                draw._image.paste(card_img, (card_x, card_y), card_img)
+                
+                # Add dark overlay for text readability
+                rarity_color = self.hex_to_rgb(rarity['color'])
+                darker_color = (max(0, rarity_color[0] - 80), max(0, rarity_color[1] - 80), max(0, rarity_color[2] - 80))
+                overlay = Image.new('RGBA', (card_width, card_height), (*darker_color, 120))
+                draw._image.paste(overlay, (card_x, card_y), overlay)
+        except Exception as e:
+            ai_artwork = None
+            
+        if not ai_artwork:
+            # Draw darker rarity color background - clean and simple like CS:GO
+            rarity_color = self.hex_to_rgb(rarity['color'])
+            darker_color = (max(0, rarity_color[0] - 80), max(0, rarity_color[1] - 80), max(0, rarity_color[2] - 80))
+            draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
+                                  radius=12, fill=(*darker_color, 255))
 
         # Draw bright radial border around card
         bright_color = (min(255, rarity_color[0] + 50), min(255, rarity_color[1] + 50), min(255, rarity_color[2] + 50))
-        draw.rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
-                      outline=(*bright_color, 255), width=3)
+        draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
+                              radius=12, outline=(*bright_color, 255), width=3)
 
         # Load fonts
         try:
