@@ -911,18 +911,3 @@ class GuildConfigDatabase:
         except psycopg2.Error as e:
             logger.error(f"Error deleting guild config for guild {guild_id}: {e}")
             return False
- psycopg2.connect(self.database_url) as conn:
-                with conn.cursor() as cursor:
-                    cursor.execute('DELETE FROM guild_config WHERE guild_id = %s', (guild_id,))
-                    conn.commit()
-
-                    if cursor.rowcount > 0:
-                        logger.info(f"Deleted guild config for guild {guild_id}")
-                        return True
-                    else:
-                        logger.warning(f"No guild config found to delete for guild {guild_id}")
-                        return False
-
-        except psycopg2.Error as e:
-            logger.error(f"Error deleting guild config for guild {guild_id}: {e}")
-            return False
