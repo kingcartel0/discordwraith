@@ -72,6 +72,29 @@ class LootboxSystem:
             'mythic': 5.0
         }
 
+    def _safe_json_loads(self, json_str):
+        """Safely parse JSON string with error handling"""
+        try:
+            if not json_str:
+                return {}
+            
+            # Handle cases where the string might have extra characters
+            json_str = json_str.strip()
+            
+            # If it starts with a quote, try to find where the JSON ends
+            if json_str.startswith('"') and json_str.count('"') >= 2:
+                # Find the end of the first quoted string
+                end_quote = json_str.find('"', 1)
+                if end_quote > 0:
+                    json_str = json_str[1:end_quote]
+            
+            return json.loads(json_str)
+        except (json.JSONDecodeError, ValueError) as e:
+            print(f"JSON parsing error: {e}")
+            print(f"Raw string: {repr(json_str)}")
+            # Return empty dict as fallback
+            return {}
+
         # Advanced visual effects
         self.particle_effects = True
         self.dynamic_lighting = True
@@ -392,7 +415,7 @@ class LootboxSystem:
                 'description': result[3],
                 'rarity': result[4],
                 'prize_type': result[5],
-                'prize_value': json.loads(result[6]) if result[6] else {},
+                'prize_value': self._safe_json_loads(result[6]) if result[6] else {},
                 'custom_image_url': result[7],
                 'artwork_path': result[8],
                 'weight': result[9],
@@ -1848,7 +1871,7 @@ class LootboxSystem:
         )
 
         # Prize value
-        prize_value = json.loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
+        prize_value = self._safe_json_loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
         if prize['prize_type'] == 'currency':
             embed.add_field(
                 name="Prize Value",
@@ -1960,7 +1983,7 @@ class LootboxSystem:
                     entry[key] = value.isoformat()
 
             if entry['result_data']:
-                entry['result_data'] = json.loads(entry['result_data'])
+                entry['result_data'] = self._safe_json_loads(entry['result_data'])
             history.append(entry)
 
         return history
