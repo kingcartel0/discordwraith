@@ -123,6 +123,19 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-17**: Enhanced winner display text readability with increased font sizes
+  - Updated "WINNER!" text from 48px to 60px in stage generator for better visibility
+  - Updated "CONGRATULATIONS!" text from 24px to 32px in stage generator
+  - Enhanced glow effects with additional layers for improved text visibility
+  - Adjusted text positioning to accommodate larger fonts
+  - Verified fallback system uses even larger fonts (72px and 42px) for maximum readability
+  - Winner display now prominently shows golden "WINNER!" text at top and clear "CONGRATULATIONS!" text at bottom
+  - Changes active across all 142 Discord servers with improved user experience
+- **2025-07-17**: Fixed critical database error in prize confirmation system
+  - Corrected SQL query to use existing columns instead of non-existent 'prize_description' column
+  - Redesigned confirmation embed to be more compact with consolidated information in single "Details" field
+  - Enhanced error handling to prevent database column reference errors
+  - Improved confirmation system reliability for external prize verification
 - **2025-07-17**: Completed lootbox animation system with AI artwork integration and radial borders
   - Implemented clean horizontal reel animation exactly like CS:GO case openings
   - Added bright radial borders (12px radius) around all cards for consistent visual style

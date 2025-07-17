@@ -614,10 +614,10 @@ class PrizeDeliverySystem:
 
             cursor.execute('''
                 INSERT INTO prize_confirmations 
-                (user_id, guild_id, prize_name, prize_description, confirmation_method, screenshot_url, notes)
+                (user_id, guild_id, prize_name, prize_type, prize_value, screenshot_url, notes)
                 VALUES (%s, %s, %s, %s, %s, %s, %s)
             ''', (user_id, guild_id, prize_data.get('name', 'Unknown Prize'), 
-                  prize_data.get('description', 'No description'), confirmation_method, screenshot_url, notes))
+                  prize_data.get('prize_type', 'unknown'), str(prize_data.get('prize_value', {})), screenshot_url, notes))
 
             conn.commit()
             conn.close()
@@ -661,84 +661,53 @@ class PrizeDeliverySystem:
                     print(f"User {user_id} not found")
                     return
 
+            # Create compact, clean confirmation embed
             embed = discord.Embed(
-                title="✅ Prize Confirmation Received",
-                description=f"{user.mention} confirmed they received their prize!",
-                color=discord.Color.green()
+                title="✅ Prize Confirmed",
+                description=f"{user.mention} received **{prize_data.get('name', 'Unknown Prize')}**",
+                color=0x57F287  # Discord green
             )
 
+            # Single clean field with essential info
+            prize_info = f"**User:** {user.display_name}\n"
+            
+            # Add prize value if it's currency
+            if prize_data.get('prize_type') == 'currency':
+                prize_value = prize_data.get('prize_value', {})
+                if isinstance(prize_value, dict) and 'amount' in prize_value:
+                    amount = prize_value['amount']
+                    from utils.currency_config import CurrencyConfig
+                    currency_config = CurrencyConfig()
+                    currency_name = currency_config.get_currency_name(guild_id)
+                    prize_info += f"**Value:** {amount:.2f} {currency_name}\n"
+            
+            prize_info += f"**Time:** <t:{int(datetime.datetime.now().timestamp())}:R>"
+            
             embed.add_field(
-                name="👤 User",
-                value=f"{user.display_name} ({user.mention})",
-                inline=True
-            )
-
-            embed.add_field(
-                name="🎁 Prize",
-                value=f"**{prize_data.get('name', 'Unknown Prize')}**",
-                inline=True
-            )
-
-            embed.add_field(
-                name="📝 Description",
-                value=prize_data.get('description', 'No description'),
+                name="Details",
+                value=prize_info,
                 inline=False
             )
 
-            # Add prize type specific info
-            if prize_data.get('prize_type') == 'currency':
-                prize_value = prize_data.get('prize_value', {})
-                amount = prize_value.get('amount', 0)
-                from utils.currency_config import CurrencyConfig
-                currency_config = CurrencyConfig()
-                currency_name = currency_config.get_currency_name(guild_id)
-
-                embed.add_field(
-                    name="💰 Amount",
-                    value=f"{amount:,.8f} {currency_name}",
-                    inline=True
-                )
-
-            elif prize_data.get('external_prize'):
-                external = prize_data['external_prize']
-                embed.add_field(
-                    name="🎫 External Prize",
-                    value=f"**{external['prize_name']}**\nValue: ${external.get('prize_value', 0):.2f}",
-                    inline=True
-                )
-
-            embed.add_field(
-                name="⏰ Confirmed At",
-                value=f"<t:{int(datetime.now().timestamp())}:F>",
-                inline=True
-            )
-
-            # Add screenshot info if provided
+            # Add screenshot if provided (compact display)
             if confirmation_data and confirmation_data.get('screenshot_url'):
-                embed.add_field(
-                    name="📸 Screenshot Verification",
-                    value=f"[View Screenshot]({confirmation_data['screenshot_url']})",
-                    inline=False
-                )
                 embed.set_image(url=confirmation_data['screenshot_url'])
-                
+                embed.add_field(
+                    name="📸 Screenshot",
+                    value="Verification provided",
+                    inline=True
+                )
+
+            # Add notes if provided (compact display)
             if confirmation_data and confirmation_data.get('notes'):
                 embed.add_field(
-                    name="📝 User Notes",
-                    value=confirmation_data['notes'][:1000] + "..." if len(confirmation_data['notes']) > 1000 else confirmation_data['notes'],
-                    inline=False
+                    name="📝 Notes",
+                    value=confirmation_data['notes'][:100] + "..." if len(confirmation_data['notes']) > 100 else confirmation_data['notes'],
+                    inline=True
                 )
 
-            # Show verification method
-            verification_method = confirmation_data.get('verification_method', 'button') if confirmation_data else 'button'
-            embed.add_field(
-                name="🔍 Verification Method",
-                value=f"**{verification_method.title()}**{'📸' if verification_method == 'screenshot' else '✅'}",
-                inline=True
-            )
-
-            embed.set_thumbnail(url=user.display_avatar.url)
-            embed.set_footer(text=f"Prize Confirmation System • Guild: {guild.name}")
+            # Clean footer
+            embed.set_footer(text=f"ID: {guild_id}")
 
             await channel.send(embed=embed)
 
