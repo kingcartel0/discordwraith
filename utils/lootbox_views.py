@@ -284,14 +284,17 @@ class LootboxOpenView(discord.ui.View):
                 except Exception as spin_error:
                     print(f"DEBUG: Error showing spinning animation: {spin_error}")
 
-            # Wait for animation to play and keep it displayed
+            # Wait for animation to play, then show winner display
             if animation_displayed:
-                print(f"DEBUG: Spinning animation displayed successfully - keeping it visible")
-                return  # Stop here - only show the spinning animation
+                print(f"DEBUG: Waiting for animation to play...")
+                await asyncio.sleep(7.0)  # Let animation play for 7 seconds
+                print(f"DEBUG: Animation complete, now showing winner...")
+                
+                # Show winner display with screenshot
+                await self.show_winner_display(interaction, message, result)
             else:
                 print(f"DEBUG: No animation displayed, showing immediate result")
                 await self.show_immediate_result(interaction, message, result)
-                return
 
         except Exception as e:
             print(f"DEBUG: Error in show_animated_result: {e}")
