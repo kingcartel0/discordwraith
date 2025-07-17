@@ -1324,14 +1324,16 @@ class LootboxSystem:
         card_width = self.item_width - 10  # Account for margins
         card_height = self.reel_height - 50  # Account for top/bottom margins
 
-        # Draw solid rarity color background - clean and simple like CS:GO
+        # Draw darker rarity color background - clean and simple like CS:GO
         rarity_color = self.hex_to_rgb(rarity['color'])
+        darker_color = (max(0, rarity_color[0] - 80), max(0, rarity_color[1] - 80), max(0, rarity_color[2] - 80))
         draw.rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
-                      fill=(*rarity_color, 255))
+                      fill=(*darker_color, 255))
 
-        # Draw black border for card definition
+        # Draw bright radial border around card
+        bright_color = (min(255, rarity_color[0] + 50), min(255, rarity_color[1] + 50), min(255, rarity_color[2] + 50))
         draw.rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
-                      outline=(0, 0, 0, 255), width=2)
+                      outline=(*bright_color, 255), width=3)
 
         # Load fonts
         try:
@@ -1873,9 +1875,11 @@ class LootboxSystem:
         # Prize value
         prize_value = self._safe_json_loads(prize['prize_value']) if isinstance(prize['prize_value'], str) else prize['prize_value']
         if prize['prize_type'] == 'currency':
+            # Handle case where prize_value might be empty or missing 'amount' key
+            amount = prize_value.get('amount', 0.001) if isinstance(prize_value, dict) else 0.001
             embed.add_field(
                 name="Prize Value",
-                value=f"{prize_value['amount']:.8f} {currency_name}",
+                value=f"{amount:.8f} {currency_name}",
                 inline=True
             )
         elif prize['prize_type'] == 'role':
