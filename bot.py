@@ -4742,217 +4742,217 @@ async def slash_wallet_balance(interaction: discord.Interaction):
     
     await interaction.followup.send(embed=embed, ephemeral=True)
 
-@bot.tree.command(name="drug-info", description="Look up educational drug information and harm reduction resources")
-@app_commands.describe(substance="Name of substance to look up (e.g., alcohol, caffeine, nicotine)")
-async def slash_drug_info(interaction: discord.Interaction, substance: str):
-    """Educational drug information lookup for harm reduction"""
-    await interaction.response.defer()
-    
-    try:
-        # Search for drug information
-        drug_info = await drug_info_system.search_drug_info(substance)
-        
-        # Create embed with information
-        embed = drug_info_system.create_info_embed(substance, drug_info)
-        
-        await interaction.followup.send(embed=embed)
-        
-    except Exception as e:
-        logger.error(f"Error in drug info lookup: {e}")
-        
-        error_embed = discord.Embed(
-            title="❌ Information Unavailable",
-            description="Unable to retrieve drug information at this time. Please try again later.",
-            color=0xff0000
-        )
-        
-        error_embed.add_field(
-            name="📞 Resources",
-            value="• SAMHSA National Helpline: 1-800-662-4357\n"
-                  "• Crisis Text Line: Text HOME to 741741\n"
-                  "• Poison Control: 1-800-222-1222",
-            inline=False
-        )
-        
-        await interaction.followup.send(embed=error_embed)
+# @bot.tree.command(name="drug-info", description="Look up educational drug information and harm reduction resources")
+# @app_commands.describe(substance="Name of substance to look up (e.g., alcohol, caffeine, nicotine)")
+# async def slash_drug_info(interaction: discord.Interaction, substance: str):
+#     """Educational drug information lookup for harm reduction"""
+#     await interaction.response.defer()
+#     
+#     try:
+#         # Search for drug information
+#         drug_info = await drug_info_system.search_drug_info(substance)
+#         
+#         # Create embed with information
+#         embed = drug_info_system.create_info_embed(substance, drug_info)
+#         
+#         await interaction.followup.send(embed=embed)
+#         
+#     except Exception as e:
+#         logger.error(f"Error in drug info lookup: {e}")
+#         
+#         error_embed = discord.Embed(
+#             title="❌ Information Unavailable",
+#             description="Unable to retrieve drug information at this time. Please try again later.",
+#             color=0xff0000
+#         )
+#         
+#         error_embed.add_field(
+#             name="📞 Resources",
+#             value="• SAMHSA National Helpline: 1-800-662-4357\n"
+#                   "• Crisis Text Line: Text HOME to 741741\n"
+#                   "• Poison Control: 1-800-222-1222",
+#             inline=False
+#         )
+#         
+#         await interaction.followup.send(embed=error_embed)
 
-@bot.tree.command(name="drug-database", description="Create free API key for comprehensive drug information database")
-@app_commands.describe(key_name="Optional name for your API key (default: 'Default')")
-async def slash_drug_database(interaction: discord.Interaction, key_name: str = "Default"):
-    """Create free API key for drug database access"""
-    await interaction.response.defer(ephemeral=True)
-    
-    try:
-        # Generate new API key for user
-        result = drug_database_api.generate_api_key(
-            user_id=str(interaction.user.id),
-            guild_id=str(interaction.guild.id),
-            key_name=key_name
-        )
-        
-        if result['success']:
-            embed = discord.Embed(
-                title="✅ Drug Database API Key Created",
-                description="Your free API key has been generated successfully!",
-                color=0x00ff00
-            )
-            
-            embed.add_field(
-                name="🔑 API Key",
-                value=f"```{result['api_key']}```",
-                inline=False
-            )
-            
-            embed.add_field(
-                name="📊 Usage Limits",
-                value=f"• **Daily Requests:** {result['daily_limit']}\n"
-                      f"• **Rate Limit:** {result['rate_limit']}\n"
-                      f"• **Key Name:** {result['key_name']}\n"
-                      f"• **Created:** Just now",
-                inline=False
-            )
-            
-            embed.add_field(
-                name="🔬 Database Sources",
-                value="• PubChem (NIH/NCBI)\n"
-                      "• OpenFDA (FDA)\n"
-                      "• DrugBank Open Data\n"
-                      "• ChEMBL (EMBL-EBI)",
-                inline=True
-            )
-            
-            embed.add_field(
-                name="💊 Search Capabilities",
-                value="• Chemical information\n"
-                      "• Medical uses\n"
-                      "• Safety data\n"
-                      "• Harm reduction tips",
-                inline=True
-            )
-            
-            embed.set_footer(text="Keep your API key secure • Educational use only")
-            
-        else:
-            embed = discord.Embed(
-                title="❌ API Key Generation Failed",
-                description=result.get('error', 'Unknown error occurred'),
-                color=0xff0000
-            )
-        
-        await interaction.followup.send(embed=embed, ephemeral=True)
-        
-    except Exception as e:
-        logger.error(f"Error in drug-database command: {e}")
-        error_embed = discord.Embed(
-            title="❌ Database Error",
-            description="An error occurred while creating your API key.",
-            color=0xff0000
-        )
-        await interaction.followup.send(embed=error_embed, ephemeral=True)
+# @bot.tree.command(name="drug-database", description="Create free API key for comprehensive drug information database")
+# @app_commands.describe(key_name="Optional name for your API key (default: 'Default')")
+# async def slash_drug_database(interaction: discord.Interaction, key_name: str = "Default"):
+#     """Create free API key for drug database access"""
+#     await interaction.response.defer(ephemeral=True)
+#     
+#     try:
+#         # Generate new API key for user
+#         result = drug_database_api.generate_api_key(
+#             user_id=str(interaction.user.id),
+#             guild_id=str(interaction.guild.id),
+#             key_name=key_name
+#         )
+#         
+#         if result['success']:
+#             embed = discord.Embed(
+#                 title="✅ Drug Database API Key Created",
+#                 description="Your free API key has been generated successfully!",
+#                 color=0x00ff00
+#             )
+#             
+#             embed.add_field(
+#                 name="🔑 API Key",
+#                 value=f"```{result['api_key']}```",
+#                 inline=False
+#             )
+#             
+#             embed.add_field(
+#                 name="📊 Usage Limits",
+#                 value=f"• **Daily Requests:** {result['daily_limit']}\n"
+#                       f"• **Rate Limit:** {result['rate_limit']}\n"
+#                       f"• **Key Name:** {result['key_name']}\n"
+#                       f"• **Created:** Just now",
+#                 inline=False
+#             )
+#             
+#             embed.add_field(
+#                 name="🔬 Database Sources",
+#                 value="• PubChem (NIH/NCBI)\n"
+#                       "• OpenFDA (FDA)\n"
+#                       "• DrugBank Open Data\n"
+#                       "• ChEMBL (EMBL-EBI)",
+#                 inline=True
+#             )
+#             
+#             embed.add_field(
+#                 name="💊 Search Capabilities",
+#                 value="• Chemical information\n"
+#                       "• Medical uses\n"
+#                       "• Safety data\n"
+#                       "• Harm reduction tips",
+#                 inline=True
+#             )
+#             
+#             embed.set_footer(text="Keep your API key secure • Educational use only")
+#             
+#         else:
+#             embed = discord.Embed(
+#                 title="❌ API Key Generation Failed",
+#                 description=result.get('error', 'Unknown error occurred'),
+#                 color=0xff0000
+#             )
+#         
+#         await interaction.followup.send(embed=embed, ephemeral=True)
+#         
+#     except Exception as e:
+#         logger.error(f"Error in drug-database command: {e}")
+#         error_embed = discord.Embed(
+#             title="❌ Database Error",
+#             description="An error occurred while creating your API key.",
+#             color=0xff0000
+#         )
+#         await interaction.followup.send(embed=error_embed, ephemeral=True)
 
-@bot.tree.command(name="drug-search", description="Search comprehensive drug database with API key")
-@app_commands.describe(
-    query="Drug name to search for",
-    api_key="Your drug database API key (use /drug-database to get one)"
-)
-async def slash_drug_search(interaction: discord.Interaction, query: str, api_key: str):
-    """Search drug database with user's API key"""
-    await interaction.response.defer()
-    
-    try:
-        # Validate API key first
-        validation = drug_database_api.validate_api_key(api_key)
-        
-        if not validation['valid']:
-            embed = discord.Embed(
-                title="❌ Invalid API Key",
-                description=validation.get('error', 'API key is not valid'),
-                color=0xff0000
-            )
-            embed.add_field(
-                name="💡 Get API Key",
-                value="Use `/drug-database` to create a free API key",
-                inline=False
-            )
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            return
-        
-        # Perform comprehensive drug search
-        search_results = await drug_database_api.search_drug_comprehensive(query, api_key)
-        
-        if search_results['success'] and search_results['results']:
-            # Create comprehensive results embed
-            embed = discord.Embed(
-                title=f"🔬 Drug Database Results: {query.title()}",
-                description=f"Found {len(search_results['results'])} results from multiple databases",
-                color=0x00ff00
-            )
-            
-            # Display top results with comprehensive information
-            for i, result in enumerate(search_results['results'][:3]):  # Show top 3 results
-                source_emoji = {
-                    'pubchem': '🧪',
-                    'openfda': '🏛️', 
-                    'drugbank': '💊',
-                    'chembl': '🔬'
-                }
-                
-                field_name = f"{source_emoji.get(result['source'], '📊')} {result['source'].upper()} - {result['name']}"
-                
-                field_value = ""
-                if result.get('description'):
-                    field_value += f"**Description:** {result['description'][:100]}...\n"
-                if result.get('molecular_formula'):
-                    field_value += f"**Formula:** {result['molecular_formula']}\n"
-                if result.get('indication'):
-                    field_value += f"**Uses:** {result['indication'][:80]}...\n"
-                if result.get('mechanism'):
-                    field_value += f"**Mechanism:** {result['mechanism'][:80]}...\n"
-                
-                if not field_value:
-                    field_value = "Detailed information available in source database"
-                
-                embed.add_field(
-                    name=field_name,
-                    value=field_value,
-                    inline=False
-                )
-            
-            # Add usage info
-            embed.add_field(
-                name="📈 API Usage",
-                value=f"Daily requests remaining: {validation['requests_remaining']}\n"
-                      f"Search sources: {search_results['sources_searched']}",
-                inline=False
-            )
-            
-            embed.set_footer(text="Educational information only • Consult healthcare professionals for medical advice")
-            
-        else:
-            embed = discord.Embed(
-                title="❌ No Results Found",
-                description=f"No information found for '{query}' in drug databases",
-                color=0xffaa00
-            )
-            embed.add_field(
-                name="💡 Try Different Terms",
-                value="• Use generic drug names\n"
-                      "• Try brand names\n"
-                      "• Check spelling\n"
-                      "• Use common names",
-                inline=False
-            )
-        
-        await interaction.followup.send(embed=embed)
-        
-    except Exception as e:
-        logger.error(f"Error in drug-search command: {e}")
-        error_embed = discord.Embed(
-            title="❌ Search Failed",
-            description="An error occurred while searching the drug database.",
-            color=0xff0000
-        )
-        await interaction.followup.send(embed=error_embed)
+# @bot.tree.command(name="drug-search", description="Search comprehensive drug database with API key")
+# @app_commands.describe(
+#     query="Drug name to search for",
+#     api_key="Your drug database API key (use /drug-database to get one)"
+# )
+# async def slash_drug_search(interaction: discord.Interaction, query: str, api_key: str):
+#     """Search drug database with user's API key"""
+#     await interaction.response.defer()
+#     
+#     try:
+#         # Validate API key first
+#         validation = drug_database_api.validate_api_key(api_key)
+#         
+#         if not validation['valid']:
+#             embed = discord.Embed(
+#                 title="❌ Invalid API Key",
+#                 description=validation.get('error', 'API key is not valid'),
+#                 color=0xff0000
+#             )
+#             embed.add_field(
+#                 name="💡 Get API Key",
+#                 value="Use `/drug-database` to create a free API key",
+#                 inline=False
+#             )
+#             await interaction.followup.send(embed=embed, ephemeral=True)
+#             return
+#         
+#         # Perform comprehensive drug search
+#         search_results = await drug_database_api.search_drug_comprehensive(query, api_key)
+#         
+#         if search_results['success'] and search_results['results']:
+#             # Create comprehensive results embed
+#             embed = discord.Embed(
+#                 title=f"🔬 Drug Database Results: {query.title()}",
+#                 description=f"Found {len(search_results['results'])} results from multiple databases",
+#                 color=0x00ff00
+#             )
+#             
+#             # Display top results with comprehensive information
+#             for i, result in enumerate(search_results['results'][:3]):  # Show top 3 results
+#                 source_emoji = {
+#                     'pubchem': '🧪',
+#                     'openfda': '🏛️', 
+#                     'drugbank': '💊',
+#                     'chembl': '🔬'
+#                 }
+#                 
+#                 field_name = f"{source_emoji.get(result['source'], '📊')} {result['source'].upper()} - {result['name']}"
+#                 
+#                 field_value = ""
+#                 if result.get('description'):
+#                     field_value += f"**Description:** {result['description'][:100]}...\n"
+#                 if result.get('molecular_formula'):
+#                     field_value += f"**Formula:** {result['molecular_formula']}\n"
+#                 if result.get('indication'):
+#                     field_value += f"**Uses:** {result['indication'][:80]}...\n"
+#                 if result.get('mechanism'):
+#                     field_value += f"**Mechanism:** {result['mechanism'][:80]}...\n"
+#                 
+#                 if not field_value:
+#                     field_value = "Detailed information available in source database"
+#                 
+#                 embed.add_field(
+#                     name=field_name,
+#                     value=field_value,
+#                     inline=False
+#                 )
+#             
+#             # Add usage info
+#             embed.add_field(
+#                 name="📈 API Usage",
+#                 value=f"Daily requests remaining: {validation['requests_remaining']}\n"
+#                       f"Search sources: {search_results['sources_searched']}",
+#                 inline=False
+#             )
+#             
+#             embed.set_footer(text="Educational information only • Consult healthcare professionals for medical advice")
+#             
+#         else:
+#             embed = discord.Embed(
+#                 title="❌ No Results Found",
+#                 description=f"No information found for '{query}' in drug databases",
+#                 color=0xffaa00
+#             )
+#             embed.add_field(
+#                 name="💡 Try Different Terms",
+#                 value="• Use generic drug names\n"
+#                       "• Try brand names\n"
+#                       "• Check spelling\n"
+#                       "• Use common names",
+#                 inline=False
+#             )
+#         
+#         await interaction.followup.send(embed=embed)
+#         
+#     except Exception as e:
+#         logger.error(f"Error in drug-search command: {e}")
+#         error_embed = discord.Embed(
+#             title="❌ Search Failed",
+#             description="An error occurred while searching the drug database.",
+#             color=0xff0000
+#         )
+#         await interaction.followup.send(embed=error_embed)
 
 @bot.tree.command(name="check_code", description="Check your current verification code status or validate license code (Admin)")
 async def slash_check_code(interaction: discord.Interaction, license_code: str = None):

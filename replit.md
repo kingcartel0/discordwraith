@@ -122,6 +122,17 @@ STARCITIZEN_API_KEY=optional
 - Persistent view management across restarts
 - Rate limiting and caching for external API calls
 
+## Recent Changes
+- **2025-07-17**: Added screenshot verification system for prize confirmations
+  - External prizes (gift cards, nitro, etc.) now require screenshot proof
+  - Added modal-based screenshot URL submission with validation
+  - Enhanced confirmation notifications with screenshot display
+  - Updated database schema to store screenshot URLs and user notes
+- **2025-07-17**: Auto-send explanatory embed to prize confirmation channels
+  - When admins set confirmation channel, bot automatically sends setup guide
+  - Embed explains what confirmations will be received and system benefits
+  - Provides clear overview of prize verification process
+
 ## Changelog
 - July 16, 2025. ✓ COMPLETED CURRENCY CONFIGURATION FIXES WITH PROPER GUILD PARAMETER HANDLING - fixed all currency display issues in embeds throughout the system by properly passing guild_id parameter to currency configuration methods, updated currency_config_command in bot.py to use get_currency_name(interaction.guild_id) for proper guild-specific currency display, fixed currency configuration views in utils/currency_config_views.py to pass self.guild_id to currency methods, ensured currency configuration modal initialization uses correct guild_id parameter, fixed reset button to display proper guild-specific currency settings, completed gift drop system configuration with 2-hour (120 minute) default intervals and proper chat activity checking, verified all currency displays now show actual configured currency names instead of generic "CURRENCY" text, confirmed auto drop system operational with 30-minute chat activity window requirement, delivered unified currency system with consistent guild-specific display across all bot features including lootbox views, gift drops, and currency configuration interface
 - July 16, 2025. ✓ COMPLETELY FIXED MISSING FRAME BORDERS AND OPTIMIZED ANIMATION QUALITY - restored frame borders around all cards in spinning animation by moving border drawing to after artwork placement (ensuring borders are always visible), dramatically reduced motion blur to only apply light 0.5 strength during peak speed (15-40% progress), reduced frame count from 80 to 50 for crisper animation quality, optimized GIF settings (120ms duration, 64 colors) for better performance, enhanced text positioning system with proper boundary fitting and padding, simplified AI artwork loading with beautiful rarity-based gradient fallbacks, removed excessive cache clearing that was causing performance issues, delivered crisp spinning animation with visible frame borders, minimal blur, proper text alignment, and full-card AI artwork backgrounds
