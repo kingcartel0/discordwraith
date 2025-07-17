@@ -123,6 +123,16 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-17**: Completely rebuilt lootbox animation system to match CS:GO reference image exactly
+  - Replaced complex AI artwork cards with clean, simple rarity-colored rectangles
+  - Implemented solid color backgrounds instead of gradients and complex patterns
+  - Added clean white text with black outlines on colored backgrounds
+  - Removed all oval backgrounds and complex styling from animation
+  - Created clean dark background like CS:GO case opening
+  - Simplified center line indicator instead of complex glow effects
+  - Removed motion blur and particle effects for crisp animation
+  - Cards now show: rarity name at top, prize name in center, description at bottom
+  - Animation now displays clean horizontal reel scrolling from right to left exactly like CS:GO
 - **2025-07-17**: Fixed critical DM delivery bug in prize confirmation system
   - Resolved 'ClientUser' object has no attribute 'send' error
   - Added proper user object validation to prevent bot-self confusion

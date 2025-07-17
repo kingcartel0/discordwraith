@@ -769,45 +769,18 @@ class LootboxSystem:
         img = Image.new('RGBA', (self.reel_width, self.reel_height), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
 
-        # Draw background with gradient
-        gradient = Image.new('RGBA', (self.reel_width, self.reel_height), (20, 20, 30, 255))
-        for y in range(self.reel_height):
-            alpha = int(255 * (1 - y / self.reel_height) * 0.3)
-            gradient.paste((40, 40, 60, alpha), (0, y, self.reel_width, y + 1))
-        img.paste(gradient, (0, 0))
+        # Draw clean dark background like CS:GO case opening
+        img.paste(Image.new('RGBA', (self.reel_width, self.reel_height), (40, 40, 50, 255)), (0, 0))
 
-        # Draw ultra-premium selection indicator with dynamic effects
+        # Draw clean center line indicator like CS:GO
         center_x = self.reel_width // 2
-        if progress > 0.90:  # Ultra-premium indicator when animation is ending
-            # Draw winning selection box with glow effect
-            selection_width = self.item_width + 16
-            selection_height = self.reel_height - 30
-            selection_x = center_x - selection_width // 2
-            selection_y = 15
-
-            # Draw outer glow effect
-            for i in range(3):
-                glow_alpha = 100 - (i * 30)
-                draw.rectangle([(selection_x - i*2, selection_y - i*2), 
-                              (selection_x + selection_width + i*2, selection_y + selection_height + i*2)], 
-                              outline=(255, 215, 0, glow_alpha), width=2)
-
-            # Draw main selection box outline with premium gold
-            draw.rectangle([(selection_x, selection_y), (selection_x + selection_width, selection_y + selection_height)], 
-                          outline=(255, 215, 0, 255), width=5)  # Thicker gold outline
-
-            # Draw animated center line with pulse effect
-            pulse_intensity = int(180 + 75 * abs(progress - 0.97) * 30)  # Pulse effect
+        if progress > 0.90:  # Gold line when animation is ending
             draw.line([(center_x, 0), (center_x, self.reel_height)], 
-                     fill=(255, 215, 0, pulse_intensity), width=3)
-        elif progress > 0.5:
-            # Subtle indicator during deceleration
-            draw.line([(center_x, 0), (center_x, self.reel_height)], 
-                     fill=(255, 255, 255, 120), width=2)
+                     fill=(255, 215, 0, 255), width=3)
         else:
-            # Very subtle indicator during fast spinning
+            # Subtle white line during spinning
             draw.line([(center_x, 0), (center_x, self.reel_height)], 
-                     fill=(255, 255, 255, 60), width=1)
+                     fill=(255, 255, 255, 150), width=2)
 
         # Draw items
         for i, item in enumerate(items):
@@ -819,15 +792,7 @@ class LootboxSystem:
 
             await self.draw_item(draw, item, item_x, progress)
 
-        # Minimal motion blur for crisp visuals
-        if progress > 0.15 and progress < 0.4:  # Only during peak speed
-            # Very light blur only during fastest motion
-            blur_strength = 0.5  # Much lighter blur
-            img = img.filter(ImageFilter.GaussianBlur(radius=blur_strength))
-
-        # Add premium particle effects for epic+ rarities
-        if progress > 0.9:  # Only when nearly stopped
-            await self.add_premium_particles(img, progress)
+        # Keep animation clean and crisp like CS:GO - no blur or particles
 
         # Convert to bytes
         buffer = io.BytesIO()
@@ -1407,43 +1372,6 @@ class LootboxSystem:
         # Draw description with black outline for visibility
         draw.text((desc_x + 1, desc_y + 1), description, fill=(0, 0, 0, 255), font=desc_font)
         draw.text((desc_x, desc_y), description, fill=(240, 240, 240, 255), font=desc_font)
-                if desc_bbox[2] - desc_bbox[0] <= max_text_width:
-                    break
-                
-            desc_bbox = draw.textbbox((0, 0), description, font=desc_font)
-            desc_width = desc_bbox[2] - desc_bbox[0]
-            
-            # Position description text at BOTTOM CENTER, below name - ensure it fits
-            desc_x = card_x + (card_width - min(desc_width, max_text_width)) // 2
-            desc_y = min(name_y + 18, card_y + card_height - 15)  # Ensure it stays within card
-            
-            # Draw description with shadow - NO BACKGROUND OVAL
-            draw.text((desc_x + 1, desc_y + 1), description, fill='black', font=desc_font)  # Shadow
-            draw.text((desc_x, desc_y), description, fill=(180, 180, 180, 255), font=desc_font)
-        
-        # Draw frame border AFTER artwork and text - this ensures it's always visible
-        draw.rounded_rectangle(card_rect, radius=12, 
-                             outline=(*self.hex_to_rgb(rarity['glow']), 255), width=3)
-        
-        # Add yellow indicator at top of card when animation stops on winning card
-        if progress > 0.95:  # Only when animation is nearly complete
-            # Check if this card is centered in the reel (winning position)
-            reel_center = self.reel_width // 2
-            card_center = x + (self.item_width // 2)
-            
-            # If card is centered (within a reasonable range), draw yellow indicator
-            if abs(card_center - reel_center) < 20:  # Within 20 pixels of center
-                # Draw yellow indicator spanning entire card width at the top
-                indicator_height = 8
-                indicator_y = card_y - 2  # Slightly above the card
-                
-                draw.rounded_rectangle([
-                    (card_x, indicator_y),
-                    (card_x + card_width, indicator_y + indicator_height)
-                ], radius=4, fill=(255, 255, 0, 255))  # Bright yellow
-        
-        # Remove excessive cache clearing that's causing performance issues
-        # await self.force_cache_clean()
 
     async def create_rarity_gradient_background(self, draw, card_x: int, card_y: int, card_width: int, card_height: int, rarity: dict):
         """Create a beautiful gradient background based on rarity when AI artwork isn't available"""
