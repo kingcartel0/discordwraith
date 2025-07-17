@@ -287,30 +287,11 @@ class PrizeDeliverySystem:
 
             embed.set_footer(text=f"From {guild_name} • {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
 
-            # Create confirmation button
-            confirm_button = discord.ui.Button(
-                style=discord.ButtonStyle.success,
-                label="Confirm Prize Received",
-                custom_id="confirm_prize"
+            # Create verification view with screenshot support
+            from utils.screenshot_verification import PrizeVerificationView
+            view = PrizeVerificationView(
+                prize_data, user_id, guild_id, self.record_prize_confirmation
             )
-
-            async def confirm_callback(interaction: discord.Interaction):
-                if interaction.user.id != user_id:
-                    await interaction.response.send_message("This button is not for you!", ephemeral=True)
-                    return
-
-                # Record prize confirmation
-                confirmed = await self.record_prize_confirmation(user_id, guild_id, prize_data)
-
-                if confirmed:
-                    await interaction.response.send_message("Thank you for confirming!  We're glad you received your prize.", ephemeral=True)
-                else:
-                    await interaction.response.send_message("There was an error recording your confirmation.  Please contact support.", ephemeral=True)
-
-            confirm_button.callback = confirm_callback
-
-            view = discord.ui.View()
-            view.add_item(confirm_button)
 
             # Send DM with button
             await user.send(embed=embed, view=view)
@@ -579,24 +560,34 @@ class PrizeDeliverySystem:
             print(f"❌ Error configuring role prize: {e}")
             return False
 
-    async def record_prize_confirmation(self, self, user_id: int, guild_id: int, prize_data: dict) -> bool:
+    async def record_prize_confirmation(self, user_id: int, guild_id: int, prize_data: dict, confirmation_data: dict = None) -> bool:
         """Record that user confirmed they received their prize"""
         try:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
 
+            # Enhanced confirmation method tracking
+            confirmation_method = 'button'
+            screenshot_url = None
+            notes = None
+            
+            if confirmation_data:
+                confirmation_method = confirmation_data.get('verification_method', 'button')
+                screenshot_url = confirmation_data.get('screenshot_url')
+                notes = confirmation_data.get('notes')
+
             cursor.execute('''
                 INSERT INTO prize_confirmations 
-                (user_id, guild_id, prize_name, prize_description, confirmation_method)
-                VALUES (%s, %s, %s, %s, %s)
+                (user_id, guild_id, prize_name, prize_description, confirmation_method, screenshot_url, notes)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
             ''', (user_id, guild_id, prize_data.get('name', 'Unknown Prize'), 
-                  prize_data.get('description', 'No description'), 'button'))
+                  prize_data.get('description', 'No description'), confirmation_method, screenshot_url, notes))
 
             conn.commit()
             conn.close()
 
-            # Send notification to confirmation channel
-            await self.send_confirmation_notification(user_id, guild_id, prize_data)
+            # Send notification to confirmation channel with screenshot info
+            await self.send_confirmation_notification(user_id, guild_id, prize_data, confirmation_data)
 
             return True
 
@@ -604,7 +595,7 @@ class PrizeDeliverySystem:
             print(f"❌ Error recording prize confirmation: {e}")
             return False
 
-    async def send_confirmation_notification(self, self, user_id: int, guild_id: int, prize_data: dict):
+    async def send_confirmation_notification(self, user_id: int, guild_id: int, prize_data: dict, confirmation_data: dict = None):
         """Send confirmation notification to designated channel"""
         try:
             # Get confirmation channel from guild config
@@ -673,6 +664,30 @@ class PrizeDeliverySystem:
             embed.add_field(
                 name="⏰ Confirmed At",
                 value=f"<t:{int(datetime.now().timestamp())}:F>",
+                inline=True
+            )
+
+            # Add screenshot info if provided
+            if confirmation_data and confirmation_data.get('screenshot_url'):
+                embed.add_field(
+                    name="📸 Screenshot Verification",
+                    value=f"[View Screenshot]({confirmation_data['screenshot_url']})",
+                    inline=False
+                )
+                embed.set_image(url=confirmation_data['screenshot_url'])
+                
+            if confirmation_data and confirmation_data.get('notes'):
+                embed.add_field(
+                    name="📝 User Notes",
+                    value=confirmation_data['notes'][:1000] + "..." if len(confirmation_data['notes']) > 1000 else confirmation_data['notes'],
+                    inline=False
+                )
+
+            # Show verification method
+            verification_method = confirmation_data.get('verification_method', 'button') if confirmation_data else 'button'
+            embed.add_field(
+                name="🔍 Verification Method",
+                value=f"**{verification_method.title()}**{'📸' if verification_method == 'screenshot' else '✅'}",
                 inline=True
             )
 
