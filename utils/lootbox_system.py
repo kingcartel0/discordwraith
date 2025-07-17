@@ -1326,123 +1326,87 @@ class LootboxSystem:
                      fill=(255, 255, 255, 255), width=3)
 
     async def draw_item(self, draw, item: dict, x: float, progress: float):
-        """Draw a single item on the reel with enhanced visuals and AI artwork"""
+        """Draw a single item card exactly like CS:GO case opening - clean horizontal reel style"""
         # Get rarity info
         rarity = self.rarities.get(item['rarity'], self.rarities['common'])
 
-        # Calculate card dimensions and position
+        # Calculate card dimensions and position - exactly like your reference image
         card_x = int(x + 5)  # Small margin from left edge
         card_y = 25  # Position within reel height
         card_width = self.item_width - 10  # Account for margins
         card_height = self.reel_height - 50  # Account for top/bottom margins
 
-        # Draw card background with rarity colors
-        card_rect = (card_x, card_y, card_x + card_width, card_y + card_height)
+        # Draw solid rarity color background - clean and simple like CS:GO
+        rarity_color = self.hex_to_rgb(rarity['color'])
+        draw.rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
+                      fill=(*rarity_color, 255))
 
-        # Rarity background with subtle gradient
-        draw.rounded_rectangle(card_rect, radius=12, 
-                             fill=(*self.hex_to_rgb(rarity['color']), 200))
+        # Draw black border for card definition
+        draw.rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
+                      outline=(0, 0, 0, 255), width=2)
 
-        # Load and display AI artwork for ALL cards
-        guild_id = getattr(self, 'current_guild_id', 0)
-        lootbox_id = getattr(self, 'current_lootbox_id', 0)
-
-        # First create a clean card background to prevent color flashing
-        draw.rounded_rectangle(
-            (card_x, card_y, card_x + card_width, card_y + card_height),
-            radius=8,
-            fill=(25, 30, 40, 255)  # Dark Discord background
-        )
-
-        # Try to load AI artwork - simplified approach
-        ai_artwork_displayed = False
+        # Load fonts
         try:
-            # Load AI artwork without complex processing
-            ai_artwork = None
-            if hasattr(self, 'ai_artwork') and self.ai_artwork:
-                ai_artwork = self.ai_artwork.load_artwork_for_card(
-                    item, card_width, card_height, guild_id, lootbox_id
-                )
-
-            if ai_artwork and hasattr(ai_artwork, 'size'):
-                # Simple resize and paste without complex overlays
-                ai_artwork = ai_artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
-                if ai_artwork.mode != 'RGBA':
-                    ai_artwork = ai_artwork.convert('RGBA')
-
-                # Paste AI artwork as background
-                draw._image.paste(ai_artwork, (card_x, card_y), ai_artwork)
-                ai_artwork_displayed = True
-                
-        except Exception as e:
-            print(f"DEBUG: AI artwork loading error: {e}")
-
-        # If AI artwork failed, create simple gradient background
-        if not ai_artwork_displayed:
-            # Simple rarity-based gradient without complex patterns
-            rarity_color = self.hex_to_rgb(rarity.get('glow', '#FFD700'))
-            
-            # Create simple vertical gradient
-            for y in range(card_height):
-                alpha = int(100 + (50 * y / card_height))  # Gradually increase opacity
-                color = (*rarity_color, alpha)
-                draw.line([(card_x, card_y + y), (card_x + card_width, card_y + y)], fill=color)
-
-        # Load fonts for rarity text only
-        try:
-            rarity_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
+            rarity_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
+            name_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 14)
+            desc_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 12)
         except:
             rarity_font = ImageFont.load_default()
-
-        # Load additional fonts for name and description
-        try:
-            name_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 12)
-            desc_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 10)
-        except:
             name_font = ImageFont.load_default()
             desc_font = ImageFont.load_default()
 
-        # Draw rarity text at TOP of card - NO OVAL BACKGROUND
-        rarity_text = item['rarity'].upper()
-        rarity_bbox = draw.textbbox((0, 0), rarity_text, font=rarity_font)
-        rarity_width = rarity_bbox[2] - rarity_bbox[0]
+        # Draw rarity text at TOP center - white text like CS:GO
+        rarity_text = rarity['name'].upper()
+        try:
+            rarity_bbox = draw.textbbox((0, 0), rarity_text, font=rarity_font)
+            rarity_text_width = rarity_bbox[2] - rarity_bbox[0]
+        except:
+            rarity_text_width = len(rarity_text) * 8
 
-        # Position rarity text at TOP CENTER of card
-        rarity_x = card_x + (card_width - rarity_width) // 2
-        rarity_y = card_y + 8
-
-        # Draw rarity text with shadow for better visibility - NO BACKGROUND OVAL
-        draw.text((rarity_x + 1, rarity_y + 1), rarity_text, fill='black', font=rarity_font)  # Shadow
-        draw.text((rarity_x, rarity_y), rarity_text, fill='white', font=rarity_font)
-
-        # Draw prize name at BOTTOM of card - NO OVAL BACKGROUND
-        prize_name = item.get('name', 'Unknown')
-        # Truncate name if too long
-        if len(prize_name) > 15:
-            prize_name = prize_name[:12] + "..."
-
-        name_bbox = draw.textbbox((0, 0), prize_name, font=name_font)
-        name_width = name_bbox[2] - name_bbox[0]
-
-        # Ensure text fits within card boundaries
-        max_text_width = card_width - 10  # 5px padding on each side
+        rarity_x = card_x + (card_width - rarity_text_width) // 2
+        rarity_y = card_y + 10
         
-        # Position name text at BOTTOM CENTER of card - ensure it fits
-        name_x = card_x + (card_width - min(name_width, max_text_width)) // 2
-        name_y = card_y + card_height - 40  # Higher up to leave space for description
+        # Draw rarity text with black outline for visibility
+        draw.text((rarity_x + 1, rarity_y + 1), rarity_text, fill=(0, 0, 0, 255), font=rarity_font)
+        draw.text((rarity_x, rarity_y), rarity_text, fill=(255, 255, 255, 255), font=rarity_font)
 
-        # Draw prize name with shadow - NO BACKGROUND OVAL
-        draw.text((name_x + 1, name_y + 1), prize_name, fill='black', font=name_font)  # Shadow
-        draw.text((name_x, name_y), prize_name, fill='white', font=name_font)
+        # Draw prize name in center - white text like CS:GO
+        prize_name = item.get('name', 'Unknown Prize')
+        # Truncate long names to fit card
+        if len(prize_name) > 10:
+            prize_name = prize_name[:10] + "..."
+        
+        try:
+            name_bbox = draw.textbbox((0, 0), prize_name, font=name_font)
+            name_text_width = name_bbox[2] - name_bbox[0]
+        except:
+            name_text_width = len(prize_name) * 7
 
-        # Draw prize description below name - NO OVAL BACKGROUND
-        description = item.get('description', '')
-        if description and name_y + 30 < card_y + card_height:  # Only if space available
-            # Truncate description to fit card width
-            desc_font_size = 12
-            while len(description) > 15:
-                description = description[:len(description)-4] + "..."
-                desc_bbox = draw.textbbox((0, 0), description, font=desc_font)
+        name_x = card_x + (card_width - name_text_width) // 2
+        name_y = card_y + (card_height // 2) - 10
+        
+        # Draw name with black outline for visibility
+        draw.text((name_x + 1, name_y + 1), prize_name, fill=(0, 0, 0, 255), font=name_font)
+        draw.text((name_x, name_y), prize_name, fill=(255, 255, 255, 255), font=name_font)
+
+        # Draw prize description at BOTTOM center - smaller white text like CS:GO
+        description = item.get('description', 'A mysterious prize')
+        # Truncate long descriptions
+        if len(description) > 12:
+            description = description[:12] + "..."
+        
+        try:
+            desc_bbox = draw.textbbox((0, 0), description, font=desc_font)
+            desc_text_width = desc_bbox[2] - desc_bbox[0]
+        except:
+            desc_text_width = len(description) * 6
+
+        desc_x = card_x + (card_width - desc_text_width) // 2
+        desc_y = card_y + card_height - 25
+        
+        # Draw description with black outline for visibility
+        draw.text((desc_x + 1, desc_y + 1), description, fill=(0, 0, 0, 255), font=desc_font)
+        draw.text((desc_x, desc_y), description, fill=(240, 240, 240, 255), font=desc_font)
                 if desc_bbox[2] - desc_bbox[0] <= max_text_width:
                     break
                 
