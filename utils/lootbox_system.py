@@ -1916,8 +1916,11 @@ class LootboxSystem:
         # Set current guild ID for server banner access
         self.current_guild_id = guild_id
 
-        animation_frames, winner_gif = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes, lootbox_config.get('custom_image_url'))
-        print(f"DEBUG: Animation generated - frames: {len(animation_frames)}, gif size: {len(winner_gif) if winner_gif else 0}")
+        animation_frames, horizontal_reel_gif = await self.generate_spinning_animation(guild_id, lootbox_config, selected_prize, prizes, lootbox_config.get('custom_image_url'))
+        print(f"DEBUG: Animation generated - frames: {len(animation_frames)}, horizontal reel gif size: {len(horizontal_reel_gif) if horizontal_reel_gif else 0}")
+        
+        # Return just the horizontal reel animation (not combined with final screenshot)
+        animation_gif = horizontal_reel_gif
 
         # Record opening - ensure all values are JSON serializable
         result_data = {
@@ -1944,7 +1947,7 @@ class LootboxSystem:
         result = {
             'lootbox_name': lootbox_config['name'],
             'prize': self._make_json_serializable(selected_prize),
-            'animation_gif': winner_gif,  # Keep this as bytes
+            'animation_gif': animation_gif,  # Keep this as bytes - horizontal reel only
             'cost_paid': cost,
             'currency': lootbox_config['cost_currency'],
             'remaining_opens': max_opens - opens_today - 1
