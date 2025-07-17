@@ -113,12 +113,16 @@ class PrizeDeliverySystem:
                 delivery_success = await self.deliver_standard_prize(user_id, guild_id, prize_data)
 
             # Always send DM notification
-            await self.send_prize_dm(user_id, guild_id, prize_data, delivery_success)
+            dm_success = await self.send_prize_dm(user_id, guild_id, prize_data, delivery_success)
+            
+            if not dm_success:
+                # Log the DM failure but don't fail the entire delivery
+                print(f"⚠️ Prize delivered but DM failed for user {user_id}")
 
             # Record delivery
             await self.record_delivery(user_id, guild_id, prize_data, lootbox_id, prize_id, delivery_success)
 
-            return delivery_success
+            return dm_success
 
         except Exception as e:
             print(f"❌ Error delivering prize: {e}")
@@ -295,11 +299,17 @@ class PrizeDeliverySystem:
 
             # Send DM with button
             await user.send(embed=embed, view=view)
+            return True
 
         except discord.Forbidden:
-            print(f"❌ Cannot send DM to user {user_id} - DMs disabled")
+            print(f"❌ Cannot send DM to user {user_id} - DMs disabled or bot blocked")
+            return False
+        except discord.HTTPException as e:
+            print(f"❌ HTTP error sending prize DM: {e}")
+            return False
         except Exception as e:
             print(f"❌ Error sending prize DM: {e}")
+            return False
 
     async def get_role_config(self, guild_id: int, prize_name: str) -> Optional[dict]:
         """Get role configuration for a prize"""
