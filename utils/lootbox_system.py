@@ -804,6 +804,32 @@ class LootboxSystem:
             # Subtle white line during spinning
             draw.line([(center_x, 0), (center_x, self.reel_height)], 
                      fill=(255, 255, 255, 150), width=2)
+        
+        # Add yellow bar indicator on top of winning card when animation is ending
+        if progress > 0.85:  # Show indicator when slowing down
+            # Calculate which card is in the center
+            center_card_index = int((offset + center_x) / (self.item_width + self.item_spacing)) % len(items)
+            center_card_x = center_card_index * (self.item_width + self.item_spacing) - offset
+            
+            # Check if the center card is visible
+            if -self.item_width <= center_card_x <= self.reel_width:
+                # Draw yellow bar on top of the winning card
+                bar_width = self.item_width - 10  # Slightly smaller than card width
+                bar_height = 8
+                bar_x = center_card_x + 5  # Center the bar on the card
+                bar_y = 15  # Position near top of card
+                
+                # Draw yellow indicator bar
+                draw.rounded_rectangle([
+                    (bar_x, bar_y), 
+                    (bar_x + bar_width, bar_y + bar_height)
+                ], radius=4, fill=(255, 215, 0, 255))
+                
+                # Add glow effect
+                draw.rounded_rectangle([
+                    (bar_x - 1, bar_y - 1), 
+                    (bar_x + bar_width + 1, bar_y + bar_height + 1)
+                ], radius=5, outline=(255, 255, 0, 180), width=2)
 
         # Draw items
         for i, item in enumerate(items):
