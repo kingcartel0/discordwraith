@@ -1890,6 +1890,25 @@ class LootboxSystem:
     async def award_prize(self, user_id: int, guild_id: int, prize: dict):
         """Award the selected prize to the user with comprehensive delivery system"""
         try:
+            # Fix prize_value structure for display compatibility
+            if 'prize_value' in prize and isinstance(prize['prize_value'], dict):
+                if 'raw_value' in prize['prize_value'] and 'amount' not in prize['prize_value']:
+                    # Extract numeric amount from raw_value (e.g., "7.50 CARTEL Dollars" -> 7.50)
+                    raw_value = prize['prize_value']['raw_value']
+                    try:
+                        # Extract numeric portion from raw_value
+                        import re
+                        amount_match = re.search(r'(\d+\.?\d*)', str(raw_value))
+                        if amount_match:
+                            prize['prize_value']['amount'] = float(amount_match.group(1))
+                            prize['prize_value']['currency'] = raw_value.replace(amount_match.group(1), '').strip()
+                        else:
+                            prize['prize_value']['amount'] = 0.0
+                            prize['prize_value']['currency'] = str(raw_value)
+                    except:
+                        prize['prize_value']['amount'] = 0.0
+                        prize['prize_value']['currency'] = str(raw_value)
+
             # Initialize prize delivery system
             from utils.prize_delivery_system import PrizeDeliverySystem
             prize_delivery = PrizeDeliverySystem(self.bot)

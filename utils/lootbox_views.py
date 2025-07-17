@@ -263,8 +263,14 @@ class LootboxOpenView(discord.ui.View):
                         print(f"DEBUG: CDN upload failed: {cdn_error}, trying Discord attachment")
                         if gif_size <= 20 * 1024 * 1024:  # 20MB limit
                             try:
+                                # Ensure animation_gif is bytes
+                                animation_data = result['animation_gif']
+                                if isinstance(animation_data, str):
+                                    print(f"DEBUG: Converting string animation data to bytes")
+                                    animation_data = animation_data.encode('latin-1')
+                                
                                 gif_file = discord.File(
-                                    io.BytesIO(result['animation_gif']),
+                                    io.BytesIO(animation_data),
                                     filename="lootbox_spinning.gif"
                                 )
                                 spinning_embed.set_image(url="attachment://lootbox_spinning.gif")
@@ -417,8 +423,14 @@ class LootboxOpenView(discord.ui.View):
 
                         # Try Discord attachment
                         try:
+                            # Ensure final_screenshot is bytes
+                            screenshot_data = final_screenshot
+                            if isinstance(screenshot_data, str):
+                                print(f"DEBUG: Converting string screenshot data to bytes")
+                                screenshot_data = screenshot_data.encode('latin-1')
+                            
                             winner_file = discord.File(
-                                io.BytesIO(final_screenshot),
+                                io.BytesIO(screenshot_data),
                                 filename="winner_screenshot.png"
                             )
                             winner_embed.set_image(url="attachment://winner_screenshot.png")
