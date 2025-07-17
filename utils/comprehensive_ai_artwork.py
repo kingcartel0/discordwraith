@@ -138,15 +138,16 @@ class ComprehensiveAIArtwork:
             
             # Generate artwork with semaphore to limit concurrent generations
             async with self.processing_semaphore:
-                artwork_image = await self.ai_generator.generate_prize_artwork(
-                    prize_name, 
-                    prize_data.get('description', ''), 
-                    prize_rarity
-                )
+                artwork_data = await self.ai_generator.generate_artwork(prompt)
                 
-                if artwork_image:
-                    # Save artwork as PNG
-                    artwork_image.save(artwork_path, 'PNG')
+                if artwork_data:
+                    # Save artwork
+                    if aiofiles:
+                        async with aiofiles.open(artwork_path, 'wb') as f:
+                            await f.write(artwork_data)
+                    else:
+                        with open(artwork_path, 'wb') as f:
+                            f.write(artwork_data)
                     
                     logger.info(f"Successfully generated and saved artwork: {artwork_path}")
                     return artwork_path

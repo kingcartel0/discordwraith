@@ -233,31 +233,38 @@ class LootboxOpenView(discord.ui.View):
             # First, show the spinning animation if available
             animation_displayed = False
             if result.get('animation_gif'):
-                print(f"DEBUG: Animation_gif exists, checking data type...")
-                animation_data = result['animation_gif']
-                print(f"DEBUG: Animation data type: {type(animation_data)}")
-                
-                if isinstance(animation_data, bytes) and len(animation_data) > 0:
-                    print(f"DEBUG: Animation_gif is valid bytes data, size: {len(animation_data)} bytes")
-                    
+                print(f"DEBUG: Showing spinning animation first...")
+                try:
+                    # Create spinning animation embed
+                    spinning_embed = discord.Embed(
+                        title="Opening Lootbox",
+                        description=f"**{self.user.mention}** is opening a **{result['lootbox_name']}** lootbox...",
+                        color=0xFFD700
+                    )
+                    spinning_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
+
+                    # Try to upload GIF to CDN or use Discord attachment
+                    from utils.image_host import ImageHostManager
+                    image_host = ImageHostManager()
+
+                    gif_size = len(result['animation_gif'])
+                    print(f"DEBUG: Animated GIF size: {gif_size/1024/1024:.1f}MB")
+
                     try:
-                        # Create spinning animation embed for full message display
-                        spinning_embed = discord.Embed(
-                            title=f"🎰 Opening {self.lootbox_config.get('name', 'Lootbox')}",
-                            description=f"**{self.user.mention}** is opening a lootbox! 🎯\n\n*Horizontal reel animation playing...*",
-                            color=0xFFD700
-                        )
-                        spinning_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-                        spinning_embed.set_footer(text="🎮 Premium lootbox experience with AI-generated artwork!")
-
-                        # Try Discord attachment first (more reliable)
-                        gif_size = len(animation_data)
-                        print(f"DEBUG: Animated GIF size: {gif_size/1024/1024:.1f}MB")
-
+                        cdn_url = await image_host.upload_lootbox_animation(result['animation_gif'])
+                        if cdn_url:
+                            spinning_embed.set_image(url=cdn_url)
+                            await message.edit(embed=spinning_embed)
+                            print(f"DEBUG: Spinning animation displayed via CDN")
+                            animation_displayed = True
+                        else:
+                            raise Exception("CDN upload failed")
+                    except Exception as cdn_error:
+                        print(f"DEBUG: CDN upload failed: {cdn_error}, trying Discord attachment")
                         if gif_size <= 20 * 1024 * 1024:  # 20MB limit
                             try:
                                 gif_file = discord.File(
-                                    io.BytesIO(animation_data),
+                                    io.BytesIO(result['animation_gif']),
                                     filename="lootbox_spinning.gif"
                                 )
                                 spinning_embed.set_image(url="attachment://lootbox_spinning.gif")
@@ -266,214 +273,42 @@ class LootboxOpenView(discord.ui.View):
                                 animation_displayed = True
                             except Exception as attach_error:
                                 print(f"DEBUG: Discord attachment failed: {attach_error}")
-                                
-                                # Try CDN upload as fallback
-                                try:
-                                    from utils.image_host import ImageHostManager
-                                    image_host = ImageHostManager()
-                                    cdn_url = await image_host.upload_lootbox_animation(animation_data)
-                                    if cdn_url:
-                                        spinning_embed.set_image(url=cdn_url)
-                                        await message.edit(embed=spinning_embed)
-                                        print(f"DEBUG: Spinning animation displayed via CDN")
-                                        animation_displayed = True
-                                except Exception as cdn_error:
-                                    print(f"DEBUG: CDN upload also failed: {cdn_error}")
-                        else:
-                            print(f"DEBUG: GIF too large ({gif_size/1024/1024:.1f}MB), trying CDN upload")
-                            try:
-                                from utils.image_host import ImageHostManager
-                                image_host = ImageHostManager()
-                                cdn_url = await image_host.upload_lootbox_animation(animation_data)
-                                if cdn_url:
-                                    spinning_embed.set_image(url=cdn_url)
-                                    await message.edit(embed=spinning_embed)
-                                    print(f"DEBUG: Large GIF displayed via CDN")
-                                    animation_displayed = True
-                            except Exception as cdn_error:
-                                print(f"DEBUG: CDN upload failed for large GIF: {cdn_error}")
 
-                    except Exception as spin_error:
-                        print(f"DEBUG: Error showing spinning animation: {spin_error}")
-                        import traceback
-                        traceback.print_exc()
-                else:
-                    print(f"DEBUG: Animation_gif is not valid bytes data or is empty")
-            else:
-                print(f"DEBUG: No animation_gif found in result")
+                except Exception as spin_error:
+                    print(f"DEBUG: Error showing spinning animation: {spin_error}")
 
-            # Wait for animation to play, then show winner display
+            # Wait for animation to play if shown, then stop it
             if animation_displayed:
-                print(f"DEBUG: Waiting for animation to play for 7 seconds...")
-                await asyncio.sleep(7.0)  # Let animation play for 7 seconds
-                print(f"DEBUG: Animation complete, now showing winner...")
+                print(f"DEBUG: Waiting for animation to play...")
+                await asyncio.sleep(7.0)  # Match actual animation duration (7.0s)
                 
-                # Show winner display with screenshot
-                await self.show_winner_display(interaction, message, result)
+                # Stop the spinning animation by removing the GIF
+                try:
+                    reveal_embed = discord.Embed(
+                        title="🎰 REVEALING WINNER...",
+                        description="Processing your prize...",
+                        color=0x5865F2
+                    )
+                    reveal_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
+                    
+                    await message.edit(embed=reveal_embed, attachments=[])
+                    print(f"DEBUG: Stopped spinning animation, showing reveal message")
+                    
+                    # Brief pause for reveal effect
+                    await asyncio.sleep(2)
+                    
+                except Exception as e:
+                    print(f"DEBUG: Error stopping animation: {e}")
+                
+                print(f"DEBUG: Animation complete, now showing winner...")
             else:
-                print(f"DEBUG: No animation displayed, showing immediate result")
-                await self.show_immediate_result(interaction, message, result)
+                print(f"DEBUG: No animation displayed, proceeding to winner...")
+                await asyncio.sleep(1.0)
 
-        except Exception as e:
-            print(f"DEBUG: Error in show_animated_result: {e}")
-            import traceback
-            traceback.print_exc()
-            await self.show_immediate_result(interaction, message, result)
-
-    async def show_winner_display(self, interaction: discord.Interaction, message: discord.Message, result: dict):
-        """Show the winner display with professional gaming stage screenshot"""
-        try:
             # Get prize information
             if not result or 'prize' not in result:
                 print(f"DEBUG: Missing prize data in result")
                 raise ValueError("Missing result data - no prize information found")
-
-            prize = result['prize']
-            if not prize:
-                print(f"DEBUG: Prize is None or empty")
-                raise ValueError("Missing prize data")
-
-            print(f"DEBUG: Prize data: {prize}")
-            rarity = self.lootbox_system.rarities.get(prize['rarity'], self.lootbox_system.rarities['common'])
-
-            # Create WINNER display with clear prize information
-            winner_embed = discord.Embed(
-                title="🏆 LOOTBOX WINNER! 🏆",
-                description=f"**{self.user.mention}** won from **{result['lootbox_name']}**!",
-                color=rarity['color']
-            )
-
-            # Add the prize they won prominently
-            winner_embed.add_field(
-                name=f"🎁 **{prize['name']}**",
-                value=f"**Rarity:** {rarity['name']} ({rarity['chance']}% chance)\n**Description:** {prize['description']}",
-                inline=False
-            )
-
-            # Add what they actually received
-            if prize['prize_type'] == 'currency':
-                prize_value = prize['prize_value']
-                currency_name = self.currency_config.get_currency_name(interaction.guild_id)
-                currency_symbol = '$'
-                winner_embed.add_field(
-                    name="💰 You Received",
-                    value=f"**{currency_symbol} {prize_value['amount']:.8f} {currency_name}**",
-                    inline=True
-                )
-            elif prize['prize_type'] == 'role':
-                prize_value = prize['prize_value']
-                winner_embed.add_field(
-                    name="👑 You Received",
-                    value=f"**{prize_value.get('role_name', 'Unknown Role')}** role",
-                    inline=True
-                )
-            elif prize['prize_type'] == 'item':
-                prize_value = prize['prize_value']
-                winner_embed.add_field(
-                    name="🎯 You Received",
-                    value=f"**{prize_value.get('item_name', 'Unknown Item')}**",
-                    inline=True
-                )
-            elif prize['prize_type'] == 'gift_card':
-                prize_value = prize['prize_value']
-                winner_embed.add_field(
-                    name="🎁 You Received",
-                    value=f"**{prize_value.get('raw_value', 'Gift Card')}**",
-                    inline=True
-                )
-            elif prize['prize_type'] == 'nothing':
-                winner_embed.add_field(
-                    name="😔 You Received",
-                    value="**Nothing** - Better luck next time!",
-                    inline=True
-                )
-
-            # Add cost and remaining info
-            winner_embed.add_field(
-                name="💸 Cost",
-                value=f"{result['cost_paid']:.8f} {self.currency_config.get_currency_name(interaction.guild_id)}",
-                inline=True
-            )
-
-            winner_embed.add_field(
-                name="🎯 Remaining Today",
-                value=f"{result['remaining_opens']} opens left",
-                inline=True
-            )
-
-            winner_embed.set_footer(text=f"Rarity: {rarity['name']} • Type: {prize['prize_type'].title()}")
-            winner_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-
-            print(f"DEBUG: About to generate winner card screenshot...")
-            winner_shown = False
-
-            # Generate the professional gaming stage winner display
-            try:
-                final_screenshot = await self.lootbox_system.create_final_screenshot(
-                    reel_items=[],
-                    final_offset=0.0,
-                    final_prize=prize,
-                    guild_id=interaction.guild_id,
-                    lootbox_id=self.lootbox_config.get('id', 0)
-                )
-
-                if final_screenshot:
-                    print(f"DEBUG: Professional gaming stage screenshot generated successfully")
-
-                    # Try to upload to CDN first
-                    try:
-                        from utils.image_host import ImageHostManager
-                        image_host = ImageHostManager()
-                        cdn_url = await image_host.upload_animation(final_screenshot)
-
-                        if cdn_url:
-                            winner_embed.set_image(url=cdn_url)
-                            await message.edit(content="", embed=winner_embed, attachments=[])
-                            print(f"DEBUG: Winner display with screenshot shown via CDN")
-                            winner_shown = True
-                        else:
-                            raise Exception("CDN upload failed")
-
-                    except Exception as cdn_error:
-                        print(f"DEBUG: CDN upload failed, trying Discord attachment...")
-
-                        # Try Discord attachment
-                        try:
-                            screenshot_file = discord.File(
-                                io.BytesIO(final_screenshot),
-                                filename="winner_display.png"
-                            )
-                            winner_embed.set_image(url="attachment://winner_display.png")
-                            await message.edit(content="", embed=winner_embed, attachments=[screenshot_file])
-                            print(f"DEBUG: Winner display with screenshot shown via Discord attachment")
-                            winner_shown = True
-                        except Exception as attach_error:
-                            print(f"DEBUG: Discord attachment failed: {attach_error}")
-
-                else:
-                    print(f"DEBUG: Failed to generate final screenshot")
-
-            except Exception as screenshot_error:
-                print(f"DEBUG: Error generating winner screenshot: {screenshot_error}")
-
-            # If screenshot failed, show winner embed without image
-            if not winner_shown:
-                try:
-                    await message.edit(content="", embed=winner_embed, attachments=[])
-                    print(f"DEBUG: Winner display shown without screenshot")
-                    winner_shown = True
-                except Exception as fallback_error:
-                    print(f"DEBUG: Fallback winner display failed: {fallback_error}")
-
-            if winner_shown:
-                print(f"DEBUG: Winner display successfully shown!")
-            else:
-                print(f"DEBUG: All winner display methods failed!")
-
-        except Exception as e:
-            print(f"DEBUG: Error in show_winner_display: {e}")
-            # Fallback to immediate result display
-            await self.show_immediate_result(interaction, message, result)
 
             prize = result['prize']
             if not prize:
@@ -582,14 +417,8 @@ class LootboxOpenView(discord.ui.View):
 
                         # Try Discord attachment
                         try:
-                            # Ensure final_screenshot is bytes
-                            screenshot_data = final_screenshot
-                            if isinstance(screenshot_data, str):
-                                print(f"DEBUG: Converting string screenshot data to bytes")
-                                screenshot_data = screenshot_data.encode('latin-1')
-                            
                             winner_file = discord.File(
-                                io.BytesIO(screenshot_data),
+                                io.BytesIO(final_screenshot),
                                 filename="winner_screenshot.png"
                             )
                             winner_embed.set_image(url="attachment://winner_screenshot.png")
@@ -871,19 +700,11 @@ class LootboxManagementView(discord.ui.View):
         )
 
         for lootbox in lootboxes:
-            # Get prize count for this lootbox
-            try:
-                prizes = await self.lootbox_system.get_lootbox_prizes(lootbox['id'])
-                prize_count = len(prizes)
-            except Exception as e:
-                print(f"Error getting prize count for lootbox {lootbox['id']}: {e}")
-                prize_count = 0
-            
             currency_name = self.lootbox_system.currency_config.get_primary_currency_name()
             embed.add_field(
                 name=f"{lootbox['name']}",
                 value=f"Cost: {lootbox['cost_amount']:.8f} {currency_name}\n"
-                      f"Prizes: {prize_count}\n"
+                      f"Prizes: {lootbox['prize_count']}\n"
                       f"Daily Limit: {lootbox['max_daily_opens']}",
                 inline=True
             )
