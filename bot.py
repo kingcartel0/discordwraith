@@ -3255,6 +3255,89 @@ async def lootbox_prizes_command(interaction: discord.Interaction, lootbox_name:
 
 # Telegram monitor command removed to make room for lootbox commands
 
+@bot.tree.command(name="set-confirmation-channel", description="Set channel for prize confirmation notifications (Admin only)")
+@app_commands.describe(channel="Channel where prize confirmations will be sent")
+@app_commands.default_permissions(administrator=True)
+async def slash_set_confirmation_channel(interaction: discord.Interaction, channel: discord.TextChannel):
+    """Slash command to set the prize confirmation channel"""
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
+    await interaction.response.defer()
+    
+    # Validate channel permissions
+    if not channel.permissions_for(interaction.guild.me).send_messages:
+        embed = discord.Embed(
+            title="❌ Permission Error",
+            description=f"I don't have permission to send messages in {channel.mention}",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed)
+        return
+    
+    # Save to guild configuration database
+    success = guild_config_db.set_confirmation_channel(interaction.guild.id, channel.id)
+    
+    if success:
+        embed = discord.Embed(
+            title="✅ Confirmation Channel Set",
+            description=f"Prize confirmations will now be sent to {channel.mention}",
+            color=discord.Color.green()
+        )
+        embed.add_field(
+            name="Channel Details",
+            value=f"**Name:** {channel.name}\n**ID:** `{channel.id}`\n**Server:** {channel.guild.name}",
+            inline=False
+        )
+        embed.add_field(
+            name="What gets sent here?",
+            value="• User prize confirmations\n• Confirmation timestamps\n• Prize details and values\n• User information",
+            inline=False
+        )
+        
+        logger.info(f"Confirmation channel set to {channel.name} ({channel.id}) by {interaction.user}")
+        await interaction.followup.send(embed=embed)
+        
+        # Send test confirmation message
+        try:
+            test_embed = discord.Embed(
+                title="🎉 Prize Confirmation Channel Active",
+                description="This channel will receive notifications when users confirm they've received their prizes.",
+                color=discord.Color.blue()
+            )
+            
+            test_embed.add_field(
+                name="📋 What You'll See Here",
+                value="• User confirmation notifications\n• Prize details and descriptions\n• Confirmation timestamps\n• User mentions for easy tracking",
+                inline=False
+            )
+            
+            test_embed.add_field(
+                name="🎯 Benefits",
+                value="• Track successful prize deliveries\n• Monitor user satisfaction\n• Identify delivery issues\n• Maintain prize distribution records",
+                inline=False
+            )
+            
+            test_embed.set_footer(text="Prize Confirmation System • Test Message")
+            await channel.send(embed=test_embed)
+            
+        except Exception as e:
+            logger.error(f"Failed to send test confirmation message: {e}")
+            
+    else:
+        embed = discord.Embed(
+            title="❌ Error",
+            description="Failed to save confirmation channel setting. Please try again.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed)
+
 @bot.tree.command(name="lootbox-reset", description="🔄 Reset daily lootbox limits (Bot Managers only)")
 @app_commands.describe(
     target_user="User to reset limits for (optional, defaults to yourself)",
@@ -3352,6 +3435,115 @@ async def lootbox_reset_command(interaction: discord.Interaction, target_user: O
         embed = discord.Embed(
             title="❌ Command Error",
             description="An error occurred while resetting lootbox limits.",
+            color=discord.Color.red()
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="prize-confirmations", description="View prize confirmation statistics (Admin only)")
+@app_commands.default_permissions(administrator=True)
+async def slash_prize_confirmations(interaction: discord.Interaction):
+    """View prize confirmation statistics"""
+    # Check license enforcement
+    licensed, license_embed, license_view = check_license_status(interaction)
+    if not licensed:
+        if license_view and license_embed:
+            await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+        elif license_embed:
+            await interaction.response.send_message(embed=license_embed, ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        import psycopg2
+        import os
+        
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+        cursor = conn.cursor()
+        
+        # Get confirmation statistics
+        cursor.execute('''
+            SELECT COUNT(*) as total_confirmations,
+                   COUNT(DISTINCT user_id) as unique_users,
+                   COUNT(CASE WHEN confirmed_at >= NOW() - INTERVAL '24 hours' THEN 1 END) as last_24h,
+                   COUNT(CASE WHEN confirmed_at >= NOW() - INTERVAL '7 days' THEN 1 END) as last_7d
+            FROM prize_confirmations 
+            WHERE guild_id = %s
+        ''', (interaction.guild.id,))
+        
+        stats = cursor.fetchone()
+        
+        # Get recent confirmations
+        cursor.execute('''
+            SELECT user_id, prize_name, confirmed_at
+            FROM prize_confirmations 
+            WHERE guild_id = %s 
+            ORDER BY confirmed_at DESC 
+            LIMIT 10
+        ''', (interaction.guild.id,))
+        
+        recent = cursor.fetchall()
+        conn.close()
+        
+        embed = discord.Embed(
+            title="📊 Prize Confirmation Statistics",
+            description=f"Prize confirmation data for {interaction.guild.name}",
+            color=discord.Color.blue()
+        )
+        
+        if stats:
+            total_confirmations, unique_users, last_24h, last_7d = stats
+            
+            embed.add_field(
+                name="📈 Overall Stats",
+                value=f"**Total Confirmations:** {total_confirmations:,}\n"
+                      f"**Unique Users:** {unique_users:,}\n"
+                      f"**Last 24 Hours:** {last_24h:,}\n"
+                      f"**Last 7 Days:** {last_7d:,}",
+                inline=True
+            )
+        
+        # Check if confirmation channel is set
+        confirmation_channel_id = guild_config_db.get_confirmation_channel_id(interaction.guild.id)
+        if confirmation_channel_id:
+            channel = interaction.guild.get_channel(confirmation_channel_id)
+            channel_status = f"✅ {channel.mention}" if channel else f"❌ Channel not found (ID: {confirmation_channel_id})"
+        else:
+            channel_status = "❌ Not configured"
+            
+        embed.add_field(
+            name="⚙️ Configuration",
+            value=f"**Confirmation Channel:** {channel_status}",
+            inline=True
+        )
+        
+        if recent:
+            recent_text = ""
+            for user_id, prize_name, confirmed_at in recent[:5]:
+                confirmed_timestamp = int(confirmed_at.timestamp()) if confirmed_at else int(datetime.now().timestamp())
+                recent_text += f"• <@{user_id}> - {prize_name} (<t:{confirmed_timestamp}:R>)\n"
+                
+            embed.add_field(
+                name="🕒 Recent Confirmations",
+                value=recent_text,
+                inline=False
+            )
+        
+        if not confirmation_channel_id:
+            embed.add_field(
+                name="💡 Setup Required",
+                value="Use `/set-confirmation-channel` to start receiving confirmation notifications!",
+                inline=False
+            )
+        
+        embed.set_footer(text="Prize Confirmation Tracking System")
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in prize-confirmations command: {e}")
+        embed = discord.Embed(
+            title="❌ Command Error",
+            description="An error occurred while loading confirmation statistics.",
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)

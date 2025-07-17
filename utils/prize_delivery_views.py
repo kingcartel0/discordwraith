@@ -556,3 +556,74 @@ class PrizeSelectionView(discord.ui.View):
                     
         except Exception as e:
             await interaction.response.send_message(f"❌ Error: {e}", ephemeral=True)
+
+class PrizeConfirmationView(discord.ui.View):
+    """View for prize confirmation in DMs"""
+    
+    def __init__(self, user_id: int, guild_id: int, prize_data: dict, prize_delivery_system):
+        super().__init__(timeout=None)  # No timeout for DM confirmations
+        self.user_id = user_id
+        self.guild_id = guild_id
+        self.prize_data = prize_data
+        self.prize_delivery_system = prize_delivery_system
+        
+    @discord.ui.button(label="✅ Confirm I Received My Prize", style=discord.ButtonStyle.success, custom_id="confirm_prize_received")
+    async def confirm_prize(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Handle prize confirmation"""
+        try:
+            # Verify the user clicking is the correct user
+            if interaction.user.id != self.user_id:
+                await interaction.response.send_message("❌ This confirmation is not for you.", ephemeral=True)
+                return
+                
+            # Record the confirmation
+            success = await self.prize_delivery_system.record_prize_confirmation(
+                self.user_id, self.guild_id, self.prize_data
+            )
+            
+            if success:
+                # Update the message to show confirmation received
+                embed = discord.Embed(
+                    title="✅ Prize Confirmation Received!",
+                    description="Thank you for confirming you received your prize!",
+                    color=discord.Color.green()
+                )
+                
+                embed.add_field(
+                    name="🎁 Prize Confirmed",
+                    value=f"**{self.prize_data.get('name', 'Unknown Prize')}**",
+                    inline=False
+                )
+                
+                embed.add_field(
+                    name="📅 Confirmed At",
+                    value=f"<t:{int(datetime.now().timestamp())}:F>",
+                    inline=True
+                )
+                
+                embed.add_field(
+                    name="✅ Status",
+                    value="Confirmation sent to bot managers",
+                    inline=True
+                )
+                
+                embed.set_footer(text="This helps us track prize delivery success!")
+                
+                # Disable the button
+                button.disabled = True
+                button.label = "Confirmed ✅"
+                
+                await interaction.response.edit_message(embed=embed, view=self)
+                
+            else:
+                await interaction.response.send_message(
+                    "❌ Failed to record confirmation. Please try again or contact support.", 
+                    ephemeral=True
+                )
+                
+        except Exception as e:
+            print(f"❌ Error in prize confirmation: {e}")
+            await interaction.response.send_message(
+                "❌ An error occurred while confirming your prize. Please contact support.", 
+                ephemeral=True
+            )
