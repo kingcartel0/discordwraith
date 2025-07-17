@@ -123,6 +123,13 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-17**: Successfully integrated complete StickyBot and AutoPurger functionality
+  - Added comprehensive StickyBot system with persistent messages, weather forecasts, Wikipedia/WikiHow searches, and polls
+  - Implemented AutoPurger system with bulk deletion, regex filtering, and multiple purging modes
+  - Created streamlined command structure with `/sticky` and `/purge` commands for bundled functionality
+  - Added message event handling for automatic sticky message management and auto-purge operations
+  - Integrated both systems into main bot initialization with proper error handling
+  - Systems support advanced features like customizable intervals, message thresholds, and complex filtering
 - **2025-07-17**: Fixed critical DM delivery bug in prize confirmation system
   - Resolved 'ClientUser' object has no attribute 'send' error
   - Added proper user object validation to prevent bot-self confusion
