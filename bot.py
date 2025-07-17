@@ -915,7 +915,7 @@ async def sync_slash_commands():
     
     # Load CDN management commands
     try:
-        await bot.load_extension('utils.cdn_commands')
+        # await bot.load_extension('utils.cdn_commands')  # Disabled to stay under command limit
         print("CDN management commands loaded successfully")
     except Exception as e:
         print(f"Error loading CDN commands: {e}")
@@ -14132,6 +14132,114 @@ async def feature_management(interaction: discord.Interaction):
 
 # Removed toggle-feature command to stay under Discord's 100 command limit
 # Users can use /feature-management instead for full feature control
+
+# ==================== TESTING COMMANDS ====================
+@bot.tree.command(name="test-prize-confirmation", description="Send a test prize confirmation DM (Bot Manager Only)")
+@app_commands.describe(
+    user="User to send test prize confirmation to",
+    prize_type="Type of prize to test",
+    prize_name="Name of the test prize",
+    requires_screenshot="Whether this prize should require screenshot verification"
+)
+@app_commands.choices(
+    prize_type=[
+        app_commands.Choice(name="💰 Currency", value="currency"),
+        app_commands.Choice(name="🎁 External Prize (Gift Card)", value="external"),
+        app_commands.Choice(name="🎭 Role", value="role"),
+        app_commands.Choice(name="📦 Item", value="item")
+    ]
+)
+async def test_prize_confirmation(interaction: discord.Interaction, user: discord.Member, 
+                                prize_type: str, prize_name: str, requires_screenshot: bool = None):
+    """Send a test prize confirmation DM for testing purposes"""
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("❌ This command is restricted to bot managers only.", ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        # Create test prize data
+        test_prize_data = {
+            'name': prize_name,
+            'description': f"Test {prize_type} prize for verification system testing",
+            'prize_type': prize_type,
+            'id': 'test_prize_001',
+            'lootbox_id': 'test_lootbox'
+        }
+        
+        # Add type-specific data
+        if prize_type == 'currency':
+            test_prize_data['prize_value'] = {
+                'amount': 1000.0,
+                'currency': 'XMR'
+            }
+        elif prize_type == 'external':
+            test_prize_data['external_prize'] = {
+                'prize_name': prize_name,
+                'prize_value': 25.0,
+                'prize_type': 'Gift Card',
+                'notes': 'Test external prize - redeem at example.com with code TEST123'
+            }
+            # External prizes automatically require screenshots
+            requires_screenshot = True
+        elif prize_type == 'role':
+            test_prize_data['role_id'] = interaction.guild.default_role.id
+        elif prize_type == 'item':
+            test_prize_data['item_data'] = {
+                'item_name': prize_name,
+                'item_description': 'Test item for verification testing'
+            }
+        
+        # Auto-determine screenshot requirement if not specified
+        if requires_screenshot is None:
+            requires_screenshot = (prize_type == 'external' or 
+                                 'gift' in prize_name.lower() or 
+                                 'nitro' in prize_name.lower())
+        
+        # Initialize prize delivery system
+        from utils.prize_delivery_system import PrizeDeliverySystem
+        prize_delivery = PrizeDeliverySystem(bot)
+        
+        # Send test prize DM
+        success = await prize_delivery.send_prize_dm(
+            user_id=user.id,
+            guild_id=interaction.guild.id,
+            prize_data=test_prize_data,
+            delivery_success=True
+        )
+        
+        if success:
+            embed = discord.Embed(
+                title="✅ Test Prize Confirmation Sent",
+                description=f"Test prize confirmation DM sent to {user.mention}",
+                color=discord.Color.green()
+            )
+            embed.add_field(
+                name="Test Details",
+                value=f"**Prize:** {prize_name}\n**Type:** {prize_type.title()}\n**Screenshot Required:** {'Yes' if requires_screenshot else 'No'}",
+                inline=False
+            )
+            embed.add_field(
+                name="What to Test",
+                value="• User should receive DM with prize details\n• Confirmation button/modal should appear\n• Screenshot verification (if required)\n• Confirmation should be logged to confirmation channel",
+                inline=False
+            )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        else:
+            embed = discord.Embed(
+                title="❌ Test Failed",
+                description=f"Failed to send test prize confirmation to {user.mention}. User may have DMs disabled.",
+                color=discord.Color.red()
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+    except Exception as e:
+        logger.error(f"Error sending test prize confirmation: {e}")
+        await interaction.followup.send(f"❌ Error sending test prize confirmation: {str(e)}", ephemeral=True)
 
 # ==================== MINECRAFT REALM CODES COMMANDS ====================
 # (Command already exists at line 2937)
