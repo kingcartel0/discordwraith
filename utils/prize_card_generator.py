@@ -1168,7 +1168,7 @@ class PrizeCardGenerator:
             # Title background
             draw.rectangle([title_x - 20, current_y, 
                                    title_x + title_width + 20, current_y + title_height],
-                                 radius=10, fill=self.hex_to_rgb(colors['primary']))
+                                  fill=self.hex_to_rgb(colors['primary']))
 
             # Title text
             draw.text((title_x, current_y + 8), title_text, 
@@ -1193,11 +1193,11 @@ class PrizeCardGenerator:
 
                 # Card background
                 mini_draw.rectangle([0, 0, mini_card_width, mini_card_height],
-                                          radius=10, fill=self.hex_to_rgb(colors['primary']))
+                                           fill=self.hex_to_rgb(colors['primary']))
 
                 # Border
                 mini_draw.rectangle([0, 0, mini_card_width, mini_card_height],
-                                          radius=10, outline=self.hex_to_rgb(colors['glow']), width=2)
+                                           outline=self.hex_to_rgb(colors['glow']), width=2)
 
                 # Prize name with perfect centering
                 name = prize.get('name', 'Unknown')[:15] + ('...' if len(prize.get('name', '')) > 15 else '')

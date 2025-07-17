@@ -694,12 +694,13 @@ class LootboxSystem:
                 offset = prev_offset + int((progress - 0.92) / 0.08 * (final_offset - prev_offset))
 
             # Draw items on the animation area
+            animation_draw = ImageDraw.Draw(animation_frame)
             for i, item in enumerate(reel_items):
                 x_pos = (i * (item_width + item_spacing) - offset) % (len(reel_items) * (item_width+item_spacing))
 
                 # Only draw items that are visible in the animation area
                 if -item_width < x_pos < work_width:
-                    await self.draw_item(animation_frame, item, x_pos, progress)
+                    await self.draw_item(animation_draw, item, x_pos, progress)
 
             # If using custom frame, composite the animation area onto the frame
             if custom_frame_image:
