@@ -775,13 +775,12 @@ class LootboxSystem:
 
             else:
                 # Artwork is taller than card - crop top/bottom
-                new_width = orig_width
+                new_width = orig_width,
                 new_height = int(orig_width / card_aspect)
 
                 # Center crop vertically
                 left = 0
-                ```python
-        top = max(0, (orig_height - new_height) // 2)
+                top = max(0, (orig_height - new_height) // 2)
                 right = orig_width
                 bottom = min(orig_height, top + new_height)
 
@@ -1391,11 +1390,7 @@ class LootboxSystem:
         lootbox_id = getattr(self, 'current_lootbox_id', 0)
 
         # First create a clean card background to prevent color flashing
-        draw.rounded_rectangle(
-            (card_x, card_y, card_x + card_width, card_y + card_height),
-            radius=8,
-            fill=(25, 30, 40, 255)  # Dark Discord background
-        )
+        draw._image.paste(Image.new('RGBA', (card_width, card_height), (25, 30, 40, 255)), (card_x, card_y))
 
         # Try to load AI artwork - simplified approach
         ai_artwork_displayed = False
@@ -2093,4 +2088,27 @@ class LootboxSystem:
             JOIN lootbox_configs l ON h.lootbox_id = l.id
             LEFT JOIN lootbox_prizes p ON h.prize_id = p.id
             WHERE h.user_id = %s AND h.guild_id = %s
-            ORDER BY
+            ORDER BY h.opened_at DESC
+            LIMIT %s
+        ''', (user_id, guild_id, limit))
+
+        rows = cursor.fetchall()
+        conn.close()
+
+        history = []
+        for row in rows:
+            history.append({
+                'id': row[0],
+                'user_id': row[1],
+                'guild_id': row[2],
+                'lootbox_id': row[3],
+                'prize_id': row[4],
+                'opened_at': row[5].isoformat() if row[5] else None,
+                'cost_paid': row[6],
+                'result_data': json.loads(row[7]) if row[7] else {},
+                'lootbox_name': row[8],
+                'prize_name': row[9],
+                'prize_rarity': row[10]
+            })
+
+        return history
