@@ -1048,7 +1048,7 @@ class LootboxSystem:
 
             if card_img and hasattr(card_img, 'size'):
                 # Resize card to fit our layout
-                if card_img.size != (card_width, card_height)):
+                if card_img.size != (card_width, card_height):
                     card_img = card_img.resize((card_width, card_height), Image.Resampling.LANCZOS)
                 if card_img.mode != 'RGBA':
                     card_img = card_img.convert('RGBA')
