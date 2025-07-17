@@ -700,11 +700,19 @@ class LootboxManagementView(discord.ui.View):
         )
 
         for lootbox in lootboxes:
+            # Get prize count for this lootbox
+            try:
+                prizes = await self.lootbox_system.get_lootbox_prizes(lootbox['id'])
+                prize_count = len(prizes)
+            except Exception as e:
+                print(f"Error getting prize count for lootbox {lootbox['id']}: {e}")
+                prize_count = 0
+            
             currency_name = self.lootbox_system.currency_config.get_primary_currency_name()
             embed.add_field(
                 name=f"{lootbox['name']}",
                 value=f"Cost: {lootbox['cost_amount']:.8f} {currency_name}\n"
-                      f"Prizes: {lootbox['prize_count']}\n"
+                      f"Prizes: {prize_count}\n"
                       f"Daily Limit: {lootbox['max_daily_opens']}",
                 inline=True
             )
