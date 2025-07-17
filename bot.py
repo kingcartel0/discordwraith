@@ -72,6 +72,8 @@ from utils.server_name_views import ServerNameManagementView, SingleNameChangeMo
 from utils.lootbox_system import LootboxSystem
 from utils.lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
 from utils.ai_art_generator import ai_art_generator
+from utils.sticky_commands import setup_sticky_commands
+from utils.purger_commands import setup_purger_commands
 import signal
 import atexit
 import time
@@ -965,6 +967,22 @@ async def sync_slash_commands():
     # logger.info("Telegram username monitoring system initialized and started")
     logger.info("Telegram username monitoring system disabled")
     
+    # Initialize StickyBot functionality
+    global sticky_system
+    try:
+        sticky_system = await setup_sticky_commands(bot)
+        logger.info("StickyBot system initialized with persistent message functionality")
+    except Exception as e:
+        logger.error(f"Failed to initialize StickyBot system: {e}")
+    
+    # Initialize AutoPurger functionality
+    global purger_system
+    try:
+        purger_system = await setup_purger_commands(bot)
+        logger.info("AutoPurger system initialized with advanced message deletion")
+    except Exception as e:
+        logger.error(f"Failed to initialize AutoPurger system: {e}")
+    
     # Send startup notification
     await send_startup_notification()
 
@@ -982,6 +1000,27 @@ async def on_disconnect():
 async def on_resumed():
     """Event triggered when bot resumes connection"""
     logger.info("Bot resumed connection to Discord Gateway")
+
+@bot.event
+async def on_message(message):
+    """Handle all messages for sticky and purger systems"""
+    # Skip bot messages
+    if message.author.bot:
+        return
+        
+    # Process sticky messages
+    if 'sticky_system' in globals():
+        try:
+            await sticky_system.on_message(message)
+        except Exception as e:
+            logger.error(f"Error in sticky message handling: {e}")
+    
+    # Process purger messages
+    if 'purger_system' in globals():
+        try:
+            await purger_system.on_message(message)
+        except Exception as e:
+            logger.error(f"Error in purger message handling: {e}")
 
 @bot.event
 async def on_guild_join(guild: discord.Guild):
