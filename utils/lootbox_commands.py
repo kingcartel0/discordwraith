@@ -73,6 +73,14 @@ class LootboxCommands:
                 )
 
                 for lootbox in lootboxes:
+                    # Get prize count for this lootbox
+                    try:
+                        prizes = await self.lootbox_system.get_lootbox_prizes(lootbox['id'])
+                        prize_count = len(prizes)
+                    except Exception as e:
+                        print(f"Error getting prize count for lootbox {lootbox['id']}: {e}")
+                        prize_count = 0
+                    
                     # Check user's daily limit
                     opens_today, max_opens = await self.lootbox_system.check_daily_limit(
                         interaction.user.id, interaction.guild_id, lootbox['id']
@@ -84,7 +92,7 @@ class LootboxCommands:
                     embed.add_field(
                         name=f"{lootbox['name']}",
                         value=f"Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
-                          f"Prizes: {lootbox['prize_count']}\n"
+                          f"Prizes: {prize_count}\n"
                           f"Today: {status}",
                         inline=True
                     )
@@ -271,6 +279,14 @@ class LootboxCommands:
         )
 
         for lootbox in lootboxes:
+            # Get prize count for this lootbox
+            try:
+                prizes = await self.lootbox_system.get_lootbox_prizes(lootbox['id'])
+                prize_count = len(prizes)
+            except Exception as e:
+                print(f"Error getting prize count for lootbox {lootbox['id']}: {e}")
+                prize_count = 0
+            
             # Check user's daily limit
             opens_today, max_opens = await self.lootbox_system.check_daily_limit(
                 interaction.user.id, interaction.guild_id, lootbox['id']
@@ -282,7 +298,7 @@ class LootboxCommands:
             embed.add_field(
                 name=f"{lootbox['name']}",
                 value=f"Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
-                      f"Prizes: {lootbox['prize_count']}\n"
+                      f"Prizes: {prize_count}\n"
                       f"Today: {status}\n"
                       f"📝 {lootbox['description'][:50]}{'...' if len(lootbox['description'] or '') > 50 else ''}",
                 inline=True

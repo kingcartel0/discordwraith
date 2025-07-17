@@ -386,6 +386,16 @@ class LootboxSystem:
             # Convert datetime to ISO string for JSON serialization
             created_at = result[11].isoformat() if result[11] else None
 
+            # Handle prize_value - could be JSON string or plain text
+            prize_value = result[6] if result[6] else {}
+            if isinstance(prize_value, str):
+                try:
+                    # Try to parse as JSON first
+                    prize_value = json.loads(prize_value)
+                except json.JSONDecodeError:
+                    # If it fails, treat as plain text value
+                    prize_value = {'raw_value': prize_value}
+
             prizes.append({
                 'id': result[0],
                 'lootbox_id': result[1],
@@ -393,7 +403,7 @@ class LootboxSystem:
                 'description': result[3],
                 'rarity': result[4],
                 'prize_type': result[5],
-                'prize_value': json.loads(result[6]) if result[6] else {},
+                'prize_value': prize_value,
                 'custom_image_url': result[7],
                 'artwork_path': result[8],
                 'weight': result[9],
