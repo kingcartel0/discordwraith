@@ -2036,16 +2036,30 @@ class LootboxSystem:
     def _make_json_serializable(self, obj):
         """Convert objects to JSON-serializable format"""
         from datetime import datetime, date
-        if isinstance(obj, (datetime, date)):
+        from decimal import Decimal
+        import uuid
+        
+        if obj is None:
+            return None
+        elif isinstance(obj, (datetime, date)):
             return obj.isoformat()
+        elif isinstance(obj, Decimal):
+            return float(obj)
+        elif isinstance(obj, uuid.UUID):
+            return str(obj)
+        elif isinstance(obj, bytes):
+            return obj.decode('utf-8', errors='ignore')
         elif isinstance(obj, dict):
-            return {k: self._make_json_serializable(v) for k, v in obj.items()}
+            return {str(k): self._make_json_serializable(v) for k, v in obj.items()}
         elif isinstance(obj, (list, tuple)):
             return [self._make_json_serializable(item) for item in obj]
         elif hasattr(obj, '__dict__'):
             return self._make_json_serializable(obj.__dict__)
-        else:
+        elif isinstance(obj, (str, int, float, bool)):
             return obj
+        else:
+            # For any other type, convert to string
+            return str(obj)
 
     async def record_opening(self, user_id: int, guild_id: int, lootbox_id: int, 
                            prize_id: int, cost_paid: float, result_data: dict):
@@ -2055,25 +2069,56 @@ class LootboxSystem:
         conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
 
-        # Make result_data JSON serializable
-        serializable_result_data = self._make_json_serializable(result_data)
+        try:
+            # Make result_data JSON serializable
+            serializable_result_data = self._make_json_serializable(result_data)
+            
+            # Validate JSON serialization
+            json_string = json.dumps(serializable_result_data)
+            
+            # Test deserialization to ensure it's valid
+            json.loads(json_string)
+            
+            # Record the opening
+            cursor.execute('''
+                INSERT INTO lootbox_history 
+                (user_id, guild_id, lootbox_id, prize_id, cost_paid, result_data)
+                VALUES (%s, %s, %s, %s, %s, %s)
+            ''', (user_id, guild_id, lootbox_id, prize_id, cost_paid, json_string))
 
-        # Record the opening
-        cursor.execute('''
-            INSERT INTO lootbox_history 
-            (user_id, guild_id, lootbox_id, prize_id, cost_paid, result_data)
-            VALUES (%s, %s, %s, %s, %s, %s)
-        ''', (user_id, guild_id, lootbox_id, prize_id, cost_paid, json.dumps(serializable_result_data)))
+            # Update daily limit
+            cursor.execute('''
+                UPDATE lootbox_daily_limits 
+                SET opens_today = opens_today + 1
+                WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
+            ''', (user_id, guild_id, lootbox_id))
 
-        # Update daily limit
-        cursor.execute('''
-            UPDATE lootbox_daily_limits 
-            SET opens_today = opens_today + 1
-            WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
-        ''', (user_id, guild_id, lootbox_id))
-
-        conn.commit()
-        conn.close()
+            conn.commit()
+            
+        except json.JSONDecodeError as e:
+            print(f"JSON serialization error: {e}")
+            print(f"Problematic data: {result_data}")
+            # Store without result_data to avoid breaking the system
+            cursor.execute('''
+                INSERT INTO lootbox_history 
+                (user_id, guild_id, lootbox_id, prize_id, cost_paid, result_data)
+                VALUES (%s, %s, %s, %s, %s, %s)
+            ''', (user_id, guild_id, lootbox_id, prize_id, cost_paid, '{}'))
+            
+            cursor.execute('''
+                UPDATE lootbox_daily_limits 
+                SET opens_today = opens_today + 1
+                WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
+            ''', (user_id, guild_id, lootbox_id))
+            
+            conn.commit()
+            
+        except Exception as e:
+            print(f"Database error in record_opening: {e}")
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     async def get_user_history(self, user_id: int, guild_id: int, limit: int = 10) -> List[dict]:
         """Get user's lootbox opening history"""
@@ -2097,6 +2142,13 @@ class LootboxSystem:
 
         history = []
         for row in rows:
+            # Safe JSON parsing for result_data
+            try:
+                result_data = json.loads(row[7]) if row[7] else {}
+            except json.JSONDecodeError as e:
+                print(f"JSON parsing error in history for row {row[0]}: {e}")
+                result_data = {}
+            
             history.append({
                 'id': row[0],
                 'user_id': row[1],
@@ -2105,7 +2157,7 @@ class LootboxSystem:
                 'prize_id': row[4],
                 'opened_at': row[5].isoformat() if row[5] else None,
                 'cost_paid': row[6],
-                'result_data': json.loads(row[7]) if row[7] else {},
+                'result_data': result_data,
                 'lootbox_name': row[8],
                 'prize_name': row[9],
                 'prize_rarity': row[10]

@@ -202,20 +202,9 @@ async def setup_sticky_commands(bot):
     
     # Note: Message event listener will be integrated into main bot.py on_message handler
     
-    @bot.tree.command(name="sticky", description="Manage sticky messages in channels")
-    @discord.app_commands.describe(
-        action="Quick action to perform",
-        message="Message content for quick stick"
-    )
-    @discord.app_commands.choices(action=[
-        discord.app_commands.Choice(name="Quick Stick", value="quick"),
-        discord.app_commands.Choice(name="Stop", value="stop"),
-        discord.app_commands.Choice(name="Restart", value="restart"),
-        discord.app_commands.Choice(name="Status", value="status"),
-        discord.app_commands.Choice(name="Manage", value="manage")
-    ])
-    async def sticky_command(interaction: discord.Interaction, action: str = "manage", message: str = None):
-        """Main sticky command with all functionality"""
+    @bot.tree.command(name="sticky", description="Interactive sticky message management with enhanced UI")
+    async def sticky_command(interaction: discord.Interaction):
+        """Interactive sticky message management with enhanced UI"""
         
         # Check permissions
         if not interaction.user.guild_permissions.manage_messages:
@@ -227,127 +216,13 @@ async def setup_sticky_commands(bot):
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
         
-        channel_id = interaction.channel.id
-        guild_id = interaction.guild.id
+        # Import the enhanced UI
+        from utils.sticky_ui_views import StickyMainView, create_sticky_embed
         
-        if action == "quick" and message:
-            # Quick stick a message
-            success = await sticky_system.create_sticky_message(
-                channel_id=channel_id,
-                guild_id=guild_id,
-                content=message,
-                user_id=interaction.user.id
-            )
-            
-            if success:
-                embed = discord.Embed(
-                    title="✅ Quick Sticky Created",
-                    description=f"Message stickied: {message[:100]}...",
-                    color=discord.Color.green()
-                )
-            else:
-                embed = discord.Embed(
-                    title="❌ Failed to Create Sticky",
-                    description="There was an error creating the sticky message.",
-                    color=discord.Color.red()
-                )
-            
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+        # Create the enhanced control panel
+        view = StickyMainView(sticky_system, interaction.guild.id)
+        embed = create_sticky_embed()
         
-        elif action == "stop":
-            # Stop sticky message
-            success = await sticky_system.stop_sticky_message(channel_id)
-            
-            if success:
-                embed = discord.Embed(
-                    title="✅ Sticky Message Stopped",
-                    description="The sticky message has been stopped.",
-                    color=discord.Color.green()
-                )
-            else:
-                embed = discord.Embed(
-                    title="❌ No Sticky Message",
-                    description="No active sticky message found.",
-                    color=discord.Color.red()
-                )
-            
-            await interaction.response.send_message(embed=embed, ephemeral=True)
-        
-        elif action == "restart":
-            # Restart sticky message
-            success = await sticky_system.restart_sticky_message(channel_id)
-            
-            if success:
-                embed = discord.Embed(
-                    title="✅ Sticky Message Restarted",
-                    description="The sticky message has been restarted.",
-                    color=discord.Color.green()
-                )
-            else:
-                embed = discord.Embed(
-                    title="❌ No Sticky Message Found",
-                    description="No previous sticky message found to restart.",
-                    color=discord.Color.red()
-                )
-            
-            await interaction.response.send_message(embed=embed, ephemeral=True)
-        
-        elif action == "status":
-            # Show sticky status
-            info = await sticky_system.get_channel_sticky_info(channel_id)
-            
-            if info:
-                embed = discord.Embed(
-                    title="📌 Sticky Message Status",
-                    color=discord.Color.blue()
-                )
-                embed.add_field(
-                    name="Content Preview",
-                    value=info['content'][:200] + "..." if len(info['content']) > 200 else info['content'],
-                    inline=False
-                )
-                embed.add_field(name="Status", value="🟢 Active" if info['is_active'] else "🔴 Inactive", inline=True)
-                embed.add_field(name="Post Interval", value=f"{info['interval']} seconds", inline=True)
-                embed.add_field(name="Message Threshold", value=f"{info['threshold']} messages", inline=True)
-            else:
-                embed = discord.Embed(
-                    title="❌ No Sticky Message",
-                    description="No sticky message configured for this channel.",
-                    color=discord.Color.red()
-                )
-            
-            await interaction.response.send_message(embed=embed, ephemeral=True)
-        
-        else:
-            # Show management interface
-            embed = discord.Embed(
-                title="📌 Sticky Message Management",
-                description="Use the buttons below to manage sticky messages in this channel.",
-                color=discord.Color.blue()
-            )
-            
-            # Show current status
-            info = await sticky_system.get_channel_sticky_info(channel_id)
-            if info:
-                embed.add_field(
-                    name="Current Status",
-                    value=f"{'🟢 Active' if info['is_active'] else '🔴 Inactive'}\n{info['content'][:100]}...",
-                    inline=False
-                )
-            else:
-                embed.add_field(
-                    name="Current Status",
-                    value="No sticky message configured",
-                    inline=False
-                )
-            
-            embed.add_field(
-                name="How it Works",
-                value="• Messages repost every 15 seconds OR after 5 new messages\n• Previous sticky messages are automatically deleted\n• Only works in text channels",
-                inline=False
-            )
-            
-            view = StickyView(sticky_system, channel_id, guild_id)
-            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
     
     return sticky_system
