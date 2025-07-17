@@ -1178,7 +1178,7 @@ class LootboxSystem:
 
         # Add border
         border_color = (*self.hex_to_rgb(rarity['glow']), 255)
-        draw.rounded_rectangle([(0, 0), (card_width-1, card_height-1)], radius=15, outline=border_color, width=3)
+        draw.rectangle([(0, 0), (card_width-1, card_height-1)], outline=border_color, width=3)
 
         # Load fonts
         try:
@@ -1198,10 +1198,10 @@ class LootboxSystem:
         rarity_y = 20
 
         # Rarity background
-        draw.rounded_rectangle([
+        draw.rectangle([
             (rarity_x - 10, rarity_y - 5),
             (rarity_x + rarity_width + 10, rarity_y + 25)
-        ], radius=10, fill=(0, 0, 0, 150))
+        ], fill=(0, 0, 0, 150))
 
         draw.text((rarity_x, rarity_y), rarity_text, fill='white', font=subtitle_font)
 
@@ -1239,10 +1239,10 @@ class LootboxSystem:
             value_y = card_height - 60
 
             # Value background
-            draw.rounded_rectangle([
+            draw.rectangle([
                 (value_x - 15, value_y - 5),
                 (value_x + value_width + 15, value_y + 25)
-            ], radius=10, fill=(*self.hex_to_rgb(rarity['glow']), 200))
+            ], fill=(*self.hex_to_rgb(rarity['glow']), 200))
 
             draw.text((value_x, value_y), prize_value_text, fill='white', font=subtitle_font)
 
@@ -1392,8 +1392,7 @@ class LootboxSystem:
         card_rect = (card_x, card_y, card_x + card_width, card_y + card_height)
 
         # Rarity background with subtle gradient
-        draw.rounded_rectangle(card_rect, radius=12, 
-                             fill=(*self.hex_to_rgb(rarity['color']), 200))
+        draw.rectangle(card_rect, fill=(*self.hex_to_rgb(rarity['color']), 200))
 
         # Load and display AI artwork for ALL cards
         guild_id = getattr(self, 'current_guild_id', 0)
@@ -1506,8 +1505,8 @@ class LootboxSystem:
             draw.text((desc_x, desc_y), description, fill=(180, 180, 180, 255), font=desc_font)
 
         # Draw frame border AFTER artwork and text - this ensures it's always visible
-        draw.rounded_rectangle(card_rect, radius=12, 
-                             outline=(*self.hex_to_rgb(rarity['glow']), 255), width=3)
+        # Use rectangle instead of rounded_rectangle for compatibility
+        draw.rectangle(card_rect, outline=(*self.hex_to_rgb(rarity['glow']), 255), width=3)
 
         # Add yellow indicator at top of card when animation stops on winning card
         if progress > 0.95:  # Only when animation is nearly complete
@@ -1521,10 +1520,10 @@ class LootboxSystem:
                 indicator_height = 8
                 indicator_y = card_y - 2  # Slightly above the card
 
-                draw.rounded_rectangle([
+                draw.rectangle([
                     (card_x, indicator_y),
                     (card_x + card_width, indicator_y + indicator_height)
-                ], radius=4, fill=(255, 255, 0, 255))  # Bright yellow
+                ], fill=(255, 255, 0, 255))  # Bright yellow
 
         # Remove excessive cache clearing that's causing performance issues
         # await self.force_cache_clean()
@@ -1570,9 +1569,8 @@ class LootboxSystem:
         except Exception as e:
             print(f"DEBUG: Error creating gradient background: {e}")
             # Fallback to simple solid color
-            draw.rounded_rectangle(
+            draw.rectangle(
                 (card_x, card_y, card_x + card_width, card_y + card_height),
-                radius=12, 
                 fill=(*self.hex_to_rgb(rarity['color']), 150)
             )
 

@@ -123,6 +123,12 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-17**: Server name price refresh system fixed and database verification completed
+  - Fixed server name price refresh system - now updates cryptocurrency prices every 3 minutes as configured
+  - Verified all 19 required database tables exist with proper indexes and functionality
+  - Fixed AI artwork generation system method calls for comprehensive prize artwork
+  - Confirmed complete lootbox system operational with 13 AI-generated prize artworks
+  - Database fully functional with guild configurations, server name rotation, and price refresh working correctly
 - **2025-07-17**: Enhanced UI systems and Premium Case lootbox implementation completed
   - Updated `/sticky` and `/purge` commands to use enhanced interactive UI with button-based interfaces
   - Created comprehensive Premium Case lootbox with 13 high-value prizes across 5 rarity tiers
