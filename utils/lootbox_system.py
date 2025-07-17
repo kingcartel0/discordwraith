@@ -1844,13 +1844,13 @@ class LootboxSystem:
         result = {
             'lootbox_name': lootbox_config['name'],
             'prize': self._make_json_serializable(selected_prize),
-            'animation_gif': winner_gif,
+            'animation_gif': winner_gif,  # Keep this as bytes
             'cost_paid': cost,
             'currency': lootbox_config['cost_currency'],
             'remaining_opens': max_opens - opens_today - 1
         }
 
-        # Make entire result JSON serializable to prevent any datetime errors
+        # Make entire result JSON serializable to prevent any datetime errors, but preserve animation_gif
         result = self._make_json_serializable(result)
 
         print(f"DEBUG: Final result: {result}")
@@ -2078,7 +2078,8 @@ class LootboxSystem:
         elif isinstance(obj, bytes):
             return obj.decode('utf-8', errors='ignore')
         elif isinstance(obj, dict):
-            return {str(k): self._make_json_serializable(v) for k, v in obj.items()}
+            # Skip animation_gif to preserve bytes data
+            return {str(k): self._make_json_serializable(v) if k != 'animation_gif' else v for k, v in obj.items()}
         elif isinstance(obj, (list, tuple)):
             return [self._make_json_serializable(item) for item in obj]
         elif hasattr(obj, '__dict__'):

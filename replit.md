@@ -123,14 +123,19 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
-- **2025-07-17**: Complete PIL library compatibility fixes and system stability improvements
+- **2025-07-17**: Complete PIL library compatibility fixes and lootbox system error resolution
   - Fixed all PIL rounded_rectangle compatibility issues by replacing with regular rectangle calls across entire codebase
   - Resolved critical "Image object has no attribute 'rectangle'" error in lootbox animation system
   - Fixed draw_item method to properly use ImageDraw objects instead of Image objects
   - Systematically replaced all rounded_rectangle calls with rectangle calls in utils/prize_card_generator.py
   - Removed all radius parameters from drawing methods for PIL compatibility
   - Ensured proper ImageDraw context creation in animation frame generation
-  - Bot now runs without PIL-related errors and lootbox system fully operational
+  - Fixed missing 'amount' field error by adding prize_value parsing logic to extract numeric amounts from raw_value strings
+  - Fixed animation display failures by adding proper bytes data handling for Discord file attachments
+  - Enhanced screenshot display system with proper data type conversion for image attachments
+  - Fixed spinning animation display by preventing JSON serialization from corrupting animation_gif bytes data
+  - Modified _make_json_serializable method to preserve animation_gif bytes while converting other fields
+  - Bot now runs without PIL-related errors and lootbox system fully operational with working animations and winner displays
 - **2025-07-17**: Server name price refresh system fixed and database verification completed
   - Fixed server name price refresh system - now updates cryptocurrency prices every 3 minutes as configured
   - Verified all 19 required database tables exist with proper indexes and functionality
