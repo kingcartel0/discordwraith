@@ -281,7 +281,7 @@ class LootboxOpenView(discord.ui.View):
             if animation_displayed:
                 print(f"DEBUG: Waiting for animation to play...")
                 await asyncio.sleep(7.0)  # Match actual animation duration (7.0s)
-                
+
                 # Stop the spinning animation by removing the GIF
                 try:
                     reveal_embed = discord.Embed(
@@ -290,16 +290,16 @@ class LootboxOpenView(discord.ui.View):
                         color=0x5865F2
                     )
                     reveal_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-                    
+
                     await message.edit(embed=reveal_embed, attachments=[])
                     print(f"DEBUG: Stopped spinning animation, showing reveal message")
-                    
+
                     # Brief pause for reveal effect
                     await asyncio.sleep(2)
-                    
+
                 except Exception as e:
                     print(f"DEBUG: Error stopping animation: {e}")
-                
+
                 print(f"DEBUG: Animation complete, now showing winner...")
             else:
                 print(f"DEBUG: No animation displayed, proceeding to winner...")
