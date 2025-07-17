@@ -1389,11 +1389,11 @@ class LootboxSystem:
         card_width = self.item_width - 10  # Account for margins
         card_height = self.reel_height - 50  # Account for top/bottom margins
 
-        # Draw card background with rarity colors
+        # Draw card background with rarity colors and rounded corners
         card_rect = (card_x, card_y, card_x + card_width, card_y + card_height)
 
-        # Rarity background with subtle gradient
-        draw.rectangle(card_rect, fill=(*self.hex_to_rgb(rarity['color']), 200))
+        # Rarity background with rounded corners
+        self.draw_rounded_rectangle(draw, card_rect, radius=8, fill=(*self.hex_to_rgb(rarity['color']), 200))
 
         # Load and display AI artwork for ALL cards
         guild_id = getattr(self, 'current_guild_id', 0)
@@ -1459,7 +1459,17 @@ class LootboxSystem:
         rarity_x = card_x + (card_width - rarity_width) // 2
         rarity_y = card_y + 8
 
-        # Draw rarity text with shadow for better visibility - NO BACKGROUND OVAL
+        # Draw rarity oval background
+        rarity_oval_padding = 8
+        rarity_oval_rect = (
+            rarity_x - rarity_oval_padding, 
+            rarity_y - 4,
+            rarity_x + rarity_width + rarity_oval_padding, 
+            rarity_y + 18
+        )
+        self.draw_rounded_rectangle(draw, rarity_oval_rect, radius=12, fill=(*self.hex_to_rgb(rarity['glow']), 180))
+        
+        # Draw rarity text with shadow for better visibility
         draw.text((rarity_x + 1, rarity_y + 1), rarity_text, fill='black', font=rarity_font)  # Shadow
         draw.text((rarity_x, rarity_y), rarity_text, fill='white', font=rarity_font)
 
@@ -1479,7 +1489,17 @@ class LootboxSystem:
         name_x = card_x + (card_width - min(name_width, max_text_width)) // 2
         name_y = card_y + card_height - 40  # Higher up to leave space for description
 
-        # Draw prize name with shadow - NO BACKGROUND OVAL
+        # Draw prize name oval background
+        name_oval_padding = 6
+        name_oval_rect = (
+            name_x - name_oval_padding,
+            name_y - 3,
+            name_x + name_width + name_oval_padding,
+            name_y + 15
+        )
+        self.draw_rounded_rectangle(draw, name_oval_rect, radius=10, fill=(0, 0, 0, 120))
+
+        # Draw prize name with shadow
         draw.text((name_x + 1, name_y + 1), prize_name, fill='black', font=name_font)  # Shadow
         draw.text((name_x, name_y), prize_name, fill='white', font=name_font)
 
@@ -1615,6 +1635,36 @@ class LootboxSystem:
         """Convert hex color to RGB tuple"""
         hex_color = hex_color.lstrip('#')
         return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
+
+    def draw_rounded_rectangle(self, draw, bbox, radius=10, fill=None, outline=None, width=1):
+        """Draw a rounded rectangle using PIL standard methods"""
+        x1, y1, x2, y2 = bbox
+        
+        # Main rectangle body
+        if fill:
+            draw.rectangle([x1, y1+radius, x2, y2-radius], fill=fill)
+            draw.rectangle([x1+radius, y1, x2-radius, y2], fill=fill)
+        
+        # Corner circles
+        if fill:
+            draw.ellipse([x1, y1, x1+2*radius, y1+2*radius], fill=fill)
+            draw.ellipse([x2-2*radius, y1, x2, y1+2*radius], fill=fill)
+            draw.ellipse([x1, y2-2*radius, x1+2*radius, y2], fill=fill)
+            draw.ellipse([x2-2*radius, y2-2*radius, x2, y2], fill=fill)
+        
+        # Outline
+        if outline:
+            # Main rectangle edges
+            draw.line([x1+radius, y1, x2-radius, y1], fill=outline, width=width)
+            draw.line([x1+radius, y2, x2-radius, y2], fill=outline, width=width)
+            draw.line([x1, y1+radius, x1, y2-radius], fill=outline, width=width)
+            draw.line([x2, y1+radius, x2, y2-radius], fill=outline, width=width)
+            
+            # Corner arcs (simplified as lines)
+            draw.arc([x1, y1, x1+2*radius, y1+2*radius], 180, 270, fill=outline, width=width)
+            draw.arc([x2-2*radius, y1, x2, y1+2*radius], 270, 360, fill=outline, width=width)
+            draw.arc([x1, y2-2*radius, x1+2*radius, y2], 90, 180, fill=outline, width=width)
+            draw.arc([x2-2*radius, y2-2*radius, x2, y2], 0, 90, fill=outline, width=width)
 
     async def create_animated_gif(self, frames: List[bytes]) -> bytes:
         """Create high-quality animated GIF from frames"""

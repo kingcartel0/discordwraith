@@ -135,6 +135,36 @@ class PrizeCardGenerator:
         hex_color = hex_color.lstrip('#')
         return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
 
+    def draw_rounded_rectangle(self, draw, bbox, radius=10, fill=None, outline=None, width=1):
+        """Draw a rounded rectangle using PIL standard methods"""
+        x1, y1, x2, y2 = bbox
+        
+        # Main rectangle body
+        if fill:
+            draw.rectangle([x1, y1+radius, x2, y2-radius], fill=fill)
+            draw.rectangle([x1+radius, y1, x2-radius, y2], fill=fill)
+        
+        # Corner circles
+        if fill:
+            draw.ellipse([x1, y1, x1+2*radius, y1+2*radius], fill=fill)
+            draw.ellipse([x2-2*radius, y1, x2, y1+2*radius], fill=fill)
+            draw.ellipse([x1, y2-2*radius, x1+2*radius, y2], fill=fill)
+            draw.ellipse([x2-2*radius, y2-2*radius, x2, y2], fill=fill)
+        
+        # Outline
+        if outline:
+            # Main rectangle edges
+            draw.line([x1+radius, y1, x2-radius, y1], fill=outline, width=width)
+            draw.line([x1+radius, y2, x2-radius, y2], fill=outline, width=width)
+            draw.line([x1, y1+radius, x1, y2-radius], fill=outline, width=width)
+            draw.line([x2, y1+radius, x2, y2-radius], fill=outline, width=width)
+            
+            # Corner arcs (simplified as lines)
+            draw.arc([x1, y1, x1+2*radius, y1+2*radius], 180, 270, fill=outline, width=width)
+            draw.arc([x2-2*radius, y1, x2, y1+2*radius], 270, 360, fill=outline, width=width)
+            draw.arc([x1, y2-2*radius, x1+2*radius, y2], 90, 180, fill=outline, width=width)
+            draw.arc([x2-2*radius, y2-2*radius, x2, y2], 0, 90, fill=outline, width=width)
+
     def create_gradient_background(self, width: int, height: int, 
                                  color1: str, color2: str) -> Image.Image:
         """Create a gradient background"""
