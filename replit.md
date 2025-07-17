@@ -123,10 +123,18 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-17**: Enhanced UI systems and Premium Case lootbox implementation completed
+  - Updated `/sticky` and `/purge` commands to use enhanced interactive UI with button-based interfaces
+  - Created comprehensive Premium Case lootbox with 13 high-value prizes across 5 rarity tiers
+  - Successfully generated AI artwork for all Premium Case prizes using Gemini 2.0 Flash image generation
+  - Integrated gift cards ($10-$50 Steam/Amazon), Discord Nitro subscriptions, cryptocurrency bonuses, and server currency rewards
+  - Configured balanced odds system (Common: 40%, Rare: 25%, Epic: 20%, Legendary: 10%, Mythic: 5%)
+  - Premium Case features cost 0.50 CARTEL Dollars with 5 daily opens limit per user
+  - All artwork paths properly linked in database with 13 unique AI-generated prize images
 - **2025-07-17**: Successfully integrated complete StickyBot and AutoPurger functionality
   - Added comprehensive StickyBot system with persistent messages, weather forecasts, Wikipedia/WikiHow searches, and polls
   - Implemented AutoPurger system with bulk deletion, regex filtering, and multiple purging modes
-  - Created streamlined command structure with `/sticky` and `/purge` commands for bundled functionality
+  - Created streamlined command structure with enhanced UI view files (sticky_ui_views.py and purger_ui_views.py)
   - Added message event handling for automatic sticky message management and auto-purge operations
   - Integrated both systems into main bot initialization with proper error handling
   - Systems support advanced features like customizable intervals, message thresholds, and complex filtering
