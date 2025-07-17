@@ -123,6 +123,11 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-17**: Fixed critical DM delivery bug in prize confirmation system
+  - Resolved 'ClientUser' object has no attribute 'send' error
+  - Added proper user object validation to prevent bot-self confusion
+  - Enhanced error handling with specific DM failure detection
+  - Improved debug logging for DM delivery troubleshooting
 - **2025-07-17**: Added screenshot verification system for prize confirmations
   - External prizes (gift cards, nitro, etc.) now require screenshot proof
   - Added modal-based screenshot URL submission with validation
