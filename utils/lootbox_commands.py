@@ -304,36 +304,36 @@ class LootboxCommands:
 
             from utils.prize_delivery_system import PrizeDeliverySystem
             from utils.prize_delivery_views import PrizeDeliveryManagementView
-            
+
             prize_delivery = PrizeDeliverySystem(self.bot)
             view = PrizeDeliveryManagementView(prize_delivery, interaction.guild_id)
-            
+
             embed = discord.Embed(
                 title="🎁 Prize Delivery Management",
                 description="Manage external prizes, role configurations, and delivery settings",
                 color=discord.Color.purple()
             )
-            
+
             embed.add_field(
                 name="🎫 External Prizes",
                 value="• Gift cards & codes\n• Discord Nitro gifts\n• Steam/Amazon cards\n• Karuta gems\n• Custom prizes",
                 inline=True
             )
-            
+
             embed.add_field(
                 name="🎭 Role Management",
                 value="• Automatic role assignment\n• Temporary role duration\n• Role-to-prize mapping\n• Permission controls",
                 inline=True
             )
-            
+
             embed.add_field(
                 name="📬 Delivery Features",
                 value="• Automatic DM notifications\n• Delivery tracking\n• Failed delivery retry\n• Statistics & monitoring",
                 inline=True
             )
-            
+
             await interaction.followup.send(embed=embed, view=view, ephemeral=True)
-            
+
         except Exception as e:
             await interaction.followup.send(f"❌ Error loading prize delivery: {e}", ephemeral=True)
 

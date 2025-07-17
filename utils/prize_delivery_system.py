@@ -1,4 +1,3 @@
-
 import discord
 import psycopg2
 import json
@@ -10,17 +9,17 @@ import logging
 
 class PrizeDeliverySystem:
     """Comprehensive prize delivery system with DMs and external prize management"""
-    
+
     def __init__(self, bot):
         self.bot = bot
         self.init_database()
-        
+
     def init_database(self):
         """Initialize prize delivery database tables"""
         try:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
-            
+
             # External prizes table for storing gift cards, codes, etc.
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS external_prizes (
@@ -40,7 +39,7 @@ class PrizeDeliverySystem:
                     notes TEXT
                 )
             ''')
-            
+
             # Prize deliveries table for tracking DM deliveries
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS prize_deliveries (
@@ -62,7 +61,7 @@ class PrizeDeliverySystem:
                     FOREIGN KEY (external_prize_id) REFERENCES external_prizes (id)
                 )
             ''')
-            
+
             # Role prize configurations
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS role_prize_configs (
@@ -77,20 +76,33 @@ class PrizeDeliverySystem:
                     UNIQUE(guild_id, prize_name)
                 )
             ''')
-            
+
+            # Prize confirmations table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS prize_confirmations (
+                    id SERIAL PRIMARY KEY,
+                    user_id BIGINT NOT NULL,
+                    guild_id BIGINT NOT NULL,
+                    prize_name TEXT NOT NULL,
+                    prize_description TEXT,
+                    confirmation_method TEXT,  -- 'button', 'reaction', etc.
+                    confirmed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+
             conn.commit()
             conn.close()
             print("✅ Prize delivery system database initialized successfully")
-            
+
         except Exception as e:
             print(f"❌ Error initializing prize delivery database: {e}")
-            
+
     async def deliver_prize(self, user_id: int, guild_id: int, prize_data: dict, 
                            lootbox_id: int = None, prize_id: int = None) -> bool:
         """Main prize delivery function"""
         try:
             delivery_success = False
-            
+
             # Handle different prize types
             if prize_data.get('prize_type') == 'role':
                 delivery_success = await self.deliver_role_prize(user_id, guild_id, prize_data)
@@ -99,54 +111,54 @@ class PrizeDeliverySystem:
             else:
                 # Standard currency/item prizes
                 delivery_success = await self.deliver_standard_prize(user_id, guild_id, prize_data)
-                
+
             # Always send DM notification
             await self.send_prize_dm(user_id, guild_id, prize_data, delivery_success)
-            
+
             # Record delivery
             await self.record_delivery(user_id, guild_id, prize_data, lootbox_id, prize_id, delivery_success)
-            
+
             return delivery_success
-            
+
         except Exception as e:
             print(f"❌ Error delivering prize: {e}")
             return False
-            
+
     async def deliver_role_prize(self, user_id: int, guild_id: int, prize_data: dict) -> bool:
         """Deliver role-based prizes with automatic assignment"""
         try:
             guild = self.bot.get_guild(guild_id)
             if not guild:
                 return False
-                
+
             member = guild.get_member(user_id)
             if not member:
                 return False
-                
+
             # Get role configuration
             role_config = await self.get_role_config(guild_id, prize_data.get('name'))
             if not role_config:
                 return False
-                
+
             role = guild.get_role(role_config['role_id'])
             if not role:
                 return False
-                
+
             # Check if auto-assign is enabled
             if role_config.get('auto_assign', True):
                 # Add role to user
                 await member.add_roles(role, reason=f"Lootbox prize: {prize_data.get('name')}")
-                
+
                 # Schedule removal if temporary
                 if role_config.get('duration_hours'):
                     await self.schedule_role_removal(user_id, guild_id, role.id, role_config['duration_hours'])
-                    
+
                 return True
-                
+
         except Exception as e:
             print(f"❌ Error delivering role prize: {e}")
             return False
-            
+
     async def deliver_external_prize(self, user_id: int, guild_id: int, prize_data: dict) -> bool:
         """Deliver external prizes (gift cards, codes, etc.)"""
         try:
@@ -154,68 +166,68 @@ class PrizeDeliverySystem:
             external_prize = await self.get_available_external_prize(prize_data.get('external_type'))
             if not external_prize:
                 return False
-                
+
             # Mark as claimed
             await self.claim_external_prize(external_prize['id'], user_id, guild_id)
-            
+
             # Update prize data with external prize info
             prize_data['external_prize'] = external_prize
-            
+
             return True
-            
+
         except Exception as e:
             print(f"❌ Error delivering external prize: {e}")
             return False
-            
+
     async def deliver_standard_prize(self, user_id: int, guild_id: int, prize_data: dict) -> bool:
         """Deliver standard currency/item prizes"""
         try:
             if prize_data.get('prize_type') == 'currency':
                 from utils.fake_currency_system import FakeCurrencySystem
                 fake_currency = FakeCurrencySystem()
-                
+
                 prize_value = prize_data.get('prize_value', {})
                 currency_type = prize_value.get('currency', 'currency')
                 amount = float(prize_value.get('amount', 0))
-                
+
                 if amount > 0:
                     fake_currency.add_balance(user_id, guild_id, currency_type, amount)
                     return True
-                    
+
         except Exception as e:
             print(f"❌ Error delivering standard prize: {e}")
             return False
-            
+
     async def send_prize_dm(self, user_id: int, guild_id: int, prize_data: dict, delivery_success: bool):
         """Send DM to user about their prize"""
         try:
             user = self.bot.get_user(user_id)
             if not user:
                 return
-                
+
             guild = self.bot.get_guild(guild_id)
             guild_name = guild.name if guild else "Unknown Server"
-            
+
             # Create prize DM embed
             embed = discord.Embed(
                 title="🎁 Prize Delivered!",
                 description=f"You won a prize from **{guild_name}**!",
                 color=discord.Color.gold()
             )
-            
+
             # Add prize details
             embed.add_field(
                 name="Prize",
                 value=f"**{prize_data.get('name', 'Unknown Prize')}**",
                 inline=False
             )
-            
+
             embed.add_field(
                 name="Description",
                 value=prize_data.get('description', 'No description'),
                 inline=False
             )
-            
+
             # Add specific prize info based on type
             if prize_data.get('prize_type') == 'currency':
                 prize_value = prize_data.get('prize_value', {})
@@ -223,20 +235,20 @@ class PrizeDeliverySystem:
                 from utils.currency_config import CurrencyConfig
                 currency_config = CurrencyConfig()
                 currency_name = currency_config.get_currency_name(guild_id)
-                
+
                 embed.add_field(
                     name="💰 Currency Awarded",
                     value=f"{amount:,.8f} {currency_name}",
                     inline=True
                 )
-                
+
             elif prize_data.get('prize_type') == 'role':
                 embed.add_field(
                     name="🎭 Role Assigned",
                     value=f"You have been given the **{prize_data.get('name')}** role!",
                     inline=False
                 )
-                
+
             elif prize_data.get('external_prize'):
                 external = prize_data['external_prize']
                 embed.add_field(
@@ -244,21 +256,21 @@ class PrizeDeliverySystem:
                     value=f"**{external['prize_name']}**",
                     inline=False
                 )
-                
+
                 if external.get('prize_code'):
                     embed.add_field(
                         name="🔑 Your Code",
                         value=f"```{external['prize_code']}```",
                         inline=False
                     )
-                    
+
                 if external.get('notes'):
                     embed.add_field(
                         name="📝 Instructions",
                         value=external['notes'],
                         inline=False
                     )
-                    
+
             # Add delivery status
             if delivery_success:
                 embed.add_field(
@@ -272,31 +284,56 @@ class PrizeDeliverySystem:
                     value="Prize delivery pending - contact support if issues persist",
                     inline=True
                 )
-                
+
             embed.set_footer(text=f"From {guild_name} • {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-            
-            # Send DM
-            await user.send(embed=embed)
-            
+
+            # Create confirmation button
+            confirm_button = discord.ui.Button(
+                style=discord.ButtonStyle.success,
+                label="Confirm Prize Received",
+                custom_id="confirm_prize"
+            )
+
+            async def confirm_callback(interaction: discord.Interaction):
+                if interaction.user.id != user_id:
+                    await interaction.response.send_message("This button is not for you!", ephemeral=True)
+                    return
+
+                # Record prize confirmation
+                confirmed = await self.record_prize_confirmation(user_id, guild_id, prize_data)
+
+                if confirmed:
+                    await interaction.response.send_message("Thank you for confirming!  We're glad you received your prize.", ephemeral=True)
+                else:
+                    await interaction.response.send_message("There was an error recording your confirmation.  Please contact support.", ephemeral=True)
+
+            confirm_button.callback = confirm_callback
+
+            view = discord.ui.View()
+            view.add_item(confirm_button)
+
+            # Send DM with button
+            await user.send(embed=embed, view=view)
+
         except discord.Forbidden:
             print(f"❌ Cannot send DM to user {user_id} - DMs disabled")
         except Exception as e:
             print(f"❌ Error sending prize DM: {e}")
-            
+
     async def get_role_config(self, guild_id: int, prize_name: str) -> Optional[dict]:
         """Get role configuration for a prize"""
         try:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
-            
+
             cursor.execute('''
                 SELECT * FROM role_prize_configs 
                 WHERE guild_id = %s AND prize_name = %s
             ''', (guild_id, prize_name))
-            
+
             result = cursor.fetchone()
             conn.close()
-            
+
             if result:
                 return {
                     'id': result[0],
@@ -309,17 +346,17 @@ class PrizeDeliverySystem:
                     'created_by': result[7]
                 }
             return None
-            
+
         except Exception as e:
             print(f"❌ Error getting role config: {e}")
             return None
-            
+
     async def get_available_external_prize(self, prize_type: str) -> Optional[dict]:
         """Get an available external prize"""
         try:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
-            
+
             cursor.execute('''
                 SELECT * FROM external_prizes 
                 WHERE prize_type = %s AND status = 'available' 
@@ -327,10 +364,10 @@ class PrizeDeliverySystem:
                 ORDER BY created_at ASC
                 LIMIT 1
             ''', (prize_type,))
-            
+
             result = cursor.fetchone()
             conn.close()
-            
+
             if result:
                 return {
                     'id': result[0],
@@ -344,40 +381,40 @@ class PrizeDeliverySystem:
                     'notes': result[14]
                 }
             return None
-            
+
         except Exception as e:
             print(f"❌ Error getting external prize: {e}")
             return None
-            
+
     async def claim_external_prize(self, prize_id: int, user_id: int, guild_id: int):
         """Mark external prize as claimed"""
         try:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
-            
+
             cursor.execute('''
                 UPDATE external_prizes 
                 SET status = 'claimed', claimed_at = NOW(), claimed_by = %s, guild_id = %s
                 WHERE id = %s
             ''', (user_id, guild_id, prize_id))
-            
+
             conn.commit()
             conn.close()
-            
+
         except Exception as e:
             print(f"❌ Error claiming external prize: {e}")
-            
+
     async def record_delivery(self, user_id: int, guild_id: int, prize_data: dict, 
                              lootbox_id: int, prize_id: int, success: bool):
         """Record prize delivery attempt"""
         try:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
-            
+
             delivery_type = prize_data.get('prize_type', 'standard')
             status = 'delivered' if success else 'failed'
             external_prize_id = prize_data.get('external_prize', {}).get('id')
-            
+
             cursor.execute('''
                 INSERT INTO prize_deliveries 
                 (user_id, guild_id, lootbox_id, prize_id, external_prize_id, 
@@ -386,37 +423,37 @@ class PrizeDeliverySystem:
             ''', (user_id, guild_id, lootbox_id, prize_id, external_prize_id,
                   delivery_type, status, json.dumps(prize_data), 
                   datetime.now() if success else None, 1))
-            
+
             conn.commit()
             conn.close()
-            
+
         except Exception as e:
             print(f"❌ Error recording delivery: {e}")
-            
+
     async def schedule_role_removal(self, user_id: int, guild_id: int, role_id: int, hours: int):
         """Schedule automatic role removal"""
         try:
             # Create a task to remove the role after the specified time
             await asyncio.sleep(hours * 3600)  # Convert hours to seconds
-            
+
             guild = self.bot.get_guild(guild_id)
             if not guild:
                 return
-                
+
             member = guild.get_member(user_id)
             if not member:
                 return
-                
+
             role = guild.get_role(role_id)
             if not role:
                 return
-                
+
             if role in member.roles:
                 await member.remove_roles(role, reason="Temporary lootbox role expired")
-                
+
         except Exception as e:
             print(f"❌ Error scheduling role removal: {e}")
-            
+
     # External prize management methods
     async def add_external_prize(self, prize_type: str, prize_name: str, prize_code: str,
                                 prize_value: float, guild_id: int, added_by: int,
@@ -425,7 +462,7 @@ class PrizeDeliverySystem:
         try:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
-            
+
             cursor.execute('''
                 INSERT INTO external_prizes 
                 (prize_type, prize_name, prize_code, prize_value, guild_id, 
@@ -433,41 +470,41 @@ class PrizeDeliverySystem:
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
             ''', (prize_type, prize_name, prize_code, prize_value, guild_id,
                   added_by, expires_at, notes))
-            
+
             prize_id = cursor.fetchone()[0]
             conn.commit()
             conn.close()
-            
+
             return prize_id
-            
+
         except Exception as e:
             print(f"❌ Error adding external prize: {e}")
             return None
-            
+
     async def get_external_prizes(self, guild_id: int, prize_type: str = None, 
                                  status: str = None) -> List[dict]:
         """Get external prizes with optional filters"""
         try:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
-            
+
             query = 'SELECT * FROM external_prizes WHERE guild_id = %s'
             params = [guild_id]
-            
+
             if prize_type:
                 query += ' AND prize_type = %s'
                 params.append(prize_type)
-                
+
             if status:
                 query += ' AND status = %s'
                 params.append(status)
-                
+
             query += ' ORDER BY created_at DESC'
-            
+
             cursor.execute(query, params)
             results = cursor.fetchall()
             conn.close()
-            
+
             prizes = []
             for result in results:
                 prizes.append({
@@ -486,41 +523,41 @@ class PrizeDeliverySystem:
                     'expires_at': result[12],
                     'notes': result[13]
                 })
-                
+
             return prizes
-            
+
         except Exception as e:
             print(f"❌ Error getting external prizes: {e}")
             return []
-            
+
     async def remove_external_prize(self, prize_id: int, guild_id: int) -> bool:
         """Remove external prize"""
         try:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
-            
+
             cursor.execute('''
                 DELETE FROM external_prizes 
                 WHERE id = %s AND guild_id = %s
             ''', (prize_id, guild_id))
-            
+
             success = cursor.rowcount > 0
             conn.commit()
             conn.close()
-            
+
             return success
-            
+
         except Exception as e:
             print(f"❌ Error removing external prize: {e}")
             return False
-            
+
     async def configure_role_prize(self, guild_id: int, prize_name: str, role_id: int,
                                   duration_hours: int, auto_assign: bool, created_by: int) -> bool:
         """Configure role prize settings"""
         try:
             conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
             cursor = conn.cursor()
-            
+
             cursor.execute('''
                 INSERT INTO role_prize_configs 
                 (guild_id, prize_name, role_id, duration_hours, auto_assign, created_by)
@@ -532,12 +569,117 @@ class PrizeDeliverySystem:
                     auto_assign = EXCLUDED.auto_assign,
                     created_by = EXCLUDED.created_by
             ''', (guild_id, prize_name, role_id, duration_hours, auto_assign, created_by))
-            
+
             conn.commit()
             conn.close()
-            
+
             return True
-            
+
         except Exception as e:
             print(f"❌ Error configuring role prize: {e}")
             return False
+
+    async def record_prize_confirmation(self, self, user_id: int, guild_id: int, prize_data: dict) -> bool:
+        """Record that user confirmed they received their prize"""
+        try:
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+            cursor = conn.cursor()
+
+            cursor.execute('''
+                INSERT INTO prize_confirmations 
+                (user_id, guild_id, prize_name, prize_description, confirmation_method)
+                VALUES (%s, %s, %s, %s, %s)
+            ''', (user_id, guild_id, prize_data.get('name', 'Unknown Prize'), 
+                  prize_data.get('description', 'No description'), 'button'))
+
+            conn.commit()
+            conn.close()
+
+            # Send notification to confirmation channel
+            await self.send_confirmation_notification(user_id, guild_id, prize_data)
+
+            return True
+
+        except Exception as e:
+            print(f"❌ Error recording prize confirmation: {e}")
+            return False
+
+    async def send_confirmation_notification(self, self, user_id: int, guild_id: int, prize_data: dict):
+        """Send confirmation notification to designated channel"""
+        try:
+            # Get confirmation channel from guild config
+            from utils.guild_config import GuildConfigDatabase
+            guild_config_db = GuildConfigDatabase()
+            confirmation_channel_id = guild_config_db.get_confirmation_channel_id(guild_id)
+
+            if not confirmation_channel_id:
+                print(f"No confirmation channel set for guild {guild_id}")
+                return
+
+            channel = self.bot.get_channel(confirmation_channel_id)
+            if not channel:
+                print(f"Confirmation channel {confirmation_channel_id} not found")
+                return
+
+            guild = self.bot.get_guild(guild_id)
+            user = self.bot.get_user(user_id)
+
+            embed = discord.Embed(
+                title="✅ Prize Confirmation Received",
+                description=f"{user.mention} confirmed they received their prize!",
+                color=discord.Color.green()
+            )
+
+            embed.add_field(
+                name="👤 User",
+                value=f"{user.display_name} ({user.mention})",
+                inline=True
+            )
+
+            embed.add_field(
+                name="🎁 Prize",
+                value=f"**{prize_data.get('name', 'Unknown Prize')}**",
+                inline=True
+            )
+
+            embed.add_field(
+                name="📝 Description",
+                value=prize_data.get('description', 'No description'),
+                inline=False
+            )
+
+            # Add prize type specific info
+            if prize_data.get('prize_type') == 'currency':
+                prize_value = prize_data.get('prize_value', {})
+                amount = prize_value.get('amount', 0)
+                from utils.currency_config import CurrencyConfig
+                currency_config = CurrencyConfig()
+                currency_name = currency_config.get_currency_name(guild_id)
+
+                embed.add_field(
+                    name="💰 Amount",
+                    value=f"{amount:,.8f} {currency_name}",
+                    inline=True
+                )
+
+            elif prize_data.get('external_prize'):
+                external = prize_data['external_prize']
+                embed.add_field(
+                    name="🎫 External Prize",
+                    value=f"**{external['prize_name']}**\nValue: ${external.get('prize_value', 0):.2f}",
+                    inline=True
+                )
+
+            embed.add_field(
+                name="⏰ Confirmed At",
+                value=f"<t:{int(datetime.now().timestamp())}:F>",
+                inline=True
+            )
+
+            embed.set_thumbnail(url=user.display_avatar.url)
+            embed.set_footer(text=f"Prize Confirmation System • Guild: {guild.name}")
+
+            await channel.send(embed=embed)
+
+        except Exception as e:
+            print(f"❌ Error sending confirmation notification: {e}")
