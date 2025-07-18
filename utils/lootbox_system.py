@@ -857,12 +857,22 @@ class LootboxSystem:
 
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0, winning_prize: dict = None) -> bytes:
         """Create a single frame of the spinning reel with enhanced background display"""
-        # Use cached background to avoid repeated downloads
-        if not hasattr(self, '_cached_background_img') or not hasattr(self, '_cached_guild_id') or self._cached_guild_id != guild_id:
+        # Check if random cycling is enabled to determine if we should use cache
+        random_cycling_enabled = await self.theme_manager.get_random_theme_cycling_setting(guild_id)
+        
+        # Use cached background to avoid repeated downloads, but clear cache for random themes
+        should_refresh_cache = (
+            not hasattr(self, '_cached_background_img') or 
+            not hasattr(self, '_cached_guild_id') or 
+            self._cached_guild_id != guild_id or
+            random_cycling_enabled  # Always refresh for random themes
+        )
+        
+        if should_refresh_cache:
             # Get the theme for this guild (random if cycling enabled, otherwise active theme)
             try:
                 active_theme = await self.theme_manager.get_random_theme_for_lootbox(guild_id)
-                print(f"DEBUG: Loading background theme for guild {guild_id}: {active_theme['name']}")
+                print(f"DEBUG: Loading background theme for guild {guild_id}: {active_theme['name']} (random_cycling={random_cycling_enabled})")
             except Exception as e:
                 print(f"DEBUG: Failed to load theme, using fallback: {e}")
                 # Fallback theme
@@ -874,6 +884,7 @@ class LootboxSystem:
             
             # Create and cache the background image
             self._cached_background_img = Image.new('RGBA', (self.total_width, self.total_height), (0, 0, 0, 0))
+            self._cached_guild_id = guild_id
             
             # Apply background theme with fallback handling
             try:
