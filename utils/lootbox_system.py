@@ -829,48 +829,66 @@ class LootboxSystem:
         """Create a single frame of the spinning reel with enhanced background display"""
         # Use cached background to avoid repeated downloads
         if not hasattr(self, '_cached_background_img') or not hasattr(self, '_cached_guild_id') or self._cached_guild_id != guild_id:
-            # Get the active theme for this guild
-            active_theme = await self.theme_manager.get_active_theme(guild_id)
-            print(f"DEBUG: Loading background theme for guild {guild_id}: {active_theme['name']}")
+            # Get the active theme for this guild with fallback
+            try:
+                active_theme = await self.theme_manager.get_active_theme(guild_id)
+                print(f"DEBUG: Loading background theme for guild {guild_id}: {active_theme['name']}")
+            except Exception as e:
+                print(f"DEBUG: Failed to load active theme, using fallback: {e}")
+                # Fallback theme
+                active_theme = {
+                    'name': 'Default',
+                    'background_image': None,
+                    'background_color': (25, 30, 40, 255)
+                }
             
             # Create and cache the background image
             self._cached_background_img = Image.new('RGBA', (self.total_width, self.total_height), (0, 0, 0, 0))
             
-            # Apply background theme
-            if active_theme['background_image']:
-                print(f"DEBUG: Downloading and caching background image: {active_theme['background_image']}")
-                # Download and apply background image to full canvas
-                background_img = await self.theme_manager.download_background_image(
-                    active_theme['background_image'], 
-                    (self.total_width, self.total_height)
-                )
-                if background_img:
-                    print(f"DEBUG: Background image downloaded successfully, size: {background_img.size}")
-                    
-                    # Enhance saturation
-                    from PIL import ImageEnhance
-                    enhancer = ImageEnhance.Color(background_img)
-                    background_img = enhancer.enhance(1.4)  # Increase saturation by 40%
-                    
-                    # Add subtle gaussian blur
-                    from PIL import ImageFilter
-                    background_img = background_img.filter(ImageFilter.GaussianBlur(radius=0.8))
-                    
-                    self._cached_background_img.paste(background_img, (0, 0))
-                    
-                    # Apply lighter overlay for better readability while showing more background
-                    overlay = Image.new('RGBA', (self.total_width, self.total_height), 
-                                      active_theme['background_color'][:3] + (int(255 * 0.3),))  # Reduced opacity
-                    self._cached_background_img = Image.alpha_composite(self._cached_background_img, overlay)
-                    print(f"DEBUG: Background image cached with enhanced saturation and subtle blur")
+            # Apply background theme with fallback handling
+            try:
+                if active_theme.get('background_image'):
+                    print(f"DEBUG: Downloading and caching background image: {active_theme['background_image']}")
+                    # Download and apply background image to full canvas
+                    background_img = await self.theme_manager.download_background_image(
+                        active_theme['background_image'], 
+                        (self.total_width, self.total_height)
+                    )
+                    if background_img:
+                        print(f"DEBUG: Background image downloaded successfully, size: {background_img.size}")
+                        
+                        # Enhance saturation
+                        from PIL import ImageEnhance
+                        enhancer = ImageEnhance.Color(background_img)
+                        background_img = enhancer.enhance(1.4)  # Increase saturation by 40%
+                        
+                        # Add subtle gaussian blur
+                        from PIL import ImageFilter
+                        background_img = background_img.filter(ImageFilter.GaussianBlur(radius=0.8))
+                        
+                        self._cached_background_img.paste(background_img, (0, 0))
+                        
+                        # Apply lighter overlay for better readability while showing more background
+                        overlay_color = active_theme.get('background_color', (25, 30, 40, 255))
+                        overlay = Image.new('RGBA', (self.total_width, self.total_height), 
+                                          overlay_color[:3] + (int(255 * 0.3),))  # Reduced opacity
+                        self._cached_background_img = Image.alpha_composite(self._cached_background_img, overlay)
+                        print(f"DEBUG: Background image cached with enhanced saturation and subtle blur")
+                    else:
+                        print(f"DEBUG: Background image download failed, using solid color fallback")
+                        # Fallback to solid color
+                        bg_color = active_theme.get('background_color', (25, 30, 40, 255))
+                        self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), bg_color), (0, 0))
                 else:
-                    print(f"DEBUG: Background image download failed, using solid color fallback")
-                    # Fallback to solid color
-                    self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), active_theme['background_color']), (0, 0))
-            else:
-                print(f"DEBUG: No background image configured, using solid color")
-                # Use solid color background
-                self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), active_theme['background_color']), (0, 0))
+                    print(f"DEBUG: No background image configured, using solid color")
+                    # Use solid color background
+                    bg_color = active_theme.get('background_color', (25, 30, 40, 255))
+                    self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), bg_color), (0, 0))
+                    
+            except Exception as bg_error:
+                print(f"DEBUG: Background theme application failed, using default: {bg_error}")
+                # Complete fallback to default background
+                self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), (25, 30, 40, 255)), (0, 0))
             
             # Cache the guild ID
             self._cached_guild_id = guild_id
@@ -899,17 +917,30 @@ class LootboxSystem:
         draw = ImageDraw.Draw(img)
 
         # Get active theme for indicators (ensure it's available)
-        active_theme = await self.theme_manager.get_active_theme(guild_id)
+        try:
+            active_theme = await self.theme_manager.get_active_theme(guild_id)
+            winning_color = active_theme['winning_indicator_color']
+            border_color = active_theme['border_color']
+        except Exception as theme_error:
+            print(f"DEBUG: Failed to get active theme for indicators: {theme_error}")
+            # Fallback theme for indicators
+            active_theme = {
+                'winning_indicator_color': (255, 215, 0),
+                'border_color': (128, 128, 128)
+            }
+            winning_color = (255, 215, 0)  # Gold fallback
+            border_color = (128, 128, 128)  # Gray fallback
         
         # Draw clean center line indicator like CS:GO ON TOP of cards (adjusted for reel position)
         center_x = reel_x + (self.reel_width // 2)
+        
         if progress > 0.90:  # Gold line when animation is ending
             draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
-                     fill=active_theme['winning_indicator_color'], width=4)
+                     fill=winning_color, width=4)
         else:
             # Subtle line during spinning
             draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
-                     fill=active_theme['border_color'], width=3)
+                     fill=border_color, width=3)
         
         # Enhanced winning card indicator - show indicator for the actual winning prize ON TOP
         if progress > 0.75 and winning_prize:  # Show indicator earlier when slowing down
