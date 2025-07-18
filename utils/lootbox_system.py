@@ -34,7 +34,7 @@ class LootboxSystem:
         self.currency_config = CurrencyConfig()
         
         # Initialize animation theme manager
-        from .animation_themes_fixed import AnimationThemeManager
+        from .animation_themes import AnimationThemeManager
         self.theme_manager = AnimationThemeManager()
 
         # Initialize 60-second aggressive cache cleaning system
