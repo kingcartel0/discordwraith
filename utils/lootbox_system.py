@@ -619,8 +619,14 @@ class LootboxSystem:
         # Proper frame count for smooth animation with timing
         frame_count = 50  # Enough frames for smooth 7-second animation
 
-        # Pre-calculate the final position where the winning prize should be centered
-        final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
+        # Calculate the final position where the winning prize should be perfectly centered
+        # The winning card center should align with the center line of the reel
+        item_total_width = self.item_width + self.item_spacing
+        center_line_position = self.reel_width // 2  # Center of the reel
+        card_center_offset = self.item_width // 2  # Distance from card left edge to card center
+        
+        # Calculate offset so the winning card's center aligns with the center line
+        final_offset = (winning_position * item_total_width) - (center_line_position - card_center_offset)
 
         # Track total distance traveled for smooth motion
         total_distance = 0
@@ -675,8 +681,6 @@ class LootboxSystem:
                 eased_progress = 1.0
 
             # Calculate movement distance for this frame
-            item_total_width = self.item_width + self.item_spacing
-
             if is_spinning:
                 if progress < 0.94:
                     # Normal spinning motion with ultra-smooth velocity
@@ -878,56 +882,53 @@ class LootboxSystem:
             draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
                      fill=active_theme['border_color'], width=2)
         
-        # Enhanced winning card indicator with perfect center alignment
+        # Enhanced winning card indicator - show indicator for the actual winning prize
         if progress > 0.75:  # Show indicator earlier when slowing down
-            # Find the card that's closest to being perfectly centered
-            closest_card_index = -1
-            closest_distance = float('inf')
+            # Find the winning prize in the items list
+            winning_prize_id = winning_prize.get('id')
+            winning_card_index = -1
             
             for i, item in enumerate(items):
-                item_x = reel_x + i * (self.item_width + self.item_spacing) - offset
-                # Skip items that are off-screen
-                if item_x < reel_x - self.item_width or item_x > reel_x + self.reel_width:
-                    continue
-                
-                # Calculate distance from card center to the center line
-                card_center = item_x + (self.item_width // 2)
-                distance = abs(card_center - center_x)
-                
-                if distance < closest_distance:
-                    closest_distance = distance
-                    closest_card_index = i
+                if item.get('id') == winning_prize_id:
+                    winning_card_index = i
+                    break
             
-            # Draw indicator only for the card that's closest to center
-            if closest_card_index >= 0 and closest_distance < 70:  # Card is reasonably close to center
-                winning_card_x = reel_x + closest_card_index * (self.item_width + self.item_spacing) - offset
+            if winning_card_index >= 0:
+                # Calculate winning card position
+                winning_card_x = reel_x + winning_card_index * (self.item_width + self.item_spacing) - offset
                 
-                # Enhanced indicator for winning card - positioned to align with properly centered cards
-                bar_width = self.item_width - 10  # Slightly smaller than card width
-                bar_height = 12 if progress > 0.90 else 8  # Bigger bar when nearly stopped
-                bar_x = winning_card_x + 5  # Center the bar on the card
-                bar_y = reel_y + 5  # Position at top of reel area
+                # Check if winning card is visible and close to center
+                card_center = winning_card_x + (self.item_width // 2)
+                distance_from_center = abs(card_center - center_x)
                 
-                # Draw indicator bar with theme colors
-                draw.rounded_rectangle([
-                    (bar_x, bar_y), 
-                    (bar_x + bar_width, bar_y + bar_height)
-                ], radius=6, fill=active_theme['winning_indicator_color'])
-                
-                # Enhanced glow effect for winning card
-                glow_color = active_theme['winning_indicator_color'][:3] + (200,)
-                draw.rounded_rectangle([
-                    (bar_x - 2, bar_y - 2), 
-                    (bar_x + bar_width + 2, bar_y + bar_height + 2)
-                ], radius=8, outline=glow_color, width=3 if progress > 0.90 else 2)
-                
-                # Add extra glow layers for final frames with pause effect
-                if progress > 0.95:
-                    outer_glow = active_theme['winning_indicator_color'][:3] + (120,)
+                # Show indicator when winning card is reasonably close to center
+                if distance_from_center < 100:  # Slightly more lenient distance check
+                    # Enhanced indicator for winning card - positioned to align with properly centered cards
+                    bar_width = self.item_width - 10  # Slightly smaller than card width
+                    bar_height = 12 if progress > 0.90 else 8  # Bigger bar when nearly stopped
+                    bar_x = winning_card_x + 5  # Center the bar on the card
+                    bar_y = reel_y + 5  # Position at top of reel area
+                    
+                    # Draw indicator bar with theme colors
                     draw.rounded_rectangle([
-                        (bar_x - 4, bar_y - 4), 
-                        (bar_x + bar_width + 4, bar_y + bar_height + 4)
-                    ], radius=10, outline=outer_glow, width=2)
+                        (bar_x, bar_y), 
+                        (bar_x + bar_width, bar_y + bar_height)
+                    ], radius=6, fill=active_theme['winning_indicator_color'])
+                    
+                    # Enhanced glow effect for winning card
+                    glow_color = active_theme['winning_indicator_color'][:3] + (200,)
+                    draw.rounded_rectangle([
+                        (bar_x - 2, bar_y - 2), 
+                        (bar_x + bar_width + 2, bar_y + bar_height + 2)
+                    ], radius=8, outline=glow_color, width=3 if progress > 0.90 else 2)
+                    
+                    # Add extra glow layers for final frames with pause effect
+                    if progress > 0.95:
+                        outer_glow = active_theme['winning_indicator_color'][:3] + (120,)
+                        draw.rounded_rectangle([
+                            (bar_x - 4, bar_y - 4), 
+                            (bar_x + bar_width + 4, bar_y + bar_height + 4)
+                        ], radius=10, outline=outer_glow, width=2)
 
         # Draw items in the reel area
         for i, item in enumerate(items):
