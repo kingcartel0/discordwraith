@@ -254,9 +254,21 @@ class PrizeDeliverySystem:
                 currency_config = CurrencyConfig()
                 currency_name = currency_config.get_currency_name(guild_id)
 
+                # Use smart formatting like the other systems
+                if amount >= 1000:
+                    formatted_amount = f"{amount:,.2f}"
+                elif amount >= 1:
+                    formatted_amount = f"{amount:.2f}"
+                elif amount >= 0.01:
+                    formatted_amount = f"{amount:.4f}"
+                elif amount > 0:
+                    formatted_amount = f"{amount:.8f}"
+                else:
+                    formatted_amount = "0.00"
+
                 embed.add_field(
                     name="💰 Currency Awarded",
-                    value=f"{amount:,.8f} {currency_name}",
+                    value=f"{formatted_amount} {currency_name}",
                     inline=True
                 )
 
@@ -305,24 +317,20 @@ class PrizeDeliverySystem:
 
             embed.set_footer(text=f"From {guild_name} • {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
 
-            # Create verification view with screenshot support
-            from utils.screenshot_verification import PrizeVerificationView
-            view = PrizeVerificationView(
-                prize_data, user_id, guild_id, self.record_prize_confirmation
-            )
+            # Send DM without verification view for now (simplified)
+            try:
+                await user.send(embed=embed)
+                print(f"✅ Prize DM sent successfully to user {user_id}")
+                return True
+            except discord.Forbidden:
+                print(f"❌ Cannot send DM to user {user_id} - DMs disabled or bot blocked")
+                return False
+            except Exception as dm_error:
+                print(f"❌ Error sending DM: {dm_error}")
+                return False
 
-            # Send DM with button
-            await user.send(embed=embed, view=view)
-            return True
-
-        except discord.Forbidden:
-            print(f"❌ Cannot send DM to user {user_id} - DMs disabled or bot blocked")
-            return False
-        except discord.HTTPException as e:
-            print(f"❌ HTTP error sending prize DM: {e}")
-            return False
         except Exception as e:
-            print(f"❌ Error sending prize DM: {e}")
+            print(f"❌ Error in send_prize_dm: {e}")
             return False
 
     async def get_role_config(self, guild_id: int, prize_name: str) -> Optional[dict]:

@@ -911,14 +911,18 @@ class LootboxSystem:
 
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0, winning_prize: dict = None) -> bytes:
         """Create a single frame of the spinning reel with enhanced background display"""
-        # Use the pre-selected theme for this animation (set in generate_spinning_animation)
-        if not hasattr(self, '_animation_theme') or not self._animation_theme:
+        # Use the pre-selected theme for this animation (set in open_lootbox)
+        if hasattr(self, '_selected_theme') and self._selected_theme:
+            self._animation_theme = self._selected_theme
+            print(f"DEBUG: Using selected theme: {self._animation_theme['name']}")
+        elif not hasattr(self, '_animation_theme') or not self._animation_theme:
             # Fallback if no theme is set
             self._animation_theme = {
                 'name': 'Default',
                 'background_image': None,
                 'background_color': (25, 30, 40, 255)
             }
+            print(f"DEBUG: Using fallback theme: {self._animation_theme['name']}")
         
         # Use cached background to avoid repeated downloads during the same animation
         if not hasattr(self, '_cached_background_img') or not hasattr(self, '_cached_guild_id') or self._cached_guild_id != guild_id:
@@ -2137,7 +2141,7 @@ class LootboxSystem:
 
         # Check balance
         if user_balance < cost:
-            currency_name = self.currency_config.get_currency_name()
+            currency_name = self.currency_config.get_currency_name(guild_id)
             raise ValueError(f"Insufficient balance! Need {cost:.8f} {currency_name}, have {user_balance:.8f}")
 
         # Deduct cost from unified currency
