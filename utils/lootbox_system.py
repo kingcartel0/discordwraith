@@ -626,24 +626,13 @@ class LootboxSystem:
         # Store guild ID for banner access
         self.current_guild_id = guild_id
 
-        # SELECT THEME ONCE FOR THE ENTIRE ANIMATION - CRITICAL PERFORMANCE FIX
-        print(f"DEBUG: About to select theme for guild {guild_id}")
-        print(f"DEBUG: Theme manager exists: {hasattr(self, 'theme_manager')}")
-        try:
-            if hasattr(self, 'theme_manager'):
-                self._animation_theme = await self.theme_manager.get_random_theme_for_lootbox(guild_id)
-                print(f"DEBUG: Selected theme for animation: {self._animation_theme['name']}")
-            else:
-                print(f"DEBUG: No theme manager found, using default theme")
-                self._animation_theme = {
-                    'name': 'Default',
-                    'background_image': None,
-                    'background_color': (25, 30, 40, 255)
-                }
-        except Exception as e:
-            print(f"DEBUG: Failed to select theme, using default: {e}")
-            import traceback
-            traceback.print_exc()
+        # USE THE THEME SELECTED AT LOOTBOX OPENING - PREVENT DOUBLE SELECTION
+        print(f"DEBUG: Using theme selected at lootbox opening")
+        if hasattr(self, '_selected_theme'):
+            self._animation_theme = self._selected_theme
+            print(f"DEBUG: Using pre-selected theme: {self._animation_theme['name']}")
+        else:
+            print(f"DEBUG: No pre-selected theme found, using default")
             self._animation_theme = {
                 'name': 'Default',
                 'background_image': None,
@@ -2038,14 +2027,23 @@ class LootboxSystem:
         print(f"DEBUG: Selected prize: {selected_prize}")
 
         # SELECT RANDOM THEME FOR THIS LOOTBOX OPENING - FORCE RANDOM CYCLING
-        print(f"DEBUG: Selecting random theme for lootbox opening...")
+        print(f"THEME DEBUG: Starting theme selection for guild {guild_id}")
+        print(f"THEME DEBUG: Has theme manager: {hasattr(self, 'theme_manager')}")
         try:
-            random_theme = await self.theme_manager.get_random_theme_for_lootbox(guild_id)
-            print(f"DEBUG: RANDOM THEME SELECTED: '{random_theme['name']}' for guild {guild_id}")
-            # Store the theme for animation use
-            self._selected_theme = random_theme
+            if hasattr(self, 'theme_manager'):
+                random_theme = await self.theme_manager.get_random_theme_for_lootbox(guild_id)
+                print(f"THEME DEBUG: RANDOM THEME SELECTED: '{random_theme['name']}' for guild {guild_id}")
+                # Store the theme for animation use
+                self._selected_theme = random_theme
+            else:
+                print(f"THEME DEBUG: No theme manager, creating default theme")
+                self._selected_theme = {
+                    'name': 'Default',
+                    'background_image': None,
+                    'background_color': (25, 30, 40, 255)
+                }
         except Exception as e:
-            print(f"DEBUG: Theme selection failed: {e}")
+            print(f"THEME DEBUG: Theme selection failed: {e}")
             import traceback
             traceback.print_exc()
             self._selected_theme = {
