@@ -904,6 +904,11 @@ class LootboxSystem:
 
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0, winning_prize: dict = None) -> bytes:
         """Create a single frame of the spinning reel with enhanced background display"""
+        # DEBUG: Check winning_prize parameter
+        print(f"DEBUG: create_reel_frame called with winning_prize: {winning_prize is not None}, progress: {progress}")
+        if winning_prize:
+            print(f"DEBUG: winning_prize details: {winning_prize.get('name', 'Unknown')} (ID: {winning_prize.get('id', 'None')})")
+        
         # Use the pre-selected theme for this animation (set in open_lootbox)
         if hasattr(self, '_selected_theme') and self._selected_theme:
             self._animation_theme = self._selected_theme
@@ -1029,7 +1034,7 @@ class LootboxSystem:
                      fill=border_color, width=3)
         
         # Enhanced winning card indicator - show indicator for the actual winning prize ON TOP
-        if progress > 0.50 and winning_prize:  # Show indicator much earlier when slowing down
+        if progress > 0.30 and winning_prize:  # Show indicator VERY early when slowing down
             print(f"DEBUG: ANIMATION FRAME - Looking for winning prize with ID: {winning_prize.get('id')} at progress {progress}")
             # Find the winning prize in the items list
             winning_prize_id = winning_prize.get('id')
@@ -1052,8 +1057,8 @@ class LootboxSystem:
                 
                 # ALWAYS show indicator during pause phase (progress = 1.0) regardless of distance
                 # Also show if card is reasonably close to center during deceleration
-                # Lower the threshold for showing indicator to ensure it's visible
-                should_show_indicator = (progress >= 1.0) or (progress > 0.80 and distance_from_center < 800) or (progress > 0.60 and distance_from_center < 400) or (progress > 0.50 and distance_from_center < 200)
+                # SIMPLIFIED: Show indicator much more aggressively
+                should_show_indicator = (progress >= 1.0) or (progress > 0.85) or (progress > 0.70 and distance_from_center < 1000) or (progress > 0.50 and distance_from_center < 500)
                 print(f"DEBUG: Should show indicator: {should_show_indicator} (progress={progress}, distance={distance_from_center})")
                 
                 if should_show_indicator:
