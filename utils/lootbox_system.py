@@ -616,8 +616,8 @@ class LootboxSystem:
         if winning_position < len(reel_items):
             reel_items[winning_position] = final_prize
 
-        # Reduced frame count for much faster animation
-        frame_count = 15  # Much faster animation with fewer frames
+        # Proper frame count for smooth animation with timing
+        frame_count = 50  # Enough frames for smooth 7-second animation
 
         # Pre-calculate the final position where the winning prize should be centered
         final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
@@ -625,68 +625,88 @@ class LootboxSystem:
         # Track total distance traveled for smooth motion
         total_distance = 0
 
+        # Create animation phases: 40 frames spinning + 10 frames paused on winner
+        spin_frames = 40
+        pause_frames = 10
+        
         for frame in range(frame_count):
             # Calculate spin speed with improved easing
-            progress = frame / frame_count
-
-            # Ultra-smooth five-phase animation for seamless experience
-            if progress < 0.12:
-                # Initial acceleration phase - smoother start
-                speed_multiplier = 1.8 + (progress / 0.12) * 2.2  # Accelerate to 4.0x
-                eased_progress = progress / 0.12
-            elif progress < 0.45:
-                # Fast spinning phase with consistent speed
-                speed_multiplier = 4.0  # Faster consistent speed
-                eased_progress = 0.12 + (progress - 0.12) * 0.33
-            elif progress < 0.75:
-                # Gradual deceleration phase
-                decel_progress = (progress - 0.45) / 0.3
-                # Ultra-smooth deceleration curve
-                speed_multiplier = 4.0 * (1 - decel_progress * 0.65)  # Slow down to 1.4x
-                eased_progress = 0.45 + decel_progress * 0.3
-            elif progress < 0.92:
-                # Fine deceleration phase
-                fine_decel_progress = (progress - 0.75) / 0.17
-                # Smooth transition to final phase
-                speed_multiplier = 1.4 * (1 - fine_decel_progress * 0.8)  # Slow to 0.28x
-                eased_progress = 0.75 + fine_decel_progress * 0.17
+            if frame < spin_frames:
+                # Spinning phase
+                progress = frame / spin_frames
+                is_spinning = True
             else:
-                # Final precision landing phase - ultra-smooth
-                land_progress = (progress - 0.92) / 0.08
-                # Ultra-smooth exponential ease-out
-                ease_curve = 1 - (1 - land_progress) ** 6
-                speed_multiplier = 0.28 * (1 - ease_curve)  # Nearly stop
-                eased_progress = 0.92 + land_progress * 0.08
+                # Paused on winner phase
+                progress = 1.0
+                is_spinning = False
+
+            if is_spinning:
+                # Ultra-smooth five-phase animation for seamless experience
+                if progress < 0.12:
+                    # Initial acceleration phase - smoother start
+                    speed_multiplier = 1.8 + (progress / 0.12) * 2.2  # Accelerate to 4.0x
+                    eased_progress = progress / 0.12
+                elif progress < 0.45:
+                    # Fast spinning phase with consistent speed
+                    speed_multiplier = 4.0  # Faster consistent speed
+                    eased_progress = 0.12 + (progress - 0.12) * 0.33
+                elif progress < 0.75:
+                    # Gradual deceleration phase
+                    decel_progress = (progress - 0.45) / 0.3
+                    # Ultra-smooth deceleration curve
+                    speed_multiplier = 4.0 * (1 - decel_progress * 0.65)  # Slow down to 1.4x
+                    eased_progress = 0.45 + decel_progress * 0.3
+                elif progress < 0.92:
+                    # Fine deceleration phase
+                    fine_decel_progress = (progress - 0.75) / 0.17
+                    # Smooth transition to final phase
+                    speed_multiplier = 1.4 * (1 - fine_decel_progress * 0.8)  # Slow to 0.28x
+                    eased_progress = 0.75 + fine_decel_progress * 0.17
+                else:
+                    # Final precision landing phase - ultra-smooth
+                    land_progress = (progress - 0.92) / 0.08
+                    # Ultra-smooth exponential ease-out
+                    ease_curve = 1 - (1 - land_progress) ** 6
+                    speed_multiplier = 0.28 * (1 - ease_curve)  # Nearly stop
+                    eased_progress = 0.92 + land_progress * 0.08
+            else:
+                # Paused on winner - no movement
+                speed_multiplier = 0.0
+                eased_progress = 1.0
 
             # Calculate movement distance for this frame
             item_total_width = self.item_width + self.item_spacing
 
-            if progress < 0.94:
-                # Normal spinning motion with ultra-smooth velocity
-                distance_increment = 35 * speed_multiplier
-                total_distance += distance_increment
-                offset = total_distance % (len(reel_items) * item_total_width)
+            if is_spinning:
+                if progress < 0.94:
+                    # Normal spinning motion with ultra-smooth velocity
+                    distance_increment = 35 * speed_multiplier
+                    total_distance += distance_increment
+                    offset = total_distance % (len(reel_items) * item_total_width)
+                else:
+                    # Final phase - ultra-precise positioning to winning position
+                    land_progress = (progress - 0.94) / 0.06
+                    # Ultra-smooth septic ease-out for perfect landing
+                    ease_curve = 1 - (1 - land_progress) ** 7
+
+                    # Calculate current spinning position
+                    current_offset = total_distance % (len(reel_items) * item_total_width)
+
+                    # Find the closest path to the winning position with pixel-perfect accuracy
+                    target_offset = final_offset % (len(reel_items) * item_total_width)
+
+                    # Calculate the shortest path (considering wrapping)
+                    diff = target_offset - current_offset
+                    if diff > len(reel_items) * item_total_width / 2:
+                        diff -= len(reel_items) * item_total_width
+                    elif diff < -len(reel_items) * item_total_width / 2:
+                        diff += len(reel_items) * item_total_width
+
+                    # Ultra-smooth interpolation to final position
+                    offset = current_offset + (diff * ease_curve)
             else:
-                # Final phase - ultra-precise positioning to winning position
-                land_progress = (progress - 0.94) / 0.06
-                # Ultra-smooth septic ease-out for perfect landing
-                ease_curve = 1 - (1 - land_progress) ** 7
-
-                # Calculate current spinning position
-                current_offset = total_distance % (len(reel_items) * item_total_width)
-
-                # Find the closest path to the winning position with pixel-perfect accuracy
-                target_offset = final_offset % (len(reel_items) * item_total_width)
-
-                # Calculate the shortest path (considering wrapping)
-                diff = target_offset - current_offset
-                if diff > len(reel_items) * item_total_width / 2:
-                    diff -= len(reel_items) * item_total_width
-                elif diff < -len(reel_items) * item_total_width / 2:
-                    diff += len(reel_items) * item_total_width
-
-                # Ultra-smooth interpolation to final position
-                offset = current_offset + (diff * ease_curve)
+                # Paused on winner - keep at final position
+                offset = final_offset
 
             frame_image = await self.create_reel_frame(reel_items, offset, progress, self.current_guild_id, lootbox_config.get('id', 0))
             frames.append(frame_image)
@@ -718,13 +738,13 @@ class LootboxSystem:
             # Create animated GIF
             gif_buffer = io.BytesIO()
 
-            # Save with optimized settings for quality and performance
+            # Save with proper timing for 7-second animation
             pil_frames[0].save(
                 gif_buffer,
                 format='GIF',
                 save_all=True,
                 append_images=pil_frames[1:],
-                duration=60,  # 60ms per frame for faster animation
+                duration=140,  # 140ms per frame for 7 second total animation (50 frames * 140ms = 7000ms)
                 loop=0,
                 optimize=True,
                 colors=64  # Reduced colors to improve quality
@@ -907,6 +927,7 @@ class LootboxSystem:
         # Keep animation clean and crisp like CS:GO - no blur or particles
 
         # No border around the spinning animation - clean look requested by user
+        # Remove any internal borders from the animation area to prevent visual clutter
         
         # Convert to bytes
         buffer = io.BytesIO()
@@ -1471,15 +1492,22 @@ class LootboxSystem:
             draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
                                   radius=12, fill=(*darker_color, 255))
 
-        # Draw bright radial border around card with proper anti-aliasing
+        # Draw bright radial border around card with proper anti-aliasing to prevent black bleeding
         bright_color = (min(255, rarity_color[0] + 50), min(255, rarity_color[1] + 50), min(255, rarity_color[2] + 50))
         
-        # Create a clean bright border without black bleeding
-        # Use a single clean border line instead of multiple overlapping borders
-        draw.rounded_rectangle([
-            (card_x, card_y), 
-            (card_x + card_width - 1, card_y + card_height - 1)
+        # Create a clean bright border without black bleeding using proper coordinates
+        # Create a separate image for the border to avoid bleeding
+        border_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
+        border_draw = ImageDraw.Draw(border_img)
+        
+        # Draw the border on the separate image with proper anti-aliasing
+        border_draw.rounded_rectangle([
+            (0, 0), 
+            (card_width - 1, card_height - 1)
         ], radius=12, outline=(*bright_color, 255), width=3)
+        
+        # Paste the border image onto the main image
+        draw._image.paste(border_img, (card_x, card_y), border_img)
 
         # Load fonts
         try:

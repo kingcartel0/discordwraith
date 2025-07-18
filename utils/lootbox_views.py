@@ -288,7 +288,7 @@ class LootboxOpenView(discord.ui.View):
             if animation_displayed:
                 print(f"DEBUG: Waiting for animation to play...")
                 try:
-                    await asyncio.sleep(1.5)  # Much faster animation experience
+                    await asyncio.sleep(7.0)  # Wait for full 7-second spinning animation
                     print(f"DEBUG: Animation wait completed, showing pause message")
                     
                     # Show pause message indicating the winning card is being revealed
@@ -302,8 +302,8 @@ class LootboxOpenView(discord.ui.View):
                     await message.edit(embed=pause_embed, attachments=[])
                     print(f"DEBUG: Showing pause on winning card message")
                     
-                    # Brief pause to let them see the winning card
-                    await asyncio.sleep(0.5)  # Very brief pause
+                    # Show the winning card pause for 3 seconds
+                    await asyncio.sleep(3.0)  # 3-second pause on winning card
                     print(f"DEBUG: Pause completed, preparing final reveal")
                     
                     # Final reveal preparation
@@ -317,8 +317,8 @@ class LootboxOpenView(discord.ui.View):
                     await message.edit(embed=reveal_embed, attachments=[])
                     print(f"DEBUG: Stopped spinning animation, showing reveal message")
                     
-                    # Brief pause for reveal effect
-                    await asyncio.sleep(0.3)
+                    # Pause for reveal effect
+                    await asyncio.sleep(2.0)  # 2-second reveal pause
                     print(f"DEBUG: Reveal pause completed")
                     
                 except Exception as e:
