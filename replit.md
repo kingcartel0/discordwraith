@@ -123,19 +123,20 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
-- **2025-07-18**: CRITICAL FIX COMPLETED - Resolved Discord bot heartbeat blocking and animation system issues
+- **2025-07-18**: CRITICAL FIX COMPLETED - Implemented fast AI artwork preloading system for instant lootbox animations
   - Fixed Discord bot heartbeat blocking caused by AI artwork generation during spinning animation
-  - Replaced blocking AI artwork generation with non-blocking rarity-based gradient backgrounds
-  - Implemented beautiful vertical gradient backgrounds that fill entire cards during spinning animation
-  - Gradient backgrounds use rarity colors with smooth transitions from lighter to darker shades
-  - Maintained subtle gradient overlays only at top (40px) and bottom (30px) for text readability
+  - Replaced real-time AI generation with fast preloading system that loads existing artwork files
+  - System now checks for existing AI artwork files in generated_artwork directory first
+  - Preloads 13 existing AI artwork files (872042429472178208_1_1.png to 872042429472178208_1_13.png) instantly
+  - AI artwork fills entire cards during spinning animation with proper scaling and positioning
+  - Maintains beautiful rarity-based gradient backgrounds as fallback for prizes without artwork files
   - Optimized animation performance: 35 frames for faster generation without event loop blocking
   - Enhanced GIF settings: 200ms per frame duration, 64 colors, optimized compression
   - Verified theme background system working (random theme cycling operational)
   - CDN hosting operational with Catbox.moe fallback for large animation files
-  - System generates smooth 7-second lootbox animations with full-card gradient backgrounds
-  - RESOLVED: Fixed Discord bot heartbeat blocking issues by removing sync AI generation from animation loop
-  - RESOLVED: Implemented non-blocking gradient background system for full card coverage during spinning
+  - System generates smooth 7-second lootbox animations with instant AI artwork loading
+  - RESOLVED: Fixed slow "Spinning the wheel..." delays by implementing fast artwork preloading
+  - RESOLVED: AI artwork now fills entire cards during spinning with zero generation delay
 - **2025-07-18**: CRITICAL FIX COMPLETED - Fixed random theme cycling and background image display in lootbox animations
   - Fixed animation theme background loading by creating animation_themes_fixed.py with proper background_image_url key mapping
   - Enabled random theme cycling for guild 872042429472178208 in animation_theme_settings table
