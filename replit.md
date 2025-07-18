@@ -123,6 +123,12 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-18**: CRITICAL FIX COMPLETED - Restored AI artwork filling entire cards during spinning animation with subtle gradient overlays
+  - Fixed AI artwork system to fill complete card area (card_width x card_height) during spinning animation
+  - Replaced heavy dark overlay with subtle gradient overlays only at top (40px) and bottom (30px) for text readability
+  - Middle section of cards now shows full AI artwork without any overlay interference
+  - Enhanced debug messages to track AI artwork application during animation generation
+  - Maintained all existing functionality while restoring beautiful AI-generated backgrounds in spinning cards
 - **2025-07-18**: CRITICAL FIX COMPLETED - Fixed random theme cycling and background image display in lootbox animations
   - Fixed animation theme background loading by creating animation_themes_fixed.py with proper background_image_url key mapping
   - Enabled random theme cycling for guild 872042429472178208 in animation_theme_settings table
