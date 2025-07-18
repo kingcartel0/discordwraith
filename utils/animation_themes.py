@@ -13,6 +13,7 @@ from typing import Dict, List, Optional, Tuple
 import io
 import psycopg2
 from datetime import datetime
+import random
 
 class AnimationThemeManager:
     def __init__(self):
@@ -54,6 +55,23 @@ class AnimationThemeManager:
             cursor.execute('''
                 CREATE INDEX IF NOT EXISTS idx_animation_themes_guild 
                 ON animation_themes(guild_id, is_active)
+            ''')
+            
+            # Create theme settings table
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS animation_theme_settings (
+                    id SERIAL PRIMARY KEY,
+                    guild_id BIGINT NOT NULL UNIQUE,
+                    random_theme_cycling BOOLEAN DEFAULT FALSE,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+            
+            # Add enabled column to themes table if not exists
+            cursor.execute('''
+                ALTER TABLE animation_themes 
+                ADD COLUMN IF NOT EXISTS enabled BOOLEAN DEFAULT TRUE
             ''')
             
             conn.commit()
@@ -356,3 +374,110 @@ class AnimationThemeManager:
     def clear_all_cache(self):
         """Clear all cached themes"""
         self.themes_cache.clear()
+    
+    async def set_random_theme_cycling(self, guild_id: int, enabled: bool) -> bool:
+        """Enable or disable random theme cycling for a guild"""
+        try:
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                INSERT INTO animation_theme_settings (guild_id, random_theme_cycling, updated_at)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (guild_id) 
+                DO UPDATE SET random_theme_cycling = %s, updated_at = %s
+            ''', (guild_id, enabled, datetime.now(), enabled, datetime.now()))
+            
+            conn.commit()
+            conn.close()
+            
+            print(f"✅ Random theme cycling {'enabled' if enabled else 'disabled'} for guild {guild_id}")
+            return True
+            
+        except Exception as e:
+            print(f"❌ Error setting random theme cycling: {e}")
+            return False
+    
+    async def get_random_theme_cycling_setting(self, guild_id: int) -> bool:
+        """Get the random theme cycling setting for a guild"""
+        try:
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT random_theme_cycling FROM animation_theme_settings 
+                WHERE guild_id = %s
+            ''', (guild_id,))
+            
+            result = cursor.fetchone()
+            conn.close()
+            
+            return result[0] if result else False
+            
+        except Exception as e:
+            print(f"❌ Error getting random theme cycling setting: {e}")
+            return False
+    
+    async def get_enabled_themes(self, guild_id: int) -> List[Dict]:
+        """Get all enabled themes for a guild"""
+        try:
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT theme_name, background_image_url, background_color, overlay_opacity, 
+                       border_color, winning_indicator_color, is_active
+                FROM animation_themes 
+                WHERE guild_id = %s AND enabled = TRUE
+                ORDER BY theme_name
+            ''', (guild_id,))
+            
+            results = cursor.fetchall()
+            conn.close()
+            
+            themes = []
+            for result in results:
+                theme = {
+                    'name': result[0],
+                    'background_image': result[1],
+                    'background_color': self.parse_color(result[2]),
+                    'overlay_opacity': result[3],
+                    'border_color': self.parse_color(result[4]),
+                    'winning_indicator_color': self.parse_color(result[5]),
+                    'is_active': result[6]
+                }
+                themes.append(theme)
+            
+            return themes
+            
+        except Exception as e:
+            print(f"❌ Error getting enabled themes: {e}")
+            return []
+    
+    async def get_random_theme_for_lootbox(self, guild_id: int) -> Dict:
+        """Get a random theme for lootbox opening (if random cycling is enabled)"""
+        try:
+            # Check if random cycling is enabled
+            random_cycling_enabled = await self.get_random_theme_cycling_setting(guild_id)
+            
+            if not random_cycling_enabled:
+                # Return the current active theme
+                return await self.get_active_theme(guild_id)
+            
+            # Get all enabled themes
+            enabled_themes = await self.get_enabled_themes(guild_id)
+            
+            if not enabled_themes:
+                print(f"DEBUG: No enabled themes found for guild {guild_id}, using default")
+                return self.default_theme
+            
+            # Select a random theme
+            random_theme = random.choice(enabled_themes)
+            print(f"DEBUG: Random theme cycling enabled - selected '{random_theme['name']}' for guild {guild_id}")
+            
+            return random_theme
+            
+        except Exception as e:
+            print(f"❌ Error getting random theme for lootbox: {e}")
+            # Fallback to active theme
+            return await self.get_active_theme(guild_id)
