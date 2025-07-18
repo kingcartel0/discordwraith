@@ -123,6 +123,14 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-18**: CRITICAL FIX COMPLETED - Fixed random theme cycling and background image display in lootbox animations
+  - Fixed animation theme background loading by creating animation_themes_fixed.py with proper background_image_url key mapping
+  - Enabled random theme cycling for guild 872042429472178208 in animation_theme_settings table
+  - Fixed lootbox system cache behavior to refresh backgrounds when random cycling is enabled
+  - Verified random theme cycling works correctly (7 unique themes out of 10 test openings)
+  - Added subtle vignette effect around theme backgrounds for enhanced visual depth
+  - Updated daily lootbox limit from 5 to 10 opens as requested by user
+  - All 11 animation themes now properly display during lootbox spinning animations with random selection
 - **2025-07-18**: CRITICAL FIX COMPLETED - Fixed all animation theme command errors and verified full functionality
   - Fixed TypeError "Command object not callable" by replacing class-based commands with direct bot command implementations
   - Fixed KeyError 'theme_name' by correcting data structure inconsistencies in get_guild_themes method
