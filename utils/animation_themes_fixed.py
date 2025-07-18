@@ -150,16 +150,22 @@ class AnimationThemeManager:
     
     async def get_random_theme_for_lootbox(self, guild_id: int) -> Dict:
         """Get a random theme for lootbox opening (if random cycling is enabled)"""
+        print(f"DEBUG: get_random_theme_for_lootbox called for guild {guild_id}")
         try:
             # Check if random cycling is enabled
+            print(f"DEBUG: Checking random cycling setting for guild {guild_id}")
             random_cycling_enabled = await self.get_random_theme_cycling_setting(guild_id)
+            print(f"DEBUG: Random cycling enabled: {random_cycling_enabled}")
             
             if not random_cycling_enabled:
                 # Return the current active theme
+                print(f"DEBUG: Random cycling disabled, returning active theme")
                 return await self.get_active_theme(guild_id)
             
             # Get all enabled themes
+            print(f"DEBUG: Getting enabled themes for guild {guild_id}")
             enabled_themes = await self.get_enabled_themes(guild_id)
+            print(f"DEBUG: Found {len(enabled_themes)} enabled themes")
             
             if not enabled_themes:
                 print(f"DEBUG: No enabled themes found for guild {guild_id}, using default")
@@ -173,6 +179,8 @@ class AnimationThemeManager:
             
         except Exception as e:
             print(f"❌ Error getting random theme for lootbox: {e}")
+            import traceback
+            traceback.print_exc()
             # Fallback to active theme
             return await self.get_active_theme(guild_id)
     
