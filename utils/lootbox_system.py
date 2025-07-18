@@ -857,41 +857,25 @@ class LootboxSystem:
 
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0, winning_prize: dict = None) -> bytes:
         """Create a single frame of the spinning reel with enhanced background display"""
-        # Check if we need to initialize the theme for this animation sequence
-        animation_key = f"{guild_id}_{lootbox_id}"
+        # Use the pre-selected theme for this animation (set in generate_spinning_animation)
+        if not hasattr(self, '_animation_theme') or not self._animation_theme:
+            # Fallback if no theme is set
+            self._animation_theme = {
+                'name': 'Default',
+                'background_image': None,
+                'background_color': (25, 30, 40, 255)
+            }
         
         # Use cached background to avoid repeated downloads during the same animation
-        should_refresh_cache = (
-            not hasattr(self, '_cached_background_img') or 
-            not hasattr(self, '_cached_guild_id') or 
-            self._cached_guild_id != guild_id or
-            not hasattr(self, '_current_animation_key') or
-            self._current_animation_key != animation_key
-        )
-        
-        if should_refresh_cache:
-            # Get the theme for this guild (random if cycling enabled, otherwise active theme)
-            try:
-                active_theme = await self.theme_manager.get_random_theme_for_lootbox(guild_id)
-                print(f"DEBUG: Loading background theme for guild {guild_id}: {active_theme['name']} (random_cycling={random_cycling_enabled})")
-            except Exception as e:
-                print(f"DEBUG: Failed to load theme, using fallback: {e}")
-                # Fallback theme
-                active_theme = {
-                    'name': 'Default',
-                    'background_image': None,
-                    'background_color': (25, 30, 40, 255)
-                }
-            
+        if not hasattr(self, '_cached_background_img') or not hasattr(self, '_cached_guild_id') or self._cached_guild_id != guild_id:
             # Create and cache the background image
             self._cached_background_img = Image.new('RGBA', (self.total_width, self.total_height), (0, 0, 0, 0))
             self._cached_guild_id = guild_id
-            self._current_animation_key = animation_key
             
             # Apply background theme with fallback handling
             try:
                 # Check for background image using multiple possible keys
-                background_url = active_theme.get('background_image_url') or active_theme.get('background_image')
+                background_url = self._animation_theme.get('background_image_url') or self._animation_theme.get('background_image')
                 
                 if background_url:
                     print(f"DEBUG: Downloading and caching background image: {background_url}")
@@ -915,7 +899,7 @@ class LootboxSystem:
                         self._cached_background_img.paste(background_img, (0, 0))
                         
                         # Apply lighter overlay for better readability while showing more background
-                        overlay_color = active_theme.get('background_color', (25, 30, 40, 255))
+                        overlay_color = self._animation_theme.get('background_color', (25, 30, 40, 255))
                         overlay = Image.new('RGBA', (self.total_width, self.total_height), 
                                           overlay_color[:3] + (int(255 * 0.3),))  # Reduced opacity
                         self._cached_background_img = Image.alpha_composite(self._cached_background_img, overlay)
@@ -928,12 +912,12 @@ class LootboxSystem:
                     else:
                         print(f"DEBUG: Background image download failed, using solid color fallback")
                         # Fallback to solid color
-                        bg_color = active_theme.get('background_color', (25, 30, 40, 255))
+                        bg_color = self._animation_theme.get('background_color', (25, 30, 40, 255))
                         self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), bg_color), (0, 0))
                 else:
                     print(f"DEBUG: No background image configured, using solid color")
                     # Use solid color background
-                    bg_color = active_theme.get('background_color', (25, 30, 40, 255))
+                    bg_color = self._animation_theme.get('background_color', (25, 30, 40, 255))
                     self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), bg_color), (0, 0))
                     
             except Exception as bg_error:
