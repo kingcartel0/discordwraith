@@ -375,6 +375,38 @@ class AnimationThemeManager:
         """Clear all cached themes"""
         self.themes_cache.clear()
     
+    async def get_theme_by_name(self, guild_id: int, theme_name: str) -> Optional[Dict]:
+        """Get a specific theme by name"""
+        try:
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT theme_name, background_image_url, background_color, 
+                       overlay_opacity, border_color, winning_indicator_color, is_active
+                FROM animation_themes 
+                WHERE guild_id = %s AND theme_name = %s
+            ''', (guild_id, theme_name))
+            
+            result = cursor.fetchone()
+            conn.close()
+            
+            if result:
+                return {
+                    'name': result[0],
+                    'background_image_url': result[1],
+                    'background_color': result[2],
+                    'overlay_opacity': result[3],
+                    'border_color': result[4],
+                    'winning_indicator_color': result[5],
+                    'is_active': result[6]
+                }
+            return None
+            
+        except Exception as e:
+            print(f"❌ Error getting theme by name: {e}")
+            return None
+    
     async def set_random_theme_cycling(self, guild_id: int, enabled: bool) -> bool:
         """Enable or disable random theme cycling for a guild"""
         try:

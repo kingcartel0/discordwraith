@@ -3064,10 +3064,10 @@ async def list_animation_themes_command(interaction: discord.Interaction):
     )
     
     for theme in themes:
-        status = "🟢 ACTIVE" if active_theme and theme['theme_name'] == active_theme['theme_name'] else "⚪ Inactive"
+        status = "🟢 ACTIVE" if active_theme and theme['name'] == active_theme['name'] else "⚪ Inactive"
         embed.add_field(
-            name=f"{theme['theme_name']} {status}",
-            value=f"**Image:** {theme['background_image_url'][:50]}...\n**Opacity:** {theme['overlay_opacity']:.1f}",
+            name=f"{theme['name']} {status}",
+            value=f"**Image:** {theme['background_image'][:50]}...\n**Opacity:** {theme['overlay_opacity']:.1f}",
             inline=False
         )
     
