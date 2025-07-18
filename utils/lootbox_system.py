@@ -1628,20 +1628,28 @@ class LootboxSystem:
         card_width = self.item_width - 10  # Account for margins
         card_height = self.reel_height - 50  # Account for top/bottom margins
 
-        # Try to load AI artwork first - FILL ENTIRE CARD
+        # Try to generate AI artwork on-the-fly for FULL CARD COVERAGE
         ai_artwork = None
         try:
-            artwork_path = item.get('artwork_path')
-            if artwork_path and os.path.exists(artwork_path):
-                ai_artwork = Image.open(artwork_path)
-                ai_artwork = ai_artwork.convert('RGBA')
-                
-                # Resize to fill the entire card perfectly
-                ai_artwork = ai_artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
-                
+            # Use the existing AI art generator from the system
+            from utils.ai_art_generator import AIArtGenerator
+            ai_generator = AIArtGenerator()
+            
+            # Generate AI artwork directly during animation
+            prize_name = item.get('name', 'Unknown Prize')
+            prize_description = item.get('description', '')
+            rarity = item.get('rarity', 'common')
+            
+            # Generate the artwork prompt
+            prompt = ai_generator.generate_prize_artwork_prompt(prize_name, prize_description, rarity)
+            
+            # Generate AI artwork
+            artwork_img = await ai_generator.generate_artwork(prompt, card_width, card_height)
+            
+            if artwork_img:
                 # Create a new image for the card with full AI artwork background
                 card_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
-                card_img.paste(ai_artwork, (0, 0))
+                card_img.paste(artwork_img, (0, 0))
                 
                 # Add the card to the main image - AI artwork fills entire card
                 draw._image.paste(card_img, (card_x, card_y), card_img)
@@ -1665,10 +1673,13 @@ class LootboxSystem:
                 # Apply gradient overlay
                 draw._image.paste(gradient_overlay, (card_x, card_y), gradient_overlay)
                 
-                print(f"DEBUG: AI artwork applied to card for {item.get('name', 'Unknown')}")
+                ai_artwork = artwork_img
+                print(f"DEBUG: AI artwork generated and applied to card for {prize_name}")
+            else:
+                print(f"DEBUG: AI artwork generation failed for {prize_name}")
         except Exception as e:
             ai_artwork = None
-            print(f"DEBUG: Could not load AI artwork: {e}")
+            print(f"DEBUG: Could not generate AI artwork: {e}")
             
         if not ai_artwork:
             # Draw darker rarity color background - clean and simple like CS:GO
