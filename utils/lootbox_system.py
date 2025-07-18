@@ -878,19 +878,30 @@ class LootboxSystem:
             draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
                      fill=active_theme['border_color'], width=2)
         
-        # Enhanced winning card indicator with proper alignment - fixed calculation
+        # Enhanced winning card indicator with perfect center alignment
         if progress > 0.75:  # Show indicator earlier when slowing down
-            # Calculate the exact position of the winning card based on final offset
-            # The winning card should be the one that ends up at the center line
+            # Find the card that's closest to being perfectly centered
+            closest_card_index = -1
+            closest_distance = float('inf')
             
-            # Calculate which card will be at the center when animation stops
-            final_center_x = center_x  # This is the center line position
-            winning_card_index = int((offset + (self.reel_width // 2)) / (self.item_width + self.item_spacing)) % len(items)
-            winning_card_x = reel_x + winning_card_index * (self.item_width + self.item_spacing) - offset
+            for i, item in enumerate(items):
+                item_x = reel_x + i * (self.item_width + self.item_spacing) - offset
+                # Skip items that are off-screen
+                if item_x < reel_x - self.item_width or item_x > reel_x + self.reel_width:
+                    continue
+                
+                # Calculate distance from card center to the center line
+                card_center = item_x + (self.item_width // 2)
+                distance = abs(card_center - center_x)
+                
+                if distance < closest_distance:
+                    closest_distance = distance
+                    closest_card_index = i
             
-            # Only show indicator if the winning card is visible and aligned with center
-            card_center = winning_card_x + (self.item_width // 2)
-            if abs(card_center - center_x) < 50:  # Card is close to center line
+            # Draw indicator only for the card that's closest to center
+            if closest_card_index >= 0 and closest_distance < 70:  # Card is reasonably close to center
+                winning_card_x = reel_x + closest_card_index * (self.item_width + self.item_spacing) - offset
+                
                 # Enhanced indicator for winning card - positioned to align with properly centered cards
                 bar_width = self.item_width - 10  # Slightly smaller than card width
                 bar_height = 12 if progress > 0.90 else 8  # Bigger bar when nearly stopped
@@ -1496,35 +1507,28 @@ class LootboxSystem:
             draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
                                   radius=12, fill=(*darker_color, 255))
 
-        # Draw bright radial border around card WITHOUT black bleeding - use fill method instead of outline
-        bright_color = (min(255, rarity_color[0] + 50), min(255, rarity_color[1] + 50), min(255, rarity_color[2] + 50))
+        # Draw bright radial border around card - proper rarity color system
+        rarity_color = self.hex_to_rgb(rarity['color'])
         
-        # Create border by drawing filled rectangles to eliminate bleeding completely
-        border_width = 3
+        # Create clean border using multiple outlines to prevent bleeding
+        border_width = 4
         
-        # Draw outer border rectangle (larger)
-        draw.rounded_rectangle([
-            (card_x - border_width, card_y - border_width), 
-            (card_x + card_width + border_width - 1, card_y + card_height + border_width - 1)
-        ], radius=15, fill=(*bright_color, 255))
-        
-        # Draw inner rectangle to create border effect (smaller, with card background)
-        if ai_artwork:
-            # Re-paste artwork over the border to create clean edge
-            card_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
-            card_img.paste(ai_artwork, (0, 0))
-            draw._image.paste(card_img, (card_x, card_y), card_img)
-            # Add dark overlay for text readability
-            darker_color = (max(0, rarity_color[0] - 80), max(0, rarity_color[1] - 80), max(0, rarity_color[2] - 80))
-            overlay = Image.new('RGBA', (card_width, card_height), (*darker_color, 120))
-            draw._image.paste(overlay, (card_x, card_y), overlay)
-        else:
-            # Draw clean inner rectangle with background color
-            darker_color = (max(0, rarity_color[0] - 80), max(0, rarity_color[1] - 80), max(0, rarity_color[2] - 80))
+        # Draw multiple outline layers for thick, clean border
+        for i in range(border_width):
+            # Use brighter rarity color for visibility
+            bright_color = (min(255, rarity_color[0] + 60), min(255, rarity_color[1] + 60), min(255, rarity_color[2] + 60))
+            
             draw.rounded_rectangle([
-                (card_x, card_y), 
-                (card_x + card_width - 1, card_y + card_height - 1)
-            ], radius=12, fill=(*darker_color, 255))
+                (card_x - i - 1, card_y - i - 1), 
+                (card_x + card_width + i, card_y + card_height + i)
+            ], radius=12 + i, outline=(*bright_color, 255), width=1)
+        
+        # Add inner glow effect for premium look
+        glow_color = rarity_color[:3] + (80,)
+        draw.rounded_rectangle([
+            (card_x - border_width - 1, card_y - border_width - 1), 
+            (card_x + card_width + border_width, card_y + card_height + border_width)
+        ], radius=16, outline=glow_color, width=2)
 
         # Load fonts
         try:
