@@ -712,7 +712,7 @@ class LootboxSystem:
                 # Paused on winner - keep at final position
                 offset = final_offset
 
-            frame_image = await self.create_reel_frame(reel_items, offset, progress, self.current_guild_id, lootbox_config.get('id', 0))
+            frame_image = await self.create_reel_frame(reel_items, offset, progress, self.current_guild_id, lootbox_config.get('id', 0), final_prize)
             frames.append(frame_image)
 
         # Generate final screenshot when animation ends with winning card highlighted
@@ -820,7 +820,7 @@ class LootboxSystem:
                 placeholder = Image.new('RGBA', (card_width, card_height), (100, 100, 100, 255))
                 return placeholder
 
-    async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0) -> bytes:
+    async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0, winning_prize: dict = None) -> bytes:
         """Create a single frame of the spinning reel with enhanced background display"""
         # Get the active theme for this guild
         active_theme = await self.theme_manager.get_active_theme(guild_id)
@@ -883,7 +883,7 @@ class LootboxSystem:
                      fill=active_theme['border_color'], width=2)
         
         # Enhanced winning card indicator - show indicator for the actual winning prize
-        if progress > 0.75:  # Show indicator earlier when slowing down
+        if progress > 0.75 and winning_prize:  # Show indicator earlier when slowing down
             # Find the winning prize in the items list
             winning_prize_id = winning_prize.get('id')
             winning_card_index = -1
