@@ -3060,17 +3060,32 @@ async def list_animation_themes_command(interaction: discord.Interaction):
     # Get active theme
     active_theme = await theme_manager.get_active_theme(interaction.guild_id)
     
+    # Discord embeds can only have 25 fields max, so we need to paginate
+    max_fields = 24  # Leave room for any additional info
+    total_themes = len(themes)
+    
     embed = discord.Embed(
         title="📋 Animation Themes",
-        description=f"Found {len(themes)} animation themes for this server",
+        description=f"Found {total_themes} animation themes for this server",
         color=0x00ff00
     )
     
-    for theme in themes:
+    # Show first 24 themes
+    themes_to_show = themes[:max_fields]
+    
+    for theme in themes_to_show:
         status = "🟢 ACTIVE" if active_theme and theme['name'] == active_theme['name'] else "⚪ Inactive"
         embed.add_field(
             name=f"{theme['name']} {status}",
             value=f"**Image:** {theme['background_image'][:50]}...\n**Opacity:** {theme['overlay_opacity']:.1f}",
+            inline=False
+        )
+    
+    # Add pagination info if there are more themes
+    if total_themes > max_fields:
+        embed.add_field(
+            name="📄 More Themes Available",
+            value=f"Showing {max_fields} of {total_themes} themes.\nContact bot admin for full list.",
             inline=False
         )
     
