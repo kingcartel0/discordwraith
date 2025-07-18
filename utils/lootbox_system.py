@@ -1628,29 +1628,47 @@ class LootboxSystem:
         card_width = self.item_width - 10  # Account for margins
         card_height = self.reel_height - 50  # Account for top/bottom margins
 
-        # Try to load AI artwork first
+        # Try to load AI artwork first - FILL ENTIRE CARD
         ai_artwork = None
         try:
             artwork_path = item.get('artwork_path')
             if artwork_path and os.path.exists(artwork_path):
                 ai_artwork = Image.open(artwork_path)
                 ai_artwork = ai_artwork.convert('RGBA')
+                
+                # Resize to fill the entire card perfectly
                 ai_artwork = ai_artwork.resize((card_width, card_height), Image.Resampling.LANCZOS)
                 
-                # Create a new image for the card with artwork
+                # Create a new image for the card with full AI artwork background
                 card_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
                 card_img.paste(ai_artwork, (0, 0))
                 
-                # Add the card to the main image
+                # Add the card to the main image - AI artwork fills entire card
                 draw._image.paste(card_img, (card_x, card_y), card_img)
                 
-                # Add dark overlay for text readability
-                rarity_color = self.hex_to_rgb(rarity['color'])
-                darker_color = (max(0, rarity_color[0] - 80), max(0, rarity_color[1] - 80), max(0, rarity_color[2] - 80))
-                overlay = Image.new('RGBA', (card_width, card_height), (*darker_color, 120))
-                draw._image.paste(overlay, (card_x, card_y), overlay)
+                # Add subtle gradient overlay only at top and bottom for text readability
+                # Create gradient overlay that preserves most of the AI artwork
+                gradient_overlay = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
+                gradient_draw = ImageDraw.Draw(gradient_overlay)
+                
+                # Top gradient for rarity text
+                for i in range(40):
+                    alpha = int(180 * (40 - i) / 40)  # Fade from 180 to 0
+                    gradient_draw.rectangle([(0, i), (card_width, i + 1)], fill=(0, 0, 0, alpha))
+                
+                # Bottom gradient for prize name
+                for i in range(30):
+                    y = card_height - 30 + i
+                    alpha = int(140 * i / 30)  # Fade from 0 to 140
+                    gradient_draw.rectangle([(0, y), (card_width, y + 1)], fill=(0, 0, 0, alpha))
+                
+                # Apply gradient overlay
+                draw._image.paste(gradient_overlay, (card_x, card_y), gradient_overlay)
+                
+                print(f"DEBUG: AI artwork applied to card for {item.get('name', 'Unknown')}")
         except Exception as e:
             ai_artwork = None
+            print(f"DEBUG: Could not load AI artwork: {e}")
             
         if not ai_artwork:
             # Draw darker rarity color background - clean and simple like CS:GO
@@ -2027,23 +2045,24 @@ class LootboxSystem:
         print(f"DEBUG: Selected prize: {selected_prize}")
 
         # SELECT RANDOM THEME FOR THIS LOOTBOX OPENING - FORCE RANDOM CYCLING
-        print(f"THEME DEBUG: Starting theme selection for guild {guild_id}")
-        print(f"THEME DEBUG: Has theme manager: {hasattr(self, 'theme_manager')}")
+        print(f"🎨 THEME SELECTION: Starting theme selection for guild {guild_id}")
+        print(f"🎨 THEME SELECTION: Has theme manager: {hasattr(self, 'theme_manager')}")
         try:
             if hasattr(self, 'theme_manager'):
                 random_theme = await self.theme_manager.get_random_theme_for_lootbox(guild_id)
-                print(f"THEME DEBUG: RANDOM THEME SELECTED: '{random_theme['name']}' for guild {guild_id}")
+                print(f"🎨 THEME SELECTION: RANDOM THEME SELECTED: '{random_theme['name']}' for guild {guild_id}")
+                print(f"🎨 THEME SELECTION: Background URL: {random_theme.get('background_image_url', 'None')}")
                 # Store the theme for animation use
                 self._selected_theme = random_theme
             else:
-                print(f"THEME DEBUG: No theme manager, creating default theme")
+                print(f"🎨 THEME SELECTION: No theme manager, creating default theme")
                 self._selected_theme = {
                     'name': 'Default',
                     'background_image': None,
                     'background_color': (25, 30, 40, 255)
                 }
         except Exception as e:
-            print(f"THEME DEBUG: Theme selection failed: {e}")
+            print(f"🎨 THEME SELECTION: Theme selection failed: {e}")
             import traceback
             traceback.print_exc()
             self._selected_theme = {
