@@ -1328,11 +1328,11 @@ class LootboxSystem:
             else:
                 print(f"DEBUG: Card generation returned None or invalid object, creating fallback with prize info")
                 # Create a fallback card with the prize information displayed
-                card_img = await self.create_fallback_prize_card(final_prize, card_width, card_height, rarity)
+                card_img = await self.create_fallback_prize_card(final_prize, card_width, card_height, rarity, guild_id)
         except Exception as e:
             print(f"DEBUG: Error generating AI-enhanced card: {e}")
             # Create a fallback card with the prize information displayed
-            card_img = await self.create_fallback_prize_card(final_prize, card_width, card_height, rarity)
+            card_img = await self.create_fallback_prize_card(final_prize, card_width, card_height, rarity, guild_id)
 
         # Place the prize card with perfect positioning (no outer border frame - only card border)
         img.paste(card_img, (card_x, card_y), card_img)
@@ -1431,7 +1431,7 @@ class LootboxSystem:
         print(f"DEBUG: Final screenshot converted to bytes, size: {len(screenshot_bytes)} bytes")
         return screenshot_bytes
 
-    async def create_fallback_prize_card(self, final_prize: dict, card_width: int, card_height: int, rarity: dict) -> Image.Image:
+    async def create_fallback_prize_card(self, final_prize: dict, card_width: int, card_height: int, rarity: dict, guild_id: int = 0) -> Image.Image:
         """Create a fallback prize card with all the prize information when AI generation fails"""
         print(f"DEBUG: Creating fallback prize card for {final_prize.get('name', 'Unknown')}")
 
@@ -1517,8 +1517,10 @@ class LootboxSystem:
                 draw.text((line_x, desc_y), line, fill=(220, 220, 220, 255), font=body_font)
                 desc_y += 20
 
-        # Draw prize value at bottom
-        prize_value_text = self._format_prize_value(final_prize)
+        # Draw prize value at bottom with guild_id
+        final_prize_with_guild = final_prize.copy()
+        final_prize_with_guild['guild_id'] = getattr(self, 'current_guild_id', guild_id) if hasattr(self, 'current_guild_id') else guild_id
+        prize_value_text = self._format_prize_value(final_prize_with_guild)
         if prize_value_text:
             value_bbox = draw.textbbox((0, 0), prize_value_text, font=subtitle_font)
             value_width = value_bbox[2] - value_bbox[0]

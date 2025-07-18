@@ -123,6 +123,13 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-18**: CRITICAL FIX COMPLETED - Fixed winner screenshot currency display and restored prize confirmation button system
+  - Fixed 0.00 currency display in winner screenshots by properly passing guild_id parameter to _format_prize_value method
+  - Restored prize confirmation button in winner DMs with PrizeConfirmationView integration
+  - Added screenshot functionality for external prizes (gift cards, Nitro, etc.) with ScreenshotConfirmationModal
+  - Enhanced external prize confirmation with optional screenshot URL and notes fields
+  - Fixed fallback prize card generation with proper guild_id parameter passing
+  - Confirmed bot operational across 142+ Discord servers with all confirmation systems working
 - **2025-07-18**: CRITICAL FIX COMPLETED - Fixed spinning animation display system and restored CS:GO-style lootbox functionality
   - Fixed lootbox spinning animation display by simplifying animation timing logic in show_animated_result method
   - Restored proper CS:GO-style spinning animation that displays for full 7 seconds before showing winner

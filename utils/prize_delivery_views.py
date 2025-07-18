@@ -576,7 +576,14 @@ class PrizeConfirmationView(discord.ui.View):
                 await interaction.response.send_message("❌ This confirmation is not for you.", ephemeral=True)
                 return
                 
-            # Record the confirmation
+            # Check if this is an external prize that needs screenshot confirmation
+            if self.prize_data.get('external_prize') or self.prize_data.get('prize_type') in ['nitro_gift', 'steam_gift', 'amazon_gift', 'karuta_gems']:
+                # Show screenshot confirmation modal for external prizes
+                modal = ScreenshotConfirmationModal(self.user_id, self.guild_id, self.prize_data, self.prize_delivery_system, self)
+                await interaction.response.send_modal(modal)
+                return
+                
+            # Record the confirmation for standard prizes
             success = await self.prize_delivery_system.record_prize_confirmation(
                 self.user_id, self.guild_id, self.prize_data
             )
@@ -623,6 +630,117 @@ class PrizeConfirmationView(discord.ui.View):
                 
         except Exception as e:
             print(f"❌ Error in prize confirmation: {e}")
+            await interaction.response.send_message(
+                "❌ An error occurred while confirming your prize. Please contact support.", 
+                ephemeral=True
+            )
+
+class ScreenshotConfirmationModal(discord.ui.Modal):
+    """Modal for confirming external prizes with screenshot proof"""
+    
+    def __init__(self, user_id: int, guild_id: int, prize_data: dict, prize_delivery_system, parent_view):
+        super().__init__(title="🎁 Prize Confirmation with Screenshot")
+        self.user_id = user_id
+        self.guild_id = guild_id
+        self.prize_data = prize_data
+        self.prize_delivery_system = prize_delivery_system
+        self.parent_view = parent_view
+        
+        # Screenshot URL input
+        self.screenshot_url = discord.ui.TextInput(
+            label="Screenshot URL (Optional)",
+            placeholder="https://imgur.com/... or https://i.imgur.com/... (Optional)",
+            style=discord.TextStyle.short,
+            required=False,
+            max_length=500
+        )
+        self.add_item(self.screenshot_url)
+        
+        # Notes input
+        self.notes = discord.ui.TextInput(
+            label="Confirmation Notes",
+            placeholder="Any additional notes about receiving your prize...",
+            style=discord.TextStyle.paragraph,
+            required=False,
+            max_length=1000
+        )
+        self.add_item(self.notes)
+        
+    async def on_submit(self, interaction: discord.Interaction):
+        """Handle screenshot confirmation submission"""
+        try:
+            # Prepare confirmation data
+            confirmation_data = {
+                'screenshot_url': self.screenshot_url.value.strip() if self.screenshot_url.value else None,
+                'notes': self.notes.value.strip() if self.notes.value else None
+            }
+            
+            # Record the confirmation with screenshot/notes
+            success = await self.prize_delivery_system.record_prize_confirmation(
+                self.user_id, self.guild_id, self.prize_data, confirmation_data
+            )
+            
+            if success:
+                # Update the original message to show confirmation received
+                embed = discord.Embed(
+                    title="✅ Prize Confirmation Received!",
+                    description="Thank you for confirming you received your prize!",
+                    color=discord.Color.green()
+                )
+                
+                embed.add_field(
+                    name="🎁 Prize Confirmed",
+                    value=f"**{self.prize_data.get('name', 'Unknown Prize')}**",
+                    inline=False
+                )
+                
+                embed.add_field(
+                    name="📅 Confirmed At",
+                    value=f"<t:{int(datetime.now().timestamp())}:F>",
+                    inline=True
+                )
+                
+                embed.add_field(
+                    name="✅ Status",
+                    value="Confirmation sent to bot managers",
+                    inline=True
+                )
+                
+                # Add screenshot info if provided
+                if confirmation_data.get('screenshot_url'):
+                    embed.add_field(
+                        name="📸 Screenshot",
+                        value="Screenshot proof submitted",
+                        inline=True
+                    )
+                    embed.set_image(url=confirmation_data['screenshot_url'])
+                
+                # Add notes if provided
+                if confirmation_data.get('notes'):
+                    embed.add_field(
+                        name="📝 Notes",
+                        value=confirmation_data['notes'][:100] + "..." if len(confirmation_data['notes']) > 100 else confirmation_data['notes'],
+                        inline=False
+                    )
+                
+                embed.set_footer(text="This helps us track prize delivery success!")
+                
+                # Disable the confirm button in the parent view
+                for item in self.parent_view.children:
+                    if isinstance(item, discord.ui.Button):
+                        item.disabled = True
+                        item.label = "Confirmed ✅"
+                
+                await interaction.response.edit_message(embed=embed, view=self.parent_view)
+                
+            else:
+                await interaction.response.send_message(
+                    "❌ Failed to record confirmation. Please try again or contact support.", 
+                    ephemeral=True
+                )
+                
+        except Exception as e:
+            print(f"❌ Error in screenshot confirmation: {e}")
             await interaction.response.send_message(
                 "❌ An error occurred while confirming your prize. Please contact support.", 
                 ephemeral=True
