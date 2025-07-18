@@ -3432,12 +3432,60 @@ async def lootbox_reset_command(interaction: discord.Interaction, target_user: O
         
     except Exception as e:
         logger.error(f"Error in lootbox-reset command: {e}")
-        embed = discord.Embed(
-            title="❌ Command Error",
-            description="An error occurred while resetting lootbox limits.",
-            color=discord.Color.red()
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
+
+# Animation Theme Commands
+@bot.tree.command(name="add-animation-theme", description="🎨 Add a new background theme for lootbox spinning animations")
+@app_commands.describe(
+    theme_name="Name for the new theme",
+    background_image="URL to the background image",
+    overlay_opacity="Opacity of the dark overlay (0.0-1.0, default 0.7)",
+    background_color="Background color as RGB values (default: 40,40,50,255)"
+)
+async def add_animation_theme_command(interaction: discord.Interaction, 
+                            theme_name: str, 
+                            background_image: str,
+                            overlay_opacity: Optional[float] = 0.7,
+                            background_color: Optional[str] = "40,40,50,255"):
+    """Add a new animation theme for lootbox spinning animations"""
+    from utils.animation_theme_commands import AnimationThemeCommands
+    
+    theme_commands = AnimationThemeCommands(bot)
+    await theme_commands.add_animation_theme(interaction, theme_name, background_image, overlay_opacity, background_color)
+
+@bot.tree.command(name="set-animation-theme", description="🎨 Set the active animation theme for lootbox spinning")
+@app_commands.describe(theme_name="Name of the theme to activate")
+async def set_animation_theme_command(interaction: discord.Interaction, theme_name: str):
+    """Set the active animation theme for lootbox spinning"""
+    from utils.animation_theme_commands import AnimationThemeCommands
+    
+    theme_commands = AnimationThemeCommands(bot)
+    await theme_commands.set_animation_theme(interaction, theme_name)
+
+@bot.tree.command(name="list-animation-themes", description="🎨 List all animation themes for this server")
+async def list_animation_themes_command(interaction: discord.Interaction):
+    """List all animation themes for this server"""
+    from utils.animation_theme_commands import AnimationThemeCommands
+    
+    theme_commands = AnimationThemeCommands(bot)
+    await theme_commands.list_animation_themes(interaction)
+
+@bot.tree.command(name="delete-animation-theme", description="🎨 Delete an animation theme from this server")
+@app_commands.describe(theme_name="Name of the theme to delete")
+async def delete_animation_theme_command(interaction: discord.Interaction, theme_name: str):
+    """Delete an animation theme from this server"""
+    from utils.animation_theme_commands import AnimationThemeCommands
+    
+    theme_commands = AnimationThemeCommands(bot)
+    await theme_commands.delete_animation_theme(interaction, theme_name)
+
+@bot.tree.command(name="preview-animation-theme", description="🎨 Preview what an animation theme will look like")
+@app_commands.describe(theme_name="Name of the theme to preview")
+async def preview_animation_theme_command(interaction: discord.Interaction, theme_name: str):
+    """Preview an animation theme"""
+    from utils.animation_theme_commands import AnimationThemeCommands
+    
+    theme_commands = AnimationThemeCommands(bot)
+    await theme_commands.preview_animation_theme(interaction, theme_name)
 
 @bot.tree.command(name="prize-confirmations", description="View prize confirmation statistics (Admin only)")
 @app_commands.default_permissions(administrator=True)

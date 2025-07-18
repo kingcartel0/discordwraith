@@ -32,6 +32,10 @@ class LootboxSystem:
             self.pilmoji = None
         self.db_path = "lootbox_system.db"
         self.currency_config = CurrencyConfig()
+        
+        # Initialize animation theme manager
+        from .animation_themes import AnimationThemeManager
+        self.theme_manager = AnimationThemeManager()
 
         # Initialize 60-second aggressive cache cleaning system
         self.cache_clean_task = None
@@ -58,6 +62,9 @@ class LootboxSystem:
         self.item_width = 140    # Larger item width for better artwork display
         self.item_spacing = 15   # More spacing for cleaner look
         self.item_height = self.reel_height - 50
+        
+        # Border settings for animation frames
+        self.border_width = 2
 
         # Advanced features
         self.streak_tracking = {}  # Track win/loss streaks for dynamic odds
@@ -788,22 +795,44 @@ class LootboxSystem:
 
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0) -> bytes:
         """Create a single frame of the spinning reel"""
-        # Create image
+        # Get the active theme for this guild
+        active_theme = await self.theme_manager.get_active_theme(guild_id)
+        
+        # Create base image
         img = Image.new('RGBA', (self.reel_width, self.reel_height), (0, 0, 0, 0))
+        
+        # Apply background theme
+        if active_theme['background_image']:
+            # Download and apply background image
+            background_img = await self.theme_manager.download_background_image(
+                active_theme['background_image'], 
+                (self.reel_width, self.reel_height)
+            )
+            if background_img:
+                img.paste(background_img, (0, 0))
+                
+                # Apply overlay for readability
+                overlay = Image.new('RGBA', (self.reel_width, self.reel_height), 
+                                  active_theme['background_color'][:3] + (int(255 * active_theme['overlay_opacity']),))
+                img = Image.alpha_composite(img, overlay)
+            else:
+                # Fallback to solid color
+                img.paste(Image.new('RGBA', (self.reel_width, self.reel_height), active_theme['background_color']), (0, 0))
+        else:
+            # Use solid color background
+            img.paste(Image.new('RGBA', (self.reel_width, self.reel_height), active_theme['background_color']), (0, 0))
+        
         draw = ImageDraw.Draw(img)
-
-        # Draw clean dark background like CS:GO case opening
-        img.paste(Image.new('RGBA', (self.reel_width, self.reel_height), (40, 40, 50, 255)), (0, 0))
 
         # Draw clean center line indicator like CS:GO
         center_x = self.reel_width // 2
         if progress > 0.90:  # Gold line when animation is ending
             draw.line([(center_x, 0), (center_x, self.reel_height)], 
-                     fill=(255, 215, 0, 255), width=3)
+                     fill=active_theme['winning_indicator_color'], width=3)
         else:
-            # Subtle white line during spinning
+            # Subtle line during spinning
             draw.line([(center_x, 0), (center_x, self.reel_height)], 
-                     fill=(255, 255, 255, 150), width=2)
+                     fill=active_theme['border_color'], width=2)
         
         # Add yellow bar indicator on top of winning card when animation is ending
         if progress > 0.85:  # Show indicator when slowing down
@@ -819,17 +848,18 @@ class LootboxSystem:
                 bar_x = center_card_x + 5  # Center the bar on the card
                 bar_y = 15  # Position near top of card
                 
-                # Draw yellow indicator bar
+                # Draw indicator bar with theme colors
                 draw.rounded_rectangle([
                     (bar_x, bar_y), 
                     (bar_x + bar_width, bar_y + bar_height)
-                ], radius=4, fill=(255, 215, 0, 255))
+                ], radius=4, fill=active_theme['winning_indicator_color'])
                 
                 # Add glow effect
+                glow_color = active_theme['winning_indicator_color'][:3] + (180,)
                 draw.rounded_rectangle([
                     (bar_x - 1, bar_y - 1), 
                     (bar_x + bar_width + 1, bar_y + bar_height + 1)
-                ], radius=5, outline=(255, 255, 0, 180), width=2)
+                ], radius=5, outline=glow_color, width=2)
 
         # Draw items
         for i, item in enumerate(items):
@@ -843,9 +873,17 @@ class LootboxSystem:
 
         # Keep animation clean and crisp like CS:GO - no blur or particles
 
+        # Add a subtle border around the entire animation frame
+        border_width = 2
+        border_color = active_theme.get('border_color', (255, 255, 255, 150))
+        
+        # Create bordered image
+        bordered_img = Image.new('RGBA', (self.reel_width + border_width*2, self.reel_height + border_width*2), border_color)
+        bordered_img.paste(img, (border_width, border_width))
+        
         # Convert to bytes
         buffer = io.BytesIO()
-        img.save(buffer, format='PNG')
+        bordered_img.save(buffer, format='PNG')
         buffer.seek(0)
         return buffer.getvalue()
 
