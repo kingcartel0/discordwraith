@@ -63,8 +63,11 @@ class LootboxSystem:
         self.item_spacing = 15   # More spacing for cleaner look
         self.item_height = self.reel_height - 50
         
-        # Border settings for animation frames
-        self.border_width = 2
+        # Enhanced background and border settings
+        self.background_padding = 80  # Extra padding to show more background
+        self.total_width = self.reel_width + (self.background_padding * 2)
+        self.total_height = self.reel_height + (self.background_padding * 2)
+        self.border_width = 4  # Improved border thickness
 
         # Advanced features
         self.streak_tracking = {}  # Track win/loss streaks for dynamic odds
@@ -794,96 +797,135 @@ class LootboxSystem:
                 return placeholder
 
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0) -> bytes:
-        """Create a single frame of the spinning reel"""
+        """Create a single frame of the spinning reel with enhanced background display"""
         # Get the active theme for this guild
         active_theme = await self.theme_manager.get_active_theme(guild_id)
+        print(f"DEBUG: Active theme for guild {guild_id}: {active_theme['name']}")
+        print(f"DEBUG: Background image URL: {active_theme['background_image']}")
         
-        # Create base image
-        img = Image.new('RGBA', (self.reel_width, self.reel_height), (0, 0, 0, 0))
+        # Create larger base image to show more background
+        img = Image.new('RGBA', (self.total_width, self.total_height), (0, 0, 0, 0))
         
         # Apply background theme
         if active_theme['background_image']:
-            # Download and apply background image
+            print(f"DEBUG: Downloading background image: {active_theme['background_image']}")
+            # Download and apply background image to full canvas
             background_img = await self.theme_manager.download_background_image(
                 active_theme['background_image'], 
-                (self.reel_width, self.reel_height)
+                (self.total_width, self.total_height)
             )
             if background_img:
+                print(f"DEBUG: Background image downloaded successfully, size: {background_img.size}")
+                
+                # Enhance saturation
+                from PIL import ImageEnhance
+                enhancer = ImageEnhance.Color(background_img)
+                background_img = enhancer.enhance(1.4)  # Increase saturation by 40%
+                
+                # Add subtle gaussian blur
+                from PIL import ImageFilter
+                background_img = background_img.filter(ImageFilter.GaussianBlur(radius=0.8))
+                
                 img.paste(background_img, (0, 0))
                 
-                # Apply overlay for readability
-                overlay = Image.new('RGBA', (self.reel_width, self.reel_height), 
-                                  active_theme['background_color'][:3] + (int(255 * active_theme['overlay_opacity']),))
+                # Apply lighter overlay for better readability while showing more background
+                overlay = Image.new('RGBA', (self.total_width, self.total_height), 
+                                  active_theme['background_color'][:3] + (int(255 * 0.3),))  # Reduced opacity
                 img = Image.alpha_composite(img, overlay)
+                print(f"DEBUG: Background image applied with enhanced saturation and subtle blur")
             else:
+                print(f"DEBUG: Background image download failed, using solid color fallback")
                 # Fallback to solid color
-                img.paste(Image.new('RGBA', (self.reel_width, self.reel_height), active_theme['background_color']), (0, 0))
+                img.paste(Image.new('RGBA', (self.total_width, self.total_height), active_theme['background_color']), (0, 0))
         else:
+            print(f"DEBUG: No background image configured, using solid color")
             # Use solid color background
-            img.paste(Image.new('RGBA', (self.reel_width, self.reel_height), active_theme['background_color']), (0, 0))
+            img.paste(Image.new('RGBA', (self.total_width, self.total_height), active_theme['background_color']), (0, 0))
+        
+        # Create the spinning reel area in the center
+        reel_x = self.background_padding
+        reel_y = self.background_padding
         
         draw = ImageDraw.Draw(img)
 
-        # Draw clean center line indicator like CS:GO
-        center_x = self.reel_width // 2
+        # Draw clean center line indicator like CS:GO (adjusted for reel position)
+        center_x = reel_x + (self.reel_width // 2)
         if progress > 0.90:  # Gold line when animation is ending
-            draw.line([(center_x, 0), (center_x, self.reel_height)], 
+            draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
                      fill=active_theme['winning_indicator_color'], width=3)
         else:
             # Subtle line during spinning
-            draw.line([(center_x, 0), (center_x, self.reel_height)], 
+            draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
                      fill=active_theme['border_color'], width=2)
         
-        # Add yellow bar indicator on top of winning card when animation is ending
-        if progress > 0.85:  # Show indicator when slowing down
-            # Calculate which card is in the center
-            center_card_index = int((offset + center_x) / (self.item_width + self.item_spacing)) % len(items)
-            center_card_x = center_card_index * (self.item_width + self.item_spacing) - offset
+        # Enhanced winning card indicator with extended visibility
+        if progress > 0.75:  # Show indicator earlier when slowing down
+            # Calculate which card is in the center (adjusted for reel position)
+            reel_center_x = self.reel_width // 2
+            center_card_index = int((offset + reel_center_x) / (self.item_width + self.item_spacing)) % len(items)
+            center_card_x = reel_x + center_card_index * (self.item_width + self.item_spacing) - offset
             
-            # Check if the center card is visible
-            if -self.item_width <= center_card_x <= self.reel_width:
-                # Draw yellow bar on top of the winning card
+            # Check if the center card is visible in the reel area
+            if reel_x - self.item_width <= center_card_x <= reel_x + self.reel_width:
+                # Enhanced indicator for winning card
                 bar_width = self.item_width - 10  # Slightly smaller than card width
-                bar_height = 8
+                bar_height = 12 if progress > 0.90 else 8  # Bigger bar when nearly stopped
                 bar_x = center_card_x + 5  # Center the bar on the card
-                bar_y = 15  # Position near top of card
+                bar_y = reel_y + 15  # Position near top of card in reel area
                 
                 # Draw indicator bar with theme colors
                 draw.rounded_rectangle([
                     (bar_x, bar_y), 
                     (bar_x + bar_width, bar_y + bar_height)
-                ], radius=4, fill=active_theme['winning_indicator_color'])
+                ], radius=6, fill=active_theme['winning_indicator_color'])
                 
-                # Add glow effect
-                glow_color = active_theme['winning_indicator_color'][:3] + (180,)
+                # Enhanced glow effect for winning card
+                glow_color = active_theme['winning_indicator_color'][:3] + (200,)
                 draw.rounded_rectangle([
-                    (bar_x - 1, bar_y - 1), 
-                    (bar_x + bar_width + 1, bar_y + bar_height + 1)
-                ], radius=5, outline=glow_color, width=2)
+                    (bar_x - 2, bar_y - 2), 
+                    (bar_x + bar_width + 2, bar_y + bar_height + 2)
+                ], radius=8, outline=glow_color, width=3 if progress > 0.90 else 2)
+                
+                # Add extra glow layers for final frames
+                if progress > 0.95:
+                    outer_glow = active_theme['winning_indicator_color'][:3] + (120,)
+                    draw.rounded_rectangle([
+                        (bar_x - 4, bar_y - 4), 
+                        (bar_x + bar_width + 4, bar_y + bar_height + 4)
+                    ], radius=10, outline=outer_glow, width=2)
 
-        # Draw items
+        # Draw items in the reel area
         for i, item in enumerate(items):
-            item_x = i * (self.item_width + self.item_spacing) - offset
+            item_x = reel_x + i * (self.item_width + self.item_spacing) - offset
 
-            # Skip items that are off-screen
-            if item_x < -self.item_width or item_x > self.reel_width:
+            # Skip items that are off-screen (adjusted for reel area)
+            if item_x < reel_x - self.item_width or item_x > reel_x + self.reel_width:
                 continue
 
-            await self.draw_item(draw, item, item_x, progress)
+            await self.draw_item(draw, item, item_x - reel_x, progress)
 
         # Keep animation clean and crisp like CS:GO - no blur or particles
 
-        # Add a subtle border around the entire animation frame
-        border_width = 2
-        border_color = active_theme.get('border_color', (255, 255, 255, 150))
+        # Add improved border around the reel area only
+        border_width = self.border_width
+        border_color = active_theme.get('border_color', (255, 255, 255, 200))
         
-        # Create bordered image
-        bordered_img = Image.new('RGBA', (self.reel_width + border_width*2, self.reel_height + border_width*2), border_color)
-        bordered_img.paste(img, (border_width, border_width))
+        # Draw enhanced border around the reel area
+        draw.rounded_rectangle([
+            (reel_x - border_width, reel_y - border_width),
+            (reel_x + self.reel_width + border_width, reel_y + self.reel_height + border_width)
+        ], radius=8, outline=border_color, width=border_width)
+        
+        # Add subtle inner glow for premium look
+        inner_glow_color = (*border_color[:3], 100)
+        draw.rounded_rectangle([
+            (reel_x - border_width + 1, reel_y - border_width + 1),
+            (reel_x + self.reel_width + border_width - 1, reel_y + self.reel_height + border_width - 1)
+        ], radius=7, outline=inner_glow_color, width=1)
         
         # Convert to bytes
         buffer = io.BytesIO()
-        bordered_img.save(buffer, format='PNG')
+        img.save(buffer, format='PNG')
         buffer.seek(0)
         return buffer.getvalue()
 
@@ -1075,42 +1117,43 @@ class LootboxSystem:
         # Place the prize card with perfect positioning (no outer border frame - only card border)
         img.paste(card_img, (card_x, card_y), card_img)
 
-        # Add perfect vertical gleam/shine effect spanning entire card height
+        # Add perfect vertical shine effect matching the button image exactly
         card_gleam = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
         gleam_draw = ImageDraw.Draw(card_gleam)
 
-        # Create vertical gleam effect centered on card with multi-layered opacity gradients
+        # Create the exact same shine effect as the button image
         gleam_center_x = card_width // 2
-        gleam_width = 60  # Width of the vertical shine band
+        gleam_width = 40  # Width of the vertical shine band (similar to button)
 
-        # Create three opacity layers for smooth gradient effect
-        opacity_layers = [
-            (220, 12),  # Inner bright layer
-            (120, 24),  # Middle medium layer  
-            (60, 36)    # Outer subtle layer
-        ]
+        # Create gradient shine effect with light blue/white colors like the button
+        for x_offset in range(-gleam_width, gleam_width + 1):
+            x_pos = gleam_center_x + x_offset
 
-        for base_opacity, layer_width in opacity_layers:
-            # Create vertical shine spanning entire card height
-            for x_offset in range(-layer_width, layer_width + 1):
-                x_pos = gleam_center_x + x_offset
+            # Only draw within card bounds
+            if 0 <= x_pos < card_width:
+                # Calculate opacity based on distance from center
+                distance_from_center = abs(x_offset)
+                if distance_from_center <= gleam_width:
+                    # Smooth falloff from center (same as button)
+                    opacity_factor = (1 - (distance_from_center / gleam_width)) ** 1.5
+                    
+                    # Use light blue to white gradient like the button
+                    if distance_from_center <= gleam_width * 0.3:
+                        # Center is bright white like the button
+                        color = (255, 255, 255, int(180 * opacity_factor))
+                    elif distance_from_center <= gleam_width * 0.6:
+                        # Middle is light blue like the button
+                        color = (173, 216, 230, int(120 * opacity_factor))
+                    else:
+                        # Outer is subtle blue like the button
+                        color = (135, 206, 235, int(60 * opacity_factor))
 
-                # Only draw within card bounds
-                if 0 <= x_pos < card_width:
-                    # Calculate opacity based on distance from center
-                    distance_from_center = abs(x_offset)
-                    if distance_from_center <= layer_width:
-                        # Smooth falloff from center
-                        opacity_factor = (1 - (distance_from_center / layer_width)) ** 2
-                        final_opacity = int(base_opacity * opacity_factor)
-
-                        if final_opacity > 0:
-                            # Draw vertical line spanning entire card height
-                            gleam_draw.line(
-                                [(x_pos, 0), (x_pos, card_height)], 
-                                fill=(255, 255, 255, final_opacity),
-                                width=1
-                            )
+                    # Draw vertical line spanning entire card height
+                    gleam_draw.line(
+                        [(x_pos, 0), (x_pos, card_height)], 
+                        fill=color,
+                        width=1
+                    )
 
         # Create a temporary image to composite the gleam effect onto the main image
         gleam_overlay = Image.new('RGBA', (screenshot_width, screenshot_height), (0, 0, 0, 0))

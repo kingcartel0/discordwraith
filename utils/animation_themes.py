@@ -269,24 +269,33 @@ class AnimationThemeManager:
     async def download_background_image(self, url: str, target_size: Tuple[int, int] = (1000, 250)) -> Optional[Image.Image]:
         """Download and prepare a background image for the animation"""
         try:
+            print(f"DEBUG: Downloading background image from: {url}")
             timeout = aiohttp.ClientTimeout(total=15)
             async with aiohttp.ClientSession(timeout=timeout) as session:
                 async with session.get(url) as response:
+                    print(f"DEBUG: HTTP response status: {response.status}")
                     if response.status == 200:
                         image_data = await response.read()
+                        print(f"DEBUG: Downloaded {len(image_data)} bytes")
                         img = Image.open(io.BytesIO(image_data))
+                        print(f"DEBUG: Image loaded, size: {img.size}, mode: {img.mode}")
                         
                         # Convert to RGBA if needed
                         if img.mode != 'RGBA':
                             img = img.convert('RGBA')
+                            print(f"DEBUG: Converted to RGBA mode")
                         
                         # Resize to fit the animation dimensions while maintaining aspect ratio
                         img = self.resize_and_crop_to_fit(img, target_size)
+                        print(f"DEBUG: Resized to target size: {img.size}")
                         
                         return img
+            print(f"DEBUG: HTTP request failed with status: {response.status}")
             return None
         except Exception as e:
             print(f"❌ Error downloading background image: {e}")
+            import traceback
+            traceback.print_exc()
             return None
     
     def resize_and_crop_to_fit(self, img: Image.Image, target_size: Tuple[int, int]) -> Image.Image:

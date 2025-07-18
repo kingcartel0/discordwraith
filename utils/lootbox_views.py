@@ -284,12 +284,30 @@ class LootboxOpenView(discord.ui.View):
                 except Exception as spin_error:
                     print(f"DEBUG: Error showing spinning animation: {spin_error}")
 
-            # Wait for animation to play if shown, then stop it
+            # Wait for animation to play if shown, then show pause on winning card
             if animation_displayed:
                 print(f"DEBUG: Waiting for animation to play...")
                 await asyncio.sleep(7.0)  # Match actual animation duration (7.0s)
                 
-                # Stop the spinning animation by removing the GIF
+                # Show pause message indicating the winning card is being revealed
+                try:
+                    pause_embed = discord.Embed(
+                        title="🎯 LANDING ON WINNING CARD...",
+                        description="The reels are slowing down and stopping on your prize...",
+                        color=0xFFD700
+                    )
+                    pause_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
+                    
+                    await message.edit(embed=pause_embed, attachments=[])
+                    print(f"DEBUG: Showing pause on winning card message")
+                    
+                    # Extended pause to let them see the winning card longer
+                    await asyncio.sleep(3.0)  # Longer pause to appreciate the winning card
+                    
+                except Exception as e:
+                    print(f"DEBUG: Error showing pause message: {e}")
+                
+                # Final reveal preparation
                 try:
                     reveal_embed = discord.Embed(
                         title="🎰 REVEALING WINNER...",
@@ -302,7 +320,7 @@ class LootboxOpenView(discord.ui.View):
                     print(f"DEBUG: Stopped spinning animation, showing reveal message")
                     
                     # Brief pause for reveal effect
-                    await asyncio.sleep(2)
+                    await asyncio.sleep(2.0)
                     
                 except Exception as e:
                     print(f"DEBUG: Error stopping animation: {e}")
