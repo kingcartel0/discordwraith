@@ -34,7 +34,7 @@ class LootboxSystem:
         self.currency_config = CurrencyConfig()
         
         # Initialize animation theme manager
-        from .animation_themes import AnimationThemeManager
+        from .animation_themes_fixed import AnimationThemeManager
         self.theme_manager = AnimationThemeManager()
 
         # Initialize 60-second aggressive cache cleaning system
@@ -182,6 +182,36 @@ class LootboxSystem:
 
         except Exception as e:
             print(f"Error during cache cleaning: {e}")
+
+    def create_vignette_overlay(self, width: int, height: int) -> Image.Image:
+        """Create a subtle vignette overlay for the background theme"""
+        # Create a transparent image for the vignette
+        vignette = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+        
+        # Calculate the center and maximum radius
+        center_x, center_y = width // 2, height // 2
+        max_radius = min(width, height) // 2
+        
+        # Create a radial gradient for the vignette effect
+        for y in range(height):
+            for x in range(width):
+                # Calculate distance from center
+                distance = ((x - center_x) ** 2 + (y - center_y) ** 2) ** 0.5
+                
+                # Calculate vignette strength (stronger at edges)
+                if distance <= max_radius * 0.6:
+                    # No vignette in the center area
+                    alpha = 0
+                else:
+                    # Gradually increase vignette towards edges
+                    vignette_strength = min(1.0, (distance - max_radius * 0.6) / (max_radius * 0.4))
+                    alpha = int(25 * vignette_strength)  # Very subtle vignette
+                
+                # Set the pixel with calculated alpha
+                if alpha > 0:
+                    vignette.putpixel((x, y), (0, 0, 0, alpha))
+        
+        return vignette
 
     def ease_out_quart(self, t: float) -> float:
         """Enhanced easing function for smoother animation"""
@@ -847,11 +877,14 @@ class LootboxSystem:
             
             # Apply background theme with fallback handling
             try:
-                if active_theme.get('background_image'):
-                    print(f"DEBUG: Downloading and caching background image: {active_theme['background_image']}")
+                # Check for background image using multiple possible keys
+                background_url = active_theme.get('background_image_url') or active_theme.get('background_image')
+                
+                if background_url:
+                    print(f"DEBUG: Downloading and caching background image: {background_url}")
                     # Download and apply background image to full canvas
                     background_img = await self.theme_manager.download_background_image(
-                        active_theme['background_image'], 
+                        background_url, 
                         (self.total_width, self.total_height)
                     )
                     if background_img:
@@ -873,7 +906,12 @@ class LootboxSystem:
                         overlay = Image.new('RGBA', (self.total_width, self.total_height), 
                                           overlay_color[:3] + (int(255 * 0.3),))  # Reduced opacity
                         self._cached_background_img = Image.alpha_composite(self._cached_background_img, overlay)
-                        print(f"DEBUG: Background image cached with enhanced saturation and subtle blur")
+                        
+                        # Add subtle vignette effect around the edges
+                        vignette = self.create_vignette_overlay(self.total_width, self.total_height)
+                        self._cached_background_img = Image.alpha_composite(self._cached_background_img, vignette)
+                        
+                        print(f"DEBUG: Background image cached with enhanced saturation, subtle blur, and vignette")
                     else:
                         print(f"DEBUG: Background image download failed, using solid color fallback")
                         # Fallback to solid color

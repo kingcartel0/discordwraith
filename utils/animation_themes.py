@@ -184,6 +184,7 @@ class AnimationThemeManager:
                 theme = {
                     'name': result[0],
                     'background_image': result[1],
+                    'background_image_url': result[1],  # Add both keys for compatibility
                     'background_color': self.parse_color(result[2]),
                     'overlay_opacity': result[3],
                     'border_color': self.parse_color(result[4]),
