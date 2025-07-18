@@ -1628,58 +1628,66 @@ class LootboxSystem:
         card_width = self.item_width - 10  # Account for margins
         card_height = self.reel_height - 50  # Account for top/bottom margins
 
-        # Try to generate AI artwork on-the-fly for FULL CARD COVERAGE
+        # Use rarity-based gradient backgrounds for full card coverage (prevents blocking)
         ai_artwork = None
         try:
-            # Use the existing AI art generator from the system
-            from utils.ai_art_generator import AIArtGenerator
-            ai_generator = AIArtGenerator()
+            # Create a beautiful gradient background that fills the entire card
+            gradient_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
+            gradient_draw = ImageDraw.Draw(gradient_img)
             
-            # Generate AI artwork directly during animation
-            prize_name = item.get('name', 'Unknown Prize')
-            prize_description = item.get('description', '')
-            rarity = item.get('rarity', 'common')
+            # Get rarity color for gradient
+            rarity_color = self.hex_to_rgb(rarity['color'])
             
-            # Generate the artwork prompt
-            prompt = ai_generator.generate_prize_artwork_prompt(prize_name, prize_description, rarity)
+            # Create vertical gradient background
+            for i in range(card_height):
+                # Calculate gradient position (0 to 1)
+                gradient_pos = i / card_height
+                
+                # Create beautiful gradient from rarity color to darker version
+                start_color = (
+                    min(255, rarity_color[0] + 40),
+                    min(255, rarity_color[1] + 40), 
+                    min(255, rarity_color[2] + 40)
+                )
+                end_color = (
+                    max(0, rarity_color[0] - 60),
+                    max(0, rarity_color[1] - 60),
+                    max(0, rarity_color[2] - 60)
+                )
+                
+                # Interpolate between colors
+                r = int(start_color[0] + (end_color[0] - start_color[0]) * gradient_pos)
+                g = int(start_color[1] + (end_color[1] - start_color[1]) * gradient_pos)
+                b = int(start_color[2] + (end_color[2] - start_color[2]) * gradient_pos)
+                
+                gradient_draw.rectangle([(0, i), (card_width, i + 1)], fill=(r, g, b, 200))
             
-            # Generate AI artwork
-            artwork_img = await ai_generator.generate_artwork(prompt, card_width, card_height)
+            # Add the gradient background to the main image - fills entire card
+            draw._image.paste(gradient_img, (card_x, card_y), gradient_img)
             
-            if artwork_img:
-                # Create a new image for the card with full AI artwork background
-                card_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
-                card_img.paste(artwork_img, (0, 0))
-                
-                # Add the card to the main image - AI artwork fills entire card
-                draw._image.paste(card_img, (card_x, card_y), card_img)
-                
-                # Add subtle gradient overlay only at top and bottom for text readability
-                # Create gradient overlay that preserves most of the AI artwork
-                gradient_overlay = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
-                gradient_draw = ImageDraw.Draw(gradient_overlay)
-                
-                # Top gradient for rarity text
-                for i in range(40):
-                    alpha = int(180 * (40 - i) / 40)  # Fade from 180 to 0
-                    gradient_draw.rectangle([(0, i), (card_width, i + 1)], fill=(0, 0, 0, alpha))
-                
-                # Bottom gradient for prize name
-                for i in range(30):
-                    y = card_height - 30 + i
-                    alpha = int(140 * i / 30)  # Fade from 0 to 140
-                    gradient_draw.rectangle([(0, y), (card_width, y + 1)], fill=(0, 0, 0, alpha))
-                
-                # Apply gradient overlay
-                draw._image.paste(gradient_overlay, (card_x, card_y), gradient_overlay)
-                
-                ai_artwork = artwork_img
-                print(f"DEBUG: AI artwork generated and applied to card for {prize_name}")
-            else:
-                print(f"DEBUG: AI artwork generation failed for {prize_name}")
+            # Add subtle gradient overlay only at top and bottom for text readability
+            text_overlay = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
+            text_draw = ImageDraw.Draw(text_overlay)
+            
+            # Top gradient for rarity text
+            for i in range(40):
+                alpha = int(120 * (40 - i) / 40)  # Fade from 120 to 0
+                text_draw.rectangle([(0, i), (card_width, i + 1)], fill=(0, 0, 0, alpha))
+            
+            # Bottom gradient for prize name
+            for i in range(30):
+                y = card_height - 30 + i
+                alpha = int(100 * i / 30)  # Fade from 0 to 100
+                text_draw.rectangle([(0, y), (card_width, y + 1)], fill=(0, 0, 0, alpha))
+            
+            # Apply text overlay
+            draw._image.paste(text_overlay, (card_x, card_y), text_overlay)
+            
+            ai_artwork = gradient_img
+            print(f"DEBUG: Gradient background applied to card for {item.get('name', 'Unknown')}")
         except Exception as e:
             ai_artwork = None
-            print(f"DEBUG: Could not generate AI artwork: {e}")
+            print(f"DEBUG: Could not create gradient background: {e}")
             
         if not ai_artwork:
             # Draw darker rarity color background - clean and simple like CS:GO
