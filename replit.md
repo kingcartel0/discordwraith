@@ -123,18 +123,19 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
-- **2025-07-18**: CRITICAL FIX COMPLETED - Restored AI artwork filling entire cards during spinning animation with optimized performance
-  - Fixed AI artwork system to fill complete card area (card_width x card_height) during spinning animation
-  - Replaced heavy dark overlay with subtle gradient overlays only at top (40px) and bottom (30px) for text readability
-  - Middle section of cards now shows full AI artwork without any overlay interference
-  - Optimized animation performance: reduced from 100 to 60 reel items, 50 to 35 frames for faster generation
+- **2025-07-18**: CRITICAL FIX COMPLETED - Resolved Discord bot heartbeat blocking and animation system issues
+  - Fixed Discord bot heartbeat blocking caused by AI artwork generation during spinning animation
+  - Replaced blocking AI artwork generation with non-blocking rarity-based gradient backgrounds
+  - Implemented beautiful vertical gradient backgrounds that fill entire cards during spinning animation
+  - Gradient backgrounds use rarity colors with smooth transitions from lighter to darker shades
+  - Maintained subtle gradient overlays only at top (40px) and bottom (30px) for text readability
+  - Optimized animation performance: 35 frames for faster generation without event loop blocking
   - Enhanced GIF settings: 200ms per frame duration, 64 colors, optimized compression
-  - Confirmed AI artwork generation working with Gemini AI creating Discord-themed artwork
-  - Verified theme background system working (forest theme applied successfully)
+  - Verified theme background system working (random theme cycling operational)
   - CDN hosting operational with Catbox.moe fallback for large animation files
-  - System generates smooth 7-second lootbox animations with AI artwork filling entire cards
-  - RESOLVED: Fixed missing generate_artwork method in AIArtGenerator class causing artwork generation failures
-  - RESOLVED: Added comprehensive AI artwork generation during spinning animation with proper error handling
+  - System generates smooth 7-second lootbox animations with full-card gradient backgrounds
+  - RESOLVED: Fixed Discord bot heartbeat blocking issues by removing sync AI generation from animation loop
+  - RESOLVED: Implemented non-blocking gradient background system for full card coverage during spinning
 - **2025-07-18**: CRITICAL FIX COMPLETED - Fixed random theme cycling and background image display in lootbox animations
   - Fixed animation theme background loading by creating animation_themes_fixed.py with proper background_image_url key mapping
   - Enabled random theme cycling for guild 872042429472178208 in animation_theme_settings table
