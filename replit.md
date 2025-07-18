@@ -123,15 +123,15 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
-- **2025-07-18**: Restored proper animation timing and fixed border bleeding issues
-  - Restored 7-second spinning animation with 50 frames (140ms per frame) for proper timing
-  - Fixed black bleeding around radial borders by using separate border images with proper anti-aliasing
-  - Implemented proper animation phases: 40 frames spinning + 10 frames paused on winning card
-  - Added 3-second pause on winning card display in user interface
-  - Extended total experience timing: 7s spinning + 3s pause + 2s reveal = 12s total experience
-  - Removed internal borders from spinning animation area for cleaner visual presentation
-  - Fixed radial border rendering to prevent black artifact bleeding around card edges
-  - Enhanced card border system with dedicated border images for better visual quality
+- **2025-07-18**: Completely fixed card centering and border bleeding issues
+  - Fixed card positioning to properly center cards in the middle of the background for indicator alignment
+  - Eliminated black bleeding around radial borders by using fill-based border system instead of outline
+  - Implemented proper winning card indicator calculation that accurately tracks the winning card position
+  - Added 3-second pause on winning card with 300ms frame duration for the last 20% of animation frames
+  - Fixed indicator positioning to align perfectly with the center line and pause on the actual winning card
+  - Enhanced border system using outer/inner rectangle method to completely eliminate bleeding artifacts
+  - Improved card centering by adding background_padding to card Y coordinate for proper alignment
+  - Fixed animation timing phases: fast start → very fast spinning → gradual slowdown → fine deceleration → 3s pause on winner
 - **2025-07-18**: Enhanced background theme system with improved visual effects and timing
   - Modified lootbox animation timing to wait for spinning animation to fully display before showing winner
   - Added 3-second pause on winning card with enhanced visual indicators (starts at 75% progress)

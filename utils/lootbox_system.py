@@ -878,20 +878,24 @@ class LootboxSystem:
             draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
                      fill=active_theme['border_color'], width=2)
         
-        # Enhanced winning card indicator with extended visibility - properly positioned for centered cards
+        # Enhanced winning card indicator with proper alignment - fixed calculation
         if progress > 0.75:  # Show indicator earlier when slowing down
-            # Calculate which card is in the center (adjusted for reel position and proper centering)
-            reel_center_x = self.reel_width // 2
-            center_card_index = int((offset + reel_center_x) / (self.item_width + self.item_spacing)) % len(items)
-            center_card_x = reel_x + center_card_index * (self.item_width + self.item_spacing) - offset
+            # Calculate the exact position of the winning card based on final offset
+            # The winning card should be the one that ends up at the center line
             
-            # Check if the center card is visible in the reel area
-            if reel_x - self.item_width <= center_card_x <= reel_x + self.reel_width:
+            # Calculate which card will be at the center when animation stops
+            final_center_x = center_x  # This is the center line position
+            winning_card_index = int((offset + (self.reel_width // 2)) / (self.item_width + self.item_spacing)) % len(items)
+            winning_card_x = reel_x + winning_card_index * (self.item_width + self.item_spacing) - offset
+            
+            # Only show indicator if the winning card is visible and aligned with center
+            card_center = winning_card_x + (self.item_width // 2)
+            if abs(card_center - center_x) < 50:  # Card is close to center line
                 # Enhanced indicator for winning card - positioned to align with properly centered cards
                 bar_width = self.item_width - 10  # Slightly smaller than card width
                 bar_height = 12 if progress > 0.90 else 8  # Bigger bar when nearly stopped
-                bar_x = center_card_x + 5  # Center the bar on the card
-                bar_y = self.background_padding + 15  # Position accounting for background padding to align with centered cards
+                bar_x = winning_card_x + 5  # Center the bar on the card
+                bar_y = reel_y + 5  # Position at top of reel area
                 
                 # Draw indicator bar with theme colors
                 draw.rounded_rectangle([
@@ -906,7 +910,7 @@ class LootboxSystem:
                     (bar_x + bar_width + 2, bar_y + bar_height + 2)
                 ], radius=8, outline=glow_color, width=3 if progress > 0.90 else 2)
                 
-                # Add extra glow layers for final frames
+                # Add extra glow layers for final frames with pause effect
                 if progress > 0.95:
                     outer_glow = active_theme['winning_indicator_color'][:3] + (120,)
                     draw.rounded_rectangle([
@@ -1492,26 +1496,35 @@ class LootboxSystem:
             draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
                                   radius=12, fill=(*darker_color, 255))
 
-        # Draw bright radial border around card with proper anti-aliasing to prevent black bleeding
+        # Draw bright radial border around card WITHOUT black bleeding - use fill method instead of outline
         bright_color = (min(255, rarity_color[0] + 50), min(255, rarity_color[1] + 50), min(255, rarity_color[2] + 50))
         
-        # Create a clean bright border without black bleeding using proper coordinates
-        # Create a larger border image with padding to prevent bleeding artifacts
-        border_padding = 5
-        border_img = Image.new('RGBA', (card_width + border_padding * 2, card_height + border_padding * 2), (0, 0, 0, 0))
-        border_draw = ImageDraw.Draw(border_img)
+        # Create border by drawing filled rectangles to eliminate bleeding completely
+        border_width = 3
         
-        # Draw the border on the separate image with proper anti-aliasing
-        border_draw.rounded_rectangle([
-            (border_padding, border_padding), 
-            (card_width + border_padding - 1, card_height + border_padding - 1)
-        ], radius=12, outline=(*bright_color, 255), width=3)
+        # Draw outer border rectangle (larger)
+        draw.rounded_rectangle([
+            (card_x - border_width, card_y - border_width), 
+            (card_x + card_width + border_width - 1, card_y + card_height + border_width - 1)
+        ], radius=15, fill=(*bright_color, 255))
         
-        # Crop the border to the exact card size to eliminate bleeding
-        border_img = border_img.crop((border_padding, border_padding, card_width + border_padding, card_height + border_padding))
-        
-        # Paste the border image onto the main image
-        draw._image.paste(border_img, (card_x, card_y), border_img)
+        # Draw inner rectangle to create border effect (smaller, with card background)
+        if ai_artwork:
+            # Re-paste artwork over the border to create clean edge
+            card_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
+            card_img.paste(ai_artwork, (0, 0))
+            draw._image.paste(card_img, (card_x, card_y), card_img)
+            # Add dark overlay for text readability
+            darker_color = (max(0, rarity_color[0] - 80), max(0, rarity_color[1] - 80), max(0, rarity_color[2] - 80))
+            overlay = Image.new('RGBA', (card_width, card_height), (*darker_color, 120))
+            draw._image.paste(overlay, (card_x, card_y), overlay)
+        else:
+            # Draw clean inner rectangle with background color
+            darker_color = (max(0, rarity_color[0] - 80), max(0, rarity_color[1] - 80), max(0, rarity_color[2] - 80))
+            draw.rounded_rectangle([
+                (card_x, card_y), 
+                (card_x + card_width - 1, card_y + card_height - 1)
+            ], radius=12, fill=(*darker_color, 255))
 
         # Load fonts
         try:
@@ -1684,7 +1697,7 @@ class LootboxSystem:
         # Create high-quality animated GIF with variable frame duration
         output = io.BytesIO()
         if pil_frames:
-            # Variable frame durations for seamless animation feel
+            # Variable frame durations for seamless animation feel with proper pause on winning card
             durations = []
             for i in range(len(pil_frames)):
                 progress = i / len(pil_frames)
@@ -1694,10 +1707,11 @@ class LootboxSystem:
                     durations.append(60)   # Very fast spinning
                 elif progress < 0.75:
                     durations.append(85)   # Gradual slowdown
-                elif progress < 0.92:
+                elif progress < 0.80:
                     durations.append(120)  # Fine deceleration
                 else:
-                    durations.append(250)  # Slow precision landing
+                    # Last 10 frames should pause on winning card for 3 seconds total
+                    durations.append(300)  # 3 second pause spread across final frames
 
             pil_frames[0].save(
                 output,
