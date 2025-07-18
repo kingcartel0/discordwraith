@@ -123,6 +123,16 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-18**: Implemented comprehensive background theme system for lootbox spinning animations
+  - Created AnimationThemeManager with PostgreSQL database integration for managing custom backgrounds
+  - Added waterfall background theme (https://i.ibb.co/VWJw422L/waterfall.webp) as default active theme
+  - Implemented background image downloading, resizing, and cropping to fit animation dimensions without going out of bounds
+  - Added subtle 2px border around spinning animation GIFs for better visual integration
+  - Created 5 new bot manager commands: /add-animation-theme, /set-animation-theme, /list-animation-themes, /delete-animation-theme, /preview-animation-theme
+  - Enhanced spinning reel frames to support custom background images with opacity overlays
+  - Maintained original animation appearance while compositing over background themes
+  - System supports multiple themes per server with easy switching between them
+  - Background images are automatically cropped and resized to fit 1000x250 animation dimensions
 - **2025-07-17**: Maximized winner display text readability with dramatically increased font sizes
   - Updated "WINNER!" text from 60px to 80px in stage generator for maximum visibility
   - Updated "CONGRATULATIONS!" text from 32px to 48px in stage generator
