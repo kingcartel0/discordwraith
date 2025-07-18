@@ -904,6 +904,8 @@ class LootboxSystem:
 
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0, winning_prize: dict = None) -> bytes:
         """Create a single frame of the spinning reel with enhanced background display"""
+        # VERY SIMPLE DEBUG - SHOULD ALWAYS APPEAR
+        print(f">>>>>>> create_reel_frame CALLED - progress: {progress}")
         # DEBUG: Check winning_prize parameter
         print(f"DEBUG: create_reel_frame called with winning_prize: {winning_prize is not None}, progress: {progress}")
         if winning_prize:
