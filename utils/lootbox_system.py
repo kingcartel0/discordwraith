@@ -1052,7 +1052,8 @@ class LootboxSystem:
                 
                 # ALWAYS show indicator during pause phase (progress = 1.0) regardless of distance
                 # Also show if card is reasonably close to center during deceleration
-                should_show_indicator = (progress >= 1.0) or (distance_from_center < 300)
+                # Lower the threshold for showing indicator to ensure it's visible
+                should_show_indicator = (progress >= 1.0) or (progress > 0.85 and distance_from_center < 500) or (progress > 0.70 and distance_from_center < 200)
                 print(f"DEBUG: Should show indicator: {should_show_indicator} (progress={progress}, distance={distance_from_center})")
                 
                 if should_show_indicator:
@@ -1088,7 +1089,7 @@ class LootboxSystem:
                     ], radius=16, outline=glow_color, width=2)  # Thinner glow
                     
                     # Draw prominent "WINNER!" banner at the top of the card
-                    if progress > 0.90:  # Only show banner when nearly stopped
+                    if progress > 0.85:  # Show banner earlier when slowing down
                         print(f"DEBUG: Drawing WINNER! banner at progress {progress}")
                         banner_height = 30  # Taller banner
                         banner_y = card_y - banner_height - 8
