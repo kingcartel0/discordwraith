@@ -693,8 +693,8 @@ class LootboxSystem:
         # Track total distance traveled for smooth motion
         total_distance = 0
 
-        # Create animation phases: 40 frames spinning + 10 frames paused on winner
-        spin_frames = 40
+        # Create animation phases: 25 frames spinning + 10 frames paused on winner with yellow highlight
+        spin_frames = 25
         pause_frames = 10
         
         for frame in range(frame_count):
@@ -774,8 +774,29 @@ class LootboxSystem:
                     # Ultra-smooth interpolation to final position
                     offset = current_offset + (diff * ease_curve)
             else:
-                # Paused on winner - keep at final position
-                offset = final_offset
+                # Paused on winner - force winning card to center position
+                # Calculate the offset needed to center the winning card
+                reel_items_count = len(reel_items)
+                winning_card_position = None
+                
+                # Find the actual winning card position in the reel
+                for i, item in enumerate(reel_items):
+                    if item.get('id') == final_prize.get('id'):
+                        winning_card_position = i
+                        break
+                
+                if winning_card_position is not None:
+                    # Calculate offset to center this specific card perfectly
+                    center_offset = winning_card_position * item_total_width - (center_line_position - card_center_offset)
+                    while center_offset < 0:
+                        center_offset += reel_total_width
+                    center_offset = center_offset % reel_total_width
+                    offset = center_offset
+                    print(f"DEBUG: Pause phase - centering winning card at position {winning_card_position} with offset {offset}")
+                else:
+                    # Fallback to calculated final_offset
+                    offset = final_offset
+                    print(f"DEBUG: Pause phase - using fallback offset {offset}")
 
             frame_image = await self.create_reel_frame(reel_items, offset, progress, self.current_guild_id, lootbox_config.get('id', 0), final_prize)
             frames.append(frame_image)
@@ -1008,7 +1029,7 @@ class LootboxSystem:
                      fill=border_color, width=3)
         
         # Enhanced winning card indicator - show indicator for the actual winning prize ON TOP
-        if progress > 0.75 and winning_prize:  # Show indicator earlier when slowing down
+        if progress > 0.70 and winning_prize:  # Show indicator earlier when slowing down
             print(f"DEBUG: Looking for winning prize with ID: {winning_prize.get('id')} at progress {progress}")
             # Find the winning prize in the items list
             winning_prize_id = winning_prize.get('id')
@@ -1029,9 +1050,13 @@ class LootboxSystem:
                 distance_from_center = abs(card_center - center_x)
                 print(f"DEBUG: Winning card at x={winning_card_x}, center={card_center}, distance_from_center={distance_from_center}")
                 
-                # Show indicator when winning card is reasonably close to center
-                if distance_from_center < 200:  # More lenient distance check to ensure indicator shows
-                    print(f"DEBUG: Drawing yellow border for winning card! Progress: {progress}")
+                # ALWAYS show indicator during pause phase (progress = 1.0) regardless of distance
+                # Also show if card is reasonably close to center during deceleration
+                should_show_indicator = (progress >= 1.0) or (distance_from_center < 300)
+                print(f"DEBUG: Should show indicator: {should_show_indicator} (progress={progress}, distance={distance_from_center})")
+                
+                if should_show_indicator:
+                    print(f"DEBUG: Drawing yellow border for winning card! Progress: {progress}, Distance: {distance_from_center}")
                     # Calculate card dimensions for full border highlighting
                     card_width = self.item_width - 10
                     card_height = self.reel_height - 50
@@ -1966,7 +1991,8 @@ class LootboxSystem:
                 duration=durations,  # Variable frame timing
                 loop=0,
                 optimize=True,
-                quality=90
+                quality=75,  # Reduced quality to prevent Discord heartbeat blocking
+                disposal=2  # Optimize for smaller file size
             )
 
         output.seek(0)
