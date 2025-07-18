@@ -787,11 +787,14 @@ class LootboxSystem:
                 
                 if winning_card_position is not None:
                     # Calculate offset to center this specific card perfectly
-                    center_offset = winning_card_position * item_total_width - (center_line_position - card_center_offset)
-                    while center_offset < 0:
-                        center_offset += reel_total_width
-                    center_offset = center_offset % reel_total_width
-                    offset = center_offset
+                    # The goal is to position the winning card so its center aligns with the center line
+                    # Simplified: offset should position the winning card at the center
+                    offset = winning_card_position * item_total_width - (self.reel_width // 2) + (self.item_width // 2)
+                    
+                    # Ensure offset is positive and within bounds
+                    while offset < 0:
+                        offset += reel_total_width
+                    offset = offset % reel_total_width
                     print(f"DEBUG: Pause phase - centering winning card at position {winning_card_position} with offset {offset}")
                 else:
                     # Fallback to calculated final_offset
@@ -1072,20 +1075,20 @@ class LootboxSystem:
                         border_color = (255, 215, 0)  # Gold/yellow
                         glow_color = (255, 215, 0, 255)  # Gold/yellow with opacity
                     
-                    border_width = 8 if progress > 0.90 else 6  # Even thicker borders
+                    border_width = 4 if progress > 0.90 else 3  # Thinner borders as requested
                     
-                    # Draw multiple border layers for thick, bright yellow border
+                    # Draw multiple border layers for bright yellow border (thinner)
                     for i in range(border_width):
                         draw.rounded_rectangle([
                             (card_x - i - 1, card_y - i - 1),
                             (card_x + card_width + i, card_y + card_height + i)
-                        ], radius=12 + i, outline=border_color, width=2)  # Increased width
+                        ], radius=12 + i, outline=border_color, width=1)  # Thinner border lines
                     
-                    # Add outer glow around the card - BRIGHTER AND MORE VISIBLE
+                    # Add outer glow around the card - subtle glow
                     draw.rounded_rectangle([
-                        (card_x - border_width - 3, card_y - border_width - 3),
-                        (card_x + card_width + border_width + 2, card_y + card_height + border_width + 2)
-                    ], radius=20, outline=glow_color, width=5)  # Much thicker glow
+                        (card_x - border_width - 2, card_y - border_width - 2),
+                        (card_x + card_width + border_width + 1, card_y + card_height + border_width + 1)
+                    ], radius=16, outline=glow_color, width=2)  # Thinner glow
                     
                     # Draw prominent "WINNER!" banner at the top of the card
                     if progress > 0.90:  # Only show banner when nearly stopped
