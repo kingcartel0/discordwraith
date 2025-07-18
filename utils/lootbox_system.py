@@ -917,39 +917,58 @@ class LootboxSystem:
                 
                 # Show indicator when winning card is reasonably close to center
                 if distance_from_center < 100:  # Slightly more lenient distance check
-                    # Enhanced indicator for winning card - positioned to align with properly centered cards
-                    bar_width = self.item_width - 10  # Slightly smaller than card width
-                    bar_height = 15 if progress > 0.90 else 10  # Bigger bar when nearly stopped
-                    bar_x = winning_card_x + 5  # Center the bar on the card
-                    bar_y = reel_y + 5  # Position at top of reel area
+                    # Calculate card dimensions for full border highlighting
+                    card_width = self.item_width - 10
+                    card_height = self.reel_height - 50
+                    card_x = winning_card_x + 5
+                    card_y = self.background_padding + 25
                     
-                    # Draw indicator bar with theme colors - BIGGER AND BRIGHTER
-                    draw.rounded_rectangle([
-                        (bar_x, bar_y), 
-                        (bar_x + bar_width, bar_y + bar_height)
-                    ], radius=8, fill=active_theme['winning_indicator_color'])
+                    # Draw thick yellow border around the entire winning card
+                    border_color = active_theme['winning_indicator_color']  # Yellow/gold color
+                    border_width = 6 if progress > 0.90 else 4
                     
-                    # Enhanced glow effect for winning card - MULTIPLE LAYERS
-                    glow_color = active_theme['winning_indicator_color'][:3] + (255,)
-                    draw.rounded_rectangle([
-                        (bar_x - 2, bar_y - 2), 
-                        (bar_x + bar_width + 2, bar_y + bar_height + 2)
-                    ], radius=10, outline=glow_color, width=4 if progress > 0.90 else 3)
-                    
-                    # Add extra glow layers for final frames with pause effect
-                    if progress > 0.95:
-                        outer_glow = active_theme['winning_indicator_color'][:3] + (180,)
+                    # Draw multiple border layers for thick, bright yellow border
+                    for i in range(border_width):
                         draw.rounded_rectangle([
-                            (bar_x - 4, bar_y - 4), 
-                            (bar_x + bar_width + 4, bar_y + bar_height + 4)
-                        ], radius=12, outline=outer_glow, width=3)
+                            (card_x - i - 1, card_y - i - 1),
+                            (card_x + card_width + i, card_y + card_height + i)
+                        ], radius=12 + i, outline=border_color, width=1)
+                    
+                    # Add outer glow around the card
+                    glow_color = active_theme['winning_indicator_color'][:3] + (200,)
+                    draw.rounded_rectangle([
+                        (card_x - border_width - 2, card_y - border_width - 2),
+                        (card_x + card_width + border_width + 1, card_y + card_height + border_width + 1)
+                    ], radius=18, outline=glow_color, width=3)
+                    
+                    # Draw prominent "WINNER!" banner at the top of the card
+                    if progress > 0.90:  # Only show banner when nearly stopped
+                        banner_height = 25
+                        banner_y = card_y - banner_height - 5
+                        banner_x = card_x
+                        banner_width = card_width
                         
-                        # Extra outer glow for maximum visibility
-                        far_glow = active_theme['winning_indicator_color'][:3] + (100,)
+                        # Draw banner background
                         draw.rounded_rectangle([
-                            (bar_x - 6, bar_y - 6), 
-                            (bar_x + bar_width + 6, bar_y + bar_height + 6)
-                        ], radius=14, outline=far_glow, width=2)
+                            (banner_x, banner_y),
+                            (banner_x + banner_width, banner_y + banner_height)
+                        ], radius=8, fill=border_color)
+                        
+                        # Draw banner text
+                        try:
+                            banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 16)
+                        except:
+                            banner_font = ImageFont.load_default()
+                        
+                        banner_text = "WINNER!"
+                        text_bbox = draw.textbbox((0, 0), banner_text, font=banner_font)
+                        text_width = text_bbox[2] - text_bbox[0]
+                        text_x = banner_x + (banner_width - text_width) // 2
+                        text_y = banner_y + 4
+                        
+                        # Draw text with shadow for visibility
+                        draw.text((text_x + 1, text_y + 1), banner_text, fill=(0, 0, 0, 255), font=banner_font)
+                        draw.text((text_x, text_y), banner_text, fill=(255, 255, 255, 255), font=banner_font)
 
         # Keep animation clean and crisp like CS:GO - no blur or particles
 
@@ -1200,9 +1219,9 @@ class LootboxSystem:
 
         # Load premium fonts for perfect text rendering
         try:
-            # Try to load a nice font - MAXIMUM SIZE FONTS FOR WINNER DISPLAY
-            title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 120)  # Increased from 96 to 120
-            subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu.ttf", 72)  # Increased from 56 to 72
+            # Try to load a nice font - ONLY WINNER TEXT IS LARGE, PRIZE TEXT STAYS NORMAL
+            title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 140)  # Large for "WINNER!"
+            subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu.ttf", 84)  # Large for "CONGRATULATIONS!"
         except:
             # Fallback to default
             title_font = ImageFont.load_default()
