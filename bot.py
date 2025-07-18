@@ -68,7 +68,7 @@ from utils.server_name_views import ServerNameManagementView, SingleNameChangeMo
 from utils.lootbox_system import LootboxSystem
 from utils.lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
 from utils.ai_art_generator import ai_art_generator
-from utils.animation_theme_commands import AnimationThemeCommands
+from utils.animation_themes import AnimationThemeManager
 import signal
 import atexit
 import time
@@ -813,8 +813,7 @@ async def sync_slash_commands():
         # Initialize Bot API for web dashboard integration
         bot_api = BotAPI(bot, guild_config_db, status_monitor)
         
-        # Initialize animation theme commands
-        animation_theme_commands = AnimationThemeCommands(bot)
+        # Animation theme commands will be registered directly as bot commands
         
         asyncio.create_task(status_monitor.start_monitoring())
         logger.info("Star Citizen status monitoring started")
@@ -2946,45 +2945,210 @@ async def add_animation_theme_command(interaction: discord.Interaction,
                             overlay_opacity: Optional[float] = 0.7,
                             background_color: Optional[str] = "40,40,50,255"):
     """Add a new animation theme for lootbox spinning animations"""
-    from utils.animation_theme_commands import AnimationThemeCommands
     
-    theme_commands = AnimationThemeCommands(bot)
-    await theme_commands.add_animation_theme(interaction, theme_name, background_image, overlay_opacity, background_color)
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message(
+            "❌ You need Bot Manager permissions to use this command!", 
+            ephemeral=True
+        )
+        return
+    
+    await interaction.response.defer()
+    
+    # Validate opacity
+    if overlay_opacity < 0.0 or overlay_opacity > 1.0:
+        await interaction.followup.send(
+            "❌ Overlay opacity must be between 0.0 and 1.0!",
+            ephemeral=True
+        )
+        return
+    
+    # Initialize theme manager
+    theme_manager = AnimationThemeManager()
+    
+    # Add the theme
+    success = await theme_manager.add_theme(
+        guild_id=interaction.guild_id,
+        theme_name=theme_name,
+        background_image_url=background_image,
+        background_color=background_color,
+        overlay_opacity=overlay_opacity
+    )
+    
+    if success:
+        embed = discord.Embed(
+            title="✅ Animation Theme Added",
+            description=f"Successfully added theme **{theme_name}**",
+            color=0x00ff00
+        )
+        embed.add_field(name="Background Image", value=background_image, inline=False)
+        embed.add_field(name="Overlay Opacity", value=f"{overlay_opacity:.1f}", inline=True)
+        embed.add_field(name="Background Color", value=background_color, inline=True)
+        embed.set_footer(text="Use /set-animation-theme to activate this theme")
+        
+        await interaction.followup.send(embed=embed)
+    else:
+        await interaction.followup.send(
+            "❌ Failed to add animation theme. Please check the image URL is valid.",
+            ephemeral=True
+        )
 
 @bot.tree.command(name="set-animation-theme", description="🎨 Set the active animation theme for lootbox spinning")
 @app_commands.describe(theme_name="Name of the theme to activate")
 async def set_animation_theme_command(interaction: discord.Interaction, theme_name: str):
     """Set the active animation theme for lootbox spinning"""
-    from utils.animation_theme_commands import AnimationThemeCommands
     
-    theme_commands = AnimationThemeCommands(bot)
-    await theme_commands.set_animation_theme(interaction, theme_name)
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message(
+            "❌ You need Bot Manager permissions to use this command!", 
+            ephemeral=True
+        )
+        return
+    
+    await interaction.response.defer()
+    
+    # Initialize theme manager
+    theme_manager = AnimationThemeManager()
+    
+    # Set the theme
+    success = await theme_manager.set_active_theme(
+        guild_id=interaction.guild_id,
+        theme_name=theme_name
+    )
+    
+    if success:
+        embed = discord.Embed(
+            title="✅ Animation Theme Set",
+            description=f"Successfully set **{theme_name}** as the active theme",
+            color=0x00ff00
+        )
+        embed.set_footer(text="This theme will now be used for all lootbox animations")
+        
+        await interaction.followup.send(embed=embed)
+    else:
+        await interaction.followup.send(
+            "❌ Failed to set animation theme. Please ensure the theme exists.",
+            ephemeral=True
+        )
 
 @bot.tree.command(name="list-animation-themes", description="🎨 List all animation themes for this server")
 async def list_animation_themes_command(interaction: discord.Interaction):
     """List all animation themes for this server"""
-    from utils.animation_theme_commands import AnimationThemeCommands
     
-    theme_commands = AnimationThemeCommands(bot)
-    await theme_commands.list_animation_themes(interaction)
+    await interaction.response.defer()
+    
+    # Initialize theme manager
+    theme_manager = AnimationThemeManager()
+    
+    # Get all themes for this guild
+    themes = await theme_manager.get_guild_themes(interaction.guild_id)
+    
+    if not themes:
+        embed = discord.Embed(
+            title="📋 Animation Themes",
+            description="No animation themes found for this server.\nUse `/add-animation-theme` to create one!",
+            color=0xff9900
+        )
+        await interaction.followup.send(embed=embed)
+        return
+    
+    # Get active theme
+    active_theme = await theme_manager.get_active_theme(interaction.guild_id)
+    
+    embed = discord.Embed(
+        title="📋 Animation Themes",
+        description=f"Found {len(themes)} animation themes for this server",
+        color=0x00ff00
+    )
+    
+    for theme in themes:
+        status = "🟢 ACTIVE" if active_theme and theme['theme_name'] == active_theme['theme_name'] else "⚪ Inactive"
+        embed.add_field(
+            name=f"{theme['theme_name']} {status}",
+            value=f"**Image:** {theme['background_image_url'][:50]}...\n**Opacity:** {theme['overlay_opacity']:.1f}",
+            inline=False
+        )
+    
+    embed.set_footer(text="Use /set-animation-theme to change the active theme")
+    await interaction.followup.send(embed=embed)
 
 @bot.tree.command(name="delete-animation-theme", description="🎨 Delete an animation theme from this server")
 @app_commands.describe(theme_name="Name of the theme to delete")
 async def delete_animation_theme_command(interaction: discord.Interaction, theme_name: str):
     """Delete an animation theme from this server"""
-    from utils.animation_theme_commands import AnimationThemeCommands
     
-    theme_commands = AnimationThemeCommands(bot)
-    await theme_commands.delete_animation_theme(interaction, theme_name)
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message(
+            "❌ You need Bot Manager permissions to use this command!", 
+            ephemeral=True
+        )
+        return
+    
+    await interaction.response.defer()
+    
+    # Initialize theme manager
+    theme_manager = AnimationThemeManager()
+    
+    # Delete the theme
+    success = await theme_manager.delete_theme(
+        guild_id=interaction.guild_id,
+        theme_name=theme_name
+    )
+    
+    if success:
+        embed = discord.Embed(
+            title="✅ Animation Theme Deleted",
+            description=f"Successfully deleted theme **{theme_name}**",
+            color=0x00ff00
+        )
+        embed.set_footer(text="Use /list-animation-themes to see remaining themes")
+        
+        await interaction.followup.send(embed=embed)
+    else:
+        await interaction.followup.send(
+            "❌ Failed to delete animation theme. Please ensure the theme exists.",
+            ephemeral=True
+        )
 
 @bot.tree.command(name="preview-animation-theme", description="🎨 Preview what an animation theme will look like")
 @app_commands.describe(theme_name="Name of the theme to preview")
 async def preview_animation_theme_command(interaction: discord.Interaction, theme_name: str):
     """Preview an animation theme"""
-    from utils.animation_theme_commands import AnimationThemeCommands
     
-    theme_commands = AnimationThemeCommands(bot)
-    await theme_commands.preview_animation_theme(interaction, theme_name)
+    await interaction.response.defer()
+    
+    # Initialize theme manager
+    theme_manager = AnimationThemeManager()
+    
+    # Get the theme
+    theme = await theme_manager.get_theme_by_name(interaction.guild_id, theme_name)
+    
+    if not theme:
+        await interaction.followup.send(
+            f"❌ Theme **{theme_name}** not found for this server.",
+            ephemeral=True
+        )
+        return
+    
+    # Create preview embed
+    embed = discord.Embed(
+        title="🎨 Theme Preview",
+        description=f"Preview of **{theme_name}**",
+        color=0x00ff00
+    )
+    
+    embed.add_field(name="Background Image", value=theme['background_image_url'], inline=False)
+    embed.add_field(name="Overlay Opacity", value=f"{theme['overlay_opacity']:.1f}", inline=True)
+    embed.add_field(name="Background Color", value=theme['background_color'], inline=True)
+    
+    # Set the background image as the embed image
+    embed.set_image(url=theme['background_image_url'])
+    embed.set_footer(text="This is how the theme will look in lootbox animations")
+    
+    await interaction.followup.send(embed=embed)
 
 @bot.tree.command(name="prize-confirmations", description="View prize confirmation statistics (Admin only)")
 @app_commands.default_permissions(administrator=True)
