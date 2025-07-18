@@ -284,51 +284,20 @@ class LootboxOpenView(discord.ui.View):
                 except Exception as spin_error:
                     print(f"DEBUG: Error showing spinning animation: {spin_error}")
 
-            # Wait for animation to play if shown, then show pause on winning card
+            # Simple animation display - just show spinning then move to winner
             if animation_displayed:
-                print(f"DEBUG: Waiting for animation to play...")
+                print(f"DEBUG: Animation displayed, proceeding to winner after brief pause...")
                 try:
-                    await asyncio.sleep(7.0)  # Match actual animation duration (7.0s)
-                    print(f"DEBUG: Animation wait completed, showing pause message")
-                    
-                    # Show pause message indicating the winning card is being revealed
-                    pause_embed = discord.Embed(
-                        title="🎯 LANDING ON WINNING CARD...",
-                        description="The reels are slowing down and stopping on your prize...",
-                        color=0xFFD700
-                    )
-                    pause_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-                    
-                    await message.edit(embed=pause_embed, attachments=[])
-                    print(f"DEBUG: Showing pause on winning card message")
-                    
-                    # Extended pause to let them see the winning card longer
-                    await asyncio.sleep(3.0)  # Longer pause to appreciate the winning card
-                    print(f"DEBUG: Pause completed, preparing final reveal")
-                    
-                    # Final reveal preparation
-                    reveal_embed = discord.Embed(
-                        title="🎰 REVEALING WINNER...",
-                        description="Processing your prize...",
-                        color=0x5865F2
-                    )
-                    reveal_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-                    
-                    await message.edit(embed=reveal_embed, attachments=[])
-                    print(f"DEBUG: Stopped spinning animation, showing reveal message")
-                    
-                    # Brief pause for reveal effect
-                    await asyncio.sleep(2.0)
-                    print(f"DEBUG: Reveal pause completed")
-                    
-                except Exception as e:
-                    print(f"DEBUG: Error in animation timing: {e}")
-                    # Continue anyway to avoid hanging
+                    # Very brief pause to let animation be seen
+                    await asyncio.wait_for(asyncio.sleep(2.0), timeout=3.0)
+                    print(f"DEBUG: Brief pause completed")
+                except (asyncio.TimeoutError, Exception) as e:
+                    print(f"DEBUG: Error during brief pause: {e}")
                 
                 print(f"DEBUG: Animation complete, now showing winner...")
             else:
                 print(f"DEBUG: No animation displayed, proceeding to winner...")
-                await asyncio.sleep(1.0)
+                await asyncio.sleep(0.5)
 
             # Get prize information
             if not result or 'prize' not in result:
