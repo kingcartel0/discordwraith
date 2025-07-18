@@ -123,6 +123,12 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-18**: CRITICAL FIX COMPLETED - Fixed balance display formatting in winner screenshots to show readable amounts instead of "$ 0.00000000"
+  - Fixed `_format_prize_value` methods in both `utils/prize_card_generator.py` and `utils/lootbox_system.py`
+  - Implemented smart formatting: large amounts show with commas (5,000.00), medium amounts show 2 decimals (100.00), small amounts show 4 decimals (0.0100), very small amounts show 8 decimals only when needed (0.00000001)
+  - Eliminated confusing "$ 0.00000000 CARTEL Dollars" displays for very small prize values
+  - Balance displays now show appropriate decimal precision based on amount magnitude
+  - Winner screenshots now display clean, readable currency amounts instead of excessive decimal places
 - **2025-07-18**: CRITICAL FIX COMPLETED - Implemented fast AI artwork preloading system for instant lootbox animations
   - Fixed Discord bot heartbeat blocking caused by AI artwork generation during spinning animation
   - Replaced real-time AI generation with fast preloading system that loads existing artwork files

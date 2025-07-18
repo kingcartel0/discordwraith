@@ -1581,12 +1581,22 @@ class LootboxSystem:
                 currency_config = CurrencyConfig()
                 currency_name = currency_config.get_currency_name(prize_data.get('guild_id', 0))
 
-                if currency == 'primary_currency':
-                    return f"{amount:,.0f} {currency_name}"
-                elif currency == 'cartel_coins':
-                    return f"{amount:,.0f} {currency_name}"
+                # Smart formatting for better readability
+                if amount >= 1000:
+                    # Large amounts: show thousands with commas, 2 decimal places
+                    return f"{amount:,.2f} {currency_name}"
+                elif amount >= 1:
+                    # Medium amounts: show 2 decimal places
+                    return f"{amount:.2f} {currency_name}"
+                elif amount >= 0.01:
+                    # Small amounts: show 4 decimal places
+                    return f"{amount:.4f} {currency_name}"
+                elif amount > 0:
+                    # Very small amounts: show 8 decimal places only if needed
+                    return f"{amount:.8f} {currency_name}"
                 else:
-                    return f"{amount:,.0f} {currency_name}"
+                    # Zero or negative amounts
+                    return f"0.00 {currency_name}"
             else:
                 return str(prize_value)
         elif prize_data.get('prize_type') == 'role':
@@ -2171,7 +2181,10 @@ class LootboxSystem:
                 'background_color': (25, 30, 40, 255)
             }
 
-        # Generate animation
+        # Award prize FIRST to update balance
+        await self.award_prize(user_id, guild_id, selected_prize)
+
+        # Generate animation AFTER prize is awarded so balance is updated
         print(f"DEBUG: Starting animation generation for {len(prizes)} prizes")
         has_ai_art = os.path.exists(f"generated_artwork/prize_{selected_prize['id']}.png") if 'id' in selected_prize else False
         print(f"DEBUG: Selected prize has AI art: {has_ai_art}")
@@ -2197,9 +2210,6 @@ class LootboxSystem:
         result_data = self._make_json_serializable(result_data)
 
         await self.record_opening(user_id, guild_id, lootbox_id, selected_prize['id'], cost, result_data)
-
-        # Award prize
-        await self.award_prize(user_id, guild_id, selected_prize)
 
         # Update daily limit
         await self.increment_daily_opens(user_id, guild_id, lootbox_id)
