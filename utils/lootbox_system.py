@@ -882,15 +882,19 @@ class LootboxSystem:
 
             await self.draw_item(draw, item, item_x, progress)
 
+        # CRITICAL: Re-create the draw object to ensure indicators are drawn ON TOP
+        # This is necessary because draw_item uses paste operations that overwrite previous drawing
+        draw = ImageDraw.Draw(img)
+
         # Draw clean center line indicator like CS:GO ON TOP of cards (adjusted for reel position)
         center_x = reel_x + (self.reel_width // 2)
         if progress > 0.90:  # Gold line when animation is ending
             draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
-                     fill=active_theme['winning_indicator_color'], width=3)
+                     fill=active_theme['winning_indicator_color'], width=4)
         else:
             # Subtle line during spinning
             draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
-                     fill=active_theme['border_color'], width=2)
+                     fill=active_theme['border_color'], width=3)
         
         # Enhanced winning card indicator - show indicator for the actual winning prize ON TOP
         if progress > 0.75 and winning_prize:  # Show indicator earlier when slowing down
@@ -915,30 +919,37 @@ class LootboxSystem:
                 if distance_from_center < 100:  # Slightly more lenient distance check
                     # Enhanced indicator for winning card - positioned to align with properly centered cards
                     bar_width = self.item_width - 10  # Slightly smaller than card width
-                    bar_height = 12 if progress > 0.90 else 8  # Bigger bar when nearly stopped
+                    bar_height = 15 if progress > 0.90 else 10  # Bigger bar when nearly stopped
                     bar_x = winning_card_x + 5  # Center the bar on the card
                     bar_y = reel_y + 5  # Position at top of reel area
                     
-                    # Draw indicator bar with theme colors
+                    # Draw indicator bar with theme colors - BIGGER AND BRIGHTER
                     draw.rounded_rectangle([
                         (bar_x, bar_y), 
                         (bar_x + bar_width, bar_y + bar_height)
-                    ], radius=6, fill=active_theme['winning_indicator_color'])
+                    ], radius=8, fill=active_theme['winning_indicator_color'])
                     
-                    # Enhanced glow effect for winning card
-                    glow_color = active_theme['winning_indicator_color'][:3] + (200,)
+                    # Enhanced glow effect for winning card - MULTIPLE LAYERS
+                    glow_color = active_theme['winning_indicator_color'][:3] + (255,)
                     draw.rounded_rectangle([
                         (bar_x - 2, bar_y - 2), 
                         (bar_x + bar_width + 2, bar_y + bar_height + 2)
-                    ], radius=8, outline=glow_color, width=3 if progress > 0.90 else 2)
+                    ], radius=10, outline=glow_color, width=4 if progress > 0.90 else 3)
                     
                     # Add extra glow layers for final frames with pause effect
                     if progress > 0.95:
-                        outer_glow = active_theme['winning_indicator_color'][:3] + (120,)
+                        outer_glow = active_theme['winning_indicator_color'][:3] + (180,)
                         draw.rounded_rectangle([
                             (bar_x - 4, bar_y - 4), 
                             (bar_x + bar_width + 4, bar_y + bar_height + 4)
-                        ], radius=10, outline=outer_glow, width=2)
+                        ], radius=12, outline=outer_glow, width=3)
+                        
+                        # Extra outer glow for maximum visibility
+                        far_glow = active_theme['winning_indicator_color'][:3] + (100,)
+                        draw.rounded_rectangle([
+                            (bar_x - 6, bar_y - 6), 
+                            (bar_x + bar_width + 6, bar_y + bar_height + 6)
+                        ], radius=14, outline=far_glow, width=2)
 
         # Keep animation clean and crisp like CS:GO - no blur or particles
 
