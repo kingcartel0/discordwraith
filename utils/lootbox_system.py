@@ -2037,6 +2037,23 @@ class LootboxSystem:
 
         print(f"DEBUG: Selected prize: {selected_prize}")
 
+        # SELECT RANDOM THEME FOR THIS LOOTBOX OPENING - FORCE RANDOM CYCLING
+        print(f"DEBUG: Selecting random theme for lootbox opening...")
+        try:
+            random_theme = await self.theme_manager.get_random_theme_for_lootbox(guild_id)
+            print(f"DEBUG: RANDOM THEME SELECTED: '{random_theme['name']}' for guild {guild_id}")
+            # Store the theme for animation use
+            self._selected_theme = random_theme
+        except Exception as e:
+            print(f"DEBUG: Theme selection failed: {e}")
+            import traceback
+            traceback.print_exc()
+            self._selected_theme = {
+                'name': 'Default',
+                'background_image': None,
+                'background_color': (25, 30, 40, 255)
+            }
+
         # Generate animation
         print(f"DEBUG: Starting animation generation for {len(prizes)} prizes")
         has_ai_art = os.path.exists(f"generated_artwork/prize_{selected_prize['id']}.png") if 'id' in selected_prize else False
