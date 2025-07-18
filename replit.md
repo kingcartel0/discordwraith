@@ -123,6 +123,15 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-18**: Enhanced background theme system with improved visual effects and timing
+  - Modified lootbox animation timing to wait for spinning animation to fully display before showing winner
+  - Added 3-second pause on winning card with enhanced visual indicators (starts at 75% progress)
+  - Implemented vertical shine effect on winner display cards matching button design (light blue to white gradient)
+  - Enhanced background display to show 80px more padding around spinning animation for better background visibility
+  - Increased background saturation by 40% and added subtle 0.8px gaussian blur for better aesthetics
+  - Improved border styling with 4px thickness, rounded corners, and inner glow effects
+  - Enhanced winning card indicators with progressive sizing and multi-layer glow effects
+  - Extended animation timing: 7s spinning + 3s pause + 2s reveal = 12s total experience
 - **2025-07-18**: Implemented comprehensive background theme system for lootbox spinning animations
   - Created AnimationThemeManager with PostgreSQL database integration for managing custom backgrounds
   - Added waterfall background theme (https://i.ibb.co/VWJw422L/waterfall.webp) as default active theme
