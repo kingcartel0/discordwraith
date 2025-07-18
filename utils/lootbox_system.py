@@ -621,14 +621,25 @@ class LootboxSystem:
     async def generate_spinning_animation(self, guild_id: int, lootbox_config: dict, 
                                         final_prize: dict, prizes: List[dict]) -> Tuple[List[bytes], bytes]:
         """Generate high-quality frames for the spinning lootbox animation with AI artwork"""
+        print(f"DEBUG: generate_spinning_animation called with guild_id={guild_id}")
+        
         # Store guild ID for banner access
         self.current_guild_id = guild_id
 
         # SELECT THEME ONCE FOR THE ENTIRE ANIMATION - CRITICAL PERFORMANCE FIX
         print(f"DEBUG: About to select theme for guild {guild_id}")
+        print(f"DEBUG: Theme manager exists: {hasattr(self, 'theme_manager')}")
         try:
-            self._animation_theme = await self.theme_manager.get_random_theme_for_lootbox(guild_id)
-            print(f"DEBUG: Selected theme for animation: {self._animation_theme['name']}")
+            if hasattr(self, 'theme_manager'):
+                self._animation_theme = await self.theme_manager.get_random_theme_for_lootbox(guild_id)
+                print(f"DEBUG: Selected theme for animation: {self._animation_theme['name']}")
+            else:
+                print(f"DEBUG: No theme manager found, using default theme")
+                self._animation_theme = {
+                    'name': 'Default',
+                    'background_image': None,
+                    'background_color': (25, 30, 40, 255)
+                }
         except Exception as e:
             print(f"DEBUG: Failed to select theme, using default: {e}")
             import traceback
