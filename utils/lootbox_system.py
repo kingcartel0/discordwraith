@@ -829,12 +829,12 @@ class LootboxSystem:
         """Create a single frame of the spinning reel with enhanced background display"""
         # Use cached background to avoid repeated downloads
         if not hasattr(self, '_cached_background_img') or not hasattr(self, '_cached_guild_id') or self._cached_guild_id != guild_id:
-            # Get the active theme for this guild with fallback
+            # Get the theme for this guild (random if cycling enabled, otherwise active theme)
             try:
-                active_theme = await self.theme_manager.get_active_theme(guild_id)
+                active_theme = await self.theme_manager.get_random_theme_for_lootbox(guild_id)
                 print(f"DEBUG: Loading background theme for guild {guild_id}: {active_theme['name']}")
             except Exception as e:
-                print(f"DEBUG: Failed to load active theme, using fallback: {e}")
+                print(f"DEBUG: Failed to load theme, using fallback: {e}")
                 # Fallback theme
                 active_theme = {
                     'name': 'Default',

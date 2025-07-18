@@ -266,3 +266,103 @@ class AnimationThemeCommands:
         embed.set_footer(text="This theme will be used as the background for spinning animations")
         
         await interaction.followup.send(embed=embed)
+    
+    @app_commands.command(name="random-theme-cycling", description="Enable/disable random theme cycling for lootbox animations")
+    @app_commands.describe(
+        enabled="Enable or disable random theme cycling"
+    )
+    async def random_theme_cycling(self, interaction: discord.Interaction, enabled: bool):
+        """Enable or disable random theme cycling for lootbox animations"""
+        
+        # Check permissions
+        if not await self.check_bot_manager_permissions(interaction):
+            await interaction.response.send_message(
+                "❌ You need Bot Manager permissions to use this command!", 
+                ephemeral=True
+            )
+            return
+        
+        await interaction.response.defer()
+        
+        # Set the random theme cycling setting
+        success = await self.theme_manager.set_random_theme_cycling(interaction.guild_id, enabled)
+        
+        if success:
+            status = "enabled" if enabled else "disabled"
+            embed = discord.Embed(
+                title=f"🎲 Random Theme Cycling {status.title()}",
+                description=f"Random theme cycling has been **{status}** for this server.",
+                color=0x00ff00 if enabled else 0xff0000
+            )
+            
+            if enabled:
+                embed.add_field(
+                    name="How it works",
+                    value="Each lootbox opening will randomly select from all enabled themes",
+                    inline=False
+                )
+            else:
+                embed.add_field(
+                    name="Current behavior",
+                    value="Lootboxes will use the current active theme",
+                    inline=False
+                )
+            
+            await interaction.followup.send(embed=embed)
+        else:
+            await interaction.followup.send(
+                "❌ Failed to update random theme cycling setting.",
+                ephemeral=True
+            )
+    
+    @app_commands.command(name="theme-cycling-status", description="Check the current random theme cycling status")
+    async def theme_cycling_status(self, interaction: discord.Interaction):
+        """Check the current random theme cycling status"""
+        
+        # Check permissions
+        if not await self.check_bot_manager_permissions(interaction):
+            await interaction.response.send_message(
+                "❌ You need Bot Manager permissions to use this command!", 
+                ephemeral=True
+            )
+            return
+        
+        await interaction.response.defer()
+        
+        # Get the current setting
+        is_enabled = await self.theme_manager.get_random_theme_cycling_setting(interaction.guild_id)
+        
+        embed = discord.Embed(
+            title="🎲 Random Theme Cycling Status",
+            color=0x00ff00 if is_enabled else 0xff0000
+        )
+        
+        status = "Enabled" if is_enabled else "Disabled"
+        embed.add_field(name="Current Status", value=f"**{status}**", inline=True)
+        
+        if is_enabled:
+            # Get enabled themes count
+            enabled_themes = await self.theme_manager.get_enabled_themes(interaction.guild_id)
+            embed.add_field(name="Enabled Themes", value=f"{len(enabled_themes)} themes", inline=True)
+            
+            if enabled_themes:
+                theme_names = [theme['name'] for theme in enabled_themes]
+                embed.add_field(
+                    name="Available Themes",
+                    value="\n".join(f"• {name}" for name in theme_names[:10]),
+                    inline=False
+                )
+                if len(theme_names) > 10:
+                    embed.add_field(
+                        name="",
+                        value=f"... and {len(theme_names) - 10} more themes",
+                        inline=False
+                    )
+        else:
+            # Get the current active theme
+            active_theme = await self.theme_manager.get_active_theme(interaction.guild_id)
+            embed.add_field(name="Active Theme", value=f"**{active_theme['name']}**", inline=True)
+        
+        embed.set_footer(text="Use /random-theme-cycling to change this setting")
+        
+        await interaction.followup.send(embed=embed)
