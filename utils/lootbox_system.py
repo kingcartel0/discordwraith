@@ -878,20 +878,20 @@ class LootboxSystem:
             draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
                      fill=active_theme['border_color'], width=2)
         
-        # Enhanced winning card indicator with extended visibility
+        # Enhanced winning card indicator with extended visibility - properly positioned for centered cards
         if progress > 0.75:  # Show indicator earlier when slowing down
-            # Calculate which card is in the center (adjusted for reel position)
+            # Calculate which card is in the center (adjusted for reel position and proper centering)
             reel_center_x = self.reel_width // 2
             center_card_index = int((offset + reel_center_x) / (self.item_width + self.item_spacing)) % len(items)
             center_card_x = reel_x + center_card_index * (self.item_width + self.item_spacing) - offset
             
             # Check if the center card is visible in the reel area
             if reel_x - self.item_width <= center_card_x <= reel_x + self.reel_width:
-                # Enhanced indicator for winning card
+                # Enhanced indicator for winning card - positioned to align with properly centered cards
                 bar_width = self.item_width - 10  # Slightly smaller than card width
                 bar_height = 12 if progress > 0.90 else 8  # Bigger bar when nearly stopped
                 bar_x = center_card_x + 5  # Center the bar on the card
-                bar_y = reel_y + 15  # Position near top of card in reel area
+                bar_y = self.background_padding + 15  # Position accounting for background padding to align with centered cards
                 
                 # Draw indicator bar with theme colors
                 draw.rounded_rectangle([
@@ -1455,9 +1455,9 @@ class LootboxSystem:
         # Get rarity info
         rarity = self.rarities.get(item['rarity'], self.rarities['common'])
 
-        # Calculate card dimensions and position - positioned within the reel area
+        # Calculate card dimensions and position - properly centered in the reel area
         card_x = int(x + 5)  # Small margin from left edge
-        card_y = 25  # Position within reel height (no additional padding needed)
+        card_y = self.background_padding + 25  # Position within reel height plus background padding for proper centering
         card_width = self.item_width - 10  # Account for margins
         card_height = self.reel_height - 50  # Account for top/bottom margins
 
@@ -1496,15 +1496,19 @@ class LootboxSystem:
         bright_color = (min(255, rarity_color[0] + 50), min(255, rarity_color[1] + 50), min(255, rarity_color[2] + 50))
         
         # Create a clean bright border without black bleeding using proper coordinates
-        # Create a separate image for the border to avoid bleeding
-        border_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
+        # Create a larger border image with padding to prevent bleeding artifacts
+        border_padding = 5
+        border_img = Image.new('RGBA', (card_width + border_padding * 2, card_height + border_padding * 2), (0, 0, 0, 0))
         border_draw = ImageDraw.Draw(border_img)
         
         # Draw the border on the separate image with proper anti-aliasing
         border_draw.rounded_rectangle([
-            (0, 0), 
-            (card_width - 1, card_height - 1)
+            (border_padding, border_padding), 
+            (card_width + border_padding - 1, card_height + border_padding - 1)
         ], radius=12, outline=(*bright_color, 255), width=3)
+        
+        # Crop the border to the exact card size to eliminate bleeding
+        border_img = border_img.crop((border_padding, border_padding, card_width + border_padding, card_height + border_padding))
         
         # Paste the border image onto the main image
         draw._image.paste(border_img, (card_x, card_y), border_img)
