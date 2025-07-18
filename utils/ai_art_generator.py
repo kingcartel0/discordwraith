@@ -257,12 +257,8 @@ class AIArtGenerator:
         logger.error("All Gemini clients failed")
         return None
     
-    async def generate_prize_artwork(self, prize_name: str, prize_description: str, rarity: str, game_theme: str = None) -> Optional[Image.Image]:
-        """Generate artwork for a prize and return as PIL Image."""
-        
-        # Generate the prompt
-        prompt = self.generate_prize_artwork_prompt(prize_name, prize_description, rarity, game_theme)
-        logger.info(f"Generated AI art prompt: {prompt}")
+    async def generate_artwork(self, prompt: str, width: int = 400, height: int = 600) -> Optional[Image.Image]:
+        """Generate artwork with specified dimensions and return as PIL Image."""
         
         # Try Gemini first (no rate limits), then OpenAI as fallback
         image_data = None
@@ -279,10 +275,9 @@ class AIArtGenerator:
             try:
                 # Convert bytes to PIL Image
                 image = Image.open(io.BytesIO(image_data))
-                # Optimize dimensions for lootbox cards (prevent squishing in spinning animation)
-                # Use 400x600 for proper card aspect ratio (2:3 ratio)
-                image = image.resize((400, 600), Image.Resampling.LANCZOS)
-                logger.info(f"AI artwork optimized to 400x600 for lootbox cards")
+                # Resize to requested dimensions
+                image = image.resize((width, height), Image.Resampling.LANCZOS)
+                logger.info(f"AI artwork resized to {width}x{height}")
                 return image
             except Exception as e:
                 logger.error(f"Failed to convert image data to PIL Image: {e}")
@@ -290,6 +285,16 @@ class AIArtGenerator:
         
         logger.warning("No AI art generation services available or all failed")
         return None
+
+    async def generate_prize_artwork(self, prize_name: str, prize_description: str, rarity: str, game_theme: str = None) -> Optional[Image.Image]:
+        """Generate artwork for a prize and return as PIL Image."""
+        
+        # Generate the prompt
+        prompt = self.generate_prize_artwork_prompt(prize_name, prize_description, rarity, game_theme)
+        logger.info(f"Generated AI art prompt: {prompt}")
+        
+        # Use the main generate_artwork method
+        return await self.generate_artwork(prompt, 400, 600)
     
     def is_available(self) -> bool:
         """Check if any AI art generation service is available."""
