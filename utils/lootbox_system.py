@@ -857,15 +857,16 @@ class LootboxSystem:
 
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0, winning_prize: dict = None) -> bytes:
         """Create a single frame of the spinning reel with enhanced background display"""
-        # Check if random cycling is enabled to determine if we should use cache
-        random_cycling_enabled = await self.theme_manager.get_random_theme_cycling_setting(guild_id)
+        # Check if we need to initialize the theme for this animation sequence
+        animation_key = f"{guild_id}_{lootbox_id}"
         
-        # Use cached background to avoid repeated downloads, but clear cache for random themes
+        # Use cached background to avoid repeated downloads during the same animation
         should_refresh_cache = (
             not hasattr(self, '_cached_background_img') or 
             not hasattr(self, '_cached_guild_id') or 
             self._cached_guild_id != guild_id or
-            random_cycling_enabled  # Always refresh for random themes
+            not hasattr(self, '_current_animation_key') or
+            self._current_animation_key != animation_key
         )
         
         if should_refresh_cache:
@@ -885,6 +886,7 @@ class LootboxSystem:
             # Create and cache the background image
             self._cached_background_img = Image.new('RGBA', (self.total_width, self.total_height), (0, 0, 0, 0))
             self._cached_guild_id = guild_id
+            self._current_animation_key = animation_key
             
             # Apply background theme with fallback handling
             try:
