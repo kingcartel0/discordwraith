@@ -898,6 +898,7 @@ class LootboxSystem:
         
         # Enhanced winning card indicator - show indicator for the actual winning prize ON TOP
         if progress > 0.75 and winning_prize:  # Show indicator earlier when slowing down
+            print(f"DEBUG: Looking for winning prize with ID: {winning_prize.get('id')} at progress {progress}")
             # Find the winning prize in the items list
             winning_prize_id = winning_prize.get('id')
             winning_card_index = -1
@@ -905,6 +906,7 @@ class LootboxSystem:
             for i, item in enumerate(items):
                 if item.get('id') == winning_prize_id:
                     winning_card_index = i
+                    print(f"DEBUG: Found winning prize at index {i} in items list")
                     break
             
             if winning_card_index >= 0:
@@ -914,9 +916,11 @@ class LootboxSystem:
                 # Check if winning card is visible and close to center
                 card_center = winning_card_x + (self.item_width // 2)
                 distance_from_center = abs(card_center - center_x)
+                print(f"DEBUG: Winning card at x={winning_card_x}, center={card_center}, distance_from_center={distance_from_center}")
                 
                 # Show indicator when winning card is reasonably close to center
                 if distance_from_center < 100:  # Slightly more lenient distance check
+                    print(f"DEBUG: Drawing yellow border for winning card! Progress: {progress}")
                     # Calculate card dimensions for full border highlighting
                     card_width = self.item_width - 10
                     card_height = self.reel_height - 50
@@ -925,26 +929,27 @@ class LootboxSystem:
                     
                     # Draw thick yellow border around the entire winning card
                     border_color = active_theme['winning_indicator_color']  # Yellow/gold color
-                    border_width = 6 if progress > 0.90 else 4
+                    border_width = 8 if progress > 0.90 else 6  # Even thicker borders
                     
                     # Draw multiple border layers for thick, bright yellow border
                     for i in range(border_width):
                         draw.rounded_rectangle([
                             (card_x - i - 1, card_y - i - 1),
                             (card_x + card_width + i, card_y + card_height + i)
-                        ], radius=12 + i, outline=border_color, width=1)
+                        ], radius=12 + i, outline=border_color, width=2)  # Increased width
                     
-                    # Add outer glow around the card
-                    glow_color = active_theme['winning_indicator_color'][:3] + (200,)
+                    # Add outer glow around the card - BRIGHTER AND MORE VISIBLE
+                    glow_color = active_theme['winning_indicator_color'][:3] + (255,)  # Full opacity
                     draw.rounded_rectangle([
-                        (card_x - border_width - 2, card_y - border_width - 2),
-                        (card_x + card_width + border_width + 1, card_y + card_height + border_width + 1)
-                    ], radius=18, outline=glow_color, width=3)
+                        (card_x - border_width - 3, card_y - border_width - 3),
+                        (card_x + card_width + border_width + 2, card_y + card_height + border_width + 2)
+                    ], radius=20, outline=glow_color, width=5)  # Much thicker glow
                     
                     # Draw prominent "WINNER!" banner at the top of the card
                     if progress > 0.90:  # Only show banner when nearly stopped
-                        banner_height = 25
-                        banner_y = card_y - banner_height - 5
+                        print(f"DEBUG: Drawing WINNER! banner at progress {progress}")
+                        banner_height = 30  # Taller banner
+                        banner_y = card_y - banner_height - 8
                         banner_x = card_x
                         banner_width = card_width
                         
@@ -956,7 +961,7 @@ class LootboxSystem:
                         
                         # Draw banner text
                         try:
-                            banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 16)
+                            banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 18)  # Bigger font
                         except:
                             banner_font = ImageFont.load_default()
                         
@@ -964,11 +969,20 @@ class LootboxSystem:
                         text_bbox = draw.textbbox((0, 0), banner_text, font=banner_font)
                         text_width = text_bbox[2] - text_bbox[0]
                         text_x = banner_x + (banner_width - text_width) // 2
-                        text_y = banner_y + 4
+                        text_y = banner_y + 6
                         
                         # Draw text with shadow for visibility
-                        draw.text((text_x + 1, text_y + 1), banner_text, fill=(0, 0, 0, 255), font=banner_font)
+                        draw.text((text_x + 2, text_y + 2), banner_text, fill=(0, 0, 0, 255), font=banner_font)
                         draw.text((text_x, text_y), banner_text, fill=(255, 255, 255, 255), font=banner_font)
+                else:
+                    print(f"DEBUG: Winning card too far from center: distance={distance_from_center}")
+            else:
+                print(f"DEBUG: Winning prize not found in items list")
+        else:
+            if not winning_prize:
+                print(f"DEBUG: No winning prize provided")
+            else:
+                print(f"DEBUG: Progress {progress} not yet at threshold (0.75)")
 
         # Keep animation clean and crisp like CS:GO - no blur or particles
 
