@@ -786,16 +786,9 @@ class LootboxSystem:
                         break
                 
                 if winning_card_position is not None:
-                    # Calculate offset to center this specific card perfectly
-                    # The goal is to position the winning card so its center aligns with the center line
-                    # Simplified: offset should position the winning card at the center
-                    offset = winning_card_position * item_total_width - (self.reel_width // 2) + (self.item_width // 2)
-                    
-                    # Ensure offset is positive and within bounds
-                    while offset < 0:
-                        offset += reel_total_width
-                    offset = offset % reel_total_width
-                    print(f"DEBUG: Pause phase - centering winning card at position {winning_card_position} with offset {offset}")
+                    # Use the precalculated final_offset instead of recalculating
+                    offset = final_offset
+                    print(f"DEBUG: Pause phase - using final offset {offset} to center winning card at position {winning_card_position}")
                 else:
                     # Fallback to calculated final_offset
                     offset = final_offset
