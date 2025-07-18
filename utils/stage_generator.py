@@ -218,8 +218,8 @@ class StageGenerator:
         
         try:
             # Try to load fonts with much larger sizes for maximum readability
-            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 120)  # Increased from 80 to 120
-            congrats_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 72)  # Increased from 48 to 72
+            winner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 140)  # Increased from 120 to 140
+            congrats_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 84)  # Increased from 72 to 84
         except:
             # Fallback to default fonts with maximum size
             winner_font = ImageFont.load_default()
