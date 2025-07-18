@@ -240,89 +240,60 @@ class LootboxOpenView(discord.ui.View):
             # First, show the spinning animation if available
             animation_displayed = False
             if result.get('animation_gif'):
-                print(f"DEBUG: Showing spinning animation first...")
+                print(f"DEBUG: Showing spinning animation GIF...")
                 try:
                     # Create spinning animation embed
                     spinning_embed = discord.Embed(
-                        title="Opening Lootbox",
-                        description=f"**{self.user.mention}** is opening a **{result['lootbox_name']}** lootbox...",
+                        title="🎰 Spinning Lootbox",
+                        description=f"**{self.user.mention}** is opening **{result['lootbox_name']}**...",
                         color=0xFFD700
                     )
                     spinning_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
 
-                    # Try to upload GIF to CDN or use Discord attachment
+                    # Try CDN upload first, fallback to Discord attachment
                     from utils.image_host import ImageHostManager
                     image_host = ImageHostManager()
 
                     gif_size = len(result['animation_gif'])
                     print(f"DEBUG: Animated GIF size: {gif_size/1024/1024:.1f}MB")
 
+                    cdn_url = None
                     try:
                         cdn_url = await image_host.upload_lootbox_animation(result['animation_gif'])
-                        if cdn_url:
-                            spinning_embed.set_image(url=cdn_url)
-                            await message.edit(embed=spinning_embed)
-                            print(f"DEBUG: Spinning animation displayed via CDN")
-                            animation_displayed = True
-                        else:
-                            raise Exception("CDN upload failed")
+                        print(f"DEBUG: CDN upload result: {cdn_url}")
                     except Exception as cdn_error:
-                        print(f"DEBUG: CDN upload failed: {cdn_error}, trying Discord attachment")
-                        if gif_size <= 20 * 1024 * 1024:  # 20MB limit
-                            try:
-                                gif_file = discord.File(
-                                    io.BytesIO(result['animation_gif']),
-                                    filename="lootbox_spinning.gif"
-                                )
-                                spinning_embed.set_image(url="attachment://lootbox_spinning.gif")
-                                await message.edit(embed=spinning_embed, attachments=[gif_file])
-                                print(f"DEBUG: Spinning animation displayed via Discord attachment")
-                                animation_displayed = True
-                            except Exception as attach_error:
-                                print(f"DEBUG: Discord attachment failed: {attach_error}")
+                        print(f"DEBUG: CDN upload failed: {cdn_error}")
+
+                    if cdn_url:
+                        # Use CDN URL
+                        spinning_embed.set_image(url=cdn_url)
+                        await message.edit(embed=spinning_embed)
+                        print(f"DEBUG: Spinning animation displayed via CDN")
+                        animation_displayed = True
+                    elif gif_size <= 20 * 1024 * 1024:  # 20MB Discord limit
+                        # Use Discord attachment
+                        try:
+                            gif_file = discord.File(
+                                io.BytesIO(result['animation_gif']),
+                                filename="lootbox_spinning.gif"
+                            )
+                            spinning_embed.set_image(url="attachment://lootbox_spinning.gif")
+                            await message.edit(embed=spinning_embed, attachments=[gif_file])
+                            print(f"DEBUG: Spinning animation displayed via Discord attachment")
+                            animation_displayed = True
+                        except Exception as attach_error:
+                            print(f"DEBUG: Discord attachment failed: {attach_error}")
+                    else:
+                        print(f"DEBUG: GIF too large ({gif_size/1024/1024:.1f}MB) and CDN failed")
 
                 except Exception as spin_error:
                     print(f"DEBUG: Error showing spinning animation: {spin_error}")
 
-            # Wait for animation to play if shown, then show pause on winning card
+            # If animation displayed, wait for it to complete
             if animation_displayed:
-                print(f"DEBUG: Waiting for animation to play...")
-                try:
-                    await asyncio.sleep(7.0)  # Wait for full 7-second spinning animation
-                    print(f"DEBUG: Animation wait completed, showing pause message")
-                    
-                    # Show pause message indicating the winning card is being revealed
-                    pause_embed = discord.Embed(
-                        title="🎯 LANDING ON WINNING CARD...",
-                        description="The reels are slowing down and stopping on your prize...",
-                        color=0xFFD700
-                    )
-                    pause_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-                    
-                    await message.edit(embed=pause_embed, attachments=[])
-                    print(f"DEBUG: Showing pause on winning card message")
-                    
-                    # Show the winning card pause for 3 seconds
-                    await asyncio.sleep(3.0)  # 3-second pause on winning card
-                    print(f"DEBUG: Pause completed, preparing final reveal")
-                    
-                    # Final reveal preparation
-                    reveal_embed = discord.Embed(
-                        title="🎰 REVEALING WINNER...",
-                        description="Processing your prize...",
-                        color=0x5865F2
-                    )
-                    reveal_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
-                    
-                    await message.edit(embed=reveal_embed, attachments=[])
-                    print(f"DEBUG: Stopped spinning animation, showing reveal message")
-                    
-                    # Pause for reveal effect
-                    await asyncio.sleep(2.0)  # 2-second reveal pause
-                    print(f"DEBUG: Reveal pause completed")
-                    
-                except Exception as e:
-                    print(f"DEBUG: Error in animation timing: {e}")
+                print(f"DEBUG: Animation displayed, waiting for completion...")
+                await asyncio.sleep(7.0)  # Wait for full animation to play
+                print(f"DEBUG: Animation completed, showing final result")
                     # Continue anyway to avoid hanging
                 
                 print(f"DEBUG: Animation complete, now showing winner...")
