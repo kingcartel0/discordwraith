@@ -907,7 +907,9 @@ async def sync_slash_commands():
         server_name_manager.bot = bot
     # Temporarily disable rotation system to fix bot startup
     # await server_name_manager.start_rotation_system()
-    logger.info("Server name rotation system initialized (rotation disabled for startup fix)")
+    logger.info("Server name rotation system initialized - starting rotation and price refresh")
+    # Start the rotation system to enable price refresh
+    await server_name_manager.start_rotation_system()
     
     # Initialize lootbox system
     lootbox_system = LootboxSystem(bot)
