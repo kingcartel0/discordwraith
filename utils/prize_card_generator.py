@@ -904,7 +904,23 @@ class PrizeCardGenerator:
             currency_config = CurrencyConfig()
             value = prize_data.get('prize_value', {})
             amount = value.get('amount', 0)
-            return f"$ {amount:.8f} {currency_config.get_currency_name()}"
+            
+            # Smart formatting for better readability
+            if amount >= 1000:
+                # Large amounts: show thousands with commas, 2 decimal places
+                return f"$ {amount:,.2f} {currency_config.get_currency_name()}"
+            elif amount >= 1:
+                # Medium amounts: show 2 decimal places
+                return f"$ {amount:.2f} {currency_config.get_currency_name()}"
+            elif amount >= 0.01:
+                # Small amounts: show 4 decimal places
+                return f"$ {amount:.4f} {currency_config.get_currency_name()}"
+            elif amount > 0:
+                # Very small amounts: show 8 decimal places only if needed
+                return f"$ {amount:.8f} {currency_config.get_currency_name()}"
+            else:
+                # Zero or negative amounts
+                return f"$ 0.00 {currency_config.get_currency_name()}"
 
         elif prize_type == 'role':
             return "Discord Role"
