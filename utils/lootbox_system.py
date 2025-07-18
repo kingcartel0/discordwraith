@@ -842,9 +842,9 @@ class LootboxSystem:
             # Use solid color background
             img.paste(Image.new('RGBA', (self.total_width, self.total_height), active_theme['background_color']), (0, 0))
         
-        # Create the spinning reel area in the center
-        reel_x = self.background_padding
-        reel_y = self.background_padding
+        # Create the spinning reel area positioned inside the border
+        reel_x = self.background_padding + 15  # Move reel inside the border
+        reel_y = self.background_padding + 15  # Move reel inside the border
         
         draw = ImageDraw.Draw(img)
 
@@ -1436,7 +1436,7 @@ class LootboxSystem:
 
         # Calculate card dimensions and position - positioned within the reel area
         card_x = int(x + 5)  # Small margin from left edge
-        card_y = self.background_padding + 25  # Position within reel area + padding
+        card_y = 25  # Position within reel height (no additional padding needed)
         card_width = self.item_width - 10  # Account for margins
         card_height = self.reel_height - 50  # Account for top/bottom margins
 
@@ -1471,10 +1471,15 @@ class LootboxSystem:
             draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
                                   radius=12, fill=(*darker_color, 255))
 
-        # Draw bright radial border around card
+        # Draw bright radial border around card with proper anti-aliasing
         bright_color = (min(255, rarity_color[0] + 50), min(255, rarity_color[1] + 50), min(255, rarity_color[2] + 50))
-        draw.rounded_rectangle([(card_x, card_y), (card_x + card_width, card_y + card_height)], 
-                              radius=12, outline=(*bright_color, 255), width=3)
+        
+        # Create a clean bright border without black bleeding
+        # Use a single clean border line instead of multiple overlapping borders
+        draw.rounded_rectangle([
+            (card_x, card_y), 
+            (card_x + card_width - 1, card_y + card_height - 1)
+        ], radius=12, outline=(*bright_color, 255), width=3)
 
         # Load fonts
         try:
