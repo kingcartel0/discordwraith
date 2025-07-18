@@ -123,6 +123,13 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-18**: MODERATION COMMANDS IMPLEMENTED - Added autopurge and sticky commands for channel management
+  - Implemented /autopurge command for automatic message deletion after specified time
+  - Added /sticky command to create persistent messages that stay at bottom of channel
+  - Added /unsticky command to remove sticky messages
+  - Includes proper permission checks and error handling
+  - Autopurge supports bulk deletion and pin exclusion options
+  - Sticky messages automatically repost when new messages appear
 - **2025-07-18**: CRITICAL FIX COMPLETED - Fixed winner screenshot currency display and restored prize confirmation button system
   - Fixed 0.00 currency display in winner screenshots by properly passing guild_id parameter to _format_prize_value method
   - Restored prize confirmation button in winner DMs with PrizeConfirmationView integration

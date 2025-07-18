@@ -9,6 +9,7 @@ import string
 import re
 import sys
 from typing import Optional
+from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from bs4 import BeautifulSoup
 from aiohttp import web
@@ -1182,6 +1183,40 @@ async def on_guild_remove(guild: discord.Guild):
         await send_guild_remove_notification(guild)
     except Exception as e:
         logger.error(f"Error handling guild remove: {e}")
+
+@bot.event
+async def on_message(message):
+    """Handle sticky message reposting"""
+    # Skip if message is from bot
+    if message.author == bot.user:
+        return
+    
+    # Check if this channel has a sticky message
+    if message.channel.id not in sticky_messages:
+        return
+    
+    # Wait a moment to let the message settle
+    await asyncio.sleep(2)
+    
+    try:
+        # Delete old sticky
+        old_sticky_id = sticky_messages[message.channel.id]['message_id']
+        try:
+            old_sticky = await message.channel.fetch_message(old_sticky_id)
+            await old_sticky.delete()
+        except discord.NotFound:
+            pass
+        
+        # Repost sticky
+        sticky_data = sticky_messages[message.channel.id]
+        embed = discord.Embed.from_dict(sticky_data['embed'])
+        new_sticky = await message.channel.send(embed=embed)
+        
+        # Update stored message ID
+        sticky_messages[message.channel.id]['message_id'] = new_sticky.id
+        
+    except Exception as e:
+        print(f"Error reposting sticky in {message.channel.name}: {e}")
 
 async def send_guild_join_notification(guild: discord.Guild):
     """Send notification when bot joins a server"""
@@ -13577,6 +13612,272 @@ async def slash_set_drop_channel(interaction: discord.Interaction, channel: disc
 # ==================== TESTING COMMANDS ====================
 # Removed test-prize-confirmation command to stay under Discord's 100 command limit
 # Testing can be done through the web dashboard
+
+@bot.tree.command(name="test-dm", description="🧪 Test DM functionality (Bot Manager Only)")
+async def test_dm(interaction: discord.Interaction):
+    """Test DM functionality"""
+    if not is_bot_manager(interaction.user.id):
+        await interaction.response.send_message("❌ You need Bot Manager permissions to use this command!", ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        # Send a test DM
+        await interaction.user.send("✅ Test DM from CARTEL Bot - DM system is working correctly!")
+        await interaction.followup.send("✅ Test DM sent successfully! Check your DMs.", ephemeral=True)
+    except discord.Forbidden:
+        await interaction.followup.send("❌ Cannot send DM - user has DMs disabled or blocked the bot.", ephemeral=True)
+    except Exception as e:
+        await interaction.followup.send(f"❌ Error sending test DM: {str(e)}", ephemeral=True)
+
+# ==================== MODERATION COMMANDS ====================
+
+# Global storage for autopurge and sticky settings
+autopurge_settings = {}  # {channel_id: {'enabled': bool, 'delay_minutes': int, 'task': asyncio.Task}}
+sticky_messages = {}    # {channel_id: {'message_id': int, 'content': str, 'embed': dict}}
+
+@bot.tree.command(name="autopurge", description="🗑️ Configure automatic message deletion in a channel")
+@app_commands.describe(
+    channel="Channel to configure autopurge for", 
+    delay_minutes="Delete messages after this many minutes (0 to disable)",
+    exclude_pins="Whether to exclude pinned messages from deletion"
+)
+async def autopurge_command(
+    interaction: discord.Interaction, 
+    channel: discord.TextChannel, 
+    delay_minutes: int = 0,
+    exclude_pins: bool = True
+):
+    """Configure automatic message purging"""
+    # Check permissions
+    if not interaction.user.guild_permissions.manage_messages:
+        await interaction.response.send_message(
+            "❌ You need `Manage Messages` permission to use this command!", 
+            ephemeral=True
+        )
+        return
+    
+    await interaction.response.defer()
+    
+    channel_id = channel.id
+    
+    # Disable autopurge if delay is 0
+    if delay_minutes <= 0:
+        if channel_id in autopurge_settings:
+            # Cancel existing task
+            if 'task' in autopurge_settings[channel_id]:
+                autopurge_settings[channel_id]['task'].cancel()
+            del autopurge_settings[channel_id]
+        
+        embed = discord.Embed(
+            title="🗑️ Autopurge Disabled",
+            description=f"Automatic message deletion disabled for {channel.mention}",
+            color=discord.Color.orange()
+        )
+        await interaction.followup.send(embed=embed)
+        return
+    
+    # Validate delay
+    if delay_minutes > 10080:  # 1 week max
+        await interaction.followup.send(
+            "❌ Maximum delay is 10080 minutes (1 week)!", 
+            ephemeral=True
+        )
+        return
+    
+    # Cancel existing task if any
+    if channel_id in autopurge_settings and 'task' in autopurge_settings[channel_id]:
+        autopurge_settings[channel_id]['task'].cancel()
+    
+    # Start autopurge task
+    async def autopurge_task():
+        while True:
+            try:
+                await asyncio.sleep(60)  # Check every minute
+                
+                if channel_id not in autopurge_settings:
+                    break
+                
+                # Get messages older than delay
+                cutoff_time = discord.utils.utcnow() - timedelta(minutes=delay_minutes)
+                
+                messages_to_delete = []
+                async for message in channel.history(before=cutoff_time, limit=100):
+                    # Skip pinned messages if exclude_pins is True
+                    if exclude_pins and message.pinned:
+                        continue
+                    # Skip bot's own messages in sticky channels
+                    if channel_id in sticky_messages and message.author == bot.user:
+                        continue
+                    messages_to_delete.append(message)
+                
+                # Bulk delete messages (Discord limitation: messages must be <14 days old for bulk delete)
+                if messages_to_delete:
+                    recent_messages = [msg for msg in messages_to_delete if (discord.utils.utcnow() - msg.created_at).days < 14]
+                    old_messages = [msg for msg in messages_to_delete if (discord.utils.utcnow() - msg.created_at).days >= 14]
+                    
+                    # Bulk delete recent messages
+                    if recent_messages:
+                        try:
+                            await channel.delete_messages(recent_messages)
+                        except discord.HTTPException:
+                            # Fallback to individual deletion
+                            for msg in recent_messages:
+                                try:
+                                    await msg.delete()
+                                except discord.HTTPException:
+                                    pass
+                    
+                    # Individual delete for old messages
+                    for msg in old_messages:
+                        try:
+                            await msg.delete()
+                        except discord.HTTPException:
+                            pass
+                            
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                print(f"Autopurge error in {channel.name}: {e}")
+                await asyncio.sleep(60)  # Wait before retrying
+    
+    # Create task
+    task = asyncio.create_task(autopurge_task())
+    
+    # Store settings
+    autopurge_settings[channel_id] = {
+        'enabled': True,
+        'delay_minutes': delay_minutes,
+        'exclude_pins': exclude_pins,
+        'task': task
+    }
+    
+    embed = discord.Embed(
+        title="🗑️ Autopurge Enabled",
+        description=f"Messages in {channel.mention} will be deleted after {delay_minutes} minutes",
+        color=discord.Color.green()
+    )
+    embed.add_field(
+        name="Settings",
+        value=f"**Delay:** {delay_minutes} minutes\n**Exclude Pins:** {'Yes' if exclude_pins else 'No'}",
+        inline=False
+    )
+    embed.add_field(
+        name="Note",
+        value="Use `/autopurge` with delay 0 to disable",
+        inline=False
+    )
+    
+    await interaction.followup.send(embed=embed)
+
+@bot.tree.command(name="sticky", description="📌 Create a sticky message that stays at the bottom of the channel")
+@app_commands.describe(content="The message content to keep sticky")
+async def sticky_command(interaction: discord.Interaction, content: str):
+    """Create or update a sticky message"""
+    # Check permissions
+    if not interaction.user.guild_permissions.manage_messages:
+        await interaction.response.send_message(
+            "❌ You need `Manage Messages` permission to use this command!", 
+            ephemeral=True
+        )
+        return
+    
+    await interaction.response.defer()
+    
+    channel = interaction.channel
+    channel_id = channel.id
+    
+    # Delete existing sticky message if any
+    if channel_id in sticky_messages:
+        try:
+            old_message = await channel.fetch_message(sticky_messages[channel_id]['message_id'])
+            await old_message.delete()
+        except discord.NotFound:
+            pass
+        except discord.HTTPException:
+            pass
+    
+    # Create new sticky message
+    embed = discord.Embed(
+        title="📌 Sticky Message",
+        description=content,
+        color=discord.Color.gold()
+    )
+    embed.set_footer(text="This message will stay at the bottom of the channel")
+    
+    try:
+        sticky_msg = await channel.send(embed=embed)
+        
+        # Store sticky message info
+        sticky_messages[channel_id] = {
+            'message_id': sticky_msg.id,
+            'content': content,
+            'embed': embed.to_dict()
+        }
+        
+        success_embed = discord.Embed(
+            title="✅ Sticky Message Created",
+            description=f"Sticky message set in {channel.mention}",
+            color=discord.Color.green()
+        )
+        success_embed.add_field(
+            name="Content",
+            value=content[:1000] + ("..." if len(content) > 1000 else ""),
+            inline=False
+        )
+        success_embed.add_field(
+            name="Note",
+            value="Use `/unsticky` to remove the sticky message",
+            inline=False
+        )
+        
+        await interaction.followup.send(embed=success_embed)
+        
+    except discord.HTTPException as e:
+        await interaction.followup.send(f"❌ Failed to create sticky message: {e}")
+
+@bot.tree.command(name="unsticky", description="📌 Remove the sticky message from this channel")
+async def unsticky_command(interaction: discord.Interaction):
+    """Remove sticky message from current channel"""
+    # Check permissions
+    if not interaction.user.guild_permissions.manage_messages:
+        await interaction.response.send_message(
+            "❌ You need `Manage Messages` permission to use this command!", 
+            ephemeral=True
+        )
+        return
+    
+    await interaction.response.defer()
+    
+    channel_id = interaction.channel.id
+    
+    if channel_id not in sticky_messages:
+        await interaction.followup.send(
+            "❌ No sticky message found in this channel!", 
+            ephemeral=True
+        )
+        return
+    
+    # Delete sticky message
+    try:
+        sticky_msg = await interaction.channel.fetch_message(sticky_messages[channel_id]['message_id'])
+        await sticky_msg.delete()
+    except discord.NotFound:
+        pass
+    except discord.HTTPException:
+        pass
+    
+    # Remove from storage
+    del sticky_messages[channel_id]
+    
+    embed = discord.Embed(
+        title="✅ Sticky Message Removed",
+        description=f"Sticky message removed from {interaction.channel.mention}",
+        color=discord.Color.green()
+    )
+    
+    await interaction.followup.send(embed=embed)
 
 # ==================== MINECRAFT REALM CODES COMMANDS ====================
 # (Command already exists at line 2937)
