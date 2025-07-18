@@ -872,7 +872,17 @@ class LootboxSystem:
         
         draw = ImageDraw.Draw(img)
 
-        # Draw clean center line indicator like CS:GO (adjusted for reel position)
+        # Draw items in the reel area FIRST (so they appear behind the indicators)
+        for i, item in enumerate(items):
+            item_x = reel_x + i * (self.item_width + self.item_spacing) - offset
+
+            # Skip items that are off-screen (adjusted for reel area)
+            if item_x < reel_x - self.item_width or item_x > reel_x + self.reel_width:
+                continue
+
+            await self.draw_item(draw, item, item_x, progress)
+
+        # Draw clean center line indicator like CS:GO ON TOP of cards (adjusted for reel position)
         center_x = reel_x + (self.reel_width // 2)
         if progress > 0.90:  # Gold line when animation is ending
             draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
@@ -882,7 +892,7 @@ class LootboxSystem:
             draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
                      fill=active_theme['border_color'], width=2)
         
-        # Enhanced winning card indicator - show indicator for the actual winning prize
+        # Enhanced winning card indicator - show indicator for the actual winning prize ON TOP
         if progress > 0.75 and winning_prize:  # Show indicator earlier when slowing down
             # Find the winning prize in the items list
             winning_prize_id = winning_prize.get('id')
@@ -929,16 +939,6 @@ class LootboxSystem:
                             (bar_x - 4, bar_y - 4), 
                             (bar_x + bar_width + 4, bar_y + bar_height + 4)
                         ], radius=10, outline=outer_glow, width=2)
-
-        # Draw items in the reel area
-        for i, item in enumerate(items):
-            item_x = reel_x + i * (self.item_width + self.item_spacing) - offset
-
-            # Skip items that are off-screen (adjusted for reel area)
-            if item_x < reel_x - self.item_width or item_x > reel_x + self.reel_width:
-                continue
-
-            await self.draw_item(draw, item, item_x, progress)
 
         # Keep animation clean and crisp like CS:GO - no blur or particles
 
