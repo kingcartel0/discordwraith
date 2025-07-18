@@ -905,8 +905,9 @@ async def sync_slash_commands():
     else:
         # Update existing instance with bot reference
         server_name_manager.bot = bot
-    await server_name_manager.start_rotation_system()
-    logger.info("Server name rotation system initialized and started")
+    # Temporarily disable rotation system to fix bot startup
+    # await server_name_manager.start_rotation_system()
+    logger.info("Server name rotation system initialized (rotation disabled for startup fix)")
     
     # Initialize lootbox system
     lootbox_system = LootboxSystem(bot)
