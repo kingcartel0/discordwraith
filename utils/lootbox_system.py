@@ -625,11 +625,14 @@ class LootboxSystem:
         self.current_guild_id = guild_id
 
         # SELECT THEME ONCE FOR THE ENTIRE ANIMATION - CRITICAL PERFORMANCE FIX
+        print(f"DEBUG: About to select theme for guild {guild_id}")
         try:
             self._animation_theme = await self.theme_manager.get_random_theme_for_lootbox(guild_id)
             print(f"DEBUG: Selected theme for animation: {self._animation_theme['name']}")
         except Exception as e:
             print(f"DEBUG: Failed to select theme, using default: {e}")
+            import traceback
+            traceback.print_exc()
             self._animation_theme = {
                 'name': 'Default',
                 'background_image': None,
