@@ -1190,8 +1190,8 @@ class LootboxSystem:
         # Load premium fonts for perfect text rendering
         try:
             # Try to load a nice font - MAXIMUM SIZE FONTS FOR WINNER DISPLAY
-            title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 96)  # Increased from 72 to 96
-            subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu.ttf", 56)  # Increased from 42 to 56
+            title_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 120)  # Increased from 96 to 120
+            subtitle_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu.ttf", 72)  # Increased from 56 to 72
         except:
             # Fallback to default
             title_font = ImageFont.load_default()
