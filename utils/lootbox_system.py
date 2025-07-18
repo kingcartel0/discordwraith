@@ -626,7 +626,12 @@ class LootboxSystem:
         card_center_offset = self.item_width // 2  # Distance from card left edge to card center
         
         # Calculate offset so the winning card's center aligns with the center line
-        final_offset = (winning_position * item_total_width) - (center_line_position - card_center_offset)
+        # Use modulo to ensure we stay within reasonable bounds
+        final_offset = (winning_position * item_total_width) % (len(reel_items) * item_total_width)
+        # Adjust to center the winning card
+        final_offset = final_offset - (center_line_position - card_center_offset)
+        
+        print(f"DEBUG: Final offset calculation: winning_position={winning_position}, item_total_width={item_total_width}, final_offset={final_offset}")
 
         # Track total distance traveled for smooth motion
         total_distance = 0
@@ -822,49 +827,56 @@ class LootboxSystem:
 
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0, winning_prize: dict = None) -> bytes:
         """Create a single frame of the spinning reel with enhanced background display"""
-        # Get the active theme for this guild
-        active_theme = await self.theme_manager.get_active_theme(guild_id)
-        print(f"DEBUG: Active theme for guild {guild_id}: {active_theme['name']}")
-        print(f"DEBUG: Background image URL: {active_theme['background_image']}")
-        
-        # Create larger base image to show more background
-        img = Image.new('RGBA', (self.total_width, self.total_height), (0, 0, 0, 0))
-        
-        # Apply background theme
-        if active_theme['background_image']:
-            print(f"DEBUG: Downloading background image: {active_theme['background_image']}")
-            # Download and apply background image to full canvas
-            background_img = await self.theme_manager.download_background_image(
-                active_theme['background_image'], 
-                (self.total_width, self.total_height)
-            )
-            if background_img:
-                print(f"DEBUG: Background image downloaded successfully, size: {background_img.size}")
-                
-                # Enhance saturation
-                from PIL import ImageEnhance
-                enhancer = ImageEnhance.Color(background_img)
-                background_img = enhancer.enhance(1.4)  # Increase saturation by 40%
-                
-                # Add subtle gaussian blur
-                from PIL import ImageFilter
-                background_img = background_img.filter(ImageFilter.GaussianBlur(radius=0.8))
-                
-                img.paste(background_img, (0, 0))
-                
-                # Apply lighter overlay for better readability while showing more background
-                overlay = Image.new('RGBA', (self.total_width, self.total_height), 
-                                  active_theme['background_color'][:3] + (int(255 * 0.3),))  # Reduced opacity
-                img = Image.alpha_composite(img, overlay)
-                print(f"DEBUG: Background image applied with enhanced saturation and subtle blur")
+        # Use cached background to avoid repeated downloads
+        if not hasattr(self, '_cached_background_img') or not hasattr(self, '_cached_guild_id') or self._cached_guild_id != guild_id:
+            # Get the active theme for this guild
+            active_theme = await self.theme_manager.get_active_theme(guild_id)
+            print(f"DEBUG: Loading background theme for guild {guild_id}: {active_theme['name']}")
+            
+            # Create and cache the background image
+            self._cached_background_img = Image.new('RGBA', (self.total_width, self.total_height), (0, 0, 0, 0))
+            
+            # Apply background theme
+            if active_theme['background_image']:
+                print(f"DEBUG: Downloading and caching background image: {active_theme['background_image']}")
+                # Download and apply background image to full canvas
+                background_img = await self.theme_manager.download_background_image(
+                    active_theme['background_image'], 
+                    (self.total_width, self.total_height)
+                )
+                if background_img:
+                    print(f"DEBUG: Background image downloaded successfully, size: {background_img.size}")
+                    
+                    # Enhance saturation
+                    from PIL import ImageEnhance
+                    enhancer = ImageEnhance.Color(background_img)
+                    background_img = enhancer.enhance(1.4)  # Increase saturation by 40%
+                    
+                    # Add subtle gaussian blur
+                    from PIL import ImageFilter
+                    background_img = background_img.filter(ImageFilter.GaussianBlur(radius=0.8))
+                    
+                    self._cached_background_img.paste(background_img, (0, 0))
+                    
+                    # Apply lighter overlay for better readability while showing more background
+                    overlay = Image.new('RGBA', (self.total_width, self.total_height), 
+                                      active_theme['background_color'][:3] + (int(255 * 0.3),))  # Reduced opacity
+                    self._cached_background_img = Image.alpha_composite(self._cached_background_img, overlay)
+                    print(f"DEBUG: Background image cached with enhanced saturation and subtle blur")
+                else:
+                    print(f"DEBUG: Background image download failed, using solid color fallback")
+                    # Fallback to solid color
+                    self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), active_theme['background_color']), (0, 0))
             else:
-                print(f"DEBUG: Background image download failed, using solid color fallback")
-                # Fallback to solid color
-                img.paste(Image.new('RGBA', (self.total_width, self.total_height), active_theme['background_color']), (0, 0))
-        else:
-            print(f"DEBUG: No background image configured, using solid color")
-            # Use solid color background
-            img.paste(Image.new('RGBA', (self.total_width, self.total_height), active_theme['background_color']), (0, 0))
+                print(f"DEBUG: No background image configured, using solid color")
+                # Use solid color background
+                self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), active_theme['background_color']), (0, 0))
+            
+            # Cache the guild ID
+            self._cached_guild_id = guild_id
+        
+        # Create frame using cached background
+        img = self._cached_background_img.copy()  # Copy the cached background instead of recreating it
         
         # Create the spinning reel area positioned inside the border
         reel_x = self.background_padding + 15  # Move reel inside the border
