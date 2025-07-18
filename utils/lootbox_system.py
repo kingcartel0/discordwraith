@@ -624,6 +624,18 @@ class LootboxSystem:
         # Store guild ID for banner access
         self.current_guild_id = guild_id
 
+        # SELECT THEME ONCE FOR THE ENTIRE ANIMATION - CRITICAL PERFORMANCE FIX
+        try:
+            self._animation_theme = await self.theme_manager.get_random_theme_for_lootbox(guild_id)
+            print(f"DEBUG: Selected theme for animation: {self._animation_theme['name']}")
+        except Exception as e:
+            print(f"DEBUG: Failed to select theme, using default: {e}")
+            self._animation_theme = {
+                'name': 'Default',
+                'background_image': None,
+                'background_color': (25, 30, 40, 255)
+            }
+
         # Ensure AI artwork exists for all prizes including final prize
         all_prizes = list(prizes)
         if final_prize not in all_prizes:
