@@ -123,6 +123,14 @@ STARCITIZEN_API_KEY=optional
 - Rate limiting and caching for external API calls
 
 ## Recent Changes
+- **2025-07-18**: CRITICAL FIX - Completely resolved `active_theme` variable scope errors causing animation crashes
+  - Added comprehensive fallback handling throughout lootbox animation system to prevent variable scope errors
+  - Implemented robust error handling in background theme loading with proper default values
+  - Fixed animation generation system to work reliably across VPS migrations and database resets
+  - Verified lootbox system operational with background theme loading (Waterfall theme working properly)
+  - Animation frames generating successfully with winning card detection and positioning calculations
+  - Database tables properly configured after VPS migration with correct schema (max_daily_opens vs daily_limit)
+  - System now provides graceful degradation when theme manager is unavailable with gold/gray fallback colors
 - **2025-07-18**: CRITICAL FIX - Completely resolved winning card alignment issues with perfect centering calculation
   - Fixed final offset calculation in generate_spinning_animation method to properly center winning cards on the yellow indicator line
   - Updated algorithm to calculate winning position using precise center alignment: (winning_position * item_total_width) - (center_line_position - card_center_offset)
