@@ -1029,8 +1029,8 @@ class LootboxSystem:
                      fill=border_color, width=3)
         
         # Enhanced winning card indicator - show indicator for the actual winning prize ON TOP
-        if progress > 0.70 and winning_prize:  # Show indicator earlier when slowing down
-            print(f"DEBUG: Looking for winning prize with ID: {winning_prize.get('id')} at progress {progress}")
+        if progress > 0.50 and winning_prize:  # Show indicator much earlier when slowing down
+            print(f"DEBUG: ANIMATION FRAME - Looking for winning prize with ID: {winning_prize.get('id')} at progress {progress}")
             # Find the winning prize in the items list
             winning_prize_id = winning_prize.get('id')
             winning_card_index = -1
@@ -1053,11 +1053,11 @@ class LootboxSystem:
                 # ALWAYS show indicator during pause phase (progress = 1.0) regardless of distance
                 # Also show if card is reasonably close to center during deceleration
                 # Lower the threshold for showing indicator to ensure it's visible
-                should_show_indicator = (progress >= 1.0) or (progress > 0.85 and distance_from_center < 500) or (progress > 0.70 and distance_from_center < 200)
+                should_show_indicator = (progress >= 1.0) or (progress > 0.80 and distance_from_center < 800) or (progress > 0.60 and distance_from_center < 400) or (progress > 0.50 and distance_from_center < 200)
                 print(f"DEBUG: Should show indicator: {should_show_indicator} (progress={progress}, distance={distance_from_center})")
                 
                 if should_show_indicator:
-                    print(f"DEBUG: Drawing yellow border for winning card! Progress: {progress}, Distance: {distance_from_center}")
+                    print(f"DEBUG: ANIMATION FRAME - Drawing yellow border for winning card! Progress: {progress}, Distance: {distance_from_center}")
                     # Calculate card dimensions for full border highlighting
                     card_width = self.item_width - 10
                     card_height = self.reel_height - 50
@@ -1089,8 +1089,8 @@ class LootboxSystem:
                     ], radius=16, outline=glow_color, width=2)  # Thinner glow
                     
                     # Draw prominent "WINNER!" banner at the top of the card
-                    if progress > 0.85:  # Show banner earlier when slowing down
-                        print(f"DEBUG: Drawing WINNER! banner at progress {progress}")
+                    if progress > 0.75:  # Show banner much earlier when slowing down
+                        print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress}")
                         banner_height = 30  # Taller banner
                         banner_y = card_y - banner_height - 8
                         banner_x = card_x
