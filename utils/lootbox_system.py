@@ -616,8 +616,8 @@ class LootboxSystem:
         if winning_position < len(reel_items):
             reel_items[winning_position] = final_prize
 
-        # Reduced frame count for better quality and less blur
-        frame_count = 50  # Reduced for smoother rendering and less blur
+        # Reduced frame count for much faster animation
+        frame_count = 15  # Much faster animation with fewer frames
 
         # Pre-calculate the final position where the winning prize should be centered
         final_offset = (winning_position * (self.item_width + self.item_spacing)) - (self.reel_width // 2)
@@ -724,7 +724,7 @@ class LootboxSystem:
                 format='GIF',
                 save_all=True,
                 append_images=pil_frames[1:],
-                duration=120,  # 120ms per frame for better quality
+                duration=60,  # 60ms per frame for faster animation
                 loop=0,
                 optimize=True,
                 colors=64  # Reduced colors to improve quality
@@ -906,22 +906,7 @@ class LootboxSystem:
 
         # Keep animation clean and crisp like CS:GO - no blur or particles
 
-        # Add improved border around the reel area only
-        border_width = self.border_width
-        border_color = active_theme.get('border_color', (255, 255, 255, 200))
-        
-        # Draw enhanced border around the reel area
-        draw.rounded_rectangle([
-            (reel_x - border_width, reel_y - border_width),
-            (reel_x + self.reel_width + border_width, reel_y + self.reel_height + border_width)
-        ], radius=8, outline=border_color, width=border_width)
-        
-        # Add subtle inner glow for premium look
-        inner_glow_color = (*border_color[:3], 100)
-        draw.rounded_rectangle([
-            (reel_x - border_width + 1, reel_y - border_width + 1),
-            (reel_x + self.reel_width + border_width - 1, reel_y + self.reel_height + border_width - 1)
-        ], radius=7, outline=inner_glow_color, width=1)
+        # No border around the spinning animation - clean look requested by user
         
         # Convert to bytes
         buffer = io.BytesIO()
