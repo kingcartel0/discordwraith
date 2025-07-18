@@ -898,6 +898,9 @@ class LootboxSystem:
         # This is necessary because draw_item uses paste operations that overwrite previous drawing
         draw = ImageDraw.Draw(img)
 
+        # Get active theme for indicators (ensure it's available)
+        active_theme = await self.theme_manager.get_active_theme(guild_id)
+        
         # Draw clean center line indicator like CS:GO ON TOP of cards (adjusted for reel position)
         center_x = reel_x + (self.reel_width // 2)
         if progress > 0.90:  # Gold line when animation is ending
@@ -940,7 +943,14 @@ class LootboxSystem:
                     card_y = self.background_padding + 25
                     
                     # Draw thick yellow border around the entire winning card
-                    border_color = active_theme['winning_indicator_color']  # Yellow/gold color
+                    try:
+                        border_color = active_theme['winning_indicator_color']  # Yellow/gold color
+                        glow_color = active_theme['winning_indicator_color'][:3] + (255,)  # Full opacity
+                    except:
+                        # Fallback colors if active_theme is not available
+                        border_color = (255, 215, 0)  # Gold/yellow
+                        glow_color = (255, 215, 0, 255)  # Gold/yellow with opacity
+                    
                     border_width = 8 if progress > 0.90 else 6  # Even thicker borders
                     
                     # Draw multiple border layers for thick, bright yellow border
@@ -951,7 +961,6 @@ class LootboxSystem:
                         ], radius=12 + i, outline=border_color, width=2)  # Increased width
                     
                     # Add outer glow around the card - BRIGHTER AND MORE VISIBLE
-                    glow_color = active_theme['winning_indicator_color'][:3] + (255,)  # Full opacity
                     draw.rounded_rectangle([
                         (card_x - border_width - 3, card_y - border_width - 3),
                         (card_x + card_width + border_width + 2, card_y + card_height + border_width + 2)
@@ -966,10 +975,15 @@ class LootboxSystem:
                         banner_width = card_width
                         
                         # Draw banner background
+                        try:
+                            banner_fill = active_theme['winning_indicator_color']
+                        except:
+                            banner_fill = (255, 215, 0)  # Gold/yellow fallback
+                        
                         draw.rounded_rectangle([
                             (banner_x, banner_y),
                             (banner_x + banner_width, banner_y + banner_height)
-                        ], radius=8, fill=border_color)
+                        ], radius=8, fill=banner_fill)
                         
                         # Draw banner text
                         try:
