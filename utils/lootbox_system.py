@@ -650,19 +650,19 @@ class LootboxSystem:
 
         # Optimized item pool for better performance and quality
         reel_items = []
-        for _ in range(100):  # Reduced items for less blur and better performance
+        for _ in range(60):  # Reduced items for better performance
             if random.random() < 0.08:  # 8% chance to show the final prize
                 reel_items.append(final_prize)
             else:
                 reel_items.append(random.choice(prizes))
 
         # Ensure final prize is at the winning position
-        winning_position = 50  # Middle of the reel
+        winning_position = 30  # Middle of the reel
         if winning_position < len(reel_items):
             reel_items[winning_position] = final_prize
 
-        # Proper frame count for smooth animation with timing
-        frame_count = 50  # Enough frames for smooth 7-second animation
+        # Reduced frame count for faster animation generation
+        frame_count = 35  # Reduced frames for faster generation while maintaining quality
 
         # Calculate the final position where the winning prize should be perfectly centered
         # The winning card center should align with the center line of the reel
@@ -798,7 +798,7 @@ class LootboxSystem:
                 format='GIF',
                 save_all=True,
                 append_images=pil_frames[1:],
-                duration=140,  # 140ms per frame for 7 second total animation (50 frames * 140ms = 7000ms)
+                duration=200,  # 200ms per frame for 7 second total animation (35 frames * 200ms = 7000ms)
                 loop=0,
                 optimize=True,
                 colors=64  # Reduced colors to improve quality
