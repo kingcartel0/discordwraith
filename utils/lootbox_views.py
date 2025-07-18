@@ -287,10 +287,11 @@ class LootboxOpenView(discord.ui.View):
             # Wait for animation to play if shown, then show pause on winning card
             if animation_displayed:
                 print(f"DEBUG: Waiting for animation to play...")
-                await asyncio.sleep(7.0)  # Match actual animation duration (7.0s)
-                
-                # Show pause message indicating the winning card is being revealed
                 try:
+                    await asyncio.sleep(7.0)  # Match actual animation duration (7.0s)
+                    print(f"DEBUG: Animation wait completed, showing pause message")
+                    
+                    # Show pause message indicating the winning card is being revealed
                     pause_embed = discord.Embed(
                         title="🎯 LANDING ON WINNING CARD...",
                         description="The reels are slowing down and stopping on your prize...",
@@ -303,12 +304,9 @@ class LootboxOpenView(discord.ui.View):
                     
                     # Extended pause to let them see the winning card longer
                     await asyncio.sleep(3.0)  # Longer pause to appreciate the winning card
+                    print(f"DEBUG: Pause completed, preparing final reveal")
                     
-                except Exception as e:
-                    print(f"DEBUG: Error showing pause message: {e}")
-                
-                # Final reveal preparation
-                try:
+                    # Final reveal preparation
                     reveal_embed = discord.Embed(
                         title="🎰 REVEALING WINNER...",
                         description="Processing your prize...",
@@ -321,9 +319,11 @@ class LootboxOpenView(discord.ui.View):
                     
                     # Brief pause for reveal effect
                     await asyncio.sleep(2.0)
+                    print(f"DEBUG: Reveal pause completed")
                     
                 except Exception as e:
-                    print(f"DEBUG: Error stopping animation: {e}")
+                    print(f"DEBUG: Error in animation timing: {e}")
+                    # Continue anyway to avoid hanging
                 
                 print(f"DEBUG: Animation complete, now showing winner...")
             else:
