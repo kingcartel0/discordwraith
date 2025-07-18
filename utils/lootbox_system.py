@@ -902,7 +902,7 @@ class LootboxSystem:
             if item_x < reel_x - self.item_width or item_x > reel_x + self.reel_width:
                 continue
 
-            await self.draw_item(draw, item, item_x - reel_x, progress)
+            await self.draw_item(draw, item, item_x, progress)
 
         # Keep animation clean and crisp like CS:GO - no blur or particles
 
@@ -1449,9 +1449,9 @@ class LootboxSystem:
         # Get rarity info
         rarity = self.rarities.get(item['rarity'], self.rarities['common'])
 
-        # Calculate card dimensions and position - exactly like your reference image
+        # Calculate card dimensions and position - positioned within the reel area
         card_x = int(x + 5)  # Small margin from left edge
-        card_y = 25  # Position within reel height
+        card_y = self.background_padding + 25  # Position within reel area + padding
         card_width = self.item_width - 10  # Account for margins
         card_height = self.reel_height - 50  # Account for top/bottom margins
 
