@@ -671,12 +671,24 @@ class LootboxSystem:
         card_center_offset = self.item_width // 2  # Distance from card left edge to card center
         
         # Calculate offset so the winning card's center aligns with the center line
-        # Use modulo to ensure we stay within reasonable bounds
-        final_offset = (winning_position * item_total_width) % (len(reel_items) * item_total_width)
-        # Adjust to center the winning card
-        final_offset = final_offset - (center_line_position - card_center_offset)
+        # We want: winning_card_x + card_center_offset = center_line_position
+        # Where: winning_card_x = reel_x + winning_position * item_total_width - offset
+        # So: reel_x + winning_position * item_total_width - offset + card_center_offset = center_line_position
+        # Therefore: offset = reel_x + winning_position * item_total_width + card_center_offset - center_line_position
+        
+        # But reel_x is added later in the frame creation, so we need to account for that
+        # The actual formula is: offset = winning_position * item_total_width - (center_line_position - card_center_offset)
+        final_offset = winning_position * item_total_width - (center_line_position - card_center_offset)
+        
+        # Make sure the offset is positive and reasonable
+        reel_total_width = len(reel_items) * item_total_width
+        # Ensure positive offset
+        while final_offset < 0:
+            final_offset += reel_total_width
+        final_offset = final_offset % reel_total_width
         
         print(f"DEBUG: Final offset calculation: winning_position={winning_position}, item_total_width={item_total_width}, final_offset={final_offset}")
+        print(f"DEBUG: Positioning values: center_line_position={center_line_position}, card_center_offset={card_center_offset}, reel_total_width={reel_total_width}")
 
         # Track total distance traveled for smooth motion
         total_distance = 0
@@ -747,14 +759,17 @@ class LootboxSystem:
                     current_offset = total_distance % (len(reel_items) * item_total_width)
 
                     # Find the closest path to the winning position with pixel-perfect accuracy
-                    target_offset = final_offset % (len(reel_items) * item_total_width)
+                    target_offset = final_offset
 
                     # Calculate the shortest path (considering wrapping)
                     diff = target_offset - current_offset
-                    if diff > len(reel_items) * item_total_width / 2:
-                        diff -= len(reel_items) * item_total_width
-                    elif diff < -len(reel_items) * item_total_width / 2:
-                        diff += len(reel_items) * item_total_width
+                    reel_total_width = len(reel_items) * item_total_width
+                    
+                    # Normalize the difference to find the shortest path
+                    if diff > reel_total_width / 2:
+                        diff -= reel_total_width
+                    elif diff < -reel_total_width / 2:
+                        diff += reel_total_width
 
                     # Ultra-smooth interpolation to final position
                     offset = current_offset + (diff * ease_curve)
@@ -1015,7 +1030,7 @@ class LootboxSystem:
                 print(f"DEBUG: Winning card at x={winning_card_x}, center={card_center}, distance_from_center={distance_from_center}")
                 
                 # Show indicator when winning card is reasonably close to center
-                if distance_from_center < 100:  # Slightly more lenient distance check
+                if distance_from_center < 200:  # More lenient distance check to ensure indicator shows
                     print(f"DEBUG: Drawing yellow border for winning card! Progress: {progress}")
                     # Calculate card dimensions for full border highlighting
                     card_width = self.item_width - 10
