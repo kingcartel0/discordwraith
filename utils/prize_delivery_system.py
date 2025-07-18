@@ -317,10 +317,12 @@ class PrizeDeliverySystem:
 
             embed.set_footer(text=f"From {guild_name} • {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
 
-            # Send DM without verification view for now (simplified)
+            # Send DM with confirmation button
             try:
-                await user.send(embed=embed)
-                print(f"✅ Prize DM sent successfully to user {user_id}")
+                from utils.prize_delivery_views import PrizeConfirmationView
+                confirmation_view = PrizeConfirmationView(user_id, guild_id, prize_data, self)
+                await user.send(embed=embed, view=confirmation_view)
+                print(f"✅ Prize DM sent successfully to user {user_id} with confirmation button")
                 return True
             except discord.Forbidden:
                 print(f"❌ Cannot send DM to user {user_id} - DMs disabled or bot blocked")
