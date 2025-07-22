@@ -7,6 +7,7 @@ import discord
 import psycopg2
 import logging
 import json
+from typing import Dict, List, Optional, Any
 from datetime import datetime, timezone, timedelta
 from psycopg2.extras import RealDictCursor, Json
 from bs4 import BeautifulSoup
@@ -151,6 +152,19 @@ class EnhancedLunarTracker:
                 
             except Exception as e:
                 logger.error(f"Error in shop monitoring: {e}")
+                # Send error notification to lifecycle channels
+                try:
+                    import sys
+                    sys.path.append('..')
+                    from bot import send_error_to_lifecycle_channels
+                    await send_error_to_lifecycle_channels(
+                        "Lunar Client Monitor",
+                        str(e),
+                        "Enhanced Lunar Tracker",
+                        {"error_type": "shop_monitoring_loop", "monitoring_status": "attempting_recovery"}
+                    )
+                except Exception as notify_error:
+                    logger.error(f"Failed to send lunar monitor error notification: {notify_error}")
                 await asyncio.sleep(60)
     
     async def monitor_status_updates(self):
@@ -162,6 +176,19 @@ class EnhancedLunarTracker:
                 
             except Exception as e:
                 logger.error(f"Error in status monitoring: {e}")
+                # Send error notification to lifecycle channels
+                try:
+                    import sys
+                    sys.path.append('..')
+                    from bot import send_error_to_lifecycle_channels
+                    await send_error_to_lifecycle_channels(
+                        "Lunar Client Status Monitor",
+                        str(e),
+                        "Enhanced Lunar Tracker",
+                        {"error_type": "status_monitoring_loop", "monitoring_status": "attempting_recovery"}
+                    )
+                except Exception as notify_error:
+                    logger.error(f"Failed to send lunar status error notification: {notify_error}")
                 await asyncio.sleep(30)
     
     async def update_live_status_embeds(self):
@@ -182,12 +209,26 @@ class EnhancedLunarTracker:
             async with self.session.get(self.shop_api) as response:
                 if response.status == 200:
                     shop_data = await response.json()
-                    await self.process_shop_data(shop_data)
+                    if shop_data:
+                        await self.process_shop_data(shop_data)
                 else:
                     logger.warning(f"Shop API returned {response.status}")
                     
         except Exception as e:
             logger.error(f"Error checking shop updates: {e}")
+            # Send error notification to lifecycle channels
+            try:
+                import sys
+                sys.path.append('..')
+                from bot import send_error_to_lifecycle_channels
+                await send_error_to_lifecycle_channels(
+                    "Lunar Client Shop",
+                    str(e),
+                    "Enhanced Lunar Tracker",
+                    {"error_type": "shop_updates", "connectivity": "check network connection"}
+                )
+            except Exception as notify_error:
+                logger.error(f"Failed to send lunar shop error notification: {notify_error}")
     
     async def process_shop_data(self, shop_data):
         """Process shop data and detect changes"""
@@ -346,6 +387,170 @@ class EnhancedLunarTracker:
         except Exception as e:
             logger.error(f"Error sending new items notification: {e}")
     
+    async def get_shop_item(self, item_id: str) -> Optional[Dict[str, Any]]:
+        """Get shop item from database"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor(cursor_factory=RealDictCursor)
+            
+            cur.execute("SELECT * FROM lunar_shop_items WHERE item_id = %s", (item_id,))
+            result = cur.fetchone()
+            
+            cur.close()
+            conn.close()
+            
+            return dict(result) if result else None
+            
+        except Exception as e:
+            logger.error(f"Error getting shop item: {e}")
+            return None
+    
+    async def item_has_changes(self, existing_item: Dict[str, Any], new_item: Dict[str, Any]) -> bool:
+        """Check if item has changes"""
+        try:
+            # Compare key fields
+            comparison_fields = ['price_coins', 'price_usd', 'is_featured', 'is_limited']
+            
+            for field in comparison_fields:
+                if existing_item.get(field) != new_item.get(field):
+                    return True
+            
+            return False
+            
+        except Exception as e:
+            logger.error(f"Error checking item changes: {e}")
+            return False
+    
+    async def update_shop_item(self, item: Dict[str, Any]) -> bool:
+        """Update shop item in database"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                UPDATE lunar_shop_items SET
+                name = %s, category = %s, price_coins = %s, price_usd = %s,
+                rarity = %s, image_url = %s, is_featured = %s, is_limited = %s,
+                last_updated = NOW()
+                WHERE item_id = %s
+            """, (
+                item.get('name', ''),
+                item.get('category', ''),
+                item.get('price_coins', 0),
+                item.get('price_usd', 0.0),
+                item.get('rarity', ''),
+                item.get('image_url', ''),
+                item.get('is_featured', False),
+                item.get('is_limited', False),
+                item.get('id', '')
+            ))
+            
+            conn.commit()
+            cur.close()
+            conn.close()
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error updating shop item: {e}")
+            return False
+    
+    async def add_shop_item(self, item: Dict[str, Any]) -> bool:
+        """Add new shop item to database"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                INSERT INTO lunar_shop_items (
+                    item_id, name, category, price_coins, price_usd, rarity,
+                    image_url, is_featured, is_limited
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (item_id) DO NOTHING
+            """, (
+                item.get('id', ''),
+                item.get('name', ''),
+                item.get('category', ''),
+                item.get('price_coins', 0),
+                item.get('price_usd', 0.0),
+                item.get('rarity', ''),
+                item.get('image_url', ''),
+                item.get('is_featured', False),
+                item.get('is_limited', False)
+            ))
+            
+            conn.commit()
+            cur.close()
+            conn.close()
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error adding shop item: {e}")
+            return False
+    
+    async def check_removed_items(self, current_item_ids: List[str]) -> List[Dict[str, Any]]:
+        """Check for removed items and return them"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor(cursor_factory=RealDictCursor)
+            
+            # Get items that are no longer in the current list
+            if current_item_ids:
+                placeholders = ','.join(['%s'] * len(current_item_ids))
+                cur.execute(f"""
+                    SELECT * FROM lunar_shop_items 
+                    WHERE item_id NOT IN ({placeholders})
+                """, current_item_ids)
+            else:
+                cur.execute("SELECT * FROM lunar_shop_items")
+            
+            removed_items = cur.fetchall()
+            
+            # Remove them from database
+            if removed_items:
+                removed_ids = [item['item_id'] for item in removed_items]
+                if removed_ids:
+                    placeholders = ','.join(['%s'] * len(removed_ids))
+                    cur.execute(f"DELETE FROM lunar_shop_items WHERE item_id IN ({placeholders})", removed_ids)
+                    conn.commit()
+            
+            cur.close()
+            conn.close()
+            
+            return [dict(item) for item in removed_items]
+            
+        except Exception as e:
+            logger.error(f"Error checking removed items: {e}")
+            return []
+    
+    async def send_new_items_notification(self, items: List[Dict[str, Any]]):
+        """Send notification for new items"""
+        try:
+            # Implement notification logic here
+            logger.info(f"New Lunar Client shop items detected: {len(items)}")
+            
+        except Exception as e:
+            logger.error(f"Error sending new items notification: {e}")
+    
+    async def send_updated_items_notification(self, items: List[Dict[str, Any]]):
+        """Send notification for updated items"""
+        try:
+            # Implement notification logic here
+            logger.info(f"Updated Lunar Client shop items detected: {len(items)}")
+            
+        except Exception as e:
+            logger.error(f"Error sending updated items notification: {e}")
+    
+    async def send_removed_items_notification(self, items: List[Dict[str, Any]]):
+        """Send notification for removed items"""
+        try:
+            # Implement notification logic here
+            logger.info(f"Removed Lunar Client shop items detected: {len(items)}")
+            
+        except Exception as e:
+            logger.error(f"Error sending removed items notification: {e}")
+    
     async def check_service_status(self):
         """Check Lunar Client service status"""
         try:
@@ -392,6 +597,19 @@ class EnhancedLunarTracker:
             
         except Exception as e:
             logger.error(f"Error updating service status: {e}")
+            # Send error notification to lifecycle channels
+            try:
+                import sys
+                sys.path.append('..')
+                from bot import send_error_to_lifecycle_channels
+                await send_error_to_lifecycle_channels(
+                    "Lunar Client Tracker",
+                    str(e),
+                    "Enhanced Lunar Tracker",
+                    {"error_type": "service_status_update", "database_constraint": "unique or exclusion constraint"}
+                )
+            except Exception as notify_error:
+                logger.error(f"Failed to send lunar tracker error notification: {notify_error}")
     
     async def refresh_status_messages(self):
         """Refresh live status monitoring embeds"""

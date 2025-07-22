@@ -335,6 +335,19 @@ class PostgreSQLCityMonitor:
                 await asyncio.sleep(self.data_update_interval)
             except Exception as e:
                 logger.error(f"Error in data update loop: {e}")
+                # Send error notification to lifecycle channels
+                try:
+                    import sys
+                    sys.path.append('..')
+                    from bot import send_error_to_lifecycle_channels
+                    await send_error_to_lifecycle_channels(
+                        "City Monitor Data Update",
+                        str(e),
+                        "PostgreSQL City Monitor",
+                        {"current_city": self.cities[self.current_city_index]['name'], "update_type": "data_loop"}
+                    )
+                except Exception as notify_error:
+                    logger.error(f"Failed to send city monitor error notification: {notify_error}")
                 await asyncio.sleep(30)
                 
     async def city_rotation_loop(self):
@@ -351,6 +364,19 @@ class PostgreSQLCityMonitor:
                 
             except Exception as e:
                 logger.error(f"Error in city rotation loop: {e}")
+                # Send error notification to lifecycle channels
+                try:
+                    import sys
+                    sys.path.append('..')
+                    from bot import send_error_to_lifecycle_channels
+                    await send_error_to_lifecycle_channels(
+                        "City Monitor Rotation",
+                        str(e),
+                        "PostgreSQL City Monitor",
+                        {"current_city": self.cities[self.current_city_index]['name'], "rotation_attempt": True}
+                    )
+                except Exception as notify_error:
+                    logger.error(f"Failed to send city monitor error notification: {notify_error}")
                 await asyncio.sleep(60)
                 
     async def update_current_city_data(self):
