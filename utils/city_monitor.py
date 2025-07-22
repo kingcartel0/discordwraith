@@ -1,0 +1,488 @@
+import asyncio
+import aiohttp
+import json
+import logging
+import os
+import time
+from datetime import datetime, timezone, timedelta
+from typing import Dict, List, Optional, Any
+import discord
+import pytz
+
+logger = logging.getLogger(__name__)
+
+class CityMonitor:
+    """Monitor major cities with live time, weather, and airport data"""
+    
+    def __init__(self, bot, guild_config_db):
+        self.bot = bot
+        self.guild_config_db = guild_config_db
+        self.session = None
+        self.running = False
+        self.current_city_index = 0
+        self.rotation_task = None
+        self.data_update_task = None
+        
+        # OpenWeatherMap API configuration
+        self.weather_api_key = os.getenv('OPENWEATHER_API_KEY')
+        self.weather_base_url = "https://api.openweathermap.org/data/2.5/weather"
+        
+        # Major cities with airport codes, coordinates, and timezones
+        self.cities = [
+            {
+                'name': 'New York',
+                'country': 'USA',
+                'flag': '🇺🇸',
+                'airport_code': 'JFK',
+                'airport_name': 'John F. Kennedy International',
+                'lat': 40.6413,
+                'lon': -73.7781,
+                'timezone': 'America/New_York'
+            },
+            {
+                'name': 'London',
+                'country': 'UK',
+                'flag': '🇬🇧',
+                'airport_code': 'LHR',
+                'airport_name': 'Heathrow Airport',
+                'lat': 51.4700,
+                'lon': -0.4543,
+                'timezone': 'Europe/London'
+            },
+            {
+                'name': 'Tokyo',
+                'country': 'Japan',
+                'flag': '🇯🇵',
+                'airport_code': 'NRT',
+                'airport_name': 'Narita International',
+                'lat': 35.7720,
+                'lon': 140.3928,
+                'timezone': 'Asia/Tokyo'
+            },
+            {
+                'name': 'Dubai',
+                'country': 'UAE',
+                'flag': '🇦🇪',
+                'airport_code': 'DXB',
+                'airport_name': 'Dubai International',
+                'lat': 25.2532,
+                'lon': 55.3657,
+                'timezone': 'Asia/Dubai'
+            },
+            {
+                'name': 'Los Angeles',
+                'country': 'USA',
+                'flag': '🇺🇸',
+                'airport_code': 'LAX',
+                'airport_name': 'Los Angeles International',
+                'lat': 33.9425,
+                'lon': -118.4081,
+                'timezone': 'America/Los_Angeles'
+            },
+            {
+                'name': 'Singapore',
+                'country': 'Singapore',
+                'flag': '🇸🇬',
+                'airport_code': 'SIN',
+                'airport_name': 'Changi Airport',
+                'lat': 1.3644,
+                'lon': 103.9915,
+                'timezone': 'Asia/Singapore'
+            },
+            {
+                'name': 'Frankfurt',
+                'country': 'Germany',
+                'flag': '🇩🇪',
+                'airport_code': 'FRA',
+                'airport_name': 'Frankfurt Airport',
+                'lat': 50.0379,
+                'lon': 8.5622,
+                'timezone': 'Europe/Berlin'
+            },
+            {
+                'name': 'Sydney',
+                'country': 'Australia',
+                'flag': '🇦🇺',
+                'airport_code': 'SYD',
+                'airport_name': 'Kingsford Smith Airport',
+                'lat': -33.9399,
+                'lon': 151.1753,
+                'timezone': 'Australia/Sydney'
+            },
+            {
+                'name': 'Paris',
+                'country': 'France',
+                'flag': '🇫🇷',
+                'airport_code': 'CDG',
+                'airport_name': 'Charles de Gaulle',
+                'lat': 49.0128,
+                'lon': 2.5500,
+                'timezone': 'Europe/Paris'
+            },
+            {
+                'name': 'Hong Kong',
+                'country': 'Hong Kong',
+                'flag': '🇭🇰',
+                'airport_code': 'HKG',
+                'airport_name': 'Hong Kong International',
+                'lat': 22.3080,
+                'lon': 113.9185,
+                'timezone': 'Asia/Hong_Kong'
+            }
+        ]
+        
+        # Cache for current city data
+        self.current_city_data = {}
+        self.last_data_update = 0
+        self.monitoring_enabled_guilds = set()
+        
+    async def create_session(self):
+        """Create aiohttp session"""
+        if not self.session or self.session.closed:
+            timeout = aiohttp.ClientTimeout(total=30)
+            self.session = aiohttp.ClientSession(timeout=timeout)
+    
+    async def close_session(self):
+        """Close aiohttp session"""
+        if self.session and not self.session.closed:
+            await self.session.close()
+    
+    async def get_weather_data(self, city_info: Dict) -> Optional[Dict]:
+        """Get current weather data for a city"""
+        if not self.weather_api_key:
+            logger.warning("No OpenWeatherMap API key configured")
+            return None
+            
+        try:
+            await self.create_session()
+            
+            params = {
+                'lat': city_info['lat'],
+                'lon': city_info['lon'],
+                'appid': self.weather_api_key,
+                'units': 'metric'  # Celsius
+            }
+            
+            async with self.session.get(self.weather_base_url, params=params) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    # Extract relevant weather info
+                    main = data.get('main', {})
+                    weather = data.get('weather', [{}])[0]
+                    wind = data.get('wind', {})
+                    visibility = data.get('visibility', 10000) / 1000  # Convert to km
+                    
+                    return {
+                        'temperature': round(main.get('temp', 0)),
+                        'feels_like': round(main.get('feels_like', 0)),
+                        'humidity': main.get('humidity', 0),
+                        'pressure': main.get('pressure', 0),
+                        'wind_speed': round(wind.get('speed', 0) * 3.6, 1),  # Convert m/s to km/h
+                        'wind_direction': wind.get('deg', 0),
+                        'visibility': round(visibility, 1),
+                        'weather_main': weather.get('main', 'Unknown'),
+                        'weather_description': weather.get('description', 'Unknown').title(),
+                        'weather_icon': weather.get('icon', ''),
+                        'timestamp': time.time()
+                    }
+                else:
+                    logger.warning(f"Weather API returned status {response.status} for {city_info['name']}")
+                    return None
+                    
+        except Exception as e:
+            logger.error(f"Error fetching weather data for {city_info['name']}: {e}")
+            return None
+    
+    def get_local_time(self, city_info: Dict) -> Dict:
+        """Get current local time for a city"""
+        try:
+            tz = pytz.timezone(city_info['timezone'])
+            local_time = datetime.now(tz)
+            
+            # Format time components
+            time_12h = local_time.strftime("%I:%M %p")
+            time_24h = local_time.strftime("%H:%M")
+            date_str = local_time.strftime("%B %d, %Y")
+            day_of_week = local_time.strftime("%A")
+            
+            return {
+                'time_12h': time_12h,
+                'time_24h': time_24h,
+                'date': date_str,
+                'day': day_of_week,
+                'timezone_abbr': local_time.strftime("%Z"),
+                'utc_offset': local_time.strftime("%z"),
+                'timestamp': local_time.timestamp()
+            }
+        except Exception as e:
+            logger.error(f"Error getting local time for {city_info['name']}: {e}")
+            return {}
+    
+    def get_wind_direction_text(self, degrees: int) -> str:
+        """Convert wind direction degrees to compass direction"""
+        directions = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
+                     "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
+        index = round(degrees / 22.5) % 16
+        return directions[index]
+    
+    def get_weather_emoji(self, weather_main: str, icon: str) -> str:
+        """Get appropriate emoji for weather condition"""
+        weather_emojis = {
+            'Clear': '☀️' if 'd' in icon else '🌙',
+            'Clouds': '☁️',
+            'Rain': '🌧️',
+            'Drizzle': '🌦️',
+            'Thunderstorm': '⛈️',
+            'Snow': '❄️',
+            'Mist': '🌫️',
+            'Fog': '🌫️',
+            'Haze': '🌫️'
+        }
+        return weather_emojis.get(weather_main, '🌤️')
+    
+    async def update_city_data(self):
+        """Update current city data with fresh weather and time info"""
+        current_city = self.cities[self.current_city_index]
+        
+        # Get weather data
+        weather_data = await self.get_weather_data(current_city)
+        
+        # Get time data
+        time_data = self.get_local_time(current_city)
+        
+        # Combine all data
+        self.current_city_data = {
+            'city_info': current_city,
+            'weather': weather_data,
+            'time': time_data,
+            'last_updated': time.time()
+        }
+        
+        self.last_data_update = time.time()
+        logger.info(f"Updated city data for {current_city['name']}")
+    
+    async def rotate_to_next_city(self):
+        """Rotate to the next city in the list"""
+        self.current_city_index = (self.current_city_index + 1) % len(self.cities)
+        await self.update_city_data()
+        await self.send_city_updates()
+        logger.info(f"Rotated to city: {self.cities[self.current_city_index]['name']}")
+    
+    def create_city_embed(self) -> discord.Embed:
+        """Create a Discord embed with current city information in exact format"""
+        if not self.current_city_data:
+            return None
+            
+        city_info = self.current_city_data['city_info']
+        weather = self.current_city_data.get('weather', {})
+        time_info = self.current_city_data.get('time', {})
+        
+        # Create embed with city title
+        embed = discord.Embed(
+            title=f"{city_info['flag']} **{city_info['name'].upper()}**",
+            description=f"**{city_info['country']}** • **{city_info['airport_code']} AIRPORT**",
+            color=0x00ff41,  # Bright green color
+            timestamp=datetime.utcnow()
+        )
+        
+        # Left column - Time & Date
+        if time_info:
+            time_field = f"🕐 **{time_info.get('time_24h', 'N/A')}**\n"
+            time_field += f"📅 **{time_info.get('day', 'N/A')}**\n"
+            time_field += f"📅 **{time_info.get('date', 'N/A')}**\n"
+            time_field += f"🌍 **{time_info.get('timezone_abbr', 'N/A')}**"
+            
+            embed.add_field(
+                name="⏰ **TIME**",
+                value=time_field,
+                inline=True
+            )
+        
+        # Middle column - Weather
+        if weather:
+            weather_emoji = self.get_weather_emoji(weather.get('weather_main', ''), weather.get('weather_icon', ''))
+            temp = weather.get('temperature', 0)
+            
+            weather_field = f"{weather_emoji} **{temp}°C**\n"
+            weather_field += f"📊 **{weather.get('weather_description', 'Unknown').upper()}**\n"
+            weather_field += f"💧 **{weather.get('humidity', 0)}% HUMIDITY**\n"
+            weather_field += f"🌀 **{weather.get('pressure', 0)} hPa**"
+            
+            embed.add_field(
+                name="🌤️ **WEATHER**",
+                value=weather_field,
+                inline=True
+            )
+        
+        # Right column - Airport & Wind
+        if weather:
+            wind_speed = weather.get('wind_speed', 0)
+            wind_dir = self.get_wind_direction_text(weather.get('wind_direction', 0))
+            visibility = weather.get('visibility', 0)
+            
+            airport_field = f"✈️ **{city_info['airport_code']} INTERNATIONAL**\n"
+            airport_field += f"🌪️ **{wind_speed} KM/H {wind_dir}**\n"
+            airport_field += f"👁️ **{visibility} KM VISIBILITY**\n"
+            airport_field += f"🌡️ **{weather.get('temperature', 0)}°C TEMP**"
+            
+            embed.add_field(
+                name="🛫 **AIRPORT**",
+                value=airport_field,
+                inline=True
+            )
+        
+        # Set footer
+        embed.set_footer(
+            text=f"LIVE DATA • UPDATES EVERY 2 MIN • ROTATES EVERY 10 MIN • {self.current_city_index + 1}/{len(self.cities)}",
+            icon_url="https://i.imgur.com/Qr4nQJ6.png"
+        )
+        
+        return embed
+    
+    async def send_city_updates(self):
+        """Send city updates to all monitoring channels"""
+        embed = self.create_city_embed()
+        if not embed:
+            return
+            
+        try:
+            # Get all guilds with city monitoring enabled
+            monitoring_guilds = await self.get_monitoring_guilds()
+            
+            for guild_id, channel_id in monitoring_guilds:
+                try:
+                    guild = self.bot.get_guild(guild_id)
+                    if not guild:
+                        continue
+                        
+                    channel = guild.get_channel(channel_id)
+                    if not channel:
+                        continue
+                    
+                    # Send or edit the city monitoring message
+                    await channel.send(embed=embed)
+                    
+                except Exception as e:
+                    logger.error(f"Error sending city update to guild {guild_id}: {e}")
+                    
+        except Exception as e:
+            logger.error(f"Error in send_city_updates: {e}")
+    
+    async def get_monitoring_guilds(self) -> List[tuple]:
+        """Get list of guilds with city monitoring enabled"""
+        try:
+            import psycopg2
+            conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+            cur = conn.cursor()
+            
+            # Get guilds with city monitoring enabled
+            cur.execute("""
+                SELECT guild_id, updates_channel_id 
+                FROM guild_configs 
+                WHERE city_monitoring_enabled = true 
+                AND updates_channel_id IS NOT NULL
+            """)
+            
+            results = cur.fetchall()
+            conn.close()
+            
+            return results
+            
+        except Exception as e:
+            logger.error(f"Error getting monitoring guilds: {e}")
+            return []
+    
+    async def start_monitoring(self):
+        """Start the city monitoring system"""
+        self.running = True
+        await self.create_session()
+        
+        # Initialize with first city
+        await self.update_city_data()
+        
+        # Start rotation task (every 10 minutes)
+        self.rotation_task = asyncio.create_task(self.rotation_loop())
+        
+        # Start data update task (every 2 minutes)
+        self.data_update_task = asyncio.create_task(self.data_update_loop())
+        
+        logger.info("City monitoring started - 10 minute rotations, 2 minute data updates")
+    
+    async def stop_monitoring(self):
+        """Stop the city monitoring system"""
+        self.running = False
+        
+        if self.rotation_task:
+            self.rotation_task.cancel()
+        if self.data_update_task:
+            self.data_update_task.cancel()
+            
+        await self.close_session()
+        logger.info("City monitoring stopped")
+    
+    async def rotation_loop(self):
+        """Main rotation loop - every 10 minutes"""
+        while self.running:
+            try:
+                await asyncio.sleep(600)  # 10 minutes
+                if self.running:
+                    await self.rotate_to_next_city()
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.error(f"Error in rotation loop: {e}")
+                await asyncio.sleep(60)  # Wait 1 minute on error
+    
+    async def data_update_loop(self):
+        """Data update loop - every 2 minutes"""
+        while self.running:
+            try:
+                await asyncio.sleep(120)  # 2 minutes
+                if self.running:
+                    await self.update_city_data()
+                    await self.send_city_updates()
+            except asyncio.CancelledError:
+                break
+            except Exception as e:
+                logger.error(f"Error in data update loop: {e}")
+                await asyncio.sleep(60)  # Wait 1 minute on error
+    
+    async def enable_monitoring_for_guild(self, guild_id: int, channel_id: int):
+        """Enable city monitoring for a specific guild"""
+        try:
+            import psycopg2
+            conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+            cur = conn.cursor()
+            
+            # Update or insert guild config
+            cur.execute("""
+                INSERT INTO guild_configs (guild_id, updates_channel_id, city_monitoring_enabled)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (guild_id) DO UPDATE SET
+                    updates_channel_id = EXCLUDED.updates_channel_id,
+                    city_monitoring_enabled = EXCLUDED.city_monitoring_enabled,
+                    updated_at = CURRENT_TIMESTAMP
+            """, (guild_id, channel_id, True))
+            
+            conn.commit()
+            conn.close()
+            
+            self.monitoring_enabled_guilds.add(guild_id)
+            logger.info(f"City monitoring enabled for guild {guild_id}")
+            
+            # Send initial city update
+            if self.current_city_data:
+                embed = self.create_city_embed()
+                if embed:
+                    guild = self.bot.get_guild(guild_id)
+                    if guild:
+                        channel = guild.get_channel(channel_id)
+                        if channel:
+                            await channel.send(embed=embed)
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error enabling city monitoring for guild {guild_id}: {e}")
+            return False
