@@ -371,8 +371,50 @@ class CityMonitor:
                     if not channel:
                         continue
                     
-                    # Send or edit the city monitoring message
-                    await channel.send(embed=embed)
+                    # Try to edit existing message, or send new one
+                    try:
+                        # Check if we have a stored message for this guild
+                        import psycopg2
+                        conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+                        cur = conn.cursor()
+                        
+                        cur.execute("SELECT message_id FROM city_monitoring_messages WHERE guild_id = %s AND channel_id = %s", 
+                                  (guild_id, channel_id))
+                        result = cur.fetchone()
+                        conn.close()
+                        
+                        if result:
+                            message_id = result[0]
+                            try:
+                                # Try to edit existing message
+                                message = await channel.fetch_message(message_id)
+                                await message.edit(embed=embed)
+                                logger.debug(f"Edited existing city message for guild {guild_id}")
+                            except (discord.NotFound, discord.HTTPException):
+                                # Message not found or can't edit, send new one
+                                new_message = await channel.send(embed=embed)
+                                # Update database with new message ID
+                                conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+                                cur = conn.cursor()
+                                cur.execute("UPDATE city_monitoring_messages SET message_id = %s, last_updated = NOW() WHERE guild_id = %s", 
+                                          (new_message.id, guild_id))
+                                conn.commit()
+                                conn.close()
+                        else:
+                            # No existing message, send new one and store ID
+                            new_message = await channel.send(embed=embed)
+                            conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+                            cur = conn.cursor()
+                            cur.execute("""INSERT INTO city_monitoring_messages (guild_id, channel_id, message_id, last_updated) 
+                                         VALUES (%s, %s, %s, NOW()) ON CONFLICT (guild_id, channel_id) 
+                                         DO UPDATE SET message_id = %s, last_updated = NOW()""",
+                                      (guild_id, channel_id, new_message.id, new_message.id))
+                            conn.commit()
+                            conn.close()
+                            
+                    except Exception as edit_error:
+                        logger.error(f"Error editing city message: {edit_error}, sending new message")
+                        await channel.send(embed=embed)
                     
                 except Exception as e:
                     logger.error(f"Error sending city update to guild {guild_id}: {e}")
