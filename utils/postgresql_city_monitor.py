@@ -402,10 +402,11 @@ class PostgreSQLCityMonitor:
             
 
             
-            # City rotation footer
+            # City rotation footer with current timestamp
             city_number = self.current_city_index + 1
             total_cities = len(self.cities)
-            embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {total_cities} • Updates every 2 minutes • Today at {current_time.strftime('%I:%M %p')}")
+            utc_now = datetime.now(timezone.utc)
+            embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {total_cities} • Updates every 2 minutes • Last updated: {utc_now.strftime('%H:%M UTC')}")
             
             # Get channel
             channel = guild.get_channel(1373451738379583529)

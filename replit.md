@@ -11,6 +11,8 @@ This is a comprehensive Discord bot ecosystem for Star Citizen organizations, fe
 - ✅ **Lootbox System Database**: Fixed missing SQLite database tables with proper visual card specifications (prominent borders, radial rarity colors)
 - ✅ **Custom Emoji Integration**: Implemented `<:daytime:1396940729879756850>` and `<:nighttime:1396940719658369104>` for city monitoring
 - ✅ **PostgreSQL Integration**: All systems now properly unified under PostgreSQL database with SQLite fallback for lootbox visual components
+- ✅ **Timestamp Updates**: Fixed city monitoring footer to show real-time "Last updated" timestamp that updates every 2 minutes
+- ✅ **City Rotation**: Confirmed 10-minute city rotation system is active with proper logging and database integration
 
 ## User Preferences
 
