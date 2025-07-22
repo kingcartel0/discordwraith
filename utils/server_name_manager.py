@@ -188,7 +188,7 @@ class ServerNameManager:
         if self.crypto_session and not self.crypto_session.closed:
             await self.crypto_session.close()
     
-    async def fetch_crypto_price_from_coingecko(self, crypto_name: str, format_type: str = "price") -> str:
+    async def fetch_crypto_price_from_coingecko(self, crypto_name: str, format_type: str = "price") -> str | None:
         """
         Fetch cryptocurrency price from CoinGecko API
         
@@ -298,7 +298,7 @@ class ServerNameManager:
         logger.warning(f"CoinGecko API failed for {crypto_name}")
         return None
     
-    async def fetch_crypto_price_from_binance(self, crypto_name: str, format_type: str = "price") -> str:
+    async def fetch_crypto_price_from_binance(self, crypto_name: str, format_type: str = "price") -> str | None:
         """Fetch cryptocurrency price from Binance API as fallback"""
         try:
             # Ensure crypto_name is a string
@@ -363,7 +363,7 @@ class ServerNameManager:
         
         return None
     
-    async def fetch_crypto_price_from_coinmarketcap(self, crypto_name: str, format_type: str = "price") -> str:
+    async def fetch_crypto_price_from_coinmarketcap(self, crypto_name: str, format_type: str = "price") -> str | None:
         """Fetch cryptocurrency price from CoinMarketCap API as fallback"""
         try:
             # Ensure crypto_name is a string
@@ -1158,14 +1158,14 @@ class ServerNameManager:
             
             # Update database
             self.update_rotation_status(guild_id, next_index, success)
-            self.log_rotation(guild_id, old_name, processed_name, rotation_type, success, error_msg)
+            self.log_rotation(guild_id, old_name, processed_name, rotation_type, success, error_msg or "")
             
             # Send notification to log channel
-            await self.send_rotation_notification(guild_id, old_name, processed_name, success, error_msg)
+            await self.send_rotation_notification(guild_id, old_name, processed_name, success, error_msg or "")
             
             # Update usage count
             if success:
-                self.update_name_usage(guild_id, processed_name)
+                self.update_name_usage(guild_id, next_name)
                 
         except Exception as e:
             logger.error(f"Error rotating guild name for {guild_id}: {e}")
@@ -1186,7 +1186,7 @@ class ServerNameManager:
             logger.error(f"Error getting guild names: {e}")
             return []
     
-    async def send_rotation_notification(self, guild_id: int, old_name: str, new_name: str, success: bool, error_msg: str = None):
+    async def send_rotation_notification(self, guild_id: int, old_name: str, new_name: str, success: bool, error_msg: str = ""):
         """Send server name rotation notification to the configured log channel"""
         try:
             # Skip if no guild_config_db available
@@ -1262,7 +1262,7 @@ class ServerNameManager:
             logger.error(f"Error updating rotation status: {e}")
     
     def log_rotation(self, guild_id: int, old_name: str, new_name: str, 
-                    rotation_type: str, success: bool, error_msg: str = None, triggered_by: int = None):
+                    rotation_type: str, success: bool, error_msg: str = "", triggered_by: int | None = None):
         """Log name rotation event"""
         try:
             # Use PostgreSQL through guild_config_db
@@ -1697,7 +1697,7 @@ class ServerNameManager:
             self.record_name_change(guild_id, old_name, processed_name, "automatic", added_by, True)
             
             # Send success notification to log channel
-            await self.send_rotation_notification(guild_id, old_name, processed_name, True, None)
+            await self.send_rotation_notification(guild_id, old_name, processed_name, True, "")
             
             logger.info(f"Automatically changed server name for guild {guild_id}: '{old_name}' -> '{processed_name}'")
             
@@ -1714,7 +1714,7 @@ class ServerNameManager:
             # Send error notification to log channel
             await self.send_rotation_notification(guild_id, guild.name if guild else "Unknown", name_text, False, error_msg)
     
-    def record_name_change(self, guild_id: int, old_name: str, new_name: str, rotation_type: str, triggered_by: int, success: bool, error_message: str = None):
+    def record_name_change(self, guild_id: int, old_name: str, new_name: str, rotation_type: str, triggered_by: int, success: bool, error_message: str = ""):
         """Record a name change in the history"""
         try:
             conn = self.get_db_connection()
@@ -1878,14 +1878,14 @@ class ServerNameManager:
             
             # Update database with the next index
             self.update_rotation_status(guild_id, next_index, success)
-            self.log_rotation(guild_id, old_name, next_name, 'start_rotation', success, error_msg)
+            self.log_rotation(guild_id, old_name, next_name, 'start_rotation', success, error_msg or "")
             
             # Send notification to log channel
-            await self.send_rotation_notification(guild_id, old_name, next_name, success, error_msg)
+            await self.send_rotation_notification(guild_id, old_name, next_name, success, error_msg or "")
             
             # Update usage count
             if success:
-                self.update_name_usage(guild_id, processed_name)
+                self.update_name_usage(guild_id, next_name)
                 
         except Exception as e:
             logger.error(f"Error changing to next rotation name for guild {guild_id}: {e}")
@@ -1920,7 +1920,7 @@ class ServerNameManager:
             self.update_rotation_status(guild_id, 0, True)
             
             # Record the change
-            self.log_rotation(guild_id, old_name, first_name, 'manual', True, None, None)
+            self.log_rotation(guild_id, old_name, first_name, 'manual', True, "", None)
             
             logger.info(f"Changed server name on rotation start: '{old_name}' -> '{first_name}'")
             
