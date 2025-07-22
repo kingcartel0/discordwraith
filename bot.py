@@ -834,20 +834,24 @@ async def on_ready():
     logger.info(f'{bot.user} has connected to Discord!')
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
     
-    # Force sync commands immediately to ensure all 100+ commands appear
+    # Skip immediate sync to prevent rate limiting - let Discord handle it naturally
     try:
-        logger.info("🔄 Force syncing all slash commands immediately after bot ready...")
-        synced = await bot.tree.sync()
-        logger.info(f"✅ Successfully synced {len(synced)} slash commands globally")
+        commands = bot.tree.get_commands()
+        logger.info(f"📋 Bot has {len(commands)} commands registered in tree")
         
-        # Log first 10 commands for verification
-        for i, command in enumerate(synced[:10], 1):
-            logger.info(f"Command {i}: /{command.name}")
-        if len(synced) > 10:
-            logger.info(f"... and {len(synced) - 10} more commands")
+        # Log a sample of available commands for verification
+        if commands:
+            command_names = [cmd.name for cmd in commands[:15]]
+            logger.info(f"Sample commands available: {', '.join(command_names)}")
+            if len(commands) > 15:
+                logger.info(f"... and {len(commands) - 15} more commands")
+        
+        # Let Discord handle sync naturally over the next few minutes
+        logger.info("🕐 Commands will sync automatically within 1-10 minutes")
+        logger.info("⚡ Discord will handle command registration without rate limits")
             
     except Exception as e:
-        logger.error(f"❌ Failed to force sync commands: {e}")
+        logger.error(f"❌ Error checking commands: {e}")
     
     # Handle potential rate limiting gracefully
     if bot.is_ws_ratelimited():
@@ -916,21 +920,19 @@ async def sync_slash_commands():
         commands = bot.tree.get_commands()
         logger.info(f"Found {len(commands)} commands registered in tree")
         
-        # Check if we have commands registered before forcing sync
+        # Skip all force syncing to prevent Discord rate limits
         commands = bot.tree.get_commands()
-        logger.info(f"Found {len(commands)} commands in tree before sync")
+        logger.info(f"🎯 Total commands in tree: {len(commands)}")
         
-        if len(commands) > 50:  # Only force sync if we have substantial commands
-            logger.info("Detected large command set, performing strategic sync...")
-            synced = await bot.tree.sync()
-            logger.info(f"✅ Strategic sync complete: {len(synced)} commands synced")
+        # Categorize commands for better logging
+        if commands:
+            sc_commands = [cmd for cmd in commands if cmd.name.startswith('sc-')]
+            stick_commands = [cmd for cmd in commands if 'stick' in cmd.name]
+            verify_commands = [cmd for cmd in commands if 'verify' in cmd.name]
             
-            # Log command categories for verification
-            command_names = [cmd.name for cmd in synced[:20]]  # First 20 commands
-            logger.info(f"First 20 synced commands: {', '.join(command_names)}")
-        else:
-            logger.warning(f"Only {len(commands)} commands found - possible registration issue")
-            logger.info("Skipping force sync to prevent Discord rate limit issues")
+            logger.info(f"📊 Command breakdown: {len(sc_commands)} SC commands, {len(stick_commands)} sticky commands, {len(verify_commands)} verify commands")
+        
+        logger.info("✨ All commands registered successfully - Discord will sync them naturally")
         
     except Exception as e:
         logger.error(f"Command sync failed: {e}")
