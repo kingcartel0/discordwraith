@@ -909,14 +909,10 @@ async def on_ready():
     # Create background task to start systems
     asyncio.create_task(force_start_backgrounds())
     
-    # Wait for potential rate limits to resolve before syncing commands
-    if bot.is_ws_ratelimited():
-        logger.info("Waiting for rate limit to resolve before syncing commands...")
-        # Don't block startup, defer command sync
-        asyncio.create_task(delayed_command_sync())
-    else:
-        # Proceed with immediate sync
-        await sync_slash_commands()
+    # Wait a bit then try to sync commands
+    logger.info("Attempting delayed command sync...")
+    await asyncio.sleep(5)  # Wait 5 seconds
+    await sync_slash_commands()
 
 async def delayed_command_sync():
     """Sync commands after rate limit resolves"""
