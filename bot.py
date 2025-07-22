@@ -81,6 +81,7 @@ from utils.animation_themes import AnimationThemeManager
 from utils.sc_update_tracker import SCUpdateTracker
 from utils.lunar_client_tracker import LunarClientTracker
 from utils.sc_devtracker import SCDevTracker
+from utils.config_wizard import setup_config_wizard
 import signal
 import atexit
 import time
@@ -1312,6 +1313,11 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     global announcement_system
     announcement_system = AnnouncementSystem()
     logger.info("Announcement system initialized with custom image generation")
+    
+    # Initialize configuration wizard
+    global config_wizard
+    config_wizard = setup_config_wizard(bot, guild_config_db)
+    logger.info("Configuration wizard initialized for personalized bot setup")
     
     # Initialize server name management system (if not already initialized)
     global server_name_manager
@@ -7836,6 +7842,44 @@ async def city_monitor_command(interaction: discord.Interaction):
             color=0xff0000
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="setup-wizard", description="🛠️ Personalized bot configuration wizard with guided setup")
+async def setup_wizard_command(interaction: discord.Interaction):
+    """Start the personalized bot configuration wizard"""
+    # Check if user has manage guild permission
+    if not interaction.user.guild_permissions.manage_guild:
+        await interaction.response.send_message(
+            "❌ You need **Manage Server** permission to use the configuration wizard!", 
+            ephemeral=True
+        )
+        return
+    
+    try:
+        global config_wizard
+        if not config_wizard:
+            embed = discord.Embed(
+                title="❌ Configuration Wizard Unavailable",
+                description="The configuration wizard is currently unavailable. Please try again later.",
+                color=0xff0000
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        # Start the configuration wizard
+        await config_wizard.start_wizard(interaction)
+        
+    except Exception as e:
+        logger.error(f"Error in setup wizard command: {e}")
+        embed = discord.Embed(
+            title="❌ Wizard Error",
+            description="An unexpected error occurred while starting the configuration wizard. Please try again later.",
+            color=0xff0000
+        )
+        
+        if interaction.response.is_done():
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        else:
+            await interaction.response.send_message(embed=embed, ephemeral=True)
 
 @bot.tree.command(name="scstatus", description="Send current Star Citizen service status to updates channel")
 @app_commands.default_permissions(administrator=True)
