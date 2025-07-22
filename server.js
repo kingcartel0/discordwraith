@@ -1307,7 +1307,21 @@ app.use('/api', requireAuth, async (req, res) => {
   res.json({ success: true, message: 'Management API endpoint' });
 });
 
+// Handle subdomain routing for verify.joincartel.org
+app.use((req, res, next) => {
+    const host = req.get('host');
+    if (host && host.startsWith('verify.')) {
+        // Serve verification page for verify subdomain
+        return res.sendFile(path.join(__dirname, 'public', 'verify.html'));
+    }
+    next();
+});
+
 // Routes
+app.get('/verify', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'verify.html'));
+});
+
 app.get('/', (req, res) => {
   res.render('index', { config: BOT_CONFIG, user: req.user, currentPage: 'index' });
 });

@@ -916,9 +916,21 @@ async def sync_slash_commands():
         commands = bot.tree.get_commands()
         logger.info(f"Found {len(commands)} commands registered in tree")
         
-        # Force sync all commands to ensure they appear immediately
-        synced = await bot.tree.sync()
-        logger.info(f"✅ Force sync complete: {len(synced)} commands synced")
+        # Check if we have commands registered before forcing sync
+        commands = bot.tree.get_commands()
+        logger.info(f"Found {len(commands)} commands in tree before sync")
+        
+        if len(commands) > 50:  # Only force sync if we have substantial commands
+            logger.info("Detected large command set, performing strategic sync...")
+            synced = await bot.tree.sync()
+            logger.info(f"✅ Strategic sync complete: {len(synced)} commands synced")
+            
+            # Log command categories for verification
+            command_names = [cmd.name for cmd in synced[:20]]  # First 20 commands
+            logger.info(f"First 20 synced commands: {', '.join(command_names)}")
+        else:
+            logger.warning(f"Only {len(commands)} commands found - possible registration issue")
+            logger.info("Skipping force sync to prevent Discord rate limit issues")
         
     except Exception as e:
         logger.error(f"Command sync failed: {e}")
