@@ -73,6 +73,8 @@ from utils.server_name_views import ServerNameManagementView, SingleNameChangeMo
 from utils.lootbox_system import LootboxSystem
 from utils.lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
 from utils.ai_art_generator import ai_art_generator
+from utils.comprehensive_sc_database import comprehensive_sc_db
+from utils.sc_commands import setup_sc_commands
 from utils.ai_diagnostic_system import initialize_ai_diagnostics, run_diagnostic_check, get_health_report
 from utils.animation_themes import AnimationThemeManager
 from utils.sc_update_tracker import SCUpdateTracker
@@ -12935,8 +12937,37 @@ async def main():
         logger.error("Bot will start but database features may not work properly")
         # Continue anyway - some features might still work
     
+    # Initialize comprehensive Star Citizen database and commands
+    try:
+        logger.info("🚀 Initializing comprehensive Star Citizen database...")
+        sc_db_success = await comprehensive_sc_db(bot).initialize()
+        if sc_db_success:
+            logger.info("✅ Comprehensive Star Citizen database initialized successfully")
+            
+            # Setup Star Citizen commands
+            setup_sc_commands(bot)
+            logger.info("🎮 Star Citizen commands registered successfully")
+        else:
+            logger.warning("⚠️ Star Citizen database failed to initialize")
+    except Exception as e:
+        logger.error(f"Error initializing SC database: {e}")
+    
     try:
         await bot.start(token)
+        
+        # Force sync all commands after bot is ready to ensure 100+ commands are registered
+        if bot.is_ready():
+            try:
+                logger.info("🔄 Force syncing all slash commands to ensure complete registration...")
+                synced = await bot.tree.sync()
+                logger.info(f"✅ Successfully synced {len(synced)} slash commands globally")
+                
+                # Log all synced commands for verification
+                for i, command in enumerate(synced, 1):
+                    logger.info(f"Synced command {i}: {command.name}")
+                    
+            except Exception as e:
+                logger.error(f"❌ Failed to force sync commands: {e}")
     except discord.LoginFailure:
         logger.error("Invalid bot token provided!")
         sys.exit(1)
