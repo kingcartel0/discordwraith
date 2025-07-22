@@ -1458,214 +1458,195 @@ async def on_guild_join(guild: discord.Guild):
 
 @bot.event
 async def on_interaction(interaction: discord.Interaction):
-    """Handle all interactions and prevent unknown interaction errors"""
+    """Enhanced interaction handler to prevent unknown interaction errors"""
     try:
-        # Check if interaction is expired (older than 15 minutes)
+        # Check if interaction is expired (older than 2.5 seconds for safety)
         import time
         current_time = time.time()
         interaction_time = interaction.created_at.timestamp()
+        interaction_age = current_time - interaction_time
         
-        if current_time - interaction_time > 900:  # 15 minutes in seconds
-            logger.warning(f"Interaction {interaction.id} is expired (age: {current_time - interaction_time:.1f}s)")
+        if interaction_age > 2.5:  # 2.5 seconds safety margin
+            logger.warning(f"Interaction {interaction.id} too old ({interaction_age:.1f}s), skipping")
             return
         
         # Log interaction details for debugging
-        logger.info(f"Received interaction: type={interaction.type}, id={interaction.id}, user={interaction.user}")
-        if hasattr(interaction, 'command') and interaction.command:
-            logger.info(f"Command interaction: {interaction.command.name}")
-        elif interaction.type == discord.InteractionType.component:
-            custom_id = getattr(interaction.data, 'custom_id', None)
-            logger.info(f"Component interaction: custom_id={custom_id}")
+        logger.debug(f"Processing interaction: type={interaction.type}, id={interaction.id}, user={interaction.user}")
         
-        # Handle unknown interactions by attempting to route them manually
+        # Handle component interactions (buttons, selects, etc.)
         if interaction.type == discord.InteractionType.component:
-            custom_id = getattr(interaction.data, 'custom_id', None)
-            logger.debug(f"Processing component interaction with custom_id: {custom_id}")
+            custom_id = getattr(interaction.data, 'custom_id', None) if hasattr(interaction, 'data') else None
+            logger.debug(f"Component interaction with custom_id: {custom_id}")
             
-            # Manual routing for casino buttons
-            if custom_id and custom_id.startswith('casino_'):
+            # Immediate defer to prevent timeout
+            if not interaction.response.is_done():
                 try:
-                    # Import and handle casino interactions
-                    from utils.casino_views import CasinoMainView
-                    
-                    if custom_id == 'casino_balance':
-                        # Handle balance check directly
-                        from utils.casino_system import casino_system
-                        account = casino_system.get_user_account(interaction.user.id)
-                        
-                        embed = discord.Embed(title="🏦 Casino Balance", color=0x00ff00)
-                        embed.add_field(name="Bitcoin (BTC)", value=f"{account['btc_balance']:.8f} BTC", inline=True)
-                        embed.add_field(name="Ethereum (ETH)", value=f"{account['eth_balance']:.8f} ETH", inline=True)
-                        # Check authorization status instead of activation (which was removed)
-                        is_authorized = casino_system.is_user_authorized(interaction.user.id)
-                        embed.add_field(name="Account Status", value="✅ Authorized" if is_authorized else "❌ Not Authorized", inline=True)
-                        
-                        await interaction.response.send_message(embed=embed, ephemeral=True)
-                        return
-                        
-                    elif custom_id == 'casino_games':
-                        # Handle games menu directly
-                        from utils.casino_views import GameSelectionView
-                        view = GameSelectionView(interaction.user.id)
-                        
-                        embed = discord.Embed(title="🎮 Casino Games", description="Choose a game to play:", color=0x3498db)
-                        embed.add_field(name="🃏 Blackjack", value="Beat the dealer to 21", inline=True)
-                        embed.add_field(name="🎰 Slots", value="Spin to win big", inline=True)
-                        embed.add_field(name="🎲 Dice", value="Roll over or under", inline=True)
-                        embed.add_field(name="🪙 Coinflip", value="Heads or tails", inline=True)
-                        
-                        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
-                        return
-                        
-                except Exception as casino_error:
-                    logger.error(f"Error handling casino interaction {custom_id}: {casino_error}")
-            
-            # Manual routing for verification buttons
-            elif custom_id and ('verify' in custom_id or 'profile' in custom_id):
-                try:
-                    if custom_id == 'verify_button':
-                        # Handle verification start
-                        embed = discord.Embed(
-                            title="🔒 Star Citizen Verification",
-                            description="Please enter your Star Citizen handle to begin verification:",
-                            color=0x3498db
-                        )
-                        embed.add_field(
-                            name="Instructions:",
-                            value="1. Enter your exact Star Citizen handle\n2. Bot will check your organization membership\n3. You'll receive verification role if eligible",
-                            inline=False
-                        )
-                        
-                        modal = VerificationModal()
-                        await interaction.response.send_modal(modal)
-                        return
-                        
-                except Exception as verify_error:
-                    logger.error(f"Error handling verification interaction {custom_id}: {verify_error}")
-            
-            # Manual routing for gift drop interactions
-            elif custom_id == 'gift_drop_claim':
-                try:
-                    # Handle gift drop claiming directly
-                    message_id = interaction.message.id
-                    user_id = interaction.user.id
-                    
-                    # Claim the drop
-                    claim_result = await gift_drop_system.claim_drop(message_id, user_id)
-                    
                     await interaction.response.defer(ephemeral=True)
-                    
-                    if claim_result['success']:
-                        # Update embed to show successful claim
-                        embed = discord.Embed(
-                            title="✅ Gift Claimed Successfully!",
-                            description=f"**{claim_result['amount']:.4f} {claim_result['currency']}** claimed by {interaction.user.mention}!",
-                            color=0x00ff00,
-                            timestamp=discord.utils.utcnow()
-                        )
-                        
-                        embed.add_field(
-                            name="🎉 Congratulations!",
-                            value=f"{interaction.user.mention} was the first to claim this drop!",
-                            inline=False
-                        )
-                        
-                        embed.add_field(
-                            name="💰 Balance Updated",
-                            value=f"+{claim_result['amount']:.4f} {self.currency_config.get_primary_currency_name()} added to your wallet!",
-                            inline=False
-                        )
-                        
-                        embed.set_footer(text="Gift Drop System • Successfully Claimed")
-                        
-                        # Disable the button
-                        view = discord.ui.View()
-                        button = discord.ui.Button(label="💰 Claimed", style=discord.ButtonStyle.success, emoji="✅", disabled=True)
-                        view.add_item(button)
-                        
-                        try:
-                            await interaction.message.edit(embed=embed, view=view)
-                        except discord.NotFound:
-                            logger.warning("Gift drop message not found during claim")
-                        
-                        await interaction.followup.send(
-                            f"🎉 Congratulations! You claimed **{claim_result['amount']:.4f} {claim_result['currency']}**!",
+                except discord.InteractionResponded:
+                    pass  # Already responded
+                except Exception as e:
+                    logger.debug(f"Failed to defer interaction: {e}")
+            
+            # Handle known custom_ids
+            if custom_id:
+                handled = await handle_known_interaction(interaction, custom_id)
+                if handled:
+                    return
+                
+                # Log unhandled interactions for debugging
+                logger.warning(f"Unhandled component interaction: {custom_id}")
+                try:
+                    if not interaction.response.is_done():
+                        await interaction.response.send_message(
+                            "⚠️ This button is from an older session. Please use a fresh command to access this feature.",
                             ephemeral=True
                         )
                     else:
-                        await interaction.followup.send(f"❌ {claim_result['reason']}", ephemeral=True)
-                    
-                    return
-                    
-                except Exception as gift_error:
-                    logger.error(f"Error handling gift drop claim: {gift_error}")
-                    try:
-                        if not interaction.response.is_done():
-                            await interaction.response.send_message("❌ An error occurred while processing your claim.", ephemeral=True)
-                        else:
-                            await interaction.followup.send("❌ An error occurred while processing your claim.", ephemeral=True)
-                    except:
-                        pass
-                    return
-            
-            # Manual routing for other persistent interactions
-            elif custom_id:
-                logger.warning(f"Unhandled interaction with custom_id: {custom_id}")
-        
-        # Handle unknown application commands
-        if interaction.type == discord.InteractionType.application_command:
-            command_name = getattr(interaction.data, 'name', 'unknown')
-            logger.warning(f"Unknown application command: {command_name}")
-            
-            # Try to handle it gracefully
-            try:
-                await interaction.response.send_message(
-                    f"⚠️ The command `/{command_name}` is not recognized. The bot may be restarting or updating. Please try again in a moment.",
-                    ephemeral=True
-                )
-            except:
-                pass
+                        await interaction.followup.send(
+                            "⚠️ This button is from an older session. Please use a fresh command to access this feature.",
+                            ephemeral=True
+                        )
+                except Exception:
+                    pass  # Silently fail for unknown interactions
             return
         
-        # This event is automatically called for all interactions
-        # Discord.py handles the routing to appropriate handlers
-        pass
+        # Handle application command interactions
+        elif interaction.type == discord.InteractionType.application_command:
+            command_name = getattr(interaction.data, 'name', 'unknown') if hasattr(interaction, 'data') else 'unknown'
+            logger.debug(f"Application command: {command_name}")
+            
+            # Let discord.py handle the command normally
+            # If it's unknown, it will be caught by the exception handler
+            return
+        
+        # Handle modal interactions
+        elif interaction.type == discord.InteractionType.modal_submit:
+            custom_id = getattr(interaction.data, 'custom_id', None) if hasattr(interaction, 'data') else None
+            logger.debug(f"Modal submit: {custom_id}")
+            # Let discord.py handle modals normally
+            return
+        
+        # Handle autocomplete interactions  
+        elif interaction.type == discord.InteractionType.autocomplete:
+            logger.debug(f"Autocomplete interaction")
+            # Let discord.py handle autocomplete normally
+            return
+        
+        else:
+            logger.debug(f"Other interaction type: {interaction.type}")
         
     except discord.InteractionResponded:
-        # Interaction was already responded to, ignore
-        logger.debug(f"Interaction {interaction.id} already responded to")
-        pass
-    except discord.NotFound as e:
-        # Interaction expired or not found, log and ignore
-        logger.warning(f"Interaction not found or expired: {interaction.id} - {e}")
+        logger.debug(f"Interaction {interaction.id} already responded")
+    except discord.NotFound:
+        logger.debug(f"Interaction {interaction.id} not found (expired)")
     except discord.HTTPException as e:
-        # Handle HTTP errors from Discord API
         if e.status == 404:
-            logger.warning(f"Interaction {interaction.id} not found (404)")
+            logger.debug(f"Interaction {interaction.id} not found (404)")
         elif e.status == 400 and "10062" in str(e):
-            logger.warning(f"Unknown interaction {interaction.id} (10062) - bot may need restart")
-            try:
-                if not interaction.response.is_done():
-                    await interaction.response.send_message(
-                        "⚠️ Unknown interaction received. The bot may be updating. Please try again.",
+            logger.debug(f"Unknown interaction {interaction.id} (10062)")
+        elif e.status == 400 and "unknown interaction" in str(e).lower():
+            logger.debug(f"Unknown interaction {interaction.id}")
+        else:
+            logger.warning(f"HTTP error in interaction {interaction.id}: {e}")
+    except Exception as e:
+        logger.warning(f"Error processing interaction {interaction.id}: {type(e).__name__}: {e}")
+
+async def handle_known_interaction(interaction: discord.Interaction, custom_id: str) -> bool:
+    """Handle known interaction types and return True if handled"""
+    try:
+        # Verification interactions
+        if custom_id in ['verify_button', 'start_verification']:
+            modal = VerificationModal()
+            await interaction.response.send_modal(modal)
+            return True
+        
+        elif custom_id.startswith('complete_verification'):
+            sc_handle = custom_id.split('_')[-1] if '_' in custom_id else ""
+            if sc_handle:
+                view = CompleteVerificationView(sc_handle)
+                embed = discord.Embed(
+                    title="🔄 Complete Verification",
+                    description=f"Click to complete verification for handle: {sc_handle}",
+                    color=0x00ff00
+                )
+                await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+                return True
+        
+        # Gift drop interactions
+        elif custom_id == 'gift_drop_claim':
+            if gift_drop_system:
+                message_id = interaction.message.id
+                user_id = interaction.user.id
+                claim_result = await gift_drop_system.claim_drop(message_id, user_id)
+                
+                if claim_result['success']:
+                    await interaction.followup.send(
+                        f"🎉 Successfully claimed **{claim_result['amount']:.4f} {claim_result['currency']}**!",
                         ephemeral=True
                     )
-            except:
-                pass
-        else:
-            logger.error(f"HTTP error in interaction {interaction.id}: {e}")
+                else:
+                    await interaction.followup.send(f"❌ {claim_result['reason']}", ephemeral=True)
+                return True
+        
+        # Casino interactions
+        elif custom_id.startswith('casino_'):
+            if 'casino_system' in globals() and casino_system:
+                await handle_casino_interaction(interaction, custom_id)
+                return True
+        
+        # Lootbox interactions
+        elif custom_id.startswith('lootbox_'):
+            await handle_lootbox_interaction(interaction, custom_id)
+            return True
+        
+        # Add more known interactions here as needed
+        
     except Exception as e:
-        # Log unexpected interaction errors but don't crash
-        logger.error(f"Unexpected interaction error {interaction.id}: {type(e).__name__}: {e}")
+        logger.error(f"Error handling known interaction {custom_id}: {e}")
         try:
-            if not interaction.response.is_done() and not hasattr(interaction, 'is_expired') or not interaction.is_expired():
-                await interaction.response.send_message(
-                    "An error occurred processing this interaction. Please try again.",
-                    ephemeral=True
-                )
-        except Exception as response_error:
-            # If we can't respond, just log it
-            logger.debug(f"Failed to send error response for interaction {interaction.id}: {response_error}")
+            await interaction.followup.send("❌ An error occurred processing this interaction.", ephemeral=True)
+        except:
+            pass
+    
+    return False
+
+async def handle_casino_interaction(interaction: discord.Interaction, custom_id: str):
+    """Handle casino-related interactions"""
+    try:
+        if custom_id == 'casino_balance':
+            account = casino_system.get_user_account(interaction.user.id)
+            embed = discord.Embed(title="🏦 Casino Balance", color=0x00ff00)
+            embed.add_field(name="Balance", value=f"${account.get('balance', 0):.2f}", inline=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        
+        elif custom_id == 'casino_games':
+            embed = discord.Embed(
+                title="🎮 Casino Games",
+                description="Select a game to play:",
+                color=0x3498db
+            )
+            embed.add_field(name="🎰 Slots", value="Spin to win!", inline=True)
+            embed.add_field(name="🃏 Blackjack", value="Beat the dealer!", inline=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Casino interaction error: {e}")
+        await interaction.followup.send("❌ Casino feature temporarily unavailable.", ephemeral=True)
+
+async def handle_lootbox_interaction(interaction: discord.Interaction, custom_id: str):
+    """Handle lootbox-related interactions"""
+    try:
+        if custom_id == 'lootbox_open':
+            embed = discord.Embed(
+                title="🎁 Lootbox System",
+                description="Lootbox opening feature is available! Use `/lootbox open` command.",
+                color=0xFFD700
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Lootbox interaction error: {e}")
+        await interaction.followup.send("❌ Lootbox feature temporarily unavailable.", ephemeral=True)
 
 @bot.event
 async def on_guild_remove(guild: discord.Guild):
