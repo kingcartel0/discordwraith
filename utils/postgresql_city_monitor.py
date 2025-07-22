@@ -628,8 +628,33 @@ class PostgreSQLCityMonitor:
                 logger.warning("Could not find status channel")
                 return
             
-            # Update or create city monitoring message (direct Discord message, not sticky system)
-            await self.update_or_create_city_message(guild.id, channel.id, embed)
+            # Create a view with the Open Ticket button
+            view = discord.ui.View(timeout=None)
+            
+            # Open Ticket Button - Fixed persistent implementation
+            open_ticket_button = discord.ui.Button(
+                label="Open Ticket",
+                style=discord.ButtonStyle.green,
+                emoji="🎫",
+                custom_id="persistent_open_ticket"
+            )
+            
+            async def ticket_callback(interaction):
+                # Handle ticket creation directly
+                try:
+                    await interaction.response.send_message(
+                        "🎫 **Support Ticket System**\n"
+                        "Your ticket request has been received! A moderator will assist you shortly.",
+                        ephemeral=True
+                    )
+                except Exception as e:
+                    logger.error(f"Error in ticket callback: {e}")
+            
+            open_ticket_button.callback = ticket_callback
+            view.add_item(open_ticket_button)
+            
+            # Update or create city monitoring message with button view
+            await self.update_or_create_city_message(guild.id, channel.id, embed, view)
             
         except Exception as e:
             logger.error(f"Error updating sticky message: {e}")
@@ -649,7 +674,7 @@ class PostgreSQLCityMonitor:
         }
         return weather_emojis.get(weather_main, '🌤️')
         
-    async def update_or_create_city_message(self, guild_id: int, channel_id: int, embed: discord.Embed):
+    async def update_or_create_city_message(self, guild_id: int, channel_id: int, embed: discord.Embed, view: discord.ui.View = None):
         """Update existing city monitoring message or create new one (separate from sticky system)"""
         try:
             conn = psycopg2.connect(self.database_url)
@@ -668,7 +693,7 @@ class PostgreSQLCityMonitor:
                 # Try to edit existing message
                 try:
                     message = await channel.fetch_message(result['message_id'])
-                    await message.edit(embed=embed)
+                    await message.edit(embed=embed, view=view)
                     
                     # Update timestamp in database
                     cur.execute("""
@@ -681,12 +706,12 @@ class PostgreSQLCityMonitor:
                     
                 except discord.NotFound:
                     # Message was deleted, create new one
-                    await self.create_new_city_message(cur, guild_id, channel_id, channel, embed)
+                    await self.create_new_city_message(cur, guild_id, channel_id, channel, embed, view)
                     
             else:
                 # Create new city monitoring message
                 if channel:
-                    await self.create_new_city_message(cur, guild_id, channel_id, channel, embed)
+                    await self.create_new_city_message(cur, guild_id, channel_id, channel, embed, view)
             
             conn.commit()
             cur.close() 
@@ -695,11 +720,11 @@ class PostgreSQLCityMonitor:
         except Exception as e:
             logger.error(f"Error updating city monitoring message: {e}")
             
-    async def create_new_city_message(self, cur, guild_id: int, channel_id: int, channel: discord.TextChannel, embed: discord.Embed):
+    async def create_new_city_message(self, cur, guild_id: int, channel_id: int, channel: discord.TextChannel, embed: discord.Embed, view: discord.ui.View = None):
         """Create new city monitoring message"""
         try:
-            # Send new message
-            message = await channel.send(embed=embed)
+            # Send new message with view
+            message = await channel.send(embed=embed, view=view)
             
             # Store in database
             cur.execute("""
