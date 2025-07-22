@@ -6,13 +6,14 @@ This is a comprehensive Discord bot ecosystem for Star Citizen organizations, fe
 
 ## Recent Changes (January 2025)
 
-- ✅ **City Monitoring System**: Restored exact original format with custom day/night emojis, removed test status section, implemented proper fallback weather system (independent system with its own database table)
+- ✅ **Enhanced City Monitoring System**: Expanded from 6 to 21 major world cities with forced rotation logic, improved fallback weather data for all cities, enhanced color schemes for all countries
+- ✅ **Star Citizen Update Tracker**: Comprehensive multi-source tracking system monitoring Comm-Links (StarCitizen Wiki API), Events (starcitizen.events API), Ships, Status updates, and patches from multiple APIs
+- ✅ **Lunar Client Update Tracker**: Complete tracking system for GitHub releases, Apollo commits, version updates, and documentation changes with real-time notifications
+- ✅ **Developer Tracker Integration**: Implemented developertracker.com integration for real-time Star Citizen developer posts from RSI Spectrum, Reddit, and Twitter
 - ✅ **Sticky Message System**: Complete StickyBot.info-style implementation with `/stick`, `/stickstop`, `/stickstart`, `/stickremove`, and `/getstickies` commands (completely separate from city monitoring system)
 - ✅ **Lootbox System Database**: Fixed missing SQLite database tables with proper visual card specifications (prominent borders, radial rarity colors)
 - ✅ **Custom Emoji Integration**: Implemented `<:daytime:1396940729879756850>` and `<:nighttime:1396940719658369104>` for city monitoring
 - ✅ **PostgreSQL Integration**: All systems now properly unified under PostgreSQL database with SQLite fallback for lootbox visual components
-- ✅ **Timestamp Updates**: Fixed city monitoring footer to show real-time "Last updated" timestamp that updates every 2 minutes
-- ✅ **City Rotation**: Confirmed 10-minute city rotation system is active with proper logging and database integration
 
 ## User Preferences
 

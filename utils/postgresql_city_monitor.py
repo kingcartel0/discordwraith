@@ -24,7 +24,7 @@ class PostgreSQLCityMonitor:
         self.weather_api_key = os.getenv('OPENWEATHER_API_KEY')
         self.database_url = os.getenv('DATABASE_URL')
         
-        # City rotation configuration - Enhanced with more diverse cities
+        # City rotation configuration - Expanded to 21 major world cities
         self.cities = [
             {
                 'name': 'São Paulo',
@@ -73,6 +73,126 @@ class PostgreSQLCityMonitor:
                 'airport_code': 'SYD',
                 'flag_emoji': '🇦🇺', 
                 'coords': {'lat': -33.8688, 'lon': 151.2093}
+            },
+            {
+                'name': 'Berlin',
+                'country_code': 'DE',
+                'timezone': 'Europe/Berlin',
+                'airport_code': 'BER',
+                'flag_emoji': '🇩🇪',
+                'coords': {'lat': 52.5200, 'lon': 13.4050}
+            },
+            {
+                'name': 'Dubai',
+                'country_code': 'AE',
+                'timezone': 'Asia/Dubai',
+                'airport_code': 'DXB',
+                'flag_emoji': '🇦🇪',
+                'coords': {'lat': 25.2048, 'lon': 55.2708}
+            },
+            {
+                'name': 'Singapore',
+                'country_code': 'SG',
+                'timezone': 'Asia/Singapore',
+                'airport_code': 'SIN',
+                'flag_emoji': '🇸🇬',
+                'coords': {'lat': 1.3521, 'lon': 103.8198}
+            },
+            {
+                'name': 'Hong Kong',
+                'country_code': 'HK',
+                'timezone': 'Asia/Hong_Kong',
+                'airport_code': 'HKG',
+                'flag_emoji': '🇭🇰',
+                'coords': {'lat': 22.3193, 'lon': 114.1694}
+            },
+            {
+                'name': 'Mumbai',
+                'country_code': 'IN',
+                'timezone': 'Asia/Kolkata',
+                'airport_code': 'BOM',
+                'flag_emoji': '🇮🇳',
+                'coords': {'lat': 19.0760, 'lon': 72.8777}
+            },
+            {
+                'name': 'Moscow',
+                'country_code': 'RU',
+                'timezone': 'Europe/Moscow',
+                'airport_code': 'SVO',
+                'flag_emoji': '🇷🇺',
+                'coords': {'lat': 55.7558, 'lon': 37.6173}
+            },
+            {
+                'name': 'Toronto',
+                'country_code': 'CA',
+                'timezone': 'America/Toronto',
+                'airport_code': 'YYZ',
+                'flag_emoji': '🇨🇦',
+                'coords': {'lat': 43.6532, 'lon': -79.3832}
+            },
+            {
+                'name': 'Mexico City',
+                'country_code': 'MX',
+                'timezone': 'America/Mexico_City',
+                'airport_code': 'MEX',
+                'flag_emoji': '🇲🇽',
+                'coords': {'lat': 19.4326, 'lon': -99.1332}
+            },
+            {
+                'name': 'Cairo',
+                'country_code': 'EG',
+                'timezone': 'Africa/Cairo',
+                'airport_code': 'CAI',
+                'flag_emoji': '🇪🇬',
+                'coords': {'lat': 30.0444, 'lon': 31.2357}
+            },
+            {
+                'name': 'Seoul',
+                'country_code': 'KR',
+                'timezone': 'Asia/Seoul',
+                'airport_code': 'ICN',
+                'flag_emoji': '🇰🇷',
+                'coords': {'lat': 37.5665, 'lon': 126.9780}
+            },
+            {
+                'name': 'Istanbul',
+                'country_code': 'TR',
+                'timezone': 'Europe/Istanbul',
+                'airport_code': 'IST',
+                'flag_emoji': '🇹🇷',
+                'coords': {'lat': 41.0082, 'lon': 28.9784}
+            },
+            {
+                'name': 'Bangkok',
+                'country_code': 'TH',
+                'timezone': 'Asia/Bangkok',
+                'airport_code': 'BKK',
+                'flag_emoji': '🇹🇭',
+                'coords': {'lat': 13.7563, 'lon': 100.5018}
+            },
+            {
+                'name': 'Cape Town',
+                'country_code': 'ZA',
+                'timezone': 'Africa/Johannesburg',
+                'airport_code': 'CPT',
+                'flag_emoji': '🇿🇦',
+                'coords': {'lat': -33.9249, 'lon': 18.4241}
+            },
+            {
+                'name': 'Los Angeles',
+                'country_code': 'US',
+                'timezone': 'America/Los_Angeles',
+                'airport_code': 'LAX',
+                'flag_emoji': '🇺🇸',
+                'coords': {'lat': 34.0522, 'lon': -118.2437}
+            },
+            {
+                'name': 'Buenos Aires',
+                'country_code': 'AR',
+                'timezone': 'America/Argentina/Buenos_Aires',
+                'airport_code': 'EZE',
+                'flag_emoji': '🇦🇷',
+                'coords': {'lat': -34.6118, 'lon': -58.3960}
             }
         ]
         
@@ -81,23 +201,51 @@ class PostgreSQLCityMonitor:
         self.data_update_interval = 120  # 2 minutes
         self.city_rotation_interval = 600  # 10 minutes
         
-        # Color schemes based on time
+        # Color schemes based on time - Expanded for all 21 cities
         self.day_colors = {
-            'BR': 0x009B3A,  # Brazil green (brightened)
-            'US': 0x0052CC,  # USA blue (brightened) 
-            'GB': 0xFF1744,  # UK red (brightened)
-            'JP': 0xE91E63,  # Japan red (brightened)
-            'FR': 0x2196F3,  # France blue (brightened)
-            'AU': 0x4CAF50   # Australia green (brightened)
+            'BR': 0x009B3A,  # Brazil green
+            'US': 0x0052CC,  # USA blue
+            'GB': 0xFF1744,  # UK red
+            'JP': 0xE91E63,  # Japan red
+            'FR': 0x2196F3,  # France blue
+            'AU': 0x4CAF50,  # Australia green
+            'DE': 0xFFD700,  # Germany gold
+            'AE': 0x00FFFF,  # UAE cyan
+            'SG': 0xFF6B35,  # Singapore orange
+            'HK': 0x9C27B0,  # Hong Kong purple
+            'IN': 0xFF9800,  # India saffron
+            'RU': 0xF44336,  # Russia red
+            'CA': 0xF44336,  # Canada red
+            'MX': 0x4CAF50,  # Mexico green
+            'EG': 0xFFEB3B,  # Egypt yellow
+            'KR': 0x2196F3,  # Korea blue
+            'TR': 0xF44336,  # Turkey red
+            'TH': 0xFF5722,  # Thailand orange
+            'ZA': 0x4CAF50,  # South Africa green
+            'AR': 0x2196F3   # Argentina blue
         }
         
         self.night_colors = {
-            'BR': 0x006B26,  # Brazil green (darkened)
-            'US': 0x003A8C,  # USA blue (darkened)
-            'GB': 0xB71C1C,  # UK red (darkened) 
-            'JP': 0xAD1457,  # Japan red (darkened)
-            'FR': 0x1565C0,  # France blue (darkened)
-            'AU': 0x388E3C   # Australia green (darkened)
+            'BR': 0x006B26,  # Brazil green (darker)
+            'US': 0x003A8C,  # USA blue (darker)
+            'GB': 0xB71C1C,  # UK red (darker)
+            'JP': 0xAD1457,  # Japan red (darker)
+            'FR': 0x1565C0,  # France blue (darker)
+            'AU': 0x388E3C,  # Australia green (darker)
+            'DE': 0xB8860B,  # Germany gold (darker)
+            'AE': 0x008B8B,  # UAE cyan (darker)
+            'SG': 0xCC5500,  # Singapore orange (darker)
+            'HK': 0x6A1B9A,  # Hong Kong purple (darker)
+            'IN': 0xCC6600,  # India saffron (darker)
+            'RU': 0xC62828,  # Russia red (darker)
+            'CA': 0xC62828,  # Canada red (darker)
+            'MX': 0x388E3C,  # Mexico green (darker)
+            'EG': 0xC9B037,  # Egypt yellow (darker)
+            'KR': 0x1565C0,  # Korea blue (darker)
+            'TR': 0xC62828,  # Turkey red (darker)
+            'TH': 0xD84315,  # Thailand orange (darker)
+            'ZA': 0x388E3C,  # South Africa green (darker)
+            'AR': 0x1565C0   # Argentina blue (darker)
         }
         
     async def start_monitoring(self):
@@ -183,7 +331,12 @@ class PostgreSQLCityMonitor:
             try:
                 logger.info(f"City rotation sleeping for {self.city_rotation_interval} seconds")
                 await asyncio.sleep(self.city_rotation_interval)
+                
+                # Force rotation regardless of any conditions
+                logger.info("FORCING CITY ROTATION NOW")
                 await self.rotate_to_next_city()
+                logger.info(f"City rotation completed - now on city {self.current_city_index}")
+                
             except Exception as e:
                 logger.error(f"Error in city rotation loop: {e}")
                 await asyncio.sleep(60)
@@ -219,16 +372,19 @@ class PostgreSQLCityMonitor:
     async def rotate_to_next_city(self):
         """Rotate to the next city in sequence"""
         try:
+            old_city = self.cities[self.current_city_index]['name']
             self.current_city_index = (self.current_city_index + 1) % len(self.cities)
-            city = self.cities[self.current_city_index]
+            new_city = self.cities[self.current_city_index]
             
-            logger.info(f"Rotating to {city['name']} ({city['flag_emoji']})")
+            logger.info(f"ROTATING FROM {old_city} TO {new_city['name']} ({new_city['flag_emoji']}) - Index: {self.current_city_index}/{len(self.cities)-1}")
             
             # Immediately update with new city data
             await self.update_current_city_data()
             
+            logger.info(f"✅ ROTATION COMPLETE: Now displaying {new_city['name']}")
+            
         except Exception as e:
-            logger.error(f"Error rotating city: {e}")
+            logger.error(f"❌ ERROR ROTATING CITY: {e}")
             
     async def fetch_weather_data(self, city: Dict) -> Optional[Dict]:
         """Fetch weather data from WeatherAPI (more reliable than OpenWeatherMap)"""
@@ -274,14 +430,29 @@ class PostgreSQLCityMonitor:
 
     def get_fallback_weather_data(self, city: Dict) -> Dict:
         """Provide realistic fallback weather data when API fails"""
-        # Return realistic data based on city and season
+        # Return realistic data based on city and season (July - Northern winter, Southern summer)
         fallback_temps = {
-            'São Paulo': 16,
-            'New York': 8,
-            'London': 6,
-            'Tokyo': 12,
-            'Paris': 7,
-            'Sydney': 22
+            'São Paulo': 16,      # Southern winter
+            'New York': 8,        # Northern winter
+            'London': 6,          # Northern winter
+            'Tokyo': 12,          # Northern winter
+            'Paris': 7,           # Northern winter
+            'Sydney': 22,         # Southern winter
+            'Berlin': 5,          # Northern winter
+            'Dubai': 35,          # Hot year-round
+            'Singapore': 28,      # Tropical year-round
+            'Hong Kong': 20,      # Mild winter
+            'Mumbai': 32,         # Hot year-round
+            'Moscow': -5,         # Cold winter
+            'Toronto': -2,        # Cold winter
+            'Mexico City': 18,    # Mild year-round
+            'Cairo': 25,          # Mild winter
+            'Seoul': 2,           # Cold winter
+            'Istanbul': 8,        # Mild winter
+            'Bangkok': 30,        # Hot year-round
+            'Cape Town': 18,      # Southern winter
+            'Los Angeles': 22,    # Mild year-round
+            'Buenos Aires': 14    # Southern winter
         }
         
         return {
