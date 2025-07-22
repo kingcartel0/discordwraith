@@ -496,9 +496,11 @@ async def graceful_shutdown(initiator_name: str = None):
         await send_shutdown_notification(initiator_name)
         
         # Stop status monitoring and close sessions
-        global status_monitor
+        global status_monitor, city_monitor
         if status_monitor:
             await status_monitor.stop_monitoring()
+        if city_monitor:
+            await city_monitor.stop_monitoring()
         
         # Close any test sessions from botstatus command
         if hasattr(bot, '_test_session') and bot._test_session and not bot._test_session.closed:
@@ -806,10 +808,16 @@ async def sync_slash_commands():
     # Bot API integration ready for web dashboard
     logger.info("Bot API initialized for web dashboard integration")
     
-    # Initialize and start status monitor with debugging
+    # Initialize status monitor and city monitor
     try:
         global status_monitor, bot_api
         status_monitor = SCStatusMonitor(bot, guild_config_db)
+        
+        # Initialize city monitor 
+        from utils.city_monitor import CityMonitor
+        global city_monitor
+        city_monitor = CityMonitor(bot)
+        logger.info("City monitor initialized successfully")
         
         # Initialize Bot API for web dashboard integration
         bot_api = BotAPI(bot, guild_config_db, status_monitor)
@@ -819,11 +827,8 @@ async def sync_slash_commands():
         asyncio.create_task(status_monitor.start_monitoring())
         logger.info("Star Citizen status monitoring started")
         
-        # Start city monitoring system
+        # Start city monitoring system  
         try:
-            from utils.city_monitor import CityMonitor
-            global city_monitor
-            city_monitor = CityMonitor(bot, guild_config_db)
             asyncio.create_task(city_monitor.start_monitoring())
             logger.info("City monitoring system started - 10 minute rotations, 2 minute data updates")
         except Exception as e:
@@ -2754,7 +2759,7 @@ def format_enlisted_date(date_str: str) -> str:
 
 # ==================== TELEGRAM USERNAME MONITORING ====================
 
-@bot.tree.command(name="lootbox", description="🎁 Open lootboxes or manage lootbox system")
+# @bot.tree.command(name="lootbox", description="🎁 Open lootboxes or manage lootbox system")
 @app_commands.describe(
     action="Action to perform",
     lootbox_name="Name of the lootbox to open"
@@ -2776,7 +2781,7 @@ async def lootbox_command(interaction: discord.Interaction, action: str, lootbox
     # Handle the command
     await lootbox_commands.lootbox(interaction, action, lootbox_name)
 
-@bot.tree.command(name="lootbox-prizes", description="🏆 Manage prizes in lootboxes (Bot Managers only)")
+# @bot.tree.command(name="lootbox-prizes", description="🏆 Manage prizes in lootboxes (Bot Managers only)")
 @app_commands.describe(
     lootbox_name="Name of the lootbox",
     action="Action to perform",
@@ -2903,7 +2908,7 @@ async def slash_set_confirmation_channel(interaction: discord.Interaction, chann
         )
         await interaction.followup.send(embed=embed)
 
-@bot.tree.command(name="lootbox-reset", description="🔄 Reset daily lootbox limits (Bot Managers only)")
+# @bot.tree.command(name="lootbox-reset", description="🔄 Reset daily lootbox limits (Bot Managers only)")
 @app_commands.describe(
     target_user="User to reset limits for (optional, defaults to yourself)",
     lootbox_name="Specific lootbox to reset (optional, resets all if not specified)"
@@ -7477,6 +7482,67 @@ class AdminNoteModal(discord.ui.Modal, title='Admin Note'):
             except:
                 pass
 
+@bot.tree.command(name="city-monitor", description="🌍 Toggle city monitoring for the current channel")
+async def city_monitor_command(interaction: discord.Interaction):
+    """Toggle city monitoring for the current channel"""
+    # Check if user has manage channels permission
+    if not interaction.user.guild_permissions.manage_channels:
+        await interaction.response.send_message("❌ You need **Manage Channels** permission to use this command!", ephemeral=True)
+        return
+    
+    await interaction.response.defer()
+    
+    try:
+        global city_monitor
+        if not city_monitor:
+            embed = discord.Embed(
+                title="❌ City Monitor Unavailable",
+                description="The city monitoring system is currently unavailable.",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Enable city monitoring for this guild and channel
+        success = await city_monitor.enable_monitoring_for_guild(
+            interaction.guild.id, 
+            interaction.channel.id
+        )
+        
+        if success:
+            embed = discord.Embed(
+                title="🌍 City Monitoring Enabled",
+                description=f"City monitoring has been enabled for {interaction.channel.mention}",
+                color=0x00ff41
+            )
+            embed.add_field(
+                name="📊 Updates",
+                value="• Updates every 2 minutes\n• Rotates cities every 10 minutes\n• Shows live time, weather & airport data",
+                inline=False
+            )
+            embed.add_field(
+                name="🏙️ Cities",
+                value="São Paulo, New York, London, Tokyo, Dubai, Los Angeles, Singapore, Frankfurt, Sydney, Paris",
+                inline=False
+            )
+            await interaction.followup.send(embed=embed)
+        else:
+            embed = discord.Embed(
+                title="❌ Failed to Enable City Monitoring",
+                description="There was an error enabling city monitoring. Please try again.",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+    except Exception as e:
+        logger.error(f"Error in city monitor command: {e}")
+        embed = discord.Embed(
+            title="❌ Command Error",
+            description="An unexpected error occurred. Please try again later.",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
 @bot.tree.command(name="scstatus", description="Send current Star Citizen service status to updates channel")
 @app_commands.default_permissions(administrator=True)
 async def slash_sc_status(interaction: discord.Interaction):
@@ -10931,7 +10997,7 @@ async def casino_leaderboard_command(interaction: discord.Interaction, currency:
         )
         await interaction.followup.send(embed=error_embed, ephemeral=True)
 
-@bot.tree.command(name="casino-mode", description="Manage fake/real money gambling mode")
+# @bot.tree.command(name="casino-mode", description="Manage fake/real money gambling mode")
 async def casino_mode_command(interaction: discord.Interaction):
     """Casino mode management"""
     # Check license status first
@@ -11970,7 +12036,7 @@ async def house_wallet(interaction: discord.Interaction):
         logger.error(f"Error in house wallet command: {e}")
         await interaction.response.send_message("Error accessing house wallet system.", ephemeral=True)
 
-@bot.tree.command(name="wallet-lookup", description="Look up individual user wallet information (Bot Managers only)")
+# @bot.tree.command(name="wallet-lookup", description="Look up individual user wallet information (Bot Managers only)")
 async def wallet_lookup(interaction: discord.Interaction):
     # Check license status first
     is_licensed, license_embed, license_view = check_license_status(interaction)
@@ -11990,7 +12056,7 @@ async def wallet_lookup(interaction: discord.Interaction):
         logger.error(f"Error in wallet lookup command: {e}")
         await interaction.response.send_message("Error accessing wallet lookup.", ephemeral=True)
 
-@bot.tree.command(name="all-wallets", description="View all user wallets with real/fake distinction (Bot Managers only)")
+# @bot.tree.command(name="all-wallets", description="View all user wallets with real/fake distinction (Bot Managers only)")
 async def all_wallets(interaction: discord.Interaction):
     # Check license status first
     is_licensed, license_embed, license_view = check_license_status(interaction)
@@ -12009,7 +12075,7 @@ async def all_wallets(interaction: discord.Interaction):
         logger.error(f"Error in all wallets command: {e}")
         await interaction.response.send_message("Error accessing wallet information.", ephemeral=True)
 
-@bot.tree.command(name="payout-history", description="View house wallet payout history (Bot Managers only)")
+# @bot.tree.command(name="payout-history", description="View house wallet payout history (Bot Managers only)")
 async def payout_history(interaction: discord.Interaction):
     # Check license status first
     is_licensed, license_embed, license_view = check_license_status(interaction)
@@ -12060,7 +12126,7 @@ async def payout_history(interaction: discord.Interaction):
         logger.error(f"Error in payout history command: {e}")
         await interaction.response.send_message("Error accessing payout history.", ephemeral=True)
 
-@bot.tree.command(name="fund-house", description="Get deposit addresses to fund the house wallet (Bot Managers only)")
+# @bot.tree.command(name="fund-house", description="Get deposit addresses to fund the house wallet (Bot Managers only)")
 @app_commands.describe(currency="Currency to fund (btc or eth)")
 async def fund_house_command(interaction: discord.Interaction, currency: str):
     """Get deposit addresses for funding house wallet"""
@@ -12132,7 +12198,7 @@ async def fund_house_command(interaction: discord.Interaction, currency: str):
         logger.error(f"Error in fund house command: {e}")
         await interaction.edit_original_response(content="❌ Error retrieving deposit address.")
 
-@bot.tree.command(name="record-house-deposit", description="Record a deposit to house wallet (Bot Managers only)")
+# @bot.tree.command(name="record-house-deposit", description="Record a deposit to house wallet (Bot Managers only)")
 @app_commands.describe(
     currency="Currency deposited (btc or eth)",
     amount="Amount deposited",
@@ -12240,7 +12306,7 @@ async def record_house_deposit_command(interaction: discord.Interaction, currenc
         logger.error(f"Error recording house deposit: {e}")
         await interaction.edit_original_response(content="❌ Error recording deposit.")
 
-@bot.tree.command(name="house-deposit-history", description="View house wallet deposit history (Bot Managers only)")
+# @bot.tree.command(name="house-deposit-history", description="View house wallet deposit history (Bot Managers only)")
 @app_commands.describe(currency="Filter by currency (optional)")
 async def house_deposit_history_command(interaction: discord.Interaction, currency: str = None):
     """View house wallet deposit history"""
@@ -12301,7 +12367,7 @@ async def house_deposit_history_command(interaction: discord.Interaction, curren
         logger.error(f"Error in house deposit history command: {e}")
         await interaction.followup.send("❌ Error retrieving deposit history.")
 
-@bot.tree.command(name="house-funding-summary", description="View comprehensive house wallet funding summary (Bot Managers only)")
+# @bot.tree.command(name="house-funding-summary", description="View comprehensive house wallet funding summary (Bot Managers only)")
 async def house_funding_summary_command(interaction: discord.Interaction):
     """View comprehensive house funding summary"""
     # Check license status first
@@ -12966,7 +13032,7 @@ async def coinflip_stats_command(interaction: discord.Interaction, mode: str = "
     view = CoinflipStatsView(interaction.user.id, coinflip_system)
     await view.update_stats(interaction, mode)
 
-@bot.tree.command(name="crypto-info", description="Get current Bitcoin and Ethereum information with prices and balances")
+# @bot.tree.command(name="crypto-info", description="Get current Bitcoin and Ethereum information with prices and balances")
 async def crypto_info_command(interaction: discord.Interaction):
     """Display comprehensive cryptocurrency information including prices and user balances"""
     await interaction.response.defer(ephemeral=True)
@@ -13796,7 +13862,7 @@ async def autopurge_command(
     
     await interaction.followup.send(embed=embed)
 
-@bot.tree.command(name="sticky", description="📌 Create a sticky message that stays at the bottom of the channel")
+# @bot.tree.command(name="sticky", description="📌 Create a sticky message that stays at the bottom of the channel")
 @app_commands.describe(content="The message content to keep sticky")
 async def sticky_command(interaction: discord.Interaction, content: str):
     """Create or update a sticky message with database persistence"""
@@ -13860,7 +13926,7 @@ async def sticky_command(interaction: discord.Interaction, content: str):
             ephemeral=True
         )
 
-@bot.tree.command(name="unsticky", description="🗑️ Remove the sticky message from this channel")
+# @bot.tree.command(name="unsticky", description="🗑️ Remove the sticky message from this channel")
 async def unsticky_command(interaction: discord.Interaction):
     """Remove sticky message from channel"""
     # Check permissions
