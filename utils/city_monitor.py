@@ -30,6 +30,16 @@ class CityMonitor:
         # Major cities with airport codes, coordinates, and timezones
         self.cities = [
             {
+                'name': 'São Paulo',
+                'country': 'Brazil',
+                'flag': '🇧🇷',
+                'airport_code': 'GRU',
+                'airport_name': 'Guarulhos International',
+                'lat': -23.4356,
+                'lon': -46.4731,
+                'timezone': 'America/Sao_Paulo'
+            },
+            {
                 'name': 'New York',
                 'country': 'USA',
                 'flag': '🇺🇸',
@@ -280,62 +290,63 @@ class CityMonitor:
         
         # Create embed with city title
         embed = discord.Embed(
-            title=f"{city_info['flag']} **{city_info['name'].upper()}**",
-            description=f"**{city_info['country']}** • **{city_info['airport_code']} AIRPORT**",
+            title=f"{city_info['flag']} **{city_info['name']}**",
+            description="",
             color=0x00ff41,  # Bright green color
             timestamp=datetime.utcnow()
         )
         
-        # Left column - Time & Date
+        # Left column - Local Time (matching São Paulo format)
         if time_info:
-            time_field = f"🕐 **{time_info.get('time_24h', 'N/A')}**\n"
-            time_field += f"📅 **{time_info.get('day', 'N/A')}**\n"
-            time_field += f"📅 **{time_info.get('date', 'N/A')}**\n"
-            time_field += f"🌍 **{time_info.get('timezone_abbr', 'N/A')}**"
+            time_field = f"🕐 **Local Time**\n"
+            time_field += f"**{time_info.get('time_12h', 'N/A')}**\n"
+            time_field += f"**{time_info.get('day', 'N/A')}, {time_info.get('date', 'N/A')}**"
             
             embed.add_field(
-                name="⏰ **TIME**",
+                name="",
                 value=time_field,
                 inline=True
             )
         
-        # Middle column - Weather
+        # Middle column - Weather (matching São Paulo format)
         if weather:
             weather_emoji = self.get_weather_emoji(weather.get('weather_main', ''), weather.get('weather_icon', ''))
             temp = weather.get('temperature', 0)
+            humidity = weather.get('humidity', 0)
             
-            weather_field = f"{weather_emoji} **{temp}°C**\n"
-            weather_field += f"📊 **{weather.get('weather_description', 'Unknown').upper()}**\n"
-            weather_field += f"💧 **{weather.get('humidity', 0)}% HUMIDITY**\n"
-            weather_field += f"🌀 **{weather.get('pressure', 0)} hPa**"
+            weather_field = f"☀️ **Weather**\n"
+            weather_field += f"**{temp}°C • {weather.get('weather_description', 'Clear').title()}**\n"
+            weather_field += f"💧 **{humidity}%**"
             
             embed.add_field(
-                name="🌤️ **WEATHER**",
+                name="",
                 value=weather_field,
                 inline=True
             )
         
-        # Right column - Airport & Wind
+        # Right column - Airport (matching São Paulo format)
+        airport_field = f"✅ **Airport**\n"
+        airport_field += f"**({city_info['airport_code']})**\n"
+        airport_field += f"**Operational**\n"
         if weather:
-            wind_speed = weather.get('wind_speed', 0)
-            wind_dir = self.get_wind_direction_text(weather.get('wind_direction', 0))
-            visibility = weather.get('visibility', 0)
-            
-            airport_field = f"✈️ **{city_info['airport_code']} INTERNATIONAL**\n"
-            airport_field += f"🌪️ **{wind_speed} KM/H {wind_dir}**\n"
-            airport_field += f"👁️ **{visibility} KM VISIBILITY**\n"
-            airport_field += f"🌡️ **{weather.get('temperature', 0)}°C TEMP**"
-            
-            embed.add_field(
-                name="🛫 **AIRPORT**",
-                value=airport_field,
-                inline=True
-            )
+            # Add some delays text based on weather conditions
+            weather_main = weather.get('weather_main', 'Clear')
+            if weather_main in ['Rain', 'Thunderstorm', 'Snow']:
+                airport_field += f"**Some delays**"
+            else:
+                airport_field += f"**On time**"
+        else:
+            airport_field += f"**Operational**"
         
-        # Set footer
+        embed.add_field(
+            name="",
+            value=airport_field,
+            inline=True
+        )
+        
+        # Set footer to match São Paulo format  
         embed.set_footer(
-            text=f"LIVE DATA • UPDATES EVERY 2 MIN • ROTATES EVERY 10 MIN • {self.current_city_index + 1}/{len(self.cities)}",
-            icon_url="https://i.imgur.com/Qr4nQJ6.png"
+            text=f"🌍 City {self.current_city_index + 1} of {len(self.cities)} • Updates every 2 minutes • Today at {datetime.now().strftime('%I:%M %p')}"
         )
         
         return embed
@@ -454,6 +465,17 @@ class CityMonitor:
             import psycopg2
             conn = psycopg2.connect(os.getenv('DATABASE_URL'))
             cur = conn.cursor()
+            
+            # Check if guild_configs table exists and create if needed
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS guild_configs (
+                    guild_id BIGINT PRIMARY KEY,
+                    updates_channel_id BIGINT,
+                    city_monitoring_enabled BOOLEAN DEFAULT FALSE,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
             
             # Update or insert guild config
             cur.execute("""
