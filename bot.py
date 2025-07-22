@@ -192,18 +192,26 @@ def check_license_status(interaction: discord.Interaction) -> tuple[bool, discor
         logger.error(f"Error in license check: {e}")
         return False, None, None
 
-# Initialize components with error handling
-config = None
-verifier = None
-db = None
-guild_config_db = None
-status_monitor = None
-bot_api = None
-aqw_indexer = None
-crypto_wallet_system = None
-gift_drop_system = None
-feature_manager = None
-lunar_client_monitor = None
+# Initialize components with proper type hints and error handling
+config: Optional[Config] = None
+verifier: Optional[StarCitizenVerifier] = None
+db: Optional[UserDatabase] = None
+guild_config_db: Optional[GuildConfigDatabase] = None
+status_monitor: Optional[SCStatusMonitor] = None
+bot_api: Optional[BotAPI] = None
+aqw_indexer: Optional[AQWIndexer] = None
+crypto_wallet_system: Optional[Any] = None
+gift_drop_system: Optional[GiftDropSystem] = None
+feature_manager: Optional[FeatureManager] = None
+lunar_client_monitor: Optional[LunarClientMonitor] = None
+coinflip_system: Optional[CoinflipSystem] = None
+announcement_system: Optional[AnnouncementSystem] = None
+server_name_manager: Optional[ServerNameManager] = None
+city_monitor: Optional[Any] = None
+ship_tracker: Optional[Any] = None
+lunar_tracker: Optional[Any] = None
+devtracker: Optional[Any] = None
+sentry_ai_monitor: Optional[Any] = None
 
 try:
     config = Config()
@@ -325,7 +333,7 @@ async def send_startup_notification():
     except Exception as e:
         logger.error(f"Failed to send startup notification: {e}")
 
-async def send_lifecycle_notification(event_type: str, initiator_name: str | None = None):
+async def send_lifecycle_notification(event_type: str, initiator_name: Optional[str] = None):
     """Send lifecycle notifications to all configured channels"""
     try:
         if guild_config_db is None:
@@ -368,10 +376,11 @@ async def send_lifecycle_notification(event_type: str, initiator_name: str | Non
             if bot.user and bot.user.avatar:
                 embed.set_thumbnail(url=bot.user.avatar.url)
             
-            embed.set_footer(
-                text=f"Bot ID: {bot.user.id} • Version: Production",
-                icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
-            )
+            if bot.user:
+                embed.set_footer(
+                    text=f"Bot ID: {bot.user.id} • Version: Production",
+                    icon_url=bot.user.avatar.url if bot.user.avatar else None
+                )
             
         elif event_type == "shutdown":
             # Calculate uptime
@@ -417,10 +426,11 @@ async def send_lifecycle_notification(event_type: str, initiator_name: str | Non
             if bot.user and bot.user.avatar:
                 embed.set_thumbnail(url=bot.user.avatar.url)
             
-            embed.set_footer(
-                text=f"Bot ID: {bot.user.id} • Graceful shutdown",
-                icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
-            )
+            if bot.user:
+                embed.set_footer(
+                    text=f"Bot ID: {bot.user.id} • Graceful shutdown",
+                    icon_url=bot.user.avatar.url if bot.user.avatar else None
+                )
             
         elif event_type == "restart":
             embed = discord.Embed(
@@ -453,10 +463,11 @@ async def send_lifecycle_notification(event_type: str, initiator_name: str | Non
             if bot.user and bot.user.avatar:
                 embed.set_thumbnail(url=bot.user.avatar.url)
             
-            embed.set_footer(
-                text="Bot will be back online shortly",
-                icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
-            )
+            if bot.user:
+                embed.set_footer(
+                    text="Bot will be back online shortly",
+                    icon_url=bot.user.avatar.url if bot.user.avatar else None
+                )
         
         # Send to all configured lifecycle channels
         sent_count = 0
@@ -484,7 +495,7 @@ async def send_lifecycle_notification(event_type: str, initiator_name: str | Non
     except Exception as e:
         logger.error(f"Error in send_lifecycle_notification: {e}")
 
-async def send_shutdown_notification(initiator_name: str = None):
+async def send_shutdown_notification(initiator_name: Optional[str] = None):
     """Send shutdown notification to all configured lifecycle channels"""
     try:
         # Send to all configured lifecycle channels
@@ -502,7 +513,7 @@ def setup_shutdown_handler():
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)
 
-async def graceful_shutdown(initiator_name: str = None):
+async def graceful_shutdown(initiator_name: Optional[str] = None):
     """Handle graceful shutdown with notification"""
     try:
         await send_shutdown_notification(initiator_name)
@@ -525,7 +536,7 @@ async def graceful_shutdown(initiator_name: str = None):
     finally:
         os._exit(0)
 
-def normalize_rsi_url(url: str) -> str | None:
+def normalize_rsi_url(url: str) -> Optional[str]:
     """Normalize RSI URLs to ensure they're absolute and properly formatted"""
     if not url:
         return None
@@ -956,9 +967,10 @@ async def sync_slash_commands():
         pass
     
     # Configure casino system with bot reference for audit logging
-    if 'casino_system' in globals() and casino_system:
-        casino_system.bot = bot
-        logger.info("Casino system audit logging configured with bot reference")
+    # Casino system disabled to reduce command count
+    # if 'casino_system' in globals() and casino_system:
+    #     casino_system.bot = bot
+    #     logger.info("Casino system audit logging configured with bot reference")
     
     # Configure fake currency system with bot and guild_config_db references for lifecycle events
     if fake_currency_system and guild_config_db:
@@ -1390,10 +1402,11 @@ async def send_guild_join_notification(guild: discord.Guild):
             inline=True
         )
         
-        embed.set_footer(
-            text="Star Citizen Verification Bot",
-            icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
-        )
+        if bot.user:
+            embed.set_footer(
+                text="Star Citizen Verification Bot",
+                icon_url=bot.user.avatar.url if bot.user.avatar else None
+            )
         
         # Send to all configured lifecycle channels
         sent_count = 0
@@ -1665,7 +1678,7 @@ async def restore_persistent_views():
     except Exception as e:
         logger.error(f"Error restoring persistent views: {e}")
 
-def extract_sc_handle_from_message(message: discord.Message) -> str | None:
+def extract_sc_handle_from_message(message: discord.Message) -> Optional[str]:
     """Extract SC handle from message embed or content"""
     try:
         if message.embeds:
@@ -1684,7 +1697,7 @@ def extract_sc_handle_from_message(message: discord.Message) -> str | None:
         logger.error(f"Error extracting SC handle from message: {e}")
     return None
 
-def extract_profile_confirmation_data(message: discord.Message) -> tuple:
+def extract_profile_confirmation_data(message: discord.Message) -> Tuple[Optional[str], Optional[int]]:
     """Extract SC handle and discord user ID from profile confirmation message"""
     try:
         if message.embeds:
