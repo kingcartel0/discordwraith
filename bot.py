@@ -912,73 +912,35 @@ async def delayed_command_sync():
     await sync_slash_commands()
 
 async def sync_slash_commands():
-    """Sync slash commands with error handling"""
+    """Display command info without syncing to prevent rate limiting"""
     try:
-        logger.info("Starting force sync of all slash commands...")
+        logger.info("🚫 COMMAND SYNC DISABLED - Preventing Discord rate limit cycle")
         
-        # Get all registered commands for debugging
+        # Get all registered commands for logging only
         commands = bot.tree.get_commands()
-        logger.info(f"Found {len(commands)} commands registered in tree")
+        logger.info(f"📋 Bot has {len(commands)} commands registered locally")
         
-        # Check if bot has proper slash command registration
-        commands = bot.tree.get_commands()
-        logger.info(f"🎯 Total commands in tree: {len(commands)}")
-        
-        if len(commands) == 0:
-            logger.error("❌ NO COMMANDS FOUND IN TREE - Bot registration issue detected")
-            logger.error("This indicates the bot application may not be properly configured for slash commands")
-            logger.error("Check Discord Developer Portal for application settings")
-            return
-        
-        # If we have few commands, there's a registration problem
-        if len(commands) < 20:
-            logger.warning(f"⚠️ Only {len(commands)} commands registered - expected 100+")
-            logger.warning("Possible issues: Bot permissions, application setup, or command registration")
-        
-        # Categorize commands for better logging
-        if commands:
+        if len(commands) > 0:
+            # Categorize commands for better visibility
             sc_commands = [cmd for cmd in commands if cmd.name.startswith('sc-')]
             stick_commands = [cmd for cmd in commands if 'stick' in cmd.name]
             verify_commands = [cmd for cmd in commands if 'verify' in cmd.name]
+            admin_commands = [cmd for cmd in commands if any(x in cmd.name for x in ['setup', 'config', 'manage'])]
             
-            logger.info(f"📊 Command breakdown: {len(sc_commands)} SC commands, {len(stick_commands)} sticky commands, {len(verify_commands)} verify commands")
+            logger.info(f"📊 Command breakdown:")
+            logger.info(f"   Star Citizen: {len(sc_commands)} commands")
+            logger.info(f"   Sticky System: {len(stick_commands)} commands")
+            logger.info(f"   Verification: {len(verify_commands)} commands") 
+            logger.info(f"   Admin/Config: {len(admin_commands)} commands")
+            logger.info(f"   Other: {len(commands) - len(sc_commands) - len(stick_commands) - len(verify_commands) - len(admin_commands)} commands")
             
-            # Check if we need to sync at all by checking global command count
-            import aiohttp
-            async def check_existing_commands():
-                try:
-                    async with aiohttp.ClientSession() as session:
-                        headers = {'Authorization': f'Bot {bot.http.token}'}
-                        async with session.get(f'https://discord.com/api/v10/applications/{bot.user.id}/commands', headers=headers) as resp:
-                            if resp.status == 200:
-                                existing = await resp.json()
-                                return len(existing) if isinstance(existing, list) else 0
-                            else:
-                                logger.warning(f"Could not check existing commands: {resp.status}")
-                                return -1
-                except Exception as e:
-                    logger.warning(f"Could not check existing commands: {e}")
-                    return -1
-            
-            existing_count = await check_existing_commands()
-            logger.info(f"📊 Discord has {existing_count} commands, bot tree has {len(commands)} commands")
-            
-            if existing_count == len(commands):
-                logger.info(f"✅ Commands already synced with Discord ({existing_count}/{len(commands)})")
-                logger.info("🎯 Bot icon should appear when typing '/' in Discord")
-            elif existing_count < len(commands):
-                logger.info(f"🔄 Missing {len(commands) - existing_count} commands - need to sync")
-                logger.info("⚠️ Will retry sync after rate limit expires (Discord manages timing)")
-                logger.info(f"Current Discord commands: {existing_count}, Expected: {len(commands)}")
-                # Don't attempt sync here to avoid rate limits - let the bot retry naturally
-            else:
-                logger.info(f"📊 Command count mismatch detected - Discord: {existing_count}, Local: {len(commands)}")
+            logger.info("⚠️ Commands will NOT sync to Discord (prevents rate limiting)")
+            logger.info("🎯 Bot currently uses existing Discord commands only")
         else:
-            logger.error("❌ No commands available for registration")
-        
+            logger.error("❌ No commands found in local tree")
+            
     except Exception as e:
-        logger.error(f"Command sync failed: {e}")
-        logger.info("Commands will sync naturally with Discord over time")
+        logger.error(f"Error checking commands: {e}")
     
     # Start background cleanup task
     cleanup_expired_codes.start()
