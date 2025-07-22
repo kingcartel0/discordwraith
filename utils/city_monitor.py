@@ -173,32 +173,33 @@ class CityMonitor:
                 'units': 'metric'  # Celsius
             }
             
-            async with self.session.get(self.weather_base_url, params=params) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    
-                    # Extract relevant weather info
-                    main = data.get('main', {})
-                    weather = data.get('weather', [{}])[0]
-                    wind = data.get('wind', {})
-                    visibility = data.get('visibility', 10000) / 1000  # Convert to km
-                    
-                    return {
-                        'temperature': round(main.get('temp', 0)),
-                        'feels_like': round(main.get('feels_like', 0)),
-                        'humidity': main.get('humidity', 0),
-                        'pressure': main.get('pressure', 0),
-                        'wind_speed': round(wind.get('speed', 0) * 3.6, 1),  # Convert m/s to km/h
-                        'wind_direction': wind.get('deg', 0),
-                        'visibility': round(visibility, 1),
-                        'weather_main': weather.get('main', 'Unknown'),
-                        'weather_description': weather.get('description', 'Unknown').title(),
-                        'weather_icon': weather.get('icon', ''),
-                        'timestamp': time.time()
-                    }
-                else:
-                    logger.warning(f"Weather API returned status {response.status} for {city_info['name']}")
-                    return None
+            if self.session:
+                async with self.session.get(self.weather_base_url, params=params) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        
+                        # Extract relevant weather info
+                        main = data.get('main', {})
+                        weather = data.get('weather', [{}])[0]
+                        wind = data.get('wind', {})
+                        visibility = data.get('visibility', 10000) / 1000  # Convert to km
+                        
+                        return {
+                            'temperature': round(main.get('temp', 0)),
+                            'feels_like': round(main.get('feels_like', 0)),
+                            'humidity': main.get('humidity', 0),
+                            'pressure': main.get('pressure', 0),
+                            'wind_speed': round(wind.get('speed', 0) * 3.6, 1),  # Convert m/s to km/h
+                            'wind_direction': wind.get('deg', 0),
+                            'visibility': round(visibility, 1),
+                            'weather_main': weather.get('main', 'Unknown'),
+                            'weather_description': weather.get('description', 'Unknown').title(),
+                            'weather_icon': weather.get('icon', ''),
+                            'timestamp': time.time()
+                        }
+                    else:
+                        logger.warning(f"Weather API returned status {response.status} for {city_info['name']}")
+                        return None
                     
         except Exception as e:
             logger.error(f"Error fetching weather data for {city_info['name']}: {e}")
@@ -279,7 +280,7 @@ class CityMonitor:
         await self.send_city_updates()
         logger.info(f"Rotated to city: {self.cities[self.current_city_index]['name']}")
     
-    def create_city_embed(self) -> discord.Embed:
+    def create_city_embed(self) -> Optional[discord.Embed]:
         """Create a Discord embed with current city information in exact format"""
         if not self.current_city_data:
             return None
