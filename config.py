@@ -10,6 +10,7 @@ class Config:
     def __init__(self):
         # Discord configuration
         self.DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN", "")
+        self.DISCORD_CLIENT_ID = os.getenv("DISCORD_CLIENT_ID", "")
         
         # Star Citizen configuration
         self.SC_ORGANIZATION = os.getenv("SC_ORGANIZATION", "TEST")
