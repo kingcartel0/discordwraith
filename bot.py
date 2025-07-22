@@ -1170,20 +1170,28 @@ async def delayed_retry_sync(delay_seconds):
         # Update existing instance with bot reference
         server_name_manager.bot = bot
     # Start server name rotation and price refresh system
+    logger.info("🚀 STARTING SERVER NAME ROTATION AND PRICE REFRESH...")
     try:
         await server_name_manager.start_rotation_system()
         logger.info("✅ Server name rotation system started - rotation and price refresh active")
         
-        # Also start city monitoring system
-        global city_monitor
-        city_monitor = CityMonitor(bot, guild_config_db)
-        await city_monitor.start_city_monitoring()
-        logger.info("🌍 City monitoring system started - cities will rotate every 4 minutes")
-        
     except Exception as e:
-        logger.error(f"Error starting background systems: {e}")
+        logger.error(f"❌ Error starting server name rotation: {e}")
         import traceback
         traceback.print_exc()
+    
+    # Initialize city monitoring system  
+    logger.info("🌍 STARTING CITY MONITORING SYSTEM...")
+    try:
+        city_monitor = CityMonitor(bot, guild_config_db)
+        await city_monitor.start_city_monitoring()
+        logger.info("✅ City monitoring system started - cities will rotate every 4 minutes")
+    except Exception as e:
+        logger.error(f"❌ Error starting city monitoring: {e}")
+        import traceback
+        traceback.print_exc()
+        
+    logger.info("🎯 BACKGROUND TASK INITIALIZATION COMPLETE")
     
     # Initialize lootbox system
     lootbox_system = LootboxSystem(bot)
