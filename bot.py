@@ -8,7 +8,7 @@ import random
 import string
 import re
 import sys
-from typing import Optional
+from typing import Optional, Dict, Any, List, Union, Tuple
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
 from bs4 import BeautifulSoup
