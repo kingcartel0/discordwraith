@@ -912,35 +912,64 @@ async def delayed_command_sync():
     await sync_slash_commands()
 
 async def sync_slash_commands():
-    """Display command info without syncing to prevent rate limiting"""
+    """Smart command sync with rate limit handling"""
     try:
-        logger.info("🚫 COMMAND SYNC DISABLED - Preventing Discord rate limit cycle")
+        logger.info("🔄 Starting intelligent command sync...")
         
-        # Get all registered commands for logging only
         commands = bot.tree.get_commands()
         logger.info(f"📋 Bot has {len(commands)} commands registered locally")
         
         if len(commands) > 0:
-            # Categorize commands for better visibility
-            sc_commands = [cmd for cmd in commands if cmd.name.startswith('sc-')]
-            stick_commands = [cmd for cmd in commands if 'stick' in cmd.name]
-            verify_commands = [cmd for cmd in commands if 'verify' in cmd.name]
-            admin_commands = [cmd for cmd in commands if any(x in cmd.name for x in ['setup', 'config', 'manage'])]
-            
-            logger.info(f"📊 Command breakdown:")
-            logger.info(f"   Star Citizen: {len(sc_commands)} commands")
-            logger.info(f"   Sticky System: {len(stick_commands)} commands")
-            logger.info(f"   Verification: {len(verify_commands)} commands") 
-            logger.info(f"   Admin/Config: {len(admin_commands)} commands")
-            logger.info(f"   Other: {len(commands) - len(sc_commands) - len(stick_commands) - len(verify_commands) - len(admin_commands)} commands")
-            
-            logger.info("⚠️ Commands will NOT sync to Discord (prevents rate limiting)")
-            logger.info("🎯 Bot currently uses existing Discord commands only")
+            # Check what's currently on Discord
+            try:
+                existing = await bot.tree.fetch_commands()
+                existing_count = len(existing)
+                logger.info(f"📊 Discord has {existing_count} commands, local has {len(commands)}")
+                
+                if existing_count < len(commands):
+                    logger.info(f"🚀 Syncing {len(commands) - existing_count} missing commands...")
+                    
+                    # Attempt sync with proper error handling
+                    synced = await bot.tree.sync()
+                    logger.info(f"✅ Successfully synced {len(synced)} commands to Discord")
+                    logger.info("🎯 Bot icon should now appear when typing '/' in Discord")
+                    
+                    # Show sample of synced commands
+                    sample_commands = [cmd.name for cmd in synced[:15]]
+                    logger.info(f"Sample commands: {', '.join(sample_commands)}")
+                    if len(synced) > 15:
+                        logger.info(f"... and {len(synced) - 15} more commands")
+                        
+                else:
+                    logger.info("✅ All commands already synced with Discord")
+                    
+            except discord.HTTPException as e:
+                if e.status == 429:
+                    retry_after = e.response.headers.get('retry-after', '60')
+                    logger.warning(f"⏳ Rate limited - retrying in {retry_after} seconds")
+                    # Schedule retry
+                    asyncio.create_task(delayed_retry_sync(int(retry_after)))
+                else:
+                    logger.error(f"❌ HTTP error during sync: {e}")
+            except Exception as e:
+                logger.error(f"❌ Sync error: {e}")
         else:
             logger.error("❌ No commands found in local tree")
             
     except Exception as e:
-        logger.error(f"Error checking commands: {e}")
+        logger.error(f"Error in command sync: {e}")
+
+async def delayed_retry_sync(delay_seconds):
+    """Retry command sync after delay"""
+    logger.info(f"⏳ Waiting {delay_seconds} seconds before retry...")
+    await asyncio.sleep(delay_seconds)
+    
+    try:
+        logger.info("🔄 Retrying command sync...")
+        synced = await bot.tree.sync()
+        logger.info(f"✅ Retry successful: {len(synced)} commands synced")
+    except Exception as e:
+        logger.error(f"❌ Retry failed: {e}")
     
     # Start background cleanup task
     cleanup_expired_codes.start()
