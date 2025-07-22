@@ -834,6 +834,21 @@ async def on_ready():
     logger.info(f'{bot.user} has connected to Discord!')
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
     
+    # Force sync commands immediately to ensure all 100+ commands appear
+    try:
+        logger.info("🔄 Force syncing all slash commands immediately after bot ready...")
+        synced = await bot.tree.sync()
+        logger.info(f"✅ Successfully synced {len(synced)} slash commands globally")
+        
+        # Log first 10 commands for verification
+        for i, command in enumerate(synced[:10], 1):
+            logger.info(f"Command {i}: /{command.name}")
+        if len(synced) > 10:
+            logger.info(f"... and {len(synced) - 10} more commands")
+            
+    except Exception as e:
+        logger.error(f"❌ Failed to force sync commands: {e}")
+    
     # Handle potential rate limiting gracefully
     if bot.is_ws_ratelimited():
         logger.warning("Gateway connection is rate limited - startup may be delayed")
@@ -901,8 +916,9 @@ async def sync_slash_commands():
         commands = bot.tree.get_commands()
         logger.info(f"Found {len(commands)} commands registered in tree")
         
-        # Skip force sync to avoid rate limits - let Discord sync naturally
-        logger.info("Skipping force sync to avoid rate limits - commands will appear within a few minutes")
+        # Force sync all commands to ensure they appear immediately
+        synced = await bot.tree.sync()
+        logger.info(f"✅ Force sync complete: {len(synced)} commands synced")
         
     except Exception as e:
         logger.error(f"Command sync failed: {e}")
