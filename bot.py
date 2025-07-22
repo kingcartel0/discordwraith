@@ -795,11 +795,8 @@ async def sync_slash_commands():
         logger.info("Skipping force sync to avoid rate limits - commands will appear within a few minutes")
         
     except Exception as e:
-        logger.error(f"Failed to force sync slash commands: {e}")
-        # Retry after delay
-        logger.info("Will retry command sync in 30 seconds...")
-        await asyncio.sleep(30)
-        await sync_slash_commands()
+        logger.error(f"Command sync failed: {e}")
+        logger.info("Commands will sync naturally with Discord over time")
     
     # Start background cleanup task
     cleanup_expired_codes.start()
@@ -894,7 +891,7 @@ async def sync_slash_commands():
         pass
     
     # Configure casino system with bot reference for audit logging
-    if casino_system:
+    if 'casino_system' in globals() and casino_system:
         casino_system.bot = bot
         logger.info("Casino system audit logging configured with bot reference")
     

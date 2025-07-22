@@ -589,7 +589,7 @@ def setup_sticky_commands(bot):
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
         else:
-            await interaction.followup.send(f"❌ {result}", ephemeral=True)e)
+            await interaction.followup.send(f"❌ {result}", ephemeral=True)
             embed.add_field(name="Auto-Repost", value="✅ Will repost when deleted or after 5 messages", inline=False)
         else:
             embed = discord.Embed(
