@@ -959,23 +959,50 @@ async def sync_slash_commands_with_backoff():
             
         logger.info(f"🚀 Need to sync {len(commands) - existing_count} missing commands...")
         
-        # Progressive sync approach with longer delays
+        # Try guild-specific sync first (faster and less rate limited)
+        logger.info("🎯 Attempting guild-specific sync for main guild first...")
+        main_guild_id = 872042429472178208  # CARTEL guild
+        main_guild = bot.get_guild(main_guild_id)
+        
+        if main_guild:
+            try:
+                logger.info(f"🔄 Syncing commands to {main_guild.name} guild specifically...")
+                guild_synced = await bot.tree.sync(guild=main_guild)
+                if len(guild_synced) > 0:
+                    logger.info(f"✅ Guild-specific sync successful: {len(guild_synced)} commands in {main_guild.name}")
+                    
+                    # Show sample commands
+                    sample_commands = [cmd.name for cmd in guild_synced[:10]]
+                    logger.info(f"Available in {main_guild.name}: {', '.join(sample_commands)}")
+                    if len(guild_synced) > 10:
+                        logger.info(f"... and {len(guild_synced) - 10} more commands")
+                    
+                    logger.info("🎯 Commands should now appear when typing '/' in the main guild")
+                    return
+            except discord.HTTPException as e:
+                if e.status != 429:
+                    logger.warning(f"Guild sync failed: {e}")
+            except Exception as e:
+                logger.warning(f"Guild sync error: {e}")
+        
+        # Fallback to global sync with progressive delays
+        logger.info("🌍 Falling back to global sync approach...")
         for attempt in range(3):
             try:
                 # Longer delay before sync attempt
                 delay = 2 ** attempt * 10  # 10s, 20s, 40s
-                logger.info(f"⏳ Waiting {delay} seconds before sync attempt {attempt + 1}/3...")
+                logger.info(f"⏳ Waiting {delay} seconds before global sync attempt {attempt + 1}/3...")
                 await asyncio.sleep(delay)
                 
-                logger.info(f"🔄 Attempting command sync (try {attempt + 1}/3)...")
+                logger.info(f"🔄 Attempting global command sync (try {attempt + 1}/3)...")
                 synced = await bot.tree.sync()
                 
-                logger.info(f"✅ Successfully synced {len(synced)} commands to Discord")
-                logger.info("🎯 Bot icon should now appear when typing '/' in Discord")
+                logger.info(f"✅ Successfully synced {len(synced)} commands globally")
+                logger.info("🎯 Bot icon should now appear when typing '/' in all servers")
                 
                 # Show sample of synced commands
                 sample_commands = [cmd.name for cmd in synced[:10]]
-                logger.info(f"Sample commands: {', '.join(sample_commands)}")
+                logger.info(f"Global commands: {', '.join(sample_commands)}")
                 if len(synced) > 10:
                     logger.info(f"... and {len(synced) - 10} more commands")
                 return
