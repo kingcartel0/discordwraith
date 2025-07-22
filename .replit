@@ -2,7 +2,7 @@ modules = ["python-3.11", "postgresql-16", "python3", "nodejs-20"]
 
 [nix]
 channel = "stable-24_05"
-packages = ["cargo", "freetype", "geckodriver", "lcms2", "libiconv", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "openssl", "pkg-config", "rustc", "sqlite", "tcl", "tk", "xcodebuild", "zlib"]
+packages = ["cargo", "freetype", "geckodriver", "lcms2", "libiconv", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "openssl", "pkg-config", "rustc", "sqlite", "tcl", "tk", "xcodebuild", "zlib", "jq"]
 
 [workflows]
 runButton = "Project"

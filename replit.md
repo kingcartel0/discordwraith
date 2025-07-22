@@ -28,6 +28,7 @@ This is a comprehensive Discord bot ecosystem for Star Citizen organizations, fe
 - ✅ **Enterprise-Level Reliability**: Bot now operates with large-scale Discord bot reliability standards including automated diagnostics, comprehensive error handling, and AI-powered system monitoring
 - ✅ **Command Sync Solution**: Implemented intelligent command sync system that properly detects missing commands and syncs them with appropriate rate limit handling - bot now syncing all 57+ commands to Discord
 - ✅ **Rate Limiting Loop Fix**: Fixed infinite rate limiting loop in command registration by implementing retry limits (max 3 attempts), exponential backoff, and progressive delay strategy to prevent Discord API abuse
+- ✅ **Root Cause Identified**: Discovered command registration issue was caused by missing OAuth2 scope - bot was invited without 'applications.commands' scope, preventing slash command registration despite having proper permissions
 - ✅ **Price Refresh System**: Fixed and enabled price refresh for CARTEL guild with 5-minute intervals - server name will now update with current cryptocurrency prices
 - ✅ **Elite Wealth Verification Portal**: Created premium bank-grade verification system at verify.joincartel.org with C. Hoare & Co., Coutts, Rothschild, and UBS FOSG integration
 - ✅ **Background Task Restoration**: Restored bot to original credentials with 15-guild connectivity, fixed server name rotation and price refresh systems working properly with enhanced logging and error handling

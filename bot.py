@@ -911,7 +911,7 @@ async def on_ready():
     
     # Wait longer before attempting command sync to avoid immediate rate limits
     logger.info("Scheduling delayed command sync to avoid rate limits...")
-    await asyncio.sleep(30)  # Wait 30 seconds for other bots to finish
+    await asyncio.sleep(10)  # Reduced wait time for faster testing
     await sync_slash_commands_with_backoff()
 
 async def delayed_command_sync():
@@ -968,9 +968,10 @@ async def sync_slash_commands_with_backoff():
             try:
                 logger.info(f"🔄 Syncing commands to {main_guild.name} guild specifically...")
                 guild_synced = await bot.tree.sync(guild=main_guild)
+                
+                logger.info(f"✅ Guild-specific sync completed: {len(guild_synced)} commands in {main_guild.name}")
+                
                 if len(guild_synced) > 0:
-                    logger.info(f"✅ Guild-specific sync successful: {len(guild_synced)} commands in {main_guild.name}")
-                    
                     # Show sample commands
                     sample_commands = [cmd.name for cmd in guild_synced[:10]]
                     logger.info(f"Available in {main_guild.name}: {', '.join(sample_commands)}")
@@ -979,9 +980,15 @@ async def sync_slash_commands_with_backoff():
                     
                     logger.info("🎯 Commands should now appear when typing '/' in the main guild")
                     return
+                else:
+                    logger.warning(f"❌ Guild sync returned 0 commands for {main_guild.name}")
+                    
             except discord.HTTPException as e:
-                if e.status != 429:
-                    logger.warning(f"Guild sync failed: {e}")
+                if e.status == 429:
+                    retry_after = int(e.response.headers.get('retry-after', '60'))
+                    logger.warning(f"⏳ Guild sync rate limited for {retry_after}s")
+                else:
+                    logger.warning(f"Guild sync HTTP error: {e}")
             except Exception as e:
                 logger.warning(f"Guild sync error: {e}")
         
