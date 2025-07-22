@@ -587,18 +587,10 @@ def setup_sticky_commands(bot):
                 description=f"Message will automatically repost when deleted or after 5 new messages in {interaction.channel.mention}",
                 color=0x00ff41
             )
+            embed.add_field(name="Auto-Repost", value="✅ Will repost when deleted or after 5 messages", inline=False)
             await interaction.followup.send(embed=embed, ephemeral=True)
         else:
             await interaction.followup.send(f"❌ {result}", ephemeral=True)
-            embed.add_field(name="Auto-Repost", value="✅ Will repost when deleted or after 5 messages", inline=False)
-        else:
-            embed = discord.Embed(
-                title="❌ Error Creating Sticky Message",
-                description=result,
-                color=discord.Color.red()
-            )
-            
-        await interaction.followup.send(embed=embed, ephemeral=True)
         
     @bot.tree.command(name="stickstop", description="📌 Stops the current sticky in the channel")
     @app_commands.default_permissions(manage_messages=True)
