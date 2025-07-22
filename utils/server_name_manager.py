@@ -554,7 +554,12 @@ class ServerNameManager:
         self.cache_clear_task = asyncio.create_task(self.cache_clear_loop())
         self.price_refresh_active = True
         self.price_refresh_task = asyncio.create_task(self.price_refresh_loop())
-        logger.info("Server name rotation system, cache clearing, and price refresh started")
+        logger.info("🚀 Server name rotation system, cache clearing, and price refresh started")
+        logger.info("📈 Price refresh will check every minute, update every 5 minutes")
+        
+        # Force an immediate price refresh to test the system
+        logger.info("⚡ Forcing immediate price refresh test...")
+        await self.check_and_refresh_prices()
     
     async def stop_rotation_system(self):
         """Stop the server name rotation system and cache clearing"""
