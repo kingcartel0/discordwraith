@@ -114,7 +114,8 @@ logger = logging.getLogger(__name__)
 intents = discord.Intents.default()
 intents.message_content = True
 intents.guilds = True
-intents.members = True
+# Remove privileged intents that aren't enabled in Discord Developer Portal
+# intents.members = True  # This requires privileged intent to be enabled
 
 # Configure bot with optimized settings for rate limiting
 bot = commands.Bot(
