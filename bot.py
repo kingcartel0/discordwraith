@@ -713,13 +713,13 @@ def register_persistent_views():
             WithdrawView(0),
             
             # Advanced casino views with error handling
-            GlobalLeaderboardView(bot, 0),
-            CasinoModeView(bot, 0, 0),
+            GlobalLeaderboardView(0),
+            CasinoModeView(0),
             NotificationPreferencesView(0),
             LifecycleLogView(0),
             
             # House wallet views  
-            HouseWalletView(bot, 0),
+            HouseWalletView(0),
             
             # Crypto gift drop views
             GiftDropClaimView("persistent_drop_id"),

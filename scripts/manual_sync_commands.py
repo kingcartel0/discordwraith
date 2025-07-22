@@ -51,7 +51,8 @@ async def manual_sync_commands():
                 
         except discord.HTTPException as e:
             if e.status == 429:
-                print(f"⏰ Rate limited - retry in {e.retry_after} seconds")
+                retry_after = getattr(e, 'retry_after', 'unknown')
+                print(f"⏰ Rate limited - retry in {retry_after} seconds")
             else:
                 print(f"❌ HTTP error during sync: {e}")
         except Exception as e:
