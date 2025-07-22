@@ -514,20 +514,38 @@ class ServerNameManager:
         """
         processed_name = name_template
         
-        # Find all price tokens in the template
-        price_pattern = r'\{([a-zA-Z\-]+)_(price|short|full)\}'
-        matches = re.findall(price_pattern, processed_name, re.IGNORECASE)
+        # Find all price tokens in the template - both old and new formats
+        price_pattern_old = r'\{([a-zA-Z\-]+)_(price|short|full)\}'  # Old: {bitcoin_price}
+        price_pattern_new = r'\$\{\{([a-zA-Z\-]+)\}\}'  # New: ${{bitcoin}}
         
-        for crypto_name, format_type in matches:
+        # Process old format tokens
+        matches_old = re.findall(price_pattern_old, processed_name, re.IGNORECASE)
+        for crypto_name, format_type in matches_old:
             token = f"{{{crypto_name}_{format_type}}}"
             try:
                 price_value = await self.fetch_crypto_price(crypto_name, format_type)
-                # Ensure price_value is a string before replacement
                 if price_value is not None:
                     price_value = str(price_value)
                     processed_name = processed_name.replace(token, price_value)
                 else:
-                    # Use fallback if price_value is None
+                    fallback_value = f"${str(crypto_name)}"
+                    processed_name = processed_name.replace(token, fallback_value)
+            except Exception as e:
+                logger.warning(f"Error processing price token {token}: {e}")
+                fallback_value = f"${str(crypto_name)}"
+                processed_name = processed_name.replace(token, fallback_value)
+        
+        # Process new format tokens
+        matches_new = re.findall(price_pattern_new, processed_name, re.IGNORECASE)
+        for crypto_name in matches_new:
+            token = f"${{{{{crypto_name}}}}}"  # Reconstruct full token: ${{bitcoin}}
+            try:
+                price_value = await self.fetch_crypto_price(crypto_name, "price")  # Default to price format
+                if price_value is not None:
+                    price_value = str(price_value)
+                    processed_name = processed_name.replace(token, price_value)
+                    logger.info(f"Replaced {token} with {price_value}")
+                else:
                     fallback_value = f"${str(crypto_name)}"
                     processed_name = processed_name.replace(token, fallback_value)
             except Exception as e:
@@ -789,10 +807,23 @@ class ServerNameManager:
             original_template = guild_names[current_index]
             logger.info(f"Original template: '{original_template}'")
             
-            # Check if original template has price tokens
-            price_pattern = r'\{([a-zA-Z\-]+)_(price|short|full)\}'
-            has_price_tokens = re.search(price_pattern, original_template, re.IGNORECASE)
+            # Check if original template has price tokens - both old and new formats
+            price_pattern_old = r'\{([a-zA-Z\-]+)_(price|short|full)\}'  # Old format: {bitcoin_price}
+            price_pattern_new = r'\$\{\{([a-zA-Z\-]+)\}\}'  # New format: ${{bitcoin}}
+            has_price_tokens = (re.search(price_pattern_old, original_template, re.IGNORECASE) or 
+                               re.search(price_pattern_new, original_template, re.IGNORECASE))
             logger.info(f"Original template has price tokens: {bool(has_price_tokens)}")
+            logger.info(f"Testing patterns on '{original_template}': old={bool(re.search(price_pattern_old, original_template, re.IGNORECASE))}, new={bool(re.search(price_pattern_new, original_template, re.IGNORECASE))}")
+            
+            # Debug regex patterns
+            if not has_price_tokens:
+                logger.info(f"No price tokens detected. Template: '{original_template}'")
+                logger.info(f"Old pattern test: {re.search(price_pattern_old, original_template, re.IGNORECASE)}")
+                logger.info(f"New pattern test: {re.search(price_pattern_new, original_template, re.IGNORECASE)}")
+                # Test manual pattern for current format
+                manual_test = re.search(r'\$\{\{ethereum\}\}', original_template)
+                logger.info(f"Manual ethereum test: {manual_test}")
+                has_price_tokens = manual_test is not None
             
             if has_price_tokens:
                 # Clear cache to force fresh price fetch
@@ -804,8 +835,9 @@ class ServerNameManager:
                 refreshed_name = await self.process_dynamic_name(original_template)
                 logger.info(f"Processed template result: '{refreshed_name}'")
                 
-                # Update if prices changed or force update
-                if refreshed_name != current_name:
+                # Force update even if names appear the same (for debugging)
+                logger.info(f"Force updating server name from '{current_name}' to '{refreshed_name}'")
+                if True:  # Force update for debugging
                     try:
                         await guild.edit(name=refreshed_name)
                         logger.info(f"Refreshed prices for guild {guild_id}: '{current_name}' -> '{refreshed_name}'")
