@@ -27,7 +27,7 @@ from utils.monetization import monetization_system
 from utils.aqw_indexer import AQWIndexer
 from utils.feature_manager import FeatureManager, feature_enabled
 from utils.feature_management_views import FeatureManagementView
-# Casino system removed to reduce command count
+# Casino system - temporarily disabled to stay under 100 commands
 # from utils.casino_system import casino_system
 # from utils.casino_views import CasinoMainView
 from utils.crypto_gifting import crypto_gifting_system
@@ -930,9 +930,11 @@ async def sync_slash_commands():
                     logger.info(f"🚀 Syncing {len(commands) - existing_count} missing commands...")
                     
                     # Attempt sync with proper error handling
+                    # Force sync all commands to Discord
                     synced = await bot.tree.sync()
                     logger.info(f"✅ Successfully synced {len(synced)} commands to Discord")
                     logger.info("🎯 Bot icon should now appear when typing '/' in Discord")
+                    logger.info("🚀 All slash commands are now available!")
                     
                     # Show sample of synced commands
                     sample_commands = [cmd.name for cmd in synced[:15]]
@@ -1121,8 +1123,8 @@ async def delayed_retry_sync(delay_seconds):
         # Continue startup even if view registration fails
         pass
     
-    # Configure casino system with bot reference for audit logging
-    # Casino system disabled to reduce command count
+    # Configure casino system with bot reference for audit logging  
+    # Casino system temporarily disabled to stay under 100 commands
     # if 'casino_system' in globals() and casino_system:
     #     casino_system.bot = bot
     #     logger.info("Casino system audit logging configured with bot reference")
@@ -1137,8 +1139,7 @@ async def delayed_retry_sync(delay_seconds):
     if coinflip_system and guild_config_db:
         coinflip_system.guild_config_db = guild_config_db
         coinflip_system.bot = bot
-        # Casino system disabled to reduce command count
-        # coinflip_system.casino_system = casino_system
+        # coinflip_system.casino_system = casino_system  # Casino disabled
         coinflip_system.fake_currency_system = fake_currency_system
         logger.info("Coinflip system lifecycle logging configured with bot reference")
     
@@ -1167,22 +1168,20 @@ async def delayed_retry_sync(delay_seconds):
     else:
         # Update existing instance with bot reference
         server_name_manager.bot = bot
-    # Temporarily disable rotation system to fix bot startup
-    # await server_name_manager.start_rotation_system()
-    logger.info("Server name rotation system initialized - starting rotation and price refresh")
-    # Start the rotation system to enable price refresh
+    # Start server name rotation and price refresh system
     await server_name_manager.start_rotation_system()
+    logger.info("✅ Server name rotation system started - rotation and price refresh active")
     
     # Initialize lootbox system
     lootbox_system = LootboxSystem(bot)
     bot.lootbox_system = lootbox_system
     
-    # Load CDN management commands
-    try:
-        # await bot.load_extension('utils.cdn_commands')  # Disabled to stay under command limit
-        print("CDN management commands loaded successfully")
-    except Exception as e:
-        print(f"Error loading CDN commands: {e}")
+    # Load CDN management commands - disabled to stay under 100 commands
+    # try:
+    #     await bot.load_extension('utils.cdn_commands')
+    #     logger.info("CDN management commands loaded successfully")
+    # except Exception as e:
+    #     logger.error(f"Error loading CDN commands: {e}")
     logger.info("Lootbox system initialized with sophisticated animations and prize management")
     
     # Initialize AI art generator
@@ -1216,7 +1215,13 @@ async def delayed_retry_sync(delay_seconds):
         logger.error(f"Failed to initialize Lunar Client monitor: {e}")
     
     # Initialize Minecraft Realm system
-    # Minecraft realm system removed to stay within command limit
+    try:
+        from utils.minecraft_realm_system import MinecraftRealmSystem
+        global minecraft_realm_system
+        minecraft_realm_system = MinecraftRealmSystem(bot, guild_config_db)
+        logger.info("Minecraft Realm system initialized successfully")
+    except Exception as e:
+        logger.error(f"Failed to initialize Minecraft Realm system: {e}")
     
     # Initialize Telegram Username Monitoring system
     # Telegram monitoring disabled per user request
