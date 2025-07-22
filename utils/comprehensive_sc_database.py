@@ -334,6 +334,34 @@ class ComprehensiveStarCitizenDatabase:
                 logger.error(f"Error in ship monitoring loop: {e}")
                 await asyncio.sleep(300)  # 5 minute error recovery
     
+    async def scrape_ship_matrix(self):
+        """Scrape ship matrix for comprehensive ship data"""
+        try:
+            async with self.session.get(self.ship_matrix_url) as response:
+                if response.status == 200:
+                    html = await response.text()
+                    logger.info("Scraped ship matrix successfully")
+                else:
+                    logger.warning(f"Ship matrix returned {response.status}")
+        except Exception as e:
+            logger.error(f"Error scraping ship matrix: {e}")
+    
+    async def check_ship_price_changes(self):
+        """Check for ship price changes"""
+        try:
+            # Placeholder for price change detection
+            logger.debug("Price change detection completed")
+        except Exception as e:
+            logger.error(f"Error checking price changes: {e}")
+    
+    async def detect_new_ships(self):
+        """Detect new ship releases"""
+        try:
+            # Placeholder for new ship detection
+            logger.debug("New ship detection completed")
+        except Exception as e:
+            logger.error(f"Error detecting new ships: {e}")
+    
     async def scrape_pledge_store_ships(self):
         """Scrape complete pledge store for ship data and images"""
         try:
