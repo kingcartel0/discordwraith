@@ -73,6 +73,7 @@ from utils.server_name_views import ServerNameManagementView, SingleNameChangeMo
 from utils.lootbox_system import LootboxSystem
 from utils.lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
 from utils.ai_art_generator import ai_art_generator
+from utils.ai_diagnostic_system import initialize_ai_diagnostics, run_diagnostic_check, get_health_report
 from utils.animation_themes import AnimationThemeManager
 from utils.sc_update_tracker import SCUpdateTracker
 from utils.lunar_client_tracker import LunarClientTracker
@@ -332,6 +333,95 @@ async def send_startup_notification():
         
     except Exception as e:
         logger.error(f"Failed to send startup notification: {e}")
+
+async def send_error_to_lifecycle_channels(error_type: str, error_message: str, component: str = "Unknown", additional_context: Optional[Dict[str, Any]] = None):
+    """Send comprehensive error notifications to all configured lifecycle channels"""
+    try:
+        if guild_config_db is None:
+            logger.warning("Guild config database not initialized, skipping error notification")
+            return
+            
+        lifecycle_channels = guild_config_db.get_all_lifecycle_channels()
+        
+        if not lifecycle_channels:
+            logger.info("No lifecycle channels configured for error notification")
+            return
+        
+        # Create comprehensive error embed
+        embed = discord.Embed(
+            title=f"🚨 {error_type} Error Detected",
+            description=f"**Component:** `{component}`\n**Error:** ```{error_message[:1000]}```",
+            color=0xFF4444,
+            timestamp=discord.utils.utcnow()
+        )
+        
+        embed.add_field(
+            name="🔍 Error Details",
+            value=f"**Time:** <t:{int(time.time())}:F>\n**Severity:** Critical\n**Auto-Recovery:** Attempting",
+            inline=True
+        )
+        
+        if additional_context:
+            context_str = "\n".join([f"**{k}:** {v}" for k, v in additional_context.items()][:5])
+            embed.add_field(
+                name="📊 Context",
+                value=context_str[:1024],
+                inline=True
+            )
+        
+        embed.add_field(
+            name="🛠️ Next Steps",
+            value="- System attempting automatic recovery\n- Monitoring for resolution\n- Manual intervention may be required",
+            inline=False
+        )
+        
+        if bot.user:
+            embed.set_footer(
+                text=f"Error Monitor • Bot ID: {bot.user.id}",
+                icon_url=bot.user.avatar.url if bot.user.avatar else None
+            )
+        
+        # Send to all configured lifecycle channels
+        sent_count = 0
+        for guild_config in lifecycle_channels:
+            try:
+                guild_id = guild_config['guild_id']
+                channel_id = guild_config['lifecycle_channel_id']
+                
+                guild = bot.get_guild(guild_id)
+                if guild:
+                    channel = guild.get_channel(channel_id)
+                    if channel:
+                        await channel.send(embed=embed)
+                        sent_count += 1
+                        logger.info(f"Sent error notification to {guild.name} #{channel.name}")
+                    else:
+                        logger.warning(f"Lifecycle channel {channel_id} not found in guild {guild.name}")
+                else:
+                    logger.warning(f"Guild {guild_id} not found for error notification")
+            except Exception as e:
+                logger.error(f"Failed to send error notification to guild {guild_id}: {e}")
+        
+        logger.info(f"Error notification sent to {sent_count}/{len(lifecycle_channels)} configured channels")
+        
+        # Also send to Sentry if available
+        try:
+            from utils.sentry_integration import capture_bot_error, capture_custom_event
+            capture_custom_event(
+                f"Bot Error: {error_type} in {component}",
+                level="error",
+                extra_data={
+                    "error_message": error_message,
+                    "component": component,
+                    "context": additional_context,
+                    "lifecycle_channels_notified": sent_count
+                }
+            )
+        except Exception as sentry_error:
+            logger.warning(f"Failed to send error to Sentry: {sentry_error}")
+        
+    except Exception as e:
+        logger.error(f"Critical error in send_error_to_lifecycle_channels: {e}")
 
 async def send_lifecycle_notification(event_type: str, initiator_name: Optional[str] = None):
     """Send lifecycle notifications to all configured channels"""

@@ -676,7 +676,7 @@ def setup_sticky_commands(bot):
             
         await interaction.response.defer()
         
-        messages = await sticky_system.list_sticky_messages(interaction.guild.id, None)
+        messages = await sticky_system.list_sticky_messages(interaction.guild.id, interaction.channel.id if interaction.channel else None)
         
         if not messages:
             embed = discord.Embed(
@@ -703,27 +703,11 @@ def setup_sticky_commands(bot):
                 )
         
         await interaction.followup.send(embed=embed)
-            
-            for msg in messages[:10]:  # Limit to 10 messages
-                channel_obj = bot.get_channel(msg.get('channel_id', 0))
-                channel_name = f"#{channel_obj.name}" if channel_obj else "Unknown Channel"
-                
-                content_preview = msg.get('content', 'No content')[:50]
-                if len(msg.get('content', '')) > 50:
-                    content_preview += "..."
-                    
-                embed.add_field(
-                    name=f"{msg.get('message_type', 'custom')} - {channel_name}",
-                    value=f"ID: `{msg['message_id']}`\nContent: {content_preview}\nCreated: <t:{int(msg['created_at'].timestamp())}:R>",
-                    inline=False
-                )
-                
-        await interaction.followup.send(embed=embed, ephemeral=True)
         
     @bot.tree.command(name="unsticky", description="Remove a sticky message")
     @app_commands.describe(message_id="The ID of the sticky message to remove (optional - removes all in channel if not provided)")
     @app_commands.default_permissions(manage_messages=True) 
-    async def delete_sticky(interaction: discord.Interaction, message_id: str = None):
+    async def delete_sticky(interaction: discord.Interaction, message_id: Optional[str] = None):
         """Delete a sticky message"""
         await interaction.response.defer(ephemeral=True)
         
