@@ -1184,7 +1184,7 @@ async def delayed_retry_sync(delay_seconds):
     logger.info("🌍 STARTING CITY MONITORING SYSTEM...")
     try:
         city_monitor = CityMonitor(bot, guild_config_db)
-        await city_monitor.start_city_monitoring()
+        await city_monitor.start_monitoring()
         logger.info("✅ City monitoring system started - cities will rotate every 4 minutes")
     except Exception as e:
         logger.error(f"❌ Error starting city monitoring: {e}")
@@ -1203,6 +1203,13 @@ async def delayed_retry_sync(delay_seconds):
     #     logger.info("CDN management commands loaded successfully")
     # except Exception as e:
     #     logger.error(f"Error loading CDN commands: {e}")
+    
+    # Load debug commands for testing background systems
+    try:
+        await bot.load_extension('utils.debug_commands')
+        logger.info("Debug commands loaded successfully")
+    except Exception as e:
+        logger.error(f"Error loading debug commands: {e}")
     logger.info("Lootbox system initialized with sophisticated animations and prize management")
     
     # Initialize AI art generator
@@ -1255,6 +1262,24 @@ async def delayed_retry_sync(delay_seconds):
     
     # Send startup notification
     await send_startup_notification()
+    
+    # Force start background tasks immediately after startup notification
+    logger.info("🚀 FORCING BACKGROUND TASKS TO START...")
+    try:
+        if server_name_manager:
+            logger.info("📊 Starting server name rotation system...")
+            await server_name_manager.start_rotation_system()
+            logger.info("✅ Server name rotation system started successfully")
+        
+        if city_monitor:
+            logger.info("🌍 Starting city monitoring system...")
+            await city_monitor.start_monitoring()
+            logger.info("✅ City monitoring system started successfully")
+            
+    except Exception as e:
+        logger.error(f"❌ Error force-starting background systems: {e}")
+        import traceback
+        traceback.print_exc()
 
 @bot.event
 async def on_connect():
