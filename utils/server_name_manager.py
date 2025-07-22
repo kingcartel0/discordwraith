@@ -1013,7 +1013,7 @@ class ServerNameManager:
                             logger.debug(f"Checking rotation for guild {guild_id}: mode={mode}, last_rotation={last_rotation}")
                             
                             # Check if it's time to rotate
-                            if self.should_rotate_name(last_rotation, interval_hours):
+                            if last_rotation is None or self.should_rotate_name(last_rotation, interval_hours):
                                 logger.info(f"⏰ ROTATION TIME: Guild {guild_id} interval reached ({interval_hours}h), rotating now using {mode} mode")
                                 await self.rotate_guild_name(guild_id, current_index, mode)
                             else:
@@ -1028,6 +1028,11 @@ class ServerNameManager:
     def should_rotate_name(self, last_rotation: str, interval_hours: int) -> bool:
         """Check if enough time has passed for rotation with precise timing"""
         try:
+            # If no previous rotation, always rotate
+            if last_rotation is None:
+                logger.info("No previous rotation found, allowing rotation")
+                return True
+                
             # Handle PostgreSQL timestamp format - ensure UTC timezone
             if isinstance(last_rotation, str):
                 last_time = datetime.fromisoformat(last_rotation.replace('Z', '+00:00'))
