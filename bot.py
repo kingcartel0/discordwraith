@@ -891,6 +891,22 @@ async def sync_slash_commands():
                 asyncio.create_task(sentry_ai_monitor.start_monitoring())
                 logger.info("Sentry AI Monitor started - intelligent error detection and performance analysis active")
             
+            # Initialize Star Citizen Ship Tracker
+            from utils.sc_ship_tracker import SCShipTracker
+            global sc_ship_tracker
+            sc_ship_tracker = SCShipTracker(bot)
+            await sc_ship_tracker.initialize()
+            asyncio.create_task(sc_ship_tracker.start_monitoring())
+            logger.info("Star Citizen Ship Tracker started - monitoring prices, CCUs, and warbond sales")
+            
+            # Initialize Enhanced Lunar Client Tracker
+            from utils.enhanced_lunar_tracker import EnhancedLunarTracker
+            global enhanced_lunar_tracker
+            enhanced_lunar_tracker = EnhancedLunarTracker(bot)
+            await enhanced_lunar_tracker.initialize()
+            asyncio.create_task(enhanced_lunar_tracker.start_monitoring())
+            logger.info("Enhanced Lunar Client Tracker started - monitoring shop items, status, and live updates")
+            
         except Exception as e:
             logger.error(f"Failed to start update trackers: {e}")
             if sentry_initialized:
