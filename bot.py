@@ -1235,9 +1235,6 @@ async def on_message(message):
         logger.error(f"Error handling sticky message in {message.channel.id}: {e}")
         if 'conn' in locals():
             conn.close()
-        
-    except Exception as e:
-        print(f"Error reposting sticky in {message.channel.name}: {e}")
 
 async def send_guild_join_notification(guild: discord.Guild):
     """Send notification when bot joins a server"""
@@ -3092,7 +3089,7 @@ async def set_animation_theme_command(interaction: discord.Interaction, theme_na
             ephemeral=True
         )
 
-@bot.tree.command(name="list-animation-themes", description="🎨 List all animation themes for this server")
+# @bot.tree.command(name="list-animation-themes", description="🎨 List all animation themes for this server")
 async def list_animation_themes_command(interaction: discord.Interaction):
     """List all animation themes for this server"""
     
@@ -3148,8 +3145,8 @@ async def list_animation_themes_command(interaction: discord.Interaction):
     embed.set_footer(text="Use /set-animation-theme to change the active theme")
     await interaction.followup.send(embed=embed)
 
-@bot.tree.command(name="delete-animation-theme", description="🎨 Delete an animation theme from this server")
-@app_commands.describe(theme_name="Name of the theme to delete")
+# @bot.tree.command(name="delete-animation-theme", description="🎨 Delete an animation theme from this server")
+# @app_commands.describe(theme_name="Name of the theme to delete")
 async def delete_animation_theme_command(interaction: discord.Interaction, theme_name: str):
     """Delete an animation theme from this server"""
     
@@ -3187,8 +3184,8 @@ async def delete_animation_theme_command(interaction: discord.Interaction, theme
             ephemeral=True
         )
 
-@bot.tree.command(name="preview-animation-theme", description="🎨 Preview what an animation theme will look like")
-@app_commands.describe(theme_name="Name of the theme to preview")
+# @bot.tree.command(name="preview-animation-theme", description="🎨 Preview what an animation theme will look like")
+# @app_commands.describe(theme_name="Name of the theme to preview")
 async def preview_animation_theme_command(interaction: discord.Interaction, theme_name: str):
     """Preview an animation theme"""
     
@@ -11401,7 +11398,7 @@ async def casino_events_command(interaction: discord.Interaction,
 
 # ========================= CRYPTO GIFTING COMMANDS =========================
 
-@bot.tree.command(name="crypto-gift", description="Send cryptocurrency gifts to players (Bot Managers only)")
+# @bot.tree.command(name="crypto-gift", description="Send cryptocurrency gifts to players (Bot Managers only)")
 async def crypto_gift(interaction: discord.Interaction):
     # Check license status first
     is_licensed, license_embed, license_view = check_license_status(interaction)
@@ -13365,7 +13362,7 @@ async def crypto_search_command(interaction: discord.Interaction, search_type: s
 
 # ==================== NITRO GAMBLING COMMANDS ====================
 
-@bot.tree.command(name="nitro-gambling", description="Access Discord Nitro gambling system for coinflip and number guessing games")
+# @bot.tree.command(name="nitro-gambling", description="Access Discord Nitro gambling system for coinflip and number guessing games")
 async def slash_nitro_gambling(interaction: discord.Interaction):
     """Main Nitro gambling interface"""
     # Check license enforcement first
@@ -13420,7 +13417,7 @@ async def slash_nitro_gambling(interaction: discord.Interaction):
     view = NitroGamblingView(nitro_gambling_system, casino_system, fake_currency_system)
     await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
-@bot.tree.command(name="nitro-settings", description="Configure Nitro gambling settings for your server (Bot Manager Only)")
+# @bot.tree.command(name="nitro-settings", description="Configure Nitro gambling settings for your server (Bot Manager Only)")
 async def slash_nitro_settings(interaction: discord.Interaction):
     """Configure Nitro gambling settings"""
     # Check license enforcement first
@@ -13917,8 +13914,6 @@ async def unsticky_command(interaction: discord.Interaction):
         await interaction.followup.send(
             "❌ Failed to remove sticky message. Please try again.",
             ephemeral=True
-        )and!", 
-            ephemeral=True
         )
         return
     
@@ -13976,45 +13971,7 @@ async def unsticky_command(interaction: discord.Interaction):
     except discord.HTTPException as e:
         await interaction.followup.send(f"❌ Failed to create sticky message: {e}")
 
-@bot.tree.command(name="unsticky", description="📌 Remove the sticky message from this channel")
-async def unsticky_command(interaction: discord.Interaction):
-    """Remove sticky message from current channel"""
-    # Check permissions
-    if not interaction.user.guild_permissions.manage_messages:
-        await interaction.response.send_message(
-            "❌ You need `Manage Messages` permission to use this command!", 
-            ephemeral=True
-        )
-        return
-    
-    await interaction.response.defer()
-    
-    channel_id = interaction.channel.id
-    
-    if channel_id not in sticky_messages:
-        await interaction.followup.send(
-            "❌ No sticky message found in this channel!", 
-            ephemeral=True
-        )
-        return
-    
-    # Delete sticky message
-    try:
-        sticky_msg = await interaction.channel.fetch_message(sticky_messages[channel_id]['message_id'])
-        await sticky_msg.delete()
-    except discord.NotFound:
-        pass
-    except discord.HTTPException:
-        pass
-    
-    # Remove from storage
-    del sticky_messages[channel_id]
-    
-    embed = discord.Embed(
-        title="✅ Sticky Message Removed",
-        description=f"Sticky message removed from {interaction.channel.mention}",
-        color=discord.Color.green()
-    )
+# Duplicate unsticky command removed - keeping the first one with database persistence
     
     await interaction.followup.send(embed=embed)
 
