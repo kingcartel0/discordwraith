@@ -280,7 +280,7 @@ class CityMonitor:
         await self.send_city_updates()
         logger.info(f"Rotated to city: {self.cities[self.current_city_index]['name']}")
     
-    def create_city_embed(self) -> Optional[discord.Embed]:
+    def create_city_embed(self, guild=None) -> Optional[discord.Embed]:
         """Create a Discord embed with current city information in exact format"""
         if not self.current_city_data:
             return None
@@ -289,17 +289,32 @@ class CityMonitor:
         weather = self.current_city_data.get('weather', {})
         time_info = self.current_city_data.get('time', {})
         
+        # Determine if it's day or night based on local time
+        is_daytime = self.is_daytime(time_info)
+        
+        # Set color based on day/night
+        embed_color = 0xFFD700 if is_daytime else 0x4F5D6B  # Yellow for day, blue steel grey for night
+        
         # Create embed with city title
         embed = discord.Embed(
             title=f"{city_info['flag']} **{city_info['name']}**",
             description="",
-            color=0x00ff41,  # Bright green color
+            color=embed_color,
             timestamp=datetime.utcnow()
         )
         
+        # Set server banner as image and server icon as thumbnail if guild provided
+        if guild:
+            if guild.banner:
+                embed.set_image(url=guild.banner.url)
+            if guild.icon:
+                embed.set_thumbnail(url=guild.icon.url)
+        
         # Left column - Local Time (matching São Paulo format)
         if time_info:
-            time_field = f"🕐 **Local Time**\n"
+            # Use custom day/night emojis
+            time_emoji = "<:daytime:1396940729879756850>" if is_daytime else "<:nighttime:1396940719658369104>"
+            time_field = f"{time_emoji} **Local Time**\n"
             time_field += f"**{time_info.get('time_12h', 'N/A')}**\n"
             time_field += f"**{time_info.get('day', 'N/A')}, {time_info.get('date', 'N/A')}**"
             
@@ -352,10 +367,24 @@ class CityMonitor:
         
         return embed
     
+    def is_daytime(self, time_info: Dict[str, Any]) -> bool:
+        """Determine if it's daytime based on the local time (6 AM - 6 PM is daytime)"""
+        if not time_info or not time_info.get('time_24h'):
+            return True  # Default to daytime
+        
+        try:
+            time_24h = time_info.get('time_24h', '12:00')
+            hour = int(time_24h.split(':')[0])
+            # Daytime is 6 AM to 6 PM (6-17 in 24h format)
+            return 6 <= hour < 18
+        except (ValueError, IndexError):
+            return True  # Default to daytime on error
+    
     async def send_city_updates(self):
         """Send city updates to all monitoring channels"""
-        embed = self.create_city_embed()
-        if not embed:
+        # Get base embed without guild-specific customization first
+        base_embed = self.create_city_embed()
+        if not base_embed:
             return
             
         try:
@@ -370,6 +399,11 @@ class CityMonitor:
                         
                     channel = guild.get_channel(channel_id)
                     if not channel:
+                        continue
+                    
+                    # Create guild-specific embed with server banner and icon
+                    guild_embed = self.create_city_embed(guild)
+                    if not guild_embed:
                         continue
                     
                     # Try to edit existing message, or send new one
@@ -389,11 +423,11 @@ class CityMonitor:
                             try:
                                 # Try to edit existing message
                                 message = await channel.fetch_message(message_id)
-                                await message.edit(embed=embed)
+                                await message.edit(embed=guild_embed)
                                 logger.debug(f"Edited existing city message for guild {guild_id}")
                             except (discord.NotFound, discord.HTTPException):
                                 # Message not found or can't edit, send new one
-                                new_message = await channel.send(embed=embed)
+                                new_message = await channel.send(embed=guild_embed)
                                 # Update database with new message ID
                                 conn = psycopg2.connect(os.getenv('DATABASE_URL'))
                                 cur = conn.cursor()
@@ -403,7 +437,7 @@ class CityMonitor:
                                 conn.close()
                         else:
                             # No existing message, send new one and store ID
-                            new_message = await channel.send(embed=embed)
+                            new_message = await channel.send(embed=guild_embed)
                             conn = psycopg2.connect(os.getenv('DATABASE_URL'))
                             cur = conn.cursor()
                             cur.execute("""INSERT INTO city_monitoring_messages (guild_id, channel_id, message_id, last_updated) 
