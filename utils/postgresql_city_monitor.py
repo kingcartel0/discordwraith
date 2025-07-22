@@ -414,8 +414,8 @@ class PostgreSQLCityMonitor:
                 logger.warning("Could not find status channel")
                 return
             
-            # Update or create sticky message
-            await self.update_or_create_sticky(guild.id, channel.id, embed, "city_monitor")
+            # Update or create city monitoring message (direct Discord message, not sticky system)
+            await self.update_or_create_city_message(guild.id, channel.id, embed)
             
         except Exception as e:
             logger.error(f"Error updating sticky message: {e}")
@@ -435,17 +435,17 @@ class PostgreSQLCityMonitor:
         }
         return weather_emojis.get(weather_main, '🌤️')
         
-    async def update_or_create_sticky(self, guild_id: int, channel_id: int, embed: discord.Embed, message_type: str):
-        """Update existing sticky message or create new one"""
+    async def update_or_create_city_message(self, guild_id: int, channel_id: int, embed: discord.Embed):
+        """Update existing city monitoring message or create new one (separate from sticky system)"""
         try:
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor(cursor_factory=RealDictCursor)
             
-            # Check for existing sticky message
+            # Check for existing city monitoring message ID in separate table
             cur.execute("""
-                SELECT message_id FROM sticky_messages 
-                WHERE guild_id = %s AND channel_id = %s AND message_type = %s AND is_active = true
-            """, (guild_id, channel_id, message_type))
+                SELECT message_id FROM city_monitoring_messages 
+                WHERE guild_id = %s AND channel_id = %s
+            """, (guild_id, channel_id))
             
             result = cur.fetchone()
             channel = self.bot.get_channel(channel_id)
@@ -458,52 +458,48 @@ class PostgreSQLCityMonitor:
                     
                     # Update timestamp in database
                     cur.execute("""
-                        UPDATE sticky_messages 
-                        SET last_updated = CURRENT_TIMESTAMP, embed_data = %s
+                        UPDATE city_monitoring_messages 
+                        SET last_updated = CURRENT_TIMESTAMP
                         WHERE message_id = %s
-                    """, (Json(embed.to_dict()), result['message_id']))
+                    """, (result['message_id'],))
                     
-                    logger.info(f"Updated sticky message {result['message_id']} in #{channel.name}")
+                    logger.info(f"Updated city monitoring message {result['message_id']} in #{channel.name}")
                     
                 except discord.NotFound:
                     # Message was deleted, create new one
-                    await self.create_new_sticky(cur, guild_id, channel_id, channel, embed, message_type)
+                    await self.create_new_city_message(cur, guild_id, channel_id, channel, embed)
                     
             else:
-                # Create new sticky message
+                # Create new city monitoring message
                 if channel:
-                    await self.create_new_sticky(cur, guild_id, channel_id, channel, embed, message_type)
+                    await self.create_new_city_message(cur, guild_id, channel_id, channel, embed)
             
             conn.commit()
             cur.close() 
             conn.close()
             
         except Exception as e:
-            logger.error(f"Error updating sticky message: {e}")
+            logger.error(f"Error updating city monitoring message: {e}")
             
-    async def create_new_sticky(self, cur, guild_id: int, channel_id: int, channel: discord.TextChannel, embed: discord.Embed, message_type: str):
-        """Create new sticky message"""
+    async def create_new_city_message(self, cur, guild_id: int, channel_id: int, channel: discord.TextChannel, embed: discord.Embed):
+        """Create new city monitoring message"""
         try:
-            # Deactivate old sticky messages of same type
-            cur.execute("""
-                UPDATE sticky_messages 
-                SET is_active = false 
-                WHERE guild_id = %s AND channel_id = %s AND message_type = %s
-            """, (guild_id, channel_id, message_type))
-            
             # Send new message
             message = await channel.send(embed=embed)
             
             # Store in database
             cur.execute("""
-                INSERT INTO sticky_messages (guild_id, channel_id, message_id, message_type, embed_data)
-                VALUES (%s, %s, %s, %s, %s)
-            """, (guild_id, channel_id, message.id, message_type, Json(embed.to_dict())))
+                INSERT INTO city_monitoring_messages (guild_id, channel_id, message_id, last_updated)
+                VALUES (%s, %s, %s, CURRENT_TIMESTAMP)
+                ON CONFLICT (guild_id, channel_id) DO UPDATE SET
+                    message_id = EXCLUDED.message_id,
+                    last_updated = CURRENT_TIMESTAMP
+            """, (guild_id, channel_id, message.id))
             
-            logger.info(f"Created new sticky message {message.id} in #{channel.name}")
+            logger.info(f"Created new city monitoring message {message.id} in #{channel.name}")
             
         except Exception as e:
-            logger.error(f"Error creating new sticky message: {e}")
+            logger.error(f"Error creating new city monitoring message: {e}")
             
     async def stop_monitoring(self):
         """Stop the monitoring system"""
