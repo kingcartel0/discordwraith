@@ -909,10 +909,10 @@ async def on_ready():
     # Create background task to start systems
     asyncio.create_task(force_start_backgrounds())
     
-    # Wait a bit then try to sync commands
-    logger.info("Attempting delayed command sync...")
-    await asyncio.sleep(5)  # Wait 5 seconds
-    await sync_slash_commands()
+    # Wait longer before attempting command sync to avoid immediate rate limits
+    logger.info("Scheduling delayed command sync to avoid rate limits...")
+    await asyncio.sleep(30)  # Wait 30 seconds for other bots to finish
+    await sync_slash_commands_with_backoff()
 
 async def delayed_command_sync():
     """Sync commands after rate limit resolves"""
@@ -922,6 +922,90 @@ async def delayed_command_sync():
     
     logger.info("Rate limit resolved, syncing commands...")
     await sync_slash_commands()
+
+async def sync_slash_commands_with_backoff():
+    """Intelligent command sync with progressive backoff strategy"""
+    try:
+        logger.info("🔄 Starting intelligent command sync with backoff...")
+        
+        commands = bot.tree.get_commands()
+        logger.info(f"📋 Bot has {len(commands)} commands registered locally")
+        
+        if len(commands) == 0:
+            logger.error("❌ No commands found in local tree")
+            return
+            
+        # Check current Discord commands with retry logic
+        for attempt in range(3):
+            try:
+                existing = await bot.tree.fetch_commands()
+                existing_count = len(existing)
+                logger.info(f"📊 Discord has {existing_count} commands, local has {len(commands)}")
+                break
+            except discord.HTTPException as e:
+                if e.status == 429:
+                    wait_time = 2 ** attempt * 30  # 30s, 60s, 120s
+                    logger.warning(f"Rate limited on fetch, waiting {wait_time}s (attempt {attempt + 1}/3)")
+                    await asyncio.sleep(wait_time)
+                    if attempt == 2:
+                        logger.error("Failed to fetch commands after 3 attempts, aborting sync")
+                        return
+                else:
+                    raise
+        
+        if existing_count >= len(commands):
+            logger.info("✅ All commands already synced with Discord")
+            return
+            
+        logger.info(f"🚀 Need to sync {len(commands) - existing_count} missing commands...")
+        
+        # Progressive sync approach with longer delays
+        for attempt in range(3):
+            try:
+                # Longer delay before sync attempt
+                delay = 2 ** attempt * 10  # 10s, 20s, 40s
+                logger.info(f"⏳ Waiting {delay} seconds before sync attempt {attempt + 1}/3...")
+                await asyncio.sleep(delay)
+                
+                logger.info(f"🔄 Attempting command sync (try {attempt + 1}/3)...")
+                synced = await bot.tree.sync()
+                
+                logger.info(f"✅ Successfully synced {len(synced)} commands to Discord")
+                logger.info("🎯 Bot icon should now appear when typing '/' in Discord")
+                
+                # Show sample of synced commands
+                sample_commands = [cmd.name for cmd in synced[:10]]
+                logger.info(f"Sample commands: {', '.join(sample_commands)}")
+                if len(synced) > 10:
+                    logger.info(f"... and {len(synced) - 10} more commands")
+                return
+                
+            except discord.HTTPException as e:
+                if e.status == 429:
+                    retry_after = int(e.response.headers.get('retry-after', '120'))
+                    logger.warning(f"⏳ Rate limited on attempt {attempt + 1}/3 - Discord wants {retry_after}s delay")
+                    
+                    if attempt == 2:  # Last attempt
+                        logger.error(f"❌ All sync attempts failed due to rate limiting")
+                        logger.info("🤖 Bot will continue running. Commands may not be available immediately.")
+                        logger.info(f"💡 Discord requested {retry_after}s wait. Commands will sync automatically later.")
+                        return
+                    else:
+                        # Wait the requested time plus some buffer
+                        wait_time = retry_after + 30
+                        logger.info(f"⏳ Waiting {wait_time}s before next attempt...")
+                        await asyncio.sleep(wait_time)
+                else:
+                    logger.error(f"❌ HTTP error during sync attempt {attempt + 1}: {e}")
+                    if attempt == 2:
+                        return
+            except Exception as e:
+                logger.error(f"❌ Sync attempt {attempt + 1} failed: {e}")
+                if attempt == 2:
+                    return
+                    
+    except Exception as e:
+        logger.error(f"Error in intelligent command sync: {e}")
 
 async def sync_slash_commands():
     """Smart command sync with rate limit handling"""
@@ -939,10 +1023,12 @@ async def sync_slash_commands():
                 logger.info(f"📊 Discord has {existing_count} commands, local has {len(commands)}")
                 
                 if existing_count < len(commands):
-                    logger.info(f"🚀 Syncing {len(commands) - existing_count} missing commands...")
+                    logger.info(f"🚀 Attempting to sync {len(commands) - existing_count} missing commands...")
+                    
+                    # Add a small delay before sync to reduce rate limit probability
+                    await asyncio.sleep(2)
                     
                     # Attempt sync with proper error handling
-                    # Force sync all commands to Discord
                     synced = await bot.tree.sync()
                     logger.info(f"✅ Successfully synced {len(synced)} commands to Discord")
                     logger.info("🎯 Bot icon should now appear when typing '/' in Discord")
@@ -959,10 +1045,10 @@ async def sync_slash_commands():
                     
             except discord.HTTPException as e:
                 if e.status == 429:
-                    retry_after = e.response.headers.get('retry-after', '60')
-                    logger.warning(f"⏳ Rate limited - retrying in {retry_after} seconds")
-                    # Schedule retry
-                    asyncio.create_task(delayed_retry_sync(int(retry_after)))
+                    retry_after = int(e.response.headers.get('retry-after', '60'))
+                    logger.warning(f"⏳ Rate limited - scheduling retry in {retry_after} seconds")
+                    # Only schedule ONE retry to prevent loops
+                    asyncio.create_task(delayed_retry_sync(retry_after, max_retries=3))
                 else:
                     logger.error(f"❌ HTTP error during sync: {e}")
             except Exception as e:
@@ -973,17 +1059,36 @@ async def sync_slash_commands():
     except Exception as e:
         logger.error(f"Error in command sync: {e}")
 
-async def delayed_retry_sync(delay_seconds):
-    """Retry command sync after delay"""
-    logger.info(f"⏳ Waiting {delay_seconds} seconds before retry...")
+async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
+    """Retry command sync after delay with retry limit"""
+    if current_retry >= max_retries:
+        logger.error(f"❌ Max retries ({max_retries}) reached for command sync. Giving up.")
+        logger.info("🤖 Bot will continue running without command sync. Commands may not be available.")
+        return
+    
+    logger.info(f"⏳ Waiting {delay_seconds} seconds before retry {current_retry + 1}/{max_retries}...")
     await asyncio.sleep(delay_seconds)
     
     try:
-        logger.info("🔄 Retrying command sync...")
+        logger.info(f"🔄 Retrying command sync (attempt {current_retry + 1}/{max_retries})...")
         synced = await bot.tree.sync()
         logger.info(f"✅ Retry successful: {len(synced)} commands synced")
+        logger.info("🎯 Command sync completed successfully!")
+    except discord.HTTPException as e:
+        if e.status == 429:
+            retry_after = int(e.response.headers.get('retry-after', '60'))
+            # Apply exponential backoff: multiply delay by 1.5
+            new_delay = min(retry_after * 1.5, 600)  # Cap at 10 minutes
+            logger.warning(f"⏳ Still rate limited (attempt {current_retry + 1}/{max_retries}) - waiting {new_delay:.0f} seconds")
+            # Schedule another retry with exponential backoff
+            asyncio.create_task(delayed_retry_sync(int(new_delay), max_retries, current_retry + 1))
+            return  # Return early to avoid initializing background systems multiple times
+        else:
+            logger.error(f"❌ HTTP error during retry {current_retry + 1}: {e}")
+            return  # Don't initialize background systems on failure
     except Exception as e:
-        logger.error(f"❌ Retry failed: {e}")
+        logger.error(f"❌ Retry {current_retry + 1} failed: {e}")
+        return  # Don't initialize background systems on failure
     
     # Start background cleanup task
     cleanup_expired_codes.start()
