@@ -894,6 +894,21 @@ async def on_ready():
     bot.tree.on_error = on_app_command_error
     logger.info("Feature toggle command interception system activated")
     
+    # Force start background systems immediately - bypassing on_ready delay
+    logger.info("🚀 BYPASSING ON_READY - FORCE STARTING BACKGROUND SYSTEMS...")
+    async def force_start_backgrounds():
+        try:
+            from utils.force_background_start import force_start_background_systems
+            await force_start_background_systems(bot, guild_config_db)
+            logger.info("✅ Background systems force started successfully")
+        except Exception as e:
+            logger.error(f"❌ Error force starting background systems: {e}")
+            import traceback
+            traceback.print_exc()
+    
+    # Create background task to start systems
+    asyncio.create_task(force_start_backgrounds())
+    
     # Wait for potential rate limits to resolve before syncing commands
     if bot.is_ws_ratelimited():
         logger.info("Waiting for rate limit to resolve before syncing commands...")
