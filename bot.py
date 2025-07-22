@@ -1469,6 +1469,14 @@ async def on_interaction(interaction: discord.Interaction):
             logger.warning(f"Interaction {interaction.id} is expired (age: {current_time - interaction_time:.1f}s)")
             return
         
+        # Log interaction details for debugging
+        logger.info(f"Received interaction: type={interaction.type}, id={interaction.id}, user={interaction.user}")
+        if hasattr(interaction, 'command') and interaction.command:
+            logger.info(f"Command interaction: {interaction.command.name}")
+        elif interaction.type == discord.InteractionType.component:
+            custom_id = getattr(interaction.data, 'custom_id', None)
+            logger.info(f"Component interaction: custom_id={custom_id}")
+        
         # Handle unknown interactions by attempting to route them manually
         if interaction.type == discord.InteractionType.component:
             custom_id = getattr(interaction.data, 'custom_id', None)
@@ -1604,6 +1612,21 @@ async def on_interaction(interaction: discord.Interaction):
             elif custom_id:
                 logger.warning(f"Unhandled interaction with custom_id: {custom_id}")
         
+        # Handle unknown application commands
+        if interaction.type == discord.InteractionType.application_command:
+            command_name = getattr(interaction.data, 'name', 'unknown')
+            logger.warning(f"Unknown application command: {command_name}")
+            
+            # Try to handle it gracefully
+            try:
+                await interaction.response.send_message(
+                    f"⚠️ The command `/{command_name}` is not recognized. The bot may be restarting or updating. Please try again in a moment.",
+                    ephemeral=True
+                )
+            except:
+                pass
+            return
+        
         # This event is automatically called for all interactions
         # Discord.py handles the routing to appropriate handlers
         pass
@@ -1620,16 +1643,22 @@ async def on_interaction(interaction: discord.Interaction):
         if e.status == 404:
             logger.warning(f"Interaction {interaction.id} not found (404)")
         elif e.status == 400 and "10062" in str(e):
-            logger.warning(f"Unknown interaction {interaction.id} (10062) - attempting manual routing")
-            # Try manual routing for unknown interactions
-            pass
+            logger.warning(f"Unknown interaction {interaction.id} (10062) - bot may need restart")
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        "⚠️ Unknown interaction received. The bot may be updating. Please try again.",
+                        ephemeral=True
+                    )
+            except:
+                pass
         else:
             logger.error(f"HTTP error in interaction {interaction.id}: {e}")
     except Exception as e:
         # Log unexpected interaction errors but don't crash
         logger.error(f"Unexpected interaction error {interaction.id}: {type(e).__name__}: {e}")
         try:
-            if not interaction.response.is_done() and interaction.is_expired() == False:
+            if not interaction.response.is_done() and not hasattr(interaction, 'is_expired') or not interaction.is_expired():
                 await interaction.response.send_message(
                     "An error occurred processing this interaction. Please try again.",
                     ephemeral=True
@@ -3793,6 +3822,83 @@ async def slash_prize_confirmations(interaction: discord.Interaction):
             color=discord.Color.red()
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
+
+@bot.tree.command(name="debug-interaction", description="🔍 Debug interaction and application info (Bot Managers only)")
+async def debug_interaction_command(interaction: discord.Interaction):
+    """Debug interaction issues and application information"""
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can use debug commands.",
+            color=discord.Color.red()
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        app_info = await bot.application_info()
+        
+        embed = discord.Embed(
+            title="🔍 Bot Debug Information",
+            description="Current bot and application status",
+            color=0x00ff00
+        )
+        
+        embed.add_field(
+            name="🤖 Bot Information",
+            value=f"**Name:** {bot.user.name}\n"
+                  f"**ID:** {bot.user.id}\n"
+                  f"**Application ID:** {bot.application_id}\n"
+                  f"**Discriminator:** {bot.user.discriminator}",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="📊 Application Info",
+            value=f"**App Name:** {app_info.name}\n"
+                  f"**Owner:** {app_info.owner}\n"
+                  f"**Public:** {app_info.bot_public}\n"
+                  f"**Code Grant Required:** {app_info.bot_require_code_grant}",
+            inline=False
+        )
+        
+        # Check commands
+        local_commands = bot.tree.get_commands()
+        try:
+            discord_commands = await bot.tree.fetch_commands()
+        except Exception as e:
+            discord_commands = []
+            logger.error(f"Failed to fetch Discord commands: {e}")
+        
+        embed.add_field(
+            name="📋 Commands Status",
+            value=f"**Local Commands:** {len(local_commands)}\n"
+                  f"**Discord Commands:** {len(discord_commands)}\n"
+                  f"**Guilds:** {len(bot.guilds)}",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="🔧 Troubleshooting",
+            value="• Check Discord Developer Portal\n"
+                  "• Verify bot token matches application\n"
+                  "• Clear interaction endpoint URL if set\n"
+                  "• Wait for Discord cache to update (up to 1 hour)",
+            inline=False
+        )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        error_embed = discord.Embed(
+            title="❌ Debug Failed",
+            description=f"An error occurred during debugging: {e}",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
 
 @bot.tree.command(name="force-cache-clear", description="🧹 Force clear all Discord caches immediately (Bot Managers only)")
 async def force_cache_clear_command(interaction: discord.Interaction):
