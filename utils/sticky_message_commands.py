@@ -283,27 +283,67 @@ class StickyMessageSystem:
             logger.error(f"Error handling sticky repost: {e}")
 
     async def restore_sticky_messages_on_startup(self):
-        """Restore sticky messages when bot starts"""
+        """Restore all sticky messages when bot starts"""
         try:
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
 
-            cur.execute("SELECT channel_id, guild_id, content FROM sticky_messages")
+            cur.execute("SELECT channel_id, content, embed_data FROM sticky_messages")
             results = cur.fetchall()
-            conn.close()
 
-            for channel_id, guild_id, content in results:
+            for channel_id, content, embed_data in results:
                 try:
-                    # Recreate sticky message with current time styling
-                    await self.create_sticky_message(guild_id, channel_id, content)
-                    logger.info(f"Restored sticky message in channel {channel_id}")
+                    channel = self.bot.get_channel(channel_id)
+                    if channel:
+                        embed = discord.Embed.from_dict(embed_data)
+                        await channel.send(embed=embed)
+                        logger.info(f"Restored sticky message in #{channel.name}")
                 except Exception as e:
-                    logger.error(f"Failed to restore sticky in channel {channel_id}: {e}")
+                    logger.error(f"Failed to restore sticky message in channel {channel_id}: {e}")
 
-            logger.info(f"Restored {len(results)} sticky messages")
+            conn.close()
+            logger.info("Sticky message restoration completed")
+
+            # Start city monitoring integration
+            await self.initialize_city_monitoring()
 
         except Exception as e:
             logger.error(f"Error restoring sticky messages: {e}")
+            if 'conn' in locals():
+                conn.close()
+
+    async def initialize_city_monitoring(self):
+        """Initialize city monitoring for configured channels"""
+        try:
+            # Import here to avoid circular imports
+            from utils.city_monitor import CityMonitor
+
+            conn = psycopg2.connect(DATABASE_URL)
+            cur = conn.cursor()
+
+            # Get guilds with city monitoring enabled
+            cur.execute("""
+                SELECT guild_id, updates_channel_id 
+                FROM guild_config 
+                WHERE updates_channel_id IS NOT NULL
+            """)
+
+            monitoring_guilds = cur.fetchall()
+            conn.close()
+
+            if monitoring_guilds:
+                # Initialize city monitor if not already done
+                if not hasattr(self.bot, 'city_monitor') or not self.bot.city_monitor:
+                    from utils.guild_config import GuildConfigDatabase
+                    guild_config_db = GuildConfigDatabase()
+                    self.bot.city_monitor = CityMonitor(self.bot, guild_config_db)
+                    await self.bot.city_monitor.start_monitoring()
+                    logger.info("City monitoring system initialized and started")
+
+                logger.info(f"City monitoring enabled for {len(monitoring_guilds)} guilds")
+
+        except Exception as e:
+            logger.error(f"Error initializing city monitoring: {e}")
 
 def setup_sticky_commands(bot):
     """Setup sticky message slash commands"""
@@ -456,13 +496,13 @@ def setup_sticky_commands(bot):
     async def delete_sticky(interaction: discord.Interaction, message_id: Optional[str] = None):
         """Delete a sticky message"""
         await interaction.response.defer(ephemeral=True)
-        
+
         if message_id:
             # Remove specific sticky message
             try:
                 msg_id = int(message_id)
                 success, result = await sticky_system.delete_sticky_message(msg_id)
-                
+
                 if success:
                     embed = discord.Embed(
                         title="✅ Sticky Message Removed",
@@ -485,7 +525,7 @@ def setup_sticky_commands(bot):
             # Remove all sticky messages in current channel
             try:
                 removed_count = await sticky_system.remove_all_sticky_in_channel(interaction.guild_id, interaction.channel_id)
-                
+
                 if removed_count > 0:
                     embed = discord.Embed(
                         title="✅ Sticky Messages Removed",
@@ -504,9 +544,9 @@ def setup_sticky_commands(bot):
                     description=f"Error: {e}",
                     color=discord.Color.red()
                 )
-            
+
         await interaction.followup.send(embed=embed, ephemeral=True)
-    
+
     return sticky_system
 
 # Add method to remove all sticky messages in channel
@@ -515,19 +555,19 @@ async def remove_all_sticky_in_channel(self, guild_id: int, channel_id: int):
     try:
         conn = psycopg2.connect(self.database_url)
         cur = conn.cursor(cursor_factory=RealDictCursor)
-        
+
         # Get all active sticky messages in channel
         cur.execute("""
             SELECT message_id FROM sticky_messages 
             WHERE guild_id = %s AND channel_id = %s AND is_active = true
         """, (guild_id, channel_id))
-        
+
         messages = cur.fetchall()
-        
+
         # Delete Discord messages
         channel = self.bot.get_channel(channel_id)
         deleted_count = 0
-        
+
         if channel:
             for msg_record in messages:
                 try:
@@ -538,21 +578,21 @@ async def remove_all_sticky_in_channel(self, guild_id: int, channel_id: int):
                     pass  # Already deleted
                 except discord.Forbidden:
                     pass  # No permission
-                    
+
         # Deactivate in database
         cur.execute("""
             UPDATE sticky_messages 
             SET is_active = false 
             WHERE guild_id = %s AND channel_id = %s
         """, (guild_id, channel_id))
-        
+
         conn.commit()
         cur.close()
         conn.close()
-        
+
         logger.info(f"Removed {len(messages)} sticky messages from channel {channel_id}")
         return len(messages)
-        
+
     except Exception as e:
         logger.error(f"Error removing sticky messages from channel: {e}")
         return 0
@@ -564,42 +604,42 @@ async def handle_message_event(self, message):
     """Handle new messages to trigger sticky reposting"""
     if message.author.bot:
         return
-        
+
     channel_id = message.channel.id
     guild_id = message.guild.id if message.guild else None
-    
+
     if not guild_id:
         return
-        
+
     # Check if channel has sticky messages
     sticky_messages = await self.get_active_sticky_messages(guild_id, channel_id)
     if not sticky_messages:
         return
-        
+
     # Increment message counter
     if channel_id not in self.message_counters:
         self.message_counters[channel_id] = 0
-        
+
     self.message_counters[channel_id] += 1
-    
+
     # Check if we should repost sticky messages
     if self.message_counters[channel_id] >= self.sticky_trigger_count:
         await self.repost_sticky_messages(sticky_messages, message.channel)
         self.message_counters[channel_id] = 0
-        
+
 StickyMessageSystem.handle_message_event = handle_message_event
 
 async def handle_message_delete(self, message):
     """Handle message deletions to check if sticky message was deleted"""
     if not message.guild:
         return
-        
+
     # Check if deleted message was a sticky message
     sticky_msg = await self.get_sticky_by_message_id(message.id)
     if sticky_msg:
         # Repost the sticky message immediately
         await self.repost_single_sticky(sticky_msg, message.channel)
-        
+
 StickyMessageSystem.handle_message_delete = handle_message_delete
 
 async def get_active_sticky_messages(self, guild_id: int, channel_id: int):
@@ -607,23 +647,23 @@ async def get_active_sticky_messages(self, guild_id: int, channel_id: int):
     try:
         conn = psycopg2.connect(self.database_url)
         cur = conn.cursor(cursor_factory=RealDictCursor)
-        
+
         cur.execute("""
             SELECT * FROM sticky_messages 
             WHERE guild_id = %s AND channel_id = %s AND is_active = true
             ORDER BY created_at ASC
         """, (guild_id, channel_id))
-        
+
         results = cur.fetchall()
         cur.close()
         conn.close()
-        
+
         return results
-        
+
     except Exception as e:
         logger.error(f"Error getting active sticky messages: {e}")
         return []
-        
+
 StickyMessageSystem.get_active_sticky_messages = get_active_sticky_messages
 
 async def get_sticky_by_message_id(self, message_id: int):
@@ -631,18 +671,18 @@ async def get_sticky_by_message_id(self, message_id: int):
     try:
         conn = psycopg2.connect(self.database_url)
         cur = conn.cursor(cursor_factory=RealDictCursor)
-        
+
         cur.execute("""
             SELECT * FROM sticky_messages 
             WHERE message_id = %s AND is_active = true
         """, (message_id,))
-        
+
         result = cur.fetchone()
         cur.close()
         conn.close()
-        
+
         return result
-        
+
     except Exception as e:
         logger.error(f"Error getting sticky by message ID: {e}")
         return None
@@ -653,7 +693,7 @@ async def repost_sticky_messages(self, sticky_messages, channel):
     """Repost all sticky messages in a channel"""
     for sticky in sticky_messages:
         await self.repost_single_sticky(sticky, channel)
-        
+
 StickyMessageSystem.repost_sticky_messages = repost_sticky_messages
 
 async def repost_single_sticky(self, sticky_record, channel):
@@ -668,33 +708,33 @@ async def repost_single_sticky(self, sticky_record, channel):
                 pass  # Message already deleted
             except discord.Forbidden:
                 logger.warning(f"No permission to delete sticky message in #{channel.name}")
-                
+
         # Send new sticky message
         content = sticky_record.get('content')
         embed_data = sticky_record.get('embed_data')
-        
+
         if embed_data:
             embed = discord.Embed.from_dict(embed_data)
             new_message = await channel.send(content=content, embed=embed)
         else:
             new_message = await channel.send(content=content)
-            
+
         # Update database with new message ID and increment repost count
         conn = psycopg2.connect(self.database_url)
         cur = conn.cursor()
-        
+
         cur.execute("""
             UPDATE sticky_messages 
             SET message_id = %s, last_updated = CURRENT_TIMESTAMP, repost_count = repost_count + 1
             WHERE id = %s
         """, (new_message.id, sticky_record['id']))
-        
+
         conn.commit()
         cur.close()
         conn.close()
-        
+
         logger.info(f"Reposted sticky message in #{channel.name}")
-        
+
     except Exception as e:
         logger.error(f"Error reposting sticky message: {e}")
 
@@ -704,27 +744,25 @@ def setup_event_listeners(self):
     """Setup event listeners for message monitoring"""
     original_on_message = self.bot.on_message if hasattr(self.bot, 'on_message') else None
     original_on_message_delete = self.bot.on_message_delete if hasattr(self.bot, 'on_message_delete') else None
-    
+
     async def on_message(message):
         # Call original handler first if it exists
         if original_on_message:
             await original_on_message(message)
-            
+
         # Then handle sticky message logic
         await self.handle_message_event(message)
-        
+
     async def on_message_delete(message):
         # Call original handler first if it exists  
         if original_on_message_delete:
             await original_on_message_delete(message)
-            
+
         # Then handle sticky message deletion
         await self.handle_message_delete(message)
-        
+
     # Replace bot event handlers
     self.bot.on_message = on_message
     self.bot.on_message_delete = on_message_delete
 
 StickyMessageSystem.setup_event_listeners = setup_event_listeners
-
-```
