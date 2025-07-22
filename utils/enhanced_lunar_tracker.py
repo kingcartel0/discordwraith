@@ -295,7 +295,7 @@ class EnhancedLunarTracker:
                 
                 embed.set_author(
                     name="Lunar Client Shop Update",
-                    icon_url=self.lunar_images['logo']
+                    icon_url='https://cdn.discordapp.com/avatars/787348054977290250/a_d7d50dd6b2e23ed8ab78b81db5b6de5e.gif'
                 )
                 
                 embed.set_image(url=self.lunar_images['shop_banner'])
@@ -452,10 +452,10 @@ class EnhancedLunarTracker:
             
             embed.set_author(
                 name="Lunar Client Status Monitor",
-                icon_url=self.lunar_images['logo']
+                icon_url='https://cdn.discordapp.com/avatars/787348054977290250/a_d7d50dd6b2e23ed8ab78b81db5b6de5e.gif'
             )
             
-            embed.set_thumbnail(url=self.lunar_images['logo'])
+            embed.set_thumbnail(url='https://cdn.discordapp.com/avatars/787348054977290250/a_d7d50dd6b2e23ed8ab78b81db5b6de5e.gif')
             embed.set_image(url=self.lunar_images['status_banner'])
             
             # Add service status fields
@@ -616,7 +616,7 @@ class EnhancedLunarTracker:
             
             embed.set_author(
                 name="Lunar Client Status Monitor",
-                icon_url=self.lunar_images['logo']
+                icon_url='https://cdn.discordapp.com/avatars/787348054977290250/a_d7d50dd6b2e23ed8ab78b81db5b6de5e.gif'
             )
             
             message = await channel.send(embed=embed)
