@@ -108,6 +108,13 @@ class PostgreSQLCityMonitor:
         
         logger.info("Starting PostgreSQL City Monitor - 10min rotation, 2min data updates")
         
+        # Immediately update with current city on startup
+        try:
+            await self.update_current_city_data()
+            logger.info("Initial city monitoring update completed")
+        except Exception as e:
+            logger.error(f"Error in initial city update: {e}")
+        
         # Start data update task (every 2 minutes)
         asyncio.create_task(self.data_update_loop())
         
@@ -196,6 +203,10 @@ class PostgreSQLCityMonitor:
                 await self.update_sticky_message(city, weather_data, airport_data)
                 
                 logger.info(f"Updated data for {city['name']} - Weather: {weather_data.get('weather', [{}])[0].get('main', 'N/A')}")
+            else:
+                logger.warning(f"No weather data received for {city['name']}")
+                # Still update with cached/default data
+                await self.update_sticky_message(city, {}, airport_data)
                 
         except Exception as e:
             logger.error(f"Error updating current city data: {e}")
@@ -296,11 +307,19 @@ class PostgreSQLCityMonitor:
             time_str = f"{time_emoji} {current_time.strftime('%H:%M')}"
             
             # Weather information
-            temp = weather_data.get('main', {}).get('temp', 0)
-            feels_like = weather_data.get('main', {}).get('feels_like', 0)
-            humidity = weather_data.get('main', {}).get('humidity', 0)
-            weather_desc = weather_data.get('weather', [{}])[0].get('description', 'Unknown').title()
-            weather_icon = self.get_weather_emoji(weather_data.get('weather', [{}])[0].get('main', ''))
+            if weather_data:
+                temp = weather_data.get('main', {}).get('temp', 0)
+                feels_like = weather_data.get('main', {}).get('feels_like', 0)
+                humidity = weather_data.get('main', {}).get('humidity', 0)
+                weather_desc = weather_data.get('weather', [{}])[0].get('description', 'Unknown').title()
+                weather_icon = self.get_weather_emoji(weather_data.get('weather', [{}])[0].get('main', ''))
+            else:
+                # Use default values when no weather data
+                temp = 20
+                feels_like = 20
+                humidity = 50
+                weather_desc = "Data Unavailable"
+                weather_icon = "🌤️"
             
             # Create embed
             embed = discord.Embed(
