@@ -791,14 +791,8 @@ async def sync_slash_commands():
         commands = bot.tree.get_commands()
         logger.info(f"Found {len(commands)} commands registered in tree")
         
-        # Force sync globally with cache clear
-        synced_commands = await bot.tree.sync()
-        logger.info(f"Successfully synced {len(synced_commands)} slash commands globally")
-        
-        # Log synced commands
-        for cmd in synced_commands:
-            cmd_name = cmd.get('name', 'Unknown') if isinstance(cmd, dict) else getattr(cmd, 'name', 'Unknown')
-            logger.info(f"Synced: /{cmd_name}")
+        # Skip force sync to avoid rate limits - let Discord sync naturally
+        logger.info("Skipping force sync to avoid rate limits - commands will appear within a few minutes")
         
     except Exception as e:
         logger.error(f"Failed to force sync slash commands: {e}")
