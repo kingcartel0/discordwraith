@@ -9162,7 +9162,7 @@ async def set_price_refresh_command(interaction: discord.Interaction, interval: 
         except:
             pass
 
-# @bot.tree.command(name="server-names", description="Manage dynamic server name rotation (Bot Manager only)")
+@bot.tree.command(name="server-names", description="Manage dynamic server name rotation (Bot Manager only)")
 @app_commands.describe(
     action="Choose what to do with server names",
     names="List of server names (separated by | for multiple names)",
