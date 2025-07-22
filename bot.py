@@ -819,6 +819,17 @@ async def sync_slash_commands():
         asyncio.create_task(status_monitor.start_monitoring())
         logger.info("Star Citizen status monitoring started")
         
+        # Start city monitoring system
+        try:
+            from utils.city_monitor import CityMonitor
+            global city_monitor
+            city_monitor = CityMonitor(bot, guild_config_db)
+            asyncio.create_task(city_monitor.start_monitoring())
+            logger.info("City monitoring system started - 10 minute rotations, 2 minute data updates")
+        except Exception as e:
+            logger.error(f"Failed to start city monitor: {e}")
+            city_monitor = None
+        
         # Start AQW indexer background task
         if aqw_indexer:
             asyncio.create_task(start_aqw_indexer_task())
@@ -12513,7 +12524,7 @@ async def retry_failed_dms_command(interaction: discord.Interaction):
 # Removed test_purchase_notification and wipe_all_purchases commands to stay within Discord's 100 command limit
 # Completely separate from real money gambling operations
 
-@bot.tree.command(name="fake-wallet", description="View your fake currency wallet for practice gambling")
+# @bot.tree.command(name="fake-wallet", description="View your fake currency wallet for practice gambling")
 async def fake_wallet_command(interaction: discord.Interaction):
     """Display fake currency wallet with daily bonus and statistics"""
     await interaction.response.defer(ephemeral=True)
@@ -12534,7 +12545,7 @@ async def fake_wallet_command(interaction: discord.Interaction):
         )
         await interaction.followup.send(embed=error_embed, ephemeral=True)
 
-@bot.tree.command(name="fake-leaderboard", description="View fake currency leaderboard for this server")
+# @bot.tree.command(name="fake-leaderboard", description="View fake currency leaderboard for this server")
 @app_commands.describe(currency="Currency to display leaderboard for")
 @app_commands.choices(currency=[
     app_commands.Choice(name="Fake Bitcoin", value="btc"),
@@ -12559,7 +12570,7 @@ async def fake_leaderboard_command(interaction: discord.Interaction, currency: s
         )
         await interaction.followup.send(embed=error_embed)
 
-@bot.tree.command(name="fake-transactions", description="View your fake currency transaction history")
+# @bot.tree.command(name="fake-transactions", description="View your fake currency transaction history")
 async def fake_transactions_command(interaction: discord.Interaction):
     """Display fake currency transaction history"""
     await interaction.response.defer(ephemeral=True)
@@ -12622,7 +12633,7 @@ async def fake_transactions_command(interaction: discord.Interaction):
         )
         await interaction.followup.send(embed=error_embed, ephemeral=True)
 
-@bot.tree.command(name="fake-notifications", description="Configure fake currency notification preferences")
+# @bot.tree.command(name="fake-notifications", description="Configure fake currency notification preferences")
 async def fake_notifications_command(interaction: discord.Interaction):
     """Manage fake currency notification preferences"""
     await interaction.response.defer(ephemeral=True)
@@ -12642,7 +12653,7 @@ async def fake_notifications_command(interaction: discord.Interaction):
         )
         await interaction.followup.send(embed=error_embed, ephemeral=True)
 
-@bot.tree.command(name="fake-stats", description="View fake currency statistics for this server")
+# @bot.tree.command(name="fake-stats", description="View fake currency statistics for this server")
 async def fake_stats_command(interaction: discord.Interaction):
     """Display fake currency server statistics"""
     await interaction.response.defer()
@@ -13147,11 +13158,7 @@ async def crypto_info_command(interaction: discord.Interaction):
         
         await interaction.followup.send(embed=embed, ephemeral=True)
 
-@bot.tree.command(name="crypto-search", description="Search for cryptocurrency transactions by hash or user")
-@app_commands.describe(
-    search_type="Type of search to perform",
-    search_value="Transaction hash, user ID, or username to search for"
-)
+# REMOVED: crypto-search command
 @app_commands.choices(search_type=[
     discord.app_commands.Choice(name="Transaction Hash", value="hash"),
     discord.app_commands.Choice(name="User ID", value="user_id"),
@@ -13472,7 +13479,7 @@ async def slash_nitro_settings(interaction: discord.Interaction):
     view = NitroSettingsView(nitro_gambling_system)
     await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
-@bot.tree.command(name="add-nitro-gift", description="Add encrypted Nitro gift links to the gambling pool (Bot Manager Only)")
+# @bot.tree.command(name="add-nitro-gift", description="Add encrypted Nitro gift links to the gambling pool (Bot Manager Only)")
 @app_commands.describe(gift_link="The Discord Nitro gift link to add")
 async def slash_add_nitro_gift(interaction: discord.Interaction, gift_link: str):
     """Add a Nitro gift link to the encrypted database"""
@@ -13542,7 +13549,7 @@ async def slash_add_nitro_gift(interaction: discord.Interaction, gift_link: str)
 
 # ==================== GIFT DROP SYSTEM COMMANDS ====================
 
-@bot.tree.command(name="set-drop-channel", description="[Bot Manager] Set automated gift drop channel")
+# @bot.tree.command(name="set-drop-channel", description="[Bot Manager] Set automated gift drop channel")
 async def slash_set_drop_channel(interaction: discord.Interaction, channel: discord.TextChannel, interval_minutes: int = 30):
     """Set drop channel configuration for automated gift drops"""
     # Check bot manager permissions
@@ -13631,7 +13638,7 @@ async def slash_set_drop_channel(interaction: discord.Interaction, channel: disc
 # Removed test-prize-confirmation command to stay under Discord's 100 command limit
 # Testing can be done through the web dashboard
 
-@bot.tree.command(name="test-dm", description="🧪 Test DM functionality (Bot Manager Only)")
+# @bot.tree.command(name="test-dm", description="🧪 Test DM functionality (Bot Manager Only)")
 async def test_dm(interaction: discord.Interaction):
     """Test DM functionality"""
     if not is_bot_manager(interaction.user.id):
@@ -13655,7 +13662,7 @@ async def test_dm(interaction: discord.Interaction):
 autopurge_settings = {}  # {channel_id: {'enabled': bool, 'delay_minutes': int, 'task': asyncio.Task}}
 sticky_messages = {}    # {channel_id: {'message_id': int, 'content': str, 'embed': dict}}
 
-@bot.tree.command(name="autopurge", description="🗑️ Configure automatic message deletion in a channel")
+# @bot.tree.command(name="autopurge", description="🗑️ Configure automatic message deletion in a channel")
 @app_commands.describe(
     channel="Channel to configure autopurge for", 
     delay_minutes="Delete messages after this many minutes (0 to disable)",
