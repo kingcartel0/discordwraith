@@ -487,11 +487,11 @@ if __name__ == '__main__':
     # Start the management API server
     print("Starting CARTEL Bot Management API...")
     print(f"Discord OAuth2 redirect URI: {DISCORD_REDIRECT_URI}")
-    print("Management panel available at: http://localhost:5002")
+    print("Management panel available at: http://localhost:5001")
     
     app.run(
         host='0.0.0.0',
-        port=5002,
+        port=5001,
         debug=False,
         threaded=True
     )
