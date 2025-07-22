@@ -557,6 +557,11 @@ class ServerNameManager:
         logger.info("🚀 Server name rotation system, cache clearing, and price refresh started")
         logger.info("📈 Price refresh will check every minute, update every 5 minutes")
         
+        # Log task creation for debugging
+        logger.info(f"✓ Rotation task created: {self.rotation_task}")
+        logger.info(f"✓ Cache clear task created: {self.cache_clear_task}")  
+        logger.info(f"✓ Price refresh task created: {self.price_refresh_task}")
+        
         # Force an immediate price refresh to test the system
         logger.info("⚡ Forcing immediate price refresh test...")
         await self.check_and_refresh_prices()
