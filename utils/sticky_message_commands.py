@@ -702,9 +702,7 @@ def setup_sticky_commands(bot):
                     inline=False
                 )
         
-        await interaction.followup.send(embed=embed)is server"),
-                color=discord.Color.blue()
-            )
+        await interaction.followup.send(embed=embed)
             
             for msg in messages[:10]:  # Limit to 10 messages
                 channel_obj = bot.get_channel(msg.get('channel_id', 0))

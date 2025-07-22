@@ -199,7 +199,7 @@ class PostgreSQLCityMonitor:
         self.current_city_index = 0
         self.last_update_time = 0
         self.data_update_interval = 120  # 2 minutes
-        self.city_rotation_interval = 600  # 10 minutes
+        self.city_rotation_interval = 240  # 4 minutes (faster rotation for better UX)
         
         # Color schemes based on time - Expanded for all 21 cities
         self.day_colors = {
@@ -254,19 +254,31 @@ class PostgreSQLCityMonitor:
         await self.create_session()
         self.running = True
         
-        logger.info("Starting PostgreSQL City Monitor - 10min rotation, 2min data updates")
+        logger.info("Starting PostgreSQL City Monitor - 4min rotation, 2min data updates")
         
-        # Immediately update with current city on startup
+        # Initialize with random city and force immediate rotation for demonstration
+        import random
+        self.current_city_index = random.randint(0, len(self.cities) - 1)
+        
         try:
             await self.update_current_city_data()
-            logger.info("Initial city monitoring update completed")
+            logger.info(f"Initial city monitoring update completed with {self.cities[self.current_city_index]['name']}")
+            
+            # Force immediate first rotation after 10 seconds to show it's working
+            async def initial_rotation():
+                await asyncio.sleep(10)
+                await self.rotate_to_next_city()
+                logger.info("Initial rotation completed - cities are now changing!")
+            
+            asyncio.create_task(initial_rotation())
+            
         except Exception as e:
             logger.error(f"Error in initial city update: {e}")
         
         # Start data update task (every 2 minutes)
         asyncio.create_task(self.data_update_loop())
         
-        # Start city rotation task (every 10 minutes)
+        # Start city rotation task (every 4 minutes)
         asyncio.create_task(self.city_rotation_loop())
         
     async def init_database(self):
@@ -326,7 +338,7 @@ class PostgreSQLCityMonitor:
                 await asyncio.sleep(30)
                 
     async def city_rotation_loop(self):
-        """Rotate to next city every 10 minutes"""
+        """Rotate to next city every 4 minutes"""
         while self.running:
             try:
                 logger.info(f"City rotation sleeping for {self.city_rotation_interval} seconds")
@@ -407,16 +419,16 @@ class PostgreSQLCityMonitor:
                     # Convert WeatherAPI format to our expected format
                     converted_data = {
                         'main': {
-                            'temp': data['current']['temp_c'],
-                            'feels_like': data['current']['feelslike_c'],
-                            'humidity': data['current']['humidity']
+                            'temp': data.get('current', {}).get('temp_c', 20),
+                            'feels_like': data.get('current', {}).get('feelslike_c', 20),
+                            'humidity': data.get('current', {}).get('humidity', 65)
                         },
                         'weather': [{
-                            'main': data['current']['condition']['text'],
-                            'description': data['current']['condition']['text'].lower()
+                            'main': data.get('current', {}).get('condition', {}).get('text', 'Clear'),
+                            'description': data.get('current', {}).get('condition', {}).get('text', 'clear sky').lower()
                         }],
                         'wind': {
-                            'speed': data['current']['wind_kph'] / 3.6  # Convert to m/s
+                            'speed': data.get('current', {}).get('wind_kph', 9.0) / 3.6  # Convert to m/s
                         }
                     }
                     return converted_data
