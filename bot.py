@@ -3184,7 +3184,7 @@ async def delete_animation_theme_command(interaction: discord.Interaction, theme
             ephemeral=True
         )
 
-# @bot.tree.command(name="preview-animation-theme", description="🎨 Preview what an animation theme will look like")
+# # @bot.tree.command(name="preview-animation-theme", description="🎨 Preview what an animation theme will look like")
 # @app_commands.describe(theme_name="Name of the theme to preview")
 async def preview_animation_theme_command(interaction: discord.Interaction, theme_name: str):
     """Preview an animation theme"""
@@ -8339,7 +8339,7 @@ async def announcement_command(interaction: discord.Interaction, action: str, ti
             logger.error(f"Failed to send error response: {followup_error}")
 
 # Server Name Management Commands
-@bot.tree.command(name="add-server-name", description="Add a single server name to rotation (Bot Manager only)")
+# @bot.tree.command(name="add-server-name", description="Add a single server name to rotation (Bot Manager only)")
 @app_commands.describe(
     name="Server name to add (supports {crypto_price} tokens like {btc_price}, {eth_price})"
 )
@@ -8791,7 +8791,7 @@ async def set_price_refresh_command(interaction: discord.Interaction, interval: 
         except:
             pass
 
-@bot.tree.command(name="server-names", description="Manage dynamic server name rotation (Bot Manager only)")
+# @bot.tree.command(name="server-names", description="Manage dynamic server name rotation (Bot Manager only)")
 @app_commands.describe(
     action="Choose what to do with server names",
     names="List of server names (separated by | for multiple names)",
