@@ -818,11 +818,17 @@ async def sync_slash_commands():
         global status_monitor, bot_api
         status_monitor = SCStatusMonitor(bot, guild_config_db)
         
-        # Initialize city monitor 
-        from utils.city_monitor import CityMonitor
+        # Initialize unified PostgreSQL database
+        from utils.unified_database import unified_db
+        await unified_db.initialize_all_tables()
+        await unified_db.migrate_sqlite_databases()
+        logger.info("Unified PostgreSQL database initialized")
+        
+        # Initialize PostgreSQL city monitor 
+        from utils.postgresql_city_monitor import PostgreSQLCityMonitor
         global city_monitor
-        city_monitor = CityMonitor(bot)
-        logger.info("City monitor initialized successfully")
+        city_monitor = PostgreSQLCityMonitor(bot)
+        logger.info("PostgreSQL city monitor initialized successfully")
         
         # Initialize Bot API for web dashboard integration
         bot_api = BotAPI(bot, guild_config_db, status_monitor)
@@ -835,7 +841,17 @@ async def sync_slash_commands():
         # Start city monitoring system  
         try:
             asyncio.create_task(city_monitor.start_monitoring())
-            logger.info("City monitoring system started - 10 minute rotations, 2 minute data updates")
+            logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
+            
+            # Setup sticky message system
+            from utils.sticky_message_commands import setup_sticky_commands
+            global sticky_system
+            sticky_system = setup_sticky_commands(bot)
+            
+            # Restore sticky messages on startup
+            asyncio.create_task(sticky_system.restore_sticky_messages_on_startup())
+            logger.info("Sticky message system initialized with auto-repost functionality")
+            
         except Exception as e:
             logger.error(f"Failed to start city monitor: {e}")
             city_monitor = None
