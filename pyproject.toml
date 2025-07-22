@@ -26,6 +26,7 @@ dependencies = [
     "pytz>=2025.2",
     "requests>=2.32.4",
     "selenium>=4.33.0",
+    "sentry-sdk>=2.33.2",
     "sift-stack-py>=0.7.0",
     "trafilatura>=2.0.0",
     "webdriver-manager>=4.0.2",

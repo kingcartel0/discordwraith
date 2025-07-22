@@ -74,6 +74,9 @@ from utils.lootbox_system import LootboxSystem
 from utils.lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
 from utils.ai_art_generator import ai_art_generator
 from utils.animation_themes import AnimationThemeManager
+from utils.sc_update_tracker import SCUpdateTracker
+from utils.lunar_client_tracker import LunarClientTracker
+from utils.sc_devtracker import SCDevTracker
 import signal
 import atexit
 import time
@@ -85,6 +88,10 @@ from datetime import datetime, timezone
 
 # Load environment variables
 load_dotenv()
+
+# Initialize Sentry error monitoring FIRST
+from utils.sentry_integration import initialize_sentry, capture_bot_error, monitor_command, monitor_task
+sentry_initialized = initialize_sentry()
 
 # Validate required environment variables
 DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN")
@@ -847,6 +854,48 @@ async def sync_slash_commands():
             logger.error(f"Failed to start city monitor: {e}")
             city_monitor = None
         
+        # Initialize and start update tracking systems
+        try:
+            global sc_update_tracker, lunar_client_tracker, sc_devtracker
+            
+            # Star Citizen Update Tracker
+            sc_update_tracker = SCUpdateTracker(bot)
+            await sc_update_tracker.initialize()
+            asyncio.create_task(sc_update_tracker.start_monitoring())
+            logger.info("Star Citizen Update Tracker started - monitoring Comm-Links, Events, Ships, Status")
+            
+            # Lunar Client Update Tracker  
+            lunar_client_tracker = LunarClientTracker(bot)
+            await lunar_client_tracker.initialize()
+            asyncio.create_task(lunar_client_tracker.start_monitoring())
+            logger.info("Lunar Client Update Tracker started - monitoring Releases, Commits, Versions, Docs")
+            
+            # Star Citizen Developer Tracker
+            sc_devtracker = SCDevTracker(bot)
+            await sc_devtracker.initialize()
+            asyncio.create_task(sc_devtracker.start_monitoring())
+            logger.info("Star Citizen Developer Tracker started - monitoring RSI Spectrum, Reddit, Twitter")
+            
+            # Initialize test update sender
+            from utils.test_update_sender import TestUpdateSender
+            global test_update_sender
+            test_update_sender = TestUpdateSender(bot, sc_update_tracker, lunar_client_tracker, sc_devtracker)
+            logger.info("Test update sender initialized")
+            
+            # Initialize Sentry AI Monitor
+            if sentry_initialized:
+                from utils.sentry_ai_monitor import SentryAIMonitor
+                global sentry_ai_monitor
+                sentry_ai_monitor = SentryAIMonitor(bot)
+                await sentry_ai_monitor.initialize()
+                asyncio.create_task(sentry_ai_monitor.start_monitoring())
+                logger.info("Sentry AI Monitor started - intelligent error detection and performance analysis active")
+            
+        except Exception as e:
+            logger.error(f"Failed to start update trackers: {e}")
+            if sentry_initialized:
+                capture_bot_error(e, {"component": "update_trackers"})
+        
         # Start AQW indexer background task
         if aqw_indexer:
             asyncio.create_task(start_aqw_indexer_task())
@@ -905,7 +954,8 @@ async def sync_slash_commands():
     if coinflip_system and guild_config_db:
         coinflip_system.guild_config_db = guild_config_db
         coinflip_system.bot = bot
-        coinflip_system.casino_system = casino_system
+        # Casino system disabled to reduce command count
+        # coinflip_system.casino_system = casino_system
         coinflip_system.fake_currency_system = fake_currency_system
         logger.info("Coinflip system lifecycle logging configured with bot reference")
     
