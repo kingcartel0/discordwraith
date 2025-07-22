@@ -85,7 +85,7 @@ class PostgreSQLCityMonitor:
         self.day_colors = {
             'BR': 0x009B3A,  # Brazil green (brightened)
             'US': 0x0052CC,  # USA blue (brightened) 
-            'GB': 0x FF1744, # UK red (brightened)
+            'GB': 0xFF1744,  # UK red (brightened)
             'JP': 0xE91E63,  # Japan red (brightened)
             'FR': 0x2196F3,  # France blue (brightened)
             'AU': 0x4CAF50   # Australia green (brightened)
@@ -171,6 +171,7 @@ class PostgreSQLCityMonitor:
         while self.running:
             try:
                 await self.update_current_city_data()
+                logger.info(f"City data updated, sleeping for {self.data_update_interval} seconds")
                 await asyncio.sleep(self.data_update_interval)
             except Exception as e:
                 logger.error(f"Error in data update loop: {e}")
@@ -180,6 +181,7 @@ class PostgreSQLCityMonitor:
         """Rotate to next city every 10 minutes"""
         while self.running:
             try:
+                logger.info(f"City rotation sleeping for {self.city_rotation_interval} seconds")
                 await asyncio.sleep(self.city_rotation_interval)
                 await self.rotate_to_next_city()
             except Exception as e:
@@ -190,10 +192,13 @@ class PostgreSQLCityMonitor:
         """Update data for current city and refresh sticky message"""
         try:
             city = self.cities[self.current_city_index]
+            logger.info(f"Updating data for current city: {city['name']}")
             
             # Get fresh weather and airport data
             weather_data = await self.fetch_weather_data(city)
+            logger.info(f"Weather data retrieved: {bool(weather_data)}")
             airport_data = await self.fetch_airport_data(city)
+            logger.info(f"Airport data retrieved: {bool(airport_data)}")
             
             if weather_data:
                 # Cache data in PostgreSQL
