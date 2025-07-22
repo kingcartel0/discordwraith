@@ -573,7 +573,7 @@ class PostgreSQLCityMonitor:
             
             # Add Links section with Open Ticket button
             embed.add_field(
-                name="🔗 **Links**",
+                name="🔗 **Quick Links**",
                 value="[RSI Website](https://robertsspaceindustries.com) • [Issue Council](https://issue-council.robertsspaceindustries.com) • [Open Ticket](https://discord.com/channels/872042429472178208/1373451738379583529/1397168284205580289)",
                 inline=False
             )
