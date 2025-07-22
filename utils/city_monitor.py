@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 class CityMonitor:
     """Monitor major cities with live time, weather, and airport data"""
-    
+
     def __init__(self, bot, guild_config_db):
         self.bot = bot
         self.guild_config_db = guild_config_db
@@ -22,11 +22,11 @@ class CityMonitor:
         self.current_city_index = 0
         self.rotation_task = None
         self.data_update_task = None
-        
+
         # OpenWeatherMap API configuration
         self.weather_api_key = os.getenv('OPENWEATHER_API_KEY')
         self.weather_base_url = "https://api.openweathermap.org/data/2.5/weather"
-        
+
         # Major cities with airport codes, coordinates, and timezones
         self.cities = [
             {
@@ -140,50 +140,50 @@ class CityMonitor:
                 'timezone': 'Asia/Hong_Kong'
             }
         ]
-        
+
         # Cache for current city data
         self.current_city_data = {}
         self.last_data_update = 0
         self.monitoring_enabled_guilds = set()
-        
+
     async def create_session(self):
         """Create aiohttp session"""
         if not self.session or self.session.closed:
             timeout = aiohttp.ClientTimeout(total=30)
             self.session = aiohttp.ClientSession(timeout=timeout)
-    
+
     async def close_session(self):
         """Close aiohttp session"""
         if self.session and not self.session.closed:
             await self.session.close()
-    
+
     async def get_weather_data(self, city_info: Dict) -> Optional[Dict]:
         """Get current weather data for a city"""
         if not self.weather_api_key:
             logger.warning("No OpenWeatherMap API key configured")
             return None
-            
+
         try:
             await self.create_session()
-            
+
             params = {
                 'lat': city_info['lat'],
                 'lon': city_info['lon'],
                 'appid': self.weather_api_key,
                 'units': 'metric'  # Celsius
             }
-            
+
             if self.session:
                 async with self.session.get(self.weather_base_url, params=params) as response:
                     if response.status == 200:
                         data = await response.json()
-                        
+
                         # Extract relevant weather info
                         main = data.get('main', {})
                         weather = data.get('weather', [{}])[0]
                         wind = data.get('wind', {})
                         visibility = data.get('visibility', 10000) / 1000  # Convert to km
-                        
+
                         return {
                             'temperature': round(main.get('temp', 0)),
                             'feels_like': round(main.get('feels_like', 0)),
@@ -200,23 +200,23 @@ class CityMonitor:
                     else:
                         logger.warning(f"Weather API returned status {response.status} for {city_info['name']}")
                         return None
-                    
+
         except Exception as e:
             logger.error(f"Error fetching weather data for {city_info['name']}: {e}")
             return None
-    
+
     def get_local_time(self, city_info: Dict) -> Dict:
         """Get current local time for a city"""
         try:
             tz = pytz.timezone(city_info['timezone'])
             local_time = datetime.now(tz)
-            
+
             # Format time components
             time_12h = local_time.strftime("%I:%M %p")
             time_24h = local_time.strftime("%H:%M")
             date_str = local_time.strftime("%B %d, %Y")
             day_of_week = local_time.strftime("%A")
-            
+
             return {
                 'time_12h': time_12h,
                 'time_24h': time_24h,
@@ -229,14 +229,14 @@ class CityMonitor:
         except Exception as e:
             logger.error(f"Error getting local time for {city_info['name']}: {e}")
             return {}
-    
+
     def get_wind_direction_text(self, degrees: int) -> str:
         """Convert wind direction degrees to compass direction"""
         directions = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
                      "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
         index = round(degrees / 22.5) % 16
         return directions[index]
-    
+
     def get_weather_emoji(self, weather_main: str, icon: str) -> str:
         """Get appropriate emoji for weather condition"""
         weather_emojis = {
@@ -251,17 +251,17 @@ class CityMonitor:
             'Haze': '🌫️'
         }
         return weather_emojis.get(weather_main, '🌤️')
-    
+
     async def update_city_data(self):
         """Update current city data with fresh weather and time info"""
         current_city = self.cities[self.current_city_index]
-        
+
         # Get weather data
         weather_data = await self.get_weather_data(current_city)
-        
+
         # Get time data
         time_data = self.get_local_time(current_city)
-        
+
         # Combine all data
         self.current_city_data = {
             'city_info': current_city,
@@ -269,32 +269,32 @@ class CityMonitor:
             'time': time_data,
             'last_updated': time.time()
         }
-        
+
         self.last_data_update = time.time()
         logger.info(f"Updated city data for {current_city['name']}")
-    
+
     async def rotate_to_next_city(self):
         """Rotate to the next city in the list"""
         self.current_city_index = (self.current_city_index + 1) % len(self.cities)
         await self.update_city_data()
         await self.send_city_updates()
         logger.info(f"Rotated to city: {self.cities[self.current_city_index]['name']}")
-    
+
     def create_city_embed(self, guild=None) -> Optional[discord.Embed]:
         """Create a Discord embed with current city information in exact format"""
         if not self.current_city_data:
             return None
-            
+
         city_info = self.current_city_data['city_info']
         weather = self.current_city_data.get('weather', {})
         time_info = self.current_city_data.get('time', {})
-        
+
         # Determine if it's day or night based on local time
         is_daytime = self.is_daytime(time_info)
-        
+
         # Set color based on day/night
         embed_color = 0xFFD700 if is_daytime else 0x4F5D6B  # Yellow for day, blue steel grey for night
-        
+
         # Create embed with city title
         embed = discord.Embed(
             title=f"{city_info['flag']} **{city_info['name']}**",
@@ -302,14 +302,14 @@ class CityMonitor:
             color=embed_color,
             timestamp=datetime.utcnow()
         )
-        
+
         # Set server banner as image and server icon as thumbnail if guild provided
         if guild:
             if guild.banner:
                 embed.set_image(url=guild.banner.url)
             if guild.icon:
                 embed.set_thumbnail(url=guild.icon.url)
-        
+
         # Left column - Local Time (matching São Paulo format)
         if time_info:
             # Use custom day/night emojis
@@ -317,29 +317,29 @@ class CityMonitor:
             time_field = f"{time_emoji} **Local Time**\n"
             time_field += f"**{time_info.get('time_12h', 'N/A')}**\n"
             time_field += f"**{time_info.get('day', 'N/A')}, {time_info.get('date', 'N/A')}**"
-            
+
             embed.add_field(
                 name="",
                 value=time_field,
                 inline=True
             )
-        
+
         # Middle column - Weather (matching São Paulo format)
         if weather:
             weather_emoji = self.get_weather_emoji(weather.get('weather_main', ''), weather.get('weather_icon', ''))
             temp = weather.get('temperature', 0)
             humidity = weather.get('humidity', 0)
-            
+
             weather_field = f"☀️ **Weather**\n"
             weather_field += f"**{temp}°C • {weather.get('weather_description', 'Clear').title()}**\n"
             weather_field += f"💧 **{humidity}%**"
-            
+
             embed.add_field(
                 name="",
                 value=weather_field,
                 inline=True
             )
-        
+
         # Right column - Airport (matching São Paulo format)
         airport_field = f"✅ **Airport**\n"
         airport_field += f"**({city_info['airport_code']})**\n"
@@ -353,25 +353,25 @@ class CityMonitor:
                 airport_field += f"**On time**"
         else:
             airport_field += f"**Operational**"
-        
+
         embed.add_field(
             name="",
             value=airport_field,
             inline=True
         )
-        
+
         # Set footer to match São Paulo format  
         embed.set_footer(
             text=f"🌍 City {self.current_city_index + 1} of {len(self.cities)} • Updates every 2 minutes • Today at {datetime.now().strftime('%I:%M %p')}"
         )
-        
+
         return embed
-    
+
     def is_daytime(self, time_info: Dict[str, Any]) -> bool:
         """Determine if it's daytime based on the local time (6 AM - 6 PM is daytime)"""
         if not time_info or not time_info.get('time_24h'):
             return True  # Default to daytime
-        
+
         try:
             time_24h = time_info.get('time_24h', '12:00')
             hour = int(time_24h.split(':')[0])
@@ -379,45 +379,45 @@ class CityMonitor:
             return 6 <= hour < 18
         except (ValueError, IndexError):
             return True  # Default to daytime on error
-    
+
     async def send_city_updates(self):
         """Send city updates to all monitoring channels"""
         # Get base embed without guild-specific customization first
         base_embed = self.create_city_embed()
         if not base_embed:
             return
-            
+
         try:
             # Get all guilds with city monitoring enabled
             monitoring_guilds = await self.get_monitoring_guilds()
-            
+
             for guild_id, channel_id in monitoring_guilds:
                 try:
                     guild = self.bot.get_guild(guild_id)
                     if not guild:
                         continue
-                        
+
                     channel = guild.get_channel(channel_id)
                     if not channel:
                         continue
-                    
+
                     # Create guild-specific embed with server banner and icon
                     guild_embed = self.create_city_embed(guild)
                     if not guild_embed:
                         continue
-                    
+
                     # Try to edit existing message, or send new one
                     try:
                         # Check if we have a stored message for this guild
                         import psycopg2
                         conn = psycopg2.connect(os.getenv('DATABASE_URL'))
                         cur = conn.cursor()
-                        
+
                         cur.execute("SELECT message_id FROM city_monitoring_messages WHERE guild_id = %s AND channel_id = %s", 
                                   (guild_id, channel_id))
                         result = cur.fetchone()
                         conn.close()
-                        
+
                         if result:
                             message_id = result[0]
                             try:
@@ -446,24 +446,24 @@ class CityMonitor:
                                       (guild_id, channel_id, new_message.id, new_message.id))
                             conn.commit()
                             conn.close()
-                            
+
                     except Exception as edit_error:
                         logger.error(f"Error editing city message: {edit_error}, sending new message")
                         await channel.send(embed=embed)
-                    
+
                 except Exception as e:
                     logger.error(f"Error sending city update to guild {guild_id}: {e}")
-                    
+
         except Exception as e:
             logger.error(f"Error in send_city_updates: {e}")
-    
+
     async def get_monitoring_guilds(self) -> List[tuple]:
         """Get list of guilds with city monitoring enabled"""
         try:
             import psycopg2
             conn = psycopg2.connect(os.getenv('DATABASE_URL'))
             cur = conn.cursor()
-            
+
             # Get guilds with city monitoring enabled
             cur.execute("""
                 SELECT guild_id, updates_channel_id 
@@ -471,44 +471,51 @@ class CityMonitor:
                 WHERE city_monitoring_enabled = true 
                 AND updates_channel_id IS NOT NULL
             """)
-            
+
             results = cur.fetchall()
             conn.close()
-            
+
             return results
-            
+
         except Exception as e:
             logger.error(f"Error getting monitoring guilds: {e}")
             return []
-    
+
     async def start_monitoring(self):
-        """Start the city monitoring system"""
+        """Start the city monitoring system with immediate data population"""
         self.running = True
         await self.create_session()
-        
+
         # Initialize with first city
         await self.update_city_data()
-        
+
+        # Populate initial data for all cities immediately
+        logger.info("Populating initial city data...")
+        for city in self.cities:
+            await self.update_city_data()
+            await asyncio.sleep(1)  # Small delay to avoid overwhelming APIs
+
         # Start rotation task (every 10 minutes)
         self.rotation_task = asyncio.create_task(self.rotation_loop())
-        
+
         # Start data update task (every 2 minutes)
         self.data_update_task = asyncio.create_task(self.data_update_loop())
-        
+
         logger.info("City monitoring started - 10 minute rotations, 2 minute data updates")
-    
+        logger.info("Initial city data population completed")
+
     async def stop_monitoring(self):
         """Stop the city monitoring system"""
         self.running = False
-        
+
         if self.rotation_task:
             self.rotation_task.cancel()
         if self.data_update_task:
             self.data_update_task.cancel()
-            
+
         await self.close_session()
         logger.info("City monitoring stopped")
-    
+
     async def rotation_loop(self):
         """Main rotation loop - every 10 minutes"""
         while self.running:
@@ -521,7 +528,7 @@ class CityMonitor:
             except Exception as e:
                 logger.error(f"Error in rotation loop: {e}")
                 await asyncio.sleep(60)  # Wait 1 minute on error
-    
+
     async def data_update_loop(self):
         """Data update loop - every 2 minutes"""
         while self.running:
@@ -535,14 +542,14 @@ class CityMonitor:
             except Exception as e:
                 logger.error(f"Error in data update loop: {e}")
                 await asyncio.sleep(60)  # Wait 1 minute on error
-    
+
     async def enable_monitoring_for_guild(self, guild_id: int, channel_id: int):
         """Enable city monitoring for a specific guild"""
         try:
             import psycopg2
             conn = psycopg2.connect(os.getenv('DATABASE_URL'))
             cur = conn.cursor()
-            
+
             # Check if guild_configs table exists and create if needed
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS guild_configs (
@@ -553,7 +560,7 @@ class CityMonitor:
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
-            
+
             # Update or insert guild config
             cur.execute("""
                 INSERT INTO guild_configs (guild_id, updates_channel_id, city_monitoring_enabled)
@@ -563,13 +570,13 @@ class CityMonitor:
                     city_monitoring_enabled = EXCLUDED.city_monitoring_enabled,
                     updated_at = CURRENT_TIMESTAMP
             """, (guild_id, channel_id, True))
-            
+
             conn.commit()
             conn.close()
-            
+
             self.monitoring_enabled_guilds.add(guild_id)
             logger.info(f"City monitoring enabled for guild {guild_id}")
-            
+
             # Send initial city update
             if self.current_city_data:
                 embed = self.create_city_embed()
@@ -579,9 +586,72 @@ class CityMonitor:
                         channel = guild.get_channel(channel_id)
                         if channel:
                             await channel.send(embed=embed)
-            
+
             return True
-            
+
         except Exception as e:
             logger.error(f"Error enabling city monitoring for guild {guild_id}: {e}")
             return False
+    
+    async def force_refresh_all_cities(self):
+        """Force refresh all city data immediately"""
+        try:
+            logger.info("Force refreshing all city data...")
+            success_count = 0
+
+            for city in self.cities:
+                try:
+                    # Assuming city is a dict with 'name' key
+                    success = await self.update_city_data()  
+                    if success:
+                        success_count += 1
+                    await asyncio.sleep(0.5)  # Small delay between requests
+                except Exception as e:
+                    logger.error(f"Error refreshing {city['name']}: {e}")
+
+            logger.info(f"Force refresh complete: {success_count}/{len(self.cities)} cities updated")
+            return success_count
+
+        except Exception as e:
+            logger.error(f"Error in force refresh: {e}")
+            return 0
+
+    async def get_monitoring_status(self):
+        """Get current monitoring status"""
+        try:
+            import psycopg2
+            conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+            cur = conn.cursor()
+
+            cur.execute('SELECT COUNT(*) FROM city_monitoring_messages')
+            total_cities = cur.fetchone()[0]
+
+            # Get cities updated in last 10 minutes
+            from datetime import datetime, timedelta
+            recent_cutoff = (datetime.utcnow() - timedelta(minutes=10))
+
+            cur.execute('''
+                SELECT COUNT(*) FROM city_monitoring_messages
+                WHERE last_updated > %s
+            ''', (recent_cutoff,))
+            recent_cities = cur.fetchone()[0]
+
+            conn.close()
+
+            return {
+                'running': self.running,
+                'total_cities': total_cities,
+                'recent_updates': recent_cities,
+                'current_city': self.current_city_index,
+                'cities_count': len(self.cities)
+            }
+
+        except Exception as e:
+            logger.error(f"Error getting monitoring status: {e}")
+            return {
+                'running': False,
+                'total_cities': 0,
+                'recent_updates': 0,
+                'current_city': 0,
+                'cities_count': len(self.cities)
+            }

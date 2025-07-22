@@ -3887,6 +3887,95 @@ async def debug_interaction_command(interaction: discord.Interaction):
         )
         await interaction.followup.send(embed=error_embed, ephemeral=True)
 
+@bot.tree.command(name="city-monitor-status", description="🌍 Check city monitoring status and force refresh (Bot Managers only)")
+async def city_monitor_status_command(interaction: discord.Interaction):
+    """Check city monitoring status and force refresh if needed"""
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can check city monitoring status.",
+            color=discord.Color.red()
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        global city_monitor
+        
+        if not city_monitor:
+            embed = discord.Embed(
+                title="❌ City Monitor Not Initialized",
+                description="City monitoring system is not running.",
+                color=discord.Color.red()
+            )
+            embed.add_field(
+                name="🔄 Solution",
+                value="City monitor will be restarted automatically.",
+                inline=False
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Get monitoring status
+        status = await city_monitor.get_monitoring_status()
+        
+        embed = discord.Embed(
+            title="🌍 City Monitoring Status",
+            description="Current status of the city monitoring system",
+            color=0x00ff00 if status['is_running'] else 0xff0000
+        )
+        
+        embed.add_field(
+            name="🔄 System Status",
+            value=f"**Running:** {'✅ Yes' if status['is_running'] else '❌ No'}\n"
+                  f"**Cities Tracked:** {status['cities_count']}\n"
+                  f"**Current City Index:** {status['current_city']}\n"
+                  f"**Total Database Cities:** {status['total_cities']}",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="📊 Recent Activity",
+            value=f"**Recent Updates:** {status['recent_updates']}/{status['cities_count']}\n"
+                  f"**Update Frequency:** Every 2 minutes\n"
+                  f"**Rotation Frequency:** Every 4 minutes",
+            inline=False
+        )
+        
+        # Add action buttons for force refresh
+        if status['recent_updates'] < status['cities_count'] or not status['is_running']:
+            embed.add_field(
+                name="⚠️ Issue Detected",
+                value="Some cities may be unavailable. Force refreshing all city data...",
+                inline=False
+            )
+            
+            # Force refresh all cities
+            refreshed_count = await city_monitor.force_refresh_all_cities()
+            
+            embed.add_field(
+                name="🔄 Force Refresh Result",
+                value=f"Successfully refreshed {refreshed_count}/{status['cities_count']} cities",
+                inline=False
+            )
+            
+            embed.color = 0x00ff00 if refreshed_count == status['cities_count'] else 0xffa500
+        
+        embed.set_footer(text="City monitoring system diagnostics")
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in city monitor status command: {e}")
+        error_embed = discord.Embed(
+            title="❌ Status Check Failed",
+            description=f"An error occurred while checking city monitoring status: {e}",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
+
 @bot.tree.command(name="force-cache-clear", description="🧹 Force clear all Discord caches immediately (Bot Managers only)")
 async def force_cache_clear_command(interaction: discord.Interaction):
     """Force immediate cache clearing when fixes aren't showing"""
