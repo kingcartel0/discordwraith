@@ -3541,6 +3541,10 @@ const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Local access: http://localhost:${PORT}`);
   console.log(`Server bound to: 0.0.0.0:${PORT}`);
   console.log(`External connectivity: ${process.env.REPLIT_DEV_DOMAIN ? 'enabled' : 'localhost only'}`);
+  // Initialize lootbox database tables
+  const { initializeLootboxDatabase } = require('./utils/lootbox_database_setup');
+  initializeLootboxDatabase();
+  
   console.log('🎰 STAKE.COM STYLE LOOTBOX SYSTEM INITIALIZED 🎰');
   console.log('🚀 CARTEL ELITE CASES READY FOR PREMIUM GAMBLING 🚀');
   

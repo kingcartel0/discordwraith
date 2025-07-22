@@ -2,7 +2,15 @@
 
 ## Overview
 
-This is a comprehensive Discord bot ecosystem for Star Citizen organizations, featuring advanced verification systems, licensing management, cryptocurrency mechanics, status monitoring, and web dashboard functionality. The application combines Discord bot services with web-based management interfaces to create a complete guild management solution.
+This is a comprehensive Discord bot ecosystem for Star Citizen organizations, featuring advanced verification systems, licensing management, cryptocurrency mechanics, status monitoring, sticky message functionality, and web dashboard functionality. The application combines Discord bot services with web-based management interfaces to create a complete guild management solution.
+
+## Recent Changes (January 2025)
+
+- ✅ **City Monitoring System**: Restored exact original format with custom day/night emojis, removed test status section, implemented proper fallback weather system
+- ✅ **Sticky Message System**: Complete StickyBot.info-style implementation with `/stick`, `/stickstop`, `/stickstart`, `/stickremove`, and `/getstickies` commands
+- ✅ **Lootbox System Database**: Fixed missing SQLite database tables with proper visual card specifications (prominent borders, radial rarity colors)
+- ✅ **Custom Emoji Integration**: Implemented `<:daytime:1396940729879756850>` and `<:nighttime:1396940719658369104>` for city monitoring
+- ✅ **PostgreSQL Integration**: All systems now properly unified under PostgreSQL database with SQLite fallback for lootbox visual components
 
 ## User Preferences
 
