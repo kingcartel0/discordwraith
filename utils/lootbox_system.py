@@ -417,7 +417,7 @@ class LootboxSystem:
                 'enabled': row[7],
                 'custom_image_url': row[8],
                 'animation_style': row[9],
-                'created_at': row[10].isoformat() if row[10] else None,
+                'created_at': row[10].isoformat() if row[10] and hasattr(row[10], 'isoformat') else str(row[10]) if row[10] else None,
                 'created_by': row[11]
             }
         return None
@@ -451,7 +451,7 @@ class LootboxSystem:
                 'enabled': row[7],
                 'custom_image_url': row[8],
                 'animation_style': row[9],
-                'created_at': row[10].isoformat() if row[10] else None,
+                'created_at': row[10].isoformat() if row[10] and hasattr(row[10], 'isoformat') else str(row[10]) if row[10] else None,
                 'created_by': row[11]
             })
 
@@ -527,7 +527,7 @@ class LootboxSystem:
                     'artwork_path': prize_dict.get('artwork_path'),
                     'weight': prize_dict.get('weight', 1.0),
                     'enabled': prize_dict.get('enabled', True),
-                    'created_at': prize_dict.get('created_at').isoformat() if prize_dict.get('created_at') else None
+                    'created_at': prize_dict.get('created_at').isoformat() if prize_dict.get('created_at') and hasattr(prize_dict.get('created_at'), 'isoformat') else str(prize_dict.get('created_at')) if prize_dict.get('created_at') else None
                 }
                 
                 prizes.append(safe_prize)
