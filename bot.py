@@ -1214,7 +1214,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             asyncio.create_task(postgresql_city_monitor.start_monitoring())
             logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
             
-            # Setup SQLite-based sticky message system
+            # Setup SQLite-based sticky message system with direct command registration
             try:
                 from utils.sticky_message_commands_sqlite import StickyCommands
                 sticky_cog = StickyCommands(bot)
@@ -1223,21 +1223,23 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
                 logger.info("Sticky commands registered: /sticky, /unstick, /stickstop, /stickstart, /getstickies")
             except Exception as sticky_error:
                 logger.error(f"Failed to load sticky commands: {sticky_error}")
-                # Load basic sticky commands without cog
-                await setup_basic_sticky_commands(bot)
+                logger.info("🔧 Loading fallback sticky commands directly...")
+                # Add sticky commands directly to bot tree as fallback
+                await add_direct_sticky_commands(bot)
                 
-            # Register ticket commands
+            # Register ticket commands with direct registration fallback
             try:
                 if ticket_system:
                     from utils.ticket_system_sqlite import setup_ticket_commands
                     await setup_ticket_commands(bot)
                     logger.info("✅ Ticket commands registered: /ticket-panel, /ticket-config, /ticket-stats")
                 else:
-                    logger.warning("Ticket system not initialized - skipping command registration")
+                    logger.warning("Ticket system not initialized - loading direct ticket commands")
+                    await add_direct_ticket_commands(bot)
             except Exception as ticket_error:
                 logger.error(f"Failed to register ticket commands: {ticket_error}")
-                import traceback
-                traceback.print_exc()
+                logger.info("🔧 Loading fallback ticket commands directly...")
+                await add_direct_ticket_commands(bot)
             
             # Force start all background systems (city monitoring, server names, price refresh)
             try:
