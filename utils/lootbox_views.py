@@ -189,13 +189,13 @@ class LootboxOpenView(discord.ui.View):
                 prize_value = prize['prize_value']
                 currency_name = self.currency_config.get_currency_name(interaction.guild_id)
                 currency_symbol = '$'  # Text symbol only, no emojis
-                
+
                 # Handle empty prize_value or missing amount
                 if isinstance(prize_value, dict) and 'amount' in prize_value:
                     amount = prize_value['amount']
                 else:
                     amount = 10.0  # Default currency amount
-                
+
                 result_embed.add_field(
                     name="Currency Awarded",
                     value=f"You received **{currency_symbol} {amount:.2f} {currency_name}**!",
@@ -306,7 +306,7 @@ class LootboxOpenView(discord.ui.View):
                 await asyncio.sleep(7.0)  # Wait for full animation to play
                 print(f"DEBUG: Animation completed, showing final result")
                     # Continue anyway to avoid hanging
-                
+
                 print(f"DEBUG: Animation complete, now showing winner...")
             else:
                 print(f"DEBUG: No animation displayed, proceeding to winner...")
@@ -344,13 +344,13 @@ class LootboxOpenView(discord.ui.View):
                 prize_value = prize['prize_value']
                 currency_name = self.currency_config.get_currency_name(interaction.guild_id)
                 currency_symbol = '$'  # Text symbol only, no emojis
-                
+
                 # Handle empty prize_value or missing amount
                 if isinstance(prize_value, dict) and 'amount' in prize_value:
                     amount = prize_value['amount']
                 else:
                     amount = 10.0  # Default currency amount
-                
+
                 winner_embed.add_field(
                     name="You Received",
                     value=f"**{currency_symbol} {amount:.2f} {currency_name}**",
@@ -465,13 +465,13 @@ class LootboxOpenView(discord.ui.View):
                         if prize['prize_type'] == 'currency':
                             prize_value = prize['prize_value']
                             currency_name = self.currency_config.get_currency_name() if hasattr(self.currency_config, 'get_currency_name') else "Currency"
-                            
+
                             # Handle empty prize_value or missing amount
                             if isinstance(prize_value, dict) and 'amount' in prize_value:
                                 amount = prize_value['amount']
                             else:
                                 amount = 10.0  # Default currency amount
-                            
+
                             prize_text += f"\nReceived: **{amount:.2f} {currency_name}**"
                         prize_text += f"\nRemaining opens: {result['remaining_opens']}"
                         await message.edit(content=prize_text, embed=None, attachments=[])
@@ -992,3 +992,4 @@ class LootboxHistoryView(discord.ui.View):
             )
 
         await interaction.response.send_message(embed=embed, ephemeral=True)
+# Correct f-string formatting error in currency display to prevent errors when prize values are not numeric.

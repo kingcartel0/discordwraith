@@ -1702,18 +1702,21 @@ class LootboxSystem:
 
                 # Smart formatting for better readability
                 try:
-                    if amount >= 1000:
+                    # Ensure amount is a number
+                    amount_float = float(amount)
+                    
+                    if amount_float >= 1000:
                         # Large amounts: show thousands with commas, 2 decimal places
-                        return f"{amount:,.2f} {currency_name}"
-                    elif amount >= 1:
+                        return f"{amount_float:,.2f} {currency_name}"
+                    elif amount_float >= 1:
                         # Medium amounts: show 2 decimal places
-                        return f"{amount:.2f} {currency_name}"
-                    elif amount >= 0.01:
+                        return f"{amount_float:.2f} {currency_name}"
+                    elif amount_float >= 0.01:
                         # Small amounts: show 4 decimal places
-                        return f"{amount:.4f} {currency_name}"
-                    elif amount > 0:
+                        return f"{amount_float:.4f} {currency_name}"
+                    elif amount_float > 0:
                         # Very small amounts: show 8 decimal places only if needed
-                        return f"{amount:.8f} {currency_name}"
+                        return f"{amount_float:.8f} {currency_name}"
                     else:
                         # Zero or negative amounts
                         return f"0.00 {currency_name}"
