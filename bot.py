@@ -87,6 +87,7 @@ from utils.config_wizard import setup_config_wizard
 import signal
 import atexit
 import time
+import sqlite3
 import psycopg2
 from psycopg2 import extras
 from datetime import datetime, timezone
@@ -1224,16 +1225,32 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
                 logger.error(f"Failed to load sticky commands: {sticky_error}")
                 # Load basic sticky commands without cog
                 await setup_basic_sticky_commands(bot)
+                
+            # Register ticket commands
+            try:
+                if ticket_system:
+                    from utils.ticket_system_sqlite import setup_ticket_commands
+                    await setup_ticket_commands(bot)
+                    logger.info("✅ Ticket commands registered: /ticket-panel, /ticket-config, /ticket-stats")
+                else:
+                    logger.warning("Ticket system not initialized - skipping command registration")
+            except Exception as ticket_error:
+                logger.error(f"Failed to register ticket commands: {ticket_error}")
+                import traceback
+                traceback.print_exc()
             
             # Force start all background systems (city monitoring, server names, price refresh)
-            from utils.force_background_start import force_start_all_background_systems
-            await force_start_all_background_systems(bot)
-            logger.info("✅ Background systems force started successfully")
+            try:
+                from utils.force_background_start import force_start_all_background_systems
+                await force_start_all_background_systems(bot)
+                logger.info("✅ Background systems force started successfully")
+            except ImportError:
+                logger.warning("Force background start module not found - systems will start normally")
             
             # Force command sync after cog loading
             try:
-                logger.info(f"Bot commands before sync: {len(bot.pending_application_commands)}")
-                synced = await bot.sync_commands(force=True)
+                logger.info(f"Bot commands before sync: {len(bot.tree.get_commands())}")
+                synced = await bot.tree.sync()
                 logger.info(f"✅ Forced command sync completed - {len(synced)} commands synced including sticky commands")
                 logger.info(f"Synced commands: {[cmd.name for cmd in synced[:10]]}")  # Show first 10
             except Exception as e:
@@ -1474,16 +1491,12 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     logger.info("Feature management system initialized")
     
     # Initialize ticket system and register premium ticket commands
-    global ticket_system
     try:
         from utils.ticket_system_sqlite import SQLiteTicketSystem, setup_ticket_commands
         ticket_system = SQLiteTicketSystem(bot)
         bot.ticket_system = ticket_system  # Make accessible to bot
         
-        # Register ticket commands
-        await setup_ticket_commands(bot)
-        
-        logger.info("SQLite ticket system initialized and commands registered successfully")
+        logger.info("SQLite ticket system initialized successfully")
     except Exception as e:
         logger.error(f"Failed to initialize ticket system: {e}")
         import traceback
@@ -3992,14 +4005,6 @@ async def list_animation_themes_command(interaction: discord.Interaction):
     embed.set_footer(text="Use /set-animation-theme to change the active theme")
     await interaction.followup.send(embed=embed)
 
-@bot.tree.command(name="delete-animation-theme", description="🎨 Delete an animation theme from this server")
-# @app_commands.describe(theme_name="Name of the theme to delete")
-async def delete_animation_theme_command(interaction: discord.Interaction, theme_name: str):
-    """Delete an animation theme from this server"""
-    
-    # Check if user is a bot manager
-
-
 async def setup_basic_sticky_commands(bot):
     """Basic sticky commands as fallback"""
     
@@ -4044,7 +4049,47 @@ async def setup_basic_sticky_commands(bot):
             logger.error(f"Error in sticky command: {e}")
             await interaction.followup.send("❌ Failed to create sticky message.", ephemeral=True)
 
+    @bot.tree.command(name="unsticky", description="📌 Remove sticky message from this channel (Admin only)")
+    @app_commands.default_permissions(administrator=True)
+    async def unsticky_command(interaction: discord.Interaction):
+        """Remove sticky message"""
+        try:
+            await interaction.response.defer()
+            
+            conn = sqlite3.connect('sticky_messages.db')
+            cursor = conn.cursor()
+            
+            cursor.execute('DELETE FROM sticky_messages WHERE channel_id = ?', (interaction.channel.id,))
+            deleted = cursor.rowcount
+            
+            conn.commit()
+            conn.close()
+            
+            if deleted > 0:
+                embed = discord.Embed(
+                    title="✅ Sticky Message Removed",
+                    description=f"Removed sticky message from {interaction.channel.mention}",
+                    color=0x00FF00
+                )
+            else:
+                embed = discord.Embed(
+                    title="ℹ️ No Sticky Message",
+                    description=f"No sticky message found in {interaction.channel.mention}",
+                    color=0x0099FF
+                )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error in unsticky command: {e}")
+            await interaction.followup.send("❌ Failed to remove sticky message.", ephemeral=True)
 
+@bot.tree.command(name="delete-animation-theme", description="🎨 Delete an animation theme from this server")
+@app_commands.describe(theme_name="Name of the theme to delete")
+async def delete_animation_theme_command(interaction: discord.Interaction, theme_name: str):
+    """Delete an animation theme from this server"""
+    
+    # Check if user is a bot manager
     if not is_bot_manager(interaction.user.id):
         await interaction.response.send_message(
             "❌ You need Bot Manager permissions to use this command!", 
@@ -4059,7 +4104,7 @@ async def setup_basic_sticky_commands(bot):
     
     # Delete the theme
     success = await theme_manager.delete_theme(
-        guild_id=interaction.guild_id,
+        guild_id=interaction.guild.id,
         theme_name=theme_name
     )
     
