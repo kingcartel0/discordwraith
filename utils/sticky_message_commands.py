@@ -114,8 +114,9 @@ class StickyMessageSystem:
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
 
-            # Store embed data as JSONB
-            embed_data = embed.to_dict()
+            # Store embed data as JSONB - convert to JSON string first
+            import json
+            embed_data_json = json.dumps(embed.to_dict())
 
             cur.execute("""
                 INSERT INTO sticky_messages (channel_id, guild_id, content, message_id, embed_data, enabled)
@@ -126,7 +127,7 @@ class StickyMessageSystem:
                     embed_data = EXCLUDED.embed_data,
                     enabled = EXCLUDED.enabled,
                     updated_at = CURRENT_TIMESTAMP
-            """, (channel_id, guild_id, content, sticky_msg.id, embed_data, True))
+            """, (channel_id, guild_id, content, sticky_msg.id, embed_data_json, True))
 
             conn.commit()
             conn.close()
@@ -270,7 +271,12 @@ class StickyMessageSystem:
                     logger.warning(f"Could not delete old sticky message: {e}")
 
             # Create new sticky message with updated time styling
-            embed = discord.Embed.from_dict(embed_data)
+            import json
+            if isinstance(embed_data, str):
+                embed_dict = json.loads(embed_data)
+            else:
+                embed_dict = embed_data
+            embed = discord.Embed.from_dict(embed_dict)
 
             # Update timestamp and time-based styling
             embed.timestamp = datetime.now(timezone.utc)
