@@ -123,6 +123,8 @@ def repair_lootbox_database():
             existing_configs_columns = [row[0] for row in cursor.fetchall()]
             
             required_configs_columns = {
+                'name': 'TEXT NOT NULL',
+                'description': 'TEXT',
                 'enabled': 'BOOLEAN DEFAULT TRUE',
                 'custom_image_url': 'TEXT',
                 'animation_style': 'TEXT DEFAULT \'horizontal_spin\'',
