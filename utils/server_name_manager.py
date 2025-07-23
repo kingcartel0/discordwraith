@@ -1093,27 +1093,20 @@ class ServerNameManager:
             if mode == 'random':
                 logger.info(f"Using random mode with {len(names)} names available")
                 
-                # For random mode, try to avoid selecting the same name consecutively
+                # For random mode, ensure we never select the same index twice in a row
                 if len(names) > 1:
-                    # Get current processed name to compare
-                    current_name = guild.name
-                    available_names = []
+                    # Create list of all indices except current one
+                    available_indices = [i for i in range(len(names)) if i != current_index]
                     
-                    # Find names that are different from current
-                    for i, name in enumerate(names):
-                        processed_name = await self.process_dynamic_name(name)
-                        if processed_name != current_name:
-                            available_names.append((name, i))
-                    
-                    # If we have alternatives, choose from them
-                    if available_names:
-                        next_name, next_index = random.choice(available_names)
-                        logger.info(f"Random selection (avoiding current): chose '{next_name}' at index {next_index}")
+                    if available_indices:
+                        next_index = random.choice(available_indices)
+                        next_name = names[next_index]
+                        logger.info(f"Random selection (avoiding index {current_index}): chose '{next_name}' at index {next_index}")
                     else:
-                        # Fallback to any name if all are the same (shouldn't happen)
-                        next_name = random.choice(names)
-                        next_index = names.index(next_name)
-                        logger.info(f"Random selection (fallback): chose '{next_name}' at index {next_index}")
+                        # Safety fallback - choose next index in sequence
+                        next_index = (current_index + 1) % len(names)
+                        next_name = names[next_index]
+                        logger.info(f"Random selection (safety fallback): chose '{next_name}' at index {next_index}")
                 else:
                     # Only one name available
                     next_name = names[0]

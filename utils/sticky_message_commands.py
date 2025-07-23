@@ -323,9 +323,66 @@ def setup_sticky_commands(bot):
         await interaction.response.defer()
 
         sticky_msg, result = await sticky_system.create_sticky_message(
-            interaction.guild.id,
-            interaction.channel.id,
-            content=message,
+            guild_id=interaction.guild.id,
+            channel_id=interaction.channel.id,
+            content=message
+        )
+
+        if sticky_msg:
+            embed = discord.Embed(
+                title="✅ Sticky Message Created",
+                description=f"Sticky message has been set for {interaction.channel.mention}",
+                color=discord.Color.green()
+            )
+            embed.add_field(
+                name="📌 Message Content",
+                value=message[:500] + ("..." if len(message) > 500 else ""),
+                inline=False
+            )
+            embed.add_field(
+                name="🔄 Auto-Repost",
+                value="This message will automatically repost when new messages are sent in the channel.",
+                inline=False
+            )
+            embed.set_footer(text="Use /unstick to remove the sticky message")
+        else:
+            embed = discord.Embed(
+                title="❌ Failed to Create Sticky",
+                description=f"Error: {result}",
+                color=discord.Color.red()
+            )
+
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+    @bot.tree.command(name="unstick", description="🗑️ Remove sticky message from the current channel")
+    @discord.app_commands.default_permissions(manage_messages=True)
+    async def unstick_command(interaction: discord.Interaction):
+        """Remove sticky message from channel"""
+        # Check permissions
+        if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
+            await interaction.response.send_message("❌ You need **Manage Messages** permission to use sticky commands!", ephemeral=True)
+            return
+
+        await interaction.response.defer(ephemeral=True)
+
+        success = await sticky_system.remove_sticky_message(interaction.guild.id, interaction.channel.id)
+        
+        if success:
+            embed = discord.Embed(
+                title="✅ Sticky Message Removed",
+                description=f"Sticky message has been removed from {interaction.channel.mention}",
+                color=discord.Color.green()
+            )
+        else:
+            embed = discord.Embed(
+                title="❌ No Sticky Message",
+                description="There is no sticky message set for this channel.",
+                color=discord.Color.orange()
+            )
+
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+    return sticky_system
             embed_data=None,
             message_type="custom"
         )
