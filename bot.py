@@ -1216,10 +1216,10 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             asyncio.create_task(postgresql_city_monitor.start_monitoring())
             logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
             
-            # Setup sticky message system and register commands
-            from utils.sticky_message_commands import StickyMessageSystem, setup_sticky_commands
-            global sticky_system
-            sticky_system = setup_sticky_commands(bot)
+            # Setup SQLite-based sticky message system
+            from utils.sticky_message_commands_sqlite import StickyCommands
+            bot.add_cog(StickyCommands(bot))
+            logger.info("✅ SQLite sticky message system loaded successfully")
             
             # The on_ready event is not the right place for initialization - systems should be available without startup delays
             logger.info("Sticky message system initialized with auto-repost functionality")
