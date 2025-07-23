@@ -1,16 +1,20 @@
+#!/usr/bin/env python3
+"""
+Enhanced Sticky Message System with Database Persistence
+Automatically reposts messages to keep them at the bottom of channels
+"""
+
 import discord
-from discord.ext import commands
-from discord import app_commands
 import psycopg2
-import os
-import logging
 import asyncio
+import logging
+import os
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
-DATABASE_URL = os.environ.get('DATABASE_URL')
+DATABASE_URL = os.getenv('DATABASE_URL')
 
 class StickyMessageSystem:
     def __init__(self, bot):
@@ -18,30 +22,35 @@ class StickyMessageSystem:
         self.init_database()
 
     def init_database(self):
-        """Initialize sticky messages database"""
+        """Initialize sticky message database table"""
         try:
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
 
+            # Create sticky messages table with proper structure
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS sticky_messages (
                     channel_id BIGINT PRIMARY KEY,
-                    guild_id BIGINT NOT NULL,
                     content TEXT NOT NULL,
-                    message_id BIGINT,
                     embed_data JSONB,
+                    message_id BIGINT,
+                    guild_id BIGINT NOT NULL,
                     enabled BOOLEAN DEFAULT TRUE,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
 
+            # Create index for better performance
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_sticky_messages_guild_id ON sticky_messages(guild_id)")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_sticky_messages_enabled ON sticky_messages(enabled)")
+
             conn.commit()
             conn.close()
-            logger.info("Sticky messages database initialized")
+            logger.info("Sticky message database initialized successfully")
 
         except Exception as e:
-            logger.error(f"Error initializing sticky database: {e}")
+            logger.error(f"Error initializing sticky message database: {e}")
 
     def is_daytime(self):
         """Check if it's daytime (6 AM to 6 PM UTC)"""
@@ -51,21 +60,21 @@ class StickyMessageSystem:
     def get_time_embed_color(self):
         """Get embed color based on time of day"""
         if self.is_daytime():
-            return 0xFFD700  # Yellow for daytime
+            return 0x87CEEB  # Sky blue for daytime
         else:
-            return 0x4682B4  # Blue steel grey for nighttime
+            return 0x2F3136  # Dark for nighttime
 
     def get_time_emoji(self):
         """Get time emoji based on current time"""
         if self.is_daytime():
-            return "<:daytime:1396940729879756850>"
+            return "☀️"  # Sun for daytime
         else:
-            return "<:nighttime:1396940719658369104>"
+            return "🌙"  # Moon for nighttime
 
     async def create_sticky_message(self, guild_id: int, channel_id: int, content: str, embed_data=None, message_type="custom"):
         """Create a new sticky message"""
         try:
-            # Remove existing sticky in channel
+            # Remove existing sticky in channel first
             await self.stop_sticky_message(guild_id, channel_id)
 
             # Get channel
@@ -115,6 +124,7 @@ class StickyMessageSystem:
                     content = EXCLUDED.content,
                     message_id = EXCLUDED.message_id,
                     embed_data = EXCLUDED.embed_data,
+                    enabled = EXCLUDED.enabled,
                     updated_at = CURRENT_TIMESTAMP
             """, (channel_id, guild_id, content, sticky_msg.id, embed_data, True))
 
@@ -134,23 +144,35 @@ class StickyMessageSystem:
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
 
-            cur.execute("SELECT message_id FROM sticky_messages WHERE channel_id = %s", (channel_id,))
+            cur.execute("""
+                SELECT message_id FROM sticky_messages 
+                WHERE channel_id = %s AND guild_id = %s AND enabled = TRUE
+            """, (channel_id, guild_id))
+
             result = cur.fetchone()
 
             if result:
                 message_id = result[0]
 
-                # Delete the message
-                try:
-                    channel = self.bot.get_channel(channel_id)
-                    if channel:
-                        message = await channel.fetch_message(message_id)
-                        await message.delete()
-                except:
-                    pass  # Message might already be deleted
+                # Try to delete the sticky message
+                if message_id:
+                    try:
+                        channel = self.bot.get_channel(channel_id)
+                        if channel:
+                            old_message = await channel.fetch_message(message_id)
+                            await old_message.delete()
+                    except discord.NotFound:
+                        pass  # Message already deleted
+                    except Exception as e:
+                        logger.warning(f"Could not delete sticky message {message_id}: {e}")
 
-                # Remove from database
-                cur.execute("DELETE FROM sticky_messages WHERE channel_id = %s", (channel_id,))
+                # Disable sticky message in database
+                cur.execute("""
+                    UPDATE sticky_messages 
+                    SET enabled = FALSE, updated_at = CURRENT_TIMESTAMP 
+                    WHERE channel_id = %s AND guild_id = %s
+                """, (channel_id, guild_id))
+
                 conn.commit()
                 conn.close()
                 return True
@@ -163,147 +185,69 @@ class StickyMessageSystem:
             return False
 
     async def restart_sticky_message(self, guild_id: int, channel_id: int):
-        """Restart a stopped sticky message"""
+        """Restart a stopped sticky message using the previous message"""
         try:
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
 
-            cur.execute("SELECT content, message_type FROM sticky_messages WHERE channel_id = %s", (channel_id,))
+            cur.execute("""
+                SELECT content, embed_data FROM sticky_messages 
+                WHERE channel_id = %s AND guild_id = %s
+            """, (channel_id, guild_id))
+
             result = cur.fetchone()
             conn.close()
 
             if result:
-                content, message_type = result
-                return await self.create_sticky_message(guild_id, channel_id, content, None, message_type)
-
-            return None, "No previous sticky message found"
+                content, embed_data = result
+                return await self.create_sticky_message(guild_id, channel_id, content, embed_data)
+            else:
+                return None, "No previous sticky message found"
 
         except Exception as e:
             logger.error(f"Error restarting sticky message: {e}")
             return None, f"Error: {e}"
 
     async def remove_sticky_message(self, guild_id: int, channel_id: int):
-        """Completely remove sticky message"""
-        return await self.stop_sticky_message(guild_id, channel_id)
-
-    async def delete_sticky_message(self, message_id: int):
-        """Delete a specific sticky message by ID"""
+        """Permanently remove sticky message from channel"""
         try:
+            # Stop the sticky message first
+            await self.stop_sticky_message(guild_id, channel_id)
+
+            # Remove from database completely
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
 
-            # Find the sticky message
-            cur.execute("SELECT channel_id, guild_id FROM sticky_messages WHERE message_id = %s", (message_id,))
-            result = cur.fetchone()
+            cur.execute("""
+                DELETE FROM sticky_messages 
+                WHERE channel_id = %s AND guild_id = %s
+            """, (channel_id, guild_id))
 
-            if not result:
-                conn.close()
-                return False, "Sticky message not found"
-
-            channel_id, guild_id = result
-
-            # Try to delete the Discord message
-            try:
-                channel = self.bot.get_channel(channel_id)
-                if channel:
-                    message = await channel.fetch_message(message_id)
-                    await message.delete()
-            except:
-                pass  # Message might already be deleted
-
-            # Remove from database
-            cur.execute("DELETE FROM sticky_messages WHERE message_id = %s", (message_id,))
             conn.commit()
             conn.close()
-
-            return True, f"Sticky message removed from <#{channel_id}>"
+            return True
 
         except Exception as e:
-            logger.error(f"Error deleting sticky message: {e}")
-            return False, f"Error: {e}"
+            logger.error(f"Error removing sticky message: {e}")
+            return False
 
-    async def remove_all_sticky_in_channel(self, guild_id: int, channel_id: int):
-        """Remove all sticky messages in a channel"""
+    async def handle_message_repost(self, message):
+        """Handle reposting sticky message when new messages are sent"""
         try:
+            # Skip if message is from bot or not in guild
+            if message.author == self.bot.user or not message.guild:
+                return
+
+            # Check if this channel has an active sticky message
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
 
-            # Get all sticky messages in channel
-            cur.execute("SELECT message_id FROM sticky_messages WHERE guild_id = %s AND channel_id = %s", 
-                       (guild_id, channel_id))
-            results = cur.fetchall()
+            cur.execute("""
+                SELECT content, embed_data, message_id 
+                FROM sticky_messages 
+                WHERE channel_id = %s AND enabled = TRUE
+            """, (message.channel.id,))
 
-            removed_count = 0
-            channel = self.bot.get_channel(channel_id)
-
-            # Delete Discord messages
-            for result in results:
-                message_id = result[0]
-                try:
-                    if channel:
-                        message = await channel.fetch_message(message_id)
-                        await message.delete()
-                        removed_count += 1
-                except:
-                    pass  # Message might already be deleted
-
-            # Remove from database
-            cur.execute("DELETE FROM sticky_messages WHERE guild_id = %s AND channel_id = %s", 
-                       (guild_id, channel_id))
-            conn.commit()
-            conn.close()
-
-            return removed_count
-
-        except Exception as e:
-            logger.error(f"Error removing sticky messages: {e}")
-            return 0
-
-    async def list_sticky_messages(self, guild_id: int, channel_id: int = None):
-        """List sticky messages"""
-        try:
-            conn = psycopg2.connect(DATABASE_URL)
-            cur = conn.cursor()
-
-            if channel_id:
-                cur.execute("SELECT * FROM sticky_messages WHERE guild_id = %s AND channel_id = %s", (guild_id, channel_id))
-            else:
-                cur.execute("SELECT * FROM sticky_messages WHERE guild_id = %s", (guild_id,))
-
-            results = cur.fetchall()
-            conn.close()
-
-            messages = []
-            for row in results:
-                messages.append({
-                    'channel_id': row[0],
-                    'guild_id': row[1],
-                    'content': row[2],
-                    'embed_data': row[3],
-                    'message_id': row[4],
-                    'message_type': row[5],
-                    'created_at': row[6],
-                    'updated_at': row[7]
-                })
-
-            return messages
-
-        except Exception as e:
-            logger.error(f"Error listing sticky messages: {e}")
-            return []
-
-    async def handle_message(self, message):
-        """Handle new messages to repost sticky if needed"""
-        if message.author.bot:
-            return
-
-        # Check if this channel has a sticky message in database
-        try:
-            conn = psycopg2.connect(DATABASE_URL)
-            cur = conn.cursor()
-
-            cur.execute("SELECT content, embed_data, message_id FROM sticky_messages WHERE channel_id = %s AND enabled = TRUE", 
-                       (message.channel.id,))
             result = cur.fetchone()
 
             if not result:
@@ -312,138 +256,57 @@ class StickyMessageSystem:
 
             content, embed_data, old_message_id = result
 
-            # Delete old sticky message
+            # Wait a moment to let the triggering message settle
+            await asyncio.sleep(2)
+
+            # Delete old sticky message if it exists
             if old_message_id:
                 try:
                     old_sticky = await message.channel.fetch_message(old_message_id)
                     await old_sticky.delete()
-                except:
-                    pass
+                except discord.NotFound:
+                    pass  # Message already deleted
+                except Exception as e:
+                    logger.warning(f"Could not delete old sticky message: {e}")
 
-            # Wait a moment
-            await asyncio.sleep(2)
+            # Create new sticky message with updated time styling
+            embed = discord.Embed.from_dict(embed_data)
+
+            # Update timestamp and time-based styling
+            embed.timestamp = datetime.now(timezone.utc)
+            embed.color = self.get_time_embed_color()
+
+            # Update title with current time emoji
+            time_emoji = self.get_time_emoji()
+            embed.title = f"{time_emoji} Sticky Message"
 
             # Repost sticky message
-            if embed_data:
-                import json
-                try:
-                    # Parse JSON string back to dict if needed
-                    if isinstance(embed_data, str):
-                        embed_dict = json.loads(embed_data)
-                    else:
-                        embed_dict = embed_data
-                    embed = discord.Embed.from_dict(embed_dict)
-                    new_sticky = await message.channel.send(embed=embed)
-                except (json.JSONDecodeError, TypeError) as e:
-                    logger.error(f"Error parsing embed data: {e}")
-                    # Fallback to content only
-                    new_sticky = await message.channel.send(content)
-            else:
-                new_sticky = await message.channel.send(content)
+            new_sticky = await message.channel.send(embed=embed)
 
             # Update message ID in database
-            cur.execute("UPDATE sticky_messages SET message_id = %s, updated_at = CURRENT_TIMESTAMP WHERE channel_id = %s", 
-                       (new_sticky.id, message.channel.id))
+            cur.execute("""
+                UPDATE sticky_messages 
+                SET message_id = %s, updated_at = CURRENT_TIMESTAMP 
+                WHERE channel_id = %s
+            """, (new_sticky.id, message.channel.id))
+
             conn.commit()
             conn.close()
 
-        except Exception as e:
-            logger.error(f"Error handling sticky repost: {e}")
-
-    async def restore_sticky_messages_on_startup(self):
-        """Restore all sticky messages when bot starts"""
-        try:
-            conn = psycopg2.connect(DATABASE_URL)
-            cur = conn.cursor()
-
-            cur.execute("SELECT channel_id, content, embed_data FROM sticky_messages")
-            results = cur.fetchall()
-
-            for channel_id, content, embed_data in results:
-                try:
-                    channel = self.bot.get_channel(channel_id)
-                    if channel:
-                        embed = discord.Embed.from_dict(embed_data)
-                        await channel.send(embed=embed)
-                        logger.info(f"Restored sticky message in #{channel.name}")
-                except Exception as e:
-                    logger.error(f"Failed to restore sticky message in channel {channel_id}: {e}")
-
-            conn.close()
-            logger.info("Sticky message restoration completed")
-
-            # Start city monitoring integration
-            await self.initialize_city_monitoring()
+            logger.info(f"Reposted sticky message in #{message.channel.name}")
 
         except Exception as e:
-            logger.error(f"Error restoring sticky messages: {e}")
-            if 'conn' in locals():
-                conn.close()
+            logger.error(f"Error handling sticky message repost: {e}")
 
-    async def initialize_city_monitoring(self):
-        """Initialize city monitoring for configured channels"""
-        try:
-            # Import here to avoid circular imports
-            from utils.city_monitor import CityMonitor
-
-            conn = psycopg2.connect(DATABASE_URL)
-            cur = conn.cursor()
-
-            # Get guilds with city monitoring enabled
-            cur.execute("""
-                SELECT guild_id, updates_channel_id 
-                FROM guild_config 
-                WHERE updates_channel_id IS NOT NULL
-            """)
-
-            monitoring_guilds = cur.fetchall()
-            conn.close()
-
-            if monitoring_guilds:
-                # Initialize city monitor if not already done
-                if not hasattr(self.bot, 'city_monitor') or not self.bot.city_monitor:
-                    from utils.guild_config import GuildConfigDatabase
-                    guild_config_db = GuildConfigDatabase()
-                    self.bot.city_monitor = CityMonitor(self.bot, guild_config_db)
-                    await self.bot.city_monitor.start_monitoring()
-                    logger.info("City monitoring system initialized and started")
-
-                logger.info(f"City monitoring enabled for {len(monitoring_guilds)} guilds")
-
-        except Exception as e:
-            logger.error(f"Error initializing city monitoring: {e}")
 
 def setup_sticky_commands(bot):
     """Setup sticky message slash commands"""
 
     sticky_system = StickyMessageSystem(bot)
 
-    # Also add /unsticky as an alias for stickstop
-    @bot.tree.command(name="unsticky", description="📌 Stop the current sticky message in this channel (alias for stickstop)")
-    @app_commands.default_permissions(manage_messages=True)
-    async def unsticky_command(interaction: discord.Interaction):
-        """Stop the current sticky message (alias for stickstop)"""
-        if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
-            await interaction.response.send_message("❌ You need **Manage Messages** permission to use sticky commands!", ephemeral=True)
-            return
-
-        await interaction.response.defer()
-
-        result = await sticky_system.stop_sticky_message(interaction.guild.id, interaction.channel.id)
-
-        if result:
-            embed = discord.Embed(
-                title="⏹️ Sticky Message Stopped",
-                description=f"Sticky message has been stopped in {interaction.channel.mention}",
-                color=0xffa500
-            )
-            await interaction.followup.send(embed=embed)
-        else:
-            await interaction.followup.send("❌ No active sticky message found in this channel.", ephemeral=True)
-
     @bot.tree.command(name="stick", description="📌 Create a sticky message that will repost automatically")
-    @app_commands.describe(message="The message to stick to the channel")
-    @app_commands.default_permissions(manage_messages=True)
+    @discord.app_commands.describe(message="The message to stick to the channel")
+    @discord.app_commands.default_permissions(manage_messages=True)
     async def stick_command(interaction: discord.Interaction, message: str):
         """Create a sticky message exactly like StickyBot.info"""
         # Check if in guild and has permissions
@@ -474,7 +337,7 @@ def setup_sticky_commands(bot):
             await interaction.followup.send(f"❌ {result}", ephemeral=True)
 
     @bot.tree.command(name="stickstop", description="📌 Stop the current sticky message in this channel")
-    @app_commands.default_permissions(manage_messages=True)
+    @discord.app_commands.default_permissions(manage_messages=True)
     async def stickstop_command(interaction: discord.Interaction):
         """Stop the current sticky message like StickyBot.info"""
         if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
@@ -495,8 +358,30 @@ def setup_sticky_commands(bot):
         else:
             await interaction.followup.send("❌ No active sticky message found in this channel.", ephemeral=True)
 
+    @bot.tree.command(name="unsticky", description="📌 Stop the current sticky message in this channel (alias for stickstop)")
+    @discord.app_commands.default_permissions(manage_messages=True)
+    async def unsticky_command(interaction: discord.Interaction):
+        """Stop the current sticky message (alias for stickstop)"""
+        if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
+            await interaction.response.send_message("❌ You need **Manage Messages** permission to use sticky commands!", ephemeral=True)
+            return
+
+        await interaction.response.defer()
+
+        result = await sticky_system.stop_sticky_message(interaction.guild.id, interaction.channel.id)
+
+        if result:
+            embed = discord.Embed(
+                title="⏹️ Sticky Message Stopped",
+                description=f"Sticky message has been stopped in {interaction.channel.mention}",
+                color=0xffa500
+            )
+            await interaction.followup.send(embed=embed)
+        else:
+            await interaction.followup.send("❌ No active sticky message found in this channel.", ephemeral=True)
+
     @bot.tree.command(name="stickstart", description="📌 Restart a stopped sticky message using the previous message")
-    @app_commands.default_permissions(manage_messages=True)
+    @discord.app_commands.default_permissions(manage_messages=True)
     async def stickstart_command(interaction: discord.Interaction):
         """Restart a stopped sticky message"""
         if not interaction.user.guild_permissions.manage_messages:
@@ -520,7 +405,7 @@ def setup_sticky_commands(bot):
             await interaction.followup.send(f"❌ {result}", ephemeral=True)
 
     @bot.tree.command(name="stickremove", description="📌 Permanently remove the sticky message from this channel")
-    @app_commands.default_permissions(manage_messages=True)
+    @discord.app_commands.default_permissions(manage_messages=True)
     async def stickremove_command(interaction: discord.Interaction):
         """Permanently remove sticky message"""
         if not interaction.user.guild_permissions.manage_messages:
@@ -534,7 +419,7 @@ def setup_sticky_commands(bot):
         if result:
             embed = discord.Embed(
                 title="🗑️ Sticky Message Removed",
-                description=f"Sticky message has been completely removed from {interaction.channel.mention}",
+                description=f"Sticky message has been permanently removed from {interaction.channel.mention}",
                 color=0xff4444
             )
             await interaction.followup.send(embed=embed)
@@ -542,7 +427,7 @@ def setup_sticky_commands(bot):
             await interaction.followup.send("❌ No sticky message found in this channel.", ephemeral=True)
 
     @bot.tree.command(name="getstickies", description="📌 List all active sticky messages in this server")
-    @app_commands.default_permissions(manage_messages=True)
+    @discord.app_commands.default_permissions(manage_messages=True)
     async def getstickies_command(interaction: discord.Interaction):
         """List all sticky messages like StickyBot.info"""
         if not interaction.user.guild_permissions.manage_messages:
@@ -583,8 +468,8 @@ def setup_sticky_commands(bot):
         await interaction.followup.send(embed=embed)
 
     @bot.tree.command(name="stickremove", description="Remove a sticky message")
-    @app_commands.describe(message_id="The ID of the sticky message to remove (optional - removes all in channel if not provided)")
-    @app_commands.default_permissions(manage_messages=True) 
+    @discord.app_commands.describe(message_id="The ID of the sticky message to remove (optional - removes all in channel if not provided)")
+    @discord.app_commands.default_permissions(manage_messages=True)
     async def delete_sticky(interaction: discord.Interaction, message_id: Optional[str] = None):
         """Delete a sticky message"""
         if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
@@ -642,6 +527,13 @@ def setup_sticky_commands(bot):
                 )
 
         await interaction.followup.send(embed=embed, ephemeral=True)
+
+    # Return the sticky system for use in on_message event
+    sticky_system = sticky_system
+    async def on_message(message):
+        await sticky_system.handle_message_repost(message)
+
+    bot.add_listener(on_message)
 
     logger.info("✅ Sticky message commands registered: /stick, /unsticky, /stickstop, /stickstart, /stickremove, /getstickies")
     return sticky_system
