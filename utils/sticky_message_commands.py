@@ -34,7 +34,7 @@ class StickyMessageSystem:
                 CREATE TABLE IF NOT EXISTS sticky_messages (
                     channel_id BIGINT PRIMARY KEY,
                     content TEXT NOT NULL,
-                    embed_data JSONB,
+                    embed_data TEXT,
                     message_id BIGINT,
                     guild_id BIGINT NOT NULL,
                     enabled BOOLEAN DEFAULT TRUE,
@@ -117,8 +117,24 @@ class StickyMessageSystem:
             cur = conn.cursor()
 
             # Store embed data as TEXT (JSON string) instead of JSONB
-            import json
-            embed_data_json = json.dumps(embed.to_dict())
+            embed_dict = {
+                "title": embed.title,
+                "description": embed.description,
+                "color": embed.color.value if embed.color else None,
+                "timestamp": embed.timestamp.isoformat() if embed.timestamp else None,
+                "footer": {
+                    "text": embed.footer.text if embed.footer else None,
+                    "icon_url": embed.footer.icon_url if embed.footer else None
+                },
+                "thumbnail": {
+                    "url": embed.thumbnail.url if embed.thumbnail else None
+                },
+                "image": {
+                    "url": embed.image.url if embed.image else None
+                }
+            }
+
+            embed_data_json = json.dumps(embed_dict)
 
             cur.execute("""
                 INSERT INTO sticky_messages (channel_id, guild_id, content, message_id, embed_data, enabled)
@@ -332,6 +348,10 @@ class StickyMessageSystem:
                 return
 
             content, embed_data, old_message_id = result
+            
+            if embed_data is None:
+                conn.close()
+                return
 
             # Wait a moment to let the triggering message settle
             await asyncio.sleep(2)
@@ -347,7 +367,6 @@ class StickyMessageSystem:
                     logger.warning(f"Could not delete old sticky message: {e}")
 
             # Create new sticky message with updated time styling
-            import json
             if isinstance(embed_data, str):
                 embed_dict = json.loads(embed_data)
             else:
@@ -376,6 +395,9 @@ class StickyMessageSystem:
             conn.close()
 
             logger.info(f"Reposted sticky message in #{message.channel.name}")
+
+        except Exception as e:
+            logger.exception("Error in handle_message_repost")
 
 def setup_sticky_commands(bot):
     """Setup sticky message slash commands"""
@@ -675,3 +697,88 @@ def setup_sticky_commands(bot):
 
     logger.info("✅ Sticky message commands registered: /stick, /unsticky, /stickstop, /stickstart, /stickremove, /getstickies")
     return sticky_system
+
+    async def list_sticky_messages(self, guild_id: int):
+        """List all active sticky messages in a server"""
+        try:
+            conn = psycopg2.connect(DATABASE_URL)
+            cur = conn.cursor()
+
+            cur.execute("""
+                SELECT channel_id, content, message_type, created_at
+                FROM sticky_messages
+                WHERE guild_id = %s AND enabled = TRUE
+            """, (guild_id,))
+
+            messages = []
+            for row in cur.fetchall():
+                messages.append({
+                    'channel_id': row[0],
+                    'content': row[1],
+                    'message_type': row[2],
+                    'created_at': row[3]
+                })
+
+            conn.close()
+            return messages
+        except Exception as e:
+            logger.error(f"Error listing sticky messages: {e}")
+            return []
+
+    async def delete_sticky_message(self, message_id: int):
+        """Delete a specific sticky message by its ID"""
+        try:
+            conn = psycopg2.connect(DATABASE_URL)
+            cur = conn.cursor()
+
+            # Get the message details before deleting
+            cur.execute("""
+                SELECT channel_id FROM sticky_messages WHERE message_id = %s
+            """, (message_id,))
+            result = cur.fetchone()
+
+            if not result:
+                conn.close()
+                return False, "Sticky message not found"
+
+            channel_id = result[0]
+
+            # Delete the sticky message
+            cur.execute("""
+                DELETE FROM sticky_messages WHERE message_id = %s
+            """, (message_id,))
+            conn.commit()
+            conn.close()
+
+            return True, f"Sticky message {message_id} removed from channel {channel_id}"
+        except Exception as e:
+            logger.error(f"Error deleting sticky message: {e}")
+            return False, f"Error: {e}"
+
+    async def remove_all_sticky_in_channel(self, guild_id: int, channel_id: int):
+        """Remove all sticky messages in a channel"""
+        try:
+            conn = psycopg2.connect(DATABASE_URL)
+            cur = conn.cursor()
+
+            # Count the number of removed messages
+            cur.execute("""
+                SELECT COUNT(*) FROM sticky_messages WHERE channel_id = %s AND guild_id = %s
+            """, (channel_id, guild_id))
+            count = cur.fetchone()[0]
+
+            # Delete all sticky messages in the channel
+            cur.execute("""
+                DELETE FROM sticky_messages WHERE channel_id = %s AND guild_id = %s
+            """, (channel_id, guild_id))
+            conn.commit()
+            conn.close()
+
+            return count
+        except Exception as e:
+            logger.error(f"Error removing all sticky messages in channel: {e}")
+            return 0
+
+def init_sticky_system(bot):
+    setup_sticky_commands(bot)
+    return StickyMessageSystem(bot)
