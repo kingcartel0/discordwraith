@@ -614,11 +614,11 @@ async def graceful_shutdown(initiator_name: Optional[str] = None):
         await send_shutdown_notification(initiator_name)
         
         # Stop status monitoring and close sessions
-        global status_monitor, city_monitor
+        global status_monitor, postgresql_city_monitor
         if status_monitor:
             await status_monitor.stop_monitoring()
-        if city_monitor:
-            await city_monitor.stop_monitoring()
+        if postgresql_city_monitor:
+            await postgresql_city_monitor.stop_monitoring()
         
         # Close any test sessions from botstatus command
         if hasattr(bot, '_test_session') and bot._test_session and not bot._test_session.closed:
@@ -1145,8 +1145,8 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         
         # Initialize PostgreSQL city monitor 
         from utils.postgresql_city_monitor import PostgreSQLCityMonitor
-        global city_monitor
-        city_monitor = PostgreSQLCityMonitor(bot)
+        global postgresql_city_monitor
+        postgresql_city_monitor = PostgreSQLCityMonitor(bot)
         logger.info("PostgreSQL city monitor initialized successfully")
         
         # Initialize Bot API for web dashboard integration
@@ -1159,7 +1159,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         
         # Start city monitoring system  
         try:
-            asyncio.create_task(city_monitor.start_monitoring())
+            asyncio.create_task(postgresql_city_monitor.start_monitoring())
             logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
             
             # Setup sticky message system
@@ -1353,8 +1353,8 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     # Initialize city monitoring system  
     logger.info("🌍 STARTING CITY MONITORING SYSTEM...")
     try:
-        city_monitor = PostgreSQLCityMonitor(bot)
-        await city_monitor.start_monitoring()
+        postgresql_city_monitor = PostgreSQLCityMonitor(bot)
+        await postgresql_city_monitor.start_monitoring()
         logger.info("✅ City monitoring system started - cities will rotate every 4 minutes")
     except Exception as e:
         logger.error(f"❌ Error starting city monitoring: {e}")
@@ -1441,9 +1441,9 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             await server_name_manager.start_rotation_system()
             logger.info("✅ Server name rotation system started successfully")
         
-        if city_monitor:
+        if postgresql_city_monitor:
             logger.info("🌍 Starting city monitoring system...")
-            await city_monitor.start_monitoring()
+            await postgresql_city_monitor.start_monitoring()
             logger.info("✅ City monitoring system started successfully")
             
     except Exception as e:
@@ -7954,8 +7954,8 @@ async def city_monitor_command(interaction: discord.Interaction):
     await interaction.response.defer()
     
     try:
-        global city_monitor
-        if not city_monitor:
+        global postgresql_city_monitor
+        if not postgresql_city_monitor:
             embed = discord.Embed(
                 title="❌ City Monitor Unavailable",
                 description="The city monitoring system is currently unavailable.",
