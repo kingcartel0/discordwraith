@@ -8060,47 +8060,6 @@ async def city_monitor_command(interaction: discord.Interaction):
             color=0xff0000
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
-            return
-        
-        # Enable city monitoring for this guild and channel
-        success = await postgresql_city_monitor.enable_monitoring_for_guild(
-            interaction.guild.id, 
-            interaction.channel.id
-        )
-        
-        if success:
-            embed = discord.Embed(
-                title="🌍 City Monitoring Enabled",
-                description=f"City monitoring has been enabled for {interaction.channel.mention}",
-                color=0x00ff41
-            )
-            embed.add_field(
-                name="📊 Updates",
-                value="• Updates every 2 minutes\n• Rotates cities every 10 minutes\n• Shows live time, weather & airport data",
-                inline=False
-            )
-            embed.add_field(
-                name="🏙️ Cities",
-                value="São Paulo, New York, London, Tokyo, Dubai, Los Angeles, Singapore, Frankfurt, Sydney, Paris",
-                inline=False
-            )
-            await interaction.followup.send(embed=embed)
-        else:
-            embed = discord.Embed(
-                title="❌ Failed to Enable City Monitoring",
-                description="There was an error enabling city monitoring. Please try again.",
-                color=0xff0000
-            )
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            
-    except Exception as e:
-        logger.error(f"Error in city monitor command: {e}")
-        embed = discord.Embed(
-            title="❌ Command Error",
-            description="An unexpected error occurred. Please try again later.",
-            color=0xff0000
-        )
-        await interaction.followup.send(embed=embed, ephemeral=True)
 
 @bot.tree.command(name="setup-wizard", description="🛠️ Personalized bot configuration wizard with guided setup")
 async def setup_wizard_command(interaction: discord.Interaction):
