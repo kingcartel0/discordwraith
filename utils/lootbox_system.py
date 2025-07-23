@@ -449,56 +449,82 @@ class LootboxSystem:
         """Get all prizes for a lootbox"""
         import psycopg2
 
-        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
-        cursor = conn.cursor()
+        try:
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+            cursor = conn.cursor()
 
-        # First, check the actual table structure
-        cursor.execute('''
-            SELECT column_name FROM information_schema.columns 
-            WHERE table_name = 'lootbox_prizes' AND table_schema = 'public'
-        ''')
-        column_results = cursor.fetchall()
-        if not column_results:
-            conn.close()
-            return []
+            # First, check the actual table structure
+            cursor.execute('''
+                SELECT column_name FROM information_schema.columns 
+                WHERE table_name = 'lootbox_prizes' AND table_schema = 'public'
+            ''')
+            column_results = cursor.fetchall()
+            if not column_results:
+                conn.close()
+                return []
+                
+            columns = [row[0] for row in column_results]
             
-        columns = [row[0] for row in column_results]
-        
-        # Determine the correct foreign key column name
-        fk_column = 'lootbox_id' if 'lootbox_id' in columns else 'id'
-        
-        cursor.execute(f'''
-            SELECT * FROM lootbox_prizes 
-            WHERE {fk_column} = %s AND enabled = TRUE
-            ORDER BY rarity, weight DESC
-        ''', (lootbox_id,))
+            # Determine the correct foreign key column name
+            fk_column = 'lootbox_id' if 'lootbox_id' in columns else 'id'
+            
+            cursor.execute(f'''
+                SELECT * FROM lootbox_prizes 
+                WHERE {fk_column} = %s AND enabled = TRUE
+                ORDER BY rarity, weight DESC
+            ''', (lootbox_id,))
 
-        results = cursor.fetchall()
-        conn.close()
+            results = cursor.fetchall()
+            
+            if not results:
+                conn.close()
+                return []
 
-        prizes = []
-        for result in results:
-            if not result or len(result) < 12:
-                continue
-            # Convert datetime to ISO string for JSON serialization
-            created_at = result[11].isoformat() if result[11] else None
+            # Get column information for proper mapping
+            cursor.execute('''
+                SELECT column_name FROM information_schema.columns 
+                WHERE table_name = 'lootbox_prizes' AND table_schema = 'public'
+                ORDER BY ordinal_position
+            ''')
+            column_info = cursor.fetchall()
+            column_names = [col[0] for col in column_info]
+            
+            conn.close()
 
-            prizes.append({
-                'id': result[0],
-                'lootbox_id': result[1],
-                'name': result[2],
-                'description': result[3],
-                'rarity': result[4],
-                'prize_type': result[5],
-                'prize_value': self._safe_json_loads(result[6]) if result[6] else {},
-                'custom_image_url': result[7],
-                'artwork_path': result[8],
-                'weight': result[9],
-                'enabled': result[10],
-                'created_at': created_at
-            })
+            prizes = []
+            for result in results:
+                if not result:
+                    continue
+                    
+                # Create a safe dictionary mapping
+                prize_dict = {}
+                for i, value in enumerate(result):
+                    if i < len(column_names):
+                        prize_dict[column_names[i]] = value
+                
+                # Ensure required fields exist with defaults
+                safe_prize = {
+                    'id': prize_dict.get('id', 0),
+                    'lootbox_id': prize_dict.get('lootbox_id', lootbox_id),
+                    'name': prize_dict.get('name', 'Unknown Prize'),
+                    'description': prize_dict.get('description', 'No description'),
+                    'rarity': prize_dict.get('rarity', 'common'),
+                    'prize_type': prize_dict.get('prize_type', 'currency'),
+                    'prize_value': self._safe_json_loads(prize_dict.get('prize_value', '{}')) if prize_dict.get('prize_value') else {},
+                    'custom_image_url': prize_dict.get('custom_image_url'),
+                    'artwork_path': prize_dict.get('artwork_path'),
+                    'weight': prize_dict.get('weight', 1.0),
+                    'enabled': prize_dict.get('enabled', True),
+                    'created_at': prize_dict.get('created_at').isoformat() if prize_dict.get('created_at') else None
+                }
+                
+                prizes.append(safe_prize)
 
-        return prizes
+            return prizes
+            
+        except Exception as e:
+            print(f"Error in get_lootbox_prizes: {e}")
+            return []
 
     async def check_daily_limit(self, user_id: int, guild_id: int, lootbox_id: int) -> Tuple[int, int]:
         """Check user's daily opens for a lootbox. Returns (opens_today, max_opens)"""
@@ -582,10 +608,12 @@ class LootboxSystem:
 
     async def select_prize(self, lootbox_id: int, user_id: int = None, guild_id: int = None) -> Optional[dict]:
         """Select a prize using properly normalized rarity distribution"""
-        prizes = await self.get_lootbox_prizes(lootbox_id)
+        try:
+            prizes = await self.get_lootbox_prizes(lootbox_id)
 
-        if not prizes:
-            return None
+            if not prizes or len(prizes) == 0:
+                print(f"Warning: No prizes found for lootbox_id {lootbox_id}")
+                return None
 
         # First, determine the rarity based on configured chances
         # Apply advanced dynamic odds if user provided and advanced effects available
