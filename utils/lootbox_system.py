@@ -457,7 +457,12 @@ class LootboxSystem:
             SELECT column_name FROM information_schema.columns 
             WHERE table_name = 'lootbox_prizes' AND table_schema = 'public'
         ''')
-        columns = [row[0] for row in cursor.fetchall()]
+        column_results = cursor.fetchall()
+        if not column_results:
+            conn.close()
+            return []
+            
+        columns = [row[0] for row in column_results]
         
         # Determine the correct foreign key column name
         fk_column = 'lootbox_id' if 'lootbox_id' in columns else 'id'
@@ -473,6 +478,8 @@ class LootboxSystem:
 
         prizes = []
         for result in results:
+            if not result or len(result) < 12:
+                continue
             # Convert datetime to ISO string for JSON serialization
             created_at = result[11].isoformat() if result[11] else None
 
@@ -504,7 +511,7 @@ class LootboxSystem:
         # Get max opens from lootbox config
         cursor.execute('SELECT max_daily_opens FROM lootbox_configs WHERE id = %s', (lootbox_id,))
         result = cursor.fetchone()
-        if not result:
+        if not result or result[0] is None:
             conn.close()
             return 0, 0
         max_opens = result[0]
@@ -2157,8 +2164,8 @@ class LootboxSystem:
         """Open a lootbox and return the result with animation"""
         # Get lootbox config
         lootbox_config = await self.get_lootbox_config_by_id(lootbox_id)
-        if not lootbox_config:
-            raise ValueError("Lootbox not found")
+        if not lootbox_config or not isinstance(lootbox_config, dict):
+            raise ValueError("Lootbox not found or invalid configuration")
 
         # Check daily limit
         opens_today, max_opens = await self.check_daily_limit(user_id, guild_id, lootbox_id)
@@ -2186,11 +2193,11 @@ class LootboxSystem:
 
         # Select prize
         prizes = await self.get_lootbox_prizes(lootbox_id)
-        if not prizes:
+        if not prizes or len(prizes) == 0:
             raise ValueError("No prizes available in this lootbox")
 
         selected_prize = await self.select_prize(lootbox_id)
-        if not selected_prize:
+        if not selected_prize or not isinstance(selected_prize, dict):
             raise ValueError("Failed to select prize")
 
         print(f"DEBUG: Selected prize: {selected_prize}")
@@ -2280,7 +2287,7 @@ class LootboxSystem:
         cursor.execute('SELECT * FROM lootbox_configs WHERE id = %s', (lootbox_id,))
         result = cursor.fetchone()
 
-        if result:
+        if result and len(result) > 0:
             columns = [desc[0] for desc in cursor.description]
             lootbox_config = dict(zip(columns, result))
 

@@ -20,7 +20,8 @@ def repair_lootbox_database():
             )
         """)
         
-        table_exists = cursor.fetchone()[0]
+        result = cursor.fetchone()
+        table_exists = result[0] if result and len(result) > 0 else False
         
         if not table_exists:
             print("❌ lootbox_prizes table doesn't exist. Creating...")
@@ -90,7 +91,8 @@ def repair_lootbox_database():
             )
         """)
         
-        configs_exists = cursor.fetchone()[0]
+        result = cursor.fetchone()
+        configs_exists = result[0] if result and len(result) > 0 else False
         
         if not configs_exists:
             print("❌ lootbox_configs table doesn't exist. Creating...")
