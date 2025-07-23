@@ -1216,10 +1216,10 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             asyncio.create_task(postgresql_city_monitor.start_monitoring())
             logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
             
-            # Setup sticky message system
-            from utils.sticky_message_commands import StickyMessageSystem
+            # Setup sticky message system and register commands
+            from utils.sticky_message_commands import StickyMessageSystem, setup_sticky_commands
             global sticky_system
-            sticky_system = StickyMessageSystem(bot)
+            sticky_system = setup_sticky_commands(bot)
             
             # The on_ready event is not the right place for initialization - systems should be available without startup delays
             logger.info("Sticky message system initialized with auto-repost functionality")
@@ -1492,7 +1492,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
                 
                 await interaction.response.defer()
                 
-                success = await ticket_system.create_ticket_panel(interaction.guild.id, channel)
+                success = await ticket_system.create_ticket_panel(interaction.guild.id, channel) if ticket_system else False
                 
                 if success:
                     embed = discord.Embed(
@@ -1534,7 +1534,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
                     await interaction.response.send_message(embed=embed, ephemeral=True)
                     return
                 
-                panel_config = ticket_system.get_panel_config(interaction.guild.id)
+                panel_config = ticket_system.get_panel_config(interaction.guild.id) if ticket_system else None
                 changes = []
                 
                 if title:

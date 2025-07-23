@@ -11,6 +11,7 @@ import psycopg2
 import json
 from datetime import datetime, timezone
 from psycopg2.extras import Json
+from typing import Optional, Tuple, List, Dict, Any
 import discord
 from discord.ext import commands
 
@@ -62,7 +63,7 @@ class StickyMessageSystem:
         except Exception as e:
             logger.error(f"Error initializing sticky message database: {e}")
             # Ignore ALTER TABLE errors since the column might already be TEXT
-            if 'conn' in locals():
+            if 'conn' in locals() and conn:
                 conn.close()
 
     def is_daytime(self):
@@ -188,7 +189,7 @@ class StickyMessageSystem:
         except Exception as e:
             logger.error(f"Error creating sticky message: {e}")
             logger.exception("Full traceback for sticky message creation error:")
-            if 'conn' in locals():
+            if 'conn' in locals() and conn:
                 try:
                     conn.close()
                 except:
@@ -734,10 +735,15 @@ def setup_sticky_commands(bot):
 
     bot.add_listener(on_message)
 
-    logger.info("✅ Sticky message commands registered: /stick, /unsticky, /stickstop, /stickstart, /stickremove, /getstickies")
+    logger.info("✅ Sticky message commands registered: /sticky, /unstick, /stickstop, /stickstart, /stickremove, /getstickies")
     return sticky_system
 
-    async def list_sticky_messages(self, guild_id: int):
+# Add missing methods directly to StickyMessageSystem class
+# These methods need to be added as instance methods
+
+# Extension methods for StickyMessageSystem
+def _add_missing_methods():
+    """Add missing methods to StickyMessageSystem class"""
         """List all active sticky messages in a server"""
         try:
             conn = psycopg2.connect(DATABASE_URL)
