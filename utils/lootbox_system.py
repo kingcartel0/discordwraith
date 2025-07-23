@@ -1685,6 +1685,15 @@ class LootboxSystem:
             if isinstance(prize_value, dict):
                 currency = prize_value.get('currency', '')
                 amount = prize_value.get('amount', 0)
+                
+                # Convert amount to float if it's a string
+                try:
+                    if isinstance(amount, str):
+                        amount = float(amount)
+                    elif not isinstance(amount, (int, float)):
+                        amount = 0.0
+                except (ValueError, TypeError):
+                    amount = 0.0
 
                 # Get actual currency name from configuration
                 from utils.currency_config import CurrencyConfig
@@ -1692,21 +1701,25 @@ class LootboxSystem:
                 currency_name = currency_config.get_currency_name(prize_data.get('guild_id', 0))
 
                 # Smart formatting for better readability
-                if amount >= 1000:
-                    # Large amounts: show thousands with commas, 2 decimal places
-                    return f"{amount:,.2f} {currency_name}"
-                elif amount >= 1:
-                    # Medium amounts: show 2 decimal places
-                    return f"{amount:.2f} {currency_name}"
-                elif amount >= 0.01:
-                    # Small amounts: show 4 decimal places
-                    return f"{amount:.4f} {currency_name}"
-                elif amount > 0:
-                    # Very small amounts: show 8 decimal places only if needed
-                    return f"{amount:.8f} {currency_name}"
-                else:
-                    # Zero or negative amounts
-                    return f"0.00 {currency_name}"
+                try:
+                    if amount >= 1000:
+                        # Large amounts: show thousands with commas, 2 decimal places
+                        return f"{amount:,.2f} {currency_name}"
+                    elif amount >= 1:
+                        # Medium amounts: show 2 decimal places
+                        return f"{amount:.2f} {currency_name}"
+                    elif amount >= 0.01:
+                        # Small amounts: show 4 decimal places
+                        return f"{amount:.4f} {currency_name}"
+                    elif amount > 0:
+                        # Very small amounts: show 8 decimal places only if needed
+                        return f"{amount:.8f} {currency_name}"
+                    else:
+                        # Zero or negative amounts
+                        return f"0.00 {currency_name}"
+                except (ValueError, TypeError):
+                    # Fallback if formatting still fails
+                    return f"{str(amount)} {currency_name}"
             else:
                 return str(prize_value)
         elif prize_data.get('prize_type') == 'role':
@@ -1714,7 +1727,11 @@ class LootboxSystem:
         elif prize_data.get('prize_type') == 'item':
             return "Special Item"
         else:
-            return prize_data.get('description', '')[:20] + "..." if len(prize_data.get('description', '')) > 20 else prize_data.get('description', '')
+            description = prize_data.get('description', '')
+            if len(description) > 20:
+                return description[:20] + "..."
+            else:
+                return description
 
     async def draw_premium_default_icon(self, draw, item: dict, x: int, y: int, width: int, height: int, rarity: dict):
         """Draw a premium default icon for items without custom images"""
