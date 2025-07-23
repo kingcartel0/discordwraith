@@ -1212,6 +1212,11 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             except Exception as e:
                 logger.error(f"Error adding button to specific message: {e}")
             
+            # Initialize comprehensive test sender and tracking test commands
+            from utils.tracking_test_commands import TrackingTestCommands
+            await bot.add_cog(TrackingTestCommands(bot))
+            logger.info("✅ Tracking test commands registered successfully")
+            
             # Initialize test update sender
             from utils.test_update_sender import TestUpdateSender
             global test_update_sender

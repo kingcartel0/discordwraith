@@ -284,3 +284,166 @@ class TrackingTestCommands(commands.Cog):
 
 async def setup(bot):
     await bot.add_cog(TrackingTestCommands(bot))
+#!/usr/bin/env python3
+"""
+Tracking Test Commands - Test Star Citizen and Lunar Client tracking systems
+"""
+
+import discord
+from discord.ext import commands
+from datetime import datetime, timezone
+import logging
+from utils.comprehensive_test_sender import ComprehensiveTestSender
+
+logger = logging.getLogger(__name__)
+
+class TrackingTestCommands(commands.Cog):
+    """Commands to test and verify tracking systems"""
+    
+    def __init__(self, bot):
+        self.bot = bot
+        self.test_sender = ComprehensiveTestSender(bot)
+    
+    @discord.app_commands.command(name="test-all-tracking", description="Test both Star Citizen and Lunar Client tracking systems")
+    @discord.app_commands.describe(
+        channel="Channel to send test notifications to (defaults to current channel)"
+    )
+    async def test_all_tracking(self, interaction: discord.Interaction, channel: discord.TextChannel = None):
+        """Test all tracking systems with realistic updates"""
+        try:
+            await interaction.response.defer()
+            
+            test_channel = channel or interaction.channel
+            
+            # Send comprehensive test suite
+            success = await self.test_sender.send_comprehensive_test_suite(test_channel.id)
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Tracking System Test Complete",
+                    description=f"Successfully sent realistic test updates to {test_channel.mention}",
+                    color=0x00ff00,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                
+                embed.add_field(
+                    name="📋 Tests Performed",
+                    value="• System Status Check\n• Star Citizen Comm-Link Update\n• Lunar Client Version Update\n• Star Citizen Ship Update",
+                    inline=False
+                )
+                
+                embed.set_footer(text="🧪 All tracking systems operational")
+                
+            else:
+                embed = discord.Embed(
+                    title="❌ Tracking System Test Failed",
+                    description="Failed to send test updates. Check bot permissions and channel access.",
+                    color=0xff0000
+                )
+            
+            await interaction.followup.send(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"Error in tracking test: {e}")
+            error_embed = discord.Embed(
+                title="❌ Test Error",
+                description=f"Error during tracking test: {str(e)[:1000]}",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=error_embed)
+    
+    @discord.app_commands.command(name="test-sc-tracking", description="Test Star Citizen tracking system only")
+    @discord.app_commands.describe(
+        channel="Channel to send test notifications to"
+    )
+    async def test_sc_tracking(self, interaction: discord.Interaction, channel: discord.TextChannel = None):
+        """Test Star Citizen tracking system"""
+        try:
+            await interaction.response.defer()
+            
+            test_channel = channel or interaction.channel
+            
+            # Send SC updates
+            sc_success = await self.test_sender.send_realistic_sc_update(test_channel.id)
+            ship_success = await self.test_sender.send_realistic_sc_ship_update(test_channel.id)
+            
+            if sc_success and ship_success:
+                embed = discord.Embed(
+                    title="✅ Star Citizen Tracking Test Complete",
+                    description=f"Successfully sent SC test updates to {test_channel.mention}",
+                    color=0x00d4ff,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                
+                embed.add_field(
+                    name="🚀 Tests Performed",
+                    value="• Comm-Link Update\n• Ship Release Update",
+                    inline=False
+                )
+                
+            else:
+                embed = discord.Embed(
+                    title="❌ Star Citizen Test Failed",
+                    description="Failed to send SC test updates.",
+                    color=0xff0000
+                )
+            
+            await interaction.followup.send(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"Error in SC tracking test: {e}")
+            error_embed = discord.Embed(
+                title="❌ SC Test Error",
+                description=f"Error during SC test: {str(e)[:1000]}",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=error_embed)
+    
+    @discord.app_commands.command(name="test-lunar-tracking", description="Test Lunar Client tracking system only")
+    @discord.app_commands.describe(
+        channel="Channel to send test notifications to"
+    )
+    async def test_lunar_tracking(self, interaction: discord.Interaction, channel: discord.TextChannel = None):
+        """Test Lunar Client tracking system"""
+        try:
+            await interaction.response.defer()
+            
+            test_channel = channel or interaction.channel
+            
+            # Send Lunar update
+            success = await self.test_sender.send_realistic_lunar_update(test_channel.id)
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Lunar Client Tracking Test Complete",
+                    description=f"Successfully sent Lunar Client test update to {test_channel.mention}",
+                    color=0x6366f1,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                
+                embed.add_field(
+                    name="🌙 Tests Performed",
+                    value="• Version Update with Apollo API enhancements",
+                    inline=False
+                )
+                
+            else:
+                embed = discord.Embed(
+                    title="❌ Lunar Client Test Failed",
+                    description="Failed to send Lunar Client test update.",
+                    color=0xff0000
+                )
+            
+            await interaction.followup.send(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"Error in Lunar tracking test: {e}")
+            error_embed = discord.Embed(
+                title="❌ Lunar Test Error",
+                description=f"Error during Lunar test: {str(e)[:1000]}",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=error_embed)
+
+async def setup(bot):
+    await bot.add_cog(TrackingTestCommands(bot))
