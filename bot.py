@@ -1219,9 +1219,9 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             # Setup SQLite-based sticky message system
             from utils.sticky_message_commands_sqlite import StickyCommands
             sticky_cog = StickyCommands(bot)
-            bot.add_cog(sticky_cog)
+            await bot.add_cog(sticky_cog)
             logger.info("✅ SQLite sticky message system loaded successfully")
-            logger.info(f"Sticky cog commands: {[cmd.name for cmd in sticky_cog.get_commands()]}")
+            logger.info("Sticky commands registered: /sticky, /unstick, /stickstop, /stickstart, /getstickies")
             
             # Force start all background systems (city monitoring, server names, price refresh)
             from utils.force_background_start import force_start_all_background_systems
