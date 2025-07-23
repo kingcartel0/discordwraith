@@ -114,7 +114,7 @@ class StickyMessageSystem:
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
 
-            # Store embed data as JSONB - convert to JSON string first
+            # Store embed data as TEXT (JSON string) instead of JSONB
             import json
             embed_data_json = json.dumps(embed.to_dict())
 
@@ -383,21 +383,6 @@ def setup_sticky_commands(bot):
         await interaction.followup.send(embed=embed, ephemeral=True)
 
     return sticky_system
-            embed_data=None,
-            message_type="custom"
-        )
-
-        if sticky_msg:
-            time_emoji = sticky_system.get_time_emoji()
-            embed = discord.Embed(
-                title="✅ Sticky Message Created",
-                description=f"Message will automatically repost when deleted or after new messages in {getattr(interaction.channel, 'mention', f'#{interaction.channel.name}')}",
-                color=0x00ff41
-            )
-            embed.add_field(name=f"{time_emoji} Auto-Repost", value="✅ Will repost when needed with time-based styling", inline=False)
-            await interaction.followup.send(embed=embed, ephemeral=True)
-        else:
-            await interaction.followup.send(f"❌ {result}", ephemeral=True)
 
     @bot.tree.command(name="stickstop", description="📌 Stop the current sticky message in this channel")
     @discord.app_commands.default_permissions(manage_messages=True)
