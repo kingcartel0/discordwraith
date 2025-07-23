@@ -38,39 +38,26 @@ async def force_refresh_commands():
             # First, clear ALL existing commands
             logger.info("🧹 Clearing all existing Discord commands...")
             
-            # Clear global commands
-            await bot.tree.clear_commands()
+            # Clear global commands (pass None explicitly for global)
+            bot.tree.clear_commands(guild=None)
             await bot.tree.sync()
             logger.info("✅ Global commands cleared")
             
             # Clear guild-specific commands for main guild
             main_guild = discord.Object(id=872042429472178208)
-            await bot.tree.clear_commands(guild=main_guild)
+            bot.tree.clear_commands(guild=main_guild)
             await bot.tree.sync(guild=main_guild)
             logger.info("✅ Guild commands cleared")
             
             # Wait a moment for Discord to process
             await asyncio.sleep(3)
             
-            # Now register essential commands only
-            @bot.tree.command(name="test-refresh", description="Test command to verify refresh worked")
-            async def test_refresh(interaction: discord.Interaction):
-                await interaction.response.send_message("✅ Command refresh successful! Commands are working.", ephemeral=True)
+            # Just clear the cache without adding any commands
+            logger.info("🧹 Discord command cache cleared successfully")
+            logger.info("📋 Cache refresh complete - no commands registered")
             
-            @bot.tree.command(name="verify-status", description="Check if bot commands are responsive")
-            async def verify_status(interaction: discord.Interaction):
-                await interaction.response.send_message("🟢 Bot is responsive and commands are working!", ephemeral=True)
-            
-            # Sync the new commands
-            logger.info("🔄 Syncing refreshed commands...")
-            synced = await bot.tree.sync()
-            logger.info(f"✅ Synced {len(synced)} commands globally")
-            
-            # Also sync to main guild
-            guild_synced = await bot.tree.sync(guild=main_guild)
-            logger.info(f"✅ Synced {len(guild_synced)} commands to main guild")
-            
-            logger.info("🎉 Command refresh complete! Try typing '/' in Discord now.")
+            logger.info("🎉 Command cache cleared! Your main bot should now register commands properly.")
+            logger.info("💡 Restart your main bot (bot.py) to re-register all 59 commands fresh.")
             
         except Exception as e:
             logger.error(f"Error during refresh: {e}")
