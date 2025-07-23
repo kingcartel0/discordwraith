@@ -1720,17 +1720,43 @@ async def on_message(message):
             except discord.NotFound:
                 pass
         
-        # Repost sticky message
-        if embed_data:
-            import json
-            if isinstance(embed_data, str):
-                embed_dict = json.loads(embed_data)
-            else:
-                embed_dict = embed_data
-            embed = discord.Embed.from_dict(embed_dict)
-            new_sticky = await message.channel.send(embed=embed)
+        # Create styled sticky message instead of raw content
+        from utils.sticky_message_commands import StickyMessageSystem
+        from datetime import datetime, timezone
+        
+        # Create embed with time-based styling
+        embed = discord.Embed(
+            description=content,
+            color=0x00ff41,  # Green color for sticky messages
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        # Add time emoji to title
+        current_hour = datetime.now().hour
+        if 6 <= current_hour < 12:
+            time_emoji = "🌅"
+        elif 12 <= current_hour < 18:
+            time_emoji = "☀️"
+        elif 18 <= current_hour < 22:
+            time_emoji = "🌆"
         else:
-            new_sticky = await message.channel.send(content)
+            time_emoji = "🌙"
+            
+        embed.title = f"{time_emoji} Sticky Message"
+        
+        # Set server banner/icon if available
+        guild = message.guild
+        if guild.banner:
+            embed.set_image(url=guild.banner.url)
+        if guild.icon:
+            embed.set_thumbnail(url=guild.icon.url)
+            
+        embed.set_footer(
+            text=f"Sticky in #{message.channel.name} • Will repost automatically",
+            icon_url=guild.icon.url if guild.icon else None
+        )
+        
+        new_sticky = await message.channel.send(embed=embed)
         
         # Update message ID in database
         cur.execute("""
