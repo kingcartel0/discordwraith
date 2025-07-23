@@ -172,7 +172,7 @@ class StickyMessageSystem:
                 
                 cur.execute("""
                     INSERT INTO sticky_messages (channel_id, guild_id, content, message_id, embed_data, enabled)
-                    VALUES (%s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s::TEXT, %s)
                     ON CONFLICT (channel_id) DO UPDATE SET
                         content = EXCLUDED.content,
                         message_id = EXCLUDED.message_id,
