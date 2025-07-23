@@ -134,6 +134,30 @@ bot = commands.Bot(
     member_cache_flags=discord.MemberCacheFlags.none()
 )
 
+# Initialize global variables for systems
+db = None
+guild_config_db = None
+status_monitor = None
+bot_api = None
+postgresql_city_monitor = None
+sticky_system = None
+ticket_system = None
+lootbox_system = None
+server_name_manager = None
+sc_update_tracker = None
+lunar_client_tracker = None
+sc_devtracker = None
+sentry_ai_monitor = None
+sc_ship_tracker = None
+enhanced_lunar_tracker = None
+feature_manager = None
+aqw_indexer = None
+test_update_sender = None
+config_wizard = None
+announcement_system = None
+gift_drop_system = None
+nitro_gambling_system = None
+
 # Helper function for license enforcement
 def check_license_status(interaction: discord.Interaction) -> tuple[bool, discord.Embed | None, discord.ui.View | None]:
     """
@@ -678,9 +702,13 @@ def normalize_rsi_url(url: str) -> Optional[str]:
 async def cleanup_expired_codes():
     """Clean up expired verification codes every hour"""
     try:
-        cleaned_count = db.cleanup_expired_codes()
-        if cleaned_count > 0:
-            logger.info(f"Background cleanup: Removed {cleaned_count} expired verification codes")
+        # Ensure database is initialized before cleaning
+        if 'db' in globals() and db:
+            cleaned_count = db.cleanup_expired_codes()
+            if cleaned_count > 0:
+                logger.info(f"Background cleanup: Removed {cleaned_count} expired verification codes")
+        else:
+            logger.warning("Database not initialized - skipping cleanup")
     except Exception as e:
         logger.error(f"Error in background cleanup task: {e}")
 
@@ -1145,8 +1173,11 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         logger.error(f"❌ Retry {current_retry + 1} failed: {e}")
         return  # Don't initialize background systems on failure
     
-    # Start background cleanup task
-    cleanup_expired_codes.start()
+    # Start background cleanup task only if database is initialized
+    if 'db' in globals() and db:
+        cleanup_expired_codes.start()
+    else:
+        logger.warning("Database not initialized - skipping cleanup task start")
     
     # Bot API integration ready for web dashboard
     logger.info("Bot API initialized for web dashboard integration")
@@ -1154,6 +1185,11 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     # Initialize status monitor and city monitor
     try:
         global status_monitor, bot_api
+        # Check if guild_config_db is initialized
+        if 'guild_config_db' not in globals() or guild_config_db is None:
+            logger.error("guild_config_db not initialized - cannot start monitoring systems")
+            return
+        
         status_monitor = SCStatusMonitor(bot, guild_config_db)
         
         # Initialize unified PostgreSQL database
@@ -1181,12 +1217,11 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
             
             # Setup sticky message system
-            from utils.sticky_message_commands import setup_sticky_commands
+            from utils.sticky_message_commands import StickyMessageSystem
             global sticky_system
-            sticky_system = setup_sticky_commands(bot)
+            sticky_system = StickyMessageSystem(bot)
             
-            # Restore sticky messages on startup
-            asyncio.create_task(sticky_system.restore_sticky_messages_on_startup())
+            # The on_ready event is not the right place for initialization - systems should be available without startup delays
             logger.info("Sticky message system initialized with auto-repost functionality")
             
         except Exception as e:
@@ -1423,7 +1458,16 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     feature_manager = FeatureManager()
     logger.info("Feature management system initialized")
     
-    # Register premium ticket commands
+    # Initialize ticket system and register premium ticket commands
+    global ticket_system
+    try:
+        from utils.ticket_management import TicketManager
+        ticket_system = TicketManager(bot, DATABASE_URL)
+        logger.info("Ticket management system initialized")
+    except Exception as e:
+        logger.error(f"Failed to initialize ticket system: {e}")
+        ticket_system = None
+    
     if ticket_system:
         try:
             @bot.tree.command(name="ticket-panel", description="🎫 Create a premium ticket panel (Admin only)")
@@ -1861,19 +1905,20 @@ async def handle_casino_interaction(interaction: discord.Interaction, custom_id:
     """Handle casino-related interactions"""
     try:
         if custom_id == 'casino_balance':
-            account = casino_system.get_user_account(interaction.user.id)
-            embed = discord.Embed(title="🏦 Casino Balance", color=0x00ff00)
-            embed.add_field(name="Balance", value=f"${account.get('balance', 0):.2f}", inline=True)
+            # Casino system is temporarily disabled - provide informative message
+            embed = discord.Embed(
+                title="🏦 Casino System", 
+                description="Casino features are temporarily disabled to optimize command performance.",
+                color=0xFF9900
+            )
             await interaction.followup.send(embed=embed, ephemeral=True)
         
         elif custom_id == 'casino_games':
             embed = discord.Embed(
                 title="🎮 Casino Games",
-                description="Select a game to play:",
-                color=0x3498db
+                description="Casino features are temporarily disabled to optimize command performance.",
+                color=0xFF9900
             )
-            embed.add_field(name="🎰 Slots", value="Spin to win!", inline=True)
-            embed.add_field(name="🃏 Blackjack", value="Beat the dealer!", inline=True)
             await interaction.followup.send(embed=embed, ephemeral=True)
         
     except Exception as e:
@@ -2378,6 +2423,17 @@ def extract_profile_confirmation_data(message: discord.Message) -> Tuple[Optiona
 async def load_guild_configurations():
     """Load guild-specific configurations from database and validate across all guilds"""
     try:
+        global guild_config_db, db
+        
+        # Initialize database systems first
+        if guild_config_db is None:
+            guild_config_db = GuildConfigDatabase()
+            logger.info("Guild configuration database initialized")
+        
+        if db is None:
+            db = UserDatabase()
+            logger.info("User database initialized")
+        
         all_configs = guild_config_db.get_all_guild_configs()
         current_guilds = {guild.id: guild for guild in bot.guilds}
         
