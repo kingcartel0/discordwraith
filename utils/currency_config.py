@@ -6,6 +6,7 @@ Allows customization of all currency names, symbols, and display formatting
 import sqlite3
 import json
 import logging
+import os
 from typing import Dict, Optional, Tuple
 
 logger = logging.getLogger(__name__)
@@ -20,20 +21,28 @@ class CurrencyConfig:
         self.load_cache()
 
     def init_database(self):
-        """Initialize currency configuration database"""
+        """Initialize currency configuration database with PostgreSQL"""
         try:
-            conn = sqlite3.connect(self.db_path)
+            # Use PostgreSQL instead of SQLite
+            database_url = os.environ.get('DATABASE_URL')
+            if not database_url:
+                logger.warning("DATABASE_URL not found, falling back to SQLite")
+                self._init_sqlite_fallback()
+                return
+            
+            import psycopg2
+            conn = psycopg2.connect(database_url)
             cursor = conn.cursor()
 
-            # Currency configuration table
+            # Currency configuration table (PostgreSQL already created via SQL)
             cursor.execute('''
                 CREATE TABLE IF NOT EXISTS currency_config (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id SERIAL PRIMARY KEY,
                     config_key TEXT UNIQUE NOT NULL,
                     config_value TEXT NOT NULL,
                     description TEXT,
-                    created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             ''')
 
@@ -50,8 +59,9 @@ class CurrencyConfig:
 
             for key, value, description in default_config:
                 cursor.execute('''
-                    INSERT OR IGNORE INTO currency_config (config_key, config_value, description, created_at, updated_at)
-                    VALUES (?, ?, ?, datetime('now'), datetime('now'))
+                    INSERT INTO currency_config (config_key, config_value, description)
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT (config_key) DO NOTHING
                 ''', (key, value, description))
 
             conn.commit()
@@ -59,17 +69,79 @@ class CurrencyConfig:
             logger.info("Currency configuration database initialized successfully")
 
         except Exception as e:
-            logger.error(f"Error initializing currency config database: {e}")
-            raise
+            logger.error(f"Error initializing PostgreSQL currency config: {e}")
+            # Fallback to SQLite
+            self._init_sqlite_fallback()
 
-    def load_cache(self):
-        """Load configuration into cache"""
+    def _init_sqlite_fallback(self):
+        """Initialize SQLite fallback for currency configuration"""
         try:
             conn = sqlite3.connect(self.db_path)
             cursor = conn.cursor()
 
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS currency_config (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    config_key TEXT UNIQUE NOT NULL,
+                    config_value TEXT NOT NULL,
+                    description TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            ''')
+
+            default_config = [
+                ('currency_name', 'CARTEL Dollars', 'Currency display name'),
+                ('currency_symbol', '₿', 'Currency symbol'),
+                ('currency_precision', '8', 'Number of decimal places to show'),
+                ('currency_emoji', '$', 'Default currency emoji for embeds'),
+                ('custom_currency_emoji', '', 'Custom server emoji for currency'),
+                ('currency_theme', 'CARTEL', 'Currency theme name'),
+                ('show_currency_icons', 'true', 'Whether to show currency icons in displays')
+            ]
+
+            for key, value, description in default_config:
+                cursor.execute('''
+                    INSERT OR IGNORE INTO currency_config (config_key, config_value, description, created_at, updated_at)
+                    VALUES (?, ?, ?, datetime('now'), datetime('now'))
+                ''', (key, value, description))
+
+            conn.commit()
+            conn.close()
+            logger.info("Currency configuration SQLite fallback initialized")
+
+        except Exception as e:
+            logger.error(f"Error initializing SQLite currency config: {e}")
+            raise
+
+    def load_cache(self):
+        """Load configuration into cache from PostgreSQL or SQLite"""
+        try:
+            # Try PostgreSQL first
+            database_url = os.environ.get('DATABASE_URL')
+            if database_url:
+                import psycopg2
+                conn = psycopg2.connect(database_url)
+                cursor = conn.cursor()
+                cursor.execute('SELECT config_key, config_value FROM currency_config')
+                results = cursor.fetchall()
+                conn.close()
+                
+                for key, value in results:
+                    self.cache[key] = value
+                logger.info(f"Loaded {len(results)} currency configuration items")
+                return
+                
+        except Exception as e:
+            logger.warning(f"PostgreSQL currency config load failed: {e}, trying SQLite")
+        
+        # Fallback to SQLite
+        try:
+            conn = sqlite3.connect(self.db_path)
+            cursor = conn.cursor()
             cursor.execute('SELECT config_key, config_value FROM currency_config')
             results = cursor.fetchall()
+            conn.close()
 
             for key, value in results:
                 self.cache[key] = value
