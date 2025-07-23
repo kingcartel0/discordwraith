@@ -30,6 +30,8 @@ class LootboxOpenView(discord.ui.View):
             if not interaction.response.is_done():
                 await interaction.response.defer()
                 print(f"DEBUG: Interaction deferred successfully")
+            else:
+                print(f"DEBUG: Interaction already done")
         except discord.InteractionResponded:
             # Interaction already responded, use followup
             print(f"DEBUG: Interaction already responded")
@@ -37,9 +39,18 @@ class LootboxOpenView(discord.ui.View):
         except discord.NotFound:
             # Interaction expired or invalid
             print(f"DEBUG: Interaction not found - expired or invalid")
+            try:
+                await interaction.response.send_message("❌ This interaction has expired. Please try opening the lootbox again.", ephemeral=True)
+            except:
+                pass
             return
         except Exception as e:
             print(f"DEBUG: Error deferring interaction: {e}")
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("❌ Error processing request. Please try again.", ephemeral=True)
+            except:
+                pass
             return
 
         # Quick user validation
