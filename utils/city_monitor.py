@@ -406,6 +406,9 @@ class CityMonitor:
                     if not guild_embed:
                         continue
 
+                    # Create view with Open Ticket button
+                    view = CityMonitoringView()
+                    
                     # Try to edit existing message, or send new one
                     try:
                         # Check if we have a stored message for this guild
@@ -423,11 +426,11 @@ class CityMonitor:
                             try:
                                 # Try to edit existing message
                                 message = await channel.fetch_message(message_id)
-                                await message.edit(embed=guild_embed)
+                                await message.edit(embed=guild_embed, view=view)
                                 logger.debug(f"Edited existing city message for guild {guild_id}")
                             except (discord.NotFound, discord.HTTPException):
                                 # Message not found or can't edit, send new one
-                                new_message = await channel.send(embed=guild_embed)
+                                new_message = await channel.send(embed=guild_embed, view=view)
                                 # Update database with new message ID
                                 conn = psycopg2.connect(os.getenv('DATABASE_URL'))
                                 cur = conn.cursor()
@@ -437,7 +440,7 @@ class CityMonitor:
                                 conn.close()
                         else:
                             # No existing message, send new one and store ID
-                            new_message = await channel.send(embed=guild_embed)
+                            new_message = await channel.send(embed=guild_embed, view=view)
                             conn = psycopg2.connect(os.getenv('DATABASE_URL'))
                             cur = conn.cursor()
                             cur.execute("""INSERT INTO city_monitoring_messages (guild_id, channel_id, message_id, last_updated) 
@@ -449,7 +452,7 @@ class CityMonitor:
 
                     except Exception as edit_error:
                         logger.error(f"Error editing city message: {edit_error}, sending new message")
-                        await channel.send(embed=embed)
+                        await channel.send(embed=guild_embed, view=view)
 
                 except Exception as e:
                     logger.error(f"Error sending city update to guild {guild_id}: {e}")
@@ -503,6 +506,200 @@ class CityMonitor:
 
         logger.info("City monitoring started - 10 minute rotations, 2 minute data updates")
         logger.info("Initial city data population completed")
+
+class CityMonitoringView(discord.ui.View):
+    """View with Open Ticket button for city monitoring embeds"""
+    
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Open Ticket", style=discord.ButtonStyle.green, emoji="🎫")
+    async def open_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Handle Open Ticket button press"""
+        try:
+            # Check if user already has an open ticket
+            import psycopg2
+            conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+            cur = conn.cursor()
+            
+            # Check for existing ticket
+            cur.execute("""
+                SELECT channel_id FROM support_tickets 
+                WHERE guild_id = %s AND user_id = %s AND status = 'open'
+            """, (interaction.guild.id, interaction.user.id))
+            
+            existing_ticket = cur.fetchone()
+            
+            if existing_ticket:
+                existing_channel = interaction.guild.get_channel(existing_ticket[0])
+                if existing_channel:
+                    embed = discord.Embed(
+                        title="🎫 Existing Ticket Found",
+                        description=f"You already have an open ticket at {existing_channel.mention}",
+                        color=0xffa500
+                    )
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
+                    conn.close()
+                    return
+            
+            # Create new ticket channel
+            category = discord.utils.get(interaction.guild.categories, name="TICKETS")
+            if not category:
+                # Try to create tickets category
+                try:
+                    category = await interaction.guild.create_category("TICKETS")
+                except discord.Forbidden:
+                    await interaction.response.send_message("❌ Cannot create ticket category. Please contact an administrator.", ephemeral=True)
+                    conn.close()
+                    return
+            
+            # Create ticket channel
+            channel_name = f"ticket-{interaction.user.name}"
+            overwrites = {
+                interaction.guild.default_role: discord.PermissionOverwrite(read_messages=False),
+                interaction.user: discord.PermissionOverwrite(read_messages=True, send_messages=True),
+                interaction.guild.me: discord.PermissionOverwrite(read_messages=True, send_messages=True)
+            }
+            
+            # Add staff/admin permissions
+            for role in interaction.guild.roles:
+                if any(keyword in role.name.lower() for keyword in ['admin', 'mod', 'staff', 'support']):
+                    overwrites[role] = discord.PermissionOverwrite(read_messages=True, send_messages=True)
+            
+            ticket_channel = await interaction.guild.create_text_channel(
+                channel_name,
+                category=category,
+                overwrites=overwrites,
+                topic=f"Support ticket for {interaction.user.display_name}"
+            )
+            
+            # Save ticket to database
+            cur.execute("""
+                INSERT INTO support_tickets (guild_id, user_id, channel_id, status, created_at)
+                VALUES (%s, %s, %s, 'open', NOW())
+            """, (interaction.guild.id, interaction.user.id, ticket_channel.id))
+            
+            conn.commit()
+            conn.close()
+            
+            # Send ticket welcome message
+            welcome_embed = discord.Embed(
+                title="🎫 Support Ticket Created",
+                description=f"Hello {interaction.user.mention}! Thank you for creating a support ticket.",
+                color=0x00ff41
+            )
+            welcome_embed.add_field(
+                name="📝 Next Steps",
+                value="Please describe your issue or question in detail. A staff member will assist you shortly.",
+                inline=False
+            )
+            welcome_embed.set_footer(text="Use the button below to close this ticket when resolved")
+            
+            # Create close button view
+            close_view = TicketCloseView()
+            await ticket_channel.send(embed=welcome_embed, view=close_view)
+            
+            # Respond to user
+            response_embed = discord.Embed(
+                title="✅ Ticket Created",
+                description=f"Your support ticket has been created at {ticket_channel.mention}",
+                color=0x00ff41
+            )
+            await interaction.response.send_message(embed=response_embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error creating ticket: {e}")
+            error_embed = discord.Embed(
+                title="❌ Error Creating Ticket",
+                description="There was an error creating your support ticket. Please try again or contact an administrator.",
+                color=0xff0000
+            )
+            try:
+                await interaction.response.send_message(embed=error_embed, ephemeral=True)
+            except discord.InteractionResponse:
+                await interaction.followup.send(embed=error_embed, ephemeral=True)
+
+class TicketCloseView(discord.ui.View):
+    """View with close ticket button"""
+    
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="Close Ticket", style=discord.ButtonStyle.red, emoji="🔒")
+    async def close_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Handle close ticket button press"""
+        try:
+            # Check if user has permission to close ticket
+            import psycopg2
+            conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+            cur = conn.cursor()
+            
+            # Get ticket info
+            cur.execute("""
+                SELECT user_id FROM support_tickets 
+                WHERE guild_id = %s AND channel_id = %s AND status = 'open'
+            """, (interaction.guild.id, interaction.channel.id))
+            
+            ticket_info = cur.fetchone()
+            
+            if not ticket_info:
+                await interaction.response.send_message("❌ This ticket is not found or already closed.", ephemeral=True)
+                conn.close()
+                return
+            
+            ticket_user_id = ticket_info[0]
+            
+            # Check if user can close ticket (ticket owner or staff)
+            can_close = (
+                interaction.user.id == ticket_user_id or 
+                interaction.user.guild_permissions.manage_channels or
+                any(keyword in role.name.lower() for role in interaction.user.roles for keyword in ['admin', 'mod', 'staff', 'support'])
+            )
+            
+            if not can_close:
+                await interaction.response.send_message("❌ You don't have permission to close this ticket.", ephemeral=True)
+                conn.close()
+                return
+            
+            # Close ticket in database
+            cur.execute("""
+                UPDATE support_tickets 
+                SET status = 'closed', closed_at = NOW(), closed_by = %s
+                WHERE guild_id = %s AND channel_id = %s
+            """, (interaction.user.id, interaction.guild.id, interaction.channel.id))
+            
+            conn.commit()
+            conn.close()
+            
+            # Send closing message
+            close_embed = discord.Embed(
+                title="🔒 Ticket Closing",
+                description=f"This ticket is being closed by {interaction.user.mention}.",
+                color=0xff4444
+            )
+            close_embed.add_field(
+                name="⏰ Auto-Deletion",
+                value="This channel will be deleted in 30 seconds.",
+                inline=False
+            )
+            
+            await interaction.response.send_message(embed=close_embed)
+            
+            # Delete channel after delay
+            await asyncio.sleep(30)
+            await interaction.channel.delete(reason=f"Ticket closed by {interaction.user}")
+            
+        except Exception as e:
+            logger.error(f"Error closing ticket: {e}")
+            error_embed = discord.Embed(
+                title="❌ Error Closing Ticket",
+                description="There was an error closing the ticket. Please contact an administrator.",
+                color=0xff0000
+            )
+            try:
+                await interaction.response.send_message(embed=error_embed, ephemeral=True)
+            except discord.InteractionResponse:
+                await interaction.followup.send(embed=error_embed, ephemeral=True)
 
     async def stop_monitoring(self):
         """Stop the city monitoring system"""
