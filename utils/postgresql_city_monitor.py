@@ -199,7 +199,7 @@ class PostgreSQLCityMonitor:
         self.current_city_index = 0
         self.last_update_time = 0
         self.data_update_interval = 120  # 2 minutes
-        self.city_rotation_interval = 600  # 10 minutes (proper rotation timing)
+        self.city_rotation_interval = 240  # 4 minutes (faster rotation for testing)
         
         # Color schemes based on time - Expanded for all 21 cities
         self.day_colors = {
@@ -365,9 +365,16 @@ class PostgreSQLCityMonitor:
                     # Force rotation regardless of any conditions
                     logger.info("🔄 FORCING CITY ROTATION NOW")
                     old_city = self.cities[self.current_city_index]['name']
-                    await self.rotate_to_next_city()
+                    old_index = self.current_city_index
+                    
+                    # Ensure we actually move to next city
+                    self.current_city_index = (self.current_city_index + 1) % len(self.cities)
+                    
+                    # Update data for new city
+                    await self.update_current_city_data()
+                    
                     new_city = self.cities[self.current_city_index]['name']
-                    logger.info(f"✅ City rotation completed: {old_city} → {new_city} (Index: {self.current_city_index + 1}/{len(self.cities)})")
+                    logger.info(f"✅ City rotation completed: {old_city} (index {old_index}) → {new_city} (index {self.current_city_index})")
                 
             except Exception as e:
                 logger.error(f"❌ Error in city rotation loop: {e}")
@@ -418,18 +425,23 @@ class PostgreSQLCityMonitor:
         """Rotate to the next city in sequence"""
         try:
             old_city = self.cities[self.current_city_index]['name']
+            old_index = self.current_city_index
+            
+            # Move to next city
             self.current_city_index = (self.current_city_index + 1) % len(self.cities)
             new_city = self.cities[self.current_city_index]
             
-            logger.info(f"ROTATING FROM {old_city} TO {new_city['name']} ({new_city['flag_emoji']}) - Index: {self.current_city_index}/{len(self.cities)-1}")
+            logger.info(f"🔄 ROTATING: {old_city} (index {old_index}) → {new_city['name']} {new_city['flag_emoji']} (index {self.current_city_index})")
             
-            # Immediately update with new city data
+            # Update with new city data
             await self.update_current_city_data()
             
             logger.info(f"✅ ROTATION COMPLETE: Now displaying {new_city['name']}")
+            return True
             
         except Exception as e:
             logger.error(f"❌ ERROR ROTATING CITY: {e}")
+            return False
             
     async def fetch_weather_data(self, city: Dict) -> Optional[Dict]:
         """Fetch weather data from WeatherAPI (more reliable than OpenWeatherMap)"""
