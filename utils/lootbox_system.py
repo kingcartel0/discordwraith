@@ -2539,13 +2539,34 @@ class LootboxSystem:
             )
 
         # Custom image
+        # Only set thumbnail if we have a valid URL
+        thumbnail_url = None
+        
+        # Try prize custom image first
         if prize.get('custom_image_url'):
-            embed.set_thumbnail(url=prize['custom_image_url'])
-        elif lootbox_config.get('custom_image_url'):
-            embed.set_thumbnail(url=lootbox_config['custom_image_url'])
-        else:
-            # Fallback lootbox thumbnail
-            embed.set_thumbnail(url="https://i.ibb.co/gsSdmWb/C1-removebg-preview.png")
+            custom_url = prize['custom_image_url']
+            if isinstance(custom_url, str) and custom_url.strip() and custom_url.startswith(('http://', 'https://')):
+                thumbnail_url = custom_url.strip()
+        
+        # Try lootbox custom image as fallback
+        if not thumbnail_url and lootbox_config.get('custom_image_url'):
+            custom_url = lootbox_config['custom_image_url']
+            if isinstance(custom_url, str) and custom_url.strip() and custom_url.startswith(('http://', 'https://')):
+                thumbnail_url = custom_url.strip()
+        
+        # Use fallback only if it's valid
+        if not thumbnail_url:
+            fallback_url = "https://i.ibb.co/gsSdmWb/C1-removebg-preview.png"
+            if fallback_url.startswith(('http://', 'https://')):
+                thumbnail_url = fallback_url
+        
+        # Only set thumbnail if we have a valid URL
+        if thumbnail_url:
+            try:
+                embed.set_thumbnail(url=thumbnail_url)
+            except Exception as e:
+                print(f"DEBUG: Failed to set thumbnail URL {thumbnail_url}: {e}")
+                # Skip thumbnail if it fails
 
         embed.set_footer(text=f"Opened at {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
 
@@ -2698,36 +2719,6 @@ class LootboxSystem:
         except Exception as e:
             print(f"Error getting guild lootboxes: {e}")
             return []  # Return empty list instead of None on error
-
-    # Create opening message with spinning animation
-        opening_embed = discord.Embed(
-            title="Opening Lootbox",
-            description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...",
-            color=0xFFD700
-        )
-
-        # Map prize types to clean text icons
-        icon_mapping = {
-            'currency': '$',
-            'role': '@', 
-            'item': '*',
-            'nothing': 'X'
-        }
-
-        # Map prize types to clean text icons
-        icon_mapping = {
-            'currency': '$',
-            'role': '@', 
-            'item': '*',
-            'nothing': 'X'
-        }
-
-        frames = [
-                "Opening...",
-                "Spinning...", 
-                "Revealing...",
-                "Prize found!"
-            ]
     async def on_error(self, interaction: discord.Interaction, error: Exception):
         """Handles errors during command execution."""
         message = await interaction.original_response()

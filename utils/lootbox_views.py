@@ -104,7 +104,16 @@ class LootboxOpenView(discord.ui.View):
                 description=f"**{self.user.mention}** is opening a **{self.lootbox_config['name']}** lootbox...\n\nSpinning the wheel...",
                 color=0xFFD700
             )
-            opening_embed.set_thumbnail(url=self.lootbox_config.get('custom_image_url', 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'))
+            # Only set thumbnail if we have a valid URL
+            thumbnail_url = self.lootbox_config.get('custom_image_url')
+            if not thumbnail_url or not isinstance(thumbnail_url, str) or not thumbnail_url.strip() or not thumbnail_url.startswith(('http://', 'https://')):
+                thumbnail_url = 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'
+            
+            try:
+                opening_embed.set_thumbnail(url=thumbnail_url.strip())
+            except Exception as e:
+                print(f"DEBUG: Failed to set opening thumbnail URL {thumbnail_url}: {e}")
+                # Skip thumbnail if it fails
 
             print(f"DEBUG: Sending opening message...")
             opening_message = await interaction.followup.send(embed=opening_embed, ephemeral=False)
