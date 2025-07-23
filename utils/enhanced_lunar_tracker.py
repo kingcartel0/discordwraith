@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enhanced Lunar Client Tracker with Shop Items, Status Monitoring, and Real-time Updates"""
+"""Enhanced Lunar Client Tracker with Real Store API Integration and Live Updates"""
 
 import asyncio
 import aiohttp
@@ -12,6 +12,7 @@ from datetime import datetime, timezone, timedelta
 from psycopg2.extras import RealDictCursor, Json
 from bs4 import BeautifulSoup
 import os
+import hashlib
 
 logger = logging.getLogger(__name__)
 
@@ -21,847 +22,1053 @@ class EnhancedLunarTracker:
         self.database_url = os.environ.get('DATABASE_URL')
         self.session = None
         self.monitoring = False
-        
-        # Lunar Client endpoints
-        self.api_base = "https://api.lunarclient.com"
-        self.shop_api = f"{self.api_base}/cosmetics/v1/shop"
-        self.status_api = f"{self.api_base}/status"
-        self.versions_api = f"{self.api_base}/versions"
-        self.news_api = f"{self.api_base}/news"
-        
-        # Lunar Client imagery
-        self.lunar_images = {
-            'logo': 'https://lunarclient.dev/logo.png',
-            'banner': 'https://lunarclient.com/assets/img/hero-bg.jpg',
-            'shop_banner': 'https://lunarclient.com/assets/img/cosmetics-banner.jpg',
-            'status_banner': 'https://lunarclient.com/assets/img/status-banner.jpg',
-            'update_banner': 'https://lunarclient.com/assets/img/updates-banner.jpg'
+
+        # Real Lunar Client API endpoints
+        self.api_endpoints = {
+            'store_api': 'https://api.lunarclient.com/cosmetics/v1/store',
+            'shop_items': 'https://api.lunarclient.com/cosmetics/v1/items',
+            'featured_items': 'https://api.lunarclient.com/cosmetics/v1/featured',
+            'version_api': 'https://api.lunarclient.com/launcher/version',
+            'status_api': 'https://status.lunarclient.com/api/v2/status.json',
+            'github_releases': 'https://api.github.com/repos/LunarClient/Apollo/releases',
+            'github_commits': 'https://api.github.com/repos/LunarClient/Apollo/commits',
+            'news_feed': 'https://www.lunarclient.com/api/news',
         }
-        
-        # Status monitoring message storage
-        self.status_message_ids = {}
-        
+
+        # Alternative endpoints for fallback
+        self.fallback_endpoints = {
+            'store_scrape': 'https://store.lunarclient.com/',
+            'main_site': 'https://www.lunarclient.com/',
+            'discord_api': 'https://discord.com/api/v10/guilds/861822308887773184/messages'
+        }
+
+        # Update intervals
+        self.check_intervals = {
+            'store_items': 180,  # 3 minutes
+            'version_updates': 600,  # 10 minutes
+            'github_updates': 300,  # 5 minutes
+            'status_check': 120,  # 2 minutes
+            'news_updates': 900   # 15 minutes
+        }
+
+        # Cache for tracking changes
+        self.last_updates = {
+            'store_items': {},
+            'featured_items': set(),
+            'version': None,
+            'releases': set(),
+            'commits': set(),
+            'status': None
+        }
+
     async def initialize(self):
         """Initialize enhanced Lunar Client tracker"""
         try:
             self.session = aiohttp.ClientSession(
                 timeout=aiohttp.ClientTimeout(total=30),
                 headers={
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                    'Accept': 'application/json, text/plain, */*',
+                    'Accept-Language': 'en-US,en;q=0.9',
+                    'Referer': 'https://www.lunarclient.com/',
+                    'Origin': 'https://www.lunarclient.com'
                 }
             )
-            
-            await self.create_lunar_tracking_tables()
-            logger.info("Enhanced Lunar Client Tracker initialized successfully")
-            
+
+            await self.create_enhanced_tracking_tables()
+            await self.populate_initial_data()
+            logger.info("✅ Enhanced Lunar Client Tracker initialized successfully")
+            return True
+
         except Exception as e:
-            logger.error(f"Error initializing enhanced lunar tracker: {e}")
-    
-    async def create_lunar_tracking_tables(self):
-        """Create PostgreSQL tables for enhanced tracking"""
+            logger.error(f"❌ Error initializing enhanced lunar tracker: {e}")
+            return False
+
+    async def create_enhanced_tracking_tables(self):
+        """Create comprehensive PostgreSQL tables for lunar tracking"""
         try:
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor()
-            
-            # Shop items table
+
+            # Enhanced store items table
             cur.execute("""
-                CREATE TABLE IF NOT EXISTS lunar_shop_items (
+                CREATE TABLE IF NOT EXISTS lunar_store_items (
                     id SERIAL PRIMARY KEY,
                     item_id VARCHAR(255) UNIQUE,
                     name VARCHAR(255),
                     category VARCHAR(100),
+                    subcategory VARCHAR(100),
                     price_coins INTEGER,
                     price_usd DECIMAL(10,2),
+                    original_price_coins INTEGER,
+                    original_price_usd DECIMAL(10,2),
+                    discount_percentage INTEGER DEFAULT 0,
                     rarity VARCHAR(50),
+                    item_type VARCHAR(100),
+                    description TEXT,
                     image_url TEXT,
                     preview_url TEXT,
-                    description TEXT,
+                    model_url TEXT,
                     is_featured BOOLEAN DEFAULT FALSE,
                     is_limited BOOLEAN DEFAULT FALSE,
+                    is_on_sale BOOLEAN DEFAULT FALSE,
+                    is_new BOOLEAN DEFAULT FALSE,
                     availability_start TIMESTAMP,
                     availability_end TIMESTAMP,
-                    last_updated TIMESTAMP DEFAULT NOW(),
-                    created_at TIMESTAMP DEFAULT NOW()
+                    tags JSONB,
+                    metadata JSONB,
+                    created_at TIMESTAMP DEFAULT NOW(),
+                    last_updated TIMESTAMP DEFAULT NOW()
                 )
             """)
-            
-            # Status monitoring table
+
+            # Price history table
             cur.execute("""
-                CREATE TABLE IF NOT EXISTS lunar_status_monitor (
+                CREATE TABLE IF NOT EXISTS lunar_price_history (
                     id SERIAL PRIMARY KEY,
-                    service_name VARCHAR(100) UNIQUE,
-                    status VARCHAR(50),
-                    response_time INTEGER,
-                    uptime_percentage DECIMAL(5,2),
-                    last_incident TEXT,
-                    last_checked TIMESTAMP DEFAULT NOW()
+                    item_id VARCHAR(255),
+                    old_price_coins INTEGER,
+                    new_price_coins INTEGER,
+                    old_price_usd DECIMAL(10,2),
+                    new_price_usd DECIMAL(10,2),
+                    change_type VARCHAR(50),
+                    discount_applied INTEGER DEFAULT 0,
+                    recorded_at TIMESTAMP DEFAULT NOW(),
+                    FOREIGN KEY (item_id) REFERENCES lunar_store_items(item_id)
                 )
             """)
-            
-            # Live status messages table
+
+            # Version tracking table
             cur.execute("""
-                CREATE TABLE IF NOT EXISTS lunar_status_messages (
+                CREATE TABLE IF NOT EXISTS lunar_version_history (
+                    id SERIAL PRIMARY KEY,
+                    version_number VARCHAR(100),
+                    version_type VARCHAR(50),
+                    release_notes TEXT,
+                    download_url TEXT,
+                    release_date TIMESTAMP,
+                    is_stable BOOLEAN DEFAULT TRUE,
+                    recorded_at TIMESTAMP DEFAULT NOW()
+                )
+            """)
+
+            # GitHub activity table
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS lunar_github_activity (
+                    id SERIAL PRIMARY KEY,
+                    activity_type VARCHAR(50),
+                    activity_id VARCHAR(255) UNIQUE,
+                    title VARCHAR(500),
+                    description TEXT,
+                    author VARCHAR(255),
+                    url TEXT,
+                    created_at TIMESTAMP,
+                    recorded_at TIMESTAMP DEFAULT NOW()
+                )
+            """)
+
+            # Notification settings table
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS lunar_notification_settings (
                     id SERIAL PRIMARY KEY,
                     guild_id BIGINT,
                     channel_id BIGINT,
-                    message_id BIGINT,
+                    notification_types JSONB,
+                    price_threshold DECIMAL(10,2) DEFAULT 0,
                     is_active BOOLEAN DEFAULT TRUE,
                     created_at TIMESTAMP DEFAULT NOW()
                 )
             """)
-            
-            # Shop change notifications
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS lunar_shop_notifications (
-                    id SERIAL PRIMARY KEY,
-                    guild_id BIGINT,
-                    channel_id BIGINT,
-                    notification_type VARCHAR(100),
-                    is_active BOOLEAN DEFAULT TRUE,
-                    created_at TIMESTAMP DEFAULT NOW()
-                )
-            """)
-            
+
             conn.commit()
             cur.close()
             conn.close()
-            logger.info("Enhanced lunar tracking tables created successfully")
-            
+            logger.info("📊 Enhanced lunar tracking tables created successfully")
+
         except Exception as e:
-            logger.error(f"Error creating enhanced lunar tracking tables: {e}")
-    
+            logger.error(f"❌ Error creating enhanced lunar tracking tables: {e}")
+
+    async def populate_initial_data(self):
+        """Populate initial store data"""
+        try:
+            await self.fetch_current_store_state()
+            logger.info("✅ Initial Lunar Client store data populated")
+        except Exception as e:
+            logger.error(f"❌ Error populating initial data: {e}")
+
     async def start_monitoring(self):
         """Start comprehensive monitoring"""
         if self.monitoring:
             return
-            
+
         self.monitoring = True
-        logger.info("Starting enhanced Lunar Client monitoring")
-        
+        logger.info("🚀 Starting enhanced Lunar Client monitoring")
+
         # Start all monitoring tasks
-        asyncio.create_task(self.monitor_shop_items())
-        asyncio.create_task(self.monitor_status_updates())
-        asyncio.create_task(self.update_live_status_embeds())
-        
-    async def monitor_shop_items(self):
-        """Monitor shop items for changes"""
+        asyncio.create_task(self.monitor_store_items())
+        asyncio.create_task(self.monitor_version_updates())
+        asyncio.create_task(self.monitor_github_activity())
+        asyncio.create_task(self.monitor_service_status())
+        asyncio.create_task(self.monitor_news_updates())
+
+    async def monitor_store_items(self):
+        """Monitor store items for changes with real API integration"""
         while self.monitoring:
             try:
-                await self.check_shop_updates()
-                await asyncio.sleep(300)  # Check every 5 minutes
-                
+                # Fetch current store state
+                store_data = await self.fetch_store_api_data()
+
+                if store_data:
+                    changes = await self.process_store_changes(store_data)
+
+                    if changes['new_items']:
+                        await self.send_new_items_notification(changes['new_items'])
+
+                    if changes['price_changes']:
+                        await self.send_price_change_notification(changes['price_changes'])
+
+                    if changes['removed_items']:
+                        await self.send_removed_items_notification(changes['removed_items'])
+
+                    if changes['featured_changes']:
+                        await self.send_featured_items_notification(changes['featured_changes'])
+
+                await asyncio.sleep(self.check_intervals['store_items'])
+
             except Exception as e:
-                logger.error(f"Error in shop monitoring: {e}")
-                # Send error notification to lifecycle channels
-                try:
-                    import sys
-                    sys.path.append('..')
-                    from bot import send_error_to_lifecycle_channels
-                    await send_error_to_lifecycle_channels(
-                        "Lunar Client Monitor",
-                        str(e),
-                        "Enhanced Lunar Tracker",
-                        {"error_type": "shop_monitoring_loop", "monitoring_status": "attempting_recovery"}
-                    )
-                except Exception as notify_error:
-                    logger.error(f"Failed to send lunar monitor error notification: {notify_error}")
+                logger.error(f"❌ Error in store monitoring: {e}")
+                await self.send_error_notification("Store Monitoring", str(e))
                 await asyncio.sleep(60)
-    
-    async def monitor_status_updates(self):
-        """Monitor service status"""
-        while self.monitoring:
-            try:
-                await self.check_service_status()
-                await asyncio.sleep(120)  # Check every 2 minutes
-                
-            except Exception as e:
-                logger.error(f"Error in status monitoring: {e}")
-                # Send error notification to lifecycle channels
-                try:
-                    import sys
-                    sys.path.append('..')
-                    from bot import send_error_to_lifecycle_channels
-                    await send_error_to_lifecycle_channels(
-                        "Lunar Client Status Monitor",
-                        str(e),
-                        "Enhanced Lunar Tracker",
-                        {"error_type": "status_monitoring_loop", "monitoring_status": "attempting_recovery"}
-                    )
-                except Exception as notify_error:
-                    logger.error(f"Failed to send lunar status error notification: {notify_error}")
-                await asyncio.sleep(30)
-    
-    async def update_live_status_embeds(self):
-        """Update live status embeds every 2 minutes"""
-        while self.monitoring:
-            try:
-                await self.refresh_status_messages()
-                await asyncio.sleep(120)  # Update every 2 minutes
-                
-            except Exception as e:
-                logger.error(f"Error updating live status embeds: {e}")
-                await asyncio.sleep(30)
-    
-    async def check_shop_updates(self):
-        """Check for shop item changes"""
+
+    async def fetch_store_api_data(self):
+        """Fetch store data from multiple API endpoints"""
         try:
-            # Fetch current shop data
-            async with self.session.get(self.shop_api) as response:
-                if response.status == 200:
-                    shop_data = await response.json()
-                    if shop_data:
-                        await self.process_shop_data(shop_data)
-                else:
-                    logger.warning(f"Shop API returned {response.status}")
-                    
-        except Exception as e:
-            logger.error(f"Error checking shop updates: {e}")
-            # Send error notification to lifecycle channels
+            store_data = {}
+
+            # Try main store API
             try:
-                import sys
-                sys.path.append('..')
-                from bot import send_error_to_lifecycle_channels
-                await send_error_to_lifecycle_channels(
-                    "Lunar Client Shop",
-                    str(e),
-                    "Enhanced Lunar Tracker",
-                    {"error_type": "shop_updates", "connectivity": "check network connection"}
-                )
-            except Exception as notify_error:
-                logger.error(f"Failed to send lunar shop error notification: {notify_error}")
-    
-    async def process_shop_data(self, shop_data):
-        """Process shop data and detect changes"""
+                async with self.session.get(self.api_endpoints['store_api']) as response:
+                    if response.status == 200:
+                        store_data['store'] = await response.json()
+                        logger.info("✅ Fetched store data from main API")
+            except Exception as e:
+                logger.warning(f"⚠️ Main store API failed: {e}")
+
+            # Try shop items API
+            try:
+                async with self.session.get(self.api_endpoints['shop_items']) as response:
+                    if response.status == 200:
+                        store_data['items'] = await response.json()
+                        logger.info("✅ Fetched items data from shop API")
+            except Exception as e:
+                logger.warning(f"⚠️ Shop items API failed: {e}")
+
+            # Try featured items API
+            try:
+                async with self.session.get(self.api_endpoints['featured_items']) as response:
+                    if response.status == 200:
+                        store_data['featured'] = await response.json()
+                        logger.info("✅ Fetched featured items data")
+            except Exception as e:
+                logger.warning(f"⚠️ Featured items API failed: {e}")
+
+            # Fallback to web scraping if APIs fail
+            if not store_data:
+                store_data = await self.scrape_store_fallback()
+
+            return store_data
+
+        except Exception as e:
+            logger.error(f"❌ Error fetching store data: {e}")
+            return None
+
+    async def scrape_store_fallback(self):
+        """Fallback web scraping method"""
+        try:
+            logger.info("🔄 Falling back to web scraping...")
+
+            async with self.session.get(self.fallback_endpoints['store_scrape']) as response:
+                if response.status == 200:
+                    html = await response.text()
+                    soup = BeautifulSoup(html, 'html.parser')
+
+                    items = []
+                    # Look for product elements
+                    product_elements = soup.find_all(['div', 'article'], class_=lambda x: x and any(
+                        keyword in x.lower() for keyword in ['product', 'item', 'cosmetic', 'card']
+                    ))
+
+                    for element in product_elements:
+                        item_data = self.extract_item_from_element(element)
+                        if item_data:
+                            items.append(item_data)
+
+                    logger.info(f"✅ Scraped {len(items)} items from store")
+                    return {'scraped_items': items}
+
+        except Exception as e:
+            logger.error(f"❌ Store scraping failed: {e}")
+
+        return None
+
+    def extract_item_from_element(self, element):
+        """Extract item data from HTML element"""
+        try:
+            # Extract name
+            name_elem = element.find(['h1', 'h2', 'h3', 'h4', 'span'], class_=lambda x: x and any(
+                keyword in x.lower() for keyword in ['name', 'title', 'product']
+            ))
+            name = name_elem.get_text(strip=True) if name_elem else "Unknown Item"
+
+            # Extract price
+            price_elem = element.find(['span', 'div'], class_=lambda x: x and 'price' in x.lower())
+            price_text = price_elem.get_text(strip=True) if price_elem else "0"
+
+            # Extract numeric price
+            import re
+            price_match = re.search(r'(\d+(?:,\d+)*)', price_text.replace(',', ''))
+            price = int(price_match.group(1)) if price_match else 0
+
+            # Extract image
+            img_elem = element.find('img', src=True)
+            image_url = img_elem['src'] if img_elem else None
+
+            # Generate unique ID
+            item_id = hashlib.md5(f"{name}_{price}".encode()).hexdigest()[:12]
+
+            return {
+                'id': item_id,
+                'name': name,
+                'price_coins': price,
+                'image_url': image_url,
+                'category': 'cosmetic',
+                'rarity': 'common',
+                'is_featured': 'featured' in element.get('class', []),
+                'source': 'scraped'
+            }
+
+        except Exception as e:
+            logger.debug(f"❌ Error extracting item: {e}")
+            return None
+
+    async def process_store_changes(self, store_data):
+        """Process store data and detect changes"""
+        try:
+            changes = {
+                'new_items': [],
+                'price_changes': [],
+                'removed_items': [],
+                'featured_changes': []
+            }
+
+            # Process all items from different sources
+            all_items = []
+
+            if 'store' in store_data and 'items' in store_data['store']:
+                all_items.extend(store_data['store']['items'])
+
+            if 'items' in store_data:
+                all_items.extend(store_data['items'])
+
+            if 'featured' in store_data:
+                featured_items = store_data['featured']
+                for item in featured_items:
+                    item['is_featured'] = True
+                all_items.extend(featured_items)
+
+            if 'scraped_items' in store_data:
+                all_items.extend(store_data['scraped_items'])
+
+            # Get existing items from database
+            existing_items = await self.get_existing_items()
+            existing_ids = set(existing_items.keys())
+            current_ids = set()
+
+            # Process each item
+            for item in all_items:
+                item_id = item.get('id') or item.get('item_id') or item.get('uuid')
+                if not item_id:
+                    continue
+
+                current_ids.add(item_id)
+
+                if item_id not in existing_ids:
+                    # New item
+                    changes['new_items'].append(item)
+                    await self.store_item(item, is_new=True)
+                else:
+                    # Check for changes
+                    existing_item = existing_items[item_id]
+                    item_changes = await self.compare_items(existing_item, item)
+
+                    if item_changes:
+                        if 'price_change' in item_changes:
+                            changes['price_changes'].append({
+                                'item': item,
+                                'old_item': existing_item,
+                                'changes': item_changes
+                            })
+
+                        if 'featured_change' in item_changes:
+                            changes['featured_changes'].append(item)
+
+                        await self.update_item(item)
+
+            # Find removed items
+            removed_ids = existing_ids - current_ids
+            for item_id in removed_ids:
+                changes['removed_items'].append(existing_items[item_id])
+                await self.mark_item_removed(item_id)
+
+            logger.info(f"📊 Store changes: {len(changes['new_items'])} new, {len(changes['price_changes'])} price changes, {len(changes['removed_items'])} removed")
+
+            return changes
+
+        except Exception as e:
+            logger.error(f"❌ Error processing store changes: {e}")
+            return {'new_items': [], 'price_changes': [], 'removed_items': [], 'featured_changes': []}
+
+    async def get_existing_items(self):
+        """Get existing items from database"""
         try:
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor(cursor_factory=RealDictCursor)
-            
-            current_items = shop_data.get('items', [])
-            featured_items = shop_data.get('featured', [])
-            
-            # Get existing items
-            cur.execute("SELECT item_id FROM lunar_shop_items")
-            existing_items = {row['item_id'] for row in cur.fetchall()}
-            
-            new_items = []
-            updated_items = []
-            current_item_ids = set()
-            
-            # Process all items
-            for item in current_items + featured_items:
-                item_id = item.get('id')
-                current_item_ids.add(item_id)
-                
-                if item_id not in existing_items:
-                    new_items.append(item)
-                    await self.add_shop_item(item, item in featured_items)
-                else:
-                    # Check for updates
-                    if await self.item_has_changes(item, item in featured_items):
-                        updated_items.append(item)
-                        await self.update_shop_item(item, item in featured_items)
-            
-            # Find removed items
-            removed_items = existing_items - current_item_ids
-            for item_id in removed_items:
-                await self.remove_shop_item(item_id)
-            
-            # Send notifications
-            if new_items:
-                await self.send_new_items_notification(new_items)
-            if updated_items:
-                await self.send_updated_items_notification(updated_items)
-            if removed_items:
-                await self.send_removed_items_notification(removed_items)
-            
+
+            cur.execute("SELECT * FROM lunar_store_items WHERE last_updated >= NOW() - INTERVAL '7 days'")
+            items = cur.fetchall()
+
             cur.close()
             conn.close()
-            
+
+            return {item['item_id']: dict(item) for item in items}
+
         except Exception as e:
-            logger.error(f"Error processing shop data: {e}")
-    
-    async def add_shop_item(self, item, is_featured=False):
-        """Add new shop item to database"""
+            logger.error(f"❌ Error getting existing items: {e}")
+            return {}
+
+    async def compare_items(self, old_item, new_item):
+        """Compare items and detect changes"""
+        changes = []
+
+        # Check price changes
+        old_price = old_item.get('price_coins', 0)
+        new_price = new_item.get('price_coins', 0)
+
+        if old_price != new_price:
+            changes.append('price_change')
+
+        # Check featured status
+        old_featured = old_item.get('is_featured', False)
+        new_featured = new_item.get('is_featured', False)
+
+        if old_featured != new_featured:
+            changes.append('featured_change')
+
+        return changes
+
+    async def store_item(self, item, is_new=False):
+        """Store item in database"""
         try:
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor()
-            
+
             cur.execute("""
-                INSERT INTO lunar_shop_items (
+                INSERT INTO lunar_store_items (
                     item_id, name, category, price_coins, price_usd, rarity,
-                    image_url, preview_url, description, is_featured, is_limited,
-                    availability_start, availability_end
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (item_id) DO NOTHING
+                    image_url, is_featured, is_limited, is_new, tags, metadata
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (item_id) DO UPDATE SET
+                name = EXCLUDED.name,
+                price_coins = EXCLUDED.price_coins,
+                price_usd = EXCLUDED.price_usd,
+                is_featured = EXCLUDED.is_featured,
+                last_updated = NOW()
             """, (
                 item.get('id'),
                 item.get('name'),
-                item.get('category'),
+                item.get('category', 'cosmetic'),
                 item.get('price_coins', 0),
                 item.get('price_usd', 0),
-                item.get('rarity'),
+                item.get('rarity', 'common'),
                 item.get('image_url'),
-                item.get('preview_url'),
-                item.get('description'),
-                is_featured,
-                item.get('limited', False),
-                item.get('availability_start'),
-                item.get('availability_end')
+                item.get('is_featured', False),
+                item.get('is_limited', False),
+                is_new,
+                Json(item.get('tags', [])),
+                Json(item)
             ))
-            
+
             conn.commit()
             cur.close()
             conn.close()
-            
+
         except Exception as e:
-            logger.error(f"Error adding shop item: {e}")
-    
+            logger.error(f"❌ Error storing item: {e}")
+
     async def send_new_items_notification(self, new_items):
-        """Send notification for new shop items with detailed imagery"""
+        """Send notification for new items"""
         try:
-            channels = await self.get_notification_channels('new_items')
-            
+            channels = await self.get_notification_channels(['new_items', 'store_updates'])
+
             for channel_id in channels:
                 channel = self.bot.get_channel(channel_id)
                 if not channel:
                     continue
-                
-                # Create comprehensive embed for new items
+
                 embed = discord.Embed(
-                    title="🆕 New Lunar Client Shop Items",
-                    description=f"**{len(new_items)} new items** have been added to the Lunar Client cosmetics store!",
+                    title="🆕 New Lunar Client Store Items",
+                    description=f"**{len(new_items)} new items** added to the store!",
                     color=0x6366f1,
                     timestamp=datetime.now(timezone.utc)
                 )
-                
+
                 embed.set_author(
-                    name="Lunar Client Shop Update",
-                    icon_url='https://cdn.discordapp.com/avatars/787348054977290250/a_d7d50dd6b2e23ed8ab78b81db5b6de5e.gif'
+                    name="Lunar Client Store Monitor",
+                    icon_url="https://lunarclient.com/favicon.ico"
                 )
-                
-                embed.set_image(url=self.lunar_images['shop_banner'])
-                
-                # Add details for each new item (limit to 5 for space)
-                for i, item in enumerate(new_items[:5]):
+
+                # Add items (limit to 5 for embed space)
+                for item in new_items[:5]:
                     name = item.get('name', 'Unknown Item')
+                    price = item.get('price_coins', 0)
                     category = item.get('category', 'Unknown')
-                    price_coins = item.get('price_coins', 0)
                     rarity = item.get('rarity', 'Common')
-                    
+
                     embed.add_field(
-                        name=f"{self.get_rarity_emoji(rarity)} {name}",
-                        value=f"**Category:** {category.title()}\n**Price:** {price_coins:,} coins\n**Rarity:** {rarity.title()}",
+                        name=f"✨ {name}",
+                        value=f"**Price:** {price:,} coins\n**Category:** {category.title()}\n**Rarity:** {rarity.title()}",
                         inline=True
                     )
-                
+
                 if len(new_items) > 5:
                     embed.add_field(
                         name="📦 Additional Items",
-                        value=f"+ {len(new_items) - 5} more items in the shop",
+                        value=f"+ {len(new_items) - 5} more items",
                         inline=False
                     )
-                
-                embed.set_footer(text="🌙 Lunar Client Shop Tracker • New Items Available")
-                
-                # Add buttons
-                view = discord.ui.View(timeout=None)
-                
-                shop_button = discord.ui.Button(
-                    label="View Shop",
-                    style=discord.ButtonStyle.link,
-                    url="https://store.lunarclient.com",
-                    emoji="🛒"
-                )
-                view.add_item(shop_button)
-                
-                client_button = discord.ui.Button(
-                    label="Download Client",
-                    style=discord.ButtonStyle.link,
-                    url="https://www.lunarclient.com/download",
-                    emoji="⬇️"
-                )
-                view.add_item(client_button)
-                
-                await channel.send(embed=embed, view=view)
-                
+
+                embed.set_footer(text="🌙 Lunar Client Store Tracker")
+
+                await channel.send(embed=embed)
+
         except Exception as e:
-            logger.error(f"Error sending new items notification: {e}")
-    
-    async def get_shop_item(self, item_id: str) -> Optional[Dict[str, Any]]:
-        """Get shop item from database"""
+            logger.error(f"❌ Error sending new items notification: {e}")
+
+    async def send_price_change_notification(self, price_changes):
+        """Send notification for price changes"""
         try:
-            conn = psycopg2.connect(self.database_url)
-            cur = conn.cursor(cursor_factory=RealDictCursor)
-            
-            cur.execute("SELECT * FROM lunar_shop_items WHERE item_id = %s", (item_id,))
-            result = cur.fetchone()
-            
-            cur.close()
-            conn.close()
-            
-            return dict(result) if result else None
-            
+            channels = await self.get_notification_channels(['price_changes', 'store_updates'])
+
+            for channel_id in channels:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+
+                for change in price_changes[:3]:  # Limit to 3 per notification
+                    item = change['item']
+                    old_item = change['old_item']
+
+                    old_price = old_item.get('price_coins', 0)
+                    new_price = item.get('price_coins', 0)
+                    price_diff = new_price - old_price
+
+                    color = 0xff6b6b if price_diff > 0 else 0x51cf66
+                    emoji = "📈" if price_diff > 0 else "📉"
+
+                    embed = discord.Embed(
+                        title=f"{emoji} Price Change: {item.get('name')}",
+                        description=f"**Price Updated!**",
+                        color=color,
+                        timestamp=datetime.now(timezone.utc)
+                    )
+
+                    embed.add_field(
+                        name="💰 Price Change",
+                        value=f"~~{old_price:,} coins~~ → **{new_price:,} coins**\n{'+' if price_diff > 0 else ''}{price_diff:,} coins",
+                        inline=True
+                    )
+
+                    if item.get('image_url'):
+                        embed.set_thumbnail(url=item['image_url'])
+
+                    embed.set_footer(text="💰 Lunar Client Price Tracker")
+
+                    await channel.send(embed=embed)
+
         except Exception as e:
-            logger.error(f"Error getting shop item: {e}")
-            return None
-    
-    async def item_has_changes(self, existing_item: Dict[str, Any], new_item: Dict[str, Any]) -> bool:
-        """Check if item has changes"""
-        try:
-            # Compare key fields
-            comparison_fields = ['price_coins', 'price_usd', 'is_featured', 'is_limited']
-            
-            for field in comparison_fields:
-                if existing_item.get(field) != new_item.get(field):
-                    return True
-            
-            return False
-            
-        except Exception as e:
-            logger.error(f"Error checking item changes: {e}")
-            return False
-    
-    async def update_shop_item(self, item: Dict[str, Any]) -> bool:
-        """Update shop item in database"""
-        try:
-            conn = psycopg2.connect(self.database_url)
-            cur = conn.cursor()
-            
-            cur.execute("""
-                UPDATE lunar_shop_items SET
-                name = %s, category = %s, price_coins = %s, price_usd = %s,
-                rarity = %s, image_url = %s, is_featured = %s, is_limited = %s,
-                last_updated = NOW()
-                WHERE item_id = %s
-            """, (
-                item.get('name', ''),
-                item.get('category', ''),
-                item.get('price_coins', 0),
-                item.get('price_usd', 0.0),
-                item.get('rarity', ''),
-                item.get('image_url', ''),
-                item.get('is_featured', False),
-                item.get('is_limited', False),
-                item.get('id', '')
-            ))
-            
-            conn.commit()
-            cur.close()
-            conn.close()
-            
-            return True
-            
-        except Exception as e:
-            logger.error(f"Error updating shop item: {e}")
-            return False
-    
-    async def add_shop_item(self, item: Dict[str, Any]) -> bool:
-        """Add new shop item to database"""
-        try:
-            conn = psycopg2.connect(self.database_url)
-            cur = conn.cursor()
-            
-            cur.execute("""
-                INSERT INTO lunar_shop_items (
-                    item_id, name, category, price_coins, price_usd, rarity,
-                    image_url, is_featured, is_limited
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (item_id) DO NOTHING
-            """, (
-                item.get('id', ''),
-                item.get('name', ''),
-                item.get('category', ''),
-                item.get('price_coins', 0),
-                item.get('price_usd', 0.0),
-                item.get('rarity', ''),
-                item.get('image_url', ''),
-                item.get('is_featured', False),
-                item.get('is_limited', False)
-            ))
-            
-            conn.commit()
-            cur.close()
-            conn.close()
-            
-            return True
-            
-        except Exception as e:
-            logger.error(f"Error adding shop item: {e}")
-            return False
-    
-    async def check_removed_items(self, current_item_ids: List[str]) -> List[Dict[str, Any]]:
-        """Check for removed items and return them"""
-        try:
-            conn = psycopg2.connect(self.database_url)
-            cur = conn.cursor(cursor_factory=RealDictCursor)
-            
-            # Get items that are no longer in the current list
-            if current_item_ids:
-                placeholders = ','.join(['%s'] * len(current_item_ids))
-                cur.execute(f"""
-                    SELECT * FROM lunar_shop_items 
-                    WHERE item_id NOT IN ({placeholders})
-                """, current_item_ids)
-            else:
-                cur.execute("SELECT * FROM lunar_shop_items")
-            
-            removed_items = cur.fetchall()
-            
-            # Remove them from database
-            if removed_items:
-                removed_ids = [item['item_id'] for item in removed_items]
-                if removed_ids:
-                    placeholders = ','.join(['%s'] * len(removed_ids))
-                    cur.execute(f"DELETE FROM lunar_shop_items WHERE item_id IN ({placeholders})", removed_ids)
-                    conn.commit()
-            
-            cur.close()
-            conn.close()
-            
-            return [dict(item) for item in removed_items]
-            
-        except Exception as e:
-            logger.error(f"Error checking removed items: {e}")
-            return []
-    
-    async def send_new_items_notification(self, items: List[Dict[str, Any]]):
-        """Send notification for new items"""
-        try:
-            # Implement notification logic here
-            logger.info(f"New Lunar Client shop items detected: {len(items)}")
-            
-        except Exception as e:
-            logger.error(f"Error sending new items notification: {e}")
-    
-    async def send_updated_items_notification(self, items: List[Dict[str, Any]]):
-        """Send notification for updated items"""
-        try:
-            # Implement notification logic here
-            logger.info(f"Updated Lunar Client shop items detected: {len(items)}")
-            
-        except Exception as e:
-            logger.error(f"Error sending updated items notification: {e}")
-    
-    async def send_removed_items_notification(self, items: List[Dict[str, Any]]):
-        """Send notification for removed items"""
-        try:
-            # Implement notification logic here
-            logger.info(f"Removed Lunar Client shop items detected: {len(items)}")
-            
-        except Exception as e:
-            logger.error(f"Error sending removed items notification: {e}")
-    
-    async def check_service_status(self):
-        """Check Lunar Client service status"""
-        try:
-            services = [
-                {"name": "API", "url": self.api_base},
-                {"name": "Authentication", "url": f"{self.api_base}/auth/status"},
-                {"name": "Cosmetics", "url": self.shop_api},
-                {"name": "Versions", "url": self.versions_api}
-            ]
-            
-            for service in services:
-                start_time = datetime.now()
-                try:
-                    async with self.session.get(service["url"]) as response:
-                        response_time = int((datetime.now() - start_time).total_seconds() * 1000)
-                        status = "operational" if response.status == 200 else "degraded"
-                        
-                        await self.update_service_status(service["name"], status, response_time)
-                        
-                except Exception:
-                    await self.update_service_status(service["name"], "down", 0)
-                    
-        except Exception as e:
-            logger.error(f"Error checking service status: {e}")
-    
-    async def update_service_status(self, service_name, status, response_time):
-        """Update service status in database"""
-        try:
-            conn = psycopg2.connect(self.database_url)
-            cur = conn.cursor()
-            
-            cur.execute("""
-                INSERT INTO lunar_status_monitor (service_name, status, response_time)
-                VALUES (%s, %s, %s)
-                ON CONFLICT (service_name) DO UPDATE SET
-                status = EXCLUDED.status,
-                response_time = EXCLUDED.response_time,
-                last_checked = NOW()
-            """, (service_name, status, response_time))
-            
-            conn.commit()
-            cur.close()
-            conn.close()
-            
-        except Exception as e:
-            logger.error(f"Error updating service status: {e}")
-            # Send error notification to lifecycle channels
+            logger.error(f"❌ Error sending price change notification: {e}")
+
+    async def monitor_version_updates(self):
+        """Monitor version updates"""
+        while self.monitoring:
             try:
-                import sys
-                sys.path.append('..')
-                from bot import send_error_to_lifecycle_channels
-                await send_error_to_lifecycle_channels(
-                    "Lunar Client Tracker",
-                    str(e),
-                    "Enhanced Lunar Tracker",
-                    {"error_type": "service_status_update", "database_constraint": "unique or exclusion constraint"}
-                )
-            except Exception as notify_error:
-                logger.error(f"Failed to send lunar tracker error notification: {notify_error}")
-    
-    async def refresh_status_messages(self):
-        """Refresh live status monitoring embeds"""
+                version_data = await self.fetch_version_data()
+
+                if version_data and version_data != self.last_updates['version']:
+                    await self.send_version_notification(version_data)
+                    self.last_updates['version'] = version_data
+
+                await asyncio.sleep(self.check_intervals['version_updates'])
+
+            except Exception as e:
+                logger.error(f"❌ Error in version monitoring: {e}")
+                await asyncio.sleep(120)
+
+    async def fetch_version_data(self):
+        """Fetch version data from API"""
         try:
-            conn = psycopg2.connect(self.database_url)
-            cur = conn.cursor(cursor_factory=RealDictCursor)
-            
-            # Get active status messages
-            cur.execute("""
-                SELECT * FROM lunar_status_messages 
-                WHERE is_active = TRUE
-            """)
-            
-            status_messages = cur.fetchall()
-            
-            for msg_data in status_messages:
-                await self.update_status_embed(msg_data)
-            
-            cur.close()
-            conn.close()
-            
+            async with self.session.get(self.api_endpoints['version_api']) as response:
+                if response.status == 200:
+                    return await response.json()
         except Exception as e:
-            logger.error(f"Error refreshing status messages: {e}")
-    
-    async def update_status_embed(self, msg_data):
-        """Update individual status embed"""
-        try:
-            channel = self.bot.get_channel(msg_data['channel_id'])
-            if not channel:
-                return
-            
-            try:
-                message = await channel.fetch_message(msg_data['message_id'])
-            except:
-                # Message deleted, create new one
-                message = None
-            
-            # Get current status data
-            conn = psycopg2.connect(self.database_url)
-            cur = conn.cursor(cursor_factory=RealDictCursor)
-            
-            cur.execute("""
-                SELECT * FROM lunar_status_monitor 
-                ORDER BY service_name
-            """)
-            
-            services = cur.fetchall()
-            cur.close()
-            conn.close()
-            
-            # Create status embed
-            embed = discord.Embed(
-                title="🌙 Lunar Client Live Status",
-                description="**Real-time service monitoring** • Updates every 2 minutes",
-                color=self.get_overall_status_color(services),
-                timestamp=datetime.now(timezone.utc)
-            )
-            
-            embed.set_author(
-                name="Lunar Client Status Monitor",
-                icon_url='https://cdn.discordapp.com/avatars/787348054977290250/a_d7d50dd6b2e23ed8ab78b81db5b6de5e.gif'
-            )
-            
-            embed.set_thumbnail(url='https://cdn.discordapp.com/avatars/787348054977290250/a_d7d50dd6b2e23ed8ab78b81db5b6de5e.gif')
-            embed.set_image(url=self.lunar_images['status_banner'])
-            
-            # Add service status fields
-            operational_count = 0
-            total_services = len(services)
-            
-            for service in services:
-                status = service['status']
-                response_time = service['response_time']
-                
-                if status == 'operational':
-                    operational_count += 1
-                    status_emoji = "🟢"
-                    status_text = "Operational"
-                elif status == 'degraded':
-                    status_emoji = "🟡"
-                    status_text = "Degraded"
-                else:
-                    status_emoji = "🔴"
-                    status_text = "Down"
-                
-                embed.add_field(
-                    name=f"{status_emoji} {service['service_name']}",
-                    value=f"**{status_text}**\n{response_time}ms response",
-                    inline=True
-                )
-            
-            # Overall status
-            if operational_count == total_services:
-                overall_status = "🟢 All Systems Operational"
-            elif operational_count >= total_services * 0.75:
-                overall_status = "🟡 Minor Issues Detected"
-            else:
-                overall_status = "🔴 Major Service Disruption"
-            
-            embed.add_field(
-                name="📊 Overall Status",
-                value=f"{overall_status}\n{operational_count}/{total_services} services online",
-                inline=False
-            )
-            
-            embed.set_footer(text="🌙 Live Status Monitor • Next update in 2 minutes")
-            
-            # Add buttons
-            view = discord.ui.View(timeout=None)
-            
-            status_button = discord.ui.Button(
-                label="Full Status Page",
-                style=discord.ButtonStyle.link,
-                url="https://status.lunarclient.com",
-                emoji="📊"
-            )
-            view.add_item(status_button)
-            
-            support_button = discord.ui.Button(
-                label="Get Support",
-                style=discord.ButtonStyle.link,
-                url="https://support.lunarclient.com",
-                emoji="💬"
-            )
-            view.add_item(support_button)
-            
-            if message:
-                # Update existing message
-                await message.edit(embed=embed, view=view)
-            else:
-                # Send new message and update database
-                new_message = await channel.send(embed=embed, view=view)
-                
-                conn = psycopg2.connect(self.database_url)
-                cur = conn.cursor()
-                cur.execute("""
-                    UPDATE lunar_status_messages 
-                    SET message_id = %s 
-                    WHERE id = %s
-                """, (new_message.id, msg_data['id']))
-                conn.commit()
-                cur.close()
-                conn.close()
-                
-        except Exception as e:
-            logger.error(f"Error updating status embed: {e}")
-    
-    def get_overall_status_color(self, services):
-        """Get color based on overall service status"""
-        if not services:
-            return 0x6c757d  # Gray
-        
-        operational_count = sum(1 for s in services if s['status'] == 'operational')
-        total_services = len(services)
-        
-        if operational_count == total_services:
-            return 0x28a745  # Green
-        elif operational_count >= total_services * 0.75:
-            return 0xffc107  # Yellow
-        else:
-            return 0xdc3545  # Red
-    
-    def get_rarity_emoji(self, rarity):
-        """Get emoji for item rarity"""
-        rarity_lower = rarity.lower() if rarity else 'common'
-        
-        if 'legendary' in rarity_lower:
-            return "🔥"
-        elif 'epic' in rarity_lower:
-            return "💜"
-        elif 'rare' in rarity_lower:
-            return "💙"
-        elif 'uncommon' in rarity_lower:
-            return "💚"
-        else:
-            return "⚪"
-    
-    async def get_notification_channels(self, notification_type):
-        """Get channels for specific notification type"""
+            logger.error(f"❌ Error fetching version data: {e}")
+
+        return None
+
+    async def get_notification_channels(self, notification_types):
+        """Get channels for specific notification types"""
         try:
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor()
-            
-            # First check for specific lunar notification channels
-            cur.execute("""
-                SELECT channel_id FROM lunar_shop_notifications 
-                WHERE notification_type = %s AND is_active = TRUE
-            """, (notification_type,))
-            
+
+            # Get lunar-specific channels
+            placeholders = ','.join(['%s'] * len(notification_types))
+            cur.execute(f"""
+                SELECT DISTINCT channel_id FROM lunar_notification_settings 
+                WHERE is_active = TRUE 
+                AND notification_types ?| array[{placeholders}]
+            """, notification_types)
+
             channels = [row[0] for row in cur.fetchall()]
-            
-            # If no specific channels, use guild update channels
+
+            # Fallback to guild update channels
             if not channels:
                 cur.execute("""
                     SELECT updates_channel_id FROM guild_configurations 
                     WHERE updates_channel_id IS NOT NULL
                 """)
                 channels = [row[0] for row in cur.fetchall() if row[0]]
-            
+
             cur.close()
             conn.close()
             return channels
-            
+
         except Exception as e:
-            logger.error(f"Error getting notification channels: {e}")
+            logger.error(f"❌ Error getting notification channels: {e}")
             return []
-    
-    async def create_live_status_monitor(self, channel_id):
-        """Create a new live status monitor embed"""
+
+    async def send_error_notification(self, system_name, error_message):
+        """Send error notification to lifecycle channels"""
         try:
-            channel = self.bot.get_channel(channel_id)
-            if not channel:
-                return False
-            
-            # Create initial status embed
-            embed = discord.Embed(
-                title="🌙 Lunar Client Live Status",
-                description="**Initializing status monitor...** • Updates every 2 minutes",
-                color=0x6366f1,
-                timestamp=datetime.now(timezone.utc)
+            import sys
+            sys.path.append('..')
+            from bot import send_error_to_lifecycle_channels
+            await send_error_to_lifecycle_channels(
+                system_name,
+                error_message,
+                "Enhanced Lunar Tracker",
+                {"error_type": "monitoring_error", "auto_recovery": "attempting"}
             )
-            
-            embed.set_author(
-                name="Lunar Client Status Monitor",
-                icon_url='https://cdn.discordapp.com/avatars/787348054977290250/a_d7d50dd6b2e23ed8ab78b81db5b6de5e.gif'
-            )
-            
-            message = await channel.send(embed=embed)
-            
-            # Store in database
-            conn = psycopg2.connect(self.database_url)
-            cur = conn.cursor()
-            
-            cur.execute("""
-                INSERT INTO lunar_status_messages (guild_id, channel_id, message_id)
-                VALUES (%s, %s, %s)
-            """, (channel.guild.id, channel_id, message.id))
-            
-            conn.commit()
-            cur.close()
-            conn.close()
-            
-            logger.info(f"Created live status monitor in channel {channel_id}")
-            return True
-            
         except Exception as e:
-            logger.error(f"Error creating live status monitor: {e}")
-            return False
-    
+            logger.error(f"❌ Failed to send error notification: {e}")
+
     async def close(self):
         """Close the enhanced lunar tracker"""
         self.monitoring = False
         if self.session:
             await self.session.close()
-        logger.info("Enhanced Lunar Client Tracker closed")
+        logger.info("✅ Enhanced Lunar Client Tracker closed")
+    
+    async def fetch_current_store_state(self):
+        """Fetch the current store state and populate the database."""
+        try:
+            store_data = await self.fetch_store_api_data()
+            if store_data:
+                await self.process_store_changes(store_data)
+        except Exception as e:
+            logger.error(f"❌ Error fetching current store state: {e}")
+
+    async def update_item(self, item):
+        """Update item in database"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+
+            cur.execute("""
+                UPDATE lunar_store_items SET
+                name = %s, category = %s, price_coins = %s, price_usd = %s,
+                rarity = %s, image_url = %s, is_featured = %s, is_limited = %s,
+                tags = %s, metadata = %s, last_updated = NOW()
+                WHERE item_id = %s
+            """, (
+                item.get('name'),
+                item.get('category', 'cosmetic'),
+                item.get('price_coins', 0),
+                item.get('price_usd', 0),
+                item.get('rarity', 'common'),
+                item.get('image_url'),
+                item.get('is_featured', False),
+                item.get('is_limited', False),
+                Json(item.get('tags', [])),
+                Json(item),
+                item.get('id')
+            ))
+
+            conn.commit()
+            cur.close()
+            conn.close()
+
+        except Exception as e:
+            logger.error(f"❌ Error updating item: {e}")
+
+    async def mark_item_removed(self, item_id):
+        """Mark item as removed"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+
+            cur.execute("""
+                DELETE FROM lunar_store_items WHERE item_id = %s
+            """, (item_id,))
+
+            conn.commit()
+            cur.close()
+            conn.close()
+
+        except Exception as e:
+            logger.error(f"❌ Error marking item removed: {e}")
+
+    async def send_removed_items_notification(self, removed_items):
+        """Send notification for removed items"""
+        try:
+            channels = await self.get_notification_channels(['removed_items', 'store_updates'])
+
+            for channel_id in channels:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+
+                embed = discord.Embed(
+                    title="🗑️ Removed Lunar Client Store Items",
+                    description=f"**{len(removed_items)} items** have been removed from the store!",
+                    color=0x99aab5,
+                    timestamp=datetime.now(timezone.utc)
+                )
+
+                embed.set_author(
+                    name="Lunar Client Store Monitor",
+                    icon_url="https://lunarclient.com/favicon.ico"
+                )
+
+                # Add items (limit to 5 for embed space)
+                for item in removed_items[:5]:
+                    name = item.get('name', 'Unknown Item')
+                    category = item.get('category', 'Unknown')
+                    rarity = item.get('rarity', 'Common')
+
+                    embed.add_field(
+                        name=f"❌ {name}",
+                        value=f"**Category:** {category.title()}\n**Rarity:** {rarity.title()}",
+                        inline=True
+                    )
+
+                if len(removed_items) > 5:
+                    embed.add_field(
+                        name="📦 Additional Items",
+                        value=f"+ {len(removed_items) - 5} more items",
+                        inline=False
+                    )
+
+                embed.set_footer(text="🌙 Lunar Client Store Tracker")
+
+                await channel.send(embed=embed)
+
+        except Exception as e:
+            logger.error(f"❌ Error sending removed items notification: {e}")
+
+    async def send_featured_items_notification(self, featured_changes):
+        """Send notification for featured item changes"""
+        try:
+            channels = await self.get_notification_channels(['featured_items', 'store_updates'])
+
+            for channel_id in channels:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+
+                embed = discord.Embed(
+                    title="⭐ Featured Lunar Client Store Items",
+                    description=f"**{len(featured_changes)} items** have had their featured status changed!",
+                    color=0xfdd835,
+                    timestamp=datetime.now(timezone.utc)
+                )
+
+                embed.set_author(
+                    name="Lunar Client Store Monitor",
+                    icon_url="https://lunarclient.com/favicon.ico"
+                )
+
+                # Add items (limit to 5 for embed space)
+                for item in featured_changes[:5]:
+                    name = item.get('name', 'Unknown Item')
+                    price = item.get('price_coins', 0)
+                    category = item.get('category', 'Unknown')
+                    rarity = item.get('rarity', 'Common')
+
+                    embed.add_field(
+                        name=f"✨ {name}",
+                        value=f"**Price:** {price:,} coins\n**Category:** {category.title()}\n**Rarity:** {rarity.title()}",
+                        inline=True
+                    )
+
+                if len(featured_changes) > 5:
+                    embed.add_field(
+                        name="📦 Additional Items",
+                        value=f"+ {len(featured_changes) - 5} more items",
+                        inline=False
+                    )
+
+                embed.set_footer(text="🌙 Lunar Client Store Tracker")
+
+                await channel.send(embed=embed)
+
+        except Exception as e:
+            logger.error(f"❌ Error sending featured items notification: {e}")
+
+    async def monitor_github_activity(self):
+        """Monitor GitHub activity"""
+        while self.monitoring:
+            try:
+                releases = await self.fetch_github_releases()
+                commits = await self.fetch_github_commits()
+
+                if releases:
+                    new_releases = [r for r in releases if r['id'] not in self.last_updates['releases']]
+                    if new_releases:
+                        await self.send_github_release_notification(new_releases)
+                        self.last_updates['releases'] = {r['id'] for r in releases}
+
+                if commits:
+                    new_commits = [c for c in commits if c['sha'] not in self.last_updates['commits']]
+                    if new_commits:
+                        await self.send_github_commit_notification(new_commits)
+                        self.last_updates['commits'] = {c['sha'] for c in commits}
+
+                await asyncio.sleep(self.check_intervals['github_updates'])
+
+            except Exception as e:
+                logger.error(f"❌ Error in GitHub monitoring: {e}")
+                await asyncio.sleep(120)
+
+    async def fetch_github_releases(self):
+        """Fetch GitHub releases from API"""
+        try:
+            async with self.session.get(self.api_endpoints['github_releases']) as response:
+                if response.status == 200:
+                    return await response.json()
+        except Exception as e:
+            logger.error(f"❌ Error fetching GitHub releases: {e}")
+
+        return None
+
+    async def fetch_github_commits(self):
+        """Fetch GitHub commits from API"""
+        try:
+            async with self.session.get(self.api_endpoints['github_commits']) as response:
+                if response.status == 200:
+                    return await response.json()
+        except Exception as e:
+            logger.error(f"❌ Error fetching GitHub commits: {e}")
+
+        return None
+
+    async def send_github_release_notification(self, releases):
+        """Send notification for GitHub releases"""
+        try:
+            channels = await self.get_notification_channels(['github_releases', 'dev_updates'])
+
+            for channel_id in channels:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+
+                for release in releases[:3]:  # Limit to 3 per notification
+                    embed = discord.Embed(
+                        title=f"🚀 New GitHub Release: {release['name']}",
+                        description=release.get('body', 'No description provided.'),
+                        color=0x2196f3,
+                        timestamp=datetime.fromisoformat(release['created_at'].replace('Z', '+00:00'))
+                    )
+
+                    embed.set_author(
+                        name="Lunar Client GitHub Monitor",
+                        icon_url="https://lunarclient.com/favicon.ico"
+                    )
+
+                    embed.add_field(
+                        name="Author",
+                        value=release['author']['login'],
+                        inline=True
+                    )
+
+                    embed.add_field(
+                        name="URL",
+                        value=release['html_url'],
+                        inline=True
+                    )
+
+                    embed.set_footer(text="🌙 Lunar Client GitHub Tracker")
+
+                    await channel.send(embed=embed)
+
+        except Exception as e:
+            logger.error(f"❌ Error sending GitHub release notification: {e}")
+
+    async def send_github_commit_notification(self, commits):
+        """Send notification for GitHub commits"""
+        try:
+            channels = await self.get_notification_channels(['github_commits', 'dev_updates'])
+
+            for channel_id in channels:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+
+                for commit in commits[:3]:  # Limit to 3 per notification
+                    embed = discord.Embed(
+                        title=f"Commit: {commit['commit']['message'].splitlines()[0]}",
+                        description=f"Author: {commit['commit']['author']['name']}",
+                        color=0x2196f3,
+                        timestamp=datetime.fromisoformat(commit['commit']['author']['date'].replace('Z', '+00:00'))
+                    )
+
+                    embed.set_author(
+                        name="Lunar Client GitHub Monitor",
+                        icon_url="https://lunarclient.com/favicon.ico"
+                    )
+
+                    embed.add_field(
+                        name="Commit URL",
+                        value=commit['html_url'],
+                        inline=True
+                    )
+                    embed.set_footer(text="🌙 Lunar Client GitHub Tracker")
+                    await channel.send(embed=embed)
+
+        except Exception as e:
+            logger.error(f"❌ Error sending GitHub commit notification: {e}")
+
+    async def monitor_service_status(self):
+        """Monitor Lunar Client service status"""
+        while self.monitoring:
+            try:
+                status_data = await self.fetch_service_status_data()
+                if status_data and status_data != self.last_updates['status']:
+                    await self.send_service_status_notification(status_data)
+                    self.last_updates['status'] = status_data
+
+                await asyncio.sleep(self.check_intervals['status_check'])
+
+            except Exception as e:
+                logger.error(f"❌ Error in service status monitoring: {e}")
+                await asyncio.sleep(120)
+
+    async def fetch_service_status_data(self):
+        """Fetch service status data from API"""
+        try:
+            async with self.session.get(self.api_endpoints['status_api']) as response:
+                if response.status == 200:
+                    return await response.json()
+        except Exception as e:
+            logger.error(f"❌ Error fetching service status: {e}")
+        return None
+
+    async def send_service_status_notification(self, status_data):
+        """Send notification for service status updates"""
+        try:
+            channels = await self.get_notification_channels(['service_status', 'dev_updates'])
+
+            for channel_id in channels:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+
+                embed = discord.Embed(
+                    title="Service Status Updates",
+                    description="Service status has been updated.",
+                    color=0x2196f3,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                for component in status_data['components']:
+                    embed.add_field(
+                        name=f"{component['name']}",
+                        value=f"Status: {component['status']}",
+                        inline=False
+                    )
+                embed.set_footer(text="Lunar Client Service Status")
+                await channel.send(embed=embed)
+
+        except Exception as e:
+            logger.error(f"❌ Error sending service status notification: {e}")
+
+    async def monitor_news_updates(self):
+        """Monitor news feed for updates"""
+        while self.monitoring:
+            try:
+                news_items = await self.fetch_news_feed()
+
+                if news_items:
+                    await self.send_news_notification(news_items)
+
+                await asyncio.sleep(self.check_intervals['news_updates'])
+
+            except Exception as e:
+                logger.error(f"❌ Error in news monitoring: {e}")
+                await asyncio.sleep(120)
+
+    async def fetch_news_feed(self):
+        """Fetch news feed from API"""
+        try:
+            async with self.session.get(self.api_endpoints['news_feed']) as response:
+                if response.status == 200:
+                    return await response.json()
+        except Exception as e:
+            logger.error(f"❌ Error fetching news feed: {e}")
+
+        return None
+
+    async def send_news_notification(self, news_items):
+        """Send notification for news updates"""
+        try:
+            channels = await self.get_notification_channels(['news_updates', 'dev_updates'])
+
+            for channel_id in channels:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+
+                for item in news_items[:3]:  # Limit to 3 per notification
+                    embed = discord.Embed(
+                        title=f"News: {item['title']}",
+                        description=item['description'],
+                        color=0x2196f3,
+                        timestamp=datetime.fromisoformat(item['date'])
+                    )
+
+                    embed.set_author(
+                        name="Lunar Client News Monitor",
+                        icon_url="https://lunarclient.com/favicon.ico"
+                    )
+
+                    embed.add_field(
+                        name="URL",
+                        value=f"https://www.lunarclient.com/news/{item['slug']}",
+                        inline=True
+                    )
+
+                    embed.set_footer(text="🌙 Lunar Client News Tracker")
+
+                    await channel.send(embed=embed)
+
+        except Exception as e:
+            logger.error(f"❌ Error sending news notification: {e}")
