@@ -13170,65 +13170,29 @@ async def unsticky_command(interaction: discord.Interaction):
             "❌ Failed to remove sticky message. Please try again.",
             ephemeral=True
         )
-        return
-    
-    await interaction.response.defer()
-    
-    channel = interaction.channel
-    channel_id = channel.id
-    
-    # Delete existing sticky message if any
-    if channel_id in sticky_messages:
-        try:
-            old_message = await channel.fetch_message(sticky_messages[channel_id]['message_id'])
-            await old_message.delete()
-        except discord.NotFound:
-            pass
-        except discord.HTTPException:
-            pass
-    
-    # Create new sticky message
-    embed = discord.Embed(
-        title="📌 Sticky Message",
-        description=content,
-        color=discord.Color.gold()
-    )
-    embed.set_footer(text="This message will stay at the bottom of the channel")
-    
-    try:
-        sticky_msg = await channel.send(embed=embed)
-        
-        # Store sticky message info
-        sticky_messages[channel_id] = {
-            'message_id': sticky_msg.id,
-            'content': content,
-            'embed': embed.to_dict()
-        }
-        
-        success_embed = discord.Embed(
-            title="✅ Sticky Message Created",
-            description=f"Sticky message set in {channel.mention}",
-            color=discord.Color.green()
-        )
-        success_embed.add_field(
-            name="Content",
-            value=content[:1000] + ("..." if len(content) > 1000 else ""),
-            inline=False
-        )
-        success_embed.add_field(
-            name="Note",
-            value="Use `/unsticky` to remove the sticky message",
-            inline=False
-        )
-        
-        await interaction.followup.send(embed=success_embed)
-        
-    except discord.HTTPException as e:
-        await interaction.followup.send(f"❌ Failed to create sticky message: {e}")
 
-# Duplicate unsticky command removed - keeping the first one with database persistence
-    
-    await interaction.followup.send(embed=embed)
+# ==================== ADDITIONAL MANAGEMENT COMMANDS ====================
+
+# Command registration for sticky commands (using proper decorator)
+@bot.tree.command(name="sticky", description="📌 Create a sticky message that stays at the bottom of the channel")
+@app_commands.describe(content="The message content to keep sticky")
+async def sticky_slash_command(interaction: discord.Interaction, content: str):
+    """Create or update a sticky message with database persistence"""
+    await sticky_command(interaction, content)
+
+@bot.tree.command(name="unsticky", description="🗑️ Remove the sticky message from this channel")
+async def unsticky_slash_command(interaction: discord.Interaction):
+    """Remove sticky message from channel"""
+    await unsticky_command(interaction)
+
+# Clean up any malformed duplicate code below
+def cleanup_malformed_sticky_code():
+    """This function exists to mark where malformed code was removed"""
+    # The following malformed sticky command code was removed:
+    # - Duplicate unsticky logic mixed with sticky creation
+    # - Improper indentation and structure
+    # - References to undefined variables
+    pass
 
 # ==================== MINECRAFT REALM CODES COMMANDS ====================
 # (Command already exists at line 2937)

@@ -7,7 +7,7 @@ This is a comprehensive Discord bot ecosystem for Star Citizen organizations, fe
 ## Recent Changes (January 2025)
 
 - ✅ **Comprehensive Error Handling System**: Implemented lifecycle channel error notifications for all critical systems (city monitor, lunar tracker, server names, sticky commands)
-- ✅ **Enhanced City Monitoring System**: Fixed rotation interval from 10 to 4 minutes, resolved São Paulo stuck issue, added immediate startup rotation test - **CONFIRMED WORKING**: Hong Kong → Mumbai rotation verified with 4-minute intervals
+- ✅ **Enhanced City Monitoring System**: Fixed rotation interval from 10 to 4 minutes, resolved São Paulo stuck issue, fixed PostgreSQL constraint errors - **CONFIRMED WORKING**: System actively updating Discord message 1397322187169464384 with Hong Kong display, 2-minute data updates, 4-minute city rotation
 - ✅ **Database Constraint Fixes**: Fixed lunar_status_monitor unique constraint errors, resolved PostgreSQL ON CONFLICT issues
 - ✅ **Star Citizen Update Tracker**: Comprehensive multi-source tracking system monitoring Comm-Links (StarCitizen Wiki API), Events (starcitizen.events API), Ships, Status updates, and patches from multiple APIs
 - ✅ **Lunar Client Update Tracker**: Complete tracking system for GitHub releases, Apollo commits, version updates, and documentation changes with real-time notifications
