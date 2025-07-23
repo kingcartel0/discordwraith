@@ -308,7 +308,7 @@ class LootboxCommands:
                 value=f"Cost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}\n"
                       f"Prizes: {lootbox['prize_count']}\n"
                       f"Today: {status}\n"
-                      f"📝 {lootbox['description'][:50]}{'...' if len(lootbox['description'] or '') > 50 else ''}",
+                      f"📝 {(lootbox.get('description') or 'No description')[:50]}{'...' if len(lootbox.get('description') or '') > 50 else ''}",
                 inline=True
             )
 
