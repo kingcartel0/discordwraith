@@ -7955,7 +7955,8 @@ async def city_monitor_command(interaction: discord.Interaction):
     
     try:
         # Check if postgresql_city_monitor exists in globals
-        if 'postgresql_city_monitor' not in globals() or not postgresql_city_monitor:
+        global postgresql_city_monitor
+        if not postgresql_city_monitor:
             embed = discord.Embed(
                 title="❌ City Monitor Unavailable",
                 description="The city monitoring system is currently unavailable.",

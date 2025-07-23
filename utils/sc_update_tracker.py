@@ -297,16 +297,86 @@ class SCUpdateTracker:
         return embed
     
     async def send_to_guilds(self, embed: discord.Embed, update_type: str):
-        """Send embed to configured guilds"""
-        for guild_id, config in self.guild_configs.items():
-            channel_id = config.get(f'sc_{update_type}_channel_id')
-            if channel_id:
-                channel = self.bot.get_channel(channel_id)
-                if channel:
-                    try:
-                        await channel.send(embed=embed)
-                    except Exception as e:
-                        logger.error(f"Failed to send SC update to {guild_id}: {e}")
+        """Send embed to configured guilds using setupdateschannel"""
+        try:
+            # Get all guilds with updates_channel_id configured
+            conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+            cur = conn.cursor(cursor_factory=RealDictCursor)
+            
+            cur.execute("""
+                SELECT guild_id, updates_channel_id 
+                FROM guild_config 
+                WHERE updates_channel_id IS NOT NULL
+            """)
+            
+            results = cur.fetchall()
+            cur.close()
+            conn.close()
+            
+            for row in results:
+                try:
+                    guild_id = int(row['guild_id'])
+                    channel_id = int(row['updates_channel_id'])
+                    
+                    guild = self.bot.get_guild(guild_id)
+                    if not guild:
+                        continue
+                        
+                    channel = guild.get_channel(channel_id)
+                    if not channel:
+                        continue
+                    
+                    # Check bot permissions
+                    if not channel.permissions_for(guild.me).send_messages:
+                        continue
+                    
+                    # Use enhanced update sender for interactive buttons
+                    from utils.enhanced_update_sender import EnhancedUpdateSender
+                    enhanced_sender = EnhancedUpdateSender(self.bot)
+                    
+                    # Send with interactive buttons based on update type
+                    if 'ship' in update_type.lower() or 'sale' in embed.title.lower():
+                        await enhanced_sender.send_detailed_star_citizen_update(channel_id)
+                    else:
+                        # Create interactive view for general updates
+                        view = discord.ui.View(timeout=None)
+                        
+                        # RSI Website Button
+                        rsi_button = discord.ui.Button(
+                            label="Visit RSI Website",
+                            style=discord.ButtonStyle.link,
+                            url="https://robertsspaceindustries.com",
+                            emoji="🚀"
+                        )
+                        view.add_item(rsi_button)
+                        
+                        # Patch Notes Button  
+                        patch_button = discord.ui.Button(
+                            label="Full Patch Notes",
+                            style=discord.ButtonStyle.link,
+                            url="https://robertsspaceindustries.com/comm-link/patch-notes",
+                            emoji="📋"
+                        )
+                        view.add_item(patch_button)
+                        
+                        # Server Status Button
+                        status_button = discord.ui.Button(
+                            label="Server Status",
+                            style=discord.ButtonStyle.link,
+                            url="https://status.robertsspaceindustries.com",
+                            emoji="🟢"
+                        )
+                        view.add_item(status_button)
+                        
+                        await channel.send(embed=embed, view=view)
+                        
+                    logger.info(f"Sent SC update with buttons to {guild.name} #{channel.name}")
+                    
+                except Exception as e:
+                    logger.error(f"Error sending SC update to guild {guild_id}: {e}")
+                    
+        except Exception as e:
+            logger.error(f"Error in send_to_guilds: {e}")
     
     def parse_timestamp(self, timestamp_str: str) -> Optional[datetime]:
         """Parse timestamp string to datetime object"""

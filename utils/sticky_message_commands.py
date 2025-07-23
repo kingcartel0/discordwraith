@@ -422,6 +422,29 @@ def setup_sticky_commands(bot):
     """Setup sticky message slash commands"""
 
     sticky_system = StickyMessageSystem(bot)
+    
+    # Also add /unsticky as an alias for stickstop
+    @bot.tree.command(name="unsticky", description="📌 Stop the current sticky message in this channel (alias for stickstop)")
+    @app_commands.default_permissions(manage_messages=True)
+    async def unsticky_command(interaction: discord.Interaction):
+        """Stop the current sticky message (alias for stickstop)"""
+        if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
+            await interaction.response.send_message("❌ You need **Manage Messages** permission to use sticky commands!", ephemeral=True)
+            return
+
+        await interaction.response.defer()
+
+        result = await sticky_system.stop_sticky_message(interaction.guild.id, interaction.channel.id)
+
+        if result:
+            embed = discord.Embed(
+                title="⏹️ Sticky Message Stopped",
+                description=f"Sticky message has been stopped in {interaction.channel.mention}",
+                color=0xffa500
+            )
+            await interaction.followup.send(embed=embed)
+        else:
+            await interaction.followup.send("❌ No active sticky message found in this channel.", ephemeral=True)
 
     @bot.tree.command(name="stick", description="📌 Create a sticky message that will repost automatically")
     @app_commands.describe(message="The message to stick to the channel")
@@ -564,7 +587,7 @@ def setup_sticky_commands(bot):
 
         await interaction.followup.send(embed=embed)
 
-    @bot.tree.command(name="unsticky", description="Remove a sticky message")
+    @bot.tree.command(name="stickremove", description="Remove a sticky message")
     @app_commands.describe(message_id="The ID of the sticky message to remove (optional - removes all in channel if not provided)")
     @app_commands.default_permissions(manage_messages=True) 
     async def delete_sticky(interaction: discord.Interaction, message_id: Optional[str] = None):
@@ -625,4 +648,5 @@ def setup_sticky_commands(bot):
 
         await interaction.followup.send(embed=embed, ephemeral=True)
 
+    logger.info("✅ Sticky message commands registered: /stick, /unsticky, /stickstop, /stickstart, /stickremove, /getstickies")
     return sticky_system
