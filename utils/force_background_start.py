@@ -58,16 +58,16 @@ class BackgroundTaskForcer:
         """Force start city monitoring system"""
         try:
             logger.info("🌍 Force starting city monitoring system...")
-            from utils.city_monitor import CityMonitor
+            from utils.postgresql_city_monitor import PostgreSQLCityMonitor
             
             # Set the global city_monitor variable for commands to access
             import sys
             bot_module = sys.modules.get('bot')
             if bot_module:
-                bot_module.city_monitor = CityMonitor(self.bot, self.guild_config_db)
+                bot_module.city_monitor = PostgreSQLCityMonitor(self.bot)
                 await bot_module.city_monitor.start_monitoring()
             else:
-                city_monitor = CityMonitor(self.bot, self.guild_config_db)
+                city_monitor = PostgreSQLCityMonitor(self.bot)
                 await city_monitor.start_monitoring()
             
             logger.info("✅ City monitoring system force started successfully")

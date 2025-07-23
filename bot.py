@@ -69,7 +69,7 @@ from utils.telegram_monitor_views import (
 from utils.announcement_system import AnnouncementSystem
 from utils.announcement_views import AnnouncementModal, AnnouncementManagementView
 from utils.server_name_manager import ServerNameManager
-from utils.city_monitor import CityMonitor
+from utils.postgresql_city_monitor import PostgreSQLCityMonitor
 from utils.server_name_views import ServerNameManagementView, SingleNameChangeModal
 from utils.lootbox_system import LootboxSystem
 from utils.lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
@@ -1353,7 +1353,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     # Initialize city monitoring system  
     logger.info("🌍 STARTING CITY MONITORING SYSTEM...")
     try:
-        city_monitor = CityMonitor(bot, guild_config_db)
+        city_monitor = PostgreSQLCityMonitor(bot)
         await city_monitor.start_monitoring()
         logger.info("✅ City monitoring system started - cities will rotate every 4 minutes")
     except Exception as e:
