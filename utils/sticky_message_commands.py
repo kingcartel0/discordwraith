@@ -76,9 +76,6 @@ class StickyMessageSystem:
         try:
             # DELETE ALL existing sticky messages in this channel first
             await self.delete_all_sticky_messages_in_channel(guild_id, channel_id)
-            
-            # Remove existing sticky in channel first
-            await self.stop_sticky_message(guild_id, channel_id)
 
             # Get channel
             channel = self.bot.get_channel(channel_id)

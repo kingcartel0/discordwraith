@@ -1974,7 +1974,7 @@ async def on_message(message):
         conn = psycopg2.connect(DATABASE_URL)
         cur = conn.cursor()
         
-        cur.execute("SELECT content, embed_data, message_id FROM sticky_messages WHERE channel_id = %s", 
+        cur.execute("SELECT content, embed_data, message_id FROM sticky_messages WHERE channel_id = %s AND enabled = TRUE", 
                    (message.channel.id,))
         result = cur.fetchone()
         
@@ -1987,13 +1987,17 @@ async def on_message(message):
         # Wait a moment to let the message settle
         await asyncio.sleep(2)
         
-        # Delete old sticky message
+        # Delete old sticky message first
         if old_message_id:
             try:
                 old_sticky = await message.channel.fetch_message(old_message_id)
                 await old_sticky.delete()
+                print(f"DEBUG: Deleted old sticky message {old_message_id}")
             except discord.NotFound:
+                print(f"DEBUG: Old sticky message {old_message_id} already deleted")
                 pass
+            except Exception as e:
+                print(f"DEBUG: Error deleting old sticky {old_message_id}: {e}")
         
         # Create styled sticky message instead of raw content
         from utils.sticky_message_commands import StickyMessageSystem
@@ -2031,9 +2035,11 @@ async def on_message(message):
             icon_url=guild.icon.url if guild.icon else None
         )
         
+        # Send new sticky message to bottom of channel
         new_sticky = await message.channel.send(embed=embed)
+        print(f"DEBUG: Created new sticky message {new_sticky.id} in channel {message.channel.id}")
         
-        # Update message ID in database
+        # Update database with new message ID
         cur.execute("""
             UPDATE sticky_messages 
             SET message_id = %s, updated_at = CURRENT_TIMESTAMP 
