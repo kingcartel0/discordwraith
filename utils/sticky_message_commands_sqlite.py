@@ -135,7 +135,7 @@ class StickyMessageSystem:
                 color=self.get_time_embed_color(),
                 timestamp=datetime.now(timezone.utc)
             )
-            embed.set_footer(text=f"Sticky in #{message.channel.name} • Will repost automatically")
+            embed.set_footer(text=f"Sticky in #{getattr(message.channel, 'name', 'DM')} • Will repost automatically")
 
             # Send new sticky message
             new_sticky = await message.channel.send(embed=embed)
@@ -240,7 +240,7 @@ class StickyCommands(commands.Cog):
         self.bot = bot
         self.sticky_system = StickyMessageSystem(bot)
 
-    @commands.slash_command(name="sticky", description="Create a sticky message that will repost automatically")
+    @discord.slash_command(name="sticky", description="Create a sticky message that will repost automatically")
     async def sticky_command(self, ctx, content: str):
         """Create a sticky message"""
         try:
@@ -253,7 +253,7 @@ class StickyCommands(commands.Cog):
             logger.error(f"Error in sticky command: {e}")
             await ctx.respond("❌ An error occurred while creating the sticky message.", ephemeral=True)
 
-    @commands.slash_command(name="unstick", description="Remove the sticky message from this channel")
+    @discord.slash_command(name="unstick", description="Remove the sticky message from this channel")
     async def unstick_command(self, ctx):
         """Remove sticky message"""
         try:
@@ -266,7 +266,7 @@ class StickyCommands(commands.Cog):
             logger.error(f"Error in unstick command: {e}")
             await ctx.respond("❌ An error occurred while removing the sticky message.", ephemeral=True)
 
-    @commands.slash_command(name="stickstop", description="Disable sticky message reposting without removing it")
+    @discord.slash_command(name="stickstop", description="Disable sticky message reposting without removing it")
     async def stickstop_command(self, ctx):
         """Disable sticky message"""
         try:
@@ -279,7 +279,7 @@ class StickyCommands(commands.Cog):
             logger.error(f"Error in stickstop command: {e}")
             await ctx.respond("❌ An error occurred while disabling the sticky message.", ephemeral=True)
 
-    @commands.slash_command(name="stickstart", description="Re-enable sticky message reposting")
+    @discord.slash_command(name="stickstart", description="Re-enable sticky message reposting")
     async def stickstart_command(self, ctx):
         """Enable sticky message"""
         try:
@@ -292,7 +292,7 @@ class StickyCommands(commands.Cog):
             logger.error(f"Error in stickstart command: {e}")
             await ctx.respond("❌ An error occurred while enabling the sticky message.", ephemeral=True)
 
-    @commands.slash_command(name="getstickies", description="View all sticky messages in this server")
+    @discord.slash_command(name="getstickies", description="View all sticky messages in this server")
     async def getstickies_command(self, ctx):
         """List all sticky messages"""
         try:
