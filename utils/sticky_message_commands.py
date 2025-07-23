@@ -42,6 +42,14 @@ class StickyMessageSystem:
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
+            
+            # Ensure embed_data column is TEXT type
+            cur.execute("""
+                ALTER TABLE sticky_messages 
+                ALTER COLUMN embed_data TYPE TEXT
+            """)
+            
+            conn.commit()
 
             # Create index for better performance
             cur.execute("CREATE INDEX IF NOT EXISTS idx_sticky_messages_guild_id ON sticky_messages(guild_id)")
@@ -53,6 +61,9 @@ class StickyMessageSystem:
 
         except Exception as e:
             logger.error(f"Error initializing sticky message database: {e}")
+            # Ignore ALTER TABLE errors since the column might already be TEXT
+            if 'conn' in locals():
+                conn.close()
 
     def is_daytime(self):
         """Check if it's daytime (6 AM to 6 PM UTC)"""
@@ -154,6 +165,12 @@ class StickyMessageSystem:
 
         except Exception as e:
             logger.error(f"Error creating sticky message: {e}")
+            logger.exception("Full traceback for sticky message creation error:")
+            if 'conn' in locals():
+                try:
+                    conn.close()
+                except:
+                    pass
             return None, f"Error: {e}"
 
     async def delete_all_sticky_messages_in_channel(self, guild_id: int, channel_id: int):
