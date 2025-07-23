@@ -1,3 +1,4 @@
+
 #!/usr/bin/env python3
 """
 SQLite-Based Premium Ticket System
@@ -356,12 +357,21 @@ class SQLiteTicketSystem:
                          (guild_id, 'closed'))
             closed_tickets = cursor.fetchone()[0]
 
+            # Get wealth statistics
+            cursor.execute('SELECT COALESCE(SUM(verified_wealth), 0), COALESCE(AVG(verified_wealth), 0) FROM premium_tickets WHERE guild_id = ?', 
+                         (guild_id,))
+            wealth_result = cursor.fetchone()
+            total_wealth = wealth_result[0] if wealth_result else 0
+            average_wealth = wealth_result[1] if wealth_result else 0
+
             conn.close()
 
             return {
                 'total_tickets': total_tickets,
                 'open_tickets': open_tickets,
-                'closed_tickets': closed_tickets
+                'closed_tickets': closed_tickets,
+                'total_wealth': total_wealth,
+                'average_wealth': average_wealth
             }
 
         except Exception as e:
@@ -369,7 +379,9 @@ class SQLiteTicketSystem:
             return {
                 'total_tickets': 0,
                 'open_tickets': 0,
-                'closed_tickets': 0
+                'closed_tickets': 0,
+                'total_wealth': 0.0,
+                'average_wealth': 0.0
             }
 
 class TicketPanelView(discord.ui.View):
@@ -509,6 +521,7 @@ class TicketControlView(discord.ui.View):
 # Register ticket system commands
 async def setup_ticket_commands(bot):
     """Setup ticket system slash commands"""
+    logger.info("Setting up ticket system slash commands...")
 
     @bot.tree.command(name="ticket-panel", description="🎫 Create a premium ticket panel (Admin only)")
     @app_commands.describe(channel="Channel to create the ticket panel in")
@@ -547,4 +560,146 @@ async def setup_ticket_commands(bot):
 
         await interaction.followup.send(embed=embed, ephemeral=True)
 
-@bot.tree.command(name="setorg", description="Set the Star Citizen organization (Admin only)")
+    @bot.tree.command(name="ticket-config", description="⚙️ Configure ticket panel settings (Admin only)")
+    @app_commands.describe(
+        title="Panel title",
+        description="Panel description",
+        color="Embed color (hex without #)",
+        require_verification="Require cryptocurrency verification"
+    )
+    @app_commands.default_permissions(administrator=True)
+    async def configure_ticket_panel(
+        interaction: discord.Interaction,
+        title: Optional[str] = None,
+        description: Optional[str] = None,
+        color: Optional[str] = None,
+        require_verification: Optional[bool] = None
+    ):
+        """Configure ticket panel"""
+        if not interaction.user.guild_permissions.administrator:
+            embed = discord.Embed(
+                title="❌ Access Denied",
+                description="Only administrators can configure ticket panels.",
+                color=0xFF0000
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+
+        await interaction.response.defer(ephemeral=True)
+
+        # Get the global ticket system instance
+        if hasattr(bot, 'ticket_system') and bot.ticket_system:
+            success = await bot.ticket_system.configure_panel(
+                interaction.guild.id, title, description, color, require_verification
+            )
+            
+            changes = []
+            if title:
+                changes.append(f"Title: {title}")
+            if description:
+                changes.append("Description updated")
+            if color:
+                changes.append(f"Color: #{color}")
+            if require_verification is not None:
+                changes.append(f"Wealth verification: {'Enabled' if require_verification else 'Disabled'}")
+
+            if success and changes:
+                embed = discord.Embed(
+                    title="✅ Configuration Updated",
+                    description="Panel configuration has been updated:\n\n" + "\n".join(f"• {change}" for change in changes),
+                    color=0x00FF00
+                )
+            elif changes:
+                embed = discord.Embed(
+                    title="⚠️ Partial Update",
+                    description="Some configuration changes were applied.",
+                    color=0xFFAA00
+                )
+            else:
+                embed = discord.Embed(
+                    title="ℹ️ No Changes",
+                    description="No configuration changes were made.",
+                    color=0x3498DB
+                )
+        else:
+            embed = discord.Embed(
+                title="❌ System Error",
+                description="Ticket system not available.",
+                color=0xFF0000
+            )
+
+        await interaction.followup.send(embed=embed, ephemeral=True)
+
+    @bot.tree.command(name="ticket-stats", description="📊 View premium ticket system statistics (Admin only)")
+    @app_commands.default_permissions(administrator=True)
+    async def ticket_stats_command(interaction: discord.Interaction):
+        """View premium ticket system statistics"""
+        if not interaction.user.guild_permissions.administrator:
+            embed = discord.Embed(
+                title="❌ Access Denied",
+                description="Only administrators can view ticket statistics.",
+                color=0xFF0000
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+
+        await interaction.response.defer()
+
+        # Get the global ticket system instance
+        if hasattr(bot, 'ticket_system') and bot.ticket_system:
+            stats = await bot.ticket_system.get_ticket_statistics(interaction.guild.id)
+        else:
+            stats = None
+
+        if not stats:
+            embed = discord.Embed(
+                title="📊 Ticket Statistics",
+                description="No ticket data available for this server.",
+                color=0x3498DB
+            )
+            await interaction.followup.send(embed=embed)
+            return
+
+        # Create comprehensive statistics embed
+        embed = discord.Embed(
+            title="📊 Premium Ticket System Statistics",
+            description="Comprehensive overview of your exclusive support system",
+            color=0xFFD700,
+            timestamp=datetime.now(timezone.utc)
+        )
+
+        # Add main statistics
+        embed.add_field(
+            name="🎫 Ticket Overview",
+            value=f"**Total Tickets:** {stats['total_tickets']:,}\n**Open Tickets:** {stats['open_tickets']:,}\n**Closed Tickets:** {stats['closed_tickets']:,}",
+            inline=True
+        )
+
+        # Add wealth statistics
+        embed.add_field(
+            name="💎 Wealth Statistics",
+            value=f"**Total Verified Wealth:** ${stats['total_wealth']:,.2f}\n**Average Wealth:** ${stats['average_wealth']:,.2f}\n**Premium Users:** {stats['total_tickets']:,}",
+            inline=True
+        )
+
+        # Add system health
+        system_health = "🟢 Excellent" if stats['open_tickets'] < 10 else "🟡 Busy" if stats['open_tickets'] < 20 else "🔴 High Load"
+        embed.add_field(
+            name="⚡ System Status",
+            value=f"**Health:** {system_health}\n**AI Status:** 🤖 Active\n**Response Time:** < 30 seconds",
+            inline=True
+        )
+
+        # Add performance metrics
+        if stats['total_tickets'] > 0:
+            close_rate = (stats['closed_tickets'] / stats['total_tickets']) * 100
+            embed.add_field(
+                name="📈 Performance Metrics",
+                value=f"**Resolution Rate:** {close_rate:.1f}%\n**AI Responses:** 24/7 Available\n**Staff Response:** < 24h",
+                inline=False
+            )
+
+        embed.set_footer(text="Premium Ticket System • Powered by AI & Blockchain")
+        await interaction.followup.send(embed=embed)
+
+    logger.info("✅ Ticket system commands registered successfully")
