@@ -21,7 +21,7 @@ class PostgreSQLCityMonitor:
         self.bot = bot
         self.session = None
         self.running = False
-        self.weather_api_key = os.getenv('OPENWEATHER_API_KEY')
+        self.weather_api_key = os.getenv('WEATHER_API_KEY') or os.getenv('OPENWEATHER_API_KEY')
         self.database_url = os.getenv('DATABASE_URL')
         
         # City rotation configuration - Expanded to 21 major world cities
@@ -501,37 +501,71 @@ class PostgreSQLCityMonitor:
             # If we have a valid API key, try to fetch real data
             if self.weather_api_key and self.weather_api_key != 'demo_key':
                 coords = city['coords']
-                url = f"http://api.weatherapi.com/v1/current.json"
+                
+                # Try OpenWeatherMap API first (most common)
+                url = f"https://api.openweathermap.org/data/2.5/weather"
                 params = {
-                    'key': self.weather_api_key,
-                    'q': f"{coords['lat']},{coords['lon']}",
-                    'aqi': 'no'
+                    'lat': coords['lat'],
+                    'lon': coords['lon'],
+                    'appid': self.weather_api_key,
+                    'units': 'metric'
                 }
                 
                 await self.create_session()
                 async with self.session.get(url, params=params) as response:
                     if response.status == 200:
                         data = await response.json()
-                        logger.info(f"Weather data received for {city['name']}")
-                        # Convert WeatherAPI format to our expected format
+                        logger.info(f"Weather data received for {city['name']} via OpenWeatherMap")
+                        # OpenWeatherMap API format
                         converted_data = {
                             'main': {
-                                'temp': data.get('current', {}).get('temp_c', 20),
-                                'feels_like': data.get('current', {}).get('feelslike_c', 20),
-                                'humidity': data.get('current', {}).get('humidity', 65)
+                                'temp': data.get('main', {}).get('temp', 20),
+                                'feels_like': data.get('main', {}).get('feels_like', 20),
+                                'humidity': data.get('main', {}).get('humidity', 65)
                             },
                             'weather': [{
-                                'main': data.get('current', {}).get('condition', {}).get('text', 'Clear'),
-                                'description': data.get('current', {}).get('condition', {}).get('text', 'clear sky').lower()
+                                'main': data.get('weather', [{}])[0].get('main', 'Clear'),
+                                'description': data.get('weather', [{}])[0].get('description', 'clear sky')
                             }],
                             'wind': {
-                                'speed': data.get('current', {}).get('wind_kph', 9.0) / 3.6  # Convert to m/s
+                                'speed': data.get('wind', {}).get('speed', 2.5)
                             }
                         }
                         return converted_data
                     else:
-                        logger.warning(f"Weather API returned {response.status} for {city['name']}, using fallback")
-                        return self.get_fallback_weather_data(city)
+                        logger.warning(f"OpenWeatherMap API returned {response.status} for {city['name']}, trying WeatherAPI fallback")
+                        
+                        # Fallback to WeatherAPI format
+                        url = f"http://api.weatherapi.com/v1/current.json"
+                        params = {
+                            'key': self.weather_api_key,
+                            'q': f"{coords['lat']},{coords['lon']}",
+                            'aqi': 'no'
+                        }
+                        
+                        async with self.session.get(url, params=params) as response:
+                            if response.status == 200:
+                                data = await response.json()
+                                logger.info(f"Weather data received for {city['name']} via WeatherAPI")
+                                # Convert WeatherAPI format to our expected format
+                                converted_data = {
+                                    'main': {
+                                        'temp': data.get('current', {}).get('temp_c', 20),
+                                        'feels_like': data.get('current', {}).get('feelslike_c', 20),
+                                        'humidity': data.get('current', {}).get('humidity', 65)
+                                    },
+                                    'weather': [{
+                                        'main': data.get('current', {}).get('condition', {}).get('text', 'Clear'),
+                                        'description': data.get('current', {}).get('condition', {}).get('text', 'clear sky').lower()
+                                    }],
+                                    'wind': {
+                                        'speed': data.get('current', {}).get('wind_kph', 9.0) / 3.6  # Convert to m/s
+                                    }
+                                }
+                                return converted_data
+                            else:
+                                logger.warning(f"Both weather APIs failed for {city['name']}, using fallback")
+                                return self.get_fallback_weather_data(city)
             else:
                 # No valid API key, use fallback immediately
                 logger.info(f"No weather API key configured, using fallback data for {city['name']}")
