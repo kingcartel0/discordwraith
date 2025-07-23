@@ -428,7 +428,8 @@ def setup_sticky_commands(bot):
     @app_commands.default_permissions(manage_messages=True)
     async def stick_command(interaction: discord.Interaction, message: str):
         """Create a sticky message exactly like StickyBot.info"""
-        if not interaction.user.guild_permissions.manage_messages:
+        # Check if in guild and has permissions
+        if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
             await interaction.response.send_message("❌ You need **Manage Messages** permission to use sticky commands!", ephemeral=True)
             return
 
@@ -446,7 +447,7 @@ def setup_sticky_commands(bot):
             time_emoji = sticky_system.get_time_emoji()
             embed = discord.Embed(
                 title="✅ Sticky Message Created",
-                description=f"Message will automatically repost when deleted or after new messages in {interaction.channel.mention}",
+                description=f"Message will automatically repost when deleted or after new messages in {getattr(interaction.channel, 'mention', f'#{interaction.channel.name}')}",
                 color=0x00ff41
             )
             embed.add_field(name=f"{time_emoji} Auto-Repost", value="✅ Will repost when needed with time-based styling", inline=False)
@@ -458,7 +459,7 @@ def setup_sticky_commands(bot):
     @app_commands.default_permissions(manage_messages=True)
     async def stickstop_command(interaction: discord.Interaction):
         """Stop the current sticky message like StickyBot.info"""
-        if not interaction.user.guild_permissions.manage_messages:
+        if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
             await interaction.response.send_message("❌ You need **Manage Messages** permission to use sticky commands!", ephemeral=True)
             return
 
@@ -568,6 +569,10 @@ def setup_sticky_commands(bot):
     @app_commands.default_permissions(manage_messages=True) 
     async def delete_sticky(interaction: discord.Interaction, message_id: Optional[str] = None):
         """Delete a sticky message"""
+        if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
+            await interaction.response.send_message("❌ You need **Manage Messages** permission to use sticky commands!", ephemeral=True)
+            return
+            
         await interaction.response.defer(ephemeral=True)
 
         if message_id:
