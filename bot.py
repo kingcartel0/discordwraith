@@ -1226,6 +1226,13 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             await force_start_all_background_systems(bot)
             logger.info("✅ Background systems force started successfully")
             
+            # Force command sync after cog loading
+            try:
+                synced = await bot.sync_commands()
+                logger.info(f"✅ Forced command sync completed - {len(synced)} commands synced including sticky commands")
+            except Exception as e:
+                logger.error(f"Error during forced command sync: {e}")
+            
         except Exception as e:
             logger.error(f"Failed to start city monitor: {e}")
             city_monitor = None
