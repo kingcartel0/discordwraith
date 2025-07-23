@@ -112,6 +112,34 @@ def repair_lootbox_database():
                 )
             ''')
             print("✅ Created lootbox_configs table")
+        else:
+            print("✅ lootbox_configs table exists")
+            
+            # Check and add missing columns to lootbox_configs
+            cursor.execute("""
+                SELECT column_name FROM information_schema.columns 
+                WHERE table_name = 'lootbox_configs' AND table_schema = 'public'
+            """)
+            existing_configs_columns = [row[0] for row in cursor.fetchall()]
+            
+            required_configs_columns = {
+                'enabled': 'BOOLEAN DEFAULT TRUE',
+                'custom_image_url': 'TEXT',
+                'animation_style': 'TEXT DEFAULT \'horizontal_spin\'',
+                'created_at': 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP',
+                'created_by': 'BIGINT',
+                'cost_currency': 'TEXT DEFAULT \'currency\'',
+                'cost_amount': 'REAL DEFAULT 0.001',
+                'max_daily_opens': 'INTEGER DEFAULT 10'
+            }
+            
+            for column_name, column_type in required_configs_columns.items():
+                if column_name not in existing_configs_columns:
+                    try:
+                        cursor.execute(f'ALTER TABLE lootbox_configs ADD COLUMN {column_name} {column_type}')
+                        print(f"✅ Added missing column to lootbox_configs: {column_name}")
+                    except Exception as e:
+                        print(f"⚠️ Could not add column {column_name} to lootbox_configs: {e}")
         
         conn.commit()
         conn.close()
