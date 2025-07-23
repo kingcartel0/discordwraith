@@ -165,10 +165,10 @@ class StickyMessageSystem:
                 logger.error(f"Error processing embed data: {embed_error}")
                 # Fallback: store minimal embed data
                 simple_embed_data = json.dumps({
-                    "title": "Sticky Message",
+                    "title": "Sticky Message", 
                     "description": str(content),
-                    "color": self.get_time_embed_color()
-                })
+                    "color": int(self.get_time_embed_color()) if self.get_time_embed_color() else 0x3498db
+                }, ensure_ascii=False)
                 
                 cur.execute("""
                     INSERT INTO sticky_messages (channel_id, guild_id, content, message_id, embed_data, enabled)
