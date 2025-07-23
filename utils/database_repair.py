@@ -160,6 +160,86 @@ def repair_lootbox_database():
                     except Exception as e:
                         print(f"⚠️ Could not add column {column_name} to lootbox_configs: {e}")
         
+        # Check and repair lootbox_daily_limits table
+        cursor.execute("""
+            SELECT EXISTS (
+                SELECT FROM information_schema.tables 
+                WHERE table_schema = 'public' 
+                AND table_name = 'lootbox_daily_limits'
+            )
+        """)
+        
+        daily_limits_exists = cursor.fetchone()[0]
+        
+        if not daily_limits_exists:
+            print("❌ lootbox_daily_limits table doesn't exist. Creating...")
+            cursor.execute('''
+                CREATE TABLE lootbox_daily_limits (
+                    id SERIAL PRIMARY KEY,
+                    user_id BIGINT NOT NULL,
+                    guild_id BIGINT NOT NULL,
+                    lootbox_id INTEGER NOT NULL,
+                    opens_today INTEGER DEFAULT 0,
+                    last_reset_date DATE DEFAULT CURRENT_DATE,
+                    UNIQUE(user_id, guild_id, lootbox_id),
+                    FOREIGN KEY (lootbox_id) REFERENCES lootbox_configs (id) ON DELETE CASCADE
+                )
+            ''')
+            print("✅ Created lootbox_daily_limits table")
+        else:
+            print("✅ lootbox_daily_limits table exists")
+            
+            # Check if lootbox_id column exists
+            cursor.execute("""
+                SELECT column_name FROM information_schema.columns 
+                WHERE table_name = 'lootbox_daily_limits' AND table_schema = 'public'
+                AND column_name = 'lootbox_id'
+            """)
+            
+            lootbox_id_exists = cursor.fetchone()
+            
+            if not lootbox_id_exists:
+                print("❌ lootbox_id column missing from lootbox_daily_limits. Adding...")
+                try:
+                    cursor.execute('ALTER TABLE lootbox_daily_limits ADD COLUMN lootbox_id INTEGER NOT NULL DEFAULT 1')
+                    cursor.execute('ALTER TABLE lootbox_daily_limits ADD CONSTRAINT fk_lootbox_daily_limits_lootbox_id FOREIGN KEY (lootbox_id) REFERENCES lootbox_configs (id) ON DELETE CASCADE')
+                    print("✅ Added lootbox_id column to lootbox_daily_limits")
+                except Exception as e:
+                    print(f"⚠️ Could not add lootbox_id column: {e}")
+            else:
+                print("✅ lootbox_id column exists in lootbox_daily_limits")
+        
+        # Check and repair lootbox_history table
+        cursor.execute("""
+            SELECT EXISTS (
+                SELECT FROM information_schema.tables 
+                WHERE table_schema = 'public' 
+                AND table_name = 'lootbox_history'
+            )
+        """)
+        
+        history_exists = cursor.fetchone()[0]
+        
+        if not history_exists:
+            print("❌ lootbox_history table doesn't exist. Creating...")
+            cursor.execute('''
+                CREATE TABLE lootbox_history (
+                    id SERIAL PRIMARY KEY,
+                    user_id BIGINT NOT NULL,
+                    guild_id BIGINT NOT NULL,
+                    lootbox_id INTEGER NOT NULL,
+                    prize_id INTEGER,
+                    opened_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    cost_paid REAL,
+                    result_data TEXT,
+                    FOREIGN KEY (lootbox_id) REFERENCES lootbox_configs (id) ON DELETE CASCADE,
+                    FOREIGN KEY (prize_id) REFERENCES lootbox_prizes (id) ON DELETE SET NULL
+                )
+            ''')
+            print("✅ Created lootbox_history table")
+        else:
+            print("✅ lootbox_history table exists")
+
         conn.commit()
         conn.close()
         print("🎉 Database repair completed successfully!")
