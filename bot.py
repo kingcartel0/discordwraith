@@ -1221,8 +1221,10 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             bot.add_cog(StickyCommands(bot))
             logger.info("✅ SQLite sticky message system loaded successfully")
             
-            # The on_ready event is not the right place for initialization - systems should be available without startup delays
-            logger.info("Sticky message system initialized with auto-repost functionality")
+            # Force start all background systems (city monitoring, server names, price refresh)
+            from utils.force_background_start import force_start_all_background_systems
+            await force_start_all_background_systems(bot)
+            logger.info("✅ Background systems force started successfully")
             
         except Exception as e:
             logger.error(f"Failed to start city monitor: {e}")
@@ -13404,7 +13406,7 @@ async def on_guild_remove(guild):
 if __name__ == '__main__':
     try:
         # Get bot token from config
-        bot_token = config.bot_token
+        bot_token = config.DISCORD_BOT_TOKEN
         bot.run(bot_token)
     except Exception as e:
         logger.error(f"Critical error starting bot: {e}")
