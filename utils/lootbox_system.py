@@ -112,6 +112,10 @@ class LootboxSystem:
             if not json_str:
                 return {}
             
+            # Ensure we're working with a string
+            if not isinstance(json_str, str):
+                json_str = str(json_str)
+            
             # Handle cases where the string might have extra characters
             json_str = json_str.strip()
             
@@ -535,7 +539,7 @@ class LootboxSystem:
                     'description': prize_dict.get('description', 'No description'),
                     'rarity': prize_dict.get('rarity', 'common'),
                     'prize_type': prize_dict.get('prize_type', 'currency'),
-                    'prize_value': self._safe_json_loads(prize_dict.get('prize_value', '{}')) if prize_dict.get('prize_value') else {},
+                    'prize_value': self._safe_json_loads(str(prize_dict.get('prize_value', '{}'))) if prize_dict.get('prize_value') else {},
                     'custom_image_url': prize_dict.get('custom_image_url'),
                     'artwork_path': prize_dict.get('artwork_path'),
                     'weight': prize_dict.get('weight', 1.0),

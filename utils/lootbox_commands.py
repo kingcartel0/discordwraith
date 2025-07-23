@@ -191,11 +191,22 @@ class LootboxCommands:
                 )
 
             # Custom image
-            if lootbox_config.get('custom_image_url'):
-                embed.set_thumbnail(url=lootbox_config['custom_image_url'])
+            # Only set thumbnail if we have a valid URL
+            custom_url = lootbox_config.get('custom_image_url')
+            if custom_url and isinstance(custom_url, str) and custom_url.strip():
+                try:
+                    embed.set_thumbnail(url=custom_url.strip())
+                except Exception:
+                    # Skip thumbnail if URL is invalid
+                    pass
             else:
-                # Fallback lootbox thumbnail
-                embed.set_thumbnail(url="https://i.ibb.co/gsSdmWb/C1-removebg-preview.png")
+                # Use fallback thumbnail only if it's a valid URL
+                fallback_url = "https://i.ibb.co/gsSdmWb/C1-removebg-preview.png"
+                try:
+                    embed.set_thumbnail(url=fallback_url)
+                except Exception:
+                    # Skip thumbnail if fallback fails
+                    pass
 
             # Send the lootbox interface
             await interaction.followup.send(embed=embed, view=view, ephemeral=False)
