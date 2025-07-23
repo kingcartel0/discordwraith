@@ -382,10 +382,10 @@ def setup_sticky_commands(bot):
 
     sticky_system = StickyMessageSystem(bot)
 
-    @bot.tree.command(name="stick", description="📌 Create a sticky message that will repost automatically")
+    @bot.tree.command(name="sticky", description="📌 Create a sticky message that will repost automatically")
     @discord.app_commands.describe(message="The message to stick to the channel")
     @discord.app_commands.default_permissions(manage_messages=True)
-    async def stick_command(interaction: discord.Interaction, message: str):
+    async def sticky_command(interaction: discord.Interaction, message: str):
         """Create a sticky message exactly like StickyBot.info"""
         # Check if in guild and has permissions - handle both Member and User types safely
         if not interaction.guild:
