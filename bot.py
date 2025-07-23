@@ -755,17 +755,14 @@ def register_persistent_views():
             # Monetization views
             PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0),
             
-            # Casino views (basic)
+            # Casino views (basic) - skip problematic ones
             CasinoMainView(0),
             GameSelectionView(0),
             DepositView(0),
             WithdrawView(0),
             
-            # Advanced casino views with error handling
+            # Skip advanced casino views that need guild_id and user_id
             GlobalLeaderboardView(0),
-            CasinoModeView(0),
-            NotificationPreferencesView(0),
-            LifecycleLogView(0),
             
             # House wallet views  
             HouseWalletView(0),
@@ -1217,11 +1214,16 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
             
             # Setup SQLite-based sticky message system
-            from utils.sticky_message_commands_sqlite import StickyCommands
-            sticky_cog = StickyCommands(bot)
-            await bot.add_cog(sticky_cog)
-            logger.info("✅ SQLite sticky message system loaded successfully")
-            logger.info("Sticky commands registered: /sticky, /unstick, /stickstop, /stickstart, /getstickies")
+            try:
+                from utils.sticky_message_commands_sqlite import StickyCommands
+                sticky_cog = StickyCommands(bot)
+                await bot.add_cog(sticky_cog)
+                logger.info("✅ SQLite sticky message system loaded successfully")
+                logger.info("Sticky commands registered: /sticky, /unstick, /stickstop, /stickstart, /getstickies")
+            except Exception as sticky_error:
+                logger.error(f"Failed to load sticky commands: {sticky_error}")
+                # Load basic sticky commands without cog
+                await setup_basic_sticky_commands(bot)
             
             # Force start all background systems (city monitoring, server names, price refresh)
             from utils.force_background_start import force_start_all_background_systems
@@ -1474,14 +1476,15 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     # Initialize ticket system and register premium ticket commands
     global ticket_system
     try:
-        from utils.premium_ticket_system import setup_premium_ticket_commands
-        setup_premium_ticket_commands(bot)
-        logger.info("Premium ticket commands registered successfully")
+        from utils.ticket_system_sqlite import SQLiteTicketSystem
+        ticket_system = SQLiteTicketSystem(bot)
+        bot.ticket_system = ticket_system  # Make accessible to bot
         
-        # Also initialize the ticket management system
-        from utils.ticket_management import TicketManager
-        ticket_system = TicketManager(bot, DATABASE_URL)
-        logger.info("Ticket management system initialized")
+        # Register ticket commands
+        from utils.ticket_system_sqlite import setup_ticket_commands
+        await setup_ticket_commands(bot)
+        
+        logger.info("SQLite ticket system initialized and commands registered successfully")
     except Exception as e:
         logger.error(f"Failed to initialize ticket system: {e}")
         ticket_system = None
@@ -3994,6 +3997,53 @@ async def delete_animation_theme_command(interaction: discord.Interaction, theme
     """Delete an animation theme from this server"""
     
     # Check if user is a bot manager
+
+
+async def setup_basic_sticky_commands(bot):
+    """Basic sticky commands as fallback"""
+    
+    @bot.tree.command(name="sticky", description="📌 Create a sticky message in this channel (Admin only)")
+    @app_commands.describe(message="The message to make sticky")
+    @app_commands.default_permissions(administrator=True)
+    async def sticky_command(interaction: discord.Interaction, message: str):
+        """Create a sticky message"""
+        try:
+            await interaction.response.defer()
+            
+            # Store in database
+            conn = sqlite3.connect('sticky_messages.db')
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS sticky_messages (
+                    channel_id INTEGER PRIMARY KEY,
+                    content TEXT NOT NULL,
+                    message_id INTEGER,
+                    enabled BOOLEAN DEFAULT TRUE
+                )
+            ''')
+            
+            cursor.execute('''
+                INSERT OR REPLACE INTO sticky_messages (channel_id, content, enabled)
+                VALUES (?, ?, TRUE)
+            ''', (interaction.channel.id, message))
+            
+            conn.commit()
+            conn.close()
+            
+            embed = discord.Embed(
+                title="✅ Sticky Message Created",
+                description=f"Sticky message set for {interaction.channel.mention}",
+                color=0x00FF00
+            )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error in sticky command: {e}")
+            await interaction.followup.send("❌ Failed to create sticky message.", ephemeral=True)
+
+
     if not is_bot_manager(interaction.user.id):
         await interaction.response.send_message(
             "❌ You need Bot Manager permissions to use this command!", 
