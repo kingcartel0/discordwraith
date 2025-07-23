@@ -128,58 +128,29 @@ class StickyMessageSystem:
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
 
-            # Store embed data as TEXT (JSON string) to avoid PostgreSQL type issues
-            try:
-                embed_dict = {
-                    "title": str(embed.title) if embed.title else None,
-                    "description": str(embed.description) if embed.description else None,
-                    "color": int(embed.color.value) if embed.color else None,
-                    "timestamp": embed.timestamp.isoformat() if embed.timestamp else None,
-                    "footer": {
-                        "text": str(embed.footer.text) if embed.footer and embed.footer.text else None,
-                        "icon_url": str(embed.footer.icon_url) if embed.footer and embed.footer.icon_url else None
-                    },
-                    "thumbnail": {
-                        "url": str(embed.thumbnail.url) if embed.thumbnail and embed.thumbnail.url else None
-                    },
-                    "image": {
-                        "url": str(embed.image.url) if embed.image and embed.image.url else None
-                    }
-                }
-
-                embed_data_json = json.dumps(embed_dict, ensure_ascii=False)
-                
-                # Use parameterized query with explicit type casting
-                cur.execute("""
-                    INSERT INTO sticky_messages (channel_id, guild_id, content, message_id, embed_data, enabled)
-                    VALUES (%s, %s, %s, %s, %s::TEXT, %s)
-                    ON CONFLICT (channel_id) DO UPDATE SET
-                        content = EXCLUDED.content,
-                        message_id = EXCLUDED.message_id,
-                        embed_data = EXCLUDED.embed_data,
-                        enabled = EXCLUDED.enabled,
-                        updated_at = CURRENT_TIMESTAMP
-                """, (int(channel_id), int(guild_id), str(content), int(sticky_msg.id), embed_data_json, True))
-                
-            except Exception as embed_error:
-                logger.error(f"Error processing embed data: {embed_error}")
-                # Fallback: store minimal embed data
-                simple_embed_data = json.dumps({
-                    "title": "Sticky Message", 
-                    "description": str(content),
-                    "color": int(self.get_time_embed_color()) if self.get_time_embed_color() else 0x3498db
-                }, ensure_ascii=False)
-                
-                cur.execute("""
-                    INSERT INTO sticky_messages (channel_id, guild_id, content, message_id, embed_data, enabled)
-                    VALUES (%s, %s, %s, %s, %s::TEXT, %s)
-                    ON CONFLICT (channel_id) DO UPDATE SET
-                        content = EXCLUDED.content,
-                        message_id = EXCLUDED.message_id,
-                        embed_data = EXCLUDED.embed_data,
-                        enabled = EXCLUDED.enabled,
-                        updated_at = CURRENT_TIMESTAMP
-                """, (int(channel_id), int(guild_id), str(content), int(sticky_msg.id), simple_embed_data, True))
+            # Store embed data as simple JSON string to avoid PostgreSQL dict adaptation errors
+            embed_data_json = json.dumps({
+                "title": str(embed.title) if embed.title else "Sticky Message",
+                "description": str(embed.description) if embed.description else str(content),
+                "color": int(embed.color.value) if embed.color else 0x3498db,
+                "timestamp": embed.timestamp.isoformat() if embed.timestamp else datetime.now(timezone.utc).isoformat(),
+                "footer_text": str(embed.footer.text) if embed.footer and embed.footer.text else f"Sticky in #{channel.name} • Will repost automatically",
+                "footer_icon": str(embed.footer.icon_url) if embed.footer and embed.footer.icon_url else None,
+                "thumbnail_url": str(embed.thumbnail.url) if embed.thumbnail and embed.thumbnail.url else None,
+                "image_url": str(embed.image.url) if embed.image and embed.image.url else None
+            }, ensure_ascii=False)
+            
+            # Use simple parameterized query with explicit TEXT casting
+            cur.execute("""
+                INSERT INTO sticky_messages (channel_id, guild_id, content, message_id, embed_data, enabled)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                ON CONFLICT (channel_id) DO UPDATE SET
+                    content = EXCLUDED.content,
+                    message_id = EXCLUDED.message_id,
+                    embed_data = EXCLUDED.embed_data,
+                    enabled = EXCLUDED.enabled,
+                    updated_at = CURRENT_TIMESTAMP
+            """, (int(channel_id), int(guild_id), str(content), int(sticky_msg.id), str(embed_data_json), True))
 
             conn.commit()
             conn.close()
@@ -407,11 +378,30 @@ class StickyMessageSystem:
                     logger.warning(f"Could not delete old sticky message: {e}")
 
             # Create new sticky message with updated time styling
-            if isinstance(embed_data, str):
-                embed_dict = json.loads(embed_data)
-            else:
-                embed_dict = embed_data
-            embed = discord.Embed.from_dict(embed_dict)
+            embed_dict = json.loads(embed_data) if isinstance(embed_data, str) else embed_data
+            
+            # Create embed from our simplified format
+            embed = discord.Embed(
+                title=embed_dict.get("title", "Sticky Message"),
+                description=embed_dict.get("description", content),
+                color=embed_dict.get("color", 0x3498db)
+            )
+            
+            # Add footer if available
+            footer_text = embed_dict.get("footer_text")
+            footer_icon = embed_dict.get("footer_icon")
+            if footer_text:
+                embed.set_footer(text=footer_text, icon_url=footer_icon)
+                
+            # Add thumbnail if available
+            thumbnail_url = embed_dict.get("thumbnail_url")
+            if thumbnail_url:
+                embed.set_thumbnail(url=thumbnail_url)
+                
+            # Add image if available
+            image_url = embed_dict.get("image_url")
+            if image_url:
+                embed.set_image(url=image_url)
 
             # Update timestamp and time-based styling
             embed.timestamp = datetime.now(timezone.utc)
