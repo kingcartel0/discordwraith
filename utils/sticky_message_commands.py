@@ -127,36 +127,58 @@ class StickyMessageSystem:
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
 
-            # Store embed data as TEXT (JSON string) instead of JSONB
-            embed_dict = {
-                "title": embed.title,
-                "description": embed.description,
-                "color": embed.color.value if embed.color else None,
-                "timestamp": embed.timestamp.isoformat() if embed.timestamp else None,
-                "footer": {
-                    "text": embed.footer.text if embed.footer else None,
-                    "icon_url": embed.footer.icon_url if embed.footer else None
-                },
-                "thumbnail": {
-                    "url": embed.thumbnail.url if embed.thumbnail else None
-                },
-                "image": {
-                    "url": embed.image.url if embed.image else None
+            # Store embed data as TEXT (JSON string) to avoid PostgreSQL type issues
+            try:
+                embed_dict = {
+                    "title": str(embed.title) if embed.title else None,
+                    "description": str(embed.description) if embed.description else None,
+                    "color": int(embed.color.value) if embed.color else None,
+                    "timestamp": embed.timestamp.isoformat() if embed.timestamp else None,
+                    "footer": {
+                        "text": str(embed.footer.text) if embed.footer and embed.footer.text else None,
+                        "icon_url": str(embed.footer.icon_url) if embed.footer and embed.footer.icon_url else None
+                    },
+                    "thumbnail": {
+                        "url": str(embed.thumbnail.url) if embed.thumbnail and embed.thumbnail.url else None
+                    },
+                    "image": {
+                        "url": str(embed.image.url) if embed.image and embed.image.url else None
+                    }
                 }
-            }
 
-            embed_data_json = json.dumps(embed_dict)
-
-            cur.execute("""
-                INSERT INTO sticky_messages (channel_id, guild_id, content, message_id, embed_data, enabled)
-                VALUES (%s, %s, %s, %s, %s, %s)
-                ON CONFLICT (channel_id) DO UPDATE SET
-                    content = EXCLUDED.content,
-                    message_id = EXCLUDED.message_id,
-                    embed_data = EXCLUDED.embed_data,
-                    enabled = EXCLUDED.enabled,
-                    updated_at = CURRENT_TIMESTAMP
-            """, (channel_id, guild_id, content, sticky_msg.id, embed_data_json, True))
+                embed_data_json = json.dumps(embed_dict, ensure_ascii=False)
+                
+                # Use parameterized query with explicit type casting
+                cur.execute("""
+                    INSERT INTO sticky_messages (channel_id, guild_id, content, message_id, embed_data, enabled)
+                    VALUES (%s, %s, %s, %s, %s::TEXT, %s)
+                    ON CONFLICT (channel_id) DO UPDATE SET
+                        content = EXCLUDED.content,
+                        message_id = EXCLUDED.message_id,
+                        embed_data = EXCLUDED.embed_data,
+                        enabled = EXCLUDED.enabled,
+                        updated_at = CURRENT_TIMESTAMP
+                """, (int(channel_id), int(guild_id), str(content), int(sticky_msg.id), embed_data_json, True))
+                
+            except Exception as embed_error:
+                logger.error(f"Error processing embed data: {embed_error}")
+                # Fallback: store minimal embed data
+                simple_embed_data = json.dumps({
+                    "title": "Sticky Message",
+                    "description": str(content),
+                    "color": self.get_time_embed_color()
+                })
+                
+                cur.execute("""
+                    INSERT INTO sticky_messages (channel_id, guild_id, content, message_id, embed_data, enabled)
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (channel_id) DO UPDATE SET
+                        content = EXCLUDED.content,
+                        message_id = EXCLUDED.message_id,
+                        embed_data = EXCLUDED.embed_data,
+                        enabled = EXCLUDED.enabled,
+                        updated_at = CURRENT_TIMESTAMP
+                """, (int(channel_id), int(guild_id), str(content), int(sticky_msg.id), simple_embed_data, True))
 
             conn.commit()
             conn.close()
