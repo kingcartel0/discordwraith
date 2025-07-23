@@ -141,9 +141,11 @@ class LootboxCommands:
             # Add lootbox info
             try:
                 cost_amount = float(lootbox_config['cost_amount'])
-                cost_display = f"{cost_amount:.8f} {lootbox_config['cost_currency'].upper()}"
+                cost_currency = str(lootbox_config['cost_currency']).upper()
+                cost_display = f"{cost_amount:.8f} {cost_currency}"
             except (ValueError, TypeError):
-                cost_display = f"{str(lootbox_config['cost_amount'])} {lootbox_config['cost_currency'].upper()}"
+                cost_currency = str(lootbox_config['cost_currency']).upper()
+                cost_display = f"{str(lootbox_config['cost_amount'])} {cost_currency}"
             
             embed.add_field(
                 name="💰 Cost",
@@ -315,9 +317,10 @@ class LootboxCommands:
             except (ValueError, TypeError):
                 cost_display = str(lootbox['cost_amount'])
             
+            currency_str = str(lootbox['cost_currency']).upper()
             embed.add_field(
                 name=f"{lootbox['name']}",
-                value=f"Cost: {cost_display} {lootbox['cost_currency'].upper()}\n"
+                value=f"Cost: {cost_display} {currency_str}\n"
                       f"Prizes: {lootbox['prize_count']}\n"
                       f"Today: {status}\n"
                       f"📝 {(lootbox.get('description') or 'No description')[:50]}{'...' if len(lootbox.get('description') or '') > 50 else ''}",
