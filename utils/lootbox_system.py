@@ -2234,7 +2234,7 @@ class LootboxSystem:
 
         # Check balance
         if user_balance < cost:
-            currency_name = self.currency_config.get_currency_name(guild_id)
+            currency_name = str(self.currency_config.get_currency_name(guild_id))
             raise ValueError(f"Insufficient balance! Need {cost:.8f} {currency_name}, have {user_balance:.8f}")
 
         # Deduct cost from unified currency
@@ -2609,11 +2609,16 @@ class LootboxSystem:
         ''', (guild_id,))
 
         results = cursor.fetchall()
+        
+        # Get column information before closing connection
+        columns = [desc[0] for desc in cursor.description]
         conn.close()
 
         lootboxes = []
         for result in results:
-            columns = [desc[0] for desc in cursor.description]
+            if not result:
+                continue
+                
             lootbox = dict(zip(columns, result))
 
             # Convert datetime objects to ISO strings for JSON serialization
