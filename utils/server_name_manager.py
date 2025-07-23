@@ -489,7 +489,7 @@ class ServerNameManager:
         logger.error(f"All providers failed for {crypto_name}, using fallback")
         # Ensure crypto_name is a string before formatting
         crypto_name_str = str(crypto_name) if crypto_name else "unknown"
-        return f"${crypto_name_str}"
+        return f"${crypto_name_str}:ERR"
     
     async def process_dynamic_name(self, name_template: str) -> str:
         """
@@ -527,9 +527,11 @@ class ServerNameManager:
                 if price_value is not None:
                     price_value = str(price_value)
                     processed_name = processed_name.replace(token, price_value)
+                    logger.info(f"Replaced {token} with {price_value}")
                 else:
-                    fallback_value = f"${str(crypto_name)}"
+                    fallback_value = f"${str(crypto_name)}:ERR"
                     processed_name = processed_name.replace(token, fallback_value)
+                    logger.warning(f"Using fallback for {token}: {fallback_value}")
             except Exception as e:
                 logger.warning(f"Error processing price token {token}: {e}")
                 fallback_value = f"${str(crypto_name)}"
@@ -546,11 +548,11 @@ class ServerNameManager:
                     processed_name = processed_name.replace(token, price_value)
                     logger.info(f"Replaced {token} with {price_value}")
                 else:
-                    fallback_value = f"${str(crypto_name)}"
+                    fallback_value = f"${str(crypto_name)}:ERR"
                     processed_name = processed_name.replace(token, fallback_value)
             except Exception as e:
                 logger.warning(f"Error processing price token {token}: {e}")
-                fallback_value = f"${str(crypto_name)}"
+                fallback_value = f"${str(crypto_name)}:ERR"
                 processed_name = processed_name.replace(token, fallback_value)
         
         return processed_name
