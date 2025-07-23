@@ -357,10 +357,11 @@ class PostgreSQLCityMonitor:
                 logger.info(f"City rotation sleeping for {self.city_rotation_interval} seconds")
                 await asyncio.sleep(self.city_rotation_interval)
                 
-                # Force rotation regardless of any conditions
-                logger.info("FORCING CITY ROTATION NOW")
-                await self.rotate_to_next_city()
-                logger.info(f"City rotation completed - now on city {self.current_city_index}")
+                if self.running:  # Check if still running after sleep
+                    # Force rotation regardless of any conditions
+                    logger.info("FORCING CITY ROTATION NOW")
+                    await self.rotate_to_next_city()
+                    logger.info(f"City rotation completed - now on city {self.current_city_index}/{len(self.cities)-1}")
                 
             except Exception as e:
                 logger.error(f"Error in city rotation loop: {e}")
