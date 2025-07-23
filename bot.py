@@ -214,6 +214,8 @@ coinflip_system: Optional[CoinflipSystem] = None
 announcement_system: Optional[AnnouncementSystem] = None
 server_name_manager: Optional[ServerNameManager] = None
 city_monitor: Optional[Any] = None
+postgresql_city_monitor: Optional[Any] = None
+lootbox_system: Optional[Any] = None
 ship_tracker: Optional[Any] = None
 lunar_tracker: Optional[Any] = None
 devtracker: Optional[Any] = None
@@ -614,10 +616,11 @@ async def graceful_shutdown(initiator_name: Optional[str] = None):
         await send_shutdown_notification(initiator_name)
         
         # Stop status monitoring and close sessions
-        global status_monitor, postgresql_city_monitor
+        global status_monitor
         if status_monitor:
             await status_monitor.stop_monitoring()
-        if postgresql_city_monitor:
+        # Stop city monitor if available (access via globals())
+        if 'postgresql_city_monitor' in globals() and postgresql_city_monitor:
             await postgresql_city_monitor.stop_monitoring()
         
         # Close any test sessions from botstatus command
@@ -1144,7 +1147,6 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         logger.info("Unified PostgreSQL database initialized")
         
         # Initialize PostgreSQL city monitor 
-        from utils.postgresql_city_monitor import PostgreSQLCityMonitor
         global postgresql_city_monitor
         postgresql_city_monitor = PostgreSQLCityMonitor(bot)
         logger.info("PostgreSQL city monitor initialized successfully")
@@ -1353,9 +1355,12 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     # Initialize city monitoring system  
     logger.info("🌍 STARTING CITY MONITORING SYSTEM...")
     try:
-        postgresql_city_monitor = PostgreSQLCityMonitor(bot)
-        await postgresql_city_monitor.start_monitoring()
-        logger.info("✅ City monitoring system started - cities will rotate every 4 minutes")
+        # Use the already initialized postgresql_city_monitor from earlier
+        if postgresql_city_monitor:
+            await postgresql_city_monitor.start_monitoring()
+            logger.info("✅ City monitoring system started - cities will rotate every 4 minutes")
+        else:
+            logger.error("❌ PostgreSQL city monitor not initialized")
     except Exception as e:
         logger.error(f"❌ Error starting city monitoring: {e}")
         import traceback
@@ -1363,7 +1368,8 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         
     logger.info("🎯 BACKGROUND TASK INITIALIZATION COMPLETE")
     
-    # Initialize lootbox system
+    # Initialize lootbox system with global reference
+    global lootbox_system
     lootbox_system = LootboxSystem(bot)
     bot.lootbox_system = lootbox_system
     
@@ -1710,8 +1716,11 @@ async def on_message(message):
                 pass
         
         # Repost sticky message
-        embed = discord.Embed.from_dict(embed_data)
-        new_sticky = await message.channel.send(embed=embed)
+        if embed_data:
+            embed = discord.Embed.from_dict(embed_data)
+            new_sticky = await message.channel.send(embed=embed)
+        else:
+            new_sticky = await message.channel.send(content)
         
         # Update message ID in database
         cur.execute("""
@@ -3992,7 +4001,7 @@ async def city_monitor_status_command(interaction: discord.Interaction):
             return
         
         # Get monitoring status
-        status = await city_monitor.get_monitoring_status()
+        status = await postgresql_city_monitor.get_monitoring_status()
         
         embed = discord.Embed(
             title="🌍 City Monitoring Status",
@@ -4026,7 +4035,7 @@ async def city_monitor_status_command(interaction: discord.Interaction):
             )
             
             # Force refresh all cities
-            refreshed_count = await city_monitor.force_refresh_all_cities()
+            refreshed_count = await postgresql_city_monitor.force_refresh_all_cities()
             
             embed.add_field(
                 name="🔄 Force Refresh Result",

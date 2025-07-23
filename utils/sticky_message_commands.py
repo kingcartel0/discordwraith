@@ -105,15 +105,18 @@ class StickyMessageSystem:
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
 
+            # Store embed data as JSONB
+            embed_data = embed.to_dict()
+
             cur.execute("""
-                INSERT INTO sticky_messages (channel_id, guild_id, content, message_id, message_type)
-                VALUES (%s, %s, %s, %s, %s)
+                INSERT INTO sticky_messages (channel_id, guild_id, content, message_id, embed_data, enabled)
+                VALUES (%s, %s, %s, %s, %s, %s)
                 ON CONFLICT (channel_id) DO UPDATE SET
                     content = EXCLUDED.content,
                     message_id = EXCLUDED.message_id,
-                    message_type = EXCLUDED.message_type,
+                    embed_data = EXCLUDED.embed_data,
                     updated_at = CURRENT_TIMESTAMP
-            """, (channel_id, guild_id, content, sticky_msg.id, message_type))
+            """, (channel_id, guild_id, content, sticky_msg.id, embed_data, True))
 
             conn.commit()
             conn.close()
