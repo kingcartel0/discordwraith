@@ -146,9 +146,12 @@ class StickyMessageSystem:
         try:
             channel = self.bot.get_channel(channel_id)
             if not channel:
+                print(f"DEBUG: Channel {channel_id} not found")
                 return
             
-            # Get all sticky message IDs from database for this channel
+            print(f"DEBUG: Starting comprehensive sticky message cleanup for channel {channel_id}")
+            
+            # Method 1: Delete from database records
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
             
@@ -157,29 +160,60 @@ class StickyMessageSystem:
                 WHERE channel_id = %s AND guild_id = %s
             """, (channel_id, guild_id))
             
-            sticky_message_ids = [row[0] for row in cur.fetchall()]
-            conn.close()
+            sticky_message_ids = [row[0] for row in cur.fetchall() if row[0]]
+            print(f"DEBUG: Found {len(sticky_message_ids)} sticky message IDs in database")
             
             # Delete all previous sticky messages from Discord
             deleted_count = 0
             for message_id in sticky_message_ids:
                 try:
                     message = await channel.fetch_message(message_id)
-                    if message:
+                    if message and message.author.id == self.bot.user.id:
                         await message.delete()
                         deleted_count += 1
-                        print(f"DEBUG: Deleted old sticky message {message_id}")
+                        print(f"DEBUG: Deleted tracked sticky message {message_id}")
                 except discord.NotFound:
-                    # Message already deleted
-                    print(f"DEBUG: Sticky message {message_id} already deleted")
-                    pass
+                    print(f"DEBUG: Tracked sticky message {message_id} already deleted")
                 except Exception as e:
-                    print(f"DEBUG: Failed to delete sticky message {message_id}: {e}")
+                    print(f"DEBUG: Failed to delete tracked sticky message {message_id}: {e}")
+            
+            # Method 2: Scan recent messages for bot's sticky messages
+            try:
+                recent_messages = []
+                async for msg in channel.history(limit=50):
+                    if (msg.author.id == self.bot.user.id and 
+                        msg.embeds and 
+                        len(msg.embeds) > 0 and 
+                        msg.embeds[0].title and 
+                        "Sticky Message" in msg.embeds[0].title):
+                        recent_messages.append(msg)
+                
+                print(f"DEBUG: Found {len(recent_messages)} recent bot sticky messages")
+                
+                for msg in recent_messages:
+                    try:
+                        await msg.delete()
+                        deleted_count += 1
+                        print(f"DEBUG: Deleted recent sticky message {msg.id}")
+                    except Exception as e:
+                        print(f"DEBUG: Failed to delete recent sticky message {msg.id}: {e}")
+                        
+            except Exception as e:
+                print(f"DEBUG: Error scanning recent messages: {e}")
+            
+            # Clear database records for this channel
+            cur.execute("""
+                DELETE FROM sticky_messages 
+                WHERE channel_id = %s AND guild_id = %s
+            """, (channel_id, guild_id))
+            
+            conn.commit()
+            conn.close()
                     
-            print(f"DEBUG: Deleted {deleted_count} old sticky messages in channel {channel_id}")
+            print(f"DEBUG: Comprehensive cleanup complete - deleted {deleted_count} sticky messages in channel {channel_id}")
             
         except Exception as e:
-            print(f"Error deleting old sticky messages: {e}")
+            print(f"Error in comprehensive sticky message cleanup: {e}")
 
     async def stop_sticky_message(self, guild_id: int, channel_id: int):
         """Stop sticky message in channel"""
