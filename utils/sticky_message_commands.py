@@ -4,13 +4,15 @@ Enhanced Sticky Message System with Database Persistence
 Automatically reposts messages to keep them at the bottom of channels
 """
 
-import discord
-import psycopg2
 import asyncio
 import logging
 import os
+import psycopg2
+import json
 from datetime import datetime, timezone
-from typing import Optional, Tuple
+from psycopg2.extras import Json
+import discord
+from discord.ext import commands
 
 logger = logging.getLogger(__name__)
 
@@ -145,21 +147,21 @@ class StickyMessageSystem:
             if not channel:
                 print(f"DEBUG: Channel {channel_id} not found")
                 return
-            
+
             print(f"DEBUG: Starting comprehensive sticky message cleanup for channel {channel_id}")
-            
+
             # Method 1: Delete from database records
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
-            
+
             cur.execute("""
                 SELECT message_id FROM sticky_messages 
                 WHERE channel_id = %s AND guild_id = %s
             """, (channel_id, guild_id))
-            
+
             sticky_message_ids = [row[0] for row in cur.fetchall() if row[0]]
             print(f"DEBUG: Found {len(sticky_message_ids)} sticky message IDs in database")
-            
+
             # Delete all previous sticky messages from Discord
             deleted_count = 0
             for message_id in sticky_message_ids:
@@ -173,7 +175,7 @@ class StickyMessageSystem:
                     print(f"DEBUG: Tracked sticky message {message_id} already deleted")
                 except Exception as e:
                     print(f"DEBUG: Failed to delete tracked sticky message {message_id}: {e}")
-            
+
             # Method 2: Scan recent messages for bot's sticky messages
             try:
                 recent_messages = []
@@ -184,9 +186,9 @@ class StickyMessageSystem:
                         msg.embeds[0].title and 
                         "Sticky Message" in msg.embeds[0].title):
                         recent_messages.append(msg)
-                
+
                 print(f"DEBUG: Found {len(recent_messages)} recent bot sticky messages")
-                
+
                 for msg in recent_messages:
                     try:
                         await msg.delete()
@@ -194,21 +196,21 @@ class StickyMessageSystem:
                         print(f"DEBUG: Deleted recent sticky message {msg.id}")
                     except Exception as e:
                         print(f"DEBUG: Failed to delete recent sticky message {msg.id}: {e}")
-                        
+
             except Exception as e:
                 print(f"DEBUG: Error scanning recent messages: {e}")
-            
+
             # Clear database records for this channel
             cur.execute("""
                 DELETE FROM sticky_messages 
                 WHERE channel_id = %s AND guild_id = %s
             """, (channel_id, guild_id))
-            
+
             conn.commit()
             conn.close()
-                    
+
             print(f"DEBUG: Comprehensive cleanup complete - deleted {deleted_count} sticky messages in channel {channel_id}")
-            
+
         except Exception as e:
             print(f"Error in comprehensive sticky message cleanup: {e}")
 
@@ -375,10 +377,6 @@ class StickyMessageSystem:
 
             logger.info(f"Reposted sticky message in #{message.channel.name}")
 
-        except Exception as e:
-            logger.error(f"Error handling sticky message repost: {e}")
-
-
 def setup_sticky_commands(bot):
     """Setup sticky message slash commands"""
 
@@ -393,11 +391,11 @@ def setup_sticky_commands(bot):
         if not interaction.guild:
             await interaction.response.send_message("❌ This command can only be used in a server!", ephemeral=True)
             return
-        
+
         has_permissions = False
         if hasattr(interaction.user, 'guild_permissions') and interaction.user.guild_permissions:
             has_permissions = interaction.user.guild_permissions.manage_messages
-        
+
         if not has_permissions:
             await interaction.response.send_message("❌ You need **Manage Messages** permission to use sticky commands!", ephemeral=True)
             return
@@ -444,11 +442,11 @@ def setup_sticky_commands(bot):
         if not interaction.guild:
             await interaction.response.send_message("❌ This command can only be used in a server!", ephemeral=True)
             return
-        
+
         has_permissions = False
         if hasattr(interaction.user, 'guild_permissions') and interaction.user.guild_permissions:
             has_permissions = interaction.user.guild_permissions.manage_messages
-        
+
         if not has_permissions:
             await interaction.response.send_message("❌ You need **Manage Messages** permission to use sticky commands!", ephemeral=True)
             return
@@ -459,9 +457,9 @@ def setup_sticky_commands(bot):
         if not channel_id:
             await interaction.followup.send("❌ Invalid channel context.", ephemeral=True)
             return
-            
+
         success = await sticky_system.remove_sticky_message(interaction.guild.id, channel_id)
-        
+
         if success:
             embed = discord.Embed(
                 title="✅ Sticky Message Removed",
@@ -476,8 +474,6 @@ def setup_sticky_commands(bot):
             )
 
         await interaction.followup.send(embed=embed, ephemeral=True)
-
-    return sticky_system
 
     @bot.tree.command(name="stickstop", description="📌 Stop the current sticky message in this channel")
     @discord.app_commands.default_permissions(manage_messages=True)
@@ -672,7 +668,6 @@ def setup_sticky_commands(bot):
         await interaction.followup.send(embed=embed, ephemeral=True)
 
     # Return the sticky system for use in on_message event
-    sticky_system = sticky_system
     async def on_message(message):
         await sticky_system.handle_message_repost(message)
 
