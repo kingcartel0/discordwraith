@@ -1476,17 +1476,18 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     # Initialize ticket system and register premium ticket commands
     global ticket_system
     try:
-        from utils.ticket_system_sqlite import SQLiteTicketSystem
+        from utils.ticket_system_sqlite import SQLiteTicketSystem, setup_ticket_commands
         ticket_system = SQLiteTicketSystem(bot)
         bot.ticket_system = ticket_system  # Make accessible to bot
         
         # Register ticket commands
-        from utils.ticket_system_sqlite import setup_ticket_commands
         await setup_ticket_commands(bot)
         
         logger.info("SQLite ticket system initialized and commands registered successfully")
     except Exception as e:
         logger.error(f"Failed to initialize ticket system: {e}")
+        import traceback
+        traceback.print_exc()
         ticket_system = None
     
     # Additional ticket commands registration for compatibility
