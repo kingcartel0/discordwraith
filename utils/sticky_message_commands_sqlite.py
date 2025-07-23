@@ -285,8 +285,10 @@ class StickyMessageSystem:
             if message.guild.icon:
                 embed.set_thumbnail(url=message.guild.icon.url)
             
+            # Safe channel name handling
+            channel_name = getattr(message.channel, 'name', 'Unknown Channel')
             embed.set_footer(
-                text=f"Sticky in #{message.channel.name} • Will repost automatically",
+                text=f"Sticky in #{channel_name} • Will repost automatically",
                 icon_url=message.guild.icon.url if message.guild.icon else None
             )
             
@@ -330,18 +332,24 @@ class StickyCommands(commands.Cog):
                 await interaction.response.send_message("❌ This command can only be used in a server!", ephemeral=True)
                 return
 
-            if not interaction.user.guild_permissions.manage_messages:
+            if not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
                 await interaction.response.send_message("❌ You need **Manage Messages** permission to use sticky commands!", ephemeral=True)
                 return
 
             await interaction.response.defer()
 
+            # Ensure we have a text channel
+            if not isinstance(interaction.channel, discord.TextChannel):
+                await interaction.followup.send("❌ Sticky messages can only be created in text channels!", ephemeral=True)
+                return
+
             sticky_msg, result = await self.sticky_system.create_sticky_message(interaction.channel, message)
             
             if sticky_msg:
+                channel_mention = getattr(interaction.channel, 'mention', '#unknown-channel')
                 embed = discord.Embed(
                     title="✅ Sticky Message Created",
-                    description=f"Successfully created sticky message in {interaction.channel.mention}",
+                    description=f"Successfully created sticky message in {channel_mention}",
                     color=discord.Color.green()
                 )
                 embed.add_field(name="Content Preview", value=message[:100] + ("..." if len(message) > 100 else ""), inline=False)
@@ -363,24 +371,29 @@ class StickyCommands(commands.Cog):
                 await interaction.response.send_message("❌ This command can only be used in a server!", ephemeral=True)
                 return
 
-            if not interaction.user.guild_permissions.manage_messages:
+            if not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
                 await interaction.response.send_message("❌ You need **Manage Messages** permission to use sticky commands!", ephemeral=True)
                 return
 
             await interaction.response.defer(ephemeral=True)
+
+            # Ensure we have a text channel
+            if not isinstance(interaction.channel, discord.TextChannel):
+                await interaction.followup.send("❌ Sticky messages can only be removed from text channels!", ephemeral=True)
+                return
 
             removed_count = await self.sticky_system.remove_sticky_message(interaction.channel)
             
             if removed_count > 0:
                 embed = discord.Embed(
                     title="✅ Sticky Message Removed",
-                    description=f"Removed {removed_count} sticky message(s) from {interaction.channel.mention}",
+                    description=f"Removed {removed_count} sticky message(s) from {getattr(interaction.channel, 'mention', '#unknown-channel')}",
                     color=discord.Color.green()
                 )
             else:
                 embed = discord.Embed(
                     title="ℹ️ No Sticky Messages",
-                    description=f"No sticky messages found in {interaction.channel.mention}",
+                    description=f"No sticky messages found in {getattr(interaction.channel, 'mention', '#unknown-channel')}",
                     color=discord.Color.blue()
                 )
 
@@ -390,8 +403,13 @@ class StickyCommands(commands.Cog):
         @discord.app_commands.default_permissions(manage_messages=True)
         async def stickstop_command(interaction: discord.Interaction):
             """Disable sticky message reposting"""
-            if not interaction.guild or not interaction.user.guild_permissions.manage_messages:
+            if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
                 await interaction.response.send_message("❌ You need **Manage Messages** permission!", ephemeral=True)
+                return
+
+            # Ensure we have a text channel
+            if not isinstance(interaction.channel, discord.TextChannel):
+                await interaction.response.send_message("❌ Sticky commands can only be used in text channels!", ephemeral=True)
                 return
 
             success = await self.sticky_system.toggle_sticky_message(interaction.channel, False)
@@ -404,8 +422,13 @@ class StickyCommands(commands.Cog):
         @discord.app_commands.default_permissions(manage_messages=True)
         async def stickstart_command(interaction: discord.Interaction):
             """Enable sticky message reposting"""
-            if not interaction.guild or not interaction.user.guild_permissions.manage_messages:
+            if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
                 await interaction.response.send_message("❌ You need **Manage Messages** permission!", ephemeral=True)
+                return
+
+            # Ensure we have a text channel
+            if not isinstance(interaction.channel, discord.TextChannel):
+                await interaction.response.send_message("❌ Sticky commands can only be used in text channels!", ephemeral=True)
                 return
 
             success = await self.sticky_system.toggle_sticky_message(interaction.channel, True)
@@ -418,7 +441,7 @@ class StickyCommands(commands.Cog):
         @discord.app_commands.default_permissions(manage_messages=True)
         async def getstickies_command(interaction: discord.Interaction):
             """List all sticky messages"""
-            if not interaction.guild or not interaction.user.guild_permissions.manage_messages:
+            if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
                 await interaction.response.send_message("❌ You need **Manage Messages** permission!", ephemeral=True)
                 return
 
