@@ -315,8 +315,16 @@ def setup_sticky_commands(bot):
     @discord.app_commands.default_permissions(manage_messages=True)
     async def stick_command(interaction: discord.Interaction, message: str):
         """Create a sticky message exactly like StickyBot.info"""
-        # Check if in guild and has permissions
-        if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
+        # Check if in guild and has permissions - handle both Member and User types safely
+        if not interaction.guild:
+            await interaction.response.send_message("❌ This command can only be used in a server!", ephemeral=True)
+            return
+        
+        has_permissions = False
+        if hasattr(interaction.user, 'guild_permissions') and interaction.user.guild_permissions:
+            has_permissions = interaction.user.guild_permissions.manage_messages
+        
+        if not has_permissions:
             await interaction.response.send_message("❌ You need **Manage Messages** permission to use sticky commands!", ephemeral=True)
             return
 
@@ -358,14 +366,27 @@ def setup_sticky_commands(bot):
     @discord.app_commands.default_permissions(manage_messages=True)
     async def unstick_command(interaction: discord.Interaction):
         """Remove sticky message from channel"""
-        # Check permissions
-        if not interaction.guild or not hasattr(interaction.user, 'guild_permissions') or not interaction.user.guild_permissions.manage_messages:
+        # Check permissions - handle both Member and User types safely
+        if not interaction.guild:
+            await interaction.response.send_message("❌ This command can only be used in a server!", ephemeral=True)
+            return
+        
+        has_permissions = False
+        if hasattr(interaction.user, 'guild_permissions') and interaction.user.guild_permissions:
+            has_permissions = interaction.user.guild_permissions.manage_messages
+        
+        if not has_permissions:
             await interaction.response.send_message("❌ You need **Manage Messages** permission to use sticky commands!", ephemeral=True)
             return
 
         await interaction.response.defer(ephemeral=True)
 
-        success = await sticky_system.remove_sticky_message(interaction.guild.id, interaction.channel.id)
+        channel_id = getattr(interaction.channel, 'id', None)
+        if not channel_id:
+            await interaction.followup.send("❌ Invalid channel context.", ephemeral=True)
+            return
+            
+        success = await sticky_system.remove_sticky_message(interaction.guild.id, channel_id)
         
         if success:
             embed = discord.Embed(
