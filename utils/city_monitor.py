@@ -406,7 +406,7 @@ class CityMonitor:
                     if not guild_embed:
                         continue
 
-                    # Create view with Open Ticket button
+                    # Create view with Open Ticket button and Link button
                     view = CityMonitoringView()
                     
                     # Try to edit existing message, or send new one
@@ -508,10 +508,17 @@ class CityMonitor:
         logger.info("Initial city data population completed")
 
 class CityMonitoringView(discord.ui.View):
-    """View with Open Ticket button for city monitoring embeds"""
+    """View with Open Ticket button and Link button for city monitoring embeds"""
     
     def __init__(self):
         super().__init__(timeout=None)
+        # Add link button manually
+        link_button = discord.ui.Button(
+            label="LINK", 
+            style=discord.ButtonStyle.link, 
+            url="https://discord.com/channels/872042429472178208/1361274301654761623/1397016326395924570"
+        )
+        self.add_item(link_button)
 
     @discord.ui.button(label="Open Ticket", style=discord.ButtonStyle.green, emoji="🎫")
     async def open_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -712,6 +719,22 @@ class TicketCloseView(discord.ui.View):
 
         await self.close_session()
         logger.info("City monitoring stopped")
+
+    async def rotate_to_next_city(self):
+        """Rotate to the next city in the sequence"""
+        old_city = self.cities[self.current_city_index]['name']
+        
+        # Move to next city
+        self.current_city_index = (self.current_city_index + 1) % len(self.cities)
+        
+        # Update with new city data
+        await self.update_city_data()
+        
+        new_city = self.cities[self.current_city_index]['name']
+        logger.info(f"City rotated: {old_city} → {new_city}")
+        
+        # Send updates immediately after rotation
+        await self.send_city_updates()
 
     async def rotation_loop(self):
         """Main rotation loop - every 10 minutes"""
