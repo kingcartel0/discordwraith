@@ -199,7 +199,7 @@ class PostgreSQLCityMonitor:
         self.current_city_index = 0
         self.last_update_time = 0
         self.data_update_interval = 120  # 2 minutes
-        self.city_rotation_interval = 240  # 4 minutes (faster rotation for better UX)
+        self.city_rotation_interval = 600  # 10 minutes (proper rotation timing)
         
         # Color schemes based on time - Expanded for all 21 cities
         self.day_colors = {
@@ -264,11 +264,12 @@ class PostgreSQLCityMonitor:
             await self.update_current_city_data()
             logger.info(f"Initial city monitoring update completed with {self.cities[self.current_city_index]['name']}")
             
-            # Force immediate first rotation after 10 seconds to show it's working
+            # Force immediate first rotation after 30 seconds to show it's working
             async def initial_rotation():
-                await asyncio.sleep(10)
+                await asyncio.sleep(30)
+                logger.info("🔄 FORCING INITIAL CITY ROTATION...")
                 await self.rotate_to_next_city()
-                logger.info("Initial rotation completed - cities are now changing!")
+                logger.info("✅ Initial rotation completed - cities are now changing!")
             
             asyncio.create_task(initial_rotation())
             
@@ -351,20 +352,25 @@ class PostgreSQLCityMonitor:
                 await asyncio.sleep(30)
                 
     async def city_rotation_loop(self):
-        """Rotate to next city every 4 minutes"""
+        """Rotate to next city every 10 minutes"""
         while self.running:
             try:
-                logger.info(f"City rotation sleeping for {self.city_rotation_interval} seconds")
+                rotation_minutes = self.city_rotation_interval // 60
+                logger.info(f"🕐 City rotation sleeping for {rotation_minutes} minutes ({self.city_rotation_interval} seconds)")
+                logger.info(f"🌍 Current city: {self.cities[self.current_city_index]['name']} ({self.current_city_index + 1}/{len(self.cities)})")
+                
                 await asyncio.sleep(self.city_rotation_interval)
                 
                 if self.running:  # Check if still running after sleep
                     # Force rotation regardless of any conditions
-                    logger.info("FORCING CITY ROTATION NOW")
+                    logger.info("🔄 FORCING CITY ROTATION NOW")
+                    old_city = self.cities[self.current_city_index]['name']
                     await self.rotate_to_next_city()
-                    logger.info(f"City rotation completed - now on city {self.current_city_index}/{len(self.cities)-1}")
+                    new_city = self.cities[self.current_city_index]['name']
+                    logger.info(f"✅ City rotation completed: {old_city} → {new_city} (Index: {self.current_city_index + 1}/{len(self.cities)})")
                 
             except Exception as e:
-                logger.error(f"Error in city rotation loop: {e}")
+                logger.error(f"❌ Error in city rotation loop: {e}")
                 # Send error notification to lifecycle channels
                 try:
                     import sys
@@ -741,6 +747,19 @@ class PostgreSQLCityMonitor:
         except Exception as e:
             logger.error(f"Error creating new city monitoring message: {e}")
             
+    async def force_rotate_now(self):
+        """Force immediate city rotation for testing"""
+        try:
+            logger.info("🔄 MANUAL ROTATION TRIGGERED")
+            old_city = self.cities[self.current_city_index]['name']
+            await self.rotate_to_next_city()
+            new_city = self.cities[self.current_city_index]['name']
+            logger.info(f"✅ Manual rotation completed: {old_city} → {new_city}")
+            return True
+        except Exception as e:
+            logger.error(f"❌ Error in manual rotation: {e}")
+            return False
+    
     async def stop_monitoring(self):
         """Stop the monitoring system"""
         self.running = False
