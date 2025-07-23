@@ -7965,7 +7965,7 @@ async def city_monitor_command(interaction: discord.Interaction):
             return
         
         # Enable city monitoring for this guild and channel
-        success = await city_monitor.enable_monitoring_for_guild(
+        success = await postgresql_city_monitor.enable_monitoring_for_guild(
             interaction.guild.id, 
             interaction.channel.id
         )
