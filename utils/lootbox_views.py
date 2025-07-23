@@ -106,14 +106,25 @@ class LootboxOpenView(discord.ui.View):
             )
             # Only set thumbnail if we have a valid URL
             thumbnail_url = self.lootbox_config.get('custom_image_url')
-            if not thumbnail_url or not isinstance(thumbnail_url, str) or not thumbnail_url.strip() or not thumbnail_url.startswith(('http://', 'https://')):
+            print(f"DEBUG: Custom thumbnail URL from config: {repr(thumbnail_url)}")
+            
+            # Handle None, empty string, or invalid URLs
+            if (not thumbnail_url or 
+                not isinstance(thumbnail_url, str) or 
+                not thumbnail_url.strip() or 
+                not thumbnail_url.startswith(('http://', 'https://'))):
                 thumbnail_url = 'https://i.ibb.co/gsSdmWb/C1-removebg-preview.png'
+                print(f"DEBUG: Using fallback thumbnail URL: {thumbnail_url}")
+            else:
+                thumbnail_url = thumbnail_url.strip()
+                print(f"DEBUG: Using custom thumbnail URL: {thumbnail_url}")
             
             try:
-                opening_embed.set_thumbnail(url=thumbnail_url.strip())
+                opening_embed.set_thumbnail(url=thumbnail_url)
+                print(f"DEBUG: Successfully set thumbnail URL: {thumbnail_url}")
             except Exception as e:
                 print(f"DEBUG: Failed to set opening thumbnail URL {thumbnail_url}: {e}")
-                # Skip thumbnail if it fails
+                # Don't set any thumbnail if it fails
 
             print(f"DEBUG: Sending opening message...")
             opening_message = await interaction.followup.send(embed=opening_embed, ephemeral=False)

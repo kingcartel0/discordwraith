@@ -74,6 +74,9 @@ class StickyMessageSystem:
     async def create_sticky_message(self, guild_id: int, channel_id: int, content: str, embed_data=None, message_type="custom"):
         """Create a new sticky message"""
         try:
+            # DELETE ALL existing sticky messages in this channel first
+            await self.delete_all_sticky_messages_in_channel(guild_id, channel_id)
+            
             # Remove existing sticky in channel first
             await self.stop_sticky_message(guild_id, channel_id)
 
@@ -137,6 +140,46 @@ class StickyMessageSystem:
         except Exception as e:
             logger.error(f"Error creating sticky message: {e}")
             return None, f"Error: {e}"
+
+    async def delete_all_sticky_messages_in_channel(self, guild_id: int, channel_id: int):
+        """Delete ALL previous sticky messages in the channel to prevent spam"""
+        try:
+            channel = self.bot.get_channel(channel_id)
+            if not channel:
+                return
+            
+            # Get all sticky message IDs from database for this channel
+            conn = psycopg2.connect(DATABASE_URL)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                SELECT message_id FROM sticky_messages 
+                WHERE channel_id = %s AND guild_id = %s
+            """, (channel_id, guild_id))
+            
+            sticky_message_ids = [row[0] for row in cur.fetchall()]
+            conn.close()
+            
+            # Delete all previous sticky messages from Discord
+            deleted_count = 0
+            for message_id in sticky_message_ids:
+                try:
+                    message = await channel.fetch_message(message_id)
+                    if message:
+                        await message.delete()
+                        deleted_count += 1
+                        print(f"DEBUG: Deleted old sticky message {message_id}")
+                except discord.NotFound:
+                    # Message already deleted
+                    print(f"DEBUG: Sticky message {message_id} already deleted")
+                    pass
+                except Exception as e:
+                    print(f"DEBUG: Failed to delete sticky message {message_id}: {e}")
+                    
+            print(f"DEBUG: Deleted {deleted_count} old sticky messages in channel {channel_id}")
+            
+        except Exception as e:
+            print(f"Error deleting old sticky messages: {e}")
 
     async def stop_sticky_message(self, guild_id: int, channel_id: int):
         """Stop sticky message in channel"""
