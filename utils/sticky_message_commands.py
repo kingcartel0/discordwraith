@@ -7,17 +7,17 @@ Automatically reposts messages to keep them at the bottom of channels
 import asyncio
 import logging
 import os
-import psycopg2
+import sqlite3
 import json
 from datetime import datetime, timezone
-from psycopg2.extras import Json
 from typing import Optional, Tuple, List, Dict, Any
 import discord
 from discord.ext import commands
 
 logger = logging.getLogger(__name__)
 
-DATABASE_URL = os.getenv('DATABASE_URL')
+# Use SQLite for sticky messages to avoid PostgreSQL dict adaptation issues
+STICKY_DB_PATH = "sticky_messages.db"
 
 class StickyMessageSystem:
     def __init__(self, bot):
