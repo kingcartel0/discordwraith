@@ -1722,7 +1722,12 @@ async def on_message(message):
         
         # Repost sticky message
         if embed_data:
-            embed = discord.Embed.from_dict(embed_data)
+            import json
+            if isinstance(embed_data, str):
+                embed_dict = json.loads(embed_data)
+            else:
+                embed_dict = embed_data
+            embed = discord.Embed.from_dict(embed_dict)
             new_sticky = await message.channel.send(embed=embed)
         else:
             new_sticky = await message.channel.send(content)
