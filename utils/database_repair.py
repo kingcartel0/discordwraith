@@ -208,6 +208,37 @@ def repair_lootbox_database():
                     print(f"⚠️ Could not add lootbox_id column: {e}")
             else:
                 print("✅ lootbox_id column exists in lootbox_daily_limits")
+            
+            # Check and add unique constraint if missing
+            cursor.execute("""
+                SELECT constraint_name FROM information_schema.table_constraints 
+                WHERE table_name = 'lootbox_daily_limits' AND table_schema = 'public' 
+                AND constraint_type = 'UNIQUE'
+                AND constraint_name LIKE '%user_id%'
+            """)
+            
+            unique_constraint_exists = cursor.fetchone()
+            
+            if not unique_constraint_exists:
+                print("❌ Unique constraint missing from lootbox_daily_limits. Adding...")
+                try:
+                    # Drop existing constraint if it exists with a different name
+                    cursor.execute("""
+                        SELECT constraint_name FROM information_schema.table_constraints 
+                        WHERE table_name = 'lootbox_daily_limits' AND table_schema = 'public' 
+                        AND constraint_type = 'UNIQUE'
+                    """)
+                    existing_constraints = cursor.fetchall()
+                    for constraint in existing_constraints:
+                        cursor.execute(f'ALTER TABLE lootbox_daily_limits DROP CONSTRAINT IF EXISTS {constraint[0]}')
+                    
+                    # Add the correct unique constraint
+                    cursor.execute('ALTER TABLE lootbox_daily_limits ADD CONSTRAINT lootbox_daily_limits_unique UNIQUE (user_id, guild_id, lootbox_id)')
+                    print("✅ Added unique constraint to lootbox_daily_limits")
+                except Exception as e:
+                    print(f"⚠️ Could not add unique constraint: {e}")
+            else:
+                print("✅ Unique constraint exists in lootbox_daily_limits")
         
         # Check and repair lootbox_history table
         cursor.execute("""

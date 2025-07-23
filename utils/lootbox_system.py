@@ -521,14 +521,20 @@ class LootboxSystem:
             opens_today = result[0]
         else:
             opens_today = 0
-            # Insert new record
-            cursor.execute('''
-                INSERT INTO lootbox_daily_limits 
-                (user_id, guild_id, lootbox_id, opens_today, last_reset_date)
-                VALUES (%s, %s, %s, %s, CURRENT_DATE)
-                ON CONFLICT (user_id, guild_id, lootbox_id) 
-                DO UPDATE SET opens_today = 0, last_reset_date = CURRENT_DATE
-            ''', (user_id, guild_id, lootbox_id, opens_today))
+            # Insert new record or update existing one with different date
+            try:
+                cursor.execute('''
+                    INSERT INTO lootbox_daily_limits 
+                    (user_id, guild_id, lootbox_id, opens_today, last_reset_date)
+                    VALUES (%s, %s, %s, %s, CURRENT_DATE)
+                ''', (user_id, guild_id, lootbox_id, opens_today))
+            except psycopg2.IntegrityError:
+                # Record exists but with different date, update it
+                cursor.execute('''
+                    UPDATE lootbox_daily_limits 
+                    SET opens_today = 0, last_reset_date = CURRENT_DATE
+                    WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
+                ''', (user_id, guild_id, lootbox_id))
 
         conn.commit()
         conn.close()
