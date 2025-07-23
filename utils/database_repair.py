@@ -123,7 +123,7 @@ def repair_lootbox_database():
             existing_configs_columns = [row[0] for row in cursor.fetchall()]
             
             required_configs_columns = {
-                'name': 'TEXT NOT NULL',
+                'name': 'TEXT',
                 'description': 'TEXT',
                 'enabled': 'BOOLEAN DEFAULT TRUE',
                 'custom_image_url': 'TEXT',
@@ -140,6 +140,23 @@ def repair_lootbox_database():
                     try:
                         cursor.execute(f'ALTER TABLE lootbox_configs ADD COLUMN {column_name} {column_type}')
                         print(f"✅ Added missing column to lootbox_configs: {column_name}")
+                        
+                        # Special handling for name column - update null values
+                        if column_name == 'name':
+                            cursor.execute("""
+                                UPDATE lootbox_configs 
+                                SET name = 'Lootbox ' || id::text 
+                                WHERE name IS NULL OR name = ''
+                            """)
+                            print("✅ Updated null name values with default names")
+                            
+                            # Now add NOT NULL constraint
+                            try:
+                                cursor.execute('ALTER TABLE lootbox_configs ALTER COLUMN name SET NOT NULL')
+                                print("✅ Added NOT NULL constraint to name column")
+                            except Exception as constraint_error:
+                                print(f"⚠️ Could not add NOT NULL constraint: {constraint_error}")
+                                
                     except Exception as e:
                         print(f"⚠️ Could not add column {column_name} to lootbox_configs: {e}")
         
