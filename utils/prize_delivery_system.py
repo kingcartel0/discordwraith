@@ -193,12 +193,25 @@ class PrizeDeliverySystem:
                 fake_currency = FakeCurrencySystem()
 
                 prize_value = prize_data.get('prize_value', {})
-                currency_type = prize_value.get('currency', 'currency')
-                amount = float(prize_value.get('amount', 0))
+                
+                # Handle both dict format {'amount': X, 'currency': Y} and direct numeric format
+                if isinstance(prize_value, dict):
+                    currency_type = prize_value.get('currency', 'currency')
+                    amount = float(prize_value.get('amount', 0))
+                elif isinstance(prize_value, (int, float)):
+                    currency_type = 'currency'  # Default currency type
+                    amount = float(prize_value)
+                else:
+                    print(f"❌ Invalid prize_value format: {type(prize_value)} - {prize_value}")
+                    return False
 
                 if amount > 0:
                     fake_currency.add_balance(user_id, guild_id, currency_type, amount)
+                    print(f"✅ Delivered {amount} {currency_type} to user {user_id}")
                     return True
+                else:
+                    print(f"❌ Invalid amount: {amount}")
+                    return False
 
         except Exception as e:
             print(f"❌ Error delivering standard prize: {e}")
@@ -249,7 +262,13 @@ class PrizeDeliverySystem:
             # Add specific prize info based on type
             if prize_data.get('prize_type') == 'currency':
                 prize_value = prize_data.get('prize_value', {})
-                amount = prize_value.get('amount', 0)
+                # Handle both dict format {'amount': X} and direct numeric format
+                if isinstance(prize_value, dict):
+                    amount = prize_value.get('amount', 0)
+                elif isinstance(prize_value, (int, float)):
+                    amount = float(prize_value)
+                else:
+                    amount = 0
                 from utils.currency_config import CurrencyConfig
                 currency_config = CurrencyConfig()
                 currency_name = currency_config.get_currency_name(guild_id)
