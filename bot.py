@@ -3887,6 +3887,65 @@ async def debug_interaction_command(interaction: discord.Interaction):
         )
         await interaction.followup.send(embed=error_embed, ephemeral=True)
 
+@bot.tree.command(name="force-city-rotation", description="🔄 Force immediate city rotation (Bot Managers only)")
+async def force_city_rotation_command(interaction: discord.Interaction):
+    """Force immediate city rotation for testing"""
+    # Check if user is a bot manager
+    if not is_bot_manager(interaction.user.id):
+        embed = discord.Embed(
+            title="❌ Access Denied",
+            description="Only bot managers can force city rotation.",
+            color=discord.Color.red()
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        return
+    
+    await interaction.response.defer(ephemeral=True)
+    
+    try:
+        global postgresql_city_monitor
+        
+        if not postgresql_city_monitor:
+            embed = discord.Embed(
+                title="❌ City Monitor Unavailable",
+                description="The PostgreSQL city monitoring system is not running.",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        # Force rotation
+        success = await postgresql_city_monitor.force_rotate_now()
+        
+        if success:
+            current_city = postgresql_city_monitor.cities[postgresql_city_monitor.current_city_index]
+            embed = discord.Embed(
+                title="✅ City Rotation Forced",
+                description=f"Successfully rotated to **{current_city['name']}** {current_city['flag_emoji']}",
+                color=0x00ff00
+            )
+            embed.add_field(
+                name="Current City",
+                value=f"{current_city['flag_emoji']} {current_city['name']}\nIndex: {postgresql_city_monitor.current_city_index + 1}/{len(postgresql_city_monitor.cities)}",
+                inline=True
+            )
+        else:
+            embed = discord.Embed(
+                title="❌ Rotation Failed",
+                description="Failed to force city rotation. Check console logs for details.",
+                color=0xff0000
+            )
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        error_embed = discord.Embed(
+            title="❌ Error",
+            description=f"An error occurred while forcing rotation: {e}",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=error_embed, ephemeral=True)
+
 @bot.tree.command(name="city-monitor-status", description="🌍 Check city monitoring status and force refresh (Bot Managers only)")
 async def city_monitor_status_command(interaction: discord.Interaction):
     """Check city monitoring status and force refresh if needed"""
@@ -3903,9 +3962,9 @@ async def city_monitor_status_command(interaction: discord.Interaction):
     await interaction.response.defer(ephemeral=True)
     
     try:
-        global city_monitor
+        global postgresql_city_monitor
         
-        if not city_monitor:
+        if not postgresql_city_monitor:
             embed = discord.Embed(
                 title="❌ City Monitor Not Initialized",
                 description="City monitoring system is not running.",
