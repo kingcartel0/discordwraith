@@ -73,6 +73,8 @@ from utils.postgresql_city_monitor import PostgreSQLCityMonitor
 from utils.server_name_views import ServerNameManagementView, SingleNameChangeModal
 from utils.lootbox_system import LootboxSystem
 from utils.lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
+from utils.premium_ticket_system import setup_premium_ticket_commands
+from utils.ticket_management import TicketManager
 from utils.ai_art_generator import ai_art_generator
 from utils.comprehensive_sc_database import comprehensive_sc_db
 from utils.sc_commands import setup_sc_commands
@@ -1378,6 +1380,12 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     lootbox_system = LootboxSystem(bot)
     bot.lootbox_system = lootbox_system
     
+    # Initialize premium ticket system
+    global ticket_system
+    ticket_system = setup_premium_ticket_commands(bot)
+    bot.ticket_system = ticket_system
+    logger.info("Premium ticket system initialized with AI assistance and crypto wealth verification")
+    
     # Load CDN management commands - disabled to stay under 100 commands
     # try:
     #     await bot.load_extension('utils.cdn_commands')
@@ -1689,10 +1697,17 @@ async def on_guild_remove(guild: discord.Guild):
 
 @bot.event
 async def on_message(message):
-    """Handle sticky message reposting with database persistence"""
+    """Handle sticky message reposting and premium ticket AI interactions"""
     # Skip if message is from bot
     if message.author == bot.user:
         return
+    
+    # Handle premium ticket system AI interactions
+    if hasattr(bot, 'ticket_system') and bot.ticket_system:
+        try:
+            await bot.ticket_system.handle_ticket_message(message)
+        except Exception as e:
+            logger.error(f"Error handling ticket message: {e}")
     
     # Check if this channel has a sticky message in database
     try:
