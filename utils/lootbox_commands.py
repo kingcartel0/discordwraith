@@ -19,16 +19,27 @@ class LootboxCommands:
         """Main lootbox command"""
         # IMMEDIATE response to prevent Discord timeout
         try:
-            if action == "cards":
-                # For cards, use ephemeral=True to prevent issues
-                await interaction.response.defer(ephemeral=True)
-            else:
-                await interaction.response.defer(ephemeral=False)
+            if not interaction.response.is_done():
+                if action == "cards":
+                    # For cards, use ephemeral=True to prevent issues
+                    await interaction.response.defer(ephemeral=True)
+                else:
+                    await interaction.response.defer(ephemeral=False)
         except discord.InteractionResponded:
             # Already responded, continue with followup
             pass
+        except discord.NotFound:
+            # Interaction expired
+            print(f"Interaction expired for lootbox command")
+            return
         except Exception as e:
             print(f"Error deferring interaction: {e}")
+            # Try to send an immediate response instead
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("❌ Command Error: Please try again", ephemeral=True)
+            except:
+                pass
             return
 
         try:
@@ -44,11 +55,24 @@ class LootboxCommands:
                 await self.handle_prize_cards(interaction)
             elif action == "delivery":
                 await self.handle_prize_delivery(interaction)
+            else:
+                # Unknown action
+                try:
+                    await interaction.followup.send(f"❌ Unknown action: {action}. Available actions: open, manage, history, list, cards, delivery", ephemeral=True)
+                except:
+                    pass
         except Exception as e:
+            print(f"Error in lootbox command handler: {e}")
+            import traceback
+            traceback.print_exc()
             # Handle interaction errors gracefully
             try:
-                await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
-            except:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(f"❌ An error occurred: {str(e)}", ephemeral=True)
+                else:
+                    await interaction.followup.send(f"❌ An error occurred: {str(e)}", ephemeral=True)
+            except Exception as followup_error:
+                print(f"Failed to send error message: {followup_error}")
                 pass
 
     async def handle_open_lootbox(self, interaction: discord.Interaction, lootbox_name: Optional[str]):
