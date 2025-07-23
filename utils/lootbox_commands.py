@@ -309,14 +309,14 @@ class LootboxCommands:
             remaining = max_opens - opens_today
             status = f"{remaining} left" if remaining > 0 else "❌ Daily limit reached"
 
+            try:
+                cost_amount = float(lootbox['cost_amount'])
+                cost_display = f"{cost_amount:.8f}"
+            except (ValueError, TypeError):
+                cost_display = str(lootbox['cost_amount'])
+            
             embed.add_field(
                 name=f"{lootbox['name']}",
-                try:
-                    cost_amount = float(lootbox['cost_amount'])
-                    cost_display = f"{cost_amount:.8f}"
-                except (ValueError, TypeError):
-                    cost_display = str(lootbox['cost_amount'])
-                
                 value=f"Cost: {cost_display} {lootbox['cost_currency'].upper()}\n"
                       f"Prizes: {lootbox['prize_count']}\n"
                       f"Today: {status}\n"

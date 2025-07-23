@@ -1461,6 +1461,11 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     # Initialize ticket system and register premium ticket commands
     global ticket_system
     try:
+        from utils.premium_ticket_system import setup_premium_ticket_commands
+        setup_premium_ticket_commands(bot)
+        logger.info("Premium ticket commands registered successfully")
+        
+        # Also initialize the ticket management system
         from utils.ticket_management import TicketManager
         ticket_system = TicketManager(bot, DATABASE_URL)
         logger.info("Ticket management system initialized")
@@ -1468,6 +1473,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         logger.error(f"Failed to initialize ticket system: {e}")
         ticket_system = None
     
+    # Additional ticket commands registration for compatibility
     if ticket_system:
         try:
             @bot.tree.command(name="ticket-panel", description="🎫 Create a premium ticket panel (Admin only)")
