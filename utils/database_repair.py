@@ -1,0 +1,126 @@
+
+import os
+import psycopg2
+from psycopg2.extras import RealDictCursor
+
+def repair_lootbox_database():
+    """Repair and standardize the lootbox database schema"""
+    try:
+        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+        cursor = conn.cursor()
+        
+        print("🔧 Starting lootbox database repair...")
+        
+        # Check if lootbox_prizes table exists
+        cursor.execute("""
+            SELECT EXISTS (
+                SELECT FROM information_schema.tables 
+                WHERE table_schema = 'public' 
+                AND table_name = 'lootbox_prizes'
+            )
+        """)
+        
+        table_exists = cursor.fetchone()[0]
+        
+        if not table_exists:
+            print("❌ lootbox_prizes table doesn't exist. Creating...")
+            cursor.execute('''
+                CREATE TABLE lootbox_prizes (
+                    id SERIAL PRIMARY KEY,
+                    lootbox_id INTEGER NOT NULL,
+                    name TEXT NOT NULL,
+                    description TEXT,
+                    rarity TEXT NOT NULL CHECK (rarity IN ('common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic')),
+                    prize_type TEXT NOT NULL,
+                    prize_value TEXT,
+                    custom_image_url TEXT,
+                    artwork_path TEXT,
+                    weight REAL DEFAULT 1.0,
+                    enabled BOOLEAN DEFAULT TRUE,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    card_border_color TEXT DEFAULT '#FFFFFF',
+                    card_background_color TEXT DEFAULT '#1a1a1a',
+                    prize_image_url TEXT,
+                    animation_effect TEXT DEFAULT 'glow',
+                    FOREIGN KEY (lootbox_id) REFERENCES lootbox_configs (id) ON DELETE CASCADE
+                )
+            ''')
+            print("✅ Created lootbox_prizes table with correct schema")
+        else:
+            print("✅ lootbox_prizes table exists")
+            
+            # Check and add missing columns
+            cursor.execute("""
+                SELECT column_name FROM information_schema.columns 
+                WHERE table_name = 'lootbox_prizes' AND table_schema = 'public'
+            """)
+            existing_columns = [row[0] for row in cursor.fetchall()]
+            
+            required_columns = {
+                'lootbox_id': 'INTEGER',
+                'name': 'TEXT',
+                'description': 'TEXT', 
+                'rarity': 'TEXT',
+                'prize_type': 'TEXT',
+                'prize_value': 'TEXT',
+                'weight': 'REAL DEFAULT 1.0',
+                'enabled': 'BOOLEAN DEFAULT TRUE',
+                'card_border_color': 'TEXT DEFAULT \'#FFFFFF\'',
+                'card_background_color': 'TEXT DEFAULT \'#1a1a1a\'',
+                'prize_image_url': 'TEXT',
+                'animation_effect': 'TEXT DEFAULT \'glow\'',
+                'custom_image_url': 'TEXT',
+                'artwork_path': 'TEXT'
+            }
+            
+            for column_name, column_type in required_columns.items():
+                if column_name not in existing_columns:
+                    try:
+                        cursor.execute(f'ALTER TABLE lootbox_prizes ADD COLUMN {column_name} {column_type}')
+                        print(f"✅ Added missing column: {column_name}")
+                    except Exception as e:
+                        print(f"⚠️ Could not add column {column_name}: {e}")
+        
+        # Check lootbox_configs table
+        cursor.execute("""
+            SELECT EXISTS (
+                SELECT FROM information_schema.tables 
+                WHERE table_schema = 'public' 
+                AND table_name = 'lootbox_configs'
+            )
+        """)
+        
+        configs_exists = cursor.fetchone()[0]
+        
+        if not configs_exists:
+            print("❌ lootbox_configs table doesn't exist. Creating...")
+            cursor.execute('''
+                CREATE TABLE lootbox_configs (
+                    id SERIAL PRIMARY KEY,
+                    guild_id BIGINT NOT NULL,
+                    name TEXT NOT NULL,
+                    description TEXT,
+                    cost_currency TEXT DEFAULT 'currency',
+                    cost_amount REAL DEFAULT 0.001,
+                    max_daily_opens INTEGER DEFAULT 10,
+                    enabled BOOLEAN DEFAULT TRUE,
+                    custom_image_url TEXT,
+                    animation_style TEXT DEFAULT 'horizontal_spin',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    created_by BIGINT NOT NULL,
+                    UNIQUE(guild_id, name)
+                )
+            ''')
+            print("✅ Created lootbox_configs table")
+        
+        conn.commit()
+        conn.close()
+        print("🎉 Database repair completed successfully!")
+        return True
+        
+    except Exception as e:
+        print(f"❌ Database repair failed: {e}")
+        return False
+
+if __name__ == "__main__":
+    repair_lootbox_database()

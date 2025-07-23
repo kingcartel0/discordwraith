@@ -260,7 +260,7 @@ class LootboxSystem:
                 lootbox_id INTEGER NOT NULL,
                 name TEXT NOT NULL,
                 description TEXT,
-                rarity TEXT NOT NULL,
+                rarity TEXT NOT NULL CHECK (rarity IN ('common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic')),
                 prize_type TEXT NOT NULL,  -- 'currency', 'role', 'item', 'nothing'
                 prize_value TEXT,  -- JSON data for the prize
                 custom_image_url TEXT,
@@ -268,8 +268,26 @@ class LootboxSystem:
                 weight REAL DEFAULT 1.0,
                 enabled BOOLEAN DEFAULT TRUE,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (lootbox_id) REFERENCES lootbox_configs (id)
+                FOREIGN KEY (lootbox_id) REFERENCES lootbox_configs (id) ON DELETE CASCADE
             )
+        ''')
+        
+        # Add missing columns if they don't exist
+        cursor.execute('''
+            ALTER TABLE lootbox_prizes 
+            ADD COLUMN IF NOT EXISTS card_border_color TEXT DEFAULT '#FFFFFF'
+        ''')
+        cursor.execute('''
+            ALTER TABLE lootbox_prizes 
+            ADD COLUMN IF NOT EXISTS card_background_color TEXT DEFAULT '#1a1a1a'
+        ''')
+        cursor.execute('''
+            ALTER TABLE lootbox_prizes 
+            ADD COLUMN IF NOT EXISTS prize_image_url TEXT
+        ''')
+        cursor.execute('''
+            ALTER TABLE lootbox_prizes 
+            ADD COLUMN IF NOT EXISTS animation_effect TEXT DEFAULT 'glow'
         ''')
 
         # User lootbox history table
@@ -434,9 +452,19 @@ class LootboxSystem:
         conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
         cursor = conn.cursor()
 
+        # First, check the actual table structure
         cursor.execute('''
+            SELECT column_name FROM information_schema.columns 
+            WHERE table_name = 'lootbox_prizes' AND table_schema = 'public'
+        ''')
+        columns = [row[0] for row in cursor.fetchall()]
+        
+        # Determine the correct foreign key column name
+        fk_column = 'lootbox_id' if 'lootbox_id' in columns else 'id'
+        
+        cursor.execute(f'''
             SELECT * FROM lootbox_prizes 
-            WHERE lootbox_id = %s AND enabled = TRUE
+            WHERE {fk_column} = %s AND enabled = TRUE
             ORDER BY rarity, weight DESC
         ''', (lootbox_id,))
 
