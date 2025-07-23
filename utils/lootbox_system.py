@@ -617,11 +617,15 @@ class LootboxSystem:
 
         # First, determine the rarity based on configured chances
         # Apply advanced dynamic odds if user provided and advanced effects available
-        if user_id and self.advanced_effects:
-            base_rarity_chances = {rarity: self.rarities[rarity]['chance'] for rarity in self.rarities}
-            modified_chances = self.advanced_effects.calculate_dynamic_odds(user_id, guild_id, base_rarity_chances)
-            rarity_weights = modified_chances
-        else:
+        try:
+            if user_id and self.advanced_effects:
+                base_rarity_chances = {rarity: self.rarities[rarity]['chance'] for rarity in self.rarities}
+                modified_chances = self.advanced_effects.calculate_dynamic_odds(user_id, guild_id, base_rarity_chances)
+                rarity_weights = modified_chances
+            else:
+                rarity_weights = {rarity: self.rarities[rarity]['chance'] for rarity in self.rarities}
+        except Exception as e:
+            print(f"Error calculating dynamic odds: {e}")
             rarity_weights = {rarity: self.rarities[rarity]['chance'] for rarity in self.rarities}
 
         # Select rarity first using proper distribution
