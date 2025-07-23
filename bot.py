@@ -1218,8 +1218,10 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             
             # Setup SQLite-based sticky message system
             from utils.sticky_message_commands_sqlite import StickyCommands
-            bot.add_cog(StickyCommands(bot))
+            sticky_cog = StickyCommands(bot)
+            bot.add_cog(sticky_cog)
             logger.info("✅ SQLite sticky message system loaded successfully")
+            logger.info(f"Sticky cog commands: {[cmd.name for cmd in sticky_cog.get_commands()]}")
             
             # Force start all background systems (city monitoring, server names, price refresh)
             from utils.force_background_start import force_start_all_background_systems
@@ -1228,8 +1230,10 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             
             # Force command sync after cog loading
             try:
-                synced = await bot.sync_commands()
+                logger.info(f"Bot commands before sync: {len(bot.pending_application_commands)}")
+                synced = await bot.sync_commands(force=True)
                 logger.info(f"✅ Forced command sync completed - {len(synced)} commands synced including sticky commands")
+                logger.info(f"Synced commands: {[cmd.name for cmd in synced[:10]]}")  # Show first 10
             except Exception as e:
                 logger.error(f"Error during forced command sync: {e}")
             

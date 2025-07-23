@@ -234,69 +234,69 @@ class StickyMessageSystem:
             logger.error(f"Error getting guild sticky messages: {e}")
             return []
 
-# Command implementations
-class StickyCommands(commands.Cog):
-    def __init__(self, bot):
-        self.bot = bot
-        self.sticky_system = StickyMessageSystem(bot)
+# Command implementations - using bot.tree.command syntax
+def setup_sticky_commands(bot):
+    """Setup sticky commands using bot.tree.command syntax"""
+    
+    sticky_system = StickyMessageSystem(bot)
 
-    @discord.slash_command(name="sticky", description="Create a sticky message that will repost automatically")
-    async def sticky_command(self, ctx, content: str):
+    @bot.tree.command(name="sticky", description="Create a sticky message that will repost automatically")
+    async def sticky_command(interaction: discord.Interaction, content: str):
         """Create a sticky message"""
         try:
-            success = await self.sticky_system.create_sticky_message(ctx.channel, content)
+            success = await sticky_system.create_sticky_message(interaction.channel, content)
             if success:
-                await ctx.respond("✅ Sticky message created successfully!", ephemeral=True)
+                await interaction.response.send_message("✅ Sticky message created successfully!", ephemeral=True)
             else:
-                await ctx.respond("❌ Failed to create sticky message. Please try again.", ephemeral=True)
+                await interaction.response.send_message("❌ Failed to create sticky message. Please try again.", ephemeral=True)
         except Exception as e:
             logger.error(f"Error in sticky command: {e}")
-            await ctx.respond("❌ An error occurred while creating the sticky message.", ephemeral=True)
+            await interaction.response.send_message("❌ An error occurred while creating the sticky message.", ephemeral=True)
 
-    @discord.slash_command(name="unstick", description="Remove the sticky message from this channel")
-    async def unstick_command(self, ctx):
+    @bot.tree.command(name="unstick", description="Remove the sticky message from this channel")
+    async def unstick_command(interaction: discord.Interaction):
         """Remove sticky message"""
         try:
-            success = await self.sticky_system.remove_sticky_message(ctx.channel)
+            success = await sticky_system.remove_sticky_message(interaction.channel)
             if success:
-                await ctx.respond("✅ Sticky message removed successfully!", ephemeral=True)
+                await interaction.response.send_message("✅ Sticky message removed successfully!", ephemeral=True)
             else:
-                await ctx.respond("❌ No sticky message found in this channel.", ephemeral=True)
+                await interaction.response.send_message("❌ No sticky message found in this channel.", ephemeral=True)
         except Exception as e:
             logger.error(f"Error in unstick command: {e}")
-            await ctx.respond("❌ An error occurred while removing the sticky message.", ephemeral=True)
+            await interaction.response.send_message("❌ An error occurred while removing the sticky message.", ephemeral=True)
 
-    @discord.slash_command(name="stickstop", description="Disable sticky message reposting without removing it")
-    async def stickstop_command(self, ctx):
+    @bot.tree.command(name="stickstop", description="Disable sticky message reposting without removing it")
+    async def stickstop_command(interaction: discord.Interaction):
         """Disable sticky message"""
         try:
-            success = await self.sticky_system.toggle_sticky_message(ctx.channel, False)
+            success = await sticky_system.toggle_sticky_message(interaction.channel, False)
             if success:
-                await ctx.respond("✅ Sticky message disabled!", ephemeral=True)
+                await interaction.response.send_message("✅ Sticky message disabled!", ephemeral=True)
             else:
-                await ctx.respond("❌ No sticky message found in this channel.", ephemeral=True)
+                await interaction.response.send_message("❌ No sticky message found in this channel.", ephemeral=True)
         except Exception as e:
             logger.error(f"Error in stickstop command: {e}")
-            await ctx.respond("❌ An error occurred while disabling the sticky message.", ephemeral=True)
+            await interaction.response.send_message("❌ An error occurred while disabling the sticky message.", ephemeral=True)
 
-    @discord.slash_command(name="stickstart", description="Re-enable sticky message reposting")
-    async def stickstart_command(self, ctx):
+    @bot.tree.command(name="stickstart", description="Re-enable sticky message reposting")
+    async def stickstart_command(interaction: discord.Interaction):
         """Enable sticky message"""
         try:
-            success = await self.sticky_system.toggle_sticky_message(ctx.channel, True)
+            success = await sticky_system.toggle_sticky_message(interaction.channel, True)
             if success:
-                await ctx.respond("✅ Sticky message enabled!", ephemeral=True)
+                await interaction.response.send_message("✅ Sticky message enabled!", ephemeral=True)
             else:
-                await ctx.respond("❌ No sticky message found in this channel.", ephemeral=True)
+                await interaction.response.send_message("❌ No sticky message found in this channel.", ephemeral=True)
         except Exception as e:
             logger.error(f"Error in stickstart command: {e}")
-            await ctx.respond("❌ An error occurred while enabling the sticky message.", ephemeral=True)
+            await interaction.response.send_message("❌ An error occurred while enabling the sticky message.", ephemeral=True)
 
-    @discord.slash_command(name="getstickies", description="View all sticky messages in this server")
-    async def getstickies_command(self, ctx):
+    @bot.tree.command(name="getstickies", description="View all sticky messages in this server")
+    async def getstickies_command(interaction: discord.Interaction):
         """List all sticky messages"""
         try:
-            sticky_messages = await self.sticky_system.get_guild_sticky_messages(ctx.guild)
+            sticky_messages = await sticky_system.get_guild_sticky_messages(interaction.guild)
             
             if not sticky_messages:
                 await ctx.respond("No sticky messages found in this server.", ephemeral=True)
