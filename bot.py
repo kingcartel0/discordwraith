@@ -13422,4 +13422,3 @@ if __name__ == '__main__':
     except Exception as e:
         logger.error(f"Critical error starting bot: {e}")
         sys.exit(1)
-
