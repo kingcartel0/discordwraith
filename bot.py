@@ -8059,7 +8059,7 @@ async def city_monitor_command(interaction: discord.Interaction):
             description=f"An error occurred: {str(e)[:100]}...",
             color=0xff0000
         )
-        await interaction.followup.send(embed=embed, ephemeral=True)mbed=embed, ephemeral=True)
+        await interaction.followup.send(embed=embed, ephemeral=True)
             return
         
         # Enable city monitoring for this guild and channel
