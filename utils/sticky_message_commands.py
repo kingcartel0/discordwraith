@@ -128,26 +128,7 @@ class StickyMessageSystem:
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
 
-            # Create completely serialized embed data to avoid ANY dict types
-            try:
-                # Extract all embed properties as individual strings/numbers
-                embed_title = str(embed.title) if embed.title else "Sticky Message"
-                embed_desc = str(embed.description) if embed.description else str(content)
-                embed_color = int(embed.color.value) if embed.color else 0x3498db
-                embed_timestamp = embed.timestamp.isoformat() if embed.timestamp else datetime.now(timezone.utc).isoformat()
-                footer_text = str(embed.footer.text) if embed.footer and embed.footer.text else f"Sticky in #{channel.name} • Will repost automatically"
-                footer_icon = str(embed.footer.icon_url) if embed.footer and embed.footer.icon_url else ""
-                thumbnail_url = str(embed.thumbnail.url) if embed.thumbnail and embed.thumbnail.url else ""
-                image_url = str(embed.image.url) if embed.image and embed.image.url else ""
-                
-                # Create a simple string format instead of JSON
-                embed_data_string = f"{embed_title}|{embed_desc}|{embed_color}|{embed_timestamp}|{footer_text}|{footer_icon}|{thumbnail_url}|{image_url}"
-                
-            except Exception as e:
-                logger.error(f"Error processing embed properties: {e}")
-                embed_data_string = f"Sticky Message|{content}|{0x3498db}|{datetime.now(timezone.utc).isoformat()}|Sticky in #{channel.name}||||"
-            
-            # Insert with all string parameters
+            # Store only essential data as individual string fields to completely avoid dict issues
             cur.execute("""
                 INSERT INTO sticky_messages (channel_id, guild_id, content, message_id, embed_data, enabled)
                 VALUES (%s, %s, %s, %s, %s, %s)
@@ -157,7 +138,7 @@ class StickyMessageSystem:
                     embed_data = EXCLUDED.embed_data,
                     enabled = EXCLUDED.enabled,
                     updated_at = CURRENT_TIMESTAMP
-            """, (str(channel_id), str(guild_id), str(content), str(sticky_msg.id), str(embed_data_string), str(True)))
+            """, (channel_id, guild_id, content, sticky_msg.id, content, True))
 
             conn.commit()
             conn.close()
@@ -384,54 +365,14 @@ class StickyMessageSystem:
                 except Exception as e:
                     logger.warning(f"Could not delete old sticky message: {e}")
 
-            # Parse embed data from string format (title|desc|color|timestamp|footer_text|footer_icon|thumbnail|image)
-            try:
-                if isinstance(embed_data, str) and "|" in embed_data:
-                    parts = embed_data.split("|")
-                    embed_title = parts[0] if len(parts) > 0 else "Sticky Message"
-                    embed_desc = parts[1] if len(parts) > 1 else content
-                    embed_color = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0x3498db
-                    footer_text = parts[4] if len(parts) > 4 else f"Sticky in #{message.channel.name}"
-                    footer_icon = parts[5] if len(parts) > 5 and parts[5] else None
-                    thumbnail_url = parts[6] if len(parts) > 6 and parts[6] else None
-                    image_url = parts[7] if len(parts) > 7 and parts[7] else None
-                else:
-                    # Fallback format
-                    embed_title = "Sticky Message"
-                    embed_desc = content
-                    embed_color = 0x3498db
-                    footer_text = f"Sticky in #{message.channel.name}"
-                    footer_icon = None
-                    thumbnail_url = None
-                    image_url = None
-                
-                # Create embed from parsed data
-                embed = discord.Embed(
-                    title=embed_title,
-                    description=embed_desc,
-                    color=embed_color
-                )
-                
-                # Add footer if available
-                if footer_text:
-                    embed.set_footer(text=footer_text, icon_url=footer_icon)
-                    
-                # Add thumbnail if available
-                if thumbnail_url:
-                    embed.set_thumbnail(url=thumbnail_url)
-                    
-                # Add image if available
-                if image_url:
-                    embed.set_image(url=image_url)
-                    
-            except Exception as e:
-                logger.error(f"Error parsing embed data: {e}")
-                # Create simple fallback embed
-                embed = discord.Embed(
-                    title="Sticky Message",
-                    description=content,
-                    color=0x3498db
-                )
+            # Create simple embed using stored content
+            embed = discord.Embed(
+                title=f"{self.get_time_emoji()} Sticky Message",
+                description=content,
+                color=self.get_time_embed_color(),
+                timestamp=datetime.now(timezone.utc)
+            )
+            embed.set_footer(text=f"Sticky in #{message.channel.name} • Will repost automatically")
 
             # Update timestamp and time-based styling
             embed.timestamp = datetime.now(timezone.utc)
