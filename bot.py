@@ -1197,6 +1197,19 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             asyncio.create_task(sc_devtracker.start_monitoring())
             logger.info("Star Citizen Developer Tracker started - monitoring RSI Spectrum, Reddit, Twitter")
             
+            # Add button to specific message as requested
+            try:
+                from utils.message_button_handler import add_button_to_message
+                channel_id = 1373451738379583529
+                message_id = 1397322187169464384
+                success = await add_button_to_message(bot, channel_id, message_id)
+                if success:
+                    logger.info(f"Successfully added Open Ticket button to message {message_id}")
+                else:
+                    logger.warning(f"Failed to add button to message {message_id}")
+            except Exception as e:
+                logger.error(f"Error adding button to specific message: {e}")
+            
             # Initialize test update sender
             from utils.test_update_sender import TestUpdateSender
             global test_update_sender
