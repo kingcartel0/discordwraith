@@ -8,6 +8,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Optional, Any
 import discord
 import pytz
+from .city_monitoring_view import CityMonitoringView
 
 logger = logging.getLogger(__name__)
 
@@ -406,7 +407,7 @@ class CityMonitor:
                     if not guild_embed:
                         continue
 
-                    # Create view with Open Ticket button and Link button
+                    # Create view with community interest dropdown and buttons
                     view = CityMonitoringView()
                     
                     # Try to edit existing message, or send new one

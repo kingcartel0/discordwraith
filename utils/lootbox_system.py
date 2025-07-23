@@ -3,6 +3,7 @@ import asyncio
 import random
 import json
 import sqlite3
+import psycopg2
 import io
 import base64
 from datetime import datetime, timedelta
@@ -82,6 +83,29 @@ class LootboxSystem:
             'mythic': 5.0
         }
 
+        # Advanced visual effects
+        self.particle_effects = True
+        self.dynamic_lighting = True
+        self.holographic_effects = True
+        self.sound_simulation = True
+
+        # Initialize advanced effects system (optional)
+        self.advanced_effects = None
+        self.quantum_effects = None
+        self.neural_ai = None
+
+        try:
+            # Import advanced effects system
+            from .lootbox_advanced import AdvancedLootboxEffects
+            self.advanced_effects = AdvancedLootboxEffects(self)
+        except ImportError:
+            pass
+
+        self.init_database()
+
+        # Start aggressive cache cleaning task
+        self.start_cache_cleaning()
+
     def _safe_json_loads(self, json_str):
         """Safely parse JSON string with error handling"""
         try:
@@ -105,28 +129,16 @@ class LootboxSystem:
             # Return empty dict as fallback
             return {}
 
-        # Advanced visual effects
-        self.particle_effects = True
-        self.dynamic_lighting = True
-        self.holographic_effects = True
-        self.sound_simulation = True
-
-        # Initialize advanced effects system (optional)
-        self.advanced_effects = None
-        self.quantum_effects = None
-        self.neural_ai = None
-
+    def get_db_connection(self):
+        """Get PostgreSQL database connection with proper error handling"""
         try:
-            # Import advanced effects system
-            from .lootbox_advanced import AdvancedLootboxEffects
-            self.advanced_effects = AdvancedLootboxEffects(self)
-        except ImportError:
-            pass
-
-        self.init_database()
-
-        # Start aggressive cache cleaning task
-        self.start_cache_cleaning()
+            database_url = os.environ.get('DATABASE_URL')
+            if not database_url:
+                raise Exception("DATABASE_URL not configured")
+            return psycopg2.connect(database_url)
+        except Exception as e:
+            print(f"Database connection error: {e}")
+            return None
 
     def get_currency_display_name(self, currency_code: str = None) -> str:
         """Get display name for currency code"""
@@ -528,10 +540,11 @@ class LootboxSystem:
 
     async def check_daily_limit(self, user_id: int, guild_id: int, lootbox_id: int) -> Tuple[int, int]:
         """Check user's daily opens for a lootbox. Returns (opens_today, max_opens)"""
-        import psycopg2
         from datetime import datetime, date
 
-        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+        conn = self.get_db_connection()
+        if not conn:
+            return 0, 0
         cursor = conn.cursor()
 
         # Get max opens from lootbox config
@@ -576,9 +589,9 @@ class LootboxSystem:
 
     async def reset_daily_limit(self, user_id: int, guild_id: int, lootbox_id: int = None) -> bool:
         """Reset user's daily lootbox limit(s). If lootbox_id is None, resets all lootboxes."""
-        import psycopg2
-
-        conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+        conn = self.get_db_connection()
+        if not conn:
+            return False
         cursor = conn.cursor()
 
         try:
@@ -615,81 +628,85 @@ class LootboxSystem:
                 print(f"Warning: No prizes found for lootbox_id {lootbox_id}")
                 return None
 
-        # First, determine the rarity based on configured chances
-        # Apply advanced dynamic odds if user provided and advanced effects available
-        try:
-            if user_id and self.advanced_effects:
-                base_rarity_chances = {rarity: self.rarities[rarity]['chance'] for rarity in self.rarities}
-                modified_chances = self.advanced_effects.calculate_dynamic_odds(user_id, guild_id, base_rarity_chances)
-                rarity_weights = modified_chances
-            else:
+            # First, determine the rarity based on configured chances
+            # Apply advanced dynamic odds if user provided and advanced effects available
+            try:
+                if user_id and hasattr(self, 'advanced_effects') and self.advanced_effects:
+                    base_rarity_chances = {rarity: self.rarities[rarity]['chance'] for rarity in self.rarities}
+                    modified_chances = self.advanced_effects.calculate_dynamic_odds(user_id, guild_id, base_rarity_chances)
+                    rarity_weights = modified_chances
+                else:
+                    rarity_weights = {rarity: self.rarities[rarity]['chance'] for rarity in self.rarities}
+            except Exception as e:
+                print(f"Error calculating dynamic odds: {e}")
                 rarity_weights = {rarity: self.rarities[rarity]['chance'] for rarity in self.rarities}
-        except Exception as e:
-            print(f"Error calculating dynamic odds: {e}")
-            rarity_weights = {rarity: self.rarities[rarity]['chance'] for rarity in self.rarities}
 
-        # Select rarity first using proper distribution
-        total_rarity_weight = sum(rarity_weights.values())
-        rand_val = random.uniform(0, total_rarity_weight)
-        current_weight = 0
-        selected_rarity = None
+            # Select rarity first using proper distribution
+            total_rarity_weight = sum(rarity_weights.values())
+            rand_val = random.uniform(0, total_rarity_weight)
+            current_weight = 0
+            selected_rarity = None
 
-        for rarity, weight in rarity_weights.items():
-            current_weight += weight
-            if rand_val <= current_weight:
-                selected_rarity = rarity
-                break
+            for rarity, weight in rarity_weights.items():
+                current_weight += weight
+                if rand_val <= current_weight:
+                    selected_rarity = rarity
+                    break
 
-        # If no rarity selected, default to common
-        if not selected_rarity:
-            selected_rarity = 'common'
+            # If no rarity selected, default to common
+            if not selected_rarity:
+                selected_rarity = 'common'
 
-        # Now find all prizes of the selected rarity
-        rarity_prizes = [prize for prize in prizes if prize['rarity'] == selected_rarity]
+            # Now find all prizes of the selected rarity
+            rarity_prizes = [prize for prize in prizes if prize['rarity'] == selected_rarity]
 
-        # If no prizes of selected rarity, try common
-        if not rarity_prizes:
-            rarity_prizes = [prize for prize in prizes if prize['rarity'] == 'common']
+            # If no prizes of selected rarity, try common
+            if not rarity_prizes:
+                rarity_prizes = [prize for prize in prizes if prize['rarity'] == 'common']
 
-        # If still no prizes, use any available prize
-        if not rarity_prizes:
-            rarity_prizes = prizes
+            # If still no prizes, use any available prize
+            if not rarity_prizes:
+                rarity_prizes = prizes
 
-        # Select randomly from prizes of the chosen rarity (weighted by individual prize weight)
-        if len(rarity_prizes) == 1:
-            selected_prize = rarity_prizes[0]
-        else:
-            # Weight by individual prize weight within the rarity
-            weighted_prizes = [(prize, prize['weight']) for prize in rarity_prizes]
-            total_weight = sum(weight for _, weight in weighted_prizes)
-
-            if total_weight == 0:
-                selected_prize = random.choice(rarity_prizes)
+            # Select randomly from prizes of the chosen rarity (weighted by individual prize weight)
+            if len(rarity_prizes) == 1:
+                selected_prize = rarity_prizes[0]
             else:
-                rand_val = random.uniform(0, total_weight)
-                current_weight = 0
-                selected_prize = None
+                # Weight by individual prize weight within the rarity
+                weighted_prizes = [(prize, prize['weight']) for prize in rarity_prizes]
+                total_weight = sum(weight for _, weight in weighted_prizes)
 
-                for prize, weight in weighted_prizes:
-                    current_weight += weight
-                    if rand_val <= current_weight:
-                        selected_prize = prize
-                        break
+                if total_weight == 0:
+                    selected_prize = random.choice(rarity_prizes)
+                else:
+                    rand_val = random.uniform(0, total_weight)
+                    current_weight = 0
+                    selected_prize = None
 
-                # Fallback to last prize if needed
-                if not selected_prize:
-                    selected_prize = weighted_prizes[-1][0]
+                    for prize, weight in weighted_prizes:
+                        current_weight += weight
+                        if rand_val <= current_weight:
+                            selected_prize = prize
+                            break
 
-        # Update streak tracking if user provided
-        if user_id and selected_prize:
-            is_rare = selected_prize['rarity'] in ['rare', 'epic', 'legendary', 'mythic']
-            self.advanced_effects.update_user_streak(user_id, is_rare)
+                    # Fallback to last prize if needed
+                    if not selected_prize:
+                        selected_prize = weighted_prizes[-1][0]
 
-        # Make selected prize JSON serializable to prevent datetime errors
-        if selected_prize:
-            selected_prize = self._make_json_serializable(selected_prize)
+            # Update streak tracking if user provided
+            if user_id and selected_prize and hasattr(self, 'advanced_effects') and self.advanced_effects:
+                is_rare = selected_prize['rarity'] in ['rare', 'epic', 'legendary', 'mythic']
+                self.advanced_effects.update_user_streak(user_id, is_rare)
 
-        return selected_prize
+            # Make selected prize JSON serializable to prevent datetime errors
+            if selected_prize:
+                selected_prize = self._make_json_serializable(selected_prize)
+
+            return selected_prize
+            
+        except Exception as e:
+            print(f"Error selecting prize: {e}")
+            return None
 
     async def generate_spinning_animation(self, guild_id: int, lootbox_config: dict, 
                                         final_prize: dict, prizes: List[dict]) -> Tuple[List[bytes], bytes]:
