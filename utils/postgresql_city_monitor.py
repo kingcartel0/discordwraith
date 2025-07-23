@@ -628,10 +628,10 @@ class PostgreSQLCityMonitor:
                 inline=True
             )
             
-            # Add Links section with Open Ticket button
+            # Add Links section with new Quick Links
             embed.add_field(
                 name="🔗 **Quick Links**",
-                value="[RSI Website](https://robertsspaceindustries.com) • [Issue Council](https://issue-council.robertsspaceindustries.com) • [Open Ticket](https://discord.com/channels/872042429472178208/1373451738379583529/1397168284205580289)",
+                value="[Official Website](https://joincartel.org/) • [Contact Us](mailto:wealth@joincartel.org) • [Open Ticket](https://discord.com/channels/872042429472178208/1373451738379583529/1397322187169464384)",
                 inline=False
             )
             
@@ -647,30 +647,82 @@ class PostgreSQLCityMonitor:
                 logger.warning("Could not find status channel")
                 return
             
-            # Create a view with the Open Ticket button
+            # Create a view with the Interest Dropdown
             view = discord.ui.View(timeout=None)
             
-            # Open Ticket Button - Fixed persistent implementation
-            open_ticket_button = discord.ui.Button(
-                label="Open Ticket",
-                style=discord.ButtonStyle.green,
-                emoji="🎫",
-                custom_id="persistent_open_ticket"
+            # Interest Dropdown
+            interest_select = discord.ui.Select(
+                placeholder="Are you interested in joining CARTEL?",
+                custom_id="persistent_interest_select",
+                options=[
+                    discord.SelectOption(
+                        label="Yes, I'm interested in joining!", 
+                        value="interested",
+                        emoji="✅",
+                        description="Learn more about CARTEL membership"
+                    ),
+                    discord.SelectOption(
+                        label="Just browsing for now", 
+                        value="browsing",
+                        emoji="👀",
+                        description="No commitment, just looking around"
+                    ),
+                    discord.SelectOption(
+                        label="Already a member", 
+                        value="member",
+                        emoji="🏆",
+                        description="I'm already part of CARTEL"
+                    )
+                ]
             )
             
-            async def ticket_callback(interaction):
-                # Handle ticket creation directly
+            async def interest_callback(interaction):
+                # Handle interest selection
                 try:
-                    await interaction.response.send_message(
-                        "🎫 **Support Ticket System**\n"
-                        "Your ticket request has been received! A moderator will assist you shortly.",
-                        ephemeral=True
-                    )
+                    selection = interaction.data['values'][0]
+                    
+                    if selection == "interested":
+                        embed_response = discord.Embed(
+                            title="🎉 Welcome to CARTEL!",
+                            description="Thank you for your interest! We're excited to have you consider joining our exclusive Star Citizen organization.",
+                            color=0x00ff41
+                        )
+                        embed_response.add_field(
+                            name="Next Steps",
+                            value="• Visit our [Official Website](https://joincartel.org/)\n• Contact us at wealth@joincartel.org\n• Check out our recruitment channels",
+                            inline=False
+                        )
+                    elif selection == "browsing":
+                        embed_response = discord.Embed(
+                            title="👀 No Problem!",
+                            description="Feel free to explore and get to know our community. We're here when you're ready!",
+                            color=0x2196F3
+                        )
+                        embed_response.add_field(
+                            name="Take Your Time",
+                            value="Browse our channels, join conversations, and see what CARTEL is all about.",
+                            inline=False
+                        )
+                    else:  # member
+                        embed_response = discord.Embed(
+                            title="🏆 Welcome Back, CARTEL Member!",
+                            description="Great to see you here! Thanks for being part of our elite organization.",
+                            color=0xFFD700
+                        )
+                        embed_response.add_field(
+                            name="Member Resources",
+                            value="Access your member-exclusive channels and stay updated with the latest CARTEL news.",
+                            inline=False
+                        )
+                    
+                    await interaction.response.send_message(embed=embed_response, ephemeral=True)
+                    
                 except Exception as e:
-                    logger.error(f"Error in ticket callback: {e}")
+                    logger.error(f"Error in interest callback: {e}")
+                    await interaction.response.send_message("❌ Something went wrong. Please try again.", ephemeral=True)
             
-            open_ticket_button.callback = ticket_callback
-            view.add_item(open_ticket_button)
+            interest_select.callback = interest_callback
+            view.add_item(interest_select)
             
             # Update or create city monitoring message with button view
             await self.update_or_create_city_message(guild.id, channel.id, embed, view)
