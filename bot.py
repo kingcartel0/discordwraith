@@ -7959,10 +7959,107 @@ async def city_monitor_command(interaction: discord.Interaction):
         if not postgresql_city_monitor:
             embed = discord.Embed(
                 title="❌ City Monitor Unavailable",
-                description="The city monitoring system is currently unavailable.",
+                description="The city monitoring system is currently unavailable. Attempting to restart...",
                 color=0xff0000
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
+            
+            # Try to restart city monitoring
+            try:
+                from utils.postgresql_city_monitor import PostgreSQLCityMonitor
+                postgresql_city_monitor = PostgreSQLCityMonitor(bot)
+                await postgresql_city_monitor.start_monitoring()
+                
+                embed = discord.Embed(
+                    title="✅ City Monitor Restarted",
+                    description="City monitoring system has been restarted successfully.",
+                    color=0x00ff00
+                )
+                await interaction.edit_original_response(embed=embed)
+            except Exception as restart_error:
+                logger.error(f"Failed to restart city monitor: {restart_error}")
+                embed = discord.Embed(
+                    title="❌ Restart Failed",
+                    description=f"Failed to restart city monitoring: {restart_error}",
+                    color=0xff0000
+                )
+                await interaction.edit_original_response(embed=embed)
+            return
+            
+        # Enable city monitoring for this guild and channel
+        import psycopg2
+        conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+        cur = conn.cursor()
+        
+        # Create guild_configs table if it doesn't exist
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS guild_configs (
+                guild_id BIGINT PRIMARY KEY,
+                updates_channel_id BIGINT,
+                city_monitoring_enabled BOOLEAN DEFAULT FALSE,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        
+        # Check current status
+        cur.execute("""
+            SELECT city_monitoring_enabled, updates_channel_id 
+            FROM guild_configs 
+            WHERE guild_id = %s
+        """, (interaction.guild.id,))
+        
+        result = cur.fetchone()
+        
+        if result and result[0]:  # Already enabled
+            # Disable monitoring
+            cur.execute("""
+                UPDATE guild_configs 
+                SET city_monitoring_enabled = FALSE, updated_at = CURRENT_TIMESTAMP
+                WHERE guild_id = %s
+            """, (interaction.guild.id,))
+            
+            embed = discord.Embed(
+                title="🌍 City Monitoring Disabled",
+                description=f"City monitoring has been **disabled** for {interaction.channel.mention}",
+                color=0xff4444
+            )
+        else:
+            # Enable monitoring
+            cur.execute("""
+                INSERT INTO guild_configs (guild_id, updates_channel_id, city_monitoring_enabled)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (guild_id) DO UPDATE SET
+                    updates_channel_id = EXCLUDED.updates_channel_id,
+                    city_monitoring_enabled = EXCLUDED.city_monitoring_enabled,
+                    updated_at = CURRENT_TIMESTAMP
+            """, (interaction.guild.id, interaction.channel.id, True))
+            
+            embed = discord.Embed(
+                title="🌍 City Monitoring Enabled",
+                description=f"City monitoring has been **enabled** for {interaction.channel.mention}",
+                color=0x00ff41
+            )
+            embed.add_field(
+                name="📊 Features",
+                value="• Live city updates every 2 minutes\n• City rotation every 4 minutes\n• Real-time weather data\n• Interactive community dropdown",
+                inline=False
+            )
+        
+        conn.commit()
+        cur.close()
+        conn.close()
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        logger.error(f"Error in city-monitor command: {e}")
+        embed = discord.Embed(
+            title="❌ Command Error",
+            description=f"An error occurred: {str(e)[:100]}...",
+            color=0xff0000
+        )
+        await interaction.followup.send(embed=embed, ephemeral=True)mbed=embed, ephemeral=True)
             return
         
         # Enable city monitoring for this guild and channel

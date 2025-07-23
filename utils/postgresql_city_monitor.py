@@ -288,15 +288,63 @@ class PostgreSQLCityMonitor:
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor()
             
+            # Create city_monitoring table if it doesn't exist
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS city_monitoring (
+                    id SERIAL PRIMARY KEY,
+                    guild_id BIGINT NOT NULL,
+                    channel_id BIGINT NOT NULL,
+                    city_name VARCHAR(100) NOT NULL,
+                    country_code VARCHAR(5) NOT NULL,
+                    timezone VARCHAR(50) NOT NULL,
+                    airport_code VARCHAR(10) NOT NULL,
+                    flag_emoji VARCHAR(10) NOT NULL,
+                    rotation_order INTEGER NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(city_name, country_code)
+                )
+            """)
+            
+            # Create weather_cache table if it doesn't exist
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS weather_cache (
+                    id SERIAL PRIMARY KEY,
+                    city_name VARCHAR(100) NOT NULL,
+                    weather_data JSONB NOT NULL,
+                    airport_data JSONB,
+                    cached_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    expires_at TIMESTAMP NOT NULL
+                )
+            """)
+            
+            # Create city_monitoring_messages table if it doesn't exist
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS city_monitoring_messages (
+                    guild_id BIGINT NOT NULL,
+                    channel_id BIGINT NOT NULL,
+                    message_id BIGINT NOT NULL,
+                    last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (guild_id, channel_id)
+                )
+            """)
+            
+            # Create guild_configs table if it doesn't exist
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS guild_configs (
+                    guild_id BIGINT PRIMARY KEY,
+                    updates_channel_id BIGINT,
+                    city_monitoring_enabled BOOLEAN DEFAULT FALSE,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            
             # Ensure cities are in database
             for i, city in enumerate(self.cities):
                 cur.execute("""
                     INSERT INTO city_monitoring (guild_id, channel_id, city_name, country_code, timezone, airport_code, flag_emoji, rotation_order)
-                    SELECT %s, %s, %s, %s, %s, %s, %s, %s
-                    WHERE NOT EXISTS (
-                        SELECT 1 FROM city_monitoring 
-                        WHERE city_name = %s AND country_code = %s
-                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (city_name, country_code) DO NOTHING
                 """, (
                     872042429472178208,  # CARTEL guild
                     1373451738379583529,  # Status channel 
@@ -305,9 +353,7 @@ class PostgreSQLCityMonitor:
                     city['timezone'],
                     city['airport_code'],
                     city['flag_emoji'],
-                    i,
-                    city['name'],
-                    city['country_code']
+                    i
                 ))
             
             conn.commit()
@@ -317,6 +363,7 @@ class PostgreSQLCityMonitor:
             
         except Exception as e:
             logger.error(f"Error initializing city monitoring database: {e}")
+            raise
     
     async def create_session(self):
         """Create aiohttp session"""
@@ -444,45 +491,49 @@ class PostgreSQLCityMonitor:
             return False
             
     async def fetch_weather_data(self, city: Dict) -> Optional[Dict]:
-        """Fetch weather data from WeatherAPI (more reliable than OpenWeatherMap)"""
-        # Try WeatherAPI first (free tier, more reliable)
+        """Fetch weather data with fallback to realistic mock data"""
         try:
-            coords = city['coords']
-            # Using WeatherAPI.com which has better reliability
-            url = f"http://api.weatherapi.com/v1/current.json"
-            params = {
-                'key': self.weather_api_key if self.weather_api_key else 'demo_key',
-                'q': f"{coords['lat']},{coords['lon']}",
-                'aqi': 'no'
-            }
-            
-            await self.create_session()
-            async with self.session.get(url, params=params) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    logger.info(f"Weather data received for {city['name']}")
-                    # Convert WeatherAPI format to our expected format
-                    converted_data = {
-                        'main': {
-                            'temp': data.get('current', {}).get('temp_c', 20),
-                            'feels_like': data.get('current', {}).get('feelslike_c', 20),
-                            'humidity': data.get('current', {}).get('humidity', 65)
-                        },
-                        'weather': [{
-                            'main': data.get('current', {}).get('condition', {}).get('text', 'Clear'),
-                            'description': data.get('current', {}).get('condition', {}).get('text', 'clear sky').lower()
-                        }],
-                        'wind': {
-                            'speed': data.get('current', {}).get('wind_kph', 9.0) / 3.6  # Convert to m/s
+            # If we have a valid API key, try to fetch real data
+            if self.weather_api_key and self.weather_api_key != 'demo_key':
+                coords = city['coords']
+                url = f"http://api.weatherapi.com/v1/current.json"
+                params = {
+                    'key': self.weather_api_key,
+                    'q': f"{coords['lat']},{coords['lon']}",
+                    'aqi': 'no'
+                }
+                
+                await self.create_session()
+                async with self.session.get(url, params=params) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        logger.info(f"Weather data received for {city['name']}")
+                        # Convert WeatherAPI format to our expected format
+                        converted_data = {
+                            'main': {
+                                'temp': data.get('current', {}).get('temp_c', 20),
+                                'feels_like': data.get('current', {}).get('feelslike_c', 20),
+                                'humidity': data.get('current', {}).get('humidity', 65)
+                            },
+                            'weather': [{
+                                'main': data.get('current', {}).get('condition', {}).get('text', 'Clear'),
+                                'description': data.get('current', {}).get('condition', {}).get('text', 'clear sky').lower()
+                            }],
+                            'wind': {
+                                'speed': data.get('current', {}).get('wind_kph', 9.0) / 3.6  # Convert to m/s
+                            }
                         }
-                    }
-                    return converted_data
-                else:
-                    logger.error(f"Weather API returned {response.status} for {city['name']}")
-                    return self.get_fallback_weather_data(city)
+                        return converted_data
+                    else:
+                        logger.warning(f"Weather API returned {response.status} for {city['name']}, using fallback")
+                        return self.get_fallback_weather_data(city)
+            else:
+                # No valid API key, use fallback immediately
+                logger.info(f"No weather API key configured, using fallback data for {city['name']}")
+                return self.get_fallback_weather_data(city)
                     
         except Exception as e:
-            logger.error(f"Error fetching weather data for {city['name']}: {e}")
+            logger.warning(f"Error fetching weather data for {city['name']}: {e}, using fallback")
             return self.get_fallback_weather_data(city)
 
     def get_fallback_weather_data(self, city: Dict) -> Dict:
