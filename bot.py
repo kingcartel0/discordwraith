@@ -909,7 +909,12 @@ async def on_ready():
         logger.info("This is normal for bots in many servers and will resolve automatically")
     
     # Load guild configurations
-    await load_guild_configurations()
+    # Load guild configurations if available
+    try:
+        if 'guild_config_db' in globals():
+            await guild_config_db.load_all_configurations()
+    except Exception as e:
+        logger.warning(f"Could not load guild configurations: {e}")
     
     # Set bot status to DND (red) after configurations are loaded
     try:
@@ -1497,27 +1502,43 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     feature_manager = FeatureManager()
     logger.info("Feature management system initialized")
     
-    # Initialize ticket system and register premium ticket commands
+    # Initialize premium ticket system with AI assistance and wealth verification
     global ticket_system
     try:
         from utils.premium_ticket_system import setup_premium_ticket_commands
         setup_premium_ticket_commands(bot)
-        logger.info("Premium ticket commands registered successfully")
+        logger.info("✅ Premium ticket system with AI assistant and wealth verification enabled")
         
         # Also initialize the ticket management system
         from utils.ticket_management import TicketManager
         ticket_system = TicketManager(bot, DATABASE_URL)
-        logger.info("Ticket management system initialized")
+        logger.info("✅ Ticket management system initialized")
     except Exception as e:
-        logger.error(f"Failed to initialize ticket system: {e}")
+        logger.error(f"Failed to initialize premium ticket system: {e}")
         ticket_system = None
     
-    # Initialize and register the premium ticket system with AI assistance
-    try:
-        from utils.premium_ticket_system import setup_premium_ticket_commands
-        setup_premium_ticket_commands(bot)
-        logger.info("✅ Premium ticket system with AI assistant and wealth verification enabled")
-    except Exception as e:
-        logger.error(f"Failed to setup premium ticket commands: {e}")
-    
     logger.info("✅ Core bot initialization completed successfully")
+
+# Main execution
+if __name__ == "__main__":
+    try:
+        # Import Discord bot token
+        DISCORD_BOT_TOKEN = os.getenv('DISCORD_BOT_TOKEN')
+        if not DISCORD_BOT_TOKEN:
+            logger.error("❌ DISCORD_BOT_TOKEN not found in environment variables")
+            exit(1)
+        
+        logger.info("Starting Discord bot with premium ticket system...")
+        logger.info("Note: If the bot is in many servers (100+), Discord may rate limit the initial connection")
+        logger.info("This can cause a 60+ second delay during startup - this is normal and will resolve automatically")
+        
+        # Run the bot
+        bot.run(DISCORD_BOT_TOKEN)
+        
+    except KeyboardInterrupt:
+        logger.info("Bot shutdown requested by user")
+    except Exception as e:
+        logger.error(f"Critical error during bot execution: {e}")
+        logger.error("Bot will restart automatically if managed by a process manager")
+    finally:
+        logger.info("Bot has disconnected")
