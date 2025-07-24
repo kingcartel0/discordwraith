@@ -42,6 +42,89 @@ class LeaderboardSystem:
             logger.error(f"Database connection error: {e}")
             return None
     
+    async def get_top_users_alltime(self, guild_id: int, limit: int = 10):
+        """Get top users by all-time points"""
+        try:
+            conn = self.get_db_connection()
+            if not conn:
+                return []
+                
+            cursor = conn.cursor(cursor_factory=extras.DictCursor)
+            cursor.execute("""
+                SELECT user_id, 
+                       SUM(points) as total_points,
+                       COUNT(CASE WHEN daily_rank = 1 THEN 1 END) as gold_medals,
+                       COUNT(CASE WHEN daily_rank = 2 THEN 1 END) as silver_medals,
+                       COUNT(CASE WHEN daily_rank = 3 THEN 1 END) as bronze_medals
+                FROM leaderboard_stats 
+                WHERE guild_id = %s 
+                GROUP BY user_id 
+                ORDER BY total_points DESC 
+                LIMIT %s
+            """, (guild_id, limit))
+            
+            result = cursor.fetchall()
+            cursor.close()
+            conn.close()
+            return result
+            
+        except Exception as e:
+            logger.error(f"Error getting all-time top users: {e}")
+            return []
+    
+    async def get_daily_top_users(self, guild_id: int, date, limit: int = 10):
+        """Get top users for a specific date"""
+        try:
+            conn = self.get_db_connection()
+            if not conn:
+                return []
+                
+            cursor = conn.cursor(cursor_factory=extras.DictCursor)
+            cursor.execute("""
+                SELECT user_id, points, message_count, voice_minutes
+                FROM leaderboard_stats 
+                WHERE guild_id = %s AND date = %s
+                ORDER BY points DESC 
+                LIMIT %s
+            """, (guild_id, date, limit))
+            
+            result = cursor.fetchall()
+            cursor.close()
+            conn.close()
+            return result
+            
+        except Exception as e:
+            logger.error(f"Error getting daily top users: {e}")
+            return []
+    
+    async def get_user_stats(self, guild_id: int, user_id: int):
+        """Get stats for specific user"""
+        try:
+            conn = self.get_db_connection()
+            if not conn:
+                return None
+                
+            cursor = conn.cursor(cursor_factory=extras.DictCursor)
+            cursor.execute("""
+                SELECT SUM(points) as total_points,
+                       SUM(message_count) as total_messages,
+                       SUM(voice_minutes) as total_voice_minutes,
+                       COUNT(CASE WHEN daily_rank = 1 THEN 1 END) as gold_medals,
+                       COUNT(CASE WHEN daily_rank = 2 THEN 1 END) as silver_medals,
+                       COUNT(CASE WHEN daily_rank = 3 THEN 1 END) as bronze_medals
+                FROM leaderboard_stats 
+                WHERE guild_id = %s AND user_id = %s
+            """, (guild_id, user_id))
+            
+            result = cursor.fetchone()
+            cursor.close()
+            conn.close()
+            return result
+            
+        except Exception as e:
+            logger.error(f"Error getting user stats: {e}")
+            return None
+
     async def track_message(self, guild_id: int, user_id: int):
         """Track a user's message activity"""
         try:
