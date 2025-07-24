@@ -984,6 +984,27 @@ async def on_ready():
         logger.error(f"❌ Error calling initialize_on_ready: {e}")
         import traceback
         traceback.print_exc()
+        
+        # Force start critical systems manually if initialize_on_ready fails
+        logger.info("🔄 FORCE STARTING CRITICAL SYSTEMS MANUALLY...")
+        try:
+            from utils.emergency_background_fix import emergency_start_all_systems
+            await emergency_start_all_systems(bot)
+            logger.info("✅ Emergency background system startup completed")
+                
+        except Exception as manual_error:
+            logger.error(f"❌ Emergency system startup also failed: {manual_error}")
+            
+        # Test systems after 10 seconds
+        async def delayed_system_test():
+            await asyncio.sleep(10)
+            try:
+                from utils.emergency_background_fix import test_background_systems
+                await test_background_systems(bot)
+            except Exception as test_error:
+                logger.error(f"❌ System testing failed: {test_error}")
+        
+        asyncio.create_task(delayed_system_test())
         logger.error(f"Error registering purchase notification view: {e}")
     
     # Set up command interception for feature toggles
