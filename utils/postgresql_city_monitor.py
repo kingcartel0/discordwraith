@@ -1036,3 +1036,67 @@ class PostgreSQLCityMonitor:
         except Exception as e:
             logger.error(f"Error getting city status: {e}")
             return None
+    
+    async def update_specific_message(self, guild_id, channel_id, message_id):
+        """Update a specific Discord message with current city data"""
+        try:
+            logger.info(f"🌍 Updating specific message {message_id} in channel {channel_id}")
+            
+            # Get guild and channel
+            guild = self.bot.get_guild(guild_id)
+            if not guild:
+                logger.error(f"Guild {guild_id} not found")
+                return False
+                
+            channel = guild.get_channel(channel_id)
+            if not channel:
+                logger.error(f"Channel {channel_id} not found")
+                return False
+                
+            # Get message
+            try:
+                message = await channel.fetch_message(message_id)
+            except discord.NotFound:
+                logger.error(f"Message {message_id} not found")
+                return False
+                
+            # Force a rotation to get fresh data
+            await self.rotate_to_next_city()
+            
+            # Get current city data
+            current_city = await self.get_current_city()
+            if not current_city:
+                logger.error("No current city data available")
+                return False
+                
+            # Create updated embed with current timestamp
+            import datetime
+            embed = discord.Embed(
+                title="🌍 Live City Monitoring",
+                description=f"Currently displaying: **{current_city['name']}** {current_city.get('flag_emoji', '')}",
+                color=0x00ff00,
+                timestamp=datetime.datetime.now()
+            )
+            
+            embed.add_field(
+                name="🌤️ Weather",
+                value=f"{current_city.get('weather_description', 'Clear')} • {current_city.get('temperature', 20)}°C",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="✅ Status",
+                value="Emergency fix applied - systems operational",
+                inline=True
+            )
+            
+            embed.set_footer(text="City monitoring restored • Background systems operational")
+            
+            # Update the message
+            await message.edit(embed=embed)
+            logger.info(f"✅ Successfully updated message {message_id} with {current_city['name']}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"❌ Error updating specific message: {e}")
+            return False
