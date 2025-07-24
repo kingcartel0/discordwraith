@@ -83,9 +83,9 @@ class CryptoGiftingSystem:
             db_manager.execute_query(create_approval_log)
             
             # Initialize main wallet if empty
-            count_query = 'SELECT COUNT(*) FROM main_wallet'
+            count_query = 'SELECT COUNT(*) as count FROM main_wallet'
             result = db_manager.execute_query(count_query, fetch_one=True)
-            if result and result[0] == 0:
+            if result and result['count'] == 0:
                 insert_btc = "INSERT INTO main_wallet (currency, balance) VALUES (%s, %s)"
                 insert_eth = "INSERT INTO main_wallet (currency, balance) VALUES (%s, %s)"
                 db_manager.execute_query(insert_btc, ('btc', 0.0))
