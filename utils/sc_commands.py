@@ -270,36 +270,87 @@ class SCCommands:
                 from utils.sc_verifier import StarCitizenVerifier
                 verifier = StarCitizenVerifier()
                 
-                # Generate verification code
-                import secrets
-                verification_code = f"DISCORD-{secrets.token_hex(4).upper()}"
+                # First, fetch their profile to show them details for confirmation
+                profile_url = f"https://robertsspaceindustries.com/citizens/{rsi_handle}"
                 
-                embed = discord.Embed(
-                    title="🚀 Star Citizen Verification",
-                    description=f"To verify your Star Citizen account, follow these steps:",
-                    color=0x00d4ff
-                )
-                
-                embed.add_field(
-                    name="📝 Step 1: Add Code to RSI Profile",
-                    value=f"Visit [your RSI profile](https://robertsspaceindustries.com/account/settings) and add this code to your biography:\n```{verification_code}```",
-                    inline=False
-                )
-                
-                embed.add_field(
-                    name="🔍 Step 2: Complete Verification",
-                    value="Click the button below once you've updated your profile",
-                    inline=False
-                )
-                
-                embed.add_field(
-                    name="ℹ️ Requirements",
-                    value="• Must be a member of the CARTEL organization\n• Code must be visible in your RSI profile biography\n• Profile must be public",
-                    inline=False
-                )
-                
-                view = VerificationView(rsi_handle, verification_code)
-                await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+                # Try to get basic profile information
+                try:
+                    profile_info = await verifier.get_citizen_basic_info(rsi_handle)
+                    if not profile_info:
+                        embed = discord.Embed(
+                            title="❌ RSI Handle Not Found",
+                            description=f"Could not find a Star Citizen citizen with handle `{rsi_handle}`. Please check the spelling and try again.",
+                            color=0xff0000
+                        )
+                        await interaction.followup.send(embed=embed, ephemeral=True)
+                        return
+                        
+                    # Show profile details for confirmation
+                    embed = discord.Embed(
+                        title="🚀 Confirm Your Star Citizen Profile",
+                        description="Please confirm this is your Star Citizen profile:",
+                        color=0x00d4ff
+                    )
+                    
+                    embed.add_field(
+                        name="RSI Handle",
+                        value=f"[{rsi_handle}]({profile_url})",
+                        inline=True
+                    )
+                    
+                    if profile_info.get('display_name'):
+                        embed.add_field(
+                            name="Display Name",
+                            value=profile_info['display_name'],
+                            inline=True
+                        )
+                    
+                    if profile_info.get('organization'):
+                        embed.add_field(
+                            name="Organization",
+                            value=profile_info['organization'],
+                            inline=True
+                        )
+                    
+                    if profile_info.get('join_date'):
+                        embed.add_field(
+                            name="Citizen Since",
+                            value=profile_info['join_date'],
+                            inline=True
+                        )
+                    
+                    embed.add_field(
+                        name="⚠️ Important",
+                        value="Make sure this is YOUR profile before continuing with verification.",
+                        inline=False
+                    )
+                    
+                    view = ProfileConfirmationView(rsi_handle, profile_info)
+                    await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+                    
+                except Exception as profile_error:
+                    logger.warning(f"Could not fetch profile details for {rsi_handle}: {profile_error}")
+                    # Fall back to basic verification if profile fetch fails
+                    embed = discord.Embed(
+                        title="🚀 Star Citizen Verification",
+                        description=f"Could not fetch profile details, but you can still verify `{rsi_handle}`",
+                        color=0x00d4ff
+                    )
+                    
+                    embed.add_field(
+                        name="RSI Handle",
+                        value=f"[{rsi_handle}]({profile_url})",
+                        inline=False
+                    )
+                    
+                    embed.add_field(
+                        name="Continue Verification?",
+                        value="Click 'Yes, this is my profile' to continue with verification",
+                        inline=False
+                    )
+                    
+                    view = ProfileConfirmationView(rsi_handle, {})
+                    await interaction.followup.send(embed=embed, view=view, ephemeral=True)
                 
             except Exception as e:
                 logger.error(f"Error in verify command: {e}")
@@ -418,6 +469,72 @@ class SCCommands:
                 await interaction.followup.send("❌ Error creating verification panel", ephemeral=True)
         
         logger.info("✅ Star Citizen commands registered successfully")
+
+class ProfileConfirmationView(discord.ui.View):
+    """View for confirming profile details before verification"""
+    
+    def __init__(self, rsi_handle: str, profile_info: dict):
+        super().__init__(timeout=600)  # 10 minutes
+        self.rsi_handle = rsi_handle
+        self.profile_info = profile_info
+    
+    @discord.ui.button(label="Yes, this is my profile", style=discord.ButtonStyle.primary, emoji="✅")
+    async def confirm_profile(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Confirm profile and start verification process"""
+        await interaction.response.defer(ephemeral=True)
+        
+        try:
+            # Generate verification code
+            import secrets
+            verification_code = f"DISCORD-{secrets.token_hex(4).upper()}"
+            
+            embed = discord.Embed(
+                title="🚀 Star Citizen Verification",
+                description=f"Perfect! Now let's verify your ownership of `{self.rsi_handle}`",
+                color=0x00d4ff
+            )
+            
+            embed.add_field(
+                name="📝 Step 1: Add Code to RSI Profile",
+                value=f"Visit [your RSI profile settings](https://robertsspaceindustries.com/account/settings) and add this code to your biography:\n```{verification_code}```",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="🔍 Step 2: Complete Verification",
+                value="Click the button below once you've updated your profile",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="ℹ️ Requirements",
+                value="• Must be a member of the CARTEL organization\n• Code must be visible in your RSI profile biography\n• Profile must be public",
+                inline=False
+            )
+            
+            view = VerificationView(self.rsi_handle, verification_code)
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error starting verification: {e}")
+            await interaction.followup.send("❌ Error starting verification process", ephemeral=True)
+    
+    @discord.ui.button(label="No, this is not my profile", style=discord.ButtonStyle.secondary, emoji="❌")
+    async def reject_profile(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Reject profile and ask for correct handle"""
+        embed = discord.Embed(
+            title="🔄 Enter Correct RSI Handle",
+            description="Please use the `/verify` command again with your correct RSI handle.",
+            color=0xff9900
+        )
+        
+        embed.add_field(
+            name="Example",
+            value="`/verify your_actual_handle`",
+            inline=False
+        )
+        
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
 class VerificationView(discord.ui.View):
     """View for completing verification"""
