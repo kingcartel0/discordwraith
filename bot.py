@@ -87,7 +87,6 @@ from utils.config_wizard import setup_config_wizard
 import signal
 import atexit
 import time
-import sqlite3
 import psycopg2
 from psycopg2 import extras
 from datetime import datetime, timezone
@@ -756,14 +755,17 @@ def register_persistent_views():
             # Monetization views
             PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0),
             
-            # Casino views (basic) - skip problematic ones
+            # Casino views (basic)
             CasinoMainView(0),
             GameSelectionView(0),
             DepositView(0),
             WithdrawView(0),
             
-            # Skip advanced casino views that need guild_id and user_id
+            # Advanced casino views with error handling
             GlobalLeaderboardView(0),
+            CasinoModeView(0),
+            NotificationPreferencesView(0),
+            LifecycleLogView(0),
             
             # House wallet views  
             HouseWalletView(0),
@@ -1214,49 +1216,13 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             asyncio.create_task(postgresql_city_monitor.start_monitoring())
             logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
             
-            # Setup SQLite-based sticky message system with direct command registration
-            try:
-                from utils.sticky_message_commands_sqlite import StickyCommands
-                sticky_cog = StickyCommands(bot)
-                await bot.add_cog(sticky_cog)
-                logger.info("✅ SQLite sticky message system loaded successfully")
-                logger.info("Sticky commands registered: /sticky, /unstick, /stickstop, /stickstart, /getstickies")
-            except Exception as sticky_error:
-                logger.error(f"Failed to load sticky commands: {sticky_error}")
-                logger.info("🔧 Loading fallback sticky commands directly...")
-                # Add sticky commands directly to bot tree as fallback
-                await add_direct_sticky_commands(bot)
-                
-            # Register ticket commands with direct registration fallback
-            try:
-                if ticket_system:
-                    from utils.ticket_system_sqlite import setup_ticket_commands
-                    await setup_ticket_commands(bot)
-                    logger.info("✅ Ticket commands registered: /ticket-panel, /ticket-config, /ticket-stats")
-                else:
-                    logger.warning("Ticket system not initialized - loading direct ticket commands")
-                    await add_direct_ticket_commands(bot)
-            except Exception as ticket_error:
-                logger.error(f"Failed to register ticket commands: {ticket_error}")
-                logger.info("🔧 Loading fallback ticket commands directly...")
-                await add_direct_ticket_commands(bot)
+            # Setup SQLite-based sticky message system
+            from utils.sticky_message_commands_sqlite import StickyCommands
+            bot.add_cog(StickyCommands(bot))
+            logger.info("✅ SQLite sticky message system loaded successfully")
             
-            # Force start all background systems (city monitoring, server names, price refresh)
-            try:
-                from utils.force_background_start import force_start_all_background_systems
-                await force_start_all_background_systems(bot)
-                logger.info("✅ Background systems force started successfully")
-            except ImportError:
-                logger.warning("Force background start module not found - systems will start normally")
-            
-            # Force command sync after cog loading
-            try:
-                logger.info(f"Bot commands before sync: {len(bot.tree.get_commands())}")
-                synced = await bot.tree.sync()
-                logger.info(f"✅ Forced command sync completed - {len(synced)} commands synced including sticky commands")
-                logger.info(f"Synced commands: {[cmd.name for cmd in synced[:10]]}")  # Show first 10
-            except Exception as e:
-                logger.error(f"Error during forced command sync: {e}")
+            # The on_ready event is not the right place for initialization - systems should be available without startup delays
+            logger.info("Sticky message system initialized with auto-repost functionality")
             
         except Exception as e:
             logger.error(f"Failed to start city monitor: {e}")
@@ -1301,18 +1267,6 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             from utils.tracking_test_commands import TrackingTestCommands
             await bot.add_cog(TrackingTestCommands(bot))
             logger.info("✅ Tracking test commands registered successfully")
-            
-            # Initialize leaderboard system
-            from utils.leaderboard_system import LeaderboardSystem, LeaderboardEvents
-            from utils.leaderboard_commands import LeaderboardCommands
-            global leaderboard_system
-            leaderboard_system = LeaderboardSystem(bot)
-            await leaderboard_system.initialize_database()
-            
-            # Add leaderboard cogs
-            await bot.add_cog(LeaderboardEvents(bot, leaderboard_system))
-            await bot.add_cog(LeaderboardCommands(bot, leaderboard_system))
-            logger.info("✅ Advanced leaderboard system initialized with daily competitions and prizes")
             
             # Initialize test update sender
             from utils.test_update_sender import TestUpdateSender
@@ -1505,16 +1459,18 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     logger.info("Feature management system initialized")
     
     # Initialize ticket system and register premium ticket commands
+    global ticket_system
     try:
-        from utils.ticket_system_sqlite import SQLiteTicketSystem, setup_ticket_commands
-        ticket_system = SQLiteTicketSystem(bot)
-        bot.ticket_system = ticket_system  # Make accessible to bot
+        from utils.premium_ticket_system import setup_premium_ticket_commands
+        setup_premium_ticket_commands(bot)
+        logger.info("Premium ticket commands registered successfully")
         
-        logger.info("SQLite ticket system initialized successfully")
+        # Also initialize the ticket management system
+        from utils.ticket_management import TicketManager
+        ticket_system = TicketManager(bot, DATABASE_URL)
+        logger.info("Ticket management system initialized")
     except Exception as e:
         logger.error(f"Failed to initialize ticket system: {e}")
-        import traceback
-        traceback.print_exc()
         ticket_system = None
     
     # Additional ticket commands registration for compatibility
@@ -4019,87 +3975,8 @@ async def list_animation_themes_command(interaction: discord.Interaction):
     embed.set_footer(text="Use /set-animation-theme to change the active theme")
     await interaction.followup.send(embed=embed)
 
-async def setup_basic_sticky_commands(bot):
-    """Basic sticky commands as fallback"""
-    
-    @bot.tree.command(name="sticky", description="📌 Create a sticky message in this channel (Admin only)")
-    @app_commands.describe(message="The message to make sticky")
-    @app_commands.default_permissions(administrator=True)
-    async def sticky_command(interaction: discord.Interaction, message: str):
-        """Create a sticky message"""
-        try:
-            await interaction.response.defer()
-            
-            # Store in database
-            conn = sqlite3.connect('sticky_messages.db')
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                CREATE TABLE IF NOT EXISTS sticky_messages (
-                    channel_id INTEGER PRIMARY KEY,
-                    content TEXT NOT NULL,
-                    message_id INTEGER,
-                    enabled BOOLEAN DEFAULT TRUE
-                )
-            ''')
-            
-            cursor.execute('''
-                INSERT OR REPLACE INTO sticky_messages (channel_id, content, enabled)
-                VALUES (?, ?, TRUE)
-            ''', (interaction.channel.id, message))
-            
-            conn.commit()
-            conn.close()
-            
-            embed = discord.Embed(
-                title="✅ Sticky Message Created",
-                description=f"Sticky message set for {interaction.channel.mention}",
-                color=0x00FF00
-            )
-            
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            
-        except Exception as e:
-            logger.error(f"Error in sticky command: {e}")
-            await interaction.followup.send("❌ Failed to create sticky message.", ephemeral=True)
-
-    @bot.tree.command(name="unsticky", description="📌 Remove sticky message from this channel (Admin only)")
-    @app_commands.default_permissions(administrator=True)
-    async def unsticky_command(interaction: discord.Interaction):
-        """Remove sticky message"""
-        try:
-            await interaction.response.defer()
-            
-            conn = sqlite3.connect('sticky_messages.db')
-            cursor = conn.cursor()
-            
-            cursor.execute('DELETE FROM sticky_messages WHERE channel_id = ?', (interaction.channel.id,))
-            deleted = cursor.rowcount
-            
-            conn.commit()
-            conn.close()
-            
-            if deleted > 0:
-                embed = discord.Embed(
-                    title="✅ Sticky Message Removed",
-                    description=f"Removed sticky message from {interaction.channel.mention}",
-                    color=0x00FF00
-                )
-            else:
-                embed = discord.Embed(
-                    title="ℹ️ No Sticky Message",
-                    description=f"No sticky message found in {interaction.channel.mention}",
-                    color=0x0099FF
-                )
-            
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            
-        except Exception as e:
-            logger.error(f"Error in unsticky command: {e}")
-            await interaction.followup.send("❌ Failed to remove sticky message.", ephemeral=True)
-
 @bot.tree.command(name="delete-animation-theme", description="🎨 Delete an animation theme from this server")
-@app_commands.describe(theme_name="Name of the theme to delete")
+# @app_commands.describe(theme_name="Name of the theme to delete")
 async def delete_animation_theme_command(interaction: discord.Interaction, theme_name: str):
     """Delete an animation theme from this server"""
     
@@ -4118,7 +3995,7 @@ async def delete_animation_theme_command(interaction: discord.Interaction, theme
     
     # Delete the theme
     success = await theme_manager.delete_theme(
-        guild_id=interaction.guild.id,
+        guild_id=interaction.guild_id,
         theme_name=theme_name
     )
     
@@ -13505,30 +13382,399 @@ async def autopurge_command(
     await interaction.followup.send(embed=embed)
 
 # Old sticky message commands removed - using SQLite StickyCommands cog instead
-        
 
+# Old unsticky command removed - using SQLite StickyCommands cog instead
 
 # ==================== ADDITIONAL MANAGEMENT COMMANDS ====================
 
-# All sticky message commands now handled by SQLite-based StickyCommands cog
-# Loaded in on_ready event
+# Command registration for sticky commands (using proper decorator)
+@bot.tree.command(name="sticky", description="📌 Create a sticky message that stays at the bottom of the channel")
+@app_commands.describe(content="The message content to keep sticky")
+async def sticky_slash_command(interaction: discord.Interaction, content: str):
+    """Create or update a sticky message with database persistence"""
+    await sticky_command(interaction, content)
 
-# Event handlers that don't interfere with new sticky system
-@bot.event
-async def on_guild_join(guild):
-    """Handle guild join events"""
-    logger.info(f"Bot joined guild: {guild.name} (ID: {guild.id})")
+@bot.tree.command(name="unsticky", description="🗑️ Remove the sticky message from this channel")
+async def unsticky_slash_command(interaction: discord.Interaction):
+    """Remove sticky message from channel"""
+    await unsticky_command(interaction)
 
-@bot.event
-async def on_guild_remove(guild):
-    """Handle guild remove events"""
-    logger.info(f"Bot removed from guild: {guild.name} (ID: {guild.id})")
+# Clean up any malformed duplicate code below
+def cleanup_malformed_sticky_code():
+    """This function exists to mark where malformed code was removed"""
+    # The following malformed sticky command code was removed:
+    # - Duplicate unsticky logic mixed with sticky creation
+    # - Improper indentation and structure
+    # - References to undefined variables
+    pass
 
-if __name__ == '__main__':
+# ==================== MINECRAFT REALM CODES COMMANDS ====================
+# (Command already exists at line 2937)
+
+# ==================== LUNAR CLIENT COMMANDS (REMOVED) ====================
+# @bot.tree.command(name="lunar-client", description="[Admin] Manage Lunar Client updates monitoring")
+# @app_commands.describe(
+#     action="Action to perform",
+#     channel="Channel to configure (for set-channel action)"
+# )
+# @app_commands.choices(action=[
+#     app_commands.Choice(name="Set Channel", value="set-channel"),
+#     app_commands.Choice(name="Settings", value="settings"),
+#     app_commands.Choice(name="Test Updates", value="test"),
+#     app_commands.Choice(name="Status", value="status")
+# ])
+# async def lunar_client(interaction: discord.Interaction, action: str, channel: discord.TextChannel = None):
+#     """Unified Lunar Client monitoring command"""
+#     
+    # Check permissions for admin actions
+#     if action in ["set-channel", "settings", "test"] and not interaction.user.guild_permissions.administrator:
+#         await interaction.response.send_message("❌ You need administrator permissions to use this command.", ephemeral=True)
+#         return
+#     
+#     if not lunar_client_monitor:
+#         await interaction.response.send_message("❌ Lunar Client monitor not initialized.", ephemeral=True)
+#         return
+#     
+#     await interaction.response.defer(ephemeral=True)
+#     
+#     try:
+#         if action == "set-channel":
+#             if not channel:
+#                 embed = discord.Embed(
+#                     title="❌ Missing Channel",
+#                     description="Please specify a channel for Lunar Client updates.",
+#                     color=discord.Color.red()
+#                 )
+#                 await interaction.followup.send(embed=embed, ephemeral=True)
+#                 return
+#             
+#             success = lunar_client_monitor.set_updates_channel(interaction.guild_id, channel.id)
+#             
+#             if success:
+#                 embed = discord.Embed(
+#                     title="🌙 Lunar Client Updates Configured",
+#                     description=f"Lunar Client updates will now be sent to {channel.mention}",
+#                     color=discord.Color.from_rgb(139, 69, 255),
+#                     timestamp=discord.utils.utcnow()
+#                 )
+#                 
+#                 embed.add_field(
+#                     name="📋 What You'll Receive",
+#                     value="• 🛒 Shop updates and new items\n• 🔥 Version releases and changelogs\n• 📢 Official announcements\n• 📰 News and community updates",
+#                     inline=False
+#                 )
+#                 
+#                 embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
+#                 embed.set_footer(text="Use '/lunar-client settings' to customize update types")
+#                 
+#                 await interaction.followup.send(embed=embed, ephemeral=True)
+#                 
+                # Send test notification to the channel
+#                 test_embed = discord.Embed(
+#                     title="🌙 Lunar Client Updates Active",
+#                     description="This channel will now receive Lunar Client updates including shop changes, version releases, and announcements.",
+#                     color=discord.Color.from_rgb(139, 69, 255),
+#                     timestamp=discord.utils.utcnow()
+#                 )
+#                 test_embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
+#                 test_embed.set_footer(text="Lunar Client Monitor • Channel Configured")
+#                 
+#                 await channel.send(embed=test_embed)
+#             else:
+#                 embed = discord.Embed(
+#                     title="❌ Configuration Failed",
+#                     description="Failed to configure Lunar Client updates channel.",
+#                     color=discord.Color.red()
+#                 )
+#                 await interaction.followup.send(embed=embed, ephemeral=True)
+#         
+#         elif action == "settings":
+#             config = lunar_client_monitor.get_guild_config(interaction.guild_id)
+#             
+#             embed = discord.Embed(
+#                 title="🌙 Lunar Client Update Settings",
+#                 description=f"Configure update preferences for **{interaction.guild.name}**",
+#                 color=discord.Color.from_rgb(139, 69, 255),
+#                 timestamp=discord.utils.utcnow()
+#             )
+#             
+#             if config and config.get('updates_channel_id'):
+#                 channel = interaction.guild.get_channel(config['updates_channel_id'])
+#                 embed.add_field(
+#                     name="📍 Updates Channel",
+#                     value=channel.mention if channel else "Channel not found",
+#                     inline=False
+#                 )
+#                 
+                # Show current settings with status indicators
+#                 shop_status = "🟢 Enabled" if config.get('shop_updates', True) else "🔴 Disabled"
+#                 version_status = "🟢 Enabled" if config.get('version_updates', True) else "🔴 Disabled"
+#                 announcement_status = "🟢 Enabled" if config.get('announcement_updates', True) else "🔴 Disabled"
+#                 news_status = "🟢 Enabled" if config.get('news_updates', True) else "🔴 Disabled"
+#                 
+#                 embed.add_field(
+#                     name="⚙️ Current Settings",
+#                     value=f"🛒 Shop Updates: {shop_status}\n🔄 Version Updates: {version_status}\n📢 Announcements: {announcement_status}\n📰 News Updates: {news_status}",
+#                     inline=False
+#                 )
+#             else:
+#                 embed.add_field(
+#                     name="⚠️ Not Configured",
+#                     value="Use '/lunar-client set-channel' to configure updates first",
+#                     inline=False
+#                 )
+#             
+#             embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
+#             embed.set_footer(text="Click buttons below to toggle update types")
+#             
+#             view = LunarClientSettingsView(lunar_client_monitor, interaction.guild_id)
+#             await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+#         
+#         elif action == "test":
+#             config = lunar_client_monitor.get_guild_config(interaction.guild_id)
+#             
+#             if not config or not config.get('updates_channel_id'):
+#                 embed = discord.Embed(
+#                     title="⚠️ No Channel Configured",
+#                     description="Please configure an updates channel first using '/lunar-client set-channel'",
+#                     color=discord.Color.orange()
+#                 )
+#                 await interaction.followup.send(embed=embed, ephemeral=True)
+#                 return
+#             
+#             embed = discord.Embed(
+#                 title="🌙 Lunar Client Test Updates",
+#                 description="Send test updates to see how they'll look in your channel",
+#                 color=discord.Color.from_rgb(139, 69, 255),
+#                 timestamp=discord.utils.utcnow()
+#             )
+#             
+#             embed.add_field(
+#                 name="🧪 Available Tests",
+#                 value="• 🛒 Shop update with new/updated items\n• 🔥 Version release with changelog\n• 📢 Official announcement",
+#                 inline=False
+#             )
+#             
+#             channel = interaction.guild.get_channel(config['updates_channel_id'])
+#             embed.add_field(
+#                 name="📍 Target Channel",
+#                 value=channel.mention if channel else "Channel not found",
+#                 inline=False
+#             )
+#             
+#             embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
+#             embed.set_footer(text="Test embeds will be marked as (TEST)")
+#             
+#             view = LunarClientTestView(lunar_client_monitor, interaction.guild_id)
+#             await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+#         
+#         elif action == "status":
+#             config = lunar_client_monitor.get_guild_config(interaction.guild_id)
+#             stats = lunar_client_monitor.get_update_stats(interaction.guild_id)
+#             
+#             embed = discord.Embed(
+#                 title="🌙 Lunar Client Monitor Status",
+#                 color=discord.Color.from_rgb(139, 69, 255),
+#                 timestamp=discord.utils.utcnow()
+#             )
+#             
+            # Configuration status
+#             if config and config.get('updates_channel_id'):
+#                 channel = interaction.guild.get_channel(config['updates_channel_id'])
+#                 config_status = f"✅ Configured\n📍 Channel: {channel.mention if channel else 'Not found'}"
+#             else:
+#                 config_status = "❌ Not configured\nUse '/lunar-client set-channel' to set up"
+#             
+#             embed.add_field(
+#                 name="⚙️ Configuration",
+#                 value=config_status,
+#                 inline=True
+#             )
+#             
+            # Monitoring status
+#             monitor_status = "🟢 Active" if lunar_client_monitor.monitoring_active else "🔴 Inactive"
+#             embed.add_field(
+#                 name="📡 Monitoring",
+#                 value=f"{monitor_status}\nChecking every 5 minutes",
+#                 inline=True
+#             )
+#             
+            # Statistics
+#             embed.add_field(
+#                 name="📊 Statistics",
+#                 value=f"**Total Updates:** {stats['total_updates']}\n**Categories:** {len(stats['by_type'])} tracked",
+#                 inline=True
+#             )
+#             
+            # Update types status
+#             if config:
+#                 type_status = []
+#                 if config.get('shop_updates', True):
+#                     type_status.append("🛒 Shop")
+#                 if config.get('version_updates', True):
+#                     type_status.append("🔄 Versions")
+#                 if config.get('announcement_updates', True):
+#                     type_status.append("📢 Announcements")
+#                 if config.get('news_updates', True):
+#                     type_status.append("📰 News")
+#                 
+#                 enabled_types = " • ".join(type_status) if type_status else "None"
+#                 embed.add_field(
+#                     name="📋 Enabled Update Types",
+#                     value=enabled_types,
+#                     inline=False
+#                 )
+#             
+            # Recent activity
+#             if stats['recent']:
+#                 recent_list = []
+#                 for update_type, title, created_at in stats['recent'][:3]:
+#                     recent_list.append(f"• {update_type.title()}: {title[:30]}...")
+#                 
+#                 embed.add_field(
+#                     name="🕒 Recent Activity",
+#                     value="\n".join(recent_list) if recent_list else "No recent activity",
+#                     inline=False
+#                 )
+#             
+#             embed.set_thumbnail(url="https://lunarclient.com/favicon.ico")
+#             embed.set_footer(text="Lunar Client Monitor • Status Overview")
+#             
+#             await interaction.followup.send(embed=embed, ephemeral=True)
+#             
+#     except Exception as e:
+#         logger.error(f"Error in lunar-client command: {e}")
+#         embed = discord.Embed(
+#             title="❌ Error",
+#             description="An error occurred while processing the Lunar Client command.",
+#             color=discord.Color.red()
+#         )
+#         await interaction.followup.send(embed=embed, ephemeral=True)
+# 
+
+# ==================== MINECRAFT REALM MANAGEMENT ====================
+# 
+# 
+# 
+# ==================== HTTP SERVER FOR DEPLOYMENT ====================
+# 
+async def health_check(request):
+    """Simple health check endpoint for deployment"""
+    return web.Response(text="Discord Bot is running", status=200)
+
+async def bot_status(request):
+    """Bot status endpoint"""
+    guild_count = len(bot.guilds) if bot.is_ready() else 0
+    status = {
+        "status": "online" if bot.is_ready() else "starting",
+        "guilds": guild_count,
+        "user": str(bot.user) if bot.user else "Not logged in"
+    }
+    return web.json_response(status)
+
+async def start_web_server():
+    """Start the web server on port 5000 for deployment recognition"""
+    app = web.Application()
+    app.router.add_get('/', health_check)
+    app.router.add_get('/health', health_check)
+    app.router.add_get('/status', bot_status)
+    
     try:
-        # Get bot token from config
-        bot_token = config.DISCORD_BOT_TOKEN
-        bot.run(bot_token)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, '0.0.0.0', 5001)
+        await site.start()
+        logger.info("Web server started on port 5001 for deployment recognition")
+        return runner
     except Exception as e:
-        logger.error(f"Critical error starting bot: {e}")
+        logger.error(f"Web server error: {e}")
+        return None
+
+# ==================== MAIN EXECUTION ====================
+
+async def main():
+    """Main async function to start both web server and bot"""
+    # Start web server for deployment recognition
+    web_runner = await start_web_server()
+    
+    # Get bot token from environment
+    token = os.getenv("DISCORD_BOT_TOKEN")
+    if not token:
+        logger.error("DISCORD_BOT_TOKEN environment variable not set!")
+        exit(1)
+    
+    # Initialize PostgreSQL databases before starting bot
+    try:
+        logger.info("Initializing PostgreSQL databases...")
+        
+        # Test database connection first
+        import psycopg2
+        with psycopg2.connect(DATABASE_URL) as test_conn:
+            with test_conn.cursor() as cursor:
+                cursor.execute("SELECT 1;")
+                logger.info("Database connection successful")
+        
+        # Initialize monetization system database
+        from utils.monetization import MonetizationSystem
+        monetization_init = MonetizationSystem()
+        logger.info("Monetization database initialized")
+        
+        # Initialize licensing system database
+        from utils.licensing import LicensingSystem
+        licensing_init = LicensingSystem()
+        logger.info("Licensing database initialized")
+        
+    except Exception as e:
+        logger.error(f"Failed to initialize databases: {e}")
+        logger.error("Bot will start but database features may not work properly")
+        # Continue anyway - some features might still work
+    
+    # Initialize comprehensive Star Citizen database and commands
+    try:
+        logger.info("🚀 Initializing comprehensive Star Citizen database...")
+        sc_db_success = await comprehensive_sc_db(bot).initialize()
+        if sc_db_success:
+            logger.info("✅ Comprehensive Star Citizen database initialized successfully")
+            
+            # Setup Star Citizen commands
+            setup_sc_commands(bot)
+            logger.info("🎮 Star Citizen commands registered successfully")
+        else:
+            logger.warning("⚠️ Star Citizen database failed to initialize")
+    except Exception as e:
+        logger.error(f"Error initializing SC database: {e}")
+    
+    try:
+        await bot.start(token)
+        
+        # Force sync all commands after bot is ready to ensure 100+ commands are registered
+        if bot.is_ready():
+            try:
+                logger.info("🔄 Force syncing all slash commands to ensure complete registration...")
+                synced = await bot.tree.sync()
+                logger.info(f"✅ Successfully synced {len(synced)} slash commands globally")
+                
+                # Log all synced commands for verification
+                for i, command in enumerate(synced, 1):
+                    logger.info(f"Synced command {i}: {command.name}")
+                    
+            except Exception as e:
+                logger.error(f"❌ Failed to force sync commands: {e}")
+    except discord.LoginFailure:
+        logger.error("Invalid bot token provided!")
+        sys.exit(1)
+    except Exception as e:
+        logger.error(f"Failed to start bot: {str(e)}")
+        sys.exit(1)
+    finally:
+        if web_runner:
+            await web_runner.cleanup()
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logger.info("Bot shutdown requested")
+    except Exception as e:
+        logger.error(f"Critical error: {e}")
         sys.exit(1)

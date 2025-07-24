@@ -127,6 +127,9 @@ class SimpleBot(commands.Bot):
     async def handle_sticky(self, interaction: discord.Interaction, message: str):
         """Handle sticky command"""
         try:
+            # Respond immediately to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+            
             conn = sqlite3.connect("sticky_messages.db")
             cursor = conn.cursor()
             
@@ -146,16 +149,25 @@ class SimpleBot(commands.Bot):
             )
             embed.add_field(name="Message", value=message, inline=False)
             
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
             logger.info(f"Sticky created in channel {interaction.channel.id}")
             
         except Exception as e:
             logger.error(f"Sticky error: {e}")
-            await interaction.response.send_message("❌ Error creating sticky message", ephemeral=True)
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("❌ Error creating sticky message", ephemeral=True)
+                else:
+                    await interaction.followup.send("❌ Error creating sticky message", ephemeral=True)
+            except:
+                pass
     
     async def handle_unsticky(self, interaction: discord.Interaction):
         """Handle unsticky command"""
         try:
+            # Respond immediately to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+            
             conn = sqlite3.connect("sticky_messages.db")
             cursor = conn.cursor()
             
@@ -178,15 +190,23 @@ class SimpleBot(commands.Bot):
                     color=0xffaa00
                 )
             
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
             
         except Exception as e:
             logger.error(f"Unsticky error: {e}")
-            await interaction.response.send_message("❌ Error removing sticky message", ephemeral=True)
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("❌ Error removing sticky message", ephemeral=True)
+                else:
+                    await interaction.followup.send("❌ Error removing sticky message", ephemeral=True)
+            except:
+                pass
     
     async def handle_stickstop(self, interaction: discord.Interaction):
         """Handle stickstop command"""
         try:
+            await interaction.response.defer(ephemeral=True)
+            
             conn = sqlite3.connect("sticky_messages.db")
             cursor = conn.cursor()
             
@@ -209,15 +229,23 @@ class SimpleBot(commands.Bot):
                     color=0xffaa00
                 )
             
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
             
         except Exception as e:
             logger.error(f"Stickstop error: {e}")
-            await interaction.response.send_message("❌ Error pausing sticky messages", ephemeral=True)
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("❌ Error pausing sticky messages", ephemeral=True)
+                else:
+                    await interaction.followup.send("❌ Error pausing sticky messages", ephemeral=True)
+            except:
+                pass
     
     async def handle_stickstart(self, interaction: discord.Interaction):
         """Handle stickstart command"""
         try:
+            await interaction.response.defer(ephemeral=True)
+            
             conn = sqlite3.connect("sticky_messages.db")
             cursor = conn.cursor()
             
@@ -240,15 +268,23 @@ class SimpleBot(commands.Bot):
                     color=0xffaa00
                 )
             
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
             
         except Exception as e:
             logger.error(f"Stickstart error: {e}")
-            await interaction.response.send_message("❌ Error resuming sticky messages", ephemeral=True)
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("❌ Error resuming sticky messages", ephemeral=True)
+                else:
+                    await interaction.followup.send("❌ Error resuming sticky messages", ephemeral=True)
+            except:
+                pass
     
     async def handle_ticket_panel(self, interaction: discord.Interaction, title: str, description: str):
         """Handle ticket panel command"""
         try:
+            await interaction.response.defer(ephemeral=True)
+            
             conn = sqlite3.connect("ticket_system.db")
             cursor = conn.cursor()
             
@@ -269,27 +305,47 @@ class SimpleBot(commands.Bot):
             embed.add_field(name="Title", value=title, inline=False)
             embed.add_field(name="Description", value=description, inline=False)
             
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
             
         except Exception as e:
             logger.error(f"Ticket panel error: {e}")
-            await interaction.response.send_message("❌ Error creating ticket panel", ephemeral=True)
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("❌ Error creating ticket panel", ephemeral=True)
+                else:
+                    await interaction.followup.send("❌ Error creating ticket panel", ephemeral=True)
+            except:
+                pass
     
     async def handle_ticket_config(self, interaction: discord.Interaction):
         """Handle ticket config command"""
-        embed = discord.Embed(
-            title="🎫 Ticket System Configuration",
-            description="Ticket system is operational",
-            color=0x00ff41
-        )
-        embed.add_field(name="Status", value="✅ Active", inline=True)
-        embed.add_field(name="Database", value="✅ Connected", inline=True)
-        
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        try:
+            await interaction.response.defer(ephemeral=True)
+            
+            embed = discord.Embed(
+                title="🎫 Ticket System Configuration",
+                description="Ticket system is operational",
+                color=0x00ff41
+            )
+            embed.add_field(name="Status", value="✅ Active", inline=True)
+            embed.add_field(name="Database", value="✅ Connected", inline=True)
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        except Exception as e:
+            logger.error(f"Ticket config error: {e}")
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("❌ Error accessing ticket configuration", ephemeral=True)
+                else:
+                    await interaction.followup.send("❌ Error accessing ticket configuration", ephemeral=True)
+            except:
+                pass
     
     async def handle_ticket_stats(self, interaction: discord.Interaction):
         """Handle ticket stats command"""
         try:
+            await interaction.response.defer(ephemeral=True)
+            
             conn = sqlite3.connect("ticket_system.db")
             cursor = conn.cursor()
             
@@ -309,11 +365,17 @@ class SimpleBot(commands.Bot):
             embed.add_field(name="Open Tickets", value=str(open_tickets), inline=True)
             embed.add_field(name="Closed Tickets", value=str(total - open_tickets), inline=True)
             
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True)
             
         except Exception as e:
             logger.error(f"Ticket stats error: {e}")
-            await interaction.response.send_message("❌ Error getting ticket statistics", ephemeral=True)
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("❌ Error getting ticket statistics", ephemeral=True)
+                else:
+                    await interaction.followup.send("❌ Error getting ticket statistics", ephemeral=True)
+            except:
+                pass
 
 async def main():
     """Run simple bot"""

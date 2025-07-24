@@ -42,6 +42,13 @@ class LootboxCommands:
                 pass
             return
 
+        # Ensure cache cleaning is started if not already
+        try:
+            if not self.lootbox_system.cache_clean_started:
+                self.lootbox_system.start_cache_cleaning()
+        except Exception as e:
+            print(f"Cache cleaning start error (non-critical): {e}")
+
         try:
             if action == "open":
                 await self.handle_open_lootbox(interaction, lootbox_name)
