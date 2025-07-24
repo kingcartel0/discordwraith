@@ -103,8 +103,15 @@ class LootboxSystem:
 
         self.init_database()
 
-        # Start aggressive cache cleaning task
-        self.start_cache_cleaning()
+        # Cache cleaning will be started later when event loop is available
+        self.cache_clean_started = False
+        
+        # Try to start cache cleaning if event loop is available
+        try:
+            self.start_cache_cleaning()
+        except RuntimeError:
+            # No event loop available yet, will start later
+            pass
 
     def _safe_json_loads(self, json_str):
         """Safely parse JSON string with error handling"""
@@ -159,8 +166,13 @@ class LootboxSystem:
 
     def start_cache_cleaning(self):
         """Start the aggressive 60-second cache cleaning task"""
-        if self.cache_clean_task is None:
-            self.cache_clean_task = asyncio.create_task(self.cache_clean_loop())
+        try:
+            if self.cache_clean_task is None and not self.cache_clean_started:
+                self.cache_clean_task = asyncio.create_task(self.cache_clean_loop())
+                self.cache_clean_started = True
+        except RuntimeError:
+            # No event loop available, skip cache cleaning for now
+            pass
 
     async def cache_clean_loop(self):
         """Aggressive cache cleaning loop that runs every 60 seconds"""
