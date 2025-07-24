@@ -1207,11 +1207,13 @@ async def sync_slash_commands():
                     retry_after = int(e.response.headers.get('retry-after', '60'))
                     logger.warning(f"⏳ Rate limited - scheduling retry in {retry_after} seconds")
                     
-                    # EMERGENCY: If rate limit is over 200 seconds, skip sync immediately
-                    if retry_after > 200:
+                    # EMERGENCY: If rate limit is over 100 seconds, skip sync immediately
+                    if retry_after > 100:
                         logger.error(f"🚨 EMERGENCY: Initial rate limit too high ({retry_after}s) - BYPASSING SYNC")
+                        logger.error("🚨 FORCING IMMEDIATE BACKGROUND SYSTEM STARTUP")
                         logger.info("🔄 Initializing background systems without command sync...")
-                        asyncio.create_task(initialize_on_ready())
+                        # Force immediate background startup
+                        asyncio.create_task(emergency_background_startup())
                         return  # Exit sync process completely
                     else:
                         # Only schedule ONE retry to prevent loops
@@ -1234,8 +1236,8 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         await initialize_on_ready()
         return
     
-    # EMERGENCY: If delay is over 200 seconds (3.3 minutes), skip sync entirely
-    if delay_seconds > 200:
+    # EMERGENCY: If delay is over 100 seconds (1.7 minutes), skip sync entirely
+    if delay_seconds > 100:
         logger.error(f"🚨 EMERGENCY: Rate limit delay too high ({delay_seconds}s) - SKIPPING COMMAND SYNC")
         logger.error("🚨 Commands will not be synced to avoid extended rate limits")
         logger.info("🔄 Initializing background systems without command sync...")
@@ -1259,8 +1261,8 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             # Apply exponential backoff: multiply delay by 1.5
             new_delay = min(retry_after * 1.5, 600)  # Cap at 10 minutes
             
-            # EMERGENCY: If new delay is over 200 seconds, give up on sync
-            if new_delay > 200:
+            # EMERGENCY: If new delay is over 100 seconds, give up on sync
+            if new_delay > 100:
                 logger.error(f"🚨 EMERGENCY: Next retry delay too high ({new_delay}s) - GIVING UP ON SYNC")
                 logger.info("🔄 Initializing background systems without command sync...")
                 await initialize_on_ready()
@@ -1658,6 +1660,45 @@ async def attempt_command_sync():
         logger.error(f"❌ Background sync error: {e}")
         
     logger.info("🎯 Background command sync attempt completed")
+
+async def emergency_background_startup():
+    """Emergency background system startup when rate limited"""
+    logger.error("🚨 EMERGENCY BACKGROUND STARTUP ACTIVATED")
+    
+    try:
+        # Force immediate initialization
+        await initialize_on_ready()
+        logger.info("✅ Emergency initialization completed")
+        
+        # Double-check with force start
+        await force_start_background_systems()
+        logger.info("✅ Emergency force start completed")
+        
+    except Exception as e:
+        logger.error(f"❌ Emergency startup failed: {e}")
+        
+        # Last resort: direct system startup
+        try:
+            logger.error("🚨 LAST RESORT: Direct system startup")
+            
+            # Direct city monitor startup
+            from utils.postgresql_city_monitor import PostgreSQLCityMonitor
+            city_monitor = PostgreSQLCityMonitor(bot)
+            await city_monitor.start_monitoring()
+            bot.postgresql_city_monitor = city_monitor
+            logger.info("✅ Direct city monitoring started")
+            
+            # Direct server name manager startup
+            from utils.server_name_manager import ServerNameManager
+            server_manager = ServerNameManager(bot, bot.guild_config_db)
+            await server_manager.start_rotation_system()
+            bot.server_name_manager = server_manager
+            logger.info("✅ Direct server name rotation started")
+            
+            logger.error("🎯 EMERGENCY DIRECT STARTUP COMPLETED")
+            
+        except Exception as direct_error:
+            logger.error(f"❌ Direct startup also failed: {direct_error}")
     
     # Note: Lootbox, leaderboard, and Star Citizen systems are now initialized during ticket setup above
     
