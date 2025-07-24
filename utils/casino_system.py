@@ -8,8 +8,8 @@ import aiohttp
 import json
 import logging
 import random
-import sqlite3
 from .currency_config import CurrencyConfig
+from .database_connection import db_manager
 import time
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
@@ -23,8 +23,6 @@ class CryptoCasinoSystem:
     """Advanced cryptocurrency casino with real blockchain integration"""
     
     def __init__(self):
-        self.db_path = "casino.db"
-        self.auth_db_path = "casino_auth.db"  # Separate database for authorization
         self.init_database()
         self.init_auth_database()
         
