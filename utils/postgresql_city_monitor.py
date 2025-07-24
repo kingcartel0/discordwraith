@@ -633,14 +633,62 @@ class PostgreSQLCityMonitor:
         }
             
     async def fetch_airport_data(self, city: Dict) -> Optional[Dict]:
-        """Fetch airport information (mock implementation - replace with real API)"""
-        # This would integrate with a real flight API like FlightAware, AviationStack, etc.
-        # For now, return mock data structure
+        """Fetch real airport information from AviationStack API"""
+        try:
+            aviationstack_key = os.getenv('AVIATIONSTACK_API_KEY')
+            if not aviationstack_key:
+                logger.warning("No AviationStack API key found, using fallback data")
+                return self.get_fallback_airport_data(city)
+            
+            airport_code = city['airport_code']
+            
+            # Fetch departures
+            dep_url = f"http://api.aviationstack.com/v1/flights?access_key={aviationstack_key}&dep_iata={airport_code}&limit=50"
+            arr_url = f"http://api.aviationstack.com/v1/flights?access_key={aviationstack_key}&arr_iata={airport_code}&limit=50"
+            
+            if self.session:
+                async with self.session.get(dep_url) as dep_response:
+                    if dep_response.status == 200:
+                        dep_data = await dep_response.json()
+                        departures = dep_data.get('data', [])
+                        
+                async with self.session.get(arr_url) as arr_response:
+                    if arr_response.status == 200:
+                        arr_data = await arr_response.json()
+                        arrivals = arr_data.get('data', [])
+                        
+                # Count delays (flights delayed by more than 30 minutes)
+                delayed_deps = sum(1 for flight in departures 
+                                 if flight.get('departure', {}).get('delay') is not None 
+                                 and flight.get('departure', {}).get('delay', 0) > 30)
+                delayed_arrs = sum(1 for flight in arrivals 
+                                 if flight.get('arrival', {}).get('delay') is not None 
+                                 and flight.get('arrival', {}).get('delay', 0) > 30)
+                
+                logger.info(f"✈️ Real airport data for {airport_code}: {len(departures)} deps, {len(arrivals)} arrs, {delayed_deps + delayed_arrs} delays")
+                
+                return {
+                    'departures': len(departures),
+                    'arrivals': len(arrivals),
+                    'delays': delayed_deps + delayed_arrs,
+                    'last_updated': datetime.now(timezone.utc).isoformat(),
+                    'source': 'AviationStack'
+                }
+            else:
+                return self.get_fallback_airport_data(city)
+                
+        except Exception as e:
+            logger.warning(f"AviationStack API error for {city['name']}: {e}, using fallback")
+            return self.get_fallback_airport_data(city)
+            
+    def get_fallback_airport_data(self, city: Dict) -> Dict:
+        """Fallback airport data when API fails"""
         return {
             'departures': 24,
             'arrivals': 28,
             'delays': 3,
-            'last_updated': datetime.now(timezone.utc).isoformat()
+            'last_updated': datetime.now(timezone.utc).isoformat(),
+            'source': 'Estimated'
         }
         
     async def cache_weather_data(self, city_name: str, weather_data: Dict, airport_data: Optional[Dict]):
@@ -730,13 +778,25 @@ class PostgreSQLCityMonitor:
                 inline=True
             )
             
-            # Airport status
-            airport_status = "Operational" if airport_data and airport_data.get('delays', 0) < 5 else "Some delays"
-            embed.add_field(
-                name="✅ **Airport**",
-                value=f"({city['airport_code']})\n{airport_status}",
-                inline=True
-            )
+            # Airport status with real data source indicator
+            if airport_data:
+                airport_status = "Operational" if airport_data.get('delays', 0) < 5 else "Some delays"
+                data_source = "🌐 Live" if airport_data.get('source') == 'AviationStack' else "📊 Est."
+                departures = airport_data.get('departures', 0)
+                arrivals = airport_data.get('arrivals', 0)
+                delays = airport_data.get('delays', 0)
+                
+                embed.add_field(
+                    name=f"✈️ **Airport** {data_source}",
+                    value=f"({city['airport_code']}) {airport_status}\n📤 {departures} deps • 📥 {arrivals} arrs\n⚠️ {delays} delays",
+                    inline=True
+                )
+            else:
+                embed.add_field(
+                    name="✅ **Airport**",
+                    value=f"({city['airport_code']})\nOperational",
+                    inline=True
+                )
             
             # Add Links section with new Quick Links
             embed.add_field(
