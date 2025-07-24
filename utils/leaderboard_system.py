@@ -5,7 +5,8 @@ Advanced Leaderboard System - Track messages, voice activity, daily competitions
 
 import discord
 from discord.ext import commands, tasks
-import asyncpg
+import psycopg2
+from psycopg2 import extras
 import asyncio
 import os
 from datetime import datetime, timedelta, time
@@ -33,39 +34,34 @@ class LeaderboardSystem:
             'voice_minute': 2
         }
         
-    async def initialize_database(self):
-        """Initialize PostgreSQL connection"""
+    def get_db_connection(self):
+        """Get database connection"""
         try:
-            self.db = await asyncpg.connect(os.getenv("DATABASE_URL"))
-            logger.info("✅ Leaderboard database connection established")
-            
-            # Start background tasks
-            if not self.daily_leaderboard_task.is_running():
-                self.daily_leaderboard_task.start()
-            if not self.activity_tracker.is_running():
-                self.activity_tracker.start()
-                
-            logger.info("✅ Leaderboard background tasks started")
-            return True
+            return psycopg2.connect(os.getenv("DATABASE_URL"))
         except Exception as e:
-            logger.error(f"Failed to connect to leaderboard database: {e}")
-            return False
+            logger.error(f"Database connection error: {e}")
+            return None
     
     async def track_message(self, guild_id: int, user_id: int):
         """Track a user's message activity"""
         try:
-            await self.db.execute("""
-                INSERT INTO user_activity (guild_id, user_id, date, message_count, last_message_at)
-                VALUES ($1, $2, CURRENT_DATE, 1, CURRENT_TIMESTAMP)
-                ON CONFLICT (guild_id, user_id, date)
+            conn = self.get_db_connection()
+            if not conn:
+                return
+                
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO leaderboard_stats (guild_id, user_id, date, message_count, points)
+                VALUES (%s, %s, CURRENT_DATE, 1, %s)
+                ON CONFLICT (user_id, guild_id, date)
                 DO UPDATE SET 
-                    message_count = user_activity.message_count + 1,
-                    last_message_at = CURRENT_TIMESTAMP,
-                    updated_at = CURRENT_TIMESTAMP
-            """, guild_id, user_id)
+                    message_count = leaderboard_stats.message_count + 1,
+                    points = leaderboard_stats.points + %s
+            """, (guild_id, user_id, self.point_values['message'], self.point_values['message']))
             
-            # Award points for message
-            await self.add_user_points(guild_id, user_id, self.point_values['message'])
+            conn.commit()
+            cursor.close()
+            conn.close()
             
         except Exception as e:
             logger.error(f"Error tracking message for user {user_id}: {e}")
@@ -73,59 +69,127 @@ class LeaderboardSystem:
     async def track_voice_time(self, guild_id: int, user_id: int, minutes: int):
         """Track a user's voice activity"""
         try:
-            await self.db.execute("""
-                INSERT INTO user_activity (guild_id, user_id, date, voice_time_minutes, last_voice_leave)
-                VALUES ($1, $2, CURRENT_DATE, $3, CURRENT_TIMESTAMP)
-                ON CONFLICT (guild_id, user_id, date)
+            conn = self.get_db_connection()
+            if not conn:
+                return
+                
+            cursor = conn.cursor()
+            points = minutes * self.point_values['voice_minute']
+            cursor.execute("""
+                INSERT INTO leaderboard_stats (guild_id, user_id, date, voice_time_minutes, points)
+                VALUES (%s, %s, CURRENT_DATE, %s, %s)
+                ON CONFLICT (user_id, guild_id, date)
                 DO UPDATE SET 
-                    voice_time_minutes = user_activity.voice_time_minutes + $3,
-                    last_voice_leave = CURRENT_TIMESTAMP,
-                    updated_at = CURRENT_TIMESTAMP
-            """, guild_id, user_id, minutes)
+                    voice_time_minutes = leaderboard_stats.voice_time_minutes + %s,
+                    points = leaderboard_stats.points + %s
+            """, (guild_id, user_id, minutes, points, minutes, points))
             
-            # Award points for voice time
-            await self.add_user_points(guild_id, user_id, minutes * self.point_values['voice_minute'])
+            conn.commit()
+            cursor.close()
+            conn.close()
             
         except Exception as e:
             logger.error(f"Error tracking voice time for user {user_id}: {e}")
     
-    async def add_user_points(self, guild_id: int, user_id: int, points: int):
-        """Add points to user's total"""
+    async def get_daily_leaderboard(self, guild_id: int, date=None):
+        """Get daily leaderboard data"""
         try:
-            await self.db.execute("""
-                INSERT INTO user_points (guild_id, user_id, total_points)
-                VALUES ($1, $2, $3)
-                ON CONFLICT (guild_id, user_id)
-                DO UPDATE SET 
-                    total_points = user_points.total_points + $3,
-                    last_updated = CURRENT_TIMESTAMP
-            """, guild_id, user_id, points)
-        except Exception as e:
-            logger.error(f"Error adding points for user {user_id}: {e}")
-    
-    async def get_daily_top_users(self, guild_id: int, date: datetime = None) -> Dict:
-        """Get top users for a specific date"""
-        if date is None:
-            date = datetime.now().date()
-        
-        try:
-            # Get top talkers
-            top_talkers = await self.db.fetch("""
-                SELECT user_id, message_count
-                FROM user_activity
-                WHERE guild_id = $1 AND date = $2
-                ORDER BY message_count DESC
-                LIMIT 3
-            """, guild_id, date)
+            conn = self.get_db_connection()
+            if not conn:
+                return {'top_talkers': [], 'top_voice': []}
+                
+            cursor = conn.cursor(cursor_factory=extras.RealDictCursor)
             
-            # Get top voice users
-            top_voice = await self.db.fetch("""
-                SELECT user_id, voice_time_minutes
-                FROM user_activity
-                WHERE guild_id = $1 AND date = $2
+            if date is None:
+                date = datetime.now().date()
+            
+            # Top message senders
+            cursor.execute("""
+                SELECT user_id, message_count, points
+                FROM leaderboard_stats
+                WHERE guild_id = %s AND date = %s AND message_count > 0
+                ORDER BY message_count DESC
+                LIMIT 10
+            """, (guild_id, date))
+            top_talkers = cursor.fetchall()
+            
+            # Top voice users
+            cursor.execute("""
+                SELECT user_id, voice_time_minutes, points
+                FROM leaderboard_stats
+                WHERE guild_id = %s AND date = %s AND voice_time_minutes > 0
                 ORDER BY voice_time_minutes DESC
-                LIMIT 3
-            """, guild_id, date)
+                LIMIT 10
+            """, (guild_id, date))
+            top_voice = cursor.fetchall()
+            
+            cursor.close()
+            conn.close()
+            
+            return {
+                'top_talkers': top_talkers,
+                'top_voice': top_voice,
+                'date': date
+            }
+            
+        except Exception as e:
+            logger.error(f"Error getting daily leaderboard: {e}")
+            return {'top_talkers': [], 'top_voice': []}
+    
+    async def get_user_stats(self, guild_id: int, user_id: int):
+        """Get user statistics"""
+        try:
+            conn = self.get_db_connection()
+            if not conn:
+                return {}
+                
+            cursor = conn.cursor(cursor_factory=extras.RealDictCursor)
+            
+            # Today's stats
+            cursor.execute("""
+                SELECT message_count, voice_time_minutes, points
+                FROM leaderboard_stats
+                WHERE guild_id = %s AND user_id = %s AND date = CURRENT_DATE
+            """, (guild_id, user_id))
+            today_stats = cursor.fetchone() or {'message_count': 0, 'voice_time_minutes': 0, 'points': 0}
+            
+            # Medal counts
+            cursor.execute("""
+                SELECT medal_type, COUNT(*) as count
+                FROM leaderboard_medals
+                WHERE guild_id = %s AND user_id = %s
+                GROUP BY medal_type
+            """, (guild_id, user_id))
+            medals = cursor.fetchall()
+            
+            # Total points
+            cursor.execute("""
+                SELECT SUM(points) as total_points
+                FROM leaderboard_stats
+                WHERE guild_id = %s AND user_id = %s
+            """, (guild_id, user_id))
+            total_points = cursor.fetchone()['total_points'] or 0
+            
+            cursor.close()
+            conn.close()
+            
+            medal_counts = {'gold': 0, 'silver': 0, 'bronze': 0}
+            for medal in medals:
+                medal_counts[medal['medal_type']] = medal['count']
+            
+            return {
+                'today_messages': today_stats['message_count'],
+                'today_voice_minutes': today_stats['voice_time_minutes'],
+                'today_points': today_stats['points'],
+                'total_points': total_points,
+                'gold_medals': medal_counts['gold'],
+                'silver_medals': medal_counts['silver'],
+                'bronze_medals': medal_counts['bronze']
+            }
+            
+        except Exception as e:
+            logger.error(f"Error getting user stats: {e}")
+            return {}
             
             return {
                 'date': date,
