@@ -630,8 +630,21 @@ class VerificationPanelView(discord.ui.View):
     @discord.ui.button(label="Start Verification", style=discord.ButtonStyle.primary, emoji="🚀", custom_id="start_verification")
     async def start_verification(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Start verification process"""
-        modal = RSIHandleModal()
-        await interaction.response.send_modal(modal)
+        try:
+            # Check if interaction is already acknowledged
+            if interaction.response.is_done():
+                logger.warning("Interaction already acknowledged, using followup")
+                modal = RSIHandleModal()
+                await interaction.followup.send_modal(modal)
+            else:
+                modal = RSIHandleModal()
+                await interaction.response.send_modal(modal)
+        except discord.HTTPException as e:
+            logger.error(f"HTTPException in start_verification: {e}")
+            if not interaction.response.is_done():
+                await interaction.response.send_message("❌ Error starting verification. Please try again.", ephemeral=True)
+            else:
+                await interaction.followup.send("❌ Error starting verification. Please try again.", ephemeral=True)
 
 class RSIHandleModal(discord.ui.Modal):
     """Modal for collecting RSI handle"""
