@@ -1518,56 +1518,55 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         server_name_manager.bot = bot
     # Force start background systems using the dedicated force starter
     logger.info("🚀 STARTING ALL BACKGROUND SYSTEMS VIA FORCE STARTER...")
+    
+    # Store tasks globally to prevent garbage collection
+    global background_tasks
+    background_tasks = []
+    
     try:
-        from utils.force_background_start import BackgroundTaskForcer
-        task_forcer = BackgroundTaskForcer(bot, guild_config_db)
-        await task_forcer.force_start_all_systems()
-        logger.info("✅ All background systems started successfully via force starter")
+        # Start server name rotation and price refresh system
+        logger.info("🚀 FORCE STARTING: Server name rotation and price refresh...")
+        await server_name_manager.start_rotation_system()
+        logger.info("✅ Server name rotation system started - rotation and price refresh active")
+        
+        # Initialize city monitoring system  
+        logger.info("🌍 FORCE STARTING: City monitoring...")
+        if postgresql_city_monitor:
+            await postgresql_city_monitor.start_monitoring()
+            logger.info("✅ City monitoring system started - cities will rotate every 4 minutes with Aviation Stack API")
+        else:
+            logger.error("❌ PostgreSQL city monitor not initialized")
+            
+        # Initialize Enhanced Lunar Client Tracker
+        logger.info("🌙 FORCE STARTING: Enhanced Lunar Client Tracker...")
+        try:
+            from utils.enhanced_lunar_tracker import EnhancedLunarTracker
+            enhanced_lunar_tracker = EnhancedLunarTracker(bot)
+            await enhanced_lunar_tracker.initialize()
+            task = asyncio.create_task(enhanced_lunar_tracker.start_monitoring())
+            background_tasks.append(task)
+            logger.info("✅ Enhanced Lunar Client Tracker started - monitoring shop items and updates")
+        except Exception as e:
+            logger.error(f"❌ Failed to start Enhanced Lunar Client Tracker: {e}")
+            
+        # Initialize Star Citizen Update Tracker
+        logger.info("🚀 FORCE STARTING: Star Citizen Update Tracker...")
+        try:
+            from utils.sc_update_tracker import SCUpdateTracker
+            sc_update_tracker = SCUpdateTracker(bot)
+            await sc_update_tracker.initialize()
+            task = asyncio.create_task(sc_update_tracker.start_monitoring())
+            background_tasks.append(task)
+            logger.info("✅ Star Citizen Update Tracker started - monitoring Comm-Links and updates")
+        except Exception as e:
+            logger.error(f"❌ Failed to start Star Citizen Update Tracker: {e}")
+            
+        logger.info("✅ All background systems started successfully")
+            
     except Exception as e:
-        logger.error(f"❌ Error starting background systems via force starter: {e}")
+        logger.error(f"❌ Error starting background systems: {e}")
         import traceback
         traceback.print_exc()
-        
-        # Fallback to individual initialization
-        logger.info("🔄 Attempting fallback individual system initialization...")
-        try:
-            # Start server name rotation and price refresh system
-            logger.info("🚀 FALLBACK: Starting server name rotation...")
-            await server_name_manager.start_rotation_system()
-            logger.info("✅ Server name rotation system started - rotation and price refresh active")
-            
-            # Initialize city monitoring system  
-            logger.info("🌍 FALLBACK: Starting city monitoring...")
-            if postgresql_city_monitor:
-                await postgresql_city_monitor.start_monitoring()
-                logger.info("✅ City monitoring system started - cities will rotate every 4 minutes with Aviation Stack API")
-            else:
-                logger.error("❌ PostgreSQL city monitor not initialized")
-                
-            # Initialize Enhanced Lunar Client Tracker
-            logger.info("🌙 FALLBACK: Starting Enhanced Lunar Client Tracker...")
-            try:
-                from utils.enhanced_lunar_tracker import EnhancedLunarTracker
-                enhanced_lunar_tracker = EnhancedLunarTracker(bot)
-                await enhanced_lunar_tracker.initialize()
-                asyncio.create_task(enhanced_lunar_tracker.start_monitoring())
-                logger.info("✅ Enhanced Lunar Client Tracker started - monitoring shop items and updates")
-            except Exception as e:
-                logger.error(f"❌ Failed to start Enhanced Lunar Client Tracker: {e}")
-                
-            # Initialize Star Citizen Update Tracker
-            logger.info("🚀 FALLBACK: Starting Star Citizen Update Tracker...")
-            try:
-                from utils.sc_update_tracker import SCUpdateTracker
-                sc_update_tracker = SCUpdateTracker(bot)
-                await sc_update_tracker.initialize()
-                asyncio.create_task(sc_update_tracker.start_monitoring())
-                logger.info("✅ Star Citizen Update Tracker started - monitoring Comm-Links and updates")
-            except Exception as e:
-                logger.error(f"❌ Failed to start Star Citizen Update Tracker: {e}")
-                
-        except Exception as fallback_error:
-            logger.error(f"❌ Fallback initialization also failed: {fallback_error}")
         
     logger.info("🎯 BACKGROUND TASK INITIALIZATION COMPLETE")
     
