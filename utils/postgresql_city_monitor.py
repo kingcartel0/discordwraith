@@ -199,7 +199,7 @@ class PostgreSQLCityMonitor:
         self.current_city_index = 0
         self.last_update_time = 0
         self.data_update_interval = 120  # 2 minutes
-        self.city_rotation_interval = 240  # 4 minutes (faster rotation for testing)
+        self.city_rotation_interval = 120  # 2 minutes (very fast rotation for testing)
         
         # Color schemes based on time - Expanded for all 21 cities
         self.day_colors = {
