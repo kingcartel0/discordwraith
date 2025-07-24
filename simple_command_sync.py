@@ -293,7 +293,8 @@ class SimpleBot(commands.Bot):
     async def handle_ticket_panel(self, interaction: discord.Interaction, title: str, description: str):
         """Handle ticket panel command"""
         try:
-            await interaction.response.defer(ephemeral=True)
+            # Respond immediately to prevent timeout
+            await interaction.response.send_message("Creating ticket panel...", ephemeral=True)
             
             conn = sqlite3.connect("ticket_system.db")
             cursor = conn.cursor()
@@ -307,15 +308,20 @@ class SimpleBot(commands.Bot):
             conn.commit()
             conn.close()
             
-            embed = discord.Embed(
-                title="✅ Ticket Panel Created",
-                description="Ticket support panel configured successfully",
+            # Create and send the actual ticket panel
+            panel_embed = discord.Embed(
+                title=title,
+                description=description,
                 color=0x00ff41
             )
-            embed.add_field(name="Title", value=title, inline=False)
-            embed.add_field(name="Description", value=description, inline=False)
+            panel_embed.add_field(name="📋 Support Information", value="Contact support staff for assistance", inline=False)
+            panel_embed.set_footer(text="Ticket system powered by CARTEL Bot")
             
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            # Send the panel to the channel
+            panel_message = await interaction.channel.send(embed=panel_embed)
+            
+            # Update the original response
+            await interaction.edit_original_response(content=f"✅ Ticket panel created successfully! Panel ID: {panel_message.id}")
             
         except Exception as e:
             logger.error(f"Ticket panel error: {e}")
@@ -401,6 +407,53 @@ async def main():
         print(f"✅ Simple bot connected as {bot.user}")
         print(f"Connected to {len(bot.guilds)} guilds")
         print("Available commands: /sticky, /unsticky, /stickstop, /stickstart, /ticket-panel, /ticket-config, /ticket-stats")
+    
+    @bot.event
+    async def on_message(message):
+        """Handle sticky message functionality"""
+        if message.author.bot:
+            return
+        
+        # Check if this channel has a sticky message
+        try:
+            conn = sqlite3.connect("sticky_messages.db")
+            cursor = conn.cursor()
+            
+            cursor.execute('SELECT content, message_id, enabled FROM sticky_messages WHERE channel_id = ?', (message.channel.id,))
+            result = cursor.fetchone()
+            conn.close()
+            
+            if result and result[2]:  # If sticky exists and is enabled
+                content, old_message_id, enabled = result
+                
+                # Delete old sticky message if it exists
+                if old_message_id:
+                    try:
+                        old_message = await message.channel.fetch_message(old_message_id)
+                        await old_message.delete()
+                    except:
+                        pass  # Message already deleted or not found
+                
+                # Send new sticky message
+                embed = discord.Embed(
+                    title="📌 Sticky Message",
+                    description=content,
+                    color=0x00ff41
+                )
+                embed.set_footer(text="This message will stay at the bottom of the channel")
+                
+                new_sticky = await message.channel.send(embed=embed)
+                
+                # Update database with new message ID
+                conn = sqlite3.connect("sticky_messages.db")
+                cursor = conn.cursor()
+                cursor.execute('UPDATE sticky_messages SET message_id = ? WHERE channel_id = ?', 
+                             (new_sticky.id, message.channel.id))
+                conn.commit()
+                conn.close()
+                
+        except Exception as e:
+            logger.error(f"Sticky message error: {e}")
     
     try:
         await bot.start(token)

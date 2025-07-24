@@ -1512,5 +1512,12 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         logger.error(f"Failed to initialize ticket system: {e}")
         ticket_system = None
     
-    # Ticket commands will be handled by the premium_ticket_system module
+    # Initialize and register the premium ticket system with AI assistance
+    try:
+        from utils.premium_ticket_system import setup_premium_ticket_commands
+        setup_premium_ticket_commands(bot)
+        logger.info("✅ Premium ticket system with AI assistant and wealth verification enabled")
+    except Exception as e:
+        logger.error(f"Failed to setup premium ticket commands: {e}")
+    
     logger.info("✅ Core bot initialization completed successfully")
