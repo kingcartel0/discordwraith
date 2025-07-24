@@ -924,8 +924,19 @@ async def on_ready():
         
         # Force set status again after a short delay to ensure it sticks
         await asyncio.sleep(2)
-        await bot.change_presence(status=discord.Status.dnd)
+        await bot.change_presence(
+            status=discord.Status.dnd,
+            activity=discord.Activity(
+                type=discord.ActivityType.watching,
+                name="discord.gg/cartel"
+            )
+        )
         logger.info("🔴 Bot status confirmed as DND (Do Not Disturb)")
+        
+        # Add additional delay and force set one more time
+        await asyncio.sleep(3)
+        await bot.change_presence(status=discord.Status.dnd)
+        logger.info("🔴 Final DND status confirmation")
     except Exception as e:
         logger.error(f"Failed to set bot status: {e}")
     
@@ -13414,12 +13425,56 @@ async def autopurge_command(
 @app_commands.describe(content="The message content to keep sticky")
 async def sticky_slash_command(interaction: discord.Interaction, content: str):
     """Create or update a sticky message with database persistence"""
-    await sticky_command(interaction, content)
+    try:
+        await interaction.response.defer()
+        
+        from utils.sticky_message_system import StickyMessageSystem
+        sticky_system = StickyMessageSystem()
+        
+        success = await sticky_system.create_sticky_message(
+            channel_id=interaction.channel.id,
+            content=content,
+            author_id=interaction.user.id
+        )
+        
+        if success:
+            embed = discord.Embed(
+                title="✅ Sticky Message Created",
+                description=f"Sticky message created in {interaction.channel.mention}",
+                color=0x00ff00
+            )
+            await interaction.followup.send(embed=embed)
+        else:
+            await interaction.followup.send("❌ Failed to create sticky message", ephemeral=True)
+            
+    except Exception as e:
+        logger.error(f"Error in sticky command: {e}")
+        await interaction.followup.send("❌ An error occurred while creating the sticky message", ephemeral=True)
 
 @bot.tree.command(name="unsticky", description="🗑️ Remove the sticky message from this channel")
 async def unsticky_slash_command(interaction: discord.Interaction):
     """Remove sticky message from channel"""
-    await unsticky_command(interaction)
+    try:
+        await interaction.response.defer()
+        
+        from utils.sticky_message_system import StickyMessageSystem
+        sticky_system = StickyMessageSystem()
+        
+        success = await sticky_system.remove_sticky_message(interaction.channel.id)
+        
+        if success:
+            embed = discord.Embed(
+                title="✅ Sticky Message Removed",
+                description=f"Sticky message removed from {interaction.channel.mention}",
+                color=0x00ff00
+            )
+            await interaction.followup.send(embed=embed)
+        else:
+            await interaction.followup.send("❌ No sticky message found in this channel", ephemeral=True)
+            
+    except Exception as e:
+        logger.error(f"Error in unsticky command: {e}")
+        await interaction.followup.send("❌ An error occurred while removing the sticky message", ephemeral=True)
 
 # Clean up any malformed duplicate code below
 def cleanup_malformed_sticky_code():
