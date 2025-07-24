@@ -73,9 +73,11 @@ class DatabaseManager:
                 cursor.execute(query, params or ())
                 
                 if fetch_one:
-                    return cursor.fetchone()
+                    result = cursor.fetchone()
+                    return dict(result) if result else None
                 elif fetch_all:
-                    return cursor.fetchall()
+                    results = cursor.fetchall()
+                    return [dict(row) for row in results] if results else []
                 else:
                     return cursor.rowcount
         except Exception as e:

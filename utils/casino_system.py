@@ -51,13 +51,52 @@ class CryptoCasinoSystem:
         self.bot = None
         self.guild_config_db = None
     
-    def get_db_connection(self):
-        """Get database connection with proper configuration"""
-        conn = sqlite3.connect(self.db_path, timeout=30.0)
-        conn.execute('PRAGMA journal_mode=WAL')
-        conn.execute('PRAGMA synchronous=NORMAL')
-        conn.execute('PRAGMA busy_timeout=30000')
-        return conn
+    def init_database(self):
+        """Initialize casino database with PostgreSQL"""
+        try:
+            # Create casino games table
+            create_casino_games = '''
+                CREATE TABLE IF NOT EXISTS casino_games (
+                    id SERIAL PRIMARY KEY,
+                    user_id BIGINT NOT NULL,
+                    guild_id BIGINT NOT NULL,
+                    game_type VARCHAR(50) NOT NULL,
+                    bet_amount DECIMAL(20,8) NOT NULL,
+                    result_amount DECIMAL(20,8) NOT NULL,
+                    game_result TEXT,
+                    played_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            '''
+            db_manager.execute_query(create_casino_games)
+            
+            logger.info("Casino database initialized successfully")
+            
+        except Exception as e:
+            logger.error(f"Failed to initialize casino database: {e}")
+            raise
+    
+    def init_auth_database(self):
+        """Initialize casino authorization database with PostgreSQL"""
+        try:
+            # Create casino authorization table
+            create_casino_auth = '''
+                CREATE TABLE IF NOT EXISTS casino_authorization (
+                    id SERIAL PRIMARY KEY,
+                    guild_id BIGINT NOT NULL,
+                    user_id BIGINT NOT NULL,
+                    authorized_by BIGINT NOT NULL,
+                    authorized_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    is_active BOOLEAN DEFAULT true,
+                    UNIQUE(guild_id, user_id)
+                )
+            '''
+            db_manager.execute_query(create_casino_auth)
+            
+            logger.info("Casino authorization database initialized successfully")
+            
+        except Exception as e:
+            logger.error(f"Failed to initialize casino authorization database: {e}")
+            raise
     
     async def send_audit_log(self, event_type: str, user_id: int, amount: float, currency: str, transaction_id: str = None, details: str = None):
         """Send comprehensive audit logs to lifecycle channels for casino transactions"""
