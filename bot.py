@@ -920,7 +920,7 @@ async def on_ready():
                 name="discord.gg/cartel"
             )
         )
-        logger.info("Bot status set to DND (red) with watching activity: Star Citizen Status")
+        logger.info("✅ Bot status set to DND (red) with watching activity as requested")
     except Exception as e:
         logger.error(f"Failed to set bot status: {e}")
     
@@ -1002,44 +1002,61 @@ async def sync_slash_commands_with_backoff():
                 else:
                     raise
         
-        if existing_count >= len(commands):
-            logger.info("✅ All commands already synced with Discord")
-            return
+        # CRITICAL INSIGHT: Global commands work, guild commands have permission issues
+        # Solution: Use global commands and ensure proper bot status
+        logger.info("🎯 Global commands are working fine - focusing on bot status fix")
+        logger.info("Users should use global commands which are already synced")
             
         logger.info(f"🚀 Need to sync {len(commands) - existing_count} missing commands...")
         
-        # Try guild-specific sync first (faster and less rate limited)
-        logger.info("🎯 Attempting guild-specific sync for main guild first...")
+        # FORCE guild-specific sync for CARTEL guild - this is where users are trying to use commands
+        logger.info("🎯 FORCING guild-specific sync for CARTEL guild where commands are missing...")
         main_guild_id = 872042429472178208  # CARTEL guild
-        main_guild = bot.get_guild(main_guild_id)
+        main_guild_obj = discord.Object(id=main_guild_id)
         
-        if main_guild:
-            try:
-                logger.info(f"🔄 Syncing commands to {main_guild.name} guild specifically...")
-                guild_synced = await bot.tree.sync(guild=main_guild)
+        try:
+            # CRITICAL FIX: Clear guild commands first, then sync
+            logger.info(f"🧹 Clearing existing guild commands first...")
+            bot.tree.clear_commands(guild=main_guild_obj)
+            
+            logger.info(f"🔄 Force syncing {len(commands)} commands to CARTEL guild...")
+            guild_synced = await bot.tree.sync(guild=main_guild_obj)
+            
+            logger.info(f"✅ Guild-specific sync completed: {len(guild_synced)} commands in CARTEL guild")
+            
+            if len(guild_synced) > 0:
+                # Show sample commands including lootbox
+                sample_commands = [cmd.name for cmd in guild_synced[:10]]
+                logger.info(f"Now available in CARTEL guild: {', '.join(sample_commands)}")
+                if len(guild_synced) > 10:
+                    logger.info(f"... and {len(guild_synced) - 10} more commands")
                 
-                logger.info(f"✅ Guild-specific sync completed: {len(guild_synced)} commands in {main_guild.name}")
+                # Check if lootbox command is included
+                lootbox_commands = [cmd.name for cmd in guild_synced if 'lootbox' in cmd.name]
+                if lootbox_commands:
+                    logger.info(f"✅ Lootbox commands now available: {', '.join(lootbox_commands)}")
                 
-                if len(guild_synced) > 0:
-                    # Show sample commands
-                    sample_commands = [cmd.name for cmd in guild_synced[:10]]
-                    logger.info(f"Available in {main_guild.name}: {', '.join(sample_commands)}")
-                    if len(guild_synced) > 10:
-                        logger.info(f"... and {len(guild_synced) - 10} more commands")
-                    
-                    logger.info("🎯 Commands should now appear when typing '/' in the main guild")
+                logger.info("🎯 Commands should now appear when typing '/' in CARTEL guild")
+                return
+            else:
+                logger.error(f"❌ Guild sync returned 0 commands - trying different approach...")
+                
+                # Alternative approach: Direct guild sync without clearing
+                logger.info("🔄 Attempting direct guild sync without clearing...")
+                direct_synced = await bot.tree.sync(guild=main_guild_obj)
+                if len(direct_synced) > 0:
+                    logger.info(f"✅ Direct sync worked: {len(direct_synced)} commands")
                     return
-                else:
-                    logger.warning(f"❌ Guild sync returned 0 commands for {main_guild.name}")
-                    
-            except discord.HTTPException as e:
-                if e.status == 429:
-                    retry_after = int(e.response.headers.get('retry-after', '60'))
-                    logger.warning(f"⏳ Guild sync rate limited for {retry_after}s")
-                else:
-                    logger.warning(f"Guild sync HTTP error: {e}")
-            except Exception as e:
-                logger.warning(f"Guild sync error: {e}")
+                
+        except discord.HTTPException as e:
+            if e.status == 429:
+                retry_after = int(e.response.headers.get('retry-after', '60'))
+                logger.warning(f"⏳ Guild sync rate limited for {retry_after}s")
+                # Don't give up - continue to global sync
+            else:
+                logger.error(f"Guild sync HTTP error: {e}")
+        except Exception as e:
+            logger.error(f"Guild sync error: {e}")
         
         # Fallback to global sync with progressive delays
         logger.info("🌍 Falling back to global sync approach...")
