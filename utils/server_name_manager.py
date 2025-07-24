@@ -222,21 +222,21 @@ class ServerNameManager:
                     data = await response.json()
                     price = float(data['data']['rates']['USD'])
                     
-                    # Format price based on format_type
+                    # Format price based on format_type (Discord filters $ symbol)
                     if format_type == "short":
                         if price >= 1000:
-                            return f"${price:,.0f}"
+                            return f"{price:,.0f}"
                         elif price >= 1:
-                            return f"${price:,.2f}"
+                            return f"{price:,.2f}"
                         else:
-                            return f"${price:.6f}"
+                            return f"{price:.6f}"
                     else:  # default "price"
                         if price >= 1000:
-                            return f"${price:,.0f}"
+                            return f"{price:,.0f}"
                         elif price >= 1:
-                            return f"${price:,.2f}"
+                            return f"{price:,.2f}"
                         else:
-                            return f"${price:.6f}"
+                            return f"{price:.6f}"
                             
         except Exception as e:
             logger.warning(f"Coinbase API failed for {crypto_name}: {e}")
@@ -308,29 +308,29 @@ class ServerNameManager:
                             logger.warning(f"Unexpected data format for {crypto_name}: {type(crypto_data)}")
                             return None
                         
-                        # Format price based on format_type
+                        # Format price based on format_type (Discord filters $ symbol)
                         if format_type == "short":
                             if price >= 1000:
-                                formatted_price = f"${price:,.0f}"
+                                formatted_price = f"{price:,.0f}"
                             elif price >= 1:
-                                formatted_price = f"${price:,.2f}"
+                                formatted_price = f"{price:,.2f}"
                             else:
-                                formatted_price = f"${price:.6f}"
+                                formatted_price = f"{price:.6f}"
                         elif format_type == "full":
                             change_symbol = "↗" if change_24h >= 0 else "↘"
                             if price >= 1000:
-                                formatted_price = f"${price:,.0f} {change_symbol}{change_24h:.1f}%"
+                                formatted_price = f"{price:,.0f} {change_symbol}{change_24h:.1f}%"
                             elif price >= 1:
-                                formatted_price = f"${price:,.2f} {change_symbol}{change_24h:.1f}%"
+                                formatted_price = f"{price:,.2f} {change_symbol}{change_24h:.1f}%"
                             else:
-                                formatted_price = f"${price:.6f} {change_symbol}{change_24h:.1f}%"
+                                formatted_price = f"{price:.6f} {change_symbol}{change_24h:.1f}%"
                         else:  # default "price"
                             if price >= 1000:
-                                formatted_price = f"${price:,.0f}"
+                                formatted_price = f"{price:,.0f}"
                             elif price >= 1:
-                                formatted_price = f"${price:,.2f}"
+                                formatted_price = f"{price:,.2f}"
                             else:
-                                formatted_price = f"${price:.6f}"
+                                formatted_price = f"{price:.6f}"
                         
                         # Cache the result for 6 minutes to reduce API calls
                         self.price_cache[cache_key] = formatted_price
@@ -510,8 +510,9 @@ class ServerNameManager:
                 logger.debug(f"Using cached price for {crypto_name}")
                 return self.price_cache[cache_key]
         
-        # Try providers in order: CoinGecko -> Binance -> CoinMarketCap
+        # Try providers in order: Coinbase -> CoinGecko -> Binance -> CoinMarketCap
         providers = [
+            ("Coinbase", self.fetch_crypto_price_from_coinbase),
             ("CoinGecko", self.fetch_crypto_price_from_coingecko),
             ("Binance", self.fetch_crypto_price_from_binance),
             ("CoinMarketCap", self.fetch_crypto_price_from_coinmarketcap)
