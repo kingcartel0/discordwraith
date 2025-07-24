@@ -975,16 +975,36 @@ async def on_ready():
     except Exception as e:
         logger.error(f"Error registering purchase view: {e}")
     
-    # **CRITICAL FIX**: Call initialize_on_ready to start background systems
-    logger.info("🚀 CALLING INITIALIZE_ON_READY TO START BACKGROUND SYSTEMS...")
-    try:
-        await initialize_on_ready()
-        logger.info("✅ Background systems initialized successfully via initialize_on_ready")
-    except Exception as e:
-        logger.error(f"❌ Error calling initialize_on_ready: {e}")
-        import traceback
-        traceback.print_exc()
-        logger.error(f"Error registering purchase notification view: {e}")
+    # **CRITICAL FIX**: Start all background systems immediately
+    logger.info("🚀 STARTING ALL BACKGROUND SYSTEMS IMMEDIATELY...")
+    
+    # Create a background task to initialize everything after bot is fully ready
+    async def initialize_all_systems():
+        await asyncio.sleep(5)  # Wait for bot to be fully ready
+        try:
+            # Initialize PostgreSQL city monitor directly
+            global postgresql_city_monitor
+            from utils.postgresql_city_monitor import PostgreSQLCityMonitor
+            postgresql_city_monitor = PostgreSQLCityMonitor(bot)
+            
+            # Start monitoring immediately
+            asyncio.create_task(postgresql_city_monitor.start_monitoring())
+            logger.info("✅ PostgreSQL city monitoring started - 2 minute updates and rotations")
+            
+            # Initialize and start server name manager
+            global server_name_manager
+            from utils.server_name_manager import ServerNameManager
+            server_name_manager = ServerNameManager(bot, guild_config_db)
+            asyncio.create_task(server_name_manager.start_rotation())
+            logger.info("✅ Server name rotation and price refresh started")
+            
+        except Exception as e:
+            logger.error(f"❌ Error starting background systems: {e}")
+            import traceback
+            traceback.print_exc()
+    
+    # Start the background initialization
+    asyncio.create_task(initialize_all_systems())
     
     # Set up command interception for feature toggles
     bot.tree.interaction_check = global_command_check
@@ -1279,7 +1299,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         # Start city monitoring system  
         try:
             asyncio.create_task(postgresql_city_monitor.start_monitoring())
-            logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
+            logger.info("PostgreSQL city monitoring system started - 2 minute rotations, 2 minute data updates")
             
             # Setup SQLite-based sticky message system
             from utils.sticky_message_commands_sqlite import StickyCommands
