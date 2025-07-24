@@ -75,9 +75,9 @@ class SimpleBot(commands.Bot):
         """Setup commands and sync"""
         # Register commands programmatically
         @self.tree.command(name="sticky", description="Create a sticky message in this channel")
-        @app_commands.describe(message="The message to make sticky")
-        async def sticky(interaction: discord.Interaction, message: str):
-            await self.handle_sticky(interaction, message)
+        @app_commands.describe(content="The message to make sticky")
+        async def sticky(interaction: discord.Interaction, content: str):
+            await self.handle_sticky(interaction, content)
         
         @self.tree.command(name="unsticky", description="Remove sticky message from this channel")
         async def unsticky(interaction: discord.Interaction):
@@ -106,25 +106,35 @@ class SimpleBot(commands.Bot):
         
         logger.info("Commands registered, attempting sync...")
         
-        # Try guild-specific sync first
+        # Force global sync to ensure commands are registered
         try:
-            guild_id = 872042429472178208  # CARTEL guild
-            guild = discord.Object(id=guild_id)
-            synced = await self.tree.sync(guild=guild)
-            logger.info(f"✅ Guild sync successful: {len(synced)} commands")
-            return
-        except Exception as e:
-            logger.warning(f"Guild sync failed: {e}")
-        
-        # Fallback to global sync with delay
-        try:
-            await asyncio.sleep(2)  # Brief delay
+            await asyncio.sleep(1)  # Brief delay before sync
             synced = await self.tree.sync()
             logger.info(f"✅ Global sync successful: {len(synced)} commands")
+            
+            # Also try guild-specific sync for faster registration
+            try:
+                guild_id = 872042429472178208  # CARTEL guild
+                guild = discord.Object(id=guild_id)
+                synced_guild = await self.tree.sync(guild=guild)
+                logger.info(f"✅ Guild sync successful: {len(synced_guild)} commands")
+            except Exception as e:
+                logger.warning(f"Guild sync failed (this is normal): {e}")
+                
         except Exception as e:
-            logger.error(f"All sync attempts failed: {e}")
+            logger.error(f"Global sync failed: {e}")
+            
+            # Last resort: Clear and re-sync
+            try:
+                logger.info("Attempting command tree clear and re-sync...")
+                self.tree.clear_commands()
+                await asyncio.sleep(2)
+                synced = await self.tree.sync()
+                logger.info(f"✅ Clear and re-sync successful: {len(synced)} commands")
+            except Exception as clear_e:
+                logger.error(f"Clear and re-sync failed: {clear_e}")
     
-    async def handle_sticky(self, interaction: discord.Interaction, message: str):
+    async def handle_sticky(self, interaction: discord.Interaction, content: str):
         """Handle sticky command"""
         try:
             # Respond immediately to prevent timeout
@@ -137,7 +147,7 @@ class SimpleBot(commands.Bot):
                 INSERT OR REPLACE INTO sticky_messages 
                 (channel_id, guild_id, content, enabled, created_at)
                 VALUES (?, ?, ?, 1, ?)
-            ''', (interaction.channel.id, interaction.guild.id, message, datetime.now(timezone.utc)))
+            ''', (interaction.channel.id, interaction.guild.id, content, datetime.now(timezone.utc)))
             
             conn.commit()
             conn.close()
@@ -147,7 +157,7 @@ class SimpleBot(commands.Bot):
                 description=f"Sticky message set for {interaction.channel.mention}",
                 color=0x00ff41
             )
-            embed.add_field(name="Message", value=message, inline=False)
+            embed.add_field(name="Message", value=content, inline=False)
             
             await interaction.followup.send(embed=embed, ephemeral=True)
             logger.info(f"Sticky created in channel {interaction.channel.id}")
