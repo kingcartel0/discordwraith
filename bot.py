@@ -73,7 +73,7 @@ from utils.postgresql_city_monitor import PostgreSQLCityMonitor
 from utils.server_name_views import ServerNameManagementView, SingleNameChangeModal
 from utils.lootbox_system import LootboxSystem
 from utils.lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
-from utils.premium_ticket_system import setup_premium_ticket_commands
+from utils.premium_ticket_commands import setup_premium_ticket_commands
 from utils.ticket_management import TicketManager
 from utils.ai_art_generator import ai_art_generator
 from utils.comprehensive_sc_database import comprehensive_sc_db
@@ -1279,6 +1279,39 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             logger.error(f"Failed to start city monitor: {e}")
             city_monitor = None
         
+        # Initialize premium ticket system with AI assistance and wealth verification
+        global ticket_system
+        try:
+            logger.info("🎫 Initializing premium ticket system...")
+            from utils.premium_ticket_commands import setup_premium_ticket_commands
+            result = setup_premium_ticket_commands(bot)
+            if result:
+                logger.info("✅ Premium ticket system with AI assistant and wealth verification enabled")
+                
+                # Check if commands were added to tree
+                commands = bot.tree.get_commands()
+                ticket_commands = [cmd for cmd in commands if 'ticket' in cmd.name]
+                logger.info(f"🎫 {len(ticket_commands)} ticket commands added to bot tree")
+                
+                if ticket_commands:
+                    command_names = [cmd.name for cmd in ticket_commands]
+                    logger.info(f"Ticket commands: {', '.join(command_names)}")
+            else:
+                logger.error("Failed to setup premium ticket commands")
+            
+            # Also initialize the ticket management system
+            try:
+                from utils.ticket_management import TicketManager
+                ticket_system = TicketManager(bot, DATABASE_URL)
+                logger.info("✅ Ticket management system initialized")
+            except Exception as tm_e:
+                logger.warning(f"Ticket management system not available: {tm_e}")
+                ticket_system = None
+        except Exception as e:
+            logger.error(f"Failed to initialize premium ticket system: {e}")
+            logger.exception("Full error traceback:")
+            ticket_system = None
+
         # Initialize and start update tracking systems
         try:
             global sc_update_tracker, lunar_client_tracker, sc_devtracker
@@ -1509,9 +1542,14 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     feature_manager = FeatureManager()
     logger.info("Feature management system initialized")
     
-    # Initialize premium ticket system with AI assistance and wealth verification
+    logger.info("✅ Core bot initialization completed successfully")
+
+# Premium ticket system initialization (before bot.run to ensure it executes)
+async def initialize_premium_tickets():
+    """Initialize premium ticket system immediately"""
     global ticket_system
     try:
+        logger.info("🎫 FORCE INITIALIZING premium ticket system...")
         from utils.premium_ticket_commands import setup_premium_ticket_commands
         result = setup_premium_ticket_commands(bot)
         if result:
@@ -1540,8 +1578,13 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         logger.error(f"Failed to initialize premium ticket system: {e}")
         logger.exception("Full error traceback:")
         ticket_system = None
-    
-    logger.info("✅ Core bot initialization completed successfully")
+
+# Force setup premium tickets immediately
+import asyncio
+loop = asyncio.new_event_loop()
+asyncio.set_event_loop(loop)
+loop.run_until_complete(initialize_premium_tickets())
+loop.close()
 
 # Main execution
 if __name__ == "__main__":
