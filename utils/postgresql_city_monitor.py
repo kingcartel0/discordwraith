@@ -22,6 +22,7 @@ class PostgreSQLCityMonitor:
         self.session = None
         self.running = False
         self.weather_api_key = os.getenv('WEATHER_API_KEY') or os.getenv('OPENWEATHER_API_KEY')
+        self.aviationstack_api_key = os.getenv('AVIATIONSTACK_API_KEY')
         self.database_url = os.getenv('DATABASE_URL')
         
         # City rotation configuration - Expanded to 21 major world cities
@@ -318,6 +319,7 @@ class PostgreSQLCityMonitor:
                     city_name VARCHAR(100) NOT NULL,
                     weather_data JSONB NOT NULL,
                     airport_data JSONB,
+                    flight_data JSONB,
                     cached_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     expires_at TIMESTAMP NOT NULL
                 )
@@ -633,15 +635,78 @@ class PostgreSQLCityMonitor:
         }
             
     async def fetch_airport_data(self, city: Dict) -> Optional[Dict]:
-        """Fetch airport information (mock implementation - replace with real API)"""
-        # This would integrate with a real flight API like FlightAware, AviationStack, etc.
-        # For now, return mock data structure
-        return {
-            'departures': 24,
-            'arrivals': 28,
-            'delays': 3,
-            'last_updated': datetime.now(timezone.utc).isoformat()
-        }
+        """Fetch real airport and flight information using Aviation Stack API"""
+        try:
+            # First try to get real flight data
+            flight_data = await self.get_flight_data(city['airport_code'])
+            
+            # Always return some data structure, even if API fails
+            return {
+                'departures': len([f for f in flight_data.get('flights', []) if f.get('status') in ['active', 'scheduled']]),
+                'arrivals': len(flight_data.get('flights', [])),
+                'delays': len([f for f in flight_data.get('flights', []) if 'delay' in f.get('status', '').lower()]),
+                'last_updated': datetime.now(timezone.utc).isoformat(),
+                'flight_data': flight_data,
+                'api_status': flight_data.get('status', 'unknown')
+            }
+        except Exception as e:
+            logger.error(f"Error fetching airport data for {city['name']}: {e}")
+            # Return fallback data structure
+            return {
+                'departures': 24,
+                'arrivals': 28,
+                'delays': 3,
+                'last_updated': datetime.now(timezone.utc).isoformat(),
+                'api_status': 'fallback'
+            }
+
+    async def get_flight_data(self, airport_code: str) -> Dict[str, Any]:
+        """Get real flight data from Aviation Stack API"""
+        if not self.aviationstack_api_key:
+            logger.warning("No Aviation Stack API key - using fallback data")
+            return {"status": "no_api_key", "flights": []}
+        
+        try:
+            await self.create_session()
+            url = f"http://api.aviationstack.com/v1/flights"
+            params = {
+                'access_key': self.aviationstack_api_key,
+                'dep_iata': airport_code,
+                'limit': 5,
+                'flight_status': 'active'
+            }
+            
+            async with self.session.get(url, params=params, timeout=15) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    flights = data.get('data', [])
+                    
+                    flight_info = []
+                    for flight in flights[:3]:  # Top 3 flights
+                        departure = flight.get('departure', {})
+                        arrival = flight.get('arrival', {})
+                        
+                        flight_info.append({
+                            'flight_number': flight.get('flight', {}).get('iata', 'N/A'),
+                            'airline': flight.get('airline', {}).get('name', 'Unknown'),
+                            'destination': arrival.get('airport', 'Unknown'),
+                            'departure_time': departure.get('scheduled', 'N/A'),
+                            'status': flight.get('flight_status', 'unknown')
+                        })
+                    
+                    logger.info(f"Retrieved {len(flight_info)} live flights from {airport_code}")
+                    return {"status": "success", "flights": flight_info}
+                    
+                elif response.status == 403:
+                    logger.warning(f"Aviation Stack API quota exceeded or invalid key")
+                    return {"status": "quota_exceeded", "flights": []}
+                else:
+                    logger.warning(f"Aviation Stack API returned {response.status}")
+                    return {"status": "error", "flights": []}
+                    
+        except Exception as e:
+            logger.error(f"Error fetching flight data: {e}")
+            return {"status": "error", "flights": []}
         
     async def cache_weather_data(self, city_name: str, weather_data: Dict, airport_data: Optional[Dict]):
         """Cache weather data in PostgreSQL"""
@@ -652,12 +717,12 @@ class PostgreSQLCityMonitor:
             # Delete old cache for this city
             cur.execute("DELETE FROM weather_cache WHERE city_name = %s", (city_name,))
             
-            # Insert new cache data
+            # Insert new cache data with flight data
             expires_at = datetime.now(timezone.utc) + timedelta(minutes=5)
             cur.execute("""
-                INSERT INTO weather_cache (city_name, weather_data, airport_data, expires_at)
-                VALUES (%s, %s, %s, %s)
-            """, (city_name, Json(weather_data), Json(airport_data or {}), expires_at))
+                INSERT INTO weather_cache (city_name, weather_data, airport_data, flight_data, expires_at)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (city_name, Json(weather_data), Json(airport_data or {}), Json(airport_data.get('flight_data', {}) if airport_data else {}), expires_at))
             
             conn.commit()
             cur.close()
