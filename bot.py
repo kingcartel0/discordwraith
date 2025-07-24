@@ -1214,6 +1214,10 @@ async def sync_slash_commands():
                         logger.info("🔄 Initializing background systems without command sync...")
                         # Force immediate background startup
                         asyncio.create_task(emergency_background_startup())
+                        
+                        # Also start systems immediately to fix Discord messages
+                        logger.error("🚨 STARTING EMERGENCY MESSAGE UPDATE SYSTEM")
+                        asyncio.create_task(emergency_message_update_system())
                         return  # Exit sync process completely
                     else:
                         # Only schedule ONE retry to prevent loops
@@ -1699,6 +1703,37 @@ async def emergency_background_startup():
             
         except Exception as direct_error:
             logger.error(f"❌ Direct startup also failed: {direct_error}")
+
+async def emergency_message_update_system():
+    """Emergency system to update Discord messages when rate limited"""
+    logger.error("🚨 EMERGENCY MESSAGE UPDATE SYSTEM ACTIVATED")
+    
+    try:
+        await asyncio.sleep(30)  # Wait for initialization
+        
+        # Force update city monitoring message
+        if hasattr(bot, 'postgresql_city_monitor') and bot.postgresql_city_monitor:
+            logger.info("🌍 Forcing city monitoring message update...")
+            
+            # Get CARTEL guild configuration
+            guild_id = 872042429472178208
+            guild = bot.get_guild(guild_id) 
+            
+            if guild:
+                # Force update the city monitoring message
+                await bot.postgresql_city_monitor.update_specific_message(
+                    guild_id=guild_id,
+                    channel_id=1373451738379583529,
+                    message_id=1397917959112101899
+                )
+                logger.info("✅ Emergency message update completed")
+            else:
+                logger.error("Guild not found for emergency update")
+        else:
+            logger.error("City monitor not available for emergency update")
+            
+    except Exception as e:
+        logger.error(f"❌ Emergency message update failed: {e}")
     
     # Note: Lootbox, leaderboard, and Star Citizen systems are now initialized during ticket setup above
     
