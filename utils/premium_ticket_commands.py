@@ -46,11 +46,7 @@ def setup_premium_ticket_commands(bot):
             inline=False
         )
         
-        embed.add_field(
-            name="🚀 Features",
-            value="• 24/7 AI Assistant (Anthropic Claude)\n• Priority staff support\n• Blockchain wealth verification\n• Private ticket channels",
-            inline=False
-        )
+
         
         embed.add_field(
             name="🔐 Supported Cryptocurrencies",
@@ -276,9 +272,9 @@ class CryptoSelectionView(discord.ui.View):
     @discord.ui.select(
         placeholder="Select your cryptocurrency...",
         options=[
-            discord.SelectOption(label="Bitcoin (BTC)", value="bitcoin", emoji="₿"),
-            discord.SelectOption(label="Ethereum (ETH)", value="ethereum", emoji="♦️"),
-            discord.SelectOption(label="Monero (XMR)", value="monero", emoji="🔒")
+            discord.SelectOption(label="Bitcoin (BTC)", value="bitcoin", emoji="🟠"),
+            discord.SelectOption(label="Ethereum (ETH)", value="ethereum", emoji="🔷"),
+            discord.SelectOption(label="Monero (XMR)", value="monero", emoji="🟡")
         ]
     )
     async def crypto_select(self, interaction: discord.Interaction, select: discord.ui.Select):
@@ -351,7 +347,9 @@ class WealthVerificationModal(discord.ui.Modal):
                     # Verify Ethereum wealth
                     try:
                         # Get ETH balance using a public API
-                        async with session.get(f"https://api.etherscan.io/api?module=account&action=balance&address={address}&tag=latest&apikey=YourAPIKeyToken") as resp:
+                        import os
+                        etherscan_key = os.getenv('ETHERSCAN_API_KEY', 'demo')
+                        async with session.get(f"https://api.etherscan.io/api?module=account&action=balance&address={address}&tag=latest&apikey={etherscan_key}") as resp:
                             if resp.status == 200:
                                 data = await resp.json()
                                 balance_wei = int(data.get('result', '0'))
