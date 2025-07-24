@@ -172,6 +172,11 @@ app.use(express.urlencoded({ extended: true }));
 // Static files
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Serve the premium ticket GIF specifically
+app.get('/Project-07-211-4-K_1753372298060.gif', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'Project-07-211-4-K_1753372298060.gif'));
+});
+
 // Make request object available in templates
 app.use((req, res, next) => {
   res.locals.req = req;
