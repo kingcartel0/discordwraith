@@ -973,6 +973,17 @@ async def on_ready():
         bot.add_view(PurchaseNotificationView("", "", 0))  # Template view for persistence
         logger.info("Purchase notification view registered successfully")
     except Exception as e:
+        logger.error(f"Error registering purchase view: {e}")
+    
+    # **CRITICAL FIX**: Call initialize_on_ready to start background systems
+    logger.info("🚀 CALLING INITIALIZE_ON_READY TO START BACKGROUND SYSTEMS...")
+    try:
+        await initialize_on_ready()
+        logger.info("✅ Background systems initialized successfully via initialize_on_ready")
+    except Exception as e:
+        logger.error(f"❌ Error calling initialize_on_ready: {e}")
+        import traceback
+        traceback.print_exc()
         logger.error(f"Error registering purchase notification view: {e}")
     
     # Set up command interception for feature toggles
@@ -1484,30 +1495,36 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     else:
         # Update existing instance with bot reference
         server_name_manager.bot = bot
-    # Start server name rotation and price refresh system
-    logger.info("🚀 STARTING SERVER NAME ROTATION AND PRICE REFRESH...")
+    # Force start background systems using the dedicated force starter
+    logger.info("🚀 STARTING ALL BACKGROUND SYSTEMS VIA FORCE STARTER...")
     try:
-        await server_name_manager.start_rotation_system()
-        logger.info("✅ Server name rotation system started - rotation and price refresh active")
+        from utils.force_background_start import BackgroundTaskForcer
+        task_forcer = BackgroundTaskForcer(bot, guild_config_db)
+        await task_forcer.force_start_all_systems()
+        logger.info("✅ All background systems started successfully via force starter")
+    except Exception as e:
+        logger.error(f"❌ Error starting background systems via force starter: {e}")
+        import traceback
+        traceback.print_exc()
         
-    except Exception as e:
-        logger.error(f"❌ Error starting server name rotation: {e}")
-        import traceback
-        traceback.print_exc()
-    
-    # Initialize city monitoring system  
-    logger.info("🌍 STARTING CITY MONITORING SYSTEM...")
-    try:
-        # Use the already initialized postgresql_city_monitor from earlier
-        if postgresql_city_monitor:
-            await postgresql_city_monitor.start_monitoring()
-            logger.info("✅ City monitoring system started - cities will rotate every 4 minutes")
-        else:
-            logger.error("❌ PostgreSQL city monitor not initialized")
-    except Exception as e:
-        logger.error(f"❌ Error starting city monitoring: {e}")
-        import traceback
-        traceback.print_exc()
+        # Fallback to individual initialization
+        logger.info("🔄 Attempting fallback individual system initialization...")
+        try:
+            # Start server name rotation and price refresh system
+            logger.info("🚀 FALLBACK: Starting server name rotation...")
+            await server_name_manager.start_rotation_system()
+            logger.info("✅ Server name rotation system started - rotation and price refresh active")
+            
+            # Initialize city monitoring system  
+            logger.info("🌍 FALLBACK: Starting city monitoring...")
+            if postgresql_city_monitor:
+                await postgresql_city_monitor.start_monitoring()
+                logger.info("✅ City monitoring system started - cities will rotate every 4 minutes")
+            else:
+                logger.error("❌ PostgreSQL city monitor not initialized")
+                
+        except Exception as fallback_error:
+            logger.error(f"❌ Fallback initialization also failed: {fallback_error}")
         
     logger.info("🎯 BACKGROUND TASK INITIALIZATION COMPLETE")
     
@@ -1606,7 +1623,7 @@ async def initialize_premium_tickets():
         
         # Add leaderboard commands
         leaderboard_commands = LeaderboardCommands(bot, leaderboard_system)
-        bot.add_cog(leaderboard_commands)
+        await bot.add_cog(leaderboard_commands)
         logger.info("✅ Leaderboard system initialized with daily competitions and point rewards")
     except Exception as e:
         logger.error(f"Failed to initialize premium ticket system: {e}")
