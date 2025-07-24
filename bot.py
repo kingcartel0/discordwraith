@@ -884,7 +884,7 @@ async def on_ready():
     logger.info(f'{bot.user} has connected to Discord!')
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
     
-    # Skip immediate sync to prevent rate limiting - let Discord handle it naturally
+    # Check command registration and sync if needed
     try:
         commands = bot.tree.get_commands()
         logger.info(f"📋 Bot has {len(commands)} commands registered in tree")
@@ -895,13 +895,20 @@ async def on_ready():
             logger.info(f"Sample commands available: {', '.join(command_names)}")
             if len(commands) > 15:
                 logger.info(f"... and {len(commands) - 15} more commands")
+            
+            # If we have commands, sync them to Discord
+            logger.info("🔄 Syncing commands to Discord...")
+            synced = await bot.tree.sync()
+            logger.info(f"✅ Successfully synced {len(synced)} commands to Discord")
+        else:
+            logger.warning("⚠️ No commands found in tree - commands may not have registered properly")
         
-        # Let Discord handle sync naturally over the next few minutes
-        logger.info("🕐 Commands will sync automatically within 1-10 minutes")
-        logger.info("⚡ Discord will handle command registration without rate limits")
+        # Let Discord handle additional sync naturally
+        logger.info("🕐 Commands are now available in Discord")
             
     except Exception as e:
-        logger.error(f"❌ Error checking commands: {e}")
+        logger.error(f"❌ Error syncing commands: {e}")
+        logger.info("Commands will sync automatically within 1-10 minutes")
     
     # Handle potential rate limiting gracefully
     if bot.is_ws_ratelimited():
@@ -1505,16 +1512,33 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     # Initialize premium ticket system with AI assistance and wealth verification
     global ticket_system
     try:
-        from utils.premium_ticket_system import setup_premium_ticket_commands
-        setup_premium_ticket_commands(bot)
-        logger.info("✅ Premium ticket system with AI assistant and wealth verification enabled")
+        from utils.premium_ticket_commands import setup_premium_ticket_commands
+        result = setup_premium_ticket_commands(bot)
+        if result:
+            logger.info("✅ Premium ticket system with AI assistant and wealth verification enabled")
+            
+            # Check if commands were added to tree
+            commands = bot.tree.get_commands()
+            ticket_commands = [cmd for cmd in commands if 'ticket' in cmd.name]
+            logger.info(f"🎫 {len(ticket_commands)} ticket commands added to bot tree")
+            
+            if ticket_commands:
+                command_names = [cmd.name for cmd in ticket_commands]
+                logger.info(f"Ticket commands: {', '.join(command_names)}")
+        else:
+            logger.error("Failed to setup premium ticket commands")
         
         # Also initialize the ticket management system
-        from utils.ticket_management import TicketManager
-        ticket_system = TicketManager(bot, DATABASE_URL)
-        logger.info("✅ Ticket management system initialized")
+        try:
+            from utils.ticket_management import TicketManager
+            ticket_system = TicketManager(bot, DATABASE_URL)
+            logger.info("✅ Ticket management system initialized")
+        except Exception as tm_e:
+            logger.warning(f"Ticket management system not available: {tm_e}")
+            ticket_system = None
     except Exception as e:
         logger.error(f"Failed to initialize premium ticket system: {e}")
+        logger.exception("Full error traceback:")
         ticket_system = None
     
     logger.info("✅ Core bot initialization completed successfully")
