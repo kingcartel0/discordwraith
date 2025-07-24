@@ -1021,6 +1021,58 @@ async def on_ready():
     bot.tree.interaction_check = global_command_check
     bot.tree.on_error = on_app_command_error
     logger.info("Feature toggle command interception system activated")
+
+@bot.event
+async def on_message(message):
+    """Handle incoming messages and manage sticky message reposting"""
+    # Ignore bot messages
+    if message.author.bot:
+        return
+    
+    # Check if channel has sticky messages
+    try:
+        import sqlite3
+        conn = sqlite3.connect('sticky_messages.db')
+        cursor = conn.cursor()
+        
+        cursor.execute('''
+            SELECT content, message_id, enabled FROM sticky_messages 
+            WHERE channel_id = ? AND guild_id = ? AND enabled = 1
+        ''', (message.channel.id, message.guild.id))
+        
+        sticky_data = cursor.fetchone()
+        
+        if sticky_data:
+            content, old_message_id, enabled = sticky_data
+            
+            # Delete old sticky message if it exists
+            try:
+                if old_message_id:
+                    old_message = await message.channel.fetch_message(old_message_id)
+                    await old_message.delete()
+            except:
+                pass  # Old message not found or already deleted
+            
+            # Post new sticky message
+            new_sticky = await message.channel.send(content)
+            
+            # Update database with new message ID
+            cursor.execute('''
+                UPDATE sticky_messages 
+                SET message_id = ? 
+                WHERE channel_id = ? AND guild_id = ?
+            ''', (new_sticky.id, message.channel.id, message.guild.id))
+            
+            conn.commit()
+            logger.debug(f"Reposted sticky message in #{message.channel.name} (new ID: {new_sticky.id})")
+        
+        conn.close()
+        
+    except Exception as e:
+        logger.error(f"Error handling sticky message repost: {e}")
+    
+    # Process commands if any
+    await bot.process_commands(message)
     
     # Force start background systems immediately - bypassing on_ready delay
     logger.info("🚀 BYPASSING ON_READY - FORCE STARTING BACKGROUND SYSTEMS...")

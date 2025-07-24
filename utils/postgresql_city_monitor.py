@@ -881,8 +881,11 @@ class PostgreSQLCityMonitor:
             # Get guild for banner/icon
             guild = self.bot.get_guild(872042429472178208)  # CARTEL guild
             
-            # Create embed with original format - no title, just the proper layout
-            embed = discord.Embed(color=embed_color)
+            # Create embed with proper title and styling
+            embed = discord.Embed(
+                title=f"{city['flag_emoji']} {city['name']}, {city['country_code']} {time_emoji}",
+                color=embed_color
+            )
             
             # Set banner and icon like original
             if guild and guild.banner:
@@ -890,10 +893,10 @@ class PostgreSQLCityMonitor:
             if guild and guild.icon:
                 embed.set_thumbnail(url=guild.icon.url)
                 
-            # Format fields exactly like the original
+            # Format fields with clean layout
             embed.add_field(
-                name=f"{city['flag_emoji']} {city['name']}, {city['country_code']}",
-                value=f"{time_emoji} **Local Time**\n{current_time.strftime('%I:%M %p')}\n{current_time.strftime('%A, %B %d, %Y')}",
+                name="🕐 **Local Time**",
+                value=f"{current_time.strftime('%I:%M %p')}\n{current_time.strftime('%A, %B %d, %Y')}",
                 inline=True
             )
             
