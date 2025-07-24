@@ -1055,8 +1055,21 @@ async def on_message(message):
             except:
                 pass  # Old message not found or already deleted
             
-            # Post new sticky message
-            new_sticky = await message.channel.send(content)
+            # Create proper embed for sticky message to match original styling
+            from datetime import datetime, timezone
+            import discord
+            
+            # Create styled embed instead of plain text
+            embed = discord.Embed(
+                title="🔔 Sticky Message",
+                description=content,
+                color=0x2b2d31,  # Discord dark theme color
+                timestamp=datetime.now(timezone.utc)
+            )
+            embed.set_footer(text=f"Sticky in #{message.channel.name} • Will repost automatically")
+            
+            # Post new sticky message with embed
+            new_sticky = await message.channel.send(embed=embed)
             
             # Update database with new message ID
             cursor.execute('''
