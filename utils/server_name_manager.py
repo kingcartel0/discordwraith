@@ -722,9 +722,9 @@ class ServerNameManager:
                         with conn.cursor() as cursor:
                             # Get guilds with price refresh enabled
                             cursor.execute('''
-                                SELECT guild_id, price_refresh_interval_minutes, last_price_refresh
-                                FROM server_name_config 
-                                WHERE rotation_enabled = TRUE AND price_refresh_enabled = TRUE
+                                SELECT guild_id, price_refresh_interval_minutes, updated_at as last_price_refresh
+                                FROM guild_config 
+                                WHERE server_name_enabled = TRUE AND price_refresh_enabled = TRUE
                             ''')
                             
                             guilds_to_refresh = cursor.fetchall()
@@ -739,8 +739,8 @@ class ServerNameManager:
                                     await self.refresh_guild_prices(guild_id)
                                     # Update last refresh time
                                     cursor.execute('''
-                                        UPDATE server_name_config 
-                                        SET last_price_refresh = NOW() 
+                                        UPDATE guild_config 
+                                        SET updated_at = NOW() 
                                         WHERE guild_id = %s
                                     ''', (guild_id,))
                                     conn.commit()
