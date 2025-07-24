@@ -1511,33 +1511,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         
     logger.info("🎯 BACKGROUND TASK INITIALIZATION COMPLETE")
     
-    # Initialize lootbox system with global reference
-    global lootbox_system
-    lootbox_system = LootboxSystem(bot)
-    bot.lootbox_system = lootbox_system
-    
-    # Initialize leaderboard system
-    global leaderboard_system
-    leaderboard_system = LeaderboardSystem(bot)
-    bot.leaderboard_system = leaderboard_system
-    
-    # Add leaderboard commands
-    leaderboard_commands = LeaderboardCommands(bot, leaderboard_system)
-    bot.add_cog(leaderboard_commands)
-    logger.info("✅ Leaderboard system initialized with daily competitions and point rewards")
-    
-    # Initialize Star Citizen commands and verification system
-    try:
-        result = setup_sc_commands(bot)
-        if result:
-            logger.info("✅ Star Citizen verification and profile commands enabled")
-            # Get command count for verification
-            sc_commands = [cmd for cmd in bot.tree.get_commands() if any(word in cmd.name for word in ['verify', 'profile', 'sc-', 'setorg', 'setrole'])]
-            logger.info(f"⭐ {len(sc_commands)} Star Citizen commands registered")
-        else:
-            logger.warning("❌ Failed to setup Star Citizen commands")
-    except Exception as e:
-        logger.error(f"Error setting up Star Citizen commands: {e}")
+    # Note: Lootbox, leaderboard, and Star Citizen systems are now initialized during ticket setup above
     
     logger.info("Premium ticket system initialized with AI assistance and crypto wealth verification")
     
@@ -1600,6 +1574,40 @@ async def initialize_premium_tickets():
         except Exception as tm_e:
             logger.warning(f"Ticket management system not available: {tm_e}")
             ticket_system = None
+            
+        # Initialize Star Citizen commands and verification system
+        try:
+            logger.info("🚀 Initializing Star Citizen verification and profile commands...")
+            result = setup_sc_commands(bot)
+            if result:
+                logger.info("✅ Star Citizen verification and profile commands enabled")
+                # Get command count for verification
+                sc_commands = [cmd for cmd in bot.tree.get_commands() if any(word in cmd.name for word in ['verify', 'profile', 'sc-', 'setorg', 'setrole'])]
+                logger.info(f"⭐ {len(sc_commands)} Star Citizen commands registered: {[cmd.name for cmd in sc_commands]}")
+                if len(sc_commands) == 0:
+                    logger.warning("❌ No Star Citizen commands found in bot tree after setup")
+            else:
+                logger.warning("❌ Failed to setup Star Citizen commands - result was None/False")
+        except Exception as e:
+            logger.error(f"Error setting up Star Citizen commands: {e}")
+            import traceback
+            logger.error(f"Full traceback: {traceback.format_exc()}")
+            
+        # Initialize lootbox system with global reference
+        global lootbox_system
+        lootbox_system = LootboxSystem(bot)
+        bot.lootbox_system = lootbox_system
+        logger.info("✅ Lootbox system initialized with sophisticated animations and prize management")
+        
+        # Initialize leaderboard system
+        global leaderboard_system
+        leaderboard_system = LeaderboardSystem(bot)
+        bot.leaderboard_system = leaderboard_system
+        
+        # Add leaderboard commands
+        leaderboard_commands = LeaderboardCommands(bot, leaderboard_system)
+        bot.add_cog(leaderboard_commands)
+        logger.info("✅ Leaderboard system initialized with daily competitions and point rewards")
     except Exception as e:
         logger.error(f"Failed to initialize premium ticket system: {e}")
         logger.exception("Full error traceback:")
