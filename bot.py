@@ -921,6 +921,11 @@ async def on_ready():
             )
         )
         logger.info("✅ Bot status set to DND (red) with watching activity as requested")
+        
+        # Force set status again after a short delay to ensure it sticks
+        await asyncio.sleep(2)
+        await bot.change_presence(status=discord.Status.dnd)
+        logger.info("🔴 Bot status confirmed as DND (Do Not Disturb)")
     except Exception as e:
         logger.error(f"Failed to set bot status: {e}")
     
