@@ -985,7 +985,15 @@ async def on_ready():
         import traceback
         traceback.print_exc()
         
-        # Force start critical systems manually if initialize_on_ready fails
+    # ALWAYS force start background systems independently of command sync
+    logger.info("🚀 FORCE STARTING BACKGROUND SYSTEMS INDEPENDENTLY...")
+    try:
+        await force_start_background_systems()
+        logger.info("✅ Background systems force started successfully")
+    except Exception as e:
+        logger.error(f"❌ Force start failed: {e}")
+        
+        # Force start critical systems manually if force_start fails
         logger.info("🔄 FORCE STARTING CRITICAL SYSTEMS MANUALLY...")
         try:
             from utils.emergency_background_fix import emergency_start_all_systems
@@ -1216,8 +1224,15 @@ async def sync_slash_commands():
                 if e.status == 429:
                     retry_after = int(e.response.headers.get('retry-after', '60'))
                     logger.warning(f"⏳ Rate limited - scheduling retry in {retry_after} seconds")
-                    # Only schedule ONE retry to prevent loops
-                    asyncio.create_task(delayed_retry_sync(retry_after, max_retries=3))
+                    
+                    # EMERGENCY: If rate limit is over 200 seconds, skip sync immediately
+                    if retry_after > 200:
+                        logger.error(f"🚨 EMERGENCY: Initial rate limit too high ({retry_after}s) - BYPASSING SYNC")
+                        logger.info("🔄 Initializing background systems without command sync...")
+                        asyncio.create_task(initialize_on_ready())
+                    else:
+                        # Only schedule ONE retry to prevent loops
+                        asyncio.create_task(delayed_retry_sync(retry_after, max_retries=3))
                 else:
                     logger.error(f"❌ HTTP error during sync: {e}")
             except Exception as e:
@@ -1616,6 +1631,24 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         logger.error(f"❌ Error loading emergency commands: {e}")
         
     logger.info("🎯 BACKGROUND TASK INITIALIZATION COMPLETE")
+
+async def force_start_background_systems():
+    """Force start all background systems immediately"""
+    logger.info("⚡ FORCE STARTING ALL BACKGROUND SYSTEMS...")
+    
+    # Force start server name rotation and price refresh
+    logger.info("🚀 FORCE STARTING: Server name rotation and price refresh...")
+    if hasattr(bot, 'server_name_manager') and bot.server_name_manager:
+        await bot.server_name_manager.start_rotation_system()
+        logger.info("✅ Server name rotation system force started")
+    
+    # Force start city monitoring
+    logger.info("🌍 FORCE STARTING: City monitoring...")
+    if hasattr(bot, 'postgresql_city_monitor') and bot.postgresql_city_monitor:
+        await bot.postgresql_city_monitor.start_monitoring()
+        logger.info("✅ City monitoring system force started")
+    
+    logger.info("✅ ALL BACKGROUND SYSTEMS FORCE STARTED")
     
     # Note: Lootbox, leaderboard, and Star Citizen systems are now initialized during ticket setup above
     
