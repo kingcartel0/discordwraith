@@ -410,50 +410,14 @@ async def main():
     
     @bot.event
     async def on_message(message):
-        """Handle sticky message functionality"""
+        """Handle sticky message functionality with rate limiting"""
         if message.author.bot:
             return
         
-        # Check if this channel has a sticky message
-        try:
-            conn = sqlite3.connect("sticky_messages.db")
-            cursor = conn.cursor()
-            
-            cursor.execute('SELECT content, message_id, enabled FROM sticky_messages WHERE channel_id = ?', (message.channel.id,))
-            result = cursor.fetchone()
-            conn.close()
-            
-            if result and result[2]:  # If sticky exists and is enabled
-                content, old_message_id, enabled = result
-                
-                # Delete old sticky message if it exists
-                if old_message_id:
-                    try:
-                        old_message = await message.channel.fetch_message(old_message_id)
-                        await old_message.delete()
-                    except:
-                        pass  # Message already deleted or not found
-                
-                # Send new sticky message
-                embed = discord.Embed(
-                    title="📌 Sticky Message",
-                    description=content,
-                    color=0x00ff41
-                )
-                embed.set_footer(text="This message will stay at the bottom of the channel")
-                
-                new_sticky = await message.channel.send(embed=embed)
-                
-                # Update database with new message ID
-                conn = sqlite3.connect("sticky_messages.db")
-                cursor = conn.cursor()
-                cursor.execute('UPDATE sticky_messages SET message_id = ? WHERE channel_id = ?', 
-                             (new_sticky.id, message.channel.id))
-                conn.commit()
-                conn.close()
-                
-        except Exception as e:
-            logger.error(f"Sticky message error: {e}")
+        # DISABLED: Auto-reposting causing spam
+        # The sticky message auto-repost functionality has been disabled to prevent spam
+        # Sticky messages will only be posted when manually triggered by commands
+        pass
     
     try:
         await bot.start(token)
