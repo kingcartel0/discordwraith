@@ -993,27 +993,9 @@ async def on_ready():
     except Exception as e:
         logger.error(f"❌ Force start failed: {e}")
         
-        # Force start critical systems manually if force_start fails
-        logger.info("🔄 FORCE STARTING CRITICAL SYSTEMS MANUALLY...")
-        try:
-            from utils.emergency_background_fix import emergency_start_all_systems
-            await emergency_start_all_systems(bot)
-            logger.info("✅ Emergency background system startup completed")
-                
-        except Exception as manual_error:
-            logger.error(f"❌ Emergency system startup also failed: {manual_error}")
-            
-        # Test systems after 10 seconds
-        async def delayed_system_test():
-            await asyncio.sleep(10)
-            try:
-                from utils.emergency_background_fix import test_background_systems
-                await test_background_systems(bot)
-            except Exception as test_error:
-                logger.error(f"❌ System testing failed: {test_error}")
-        
-        asyncio.create_task(delayed_system_test())
-        logger.error(f"Error registering purchase notification view: {e}")
+    # EMERGENCY: Start command sync in background without blocking
+    logger.info("🔄 Starting command sync in background (non-blocking)...")
+    asyncio.create_task(attempt_command_sync())
     
     # Set up command interception for feature toggles
     bot.tree.interaction_check = global_command_check
@@ -1230,6 +1212,7 @@ async def sync_slash_commands():
                         logger.error(f"🚨 EMERGENCY: Initial rate limit too high ({retry_after}s) - BYPASSING SYNC")
                         logger.info("🔄 Initializing background systems without command sync...")
                         asyncio.create_task(initialize_on_ready())
+                        return  # Exit sync process completely
                     else:
                         # Only schedule ONE retry to prevent loops
                         asyncio.create_task(delayed_retry_sync(retry_after, max_retries=3))
@@ -1649,6 +1632,32 @@ async def force_start_background_systems():
         logger.info("✅ City monitoring system force started")
     
     logger.info("✅ ALL BACKGROUND SYSTEMS FORCE STARTED")
+
+async def attempt_command_sync():
+    """Attempt command sync in background without blocking startup"""
+    try:
+        logger.info("🔄 Background command sync starting...")
+        await asyncio.sleep(5)  # Brief delay
+        
+        # Check if we have commands to sync
+        commands = bot.tree.get_commands()
+        if commands:
+            logger.info(f"📋 Attempting to sync {len(commands)} commands in background...")
+            synced = await bot.tree.sync()
+            logger.info(f"✅ Background sync successful: {len(synced)} commands")
+        else:
+            logger.warning("❌ No commands found for background sync")
+            
+    except discord.HTTPException as e:
+        if e.status == 429:
+            retry_after = int(e.response.headers.get('retry-after', '60'))
+            logger.warning(f"⏳ Background sync rate limited: {retry_after}s (ignoring)")
+        else:
+            logger.error(f"❌ Background sync HTTP error: {e}")
+    except Exception as e:
+        logger.error(f"❌ Background sync error: {e}")
+        
+    logger.info("🎯 Background command sync attempt completed")
     
     # Note: Lootbox, leaderboard, and Star Citizen systems are now initialized during ticket setup above
     
