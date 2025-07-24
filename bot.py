@@ -1302,6 +1302,18 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             await bot.add_cog(TrackingTestCommands(bot))
             logger.info("✅ Tracking test commands registered successfully")
             
+            # Initialize leaderboard system
+            from utils.leaderboard_system import LeaderboardSystem, LeaderboardEvents
+            from utils.leaderboard_commands import LeaderboardCommands
+            global leaderboard_system
+            leaderboard_system = LeaderboardSystem(bot)
+            await leaderboard_system.initialize_database()
+            
+            # Add leaderboard cogs
+            await bot.add_cog(LeaderboardEvents(bot, leaderboard_system))
+            await bot.add_cog(LeaderboardCommands(bot, leaderboard_system))
+            logger.info("✅ Advanced leaderboard system initialized with daily competitions and prizes")
+            
             # Initialize test update sender
             from utils.test_update_sender import TestUpdateSender
             global test_update_sender
