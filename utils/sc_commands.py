@@ -9,8 +9,8 @@ from discord import app_commands
 from discord.ext import commands
 import logging
 from typing import Optional, Dict, Any
-from utils.comprehensive_sc_database import comprehensive_sc_db
-from utils.sc_ship_tracker_enhanced import enhanced_ship_tracker
+from utils.comprehensive_sc_database import ComprehensiveStarCitizenDatabase
+from utils.sc_ship_tracker_enhanced import EnhancedSCShipTracker
 
 logger = logging.getLogger(__name__)
 
@@ -19,8 +19,8 @@ class SCCommands:
     
     def __init__(self, bot):
         self.bot = bot
-        self.db = comprehensive_sc_db(bot)
-        self.tracker = enhanced_ship_tracker(bot)
+        self.db = ComprehensiveStarCitizenDatabase(bot)
+        self.tracker = EnhancedSCShipTracker(bot)
         
     def setup_commands(self):
         """Setup all Star Citizen commands"""

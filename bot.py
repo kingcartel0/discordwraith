@@ -1519,9 +1519,31 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             logger.info("🌍 FALLBACK: Starting city monitoring...")
             if postgresql_city_monitor:
                 await postgresql_city_monitor.start_monitoring()
-                logger.info("✅ City monitoring system started - cities will rotate every 4 minutes")
+                logger.info("✅ City monitoring system started - cities will rotate every 4 minutes with Aviation Stack API")
             else:
                 logger.error("❌ PostgreSQL city monitor not initialized")
+                
+            # Initialize Enhanced Lunar Client Tracker
+            logger.info("🌙 FALLBACK: Starting Enhanced Lunar Client Tracker...")
+            try:
+                from utils.enhanced_lunar_tracker import EnhancedLunarTracker
+                enhanced_lunar_tracker = EnhancedLunarTracker(bot)
+                await enhanced_lunar_tracker.initialize()
+                asyncio.create_task(enhanced_lunar_tracker.start_monitoring())
+                logger.info("✅ Enhanced Lunar Client Tracker started - monitoring shop items and updates")
+            except Exception as e:
+                logger.error(f"❌ Failed to start Enhanced Lunar Client Tracker: {e}")
+                
+            # Initialize Star Citizen Update Tracker
+            logger.info("🚀 FALLBACK: Starting Star Citizen Update Tracker...")
+            try:
+                from utils.sc_update_tracker import SCUpdateTracker
+                sc_update_tracker = SCUpdateTracker(bot)
+                await sc_update_tracker.initialize()
+                asyncio.create_task(sc_update_tracker.start_monitoring())
+                logger.info("✅ Star Citizen Update Tracker started - monitoring Comm-Links and updates")
+            except Exception as e:
+                logger.error(f"❌ Failed to start Star Citizen Update Tracker: {e}")
                 
         except Exception as fallback_error:
             logger.error(f"❌ Fallback initialization also failed: {fallback_error}")
@@ -1595,16 +1617,14 @@ async def initialize_premium_tickets():
         # Initialize Star Citizen commands and verification system
         try:
             logger.info("🚀 Initializing Star Citizen verification and profile commands...")
-            result = setup_sc_commands(bot)
-            if result:
-                logger.info("✅ Star Citizen verification and profile commands enabled")
-                # Get command count for verification
-                sc_commands = [cmd for cmd in bot.tree.get_commands() if any(word in cmd.name for word in ['verify', 'profile', 'sc-', 'setorg', 'setrole'])]
-                logger.info(f"⭐ {len(sc_commands)} Star Citizen commands registered: {[cmd.name for cmd in sc_commands]}")
-                if len(sc_commands) == 0:
-                    logger.warning("❌ No Star Citizen commands found in bot tree after setup")
-            else:
-                logger.warning("❌ Failed to setup Star Citizen commands - result was None/False")
+            from utils.simple_sc_ship_command import setup_simple_sc_commands
+            setup_simple_sc_commands(bot)
+            logger.info("✅ Star Citizen verification and profile commands enabled")
+            
+            # Count and log Star Citizen commands
+            commands = bot.tree.get_commands()
+            sc_commands_list = [cmd for cmd in commands if cmd.name.startswith('sc-') or cmd.name in ['verify', 'profile']]
+            logger.info(f"⭐ {len(sc_commands_list)} Star Citizen commands registered: {[cmd.name for cmd in sc_commands_list]}")
         except Exception as e:
             logger.error(f"Error setting up Star Citizen commands: {e}")
             import traceback
