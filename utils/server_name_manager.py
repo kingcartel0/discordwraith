@@ -188,61 +188,6 @@ class ServerNameManager:
         if self.crypto_session and not self.crypto_session.closed:
             await self.crypto_session.close()
     
-    async def fetch_crypto_price_from_coinbase(self, crypto_name: str, format_type: str = "price") -> str | None:
-        """Fetch cryptocurrency price from Coinbase API as primary provider"""
-        try:
-            if not isinstance(crypto_name, str):
-                crypto_name = str(crypto_name)
-            
-            # Coinbase currency codes
-            coinbase_symbols = {
-                'bitcoin': 'BTC',
-                'btc': 'BTC',
-                'ethereum': 'ETH',
-                'eth': 'ETH',
-                'monero': 'XMR',
-                'xmr': 'XMR',
-                'solana': 'SOL',
-                'sol': 'SOL',
-                'litecoin': 'LTC',
-                'ltc': 'LTC',
-                'ton': 'TON',
-                'toncoin': 'TON'
-            }
-            
-            symbol = coinbase_symbols.get(crypto_name.lower())
-            if not symbol:
-                return None
-            
-            session = await self.get_crypto_session()
-            url = f"https://api.coinbase.com/v2/exchange-rates?currency={symbol}"
-            
-            async with session.get(url, timeout=aiohttp.ClientTimeout(total=5)) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    price = float(data['data']['rates']['USD'])
-                    
-                    # Format price based on format_type (Discord filters $ symbol)
-                    if format_type == "short":
-                        if price >= 1000:
-                            return f"{price:,.0f}"
-                        elif price >= 1:
-                            return f"{price:,.2f}"
-                        else:
-                            return f"{price:.6f}"
-                    else:  # default "price"
-                        if price >= 1000:
-                            return f"{price:,.0f}"
-                        elif price >= 1:
-                            return f"{price:,.2f}"
-                        else:
-                            return f"{price:.6f}"
-                            
-        except Exception as e:
-            logger.warning(f"Coinbase API failed for {crypto_name}: {e}")
-        
-        return None
-
     async def fetch_crypto_price_from_coingecko(self, crypto_name: str, format_type: str = "price") -> str | None:
         """
         Fetch cryptocurrency price from CoinGecko API
@@ -308,29 +253,29 @@ class ServerNameManager:
                             logger.warning(f"Unexpected data format for {crypto_name}: {type(crypto_data)}")
                             return None
                         
-                        # Format price based on format_type (Discord filters $ symbol)
+                        # Format price based on format_type
                         if format_type == "short":
                             if price >= 1000:
-                                formatted_price = f"{price:,.0f}"
+                                formatted_price = f"${price:,.0f}"
                             elif price >= 1:
-                                formatted_price = f"{price:,.2f}"
+                                formatted_price = f"${price:,.2f}"
                             else:
-                                formatted_price = f"{price:.6f}"
+                                formatted_price = f"${price:.6f}"
                         elif format_type == "full":
                             change_symbol = "↗" if change_24h >= 0 else "↘"
                             if price >= 1000:
-                                formatted_price = f"{price:,.0f} {change_symbol}{change_24h:.1f}%"
+                                formatted_price = f"${price:,.0f} {change_symbol}{change_24h:.1f}%"
                             elif price >= 1:
-                                formatted_price = f"{price:,.2f} {change_symbol}{change_24h:.1f}%"
+                                formatted_price = f"${price:,.2f} {change_symbol}{change_24h:.1f}%"
                             else:
-                                formatted_price = f"{price:.6f} {change_symbol}{change_24h:.1f}%"
+                                formatted_price = f"${price:.6f} {change_symbol}{change_24h:.1f}%"
                         else:  # default "price"
                             if price >= 1000:
-                                formatted_price = f"{price:,.0f}"
+                                formatted_price = f"${price:,.0f}"
                             elif price >= 1:
-                                formatted_price = f"{price:,.2f}"
+                                formatted_price = f"${price:,.2f}"
                             else:
-                                formatted_price = f"{price:.6f}"
+                                formatted_price = f"${price:.6f}"
                         
                         # Cache the result for 6 minutes to reduce API calls
                         self.price_cache[cache_key] = formatted_price
@@ -510,9 +455,8 @@ class ServerNameManager:
                 logger.debug(f"Using cached price for {crypto_name}")
                 return self.price_cache[cache_key]
         
-        # Try providers in order: Coinbase -> CoinGecko -> Binance -> CoinMarketCap
+        # Try providers in order: CoinGecko -> Binance -> CoinMarketCap
         providers = [
-            ("Coinbase", self.fetch_crypto_price_from_coinbase),
             ("CoinGecko", self.fetch_crypto_price_from_coingecko),
             ("Binance", self.fetch_crypto_price_from_binance),
             ("CoinMarketCap", self.fetch_crypto_price_from_coinmarketcap)

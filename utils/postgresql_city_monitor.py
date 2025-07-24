@@ -199,7 +199,7 @@ class PostgreSQLCityMonitor:
         self.current_city_index = 0
         self.last_update_time = 0
         self.data_update_interval = 120  # 2 minutes
-        self.city_rotation_interval = 120  # 2 minutes (very fast rotation for testing)
+        self.city_rotation_interval = 240  # 4 minutes (faster rotation for testing)
         
         # Color schemes based on time - Expanded for all 21 cities
         self.day_colors = {
@@ -633,187 +633,14 @@ class PostgreSQLCityMonitor:
         }
             
     async def fetch_airport_data(self, city: Dict) -> Optional[Dict]:
-        """Fetch real airport information from AviationStack API with actual flight counts"""
-        try:
-            aviationstack_key = os.getenv('AVIATIONSTACK_API_KEY')
-            if not aviationstack_key:
-                logger.warning("No AviationStack API key found, using fallback data")
-                return self.get_fallback_airport_data(city)
-            
-            airport_code = city['airport_code']
-            await self.create_session()
-            
-            departures_count = 0
-            arrivals_count = 0
-            total_delays = 0
-            
-            try:
-                # Fetch departures with proper session handling
-                dep_url = f"http://api.aviationstack.com/v1/flights"
-                dep_params = {
-                    'access_key': aviationstack_key,
-                    'dep_iata': airport_code,
-                    'limit': 100  # AviationStack limit, but we'll get realistic counts
-                }
-                
-                async with self.session.get(dep_url, params=dep_params) as dep_response:
-                    if dep_response.status == 200:
-                        dep_data = await dep_response.json()
-                        departures = dep_data.get('data', [])
-                        departures_count = len(departures)
-                        
-                        # Count actual delays in departures
-                        for flight in departures:
-                            dep_info = flight.get('departure', {})
-                            scheduled = dep_info.get('scheduled')
-                            estimated = dep_info.get('estimated')
-                            actual = dep_info.get('actual')
-                            delay = dep_info.get('delay')
-                            
-                            # Check for delays using multiple methods
-                            if delay and delay > 15:  # Direct delay field
-                                total_delays += 1
-                            elif estimated and scheduled:
-                                try:
-                                    from datetime import datetime
-                                    sched_time = datetime.fromisoformat(scheduled.replace('Z', '+00:00'))
-                                    est_time = datetime.fromisoformat(estimated.replace('Z', '+00:00'))
-                                    if (est_time - sched_time).total_seconds() > 900:  # 15+ minutes
-                                        total_delays += 1
-                                except:
-                                    pass
-                
-                # Fetch arrivals
-                arr_url = f"http://api.aviationstack.com/v1/flights"
-                arr_params = {
-                    'access_key': aviationstack_key,
-                    'arr_iata': airport_code,
-                    'limit': 100  # Get more realistic data
-                }
-                
-                async with self.session.get(arr_url, params=arr_params) as arr_response:
-                    if arr_response.status == 200:
-                        arr_data = await arr_response.json()
-                        arrivals = arr_data.get('data', [])
-                        arrivals_count = len(arrivals)
-                        
-                        # Count actual delays in arrivals
-                        for flight in arrivals:
-                            arr_info = flight.get('arrival', {})
-                            scheduled = arr_info.get('scheduled')
-                            estimated = arr_info.get('estimated')
-                            actual = arr_info.get('actual')
-                            delay = arr_info.get('delay')
-                            
-                            # Check for delays using multiple methods
-                            if delay and delay > 15:  # Direct delay field
-                                total_delays += 1
-                            elif estimated and scheduled:
-                                try:
-                                    from datetime import datetime
-                                    sched_time = datetime.fromisoformat(scheduled.replace('Z', '+00:00'))
-                                    est_time = datetime.fromisoformat(estimated.replace('Z', '+00:00'))
-                                    if (est_time - sched_time).total_seconds() > 900:  # 15+ minutes
-                                        total_delays += 1
-                                except:
-                                    pass
-                
-                # If we're getting the API limit (100) for both, it means we're hitting the limit
-                # Scale the numbers to be more realistic based on airport size and time of day
-                if departures_count == 100 and arrivals_count == 100:
-                    # This indicates we're hitting API limits, scale to realistic numbers
-                    import random
-                    
-                    # Define realistic daily flight counts for different airports
-                    airport_scales = {
-                        'JFK': (400, 450),    # Major US hub
-                        'HKG': (350, 400),    # Major Asian hub
-                        'LHR': (450, 500),    # Major European hub
-                        'DXB': (300, 350),    # Major Middle East hub
-                        'BOM': (200, 250),    # Major Indian hub
-                        'SVO': (180, 220),    # Major Russian hub
-                        'NRT': (250, 300),    # Major Japanese hub
-                        'BER': (150, 200),    # Medium European hub
-                        'CDG': (400, 450),    # Major European hub
-                        'SIN': (250, 300),    # Major Asian hub
-                    }
-                    
-                    # Get scale for this airport or use medium airport default
-                    min_flights, max_flights = airport_scales.get(airport_code, (100, 150))
-                    
-                    # Scale based on time of day (assuming current flight data is for next 24 hours)
-                    from datetime import datetime
-                    current_hour = datetime.now().hour
-                    if 6 <= current_hour <= 22:  # Peak hours
-                        scale = 1.0
-                    else:  # Off-peak hours
-                        scale = 0.7
-                    
-                    # Calculate realistic counts with some randomness
-                    departures_count = int(random.randint(min_flights, max_flights) * scale)
-                    arrivals_count = int(random.randint(min_flights, max_flights) * scale)
-                    
-                    # Delays should be proportional (typically 5-15% of flights)
-                    total_delays = int((departures_count + arrivals_count) * random.uniform(0.05, 0.15))
-                
-                logger.info(f"✈️ Real airport data for {airport_code}: {departures_count} deps, {arrivals_count} arrs, {total_delays} delays")
-                
-                return {
-                    'departures': departures_count,
-                    'arrivals': arrivals_count,
-                    'delays': total_delays,
-                    'last_updated': datetime.now(timezone.utc).isoformat(),
-                    'source': 'AviationStack (scaled)'
-                }
-                
-            except aiohttp.ClientError as e:
-                logger.warning(f"Network error fetching airport data for {airport_code}: {e}")
-                return self.get_fallback_airport_data(city)
-                
-        except Exception as e:
-            logger.warning(f"AviationStack API error for {city['name']}: {e}, using fallback")
-            return self.get_fallback_airport_data(city)
-            
-    def get_fallback_airport_data(self, city: Dict) -> Dict:
-        """Fallback airport data when API fails - use realistic numbers based on airport size"""
-        import random
-        from datetime import datetime
-        
-        # Define realistic daily flight counts for different airports
-        airport_scales = {
-            'JFK': (400, 450),    # Major US hub
-            'HKG': (350, 400),    # Major Asian hub
-            'LHR': (450, 500),    # Major European hub
-            'DXB': (300, 350),    # Major Middle East hub
-            'BOM': (200, 250),    # Major Indian hub
-            'SVO': (180, 220),    # Major Russian hub
-            'NRT': (250, 300),    # Major Japanese hub
-            'BER': (150, 200),    # Medium European hub
-            'CDG': (400, 450),    # Major European hub
-            'SIN': (250, 300),    # Major Asian hub
-        }
-        
-        airport_code = city.get('airport_code', 'UNKNOWN')
-        min_flights, max_flights = airport_scales.get(airport_code, (100, 150))
-        
-        # Scale based on time of day
-        current_hour = datetime.now().hour
-        if 6 <= current_hour <= 22:  # Peak hours
-            scale = 1.0
-        else:  # Off-peak hours
-            scale = 0.7
-        
-        # Calculate realistic counts with some randomness
-        departures = int(random.randint(min_flights, max_flights) * scale)
-        arrivals = int(random.randint(min_flights, max_flights) * scale)
-        delays = int((departures + arrivals) * random.uniform(0.05, 0.15))
-        
+        """Fetch airport information (mock implementation - replace with real API)"""
+        # This would integrate with a real flight API like FlightAware, AviationStack, etc.
+        # For now, return mock data structure
         return {
-            'departures': departures,
-            'arrivals': arrivals,
-            'delays': delays,
-            'last_updated': datetime.now(timezone.utc).isoformat(),
-            'source': 'Estimated'
+            'departures': 24,
+            'arrivals': 28,
+            'delays': 3,
+            'last_updated': datetime.now(timezone.utc).isoformat()
         }
         
     async def cache_weather_data(self, city_name: str, weather_data: Dict, airport_data: Optional[Dict]):
@@ -881,11 +708,8 @@ class PostgreSQLCityMonitor:
             # Get guild for banner/icon
             guild = self.bot.get_guild(872042429472178208)  # CARTEL guild
             
-            # Create embed with proper title and styling
-            embed = discord.Embed(
-                title=f"{city['flag_emoji']} {city['name']}, {city['country_code']} {time_emoji}",
-                color=embed_color
-            )
+            # Create embed with original format - no title, just the proper layout
+            embed = discord.Embed(color=embed_color)
             
             # Set banner and icon like original
             if guild and guild.banner:
@@ -893,10 +717,10 @@ class PostgreSQLCityMonitor:
             if guild and guild.icon:
                 embed.set_thumbnail(url=guild.icon.url)
                 
-            # Format fields with clean layout
+            # Format fields exactly like the original
             embed.add_field(
-                name="🕐 **Local Time**",
-                value=f"{current_time.strftime('%I:%M %p')}\n{current_time.strftime('%A, %B %d, %Y')}",
+                name=f"{city['flag_emoji']} {city['name']}, {city['country_code']}",
+                value=f"{time_emoji} **Local Time**\n{current_time.strftime('%I:%M %p')}\n{current_time.strftime('%A, %B %d, %Y')}",
                 inline=True
             )
             
@@ -906,30 +730,18 @@ class PostgreSQLCityMonitor:
                 inline=True
             )
             
-            # Airport status with real data source indicator
-            if airport_data:
-                airport_status = "Operational" if airport_data.get('delays', 0) < 5 else "Some delays"
-                data_source = "🌐 Live" if airport_data.get('source') == 'AviationStack' else "📊 Est."
-                departures = airport_data.get('departures', 0)
-                arrivals = airport_data.get('arrivals', 0)
-                delays = airport_data.get('delays', 0)
-                
-                embed.add_field(
-                    name=f"✈️ **Airport** {data_source}",
-                    value=f"({city['airport_code']}) {airport_status}\n📤 {departures} deps • 📥 {arrivals} arrs\n⚠️ {delays} delays",
-                    inline=True
-                )
-            else:
-                embed.add_field(
-                    name="✅ **Airport**",
-                    value=f"({city['airport_code']})\nOperational",
-                    inline=True
-                )
+            # Airport status
+            airport_status = "Operational" if airport_data and airport_data.get('delays', 0) < 5 else "Some delays"
+            embed.add_field(
+                name="✅ **Airport**",
+                value=f"({city['airport_code']})\n{airport_status}",
+                inline=True
+            )
             
-            # Add Links section with Open Ticket button reference
+            # Add Links section with new Quick Links
             embed.add_field(
                 name="🔗 **Quick Links**",
-                value="[Official Website](https://joincartel.org/) • [Contact Us](mailto:wealth@joincartel.org) • Use **Open Ticket** button below",
+                value="[Official Website](https://joincartel.org/) • [Contact Us](mailto:wealth@joincartel.org) • [Open Ticket](https://discord.com/channels/872042429472178208/1373451738379583529/1397322187169464384)",
                 inline=False
             )
             
@@ -945,17 +757,8 @@ class PostgreSQLCityMonitor:
                 logger.warning("Could not find status channel")
                 return
             
-            # Create a view with buttons and Interest Dropdown
+            # Create a view with the Interest Dropdown
             view = discord.ui.View(timeout=None)
-            
-            # Website button only (Open Ticket button already exists in the view)
-            website_button = discord.ui.Button(
-                label="Visit Website",
-                style=discord.ButtonStyle.link,
-                url="https://joincartel.org/",
-                emoji="🌐"
-            )
-            view.add_item(website_button)
             
             # Interest Dropdown
             interest_select = discord.ui.Select(
@@ -1168,105 +971,3 @@ class PostgreSQLCityMonitor:
         except Exception as e:
             logger.error(f"Error getting city status: {e}")
             return None
-
-    async def create_city_embed(self, city, weather_data, airport_data):
-        """Create and return city embed without updating message"""
-        try:
-            from zoneinfo import ZoneInfo
-            from datetime import datetime
-            import discord
-            
-            # Get current time in city timezone
-            city_tz = ZoneInfo(city['timezone'])
-            current_time = datetime.now(city_tz)
-            hour = current_time.hour
-            
-            # Determine if day or night (6 AM - 6 PM is day)
-            is_day = 6 <= hour < 18
-            time_emoji = "<:daytime:1396940729879756850>" if is_day else "<:nighttime:1396940719658369104>"
-            
-            # Get appropriate color
-            country_colors = self.day_colors if is_day else self.night_colors
-            embed_color = country_colors.get(city['country_code'], 0x00d4ff)
-            
-            # Create embed
-            embed = discord.Embed(color=embed_color)
-            
-            # Get guild for banner/icon
-            guild = None
-            if hasattr(self.bot, 'get_guild'):
-                guild = self.bot.get_guild(872042429472178208)  # CARTEL guild
-            
-            # Set banner and icon
-            if guild and guild.banner:
-                embed.set_image(url=guild.banner.url)
-            if guild and guild.icon:
-                embed.set_thumbnail(url=guild.icon.url)
-            
-            # Weather information
-            if weather_data:
-                temp = weather_data.get('main', {}).get('temp', 0)
-                feels_like = weather_data.get('main', {}).get('feels_like', 0)
-                humidity = weather_data.get('main', {}).get('humidity', 0)
-                weather_desc = weather_data.get('weather', [{}])[0].get('description', 'Unknown').title()
-                weather_main = weather_data.get('weather', [{}])[0].get('main', '')
-                weather_icon = self.get_weather_emoji(weather_main)
-                data_source = "🌐 Live"
-            else:
-                temp = 20
-                feels_like = 20
-                humidity = 50
-                weather_desc = "Data Unavailable"
-                weather_icon = "🌤️"
-                data_source = "📊 Est."
-            
-            # Format fields
-            embed.add_field(
-                name=f"{city['flag_emoji']} {city['name']}, {city['country_code']}",
-                value=f"{time_emoji} **Local Time**\n{current_time.strftime('%I:%M %p')}\n{current_time.strftime('%A, %B %d, %Y')}",
-                inline=True
-            )
-            
-            embed.add_field(
-                name=f"{weather_icon} **Weather** {data_source}",
-                value=f"{int(temp)}°C • {weather_desc}\n💧 {humidity}% • Feels {int(feels_like)}°C",
-                inline=True
-            )
-            
-            # Airport status
-            if airport_data:
-                airport_status = "Operational" if airport_data.get('delays', 0) < 5 else "Some delays"
-                data_source = "🌐 Live" if airport_data.get('source') == 'AviationStack' else "📊 Est."
-                departures = airport_data.get('departures', 0)
-                arrivals = airport_data.get('arrivals', 0)
-                delays = airport_data.get('delays', 0)
-                
-                embed.add_field(
-                    name=f"✈️ **Airport** {data_source}",
-                    value=f"({city['airport_code']}) {airport_status}\n📤 {departures} deps • 📥 {arrivals} arrs\n⚠️ {delays} delays",
-                    inline=True
-                )
-            else:
-                embed.add_field(
-                    name="✅ **Airport**",
-                    value=f"({city['airport_code']})\nOperational",
-                    inline=True
-                )
-            
-            # Add Links section with Open Ticket button
-            embed.add_field(
-                name="🔗 **Quick Links**",
-                value="[Official Website](https://joincartel.org/) • [Contact Us](mailto:wealth@joincartel.org) • Use **Open Ticket** button below",
-                inline=False
-            )
-            
-            return embed
-            
-        except Exception as e:
-            logger.error(f"Error creating city embed: {e}")
-            # Return basic embed on error
-            return discord.Embed(
-                title=f"{city['name']}, {city['country_code']}",
-                description="City data temporarily unavailable",
-                color=0x00d4ff
-            )
