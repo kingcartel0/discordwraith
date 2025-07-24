@@ -1231,8 +1231,17 @@ async def sync_slash_commands():
 async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     """Retry command sync after delay with retry limit"""
     if current_retry >= max_retries:
-        logger.error(f"❌ Max retries ({max_retries}) reached for command sync. Giving up.")
-        logger.info("🤖 Bot will continue running without command sync. Commands may not be available.")
+        logger.error(f"❌ Max retries ({max_retries}) reached for command sync - PROCEEDING WITHOUT SYNC")
+        logger.info("🔄 Initializing background systems without command sync...")
+        await initialize_on_ready()
+        return
+    
+    # EMERGENCY: If delay is over 300 seconds (5 minutes), skip sync entirely
+    if delay_seconds > 300:
+        logger.error(f"🚨 EMERGENCY: Rate limit delay too high ({delay_seconds}s) - SKIPPING COMMAND SYNC")
+        logger.error("🚨 Commands will not be synced to avoid extended rate limits")
+        logger.info("🔄 Initializing background systems without command sync...")
+        await initialize_on_ready()
         return
     
     logger.info(f"⏳ Waiting {delay_seconds} seconds before retry {current_retry + 1}/{max_retries}...")
@@ -1243,21 +1252,36 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         synced = await bot.tree.sync()
         logger.info(f"✅ Retry successful: {len(synced)} commands synced")
         logger.info("🎯 Command sync completed successfully!")
+        
+        # Only initialize background systems on successful sync
+        await initialize_on_ready()
     except discord.HTTPException as e:
         if e.status == 429:
             retry_after = int(e.response.headers.get('retry-after', '60'))
             # Apply exponential backoff: multiply delay by 1.5
             new_delay = min(retry_after * 1.5, 600)  # Cap at 10 minutes
+            
+            # EMERGENCY: If new delay is over 300 seconds, give up on sync
+            if new_delay > 300:
+                logger.error(f"🚨 EMERGENCY: Next retry delay too high ({new_delay}s) - GIVING UP ON SYNC")
+                logger.info("🔄 Initializing background systems without command sync...")
+                await initialize_on_ready()
+                return
+                
             logger.warning(f"⏳ Still rate limited (attempt {current_retry + 1}/{max_retries}) - waiting {new_delay:.0f} seconds")
             # Schedule another retry with exponential backoff
             asyncio.create_task(delayed_retry_sync(int(new_delay), max_retries, current_retry + 1))
             return  # Return early to avoid initializing background systems multiple times
         else:
             logger.error(f"❌ HTTP error during retry {current_retry + 1}: {e}")
-            return  # Don't initialize background systems on failure
+            logger.info("🔄 Initializing background systems despite sync failure...")
+            await initialize_on_ready()
+            return
     except Exception as e:
         logger.error(f"❌ Retry {current_retry + 1} failed: {e}")
-        return  # Don't initialize background systems on failure
+        logger.info("🔄 Initializing background systems despite sync failure...")
+        await initialize_on_ready()
+        return
     
     # Start background cleanup task only if database is initialized
     if 'db' in globals() and db:
@@ -1516,28 +1540,39 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     else:
         # Update existing instance with bot reference
         server_name_manager.bot = bot
-    # Force start background systems using the dedicated force starter
-    logger.info("🚀 STARTING ALL BACKGROUND SYSTEMS VIA FORCE STARTER...")
+    # Initialize System Health Monitor FIRST
+    logger.info("🏥 INITIALIZING SYSTEM HEALTH MONITOR...")
+    global system_health_monitor
+    from utils.system_health_monitor import SystemHealthMonitor
+    system_health_monitor = SystemHealthMonitor(bot, guild_config_db)
+    await system_health_monitor.start_monitoring()
+    bot.system_health_monitor = system_health_monitor
+    logger.info("✅ System health monitoring active")
     
-    # Store tasks globally to prevent garbage collection
+    # Store tasks globally to prevent garbage collection with health monitoring
     global background_tasks
     background_tasks = []
+    
+    # Force start background systems with health monitoring
+    logger.info("🚀 STARTING ALL BACKGROUND SYSTEMS WITH HEALTH MONITORING...")
     
     try:
         # Start server name rotation and price refresh system
         logger.info("🚀 FORCE STARTING: Server name rotation and price refresh...")
         await server_name_manager.start_rotation_system()
+        bot.server_name_manager = server_name_manager  # Store reference
         logger.info("✅ Server name rotation system started - rotation and price refresh active")
         
         # Initialize city monitoring system  
         logger.info("🌍 FORCE STARTING: City monitoring...")
         if postgresql_city_monitor:
             await postgresql_city_monitor.start_monitoring()
+            bot.postgresql_city_monitor = postgresql_city_monitor  # Store reference
             logger.info("✅ City monitoring system started - cities will rotate every 4 minutes with Aviation Stack API")
         else:
             logger.error("❌ PostgreSQL city monitor not initialized")
             
-        # Initialize Enhanced Lunar Client Tracker
+        # Initialize Enhanced Lunar Client Tracker with health monitoring
         logger.info("🌙 FORCE STARTING: Enhanced Lunar Client Tracker...")
         try:
             from utils.enhanced_lunar_tracker import EnhancedLunarTracker
@@ -1545,11 +1580,13 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             await enhanced_lunar_tracker.initialize()
             task = asyncio.create_task(enhanced_lunar_tracker.start_monitoring())
             background_tasks.append(task)
+            await system_health_monitor.register_task("enhanced_lunar_tracker", task, "enhanced_lunar_tracker")
+            bot.enhanced_lunar_tracker = enhanced_lunar_tracker  # Store reference
             logger.info("✅ Enhanced Lunar Client Tracker started - monitoring shop items and updates")
         except Exception as e:
             logger.error(f"❌ Failed to start Enhanced Lunar Client Tracker: {e}")
             
-        # Initialize Star Citizen Update Tracker
+        # Initialize Star Citizen Update Tracker with health monitoring
         logger.info("🚀 FORCE STARTING: Star Citizen Update Tracker...")
         try:
             from utils.sc_update_tracker import SCUpdateTracker
@@ -1557,16 +1594,26 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             await sc_update_tracker.initialize()
             task = asyncio.create_task(sc_update_tracker.start_monitoring())
             background_tasks.append(task)
+            await system_health_monitor.register_task("sc_update_tracker", task, "sc_update_tracker")
+            bot.sc_update_tracker = sc_update_tracker  # Store reference
             logger.info("✅ Star Citizen Update Tracker started - monitoring Comm-Links and updates")
         except Exception as e:
             logger.error(f"❌ Failed to start Star Citizen Update Tracker: {e}")
             
-        logger.info("✅ All background systems started successfully")
+        logger.info("✅ All background systems started successfully with health monitoring")
             
     except Exception as e:
         logger.error(f"❌ Error starting background systems: {e}")
         import traceback
         traceback.print_exc()
+        
+    # Load emergency management commands
+    try:
+        from utils.emergency_commands import EmergencyCommands
+        await bot.add_cog(EmergencyCommands(bot))
+        logger.info("✅ Emergency management commands loaded")
+    except Exception as e:
+        logger.error(f"❌ Error loading emergency commands: {e}")
         
     logger.info("🎯 BACKGROUND TASK INITIALIZATION COMPLETE")
     
