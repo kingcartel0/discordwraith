@@ -1236,8 +1236,8 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         await initialize_on_ready()
         return
     
-    # EMERGENCY: If delay is over 300 seconds (5 minutes), skip sync entirely
-    if delay_seconds > 300:
+    # EMERGENCY: If delay is over 200 seconds (3.3 minutes), skip sync entirely
+    if delay_seconds > 200:
         logger.error(f"🚨 EMERGENCY: Rate limit delay too high ({delay_seconds}s) - SKIPPING COMMAND SYNC")
         logger.error("🚨 Commands will not be synced to avoid extended rate limits")
         logger.info("🔄 Initializing background systems without command sync...")
@@ -1261,8 +1261,8 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             # Apply exponential backoff: multiply delay by 1.5
             new_delay = min(retry_after * 1.5, 600)  # Cap at 10 minutes
             
-            # EMERGENCY: If new delay is over 300 seconds, give up on sync
-            if new_delay > 300:
+            # EMERGENCY: If new delay is over 200 seconds, give up on sync
+            if new_delay > 200:
                 logger.error(f"🚨 EMERGENCY: Next retry delay too high ({new_delay}s) - GIVING UP ON SYNC")
                 logger.info("🔄 Initializing background systems without command sync...")
                 await initialize_on_ready()
