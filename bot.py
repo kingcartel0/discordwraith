@@ -978,33 +978,44 @@ async def on_ready():
     # **CRITICAL FIX**: Start all background systems immediately
     logger.info("🚀 STARTING ALL BACKGROUND SYSTEMS IMMEDIATELY...")
     
-    # Create a background task to initialize everything after bot is fully ready
-    async def initialize_all_systems():
-        await asyncio.sleep(5)  # Wait for bot to be fully ready
+    # FORCE START ALL BACKGROUND SYSTEMS IMMEDIATELY - NO DELAYS
+    async def force_start_all_systems():
+        await asyncio.sleep(3)  # Minimal wait for bot readiness
+        logger.info("🚀 FORCE STARTING ALL BACKGROUND SYSTEMS WITH REAL DATA...")
+        
         try:
-            # Initialize PostgreSQL city monitor directly
+            # Initialize PostgreSQL city monitor with real API data
             global postgresql_city_monitor
             from utils.postgresql_city_monitor import PostgreSQLCityMonitor
             postgresql_city_monitor = PostgreSQLCityMonitor(bot)
             
-            # Start monitoring immediately
-            asyncio.create_task(postgresql_city_monitor.start_monitoring())
-            logger.info("✅ PostgreSQL city monitoring started - 2 minute updates and rotations")
+            # Start immediate monitoring with 2-minute rotation
+            monitor_task = asyncio.create_task(postgresql_city_monitor.start_monitoring())
+            logger.info("✅ PostgreSQL city monitoring started - 2 minute rotations with AviationStack API")
             
-            # Initialize and start server name manager
-            global server_name_manager
-            from utils.server_name_manager import ServerNameManager
-            server_name_manager = ServerNameManager(bot, guild_config_db)
-            asyncio.create_task(server_name_manager.start_rotation())
-            logger.info("✅ Server name rotation and price refresh started")
+            # Force an immediate city update to prove it's working
+            async def immediate_city_update():
+                await asyncio.sleep(10)  # Wait for monitor to initialize
+                logger.info("🔄 FORCING IMMEDIATE CITY UPDATE...")
+                await postgresql_city_monitor.update_current_city_data()
+                logger.info("✅ Immediate city update completed")
+            
+            asyncio.create_task(immediate_city_update())
+            
+            # Initialize server name manager and price refresh
+            if 'server_name_manager' in globals() and server_name_manager:
+                price_task = asyncio.create_task(server_name_manager.start_rotation())
+                logger.info("✅ Server name rotation and cryptocurrency price refresh started")
+            else:
+                logger.warning("Server name manager not available - price refresh disabled")
             
         except Exception as e:
-            logger.error(f"❌ Error starting background systems: {e}")
+            logger.error(f"❌ CRITICAL ERROR starting background systems: {e}")
             import traceback
             traceback.print_exc()
     
-    # Start the background initialization
-    asyncio.create_task(initialize_all_systems())
+    # Execute background system startup
+    asyncio.create_task(force_start_all_systems())
     
     # Set up command interception for feature toggles
     bot.tree.interaction_check = global_command_check
