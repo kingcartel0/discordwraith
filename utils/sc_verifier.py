@@ -369,6 +369,89 @@ class StarCitizenVerifier:
             str: Profile URL
         """
         return f"{self.config.RSI_BASE_URL}/citizens/{sc_handle}"
+    
+    async def get_citizen_basic_info(self, sc_handle: str) -> dict:
+        """
+        Get basic citizen profile information for confirmation
+        
+        Args:
+            sc_handle: Star Citizen handle
+            
+        Returns:
+            dict: Basic profile information or None if not found
+        """
+        try:
+            profile_url = f"{self.config.RSI_BASE_URL}/citizens/{sc_handle}"
+            
+            # Fetch the profile page
+            response = await asyncio.get_event_loop().run_in_executor(
+                None,
+                lambda: self.session.get(profile_url, timeout=self.config.REQUEST_TIMEOUT)
+            )
+            
+            if response.status_code != 200:
+                logger.warning(f"Could not fetch profile for {sc_handle}: HTTP {response.status_code}")
+                return None
+            
+            # Parse the HTML content
+            soup = BeautifulSoup(response.content, 'html.parser')
+            
+            # Initialize profile info
+            profile_info = {
+                'rsi_handle': sc_handle,
+                'profile_url': profile_url
+            }
+            
+            # Try to extract display name
+            display_name_selectors = [
+                '.profile-name',
+                '.citizen-name',
+                'h1.name',
+                '.info .name',
+                '[data-label="Name"]'
+            ]
+            
+            for selector in display_name_selectors:
+                element = soup.select_one(selector)
+                if element:
+                    profile_info['display_name'] = element.get_text(strip=True)
+                    break
+            
+            # Try to extract organization
+            org_selectors = [
+                '.org-name',
+                '.organization',
+                '[data-label="Organization"]',
+                '.org-info .name',
+                '.citizen-org'
+            ]
+            
+            for selector in org_selectors:
+                element = soup.select_one(selector)
+                if element:
+                    profile_info['organization'] = element.get_text(strip=True)
+                    break
+            
+            # Try to extract join date
+            date_selectors = [
+                '.join-date',
+                '.citizen-since',
+                '[data-label="Enlisted"]',
+                '.enlisted-date'
+            ]
+            
+            for selector in date_selectors:
+                element = soup.select_one(selector)
+                if element:
+                    profile_info['join_date'] = element.get_text(strip=True)
+                    break
+            
+            logger.info(f"Retrieved basic profile info for {sc_handle}: {list(profile_info.keys())}")
+            return profile_info
+            
+        except Exception as e:
+            logger.error(f"Error getting basic profile info for {sc_handle}: {e}")
+            return None
 
     async def verify_user_with_code(self, sc_handle: str, verification_code: str, org_name: str) -> tuple[bool, str]:
         """
