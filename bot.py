@@ -73,12 +73,6 @@ from utils.postgresql_city_monitor import PostgreSQLCityMonitor
 from utils.server_name_views import ServerNameManagementView, SingleNameChangeModal
 from utils.lootbox_system import LootboxSystem
 from utils.lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
-
-# Import persistent view classes to fix "unknown integrations" issue  
-from utils.sc_commands import (
-    VerificationView, ProfileConfirmationView, VerificationPanelView
-)
-# Management views will be imported on-demand to avoid import errors
 from utils.leaderboard_system import LeaderboardSystem
 from utils.leaderboard_commands import LeaderboardCommands
 from utils.premium_ticket_commands import setup_premium_ticket_commands
@@ -721,12 +715,6 @@ async def cleanup_expired_codes():
     except Exception as e:
         logger.error(f"Error in background cleanup task: {e}")
 
-async def restore_persistent_views():
-    """Restore all persistent views to handle interactions after restart"""
-    logger.info("Restoring persistent views for post-restart interaction handling...")
-    # This function ensures all persistent views are ready to handle interactions
-    pass
-
 def register_persistent_views():
     """Register all persistent view classes for handling interactions after bot restart"""
     try:
@@ -750,12 +738,22 @@ def register_persistent_views():
         from utils.aqw_views import SearchResultsView, ImageNavigationView
         
         views_to_register = [
-            # Core verification views (only use classes that actually exist)
-            VerificationView("", ""),
-            ProfileConfirmationView("", {}),
-            VerificationPanelView(),
+            # Core verification views
+            PersistentVerificationView(),
+            PersistentVerificationPanelView(),
+            PersistentCompleteVerificationView(""),
+            PersistentProfileConfirmationView("", 0),
+            PersistentWipeConfirmationView(),
+            VerificationView(),
+            CompleteVerificationView(""),
+            WipeConfirmationView(),
+            ProfileConfirmationView("", 0),
+            ProfileAdminView("persistent_handle", 0, False),
             
-            # Guild management views will be added when available
+            # Guild management views
+            GuildManagementView(0, "Persistent Guild"),
+            RestartConfirmationView(),
+            RemoveBotConfirmationView(0, "Persistent Guild"),
             
             # Monetization views
             PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0),
@@ -977,117 +975,21 @@ async def on_ready():
     except Exception as e:
         logger.error(f"Error registering purchase view: {e}")
     
-    # **CRITICAL FIX**: Start all background systems immediately
-    logger.info("🚀 STARTING ALL BACKGROUND SYSTEMS IMMEDIATELY...")
-    
-    # FORCE START ALL BACKGROUND SYSTEMS IMMEDIATELY - NO DELAYS
-    async def force_start_all_systems():
-        await asyncio.sleep(3)  # Minimal wait for bot readiness
-        logger.info("🚀 FORCE STARTING ALL BACKGROUND SYSTEMS WITH REAL DATA...")
-        
-        try:
-            # Initialize PostgreSQL city monitor with real API data
-            global postgresql_city_monitor
-            from utils.postgresql_city_monitor import PostgreSQLCityMonitor
-            postgresql_city_monitor = PostgreSQLCityMonitor(bot)
-            
-            # Start immediate monitoring with 2-minute rotation
-            monitor_task = asyncio.create_task(postgresql_city_monitor.start_monitoring())
-            logger.info("✅ PostgreSQL city monitoring started - 2 minute rotations with AviationStack API")
-            
-            # Force an immediate city update to prove it's working
-            async def immediate_city_update():
-                await asyncio.sleep(10)  # Wait for monitor to initialize
-                logger.info("🔄 FORCING IMMEDIATE CITY UPDATE...")
-                await postgresql_city_monitor.update_current_city_data()
-                logger.info("✅ Immediate city update completed")
-            
-            asyncio.create_task(immediate_city_update())
-            
-            # Initialize server name manager and price refresh
-            if 'server_name_manager' in globals() and server_name_manager:
-                price_task = asyncio.create_task(server_name_manager.start_rotation())
-                logger.info("✅ Server name rotation and cryptocurrency price refresh started")
-            else:
-                logger.warning("Server name manager not available - price refresh disabled")
-            
-        except Exception as e:
-            logger.error(f"❌ CRITICAL ERROR starting background systems: {e}")
-            import traceback
-            traceback.print_exc()
-    
-    # Execute background system startup
-    asyncio.create_task(force_start_all_systems())
+    # **CRITICAL FIX**: Call initialize_on_ready to start background systems
+    logger.info("🚀 CALLING INITIALIZE_ON_READY TO START BACKGROUND SYSTEMS...")
+    try:
+        await initialize_on_ready()
+        logger.info("✅ Background systems initialized successfully via initialize_on_ready")
+    except Exception as e:
+        logger.error(f"❌ Error calling initialize_on_ready: {e}")
+        import traceback
+        traceback.print_exc()
+        logger.error(f"Error registering purchase notification view: {e}")
     
     # Set up command interception for feature toggles
     bot.tree.interaction_check = global_command_check
     bot.tree.on_error = on_app_command_error
     logger.info("Feature toggle command interception system activated")
-
-@bot.event
-async def on_message(message):
-    """Handle incoming messages and manage sticky message reposting"""
-    # Ignore bot messages
-    if message.author.bot:
-        return
-    
-    # Check if channel has sticky messages
-    try:
-        import sqlite3
-        conn = sqlite3.connect('sticky_messages.db')
-        cursor = conn.cursor()
-        
-        cursor.execute('''
-            SELECT content, message_id, enabled FROM sticky_messages 
-            WHERE channel_id = ? AND guild_id = ? AND enabled = 1
-        ''', (message.channel.id, message.guild.id))
-        
-        sticky_data = cursor.fetchone()
-        
-        if sticky_data:
-            content, old_message_id, enabled = sticky_data
-            
-            # Delete old sticky message if it exists
-            try:
-                if old_message_id:
-                    old_message = await message.channel.fetch_message(old_message_id)
-                    await old_message.delete()
-            except:
-                pass  # Old message not found or already deleted
-            
-            # Create proper embed for sticky message to match original styling
-            from datetime import datetime, timezone
-            import discord
-            
-            # Create styled embed instead of plain text
-            embed = discord.Embed(
-                title="🔔 Sticky Message",
-                description=content,
-                color=0x2b2d31,  # Discord dark theme color
-                timestamp=datetime.now(timezone.utc)
-            )
-            embed.set_footer(text=f"Sticky in #{message.channel.name} • Will repost automatically")
-            
-            # Post new sticky message with embed
-            new_sticky = await message.channel.send(embed=embed)
-            
-            # Update database with new message ID
-            cursor.execute('''
-                UPDATE sticky_messages 
-                SET message_id = ? 
-                WHERE channel_id = ? AND guild_id = ?
-            ''', (new_sticky.id, message.channel.id, message.guild.id))
-            
-            conn.commit()
-            logger.debug(f"Reposted sticky message in #{message.channel.name} (new ID: {new_sticky.id})")
-        
-        conn.close()
-        
-    except Exception as e:
-        logger.error(f"Error handling sticky message repost: {e}")
-    
-    # Process commands if any
-    await bot.process_commands(message)
     
     # Force start background systems immediately - bypassing on_ready delay
     logger.info("🚀 BYPASSING ON_READY - FORCE STARTING BACKGROUND SYSTEMS...")
@@ -1377,7 +1279,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         # Start city monitoring system  
         try:
             asyncio.create_task(postgresql_city_monitor.start_monitoring())
-            logger.info("PostgreSQL city monitoring system started - 2 minute rotations, 2 minute data updates")
+            logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
             
             # Setup SQLite-based sticky message system
             from utils.sticky_message_commands_sqlite import StickyCommands
@@ -1520,27 +1422,21 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     except Exception as e:
         logger.error(f"Failed to start status monitor: {type(e).__name__}: {e}")
     
-    # Restore persistent views - function defined below
-    try:
-        await restore_persistent_views()
-    except NameError:
-        # Define restore_persistent_views function if not found
-        async def restore_persistent_views():
-            """Restore all persistent views to handle interactions after restart"""
-            logger.info("Restoring persistent views for post-restart interaction handling...")
-            # This function is now implemented inline since it was missing
-            pass
-        await restore_persistent_views()
+    # Restore persistent views
+    await restore_persistent_views()
     
     # Register critical persistent views to prevent duplicate on_ready handlers
     try:
         # Core verification views - these are the critical ones for the user's issue
-        bot.add_view(VerificationPanelView())
-        bot.add_view(VerificationView("", ""))
-        bot.add_view(ProfileConfirmationView("", {}))
+        bot.add_view(PersistentVerificationPanelView())
+        bot.add_view(PersistentVerificationView())
+        bot.add_view(PersistentCompleteVerificationView(""))
+        bot.add_view(PersistentProfileConfirmationView("", 0))
+        bot.add_view(PersistentWipeConfirmationView())
         
         # Essential system views
         bot.add_view(PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0))
+        bot.add_view(RestartConfirmationView())
         
         logger.info("Critical persistent views registered successfully - verification panel buttons should now work after restarts")
         
