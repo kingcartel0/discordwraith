@@ -67,6 +67,8 @@ This is a comprehensive Discord bot ecosystem for Star Citizen organizations, fe
 - ✅ **ADVANCED LEADERBOARD SYSTEM (July 24, 2025)**: Complete community engagement system with daily message/voice competitions, automated podium animations, bronze/silver/gold role rewards, points system, prize store with redemption, and comprehensive tracking - fully operational with PostgreSQL backend
 - ✅ **DATABASE INFRASTRUCTURE FULLY OPERATIONAL (July 24, 2025)**: Complete database system overhaul completed - PostgreSQL connection manager implemented, 39+ tables initialized, all database utilities migrated from SQLite to PostgreSQL, crypto gifting system fixed, casino system updated, currency configuration centralized - all 4 workflows running simultaneously without database errors
 - ✅ **FINAL COMMAND STATUS (July 24, 2025)**: 64 commands successfully registered globally and accessible to all users - lootbox, sticky, ticket, and all other commands fully functional via global registration despite guild-specific sync limitations
+- ✅ **CRITICAL BACKGROUND SYSTEMS FIX (July 24, 2025)**: Fixed critical issue where city monitoring and server name rotation/price refresh systems were not starting - root cause was initialize_on_ready() function was defined but never called from on_ready event, now properly invoked when bot connects to Discord
+- ✅ **RUNTIME WARNING FIXES (July 24, 2025)**: Fixed RuntimeWarning for leaderboard system by properly awaiting bot.add_cog() calls, ensuring clean startup without coroutine warnings
 
 ## User Preferences
 
