@@ -569,6 +569,10 @@ def setup_premium_ticket_commands(bot):
     
     ticket_system = PremiumTicketSystem(bot)
     
+    logger.info("🎫 Registering premium ticket commands...")
+    
+    # Ensure the commands are properly registered
+    
     @bot.tree.command(name="ticket-panel", description="🎫 Create a premium ticket panel (Admin only)")
     @app_commands.describe(channel="Channel to create the ticket panel in")
     @app_commands.default_permissions(administrator=True)
