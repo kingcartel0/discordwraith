@@ -46,29 +46,7 @@ class SimpleBot(commands.Bot):
         conn.commit()
         conn.close()
         
-        # Ticket system database
-        conn = sqlite3.connect("ticket_system.db")
-        cursor = conn.cursor()
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS ticket_panels (
-                guild_id INTEGER PRIMARY KEY,
-                title TEXT NOT NULL,
-                description TEXT NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        ''')
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS tickets (
-                ticket_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                guild_id INTEGER NOT NULL,
-                user_id INTEGER NOT NULL,
-                channel_id INTEGER,
-                status TEXT DEFAULT 'open',
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        ''')
-        conn.commit()
-        conn.close()
+        # REMOVED: Ticket system database - handled by main Discord Bot
         logger.info("✅ Databases initialized successfully")
     
     async def setup_hook(self):
@@ -91,18 +69,8 @@ class SimpleBot(commands.Bot):
         async def stickstart(interaction: discord.Interaction):
             await self.handle_stickstart(interaction)
         
-        @self.tree.command(name="ticket-panel", description="Create a ticket support panel")
-        @app_commands.describe(title="Panel title", description="Panel description")
-        async def ticket_panel(interaction: discord.Interaction, title: str = "🎫 Support Tickets", description: str = "Create a support ticket for assistance."):
-            await self.handle_ticket_panel(interaction, title, description)
-        
-        @self.tree.command(name="ticket-config", description="Configure ticket system settings")
-        async def ticket_config(interaction: discord.Interaction):
-            await self.handle_ticket_config(interaction)
-        
-        @self.tree.command(name="ticket-stats", description="View ticket system statistics")
-        async def ticket_stats(interaction: discord.Interaction):
-            await self.handle_ticket_stats(interaction)
+        # REMOVED: Ticket commands to prevent conflicts with premium ticket system
+        # The main Discord Bot handles all ticket functionality with premium features
         
         logger.info("Commands registered, attempting sync...")
         
@@ -290,108 +258,8 @@ class SimpleBot(commands.Bot):
             except:
                 pass
     
-    async def handle_ticket_panel(self, interaction: discord.Interaction, title: str, description: str):
-        """Handle ticket panel command"""
-        try:
-            # Respond immediately to prevent timeout
-            await interaction.response.send_message("Creating ticket panel...", ephemeral=True)
-            
-            conn = sqlite3.connect("ticket_system.db")
-            cursor = conn.cursor()
-            
-            cursor.execute('''
-                INSERT OR REPLACE INTO ticket_panels 
-                (guild_id, title, description, created_at)
-                VALUES (?, ?, ?, ?)
-            ''', (interaction.guild.id, title, description, datetime.now()))
-            
-            conn.commit()
-            conn.close()
-            
-            # Create and send the actual ticket panel
-            panel_embed = discord.Embed(
-                title=title,
-                description=description,
-                color=0x00ff41
-            )
-            panel_embed.add_field(name="📋 Support Information", value="Contact support staff for assistance", inline=False)
-            panel_embed.set_footer(text="Ticket system powered by CARTEL Bot")
-            
-            # Send the panel to the channel
-            panel_message = await interaction.channel.send(embed=panel_embed)
-            
-            # Update the original response
-            await interaction.edit_original_response(content=f"✅ Ticket panel created successfully! Panel ID: {panel_message.id}")
-            
-        except Exception as e:
-            logger.error(f"Ticket panel error: {e}")
-            try:
-                if not interaction.response.is_done():
-                    await interaction.response.send_message("❌ Error creating ticket panel", ephemeral=True)
-                else:
-                    await interaction.followup.send("❌ Error creating ticket panel", ephemeral=True)
-            except:
-                pass
-    
-    async def handle_ticket_config(self, interaction: discord.Interaction):
-        """Handle ticket config command"""
-        try:
-            await interaction.response.defer(ephemeral=True)
-            
-            embed = discord.Embed(
-                title="🎫 Ticket System Configuration",
-                description="Ticket system is operational",
-                color=0x00ff41
-            )
-            embed.add_field(name="Status", value="✅ Active", inline=True)
-            embed.add_field(name="Database", value="✅ Connected", inline=True)
-            
-            await interaction.followup.send(embed=embed, ephemeral=True)
-        except Exception as e:
-            logger.error(f"Ticket config error: {e}")
-            try:
-                if not interaction.response.is_done():
-                    await interaction.response.send_message("❌ Error accessing ticket configuration", ephemeral=True)
-                else:
-                    await interaction.followup.send("❌ Error accessing ticket configuration", ephemeral=True)
-            except:
-                pass
-    
-    async def handle_ticket_stats(self, interaction: discord.Interaction):
-        """Handle ticket stats command"""
-        try:
-            await interaction.response.defer(ephemeral=True)
-            
-            conn = sqlite3.connect("ticket_system.db")
-            cursor = conn.cursor()
-            
-            cursor.execute('SELECT COUNT(*) FROM tickets WHERE guild_id = ?', (interaction.guild.id,))
-            total = cursor.fetchone()[0]
-            
-            cursor.execute('SELECT COUNT(*) FROM tickets WHERE guild_id = ? AND status = "open"', (interaction.guild.id,))
-            open_tickets = cursor.fetchone()[0]
-            
-            conn.close()
-            
-            embed = discord.Embed(
-                title="📊 Ticket Statistics",
-                color=0x00ff41
-            )
-            embed.add_field(name="Total Tickets", value=str(total), inline=True)
-            embed.add_field(name="Open Tickets", value=str(open_tickets), inline=True)
-            embed.add_field(name="Closed Tickets", value=str(total - open_tickets), inline=True)
-            
-            await interaction.followup.send(embed=embed, ephemeral=True)
-            
-        except Exception as e:
-            logger.error(f"Ticket stats error: {e}")
-            try:
-                if not interaction.response.is_done():
-                    await interaction.response.send_message("❌ Error getting ticket statistics", ephemeral=True)
-                else:
-                    await interaction.followup.send("❌ Error getting ticket statistics", ephemeral=True)
-            except:
-                pass
+    # REMOVED: All ticket command handlers
+    # Premium ticket system is handled exclusively by the main Discord Bot
 
 async def main():
     """Run simple bot"""
@@ -406,7 +274,7 @@ async def main():
     async def on_ready():
         print(f"✅ Simple bot connected as {bot.user}")
         print(f"Connected to {len(bot.guilds)} guilds")
-        print("Available commands: /sticky, /unsticky, /stickstop, /stickstart, /ticket-panel, /ticket-config, /ticket-stats")
+        print("Available commands: /sticky, /unsticky, /stickstop, /stickstart")
     
     @bot.event
     async def on_message(message):
