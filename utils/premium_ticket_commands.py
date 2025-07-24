@@ -63,20 +63,48 @@ def setup_premium_ticket_commands(bot):
         view = PremiumTicketPanelView()
         
         try:
-            await channel.send(embed=embed, view=view)
+            # Send the ticket panel embed to the specified channel
+            logger.info(f"🎫 Sending premium ticket panel to channel: {channel.name} (ID: {channel.id})")
             
+            # Check if bot has permissions to send messages in the channel
+            permissions = channel.permissions_for(interaction.guild.me)
+            if not permissions.send_messages:
+                raise discord.Forbidden(response=None, message="Missing send_messages permission")
+            if not permissions.embed_links:
+                raise discord.Forbidden(response=None, message="Missing embed_links permission")
+            
+            # Send the panel
+            panel_message = await channel.send(embed=embed, view=view)
+            logger.info(f"✅ Premium ticket panel sent successfully! Message ID: {panel_message.id}")
+            
+            # Send confirmation to the admin
             embed = discord.Embed(
                 title="✅ Premium Ticket Panel Created",
-                description=f"Premium ticket panel with wealth verification has been created in {channel.mention}",
+                description=f"Premium ticket panel with wealth verification has been created in {channel.mention}\n\n**Panel ID:** {panel_message.id}\n**Channel:** {channel.name}",
                 color=0x00FF00
+            )
+            embed.add_field(
+                name="📋 Panel Features",
+                value="• $1M+ cryptocurrency wealth verification\n• Bitcoin, Ethereum, Monero support\n• AI assistant integration\n• Private premium channels",
+                inline=False
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except discord.Forbidden as e:
+            logger.error(f"Permission error creating ticket panel in {channel.name}: {e}")
+            embed = discord.Embed(
+                title="❌ Permission Error",
+                description=f"I don't have permission to send messages in {channel.mention}.\n\nRequired permissions:\n• Send Messages\n• Embed Links\n• Use Slash Commands",
+                color=0xFF0000
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
             
         except Exception as e:
-            logger.error(f"Error creating ticket panel: {e}")
+            logger.error(f"Error creating ticket panel in {channel.name}: {e}")
+            logger.exception("Full error traceback:")
             embed = discord.Embed(
                 title="❌ Creation Failed",
-                description="Failed to create ticket panel. Check logs for details.",
+                description=f"Failed to create ticket panel in {channel.mention}.\n\n**Error:** {str(e)}\n\nCheck bot permissions and try again.",
                 color=0xFF0000
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
