@@ -21,7 +21,8 @@ def setup_premium_ticket_commands(bot):
     @app_commands.default_permissions(administrator=True)
     async def create_ticket_panel_command(interaction: discord.Interaction, channel: discord.TextChannel):
         """Create ticket panel command"""
-        if not interaction.user.guild_permissions.administrator:
+        # Check admin permissions
+        if not (hasattr(interaction.user, 'guild_permissions') and interaction.user.guild_permissions.administrator):
             embed = discord.Embed(
                 title="❌ Access Denied",
                 description="Only administrators can create ticket panels.",
@@ -67,11 +68,12 @@ def setup_premium_ticket_commands(bot):
             logger.info(f"🎫 Sending premium ticket panel to channel: {channel.name} (ID: {channel.id})")
             
             # Check if bot has permissions to send messages in the channel
-            permissions = channel.permissions_for(interaction.guild.me)
-            if not permissions.send_messages:
-                raise discord.Forbidden(response=None, message="Missing send_messages permission")
-            if not permissions.embed_links:
-                raise discord.Forbidden(response=None, message="Missing embed_links permission")
+            if interaction.guild:
+                permissions = channel.permissions_for(interaction.guild.me)
+                if not permissions.send_messages:
+                    raise discord.Forbidden(message="Missing send_messages permission")
+                if not permissions.embed_links:
+                    raise discord.Forbidden(message="Missing embed_links permission")
             
             # Send the panel
             panel_message = await channel.send(embed=embed, view=view)
@@ -123,7 +125,8 @@ def setup_premium_ticket_commands(bot):
         color: Optional[str] = None
     ):
         """Configure ticket panel"""
-        if not interaction.user.guild_permissions.administrator:
+        # Check admin permissions
+        if not (hasattr(interaction.user, 'guild_permissions') and interaction.user.guild_permissions.administrator):
             embed = discord.Embed(
                 title="❌ Access Denied",
                 description="Only administrators can configure ticket panels.",
@@ -172,7 +175,8 @@ def setup_premium_ticket_commands(bot):
     @app_commands.default_permissions(administrator=True)
     async def ticket_stats_command(interaction: discord.Interaction):
         """View ticket system statistics"""
-        if not interaction.user.guild_permissions.administrator:
+        # Check admin permissions
+        if not (hasattr(interaction.user, 'guild_permissions') and interaction.user.guild_permissions.administrator):
             embed = discord.Embed(
                 title="❌ Access Denied",
                 description="Only administrators can view ticket statistics.",
@@ -256,8 +260,9 @@ class PremiumTicketPanelView(discord.ui.View):
     @discord.ui.button(label="Close Panel", style=discord.ButtonStyle.secondary, emoji="❌")
     async def close_panel(self, interaction: discord.Interaction, button: discord.ui.Button):
         """Close the panel"""
-        if interaction.user.guild_permissions.administrator:
-            await interaction.message.delete()
+        if hasattr(interaction.user, 'guild_permissions') and interaction.user.guild_permissions.administrator:
+            if interaction.message:
+                await interaction.message.delete()
             await interaction.response.send_message("Panel closed by administrator.", ephemeral=True)
         else:
             await interaction.response.send_message("Only administrators can close panels.", ephemeral=True)
@@ -384,7 +389,10 @@ class WealthVerificationModal(discord.ui.Modal):
             guild = interaction.guild
             user = interaction.user
             
-            # Create premium ticket channel
+            # Create premium ticket channel if guild exists
+            if not guild:
+                raise ValueError("Guild not found")
+                
             overwrites = {
                 guild.default_role: discord.PermissionOverwrite(read_messages=False),
                 user: discord.PermissionOverwrite(read_messages=True, send_messages=True),
