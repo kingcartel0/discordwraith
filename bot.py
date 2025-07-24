@@ -73,6 +73,8 @@ from utils.postgresql_city_monitor import PostgreSQLCityMonitor
 from utils.server_name_views import ServerNameManagementView, SingleNameChangeModal
 from utils.lootbox_system import LootboxSystem
 from utils.lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
+from utils.leaderboard_system import LeaderboardSystem
+from utils.leaderboard_commands import LeaderboardCommands
 from utils.premium_ticket_commands import setup_premium_ticket_commands
 from utils.ticket_management import TicketManager
 from utils.ai_art_generator import ai_art_generator
@@ -242,6 +244,7 @@ server_name_manager: Optional[ServerNameManager] = None
 city_monitor: Optional[Any] = None
 postgresql_city_monitor: Optional[Any] = None
 lootbox_system: Optional[Any] = None
+leaderboard_system: Optional[Any] = None
 ship_tracker: Optional[Any] = None
 lunar_tracker: Optional[Any] = None
 devtracker: Optional[Any] = None
@@ -1512,6 +1515,29 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     global lootbox_system
     lootbox_system = LootboxSystem(bot)
     bot.lootbox_system = lootbox_system
+    
+    # Initialize leaderboard system
+    global leaderboard_system
+    leaderboard_system = LeaderboardSystem(bot)
+    bot.leaderboard_system = leaderboard_system
+    
+    # Add leaderboard commands
+    leaderboard_commands = LeaderboardCommands(bot, leaderboard_system)
+    bot.add_cog(leaderboard_commands)
+    logger.info("✅ Leaderboard system initialized with daily competitions and point rewards")
+    
+    # Initialize Star Citizen commands and verification system
+    try:
+        result = setup_sc_commands(bot)
+        if result:
+            logger.info("✅ Star Citizen verification and profile commands enabled")
+            # Get command count for verification
+            sc_commands = [cmd for cmd in bot.tree.get_commands() if any(word in cmd.name for word in ['verify', 'profile', 'sc-', 'setorg', 'setrole'])]
+            logger.info(f"⭐ {len(sc_commands)} Star Citizen commands registered")
+        else:
+            logger.warning("❌ Failed to setup Star Citizen commands")
+    except Exception as e:
+        logger.error(f"Error setting up Star Citizen commands: {e}")
     
     logger.info("Premium ticket system initialized with AI assistance and crypto wealth verification")
     

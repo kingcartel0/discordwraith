@@ -260,11 +260,312 @@ class SCCommands:
                 logger.error(f"Error in sc-manufacturer command: {e}")
                 await interaction.followup.send("❌ Error looking up manufacturer information")
         
+        @self.bot.tree.command(name="verify", description="Verify your Star Citizen organization membership")
+        @app_commands.describe(rsi_handle="Your Star Citizen RSI handle (e.g., CitizenName)")
+        async def verify_command(interaction: discord.Interaction, rsi_handle: str):
+            """Verify Star Citizen organization membership"""
+            await interaction.response.defer(ephemeral=True)
+            
+            try:
+                from utils.sc_verifier import StarCitizenVerifier
+                verifier = StarCitizenVerifier()
+                
+                # Generate verification code
+                import secrets
+                verification_code = f"DISCORD-{secrets.token_hex(4).upper()}"
+                
+                embed = discord.Embed(
+                    title="🚀 Star Citizen Verification",
+                    description=f"To verify your Star Citizen account, follow these steps:",
+                    color=0x00d4ff
+                )
+                
+                embed.add_field(
+                    name="📝 Step 1: Add Code to RSI Profile",
+                    value=f"Visit [your RSI profile](https://robertsspaceindustries.com/account/settings) and add this code to your biography:\n```{verification_code}```",
+                    inline=False
+                )
+                
+                embed.add_field(
+                    name="🔍 Step 2: Complete Verification",
+                    value="Click the button below once you've updated your profile",
+                    inline=False
+                )
+                
+                embed.add_field(
+                    name="ℹ️ Requirements",
+                    value="• Must be a member of the CARTEL organization\n• Code must be visible in your RSI profile biography\n• Profile must be public",
+                    inline=False
+                )
+                
+                view = VerificationView(rsi_handle, verification_code)
+                await interaction.followup.send(embed=embed, view=view, ephemeral=True)
+                
+            except Exception as e:
+                logger.error(f"Error in verify command: {e}")
+                await interaction.followup.send("❌ Error starting verification process", ephemeral=True)
+        
+        @self.bot.tree.command(name="profile", description="View Star Citizen profile information")
+        @app_commands.describe(user="Discord user to check (optional)")
+        async def profile_command(interaction: discord.Interaction, user: discord.Member = None):
+            """View Star Citizen profile information"""
+            await interaction.response.defer()
+            
+            target_user = user or interaction.user
+            
+            try:
+                # Get user verification status from database
+                import psycopg2
+                from psycopg2.extras import RealDictCursor
+                import os
+                
+                conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+                cur = conn.cursor(cursor_factory=RealDictCursor)
+                
+                cur.execute("""
+                    SELECT rsi_handle, verified_at, organization_status 
+                    FROM user_verification 
+                    WHERE discord_id = %s AND guild_id = %s
+                """, (target_user.id, interaction.guild.id))
+                
+                verification_data = cur.fetchone()
+                cur.close()
+                conn.close()
+                
+                if not verification_data:
+                    embed = discord.Embed(
+                        title="❌ Profile Not Found",
+                        description=f"{target_user.display_name} has not verified their Star Citizen account.",
+                        color=0xff0000
+                    )
+                    embed.add_field(
+                        name="Get Verified",
+                        value="Use `/verify <your_rsi_handle>` to link your Star Citizen account",
+                        inline=False
+                    )
+                else:
+                    embed = discord.Embed(
+                        title=f"🚀 {target_user.display_name}'s Star Citizen Profile",
+                        color=0x00d4ff
+                    )
+                    
+                    embed.add_field(
+                        name="RSI Handle",
+                        value=f"[{verification_data['rsi_handle']}](https://robertsspaceindustries.com/citizens/{verification_data['rsi_handle']})",
+                        inline=True
+                    )
+                    
+                    embed.add_field(
+                        name="Organization Status",
+                        value=verification_data['organization_status'] or "Unknown",
+                        inline=True
+                    )
+                    
+                    embed.add_field(
+                        name="Verified Since",
+                        value=f"<t:{int(verification_data['verified_at'].timestamp())}:R>",
+                        inline=True
+                    )
+                    
+                    embed.set_thumbnail(url=target_user.display_avatar.url)
+                
+                await interaction.followup.send(embed=embed)
+                
+            except Exception as e:
+                logger.error(f"Error in profile command: {e}")
+                await interaction.followup.send("❌ Error retrieving profile information")
+        
+        @self.bot.tree.command(name="verification-panel", description="Create a verification panel for new members")
+        @app_commands.default_permissions(administrator=True)
+        async def verification_panel_command(interaction: discord.Interaction):
+            """Create verification panel for guild setup"""
+            await interaction.response.defer(ephemeral=True)
+            
+            try:
+                embed = discord.Embed(
+                    title="🚀 CARTEL Organization Verification",
+                    description="Welcome to CARTEL! To gain access to member channels, you must verify your Star Citizen organization membership.",
+                    color=0x00d4ff
+                )
+                
+                embed.add_field(
+                    name="📋 Requirements",
+                    value="• Active CARTEL organization member\n• Public RSI profile\n• Valid Star Citizen account",
+                    inline=False
+                )
+                
+                embed.add_field(
+                    name="🔧 How to Verify",
+                    value="1. Click the 'Start Verification' button below\n2. Follow the instructions to add code to your RSI profile\n3. Complete the verification process\n4. Receive your verified member role automatically",
+                    inline=False
+                )
+                
+                embed.add_field(
+                    name="❓ Need Help?",
+                    value="Contact a staff member if you encounter any issues during verification.",
+                    inline=False
+                )
+                
+                embed.set_footer(text="CARTEL • Star Citizen Organization")
+                embed.set_thumbnail(url="https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/71240/69ee8c96b4393004bac16ace63b22eef4b2bb15b.jpg")
+                
+                view = VerificationPanelView()
+                await interaction.followup.send("✅ Verification panel created successfully!", ephemeral=True)
+                await interaction.followup.send(embed=embed, view=view)
+                
+            except Exception as e:
+                logger.error(f"Error creating verification panel: {e}")
+                await interaction.followup.send("❌ Error creating verification panel", ephemeral=True)
+        
         logger.info("✅ Star Citizen commands registered successfully")
+
+class VerificationView(discord.ui.View):
+    """View for completing verification"""
+    
+    def __init__(self, rsi_handle: str, verification_code: str):
+        super().__init__(timeout=1800)  # 30 minutes
+        self.rsi_handle = rsi_handle
+        self.verification_code = verification_code
+    
+    @discord.ui.button(label="Complete Verification", style=discord.ButtonStyle.primary, emoji="✅")
+    async def complete_verification(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Complete the verification process"""
+        await interaction.response.defer(ephemeral=True)
+        
+        try:
+            from utils.sc_verifier import StarCitizenVerifier
+            verifier = StarCitizenVerifier()
+            
+            # Check if code is in profile
+            has_code = await verifier.check_profile_biography(self.rsi_handle, self.verification_code)
+            
+            if not has_code:
+                embed = discord.Embed(
+                    title="❌ Verification Code Not Found",
+                    description=f"Could not find the verification code in your RSI profile biography. Please ensure:\n\n• Code `{self.verification_code}` is added to your profile\n• Your profile is public\n• You've saved the changes",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            # Check organization membership
+            is_member = await verifier.check_organization_membership(self.rsi_handle, "CARTEL")
+            
+            if not is_member:
+                embed = discord.Embed(
+                    title="❌ Organization Membership Required",
+                    description="You must be a member of the CARTEL organization to verify. Please join CARTEL and try again.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            # Save verification to database
+            import psycopg2
+            import os
+            from datetime import datetime
+            
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+            cur = conn.cursor()
+            
+            cur.execute("""
+                INSERT INTO user_verification (discord_id, guild_id, rsi_handle, verified_at, organization_status)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (discord_id, guild_id) DO UPDATE SET
+                    rsi_handle = EXCLUDED.rsi_handle,
+                    verified_at = EXCLUDED.verified_at,
+                    organization_status = EXCLUDED.organization_status
+            """, (interaction.user.id, interaction.guild.id, self.rsi_handle, datetime.now(), "CARTEL Member"))
+            
+            conn.commit()
+            cur.close()
+            conn.close()
+            
+            # Assign verified role
+            guild = interaction.guild
+            verified_role = discord.utils.get(guild.roles, name="Verified")
+            if verified_role:
+                await interaction.user.add_roles(verified_role)
+            
+            embed = discord.Embed(
+                title="✅ Verification Complete!",
+                description=f"Successfully verified as CARTEL member `{self.rsi_handle}`",
+                color=0x00ff00
+            )
+            embed.add_field(
+                name="Welcome to CARTEL!",
+                value="You now have access to member channels and features.",
+                inline=False
+            )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error completing verification: {e}")
+            await interaction.followup.send("❌ Error during verification process", ephemeral=True)
+
+class VerificationPanelView(discord.ui.View):
+    """Persistent view for verification panel"""
+    
+    def __init__(self):
+        super().__init__(timeout=None)
+    
+    @discord.ui.button(label="Start Verification", style=discord.ButtonStyle.primary, emoji="🚀", custom_id="start_verification")
+    async def start_verification(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Start verification process"""
+        modal = RSIHandleModal()
+        await interaction.response.send_modal(modal)
+
+class RSIHandleModal(discord.ui.Modal):
+    """Modal for collecting RSI handle"""
+    
+    def __init__(self):
+        super().__init__(title="Enter Your RSI Handle")
+        
+        self.rsi_handle = discord.ui.TextInput(
+            label="RSI Handle",
+            placeholder="Enter your Star Citizen RSI handle...",
+            style=discord.TextStyle.short,
+            max_length=50,
+            required=True
+        )
+        self.add_item(self.rsi_handle)
+    
+    async def on_submit(self, interaction: discord.Interaction):
+        rsi_handle = self.rsi_handle.value.strip()
+        
+        # Generate verification code
+        import secrets
+        verification_code = f"DISCORD-{secrets.token_hex(4).upper()}"
+        
+        embed = discord.Embed(
+            title="🚀 Star Citizen Verification",
+            description="Follow these steps to complete verification:",
+            color=0x00d4ff
+        )
+        
+        embed.add_field(
+            name="📝 Step 1: Add Code to RSI Profile",
+            value=f"Visit [your RSI profile](https://robertsspaceindustries.com/account/settings) and add this code to your biography:\n```{verification_code}```",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="🔍 Step 2: Complete Verification",
+            value="Click the button below once you've updated your profile",
+            inline=False
+        )
+        
+        view = VerificationView(rsi_handle, verification_code)
+        await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
 # Global setup function
 def setup_sc_commands(bot):
     """Setup Star Citizen commands on the bot"""
     sc_commands = SCCommands(bot)
     sc_commands.setup_commands()
+    
+    # Register persistent views
+    bot.add_view(VerificationPanelView())
+    
     return sc_commands
