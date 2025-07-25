@@ -36,12 +36,12 @@ def setup_premium_ticket_commands(bot):
         # Create premium ticket panel
         embed = discord.Embed(
             title="🎫 Premium Support Tickets",
-            description="Welcome to our exclusive support system. Premium members with $1M+ verified cryptocurrency wealth can access instant AI assistance and priority support.",
+            description="Create a support ticket to get assistance with your inquiries.",
             color=0xFFD700
         )
         
         # Set the animated GIF image from website
-        embed.set_image(url="https://cb57ef92-534f-4167-99c1-98017d72731d-00-3hux5pqb97603.worf.replit.dev/Project-07-211-4-K_1753372298060.gif")
+
         
         embed.add_field(
             name="💎 Exclusive Access",
@@ -49,11 +49,7 @@ def setup_premium_ticket_commands(bot):
             inline=False
         )
         
-        embed.add_field(
-            name="📜 Content Section",
-            value="Project-07-211-4-K_1753372298060.gif",
-            inline=False
-        )
+
         
         embed.add_field(
             name="🔐 Supported Cryptocurrencies",
