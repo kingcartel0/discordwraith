@@ -133,7 +133,76 @@ class SimpleStarCitizenShipCommand:
             )
     
     def setup_commands(self):
-        """Setup the sc-ship command"""
+        """Setup Star Citizen ship and verification commands"""
+        
+        @self.bot.tree.command(name="verify", description="Verify your Star Citizen account using your RSI handle")
+        @app_commands.describe(handle="Your Star Citizen handle")
+        async def verify_command(interaction: discord.Interaction, handle: str):
+            """Verify Star Citizen account"""
+            await interaction.response.defer(ephemeral=True)
+            
+            try:
+                embed = discord.Embed(
+                    title="🚀 Star Citizen Verification",
+                    description=f"Starting verification process for RSI Handle: `{handle}`",
+                    color=0x00d4ff
+                )
+                
+                embed.add_field(
+                    name="📋 Next Steps",
+                    value="1. Visit your RSI profile\n2. Add verification code to your bio\n3. Return here to complete verification",
+                    inline=False
+                )
+                
+                embed.add_field(
+                    name="🔗 RSI Profile",
+                    value=f"[Visit Profile](https://robertsspaceindustries.com/citizens/{handle})",
+                    inline=False
+                )
+                
+                embed.set_footer(text="CARTEL • Star Citizen Verification")
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                
+            except Exception as e:
+                logger.error(f"Error in verify command: {e}")
+                await interaction.followup.send("❌ Error starting verification process", ephemeral=True)
+        
+        @self.bot.tree.command(name="verification-panel", description="Create a verification panel for Star Citizen members")
+        @app_commands.default_permissions(administrator=True)
+        async def verification_panel_command(interaction: discord.Interaction):
+            """Create verification panel"""
+            await interaction.response.defer()
+            
+            try:
+                embed = discord.Embed(
+                    title="🚀 Star Citizen Verification",
+                    description="Verify your Star Citizen account to access exclusive CARTEL content and channels.",
+                    color=0x00d4ff
+                )
+                
+                embed.add_field(
+                    name="🎯 Requirements",
+                    value="• Valid Star Citizen account\n• RSI Handle required\n• CARTEL organization membership preferred",
+                    inline=False
+                )
+                
+                embed.add_field(
+                    name="✅ Benefits",
+                    value="• Access to member channels\n• Exclusive ship information\n• CARTEL organization events",
+                    inline=False
+                )
+                
+                embed.set_footer(text="CARTEL • Star Citizen Organization")
+                embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/872042429937754112/1396940729879756850/attachment-1.png")
+                
+                # Simple verification view
+                view = VerificationPanelView()
+                await interaction.followup.send("✅ Verification panel created successfully!", ephemeral=True)
+                await interaction.followup.send(embed=embed, view=view)
+                
+            except Exception as e:
+                logger.error(f"Error creating verification panel: {e}")
+                await interaction.followup.send("❌ Error creating verification panel", ephemeral=True)
         
         @self.bot.tree.command(name="sc-ship", description="Get comprehensive Star Citizen ship information")
         @app_commands.describe(ship_name="Name of the Star Citizen ship to look up")
@@ -242,6 +311,49 @@ class SimpleStarCitizenShipCommand:
         """Cleanup resources"""
         if self.session and not self.session.closed:
             await self.session.close()
+
+class VerificationPanelView(discord.ui.View):
+    """Simple verification panel view"""
+    
+    def __init__(self):
+        super().__init__(timeout=None)
+    
+    @discord.ui.button(label="Start Verification", style=discord.ButtonStyle.primary, emoji="🚀")
+    async def start_verification(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Start verification process"""
+        modal = VerificationModal()
+        await interaction.response.send_modal(modal)
+
+class VerificationModal(discord.ui.Modal):
+    """Modal for verification input"""
+    
+    def __init__(self):
+        super().__init__(title="Star Citizen Verification")
+        
+        self.handle_input = discord.ui.TextInput(
+            label="RSI Handle",
+            placeholder="Enter your Star Citizen handle...",
+            style=discord.TextStyle.short,
+            max_length=50
+        )
+        self.add_item(self.handle_input)
+    
+    async def on_submit(self, interaction: discord.Interaction):
+        handle = self.handle_input.value.strip()
+        
+        embed = discord.Embed(
+            title="🚀 Verification Started",
+            description=f"Verification process initiated for: `{handle}`",
+            color=0x00d4ff
+        )
+        
+        embed.add_field(
+            name="🔗 Next Step",
+            value=f"[Visit your RSI profile](https://robertsspaceindustries.com/citizens/{handle}) and follow the verification instructions.",
+            inline=False
+        )
+        
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
 # Setup function for easy import
 def setup_simple_sc_commands(bot):
