@@ -555,51 +555,61 @@ class EnhancedMilitaryTracker:
                         logger.info(f"Sample callsigns from premium military endpoint: {sample_callsigns}")
                         
                         for aircraft in data['ac']:
-                            if aircraft.get('call'):  # Has callsign
-                                callsign = aircraft.get('call', '').strip()
+                            # Premium military endpoint - include all aircraft (with or without callsigns)
+                            callsign = aircraft.get('call', '').strip() if aircraft.get('call') else f"UNKNOWN_{aircraft.get('hex', 'NOICAO')[-6:]}"
+                            
+                            # Skip aircraft without basic position data
+                            if aircraft.get('lat') is None or aircraft.get('lon') is None:
+                                continue
                                 
-                                aircraft_data = {
-                                    'icao24': aircraft.get('hex', 'Unknown'),
-                                    'callsign': callsign,
-                                    'latitude': aircraft.get('lat'),
-                                    'longitude': aircraft.get('lon'),
-                                    'baro_altitude': aircraft.get('alt_baro'),
-                                    'geo_altitude': aircraft.get('alt_geom'),
-                                    'velocity': aircraft.get('gs'),  # Ground speed
-                                    'true_track': aircraft.get('track'),
-                                    'vertical_rate': aircraft.get('baro_rate'),
-                                    'squawk': aircraft.get('squawk'),
-                                    'category': aircraft.get('category', 'Military'),
-                                    'source': 'ADS-B Exchange (Premium)'
-                                }
-                                
-                                # Since this is the premium military endpoint, trust the data
-                                # but still apply our callsign verification for relevance
-                                if self.is_military_callsign(callsign):
-                                    aircraft_identification = self.identify_aircraft_type(callsign, aircraft_data)
-                                    
-                                    if aircraft_identification is not None:
-                                        aircraft_type, aircraft_image = aircraft_identification
-                                        aircraft_data.update({
-                                            'aircraft_type': aircraft_type,
-                                            'aircraft_image': aircraft_image,
-                                            'flight_status': 'Military Operations',
-                                            'geographical_area': self.get_geographical_area(aircraft.get('lat'), aircraft.get('lon'))
-                                        })
-                                        military_aircraft.append(aircraft_data)
-                                        logger.info(f"Added premium military aircraft: {callsign}")
-                                    else:
-                                        # Even if type unknown, include from premium military endpoint
-                                        aircraft_data.update({
-                                            'aircraft_type': 'Military Aircraft (Premium)',
-                                            'aircraft_image': 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg',
-                                            'flight_status': 'Military Operations',
-                                            'geographical_area': self.get_geographical_area(aircraft.get('lat'), aircraft.get('lon'))
-                                        })
-                                        military_aircraft.append(aircraft_data)
-                                        logger.info(f"Added unknown type premium military: {callsign}")
+                            aircraft_data = {
+                                'icao24': aircraft.get('hex', 'Unknown'),
+                                'callsign': callsign,
+                                'latitude': aircraft.get('lat'),
+                                'longitude': aircraft.get('lon'),
+                                'baro_altitude': aircraft.get('alt_baro'),
+                                'geo_altitude': aircraft.get('alt_geom'),
+                                'velocity': aircraft.get('gs'),  # Ground speed
+                                'true_track': aircraft.get('track'),
+                                'vertical_rate': aircraft.get('baro_rate'),
+                                'squawk': aircraft.get('squawk'),
+                                'category': aircraft.get('category', 'Military'),
+                                'source': 'ADS-B Exchange (Premium)'
+                            }
+                            
+                            # For aircraft with callsigns, try to identify type
+                            if aircraft.get('call'):
+                                aircraft_identification = self.identify_aircraft_type(callsign, aircraft_data)
+                                if aircraft_identification is not None:
+                                    aircraft_type, aircraft_image = aircraft_identification
+                                    aircraft_data.update({
+                                        'aircraft_type': aircraft_type,
+                                        'aircraft_image': aircraft_image,
+                                        'flight_status': 'Military Operations',
+                                        'geographical_area': self.get_geographical_area(aircraft.get('lat'), aircraft.get('lon'))
+                                    })
+                                    military_aircraft.append(aircraft_data)
+                                    logger.info(f"Added identified premium military: {callsign}")
                                 else:
-                                    logger.info(f"Skipped non-military callsign from premium endpoint: {callsign}")
+                                    # Include unidentified but from premium military endpoint
+                                    aircraft_data.update({
+                                        'aircraft_type': 'Military Aircraft (Premium)',
+                                        'aircraft_image': 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg',
+                                        'flight_status': 'Military Operations',
+                                        'geographical_area': self.get_geographical_area(aircraft.get('lat'), aircraft.get('lon'))
+                                    })
+                                    military_aircraft.append(aircraft_data)
+                                    logger.info(f"Added unidentified premium military: {callsign}")
+                            else:
+                                # Aircraft without callsign from premium military endpoint
+                                aircraft_data.update({
+                                    'aircraft_type': 'Military Aircraft (No Callsign)',
+                                    'aircraft_image': 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/F-22_Raptor_stealth_fighter.jpg/800px-F-22_Raptor_stealth_fighter.jpg',
+                                    'flight_status': 'Classified Operations',
+                                    'geographical_area': self.get_geographical_area(aircraft.get('lat'), aircraft.get('lon'))
+                                })
+                                military_aircraft.append(aircraft_data)
+                                logger.info(f"Added no-callsign premium military: {callsign}")
                     else:
                         logger.warning("ADS-B Exchange returned no aircraft data")
                     
