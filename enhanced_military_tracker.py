@@ -114,11 +114,14 @@ class EnhancedMilitaryTracker:
                     
                 elif response.status == 429:
                     logger.warning("OpenSky Network rate limited - will retry later")
+                    return None  # Indicate rate limit
                 else:
                     logger.warning(f"OpenSky API returned status {response.status}")
+                    return None  # Indicate API error
                     
         except Exception as e:
             logger.error(f"Error checking OpenSky Network: {e}")
+            return None  # Indicate connection error
         
         return military_aircraft
     
@@ -283,31 +286,40 @@ class EnhancedMilitaryTracker:
             self.check_count += 1
             logger.info(f"Starting military flight monitoring cycle #{self.check_count}")
             
+            successful_requests = 0
+            
             # Check OpenSky for military callsigns
             military_aircraft = await self.check_opensky_military()
             
-            for aircraft in military_aircraft:
-                aircraft_id = f"{aircraft['callsign']}_{aircraft['icao24']}"
-                if not await self.is_duplicate_detection(aircraft_id):
-                    await self.send_military_notification(aircraft, 'military_pattern')
+            if military_aircraft is not None:  # None indicates rate limit, [] indicates no data
+                successful_requests += 1
+                for aircraft in military_aircraft:
+                    aircraft_id = f"{aircraft['callsign']}_{aircraft['icao24']}"
+                    if not await self.is_duplicate_detection(aircraft_id):
+                        await self.send_military_notification(aircraft, 'military_pattern')
             
             # Check base activity (every other cycle to reduce load)
             if self.check_count % 2 == 0:
                 base_activity = await self.check_base_activity()
                 
-                for aircraft in base_activity:
-                    aircraft_id = f"{aircraft['callsign']}_{aircraft['base_code']}"
-                    if not await self.is_duplicate_detection(aircraft_id):
-                        await self.send_military_notification(aircraft, 'base_activity')
+                if base_activity is not None:
+                    successful_requests += 1
+                    for aircraft in base_activity:
+                        aircraft_id = f"{aircraft['callsign']}_{aircraft['base_code']}"
+                        if not await self.is_duplicate_detection(aircraft_id):
+                            await self.send_military_notification(aircraft, 'base_activity')
             
-            # Send status update every 20 cycles (40 minutes)
-            if self.check_count % 20 == 0:
+            # Send status update every 20 cycles (40 minutes) or when APIs are working
+            if self.check_count % 20 == 0 or (successful_requests > 0 and self.check_count % 10 == 0):
                 await self.send_status_update()
             
-            logger.info(f"Completed monitoring cycle #{self.check_count}")
+            logger.info(f"Completed monitoring cycle #{self.check_count} - {successful_requests} successful API calls")
+            
+            return successful_requests > 0  # Return True if any APIs worked
             
         except Exception as e:
             logger.error(f"Error in monitoring cycle: {e}")
+            return False
     
     async def send_status_update(self):
         """Send status update to lifecycle channel"""
@@ -389,11 +401,22 @@ async def run_enhanced_tracker():
                     await channel.send(embed=embed)
                     logger.info("Sent startup notification")
             
-            # Start monitoring loop
+            # Start monitoring loop with adaptive intervals
+            rate_limit_count = 0
             while True:
                 try:
-                    await tracker.run_monitoring_cycle()
-                    await asyncio.sleep(120)  # 2 minute intervals
+                    success = await tracker.run_monitoring_cycle()
+                    
+                    if success:
+                        rate_limit_count = 0
+                        await asyncio.sleep(120)  # 2 minute intervals when working
+                    else:
+                        rate_limit_count += 1
+                        # Exponential backoff for rate limits
+                        wait_time = min(300, 60 * (2 ** min(rate_limit_count, 3)))  # Max 5 minutes
+                        logger.info(f"Rate limited, waiting {wait_time}s before retry (attempt {rate_limit_count})")
+                        await asyncio.sleep(wait_time)
+                        
                 except Exception as e:
                     logger.error(f"Error in monitoring loop: {e}")
                     await asyncio.sleep(60)  # Shorter wait on error
