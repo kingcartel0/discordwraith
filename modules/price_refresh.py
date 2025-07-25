@@ -240,7 +240,10 @@ class PriceRefreshModule:
             # Get lifecycle channel for the guild
             lifecycle_channel = await self.get_lifecycle_channel(guild_id)
             if not lifecycle_channel:
+                logger.warning(f"❌ No lifecycle channel found for guild {guild_id}")
                 return
+            
+            logger.info(f"📤 Sending price notification to channel {lifecycle_channel.name} ({lifecycle_channel.id})")
             
             # Create embed for price update
             embed = discord.Embed(
@@ -270,13 +273,16 @@ class PriceRefreshModule:
                 )
             
             embed.set_footer(
-                text="Price Refresh System • Auto-update every 3 minutes",
-                icon_url="https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Money%20bag/3D/money_bag_3d.png"
+                text="Price Refresh System • Auto-update every 3 minutes"
             )
             
             await lifecycle_channel.send(embed=embed)
-            logger.info(f"✅ Sent price update notification to lifecycle channel")
+            logger.info(f"✅ Sent price update notification to lifecycle channel {lifecycle_channel.name}")
             
+        except discord.Forbidden:
+            logger.error(f"❌ No permission to send to lifecycle channel {lifecycle_channel.id}")
+        except discord.HTTPException as e:
+            logger.error(f"❌ Discord HTTP error sending notification: {e}")
         except Exception as e:
             logger.error(f"❌ Failed to send price update notification: {e}")
     
@@ -297,8 +303,16 @@ class PriceRefreshModule:
             conn.close()
             
             if result and result[0]:
-                channel = self.bot.get_channel(result[0])
-                return channel
+                channel_id = result[0]
+                logger.info(f"🔍 Found lifecycle channel ID {channel_id} for guild {guild_id}")
+                channel = self.bot.get_channel(channel_id)
+                if channel:
+                    logger.info(f"✅ Got channel object: {channel.name} ({channel.id})")
+                    return channel
+                else:
+                    logger.error(f"❌ Channel {channel_id} not accessible by bot")
+            else:
+                logger.error(f"❌ No lifecycle channel configured for guild {guild_id}")
             
         except Exception as e:
             logger.error(f"❌ Error getting lifecycle channel: {e}")
