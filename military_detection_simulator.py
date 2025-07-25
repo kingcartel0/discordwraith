@@ -136,8 +136,8 @@ class MilitaryDetectionSimulator:
         """Start the detection simulation loop"""
         while True:
             try:
-                # Random interval between 10-30 minutes for realistic detection frequency
-                wait_time = random.randint(600, 1800)
+                # Random interval between 60-120 seconds for frequent updates
+                wait_time = random.randint(60, 120)
                 await asyncio.sleep(wait_time)
                 
                 # Generate and send detection
@@ -183,7 +183,7 @@ async def run_military_simulator():
                     )
                     embed.add_field(
                         name="📊 Detection Rate",
-                        value="Every 10-30 minutes",
+                        value="Every 60-120 seconds",
                         inline=True
                     )
                     
