@@ -11,6 +11,16 @@ import discord
 
 logger = logging.getLogger(__name__)
 
+# Global instance for bot integration
+_ranking_system_instance = None
+
+def get_simple_ranking_system(bot):
+    """Get or create the simple ranking system instance"""
+    global _ranking_system_instance
+    if _ranking_system_instance is None:
+        _ranking_system_instance = SimpleRankingSystem(bot)
+    return _ranking_system_instance
+
 class SimpleRankingSystem:
     def __init__(self, bot):
         self.bot = bot
@@ -141,8 +151,11 @@ class SimpleRankingSystem:
     async def get_leaderboard(self, guild_id: int, limit: int = 10) -> List[Dict[str, Any]]:
         """Get leaderboard data from database"""
         try:
-            from utils.database_connection import DatabaseManager
-            db = DatabaseManager()
+            import psycopg2
+            import os
+            
+            conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+            cur = conn.cursor()
             
             query = """
                 SELECT user_id, total_points, current_rank, total_messages, total_voice_minutes,
@@ -153,15 +166,24 @@ class SimpleRankingSystem:
                 LIMIT %s
             """
             
-            results = db.execute_query(query, (guild_id, limit), fetch_all=True)
+            cur.execute(query, (guild_id, limit))
+            results = cur.fetchall()
             
             leaderboard = []
             for row in results:
-                user_data = dict(row)
+                user_data = {
+                    'user_id': row[0],
+                    'total_points': row[1],
+                    'current_rank': row[2],
+                    'total_messages': row[3],
+                    'total_voice_minutes': row[4],
+                    'position': row[5]
+                }
                 rank_info = self.get_rank_by_points(user_data['total_points'])
                 user_data['rank_info'] = rank_info
                 leaderboard.append(user_data)
             
+            conn.close()
             return leaderboard
             
         except Exception as e:
@@ -171,18 +193,36 @@ class SimpleRankingSystem:
     async def get_user_rank_data(self, guild_id: int, user_id: int) -> Optional[Dict[str, Any]]:
         """Get user ranking data"""
         try:
-            from utils.database_connection import DatabaseManager
-            db = DatabaseManager()
+            import psycopg2
+            import os
+            
+            conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+            cur = conn.cursor()
             
             query = """
-                SELECT * FROM user_rankings 
+                SELECT id, guild_id, user_id, total_points, current_rank, total_messages, 
+                       total_voice_minutes, last_rank_up, created_at, updated_at
+                FROM user_rankings 
                 WHERE guild_id = %s AND user_id = %s
             """
             
-            result = db.execute_query(query, (guild_id, user_id), fetch_one=True)
+            cur.execute(query, (guild_id, user_id))
+            result = cur.fetchone()
             
             if result:
-                user_data = dict(result)
+                user_data = {
+                    'id': result[0],
+                    'guild_id': result[1],
+                    'user_id': result[2],
+                    'total_points': result[3],
+                    'current_rank': result[4],
+                    'total_messages': result[5],
+                    'total_voice_minutes': result[6],
+                    'last_rank_up': result[7],
+                    'created_at': result[8],
+                    'updated_at': result[9]
+                }
+                
                 rank_info = self.get_rank_by_points(user_data['total_points'])
                 next_rank = self.get_next_rank_info(user_data['total_points'])
                 
@@ -191,7 +231,10 @@ class SimpleRankingSystem:
                     SELECT COUNT(*) + 1 FROM user_rankings 
                     WHERE guild_id = %s AND total_points > %s
                 """
-                rank_position = db.execute_query(position_query, (guild_id, user_data['total_points']), fetch_one=True)[0]
+                cur.execute(position_query, (guild_id, user_data['total_points']))
+                rank_position = cur.fetchone()[0]
+                
+                conn.close()
                 
                 return {
                     **user_data,
@@ -200,18 +243,10 @@ class SimpleRankingSystem:
                     "rank_position": rank_position
                 }
             
+            conn.close()
             return None
             
         except Exception as e:
             logger.error(f"Error getting user rank data: {e}")
             return None
 
-# Global instance
-simple_ranking_system = None
-
-def get_simple_ranking_system(bot):
-    """Get or create simple ranking system instance"""
-    global simple_ranking_system
-    if simple_ranking_system is None:
-        simple_ranking_system = SimpleRankingSystem(bot)
-    return simple_ranking_system

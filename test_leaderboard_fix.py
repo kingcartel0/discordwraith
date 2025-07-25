@@ -1,72 +1,70 @@
 #!/usr/bin/env python3
 """
-Test the fixed leaderboard command to verify it works without "Unknown Integration" error
+Test script to verify leaderboard system functionality
 """
 
 import asyncio
-import discord
-from discord.ext import commands
 import os
 import logging
 
+# Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-async def test_leaderboard_command():
-    """Test the leaderboard command by connecting to Discord and checking command registration"""
-    logger.info("🔍 Testing leaderboard command registration...")
+async def test_leaderboard_system():
+    """Test the leaderboard functionality"""
     
-    intents = discord.Intents.default()
-    intents.message_content = True
-    client = discord.Client(intents=intents)
-    
-    @client.event
-    async def on_ready():
-        logger.info(f"✅ Connected as {client.user}")
-        
-        try:
-            # Check if bot has application commands registered
-            app_info = await client.application_info()
-            logger.info(f"📱 Application ID: {app_info.id}")
-            
-            # Try to fetch global commands
-            try:
-                commands = await client.http.get_global_commands(app_info.id)
-                logger.info(f"📋 Found {len(commands)} global commands registered")
-                
-                leaderboard_found = False
-                for cmd in commands:
-                    if cmd['name'] == 'leaderboard':
-                        leaderboard_found = True
-                        logger.info(f"✅ Leaderboard command found: {cmd['name']} - {cmd['description']}")
-                        break
-                
-                if not leaderboard_found:
-                    logger.warning("⚠️ Leaderboard command not found in global commands")
-                else:
-                    logger.info("🎯 Leaderboard command is properly registered!")
-                    
-            except Exception as e:
-                logger.error(f"❌ Error fetching commands: {e}")
-            
-            await client.close()
-            
-        except Exception as e:
-            logger.error(f"❌ Error during testing: {e}")
-            await client.close()
-    
-    await client.start(os.environ.get('DISCORD_BOT_TOKEN'))
-
-async def main():
-    """Main test function"""
-    logger.info("🚀 Testing leaderboard command fix...")
+    logger.info("🧪 Testing leaderboard system...")
     
     try:
-        await test_leaderboard_command()
-        logger.info("✅ Leaderboard command test completed!")
-        logger.info("🎯 Try using /leaderboard in Discord - it should now work without 'Unknown Integration' error!")
+        # Import the ranking system
+        from utils.simple_ranking_system import get_simple_ranking_system
+        
+        # Create a mock bot object
+        class MockBot:
+            pass
+        
+        bot = MockBot()
+        ranking_system = get_simple_ranking_system(bot)
+        
+        guild_id = 872042429472178208
+        
+        # Test get_leaderboard
+        logger.info("Testing get_leaderboard function...")
+        leaderboard_data = await ranking_system.get_leaderboard(guild_id, 10)
+        
+        if leaderboard_data:
+            logger.info(f"✅ Leaderboard retrieved: {len(leaderboard_data)} users")
+            for i, user in enumerate(leaderboard_data[:3]):
+                rank_info = user['rank_info']
+                logger.info(f"  #{i+1}: User {user['user_id']} - {rank_info['emoji']} {rank_info['name']} ({user['total_points']} pts)")
+        else:
+            logger.warning("❌ No leaderboard data found")
+        
+        # Test get_user_rank_data
+        logger.info("Testing get_user_rank_data function...")
+        test_user_id = 123456789012345678  # From sample data
+        user_data = await ranking_system.get_user_rank_data(guild_id, test_user_id)
+        
+        if user_data:
+            rank_info = user_data['rank_info']
+            logger.info(f"✅ User stats retrieved: {rank_info['emoji']} {rank_info['name']} - {user_data['total_points']} points (Rank #{user_data['rank_position']})")
+        else:
+            logger.warning("❌ No user data found")
+        
+        # Test rank calculation
+        logger.info("Testing rank calculation...")
+        test_points = [0, 100, 500, 1000, 2500, 5000, 10000]
+        for points in test_points:
+            rank_info = ranking_system.get_rank_by_points(points)
+            logger.info(f"  {points} points → {rank_info['emoji']} {rank_info['name']} (Level {rank_info['level']})")
+        
+        logger.info("✅ Leaderboard system test completed successfully!")
+        
     except Exception as e:
         logger.error(f"❌ Test failed: {e}")
+        import traceback
+        traceback.print_exc()
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(test_leaderboard_system())
