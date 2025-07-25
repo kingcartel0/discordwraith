@@ -424,18 +424,114 @@ class EnhancedMilitaryTracker:
         return 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg'
     
     def identify_by_icao_range(self, icao24: str) -> tuple:
-        """Fallback identification based on ICAO geographic ranges"""
-        # Simplified geographic identification for unregistered aircraft
-        if icao24.startswith('AE'):
+        """Comprehensive international military aircraft identification by ICAO ranges"""
+        # US Military ranges
+        if icao24.startswith(('AE', 'ADF', 'AE0', 'AE1', 'AE2', 'AE3', 'AE4', 'AE5')):
             return ('US Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
-        elif icao24.startswith(('40', '41', '42', '43', '44')):
-            return ('RAF Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/RAF_Typhoon.jpg/800px-RAF_Typhoon.jpg')
+        
+        # United Kingdom (RAF, Royal Navy, Army Air Corps)
+        elif icao24.startswith(('40', '41', '42', '43', '44', '45', '46', '47')):
+            return ('UK Military Aircraft (RAF/RN/AAC)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/RAF_Typhoon.jpg/800px-RAF_Typhoon.jpg')
+        
+        # Germany (Luftwaffe, Marine)
         elif icao24.startswith(('38', '39', '3A', '3B', '3C', '3D', '3E', '3F')):
-            return ('Luftwaffe Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Eurofighter_Typhoon.jpg/800px-Eurofighter_Typhoon.jpg')
-        elif icao24.startswith('7C'):
-            return ('RAAF Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/F-18_Super_Hornet.jpg/800px-F-18_Super_Hornet.jpg')
-        elif icao24.startswith(('86', '87')):
-            return ('JASDF Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/F-16_Fighting_Falcon.jpg/800px-F-16_Fighting_Falcon.jpg')
+            return ('German Military Aircraft (Luftwaffe)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Eurofighter_Typhoon.jpg/800px-Eurofighter_Typhoon.jpg')
+        
+        # France (Armée de l'Air et de l'Espace, Marine Nationale)
+        elif icao24.startswith(('38F', '390', '391', '392', '393', '394', '395')):
+            return ('French Military Aircraft (AAE/MN)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Rafale_C_142_113-GU_1.jpg/800px-Rafale_C_142_113-GU_1.jpg')
+        
+        # Italy (Aeronautica Militare, Marina Militare)
+        elif icao24.startswith(('33', '34', '35', '36', '37')):
+            return ('Italian Military Aircraft (AM/MM)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Eurofighter_Typhoon.jpg/800px-Eurofighter_Typhoon.jpg')
+        
+        # Australia (RAAF, RAN, Army Aviation)
+        elif icao24.startswith(('7C', '7D', '7E', '7F')):
+            return ('Australian Military Aircraft (RAAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/F-18_Super_Hornet.jpg/800px-F-18_Super_Hornet.jpg')
+        
+        # Japan (JASDF, JMSDF, JGSDF)
+        elif icao24.startswith(('86', '87', '88', '89', '8A', '8B', '8C', '8D')):
+            return ('Japanese Military Aircraft (JASDF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/F-16_Fighting_Falcon.jpg/800px-F-16_Fighting_Falcon.jpg')
+        
+        # Canada (RCAF)
+        elif icao24.startswith(('C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7')):
+            return ('Canadian Military Aircraft (RCAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/F-18_Super_Hornet.jpg/800px-F-18_Super_Hornet.jpg')
+        
+        # Netherlands (Royal Netherlands Air Force)
+        elif icao24.startswith(('48', '49', '4A', '4B')):
+            return ('Dutch Military Aircraft (RNLAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/F-16_Fighting_Falcon.jpg/800px-F-16_Fighting_Falcon.jpg')
+        
+        # Spain (Ejército del Aire y del Espacio)
+        elif icao24.startswith(('34', '35', '36', '37')):
+            return ('Spanish Military Aircraft (EAEE)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Eurofighter_Typhoon.jpg/800px-Eurofighter_Typhoon.jpg')
+        
+        # Norway (Royal Norwegian Air Force)
+        elif icao24.startswith(('47', '48')):
+            return ('Norwegian Military Aircraft (RNoAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/F-16_Fighting_Falcon.jpg/800px-F-16_Fighting_Falcon.jpg')
+        
+        # Belgium (Belgian Air Component)
+        elif icao24.startswith(('44', '45')):
+            return ('Belgian Military Aircraft (BAC)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/F-16_Fighting_Falcon.jpg/800px-F-16_Fighting_Falcon.jpg')
+        
+        # Sweden (Swedish Air Force)
+        elif icao24.startswith(('4A', '4B')):
+            return ('Swedish Military Aircraft (SwAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/JAS_39_Gripen.jpg/800px-JAS_39_Gripen.jpg')
+        
+        # Denmark (Royal Danish Air Force)
+        elif icao24.startswith(('45', '46')):
+            return ('Danish Military Aircraft (RDAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/F-16_Fighting_Falcon.jpg/800px-F-16_Fighting_Falcon.jpg')
+        
+        # Poland (Polish Air Force)
+        elif icao24.startswith(('50', '51', '52', '53')):
+            return ('Polish Military Aircraft (PAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/F-16_Fighting_Falcon.jpg/800px-F-16_Fighting_Falcon.jpg')
+        
+        # Czech Republic (Czech Air Force)
+        elif icao24.startswith(('4A', '4B')):
+            return ('Czech Military Aircraft (CAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/JAS_39_Gripen.jpg/800px-JAS_39_Gripen.jpg')
+        
+        # Turkey (Turkish Air Force)
+        elif icao24.startswith(('4B', '4C')):
+            return ('Turkish Military Aircraft (TAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/F-16_Fighting_Falcon.jpg/800px-F-16_Fighting_Falcon.jpg')
+        
+        # Israel (Israeli Air Force)
+        elif icao24.startswith(('73', '74', '75')):
+            return ('Israeli Military Aircraft (IAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/F-35A_Lightning_II.jpg/800px-F-35A_Lightning_II.jpg')
+        
+        # South Korea (Republic of Korea Air Force)
+        elif icao24.startswith(('71', '72', '73')):
+            return ('South Korean Military Aircraft (ROKAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/F-16_Fighting_Falcon.jpg/800px-F-16_Fighting_Falcon.jpg')
+        
+        # Singapore (Republic of Singapore Air Force)
+        elif icao24.startswith(('76', '77')):
+            return ('Singapore Military Aircraft (RSAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/F-35A_Lightning_II.jpg/800px-F-35A_Lightning_II.jpg')
+        
+        # India (Indian Air Force, Navy, Army)
+        elif icao24.startswith(('80', '81', '82', '83')):
+            return ('Indian Military Aircraft (IAF/IN/IA)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Rafale_C_142_113-GU_1.jpg/800px-Rafale_C_142_113-GU_1.jpg')
+        
+        # Russia (Russian Aerospace Forces)
+        elif icao24.startswith(('15', '16', '17', '18', '19', '1A', '1B', '1C')):
+            return ('Russian Military Aircraft (VKS)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/Sukhoi_Su-35S.jpg/800px-Sukhoi_Su-35S.jpg')
+        
+        # China (People's Liberation Army Air Force)
+        elif icao24.startswith(('78', '79', '7A', '7B')):
+            return ('Chinese Military Aircraft (PLAAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Chengdu_J-20.jpg/800px-Chengdu_J-20.jpg')
+        
+        # Brazil (Brazilian Air Force)
+        elif icao24.startswith(('E4', 'E5', 'E6', 'E7')):
+            return ('Brazilian Military Aircraft (FAB)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/JAS_39_Gripen.jpg/800px-JAS_39_Gripen.jpg')
+        
+        # Finland (Finnish Air Force)
+        elif icao24.startswith(('0F', '10')):
+            return ('Finnish Military Aircraft (FAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/F-18_Super_Hornet.jpg/800px-F-18_Super_Hornet.jpg')
+        
+        # Switzerland (Swiss Air Force)
+        elif icao24.startswith(('4B', '4C')):
+            return ('Swiss Military Aircraft (SAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/F-18_Super_Hornet.jpg/800px-F-18_Super_Hornet.jpg')
+        
+        # Austria (Austrian Air Force)
+        elif icao24.startswith(('44', '45')):
+            return ('Austrian Military Aircraft (AAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Eurofighter_Typhoon.jpg/800px-Eurofighter_Typhoon.jpg')
         
         return None
     
