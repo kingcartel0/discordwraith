@@ -73,7 +73,7 @@ class ActiveUpdateTracker:
             cur.close()
             conn.close()
             
-            return result['updates_channel_id'] if result else None
+            return result[0] if result else None
             
         except Exception as e:
             logger.error(f"Error getting updates channel: {e}")
@@ -117,7 +117,7 @@ class ActiveUpdateTracker:
             cur.close()
             conn.close()
             
-            is_duplicate = result['count'] > 0
+            is_duplicate = result[0] > 0
             
             if not is_duplicate:
                 await self.store_update_hash(source, update_hash)
@@ -510,6 +510,194 @@ class ActiveUpdateTracker:
         except Exception as e:
             logger.error(f"Error sending Lunar update: {e}")
     
+    async def send_sc_spectrum_update(self, post):
+        """Send Star Citizen Spectrum update"""
+        try:
+            guilds = await self.get_guilds_with_updates()
+            
+            for guild_id, channel_id in guilds:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+                
+                embed = discord.Embed(
+                    title="🚀 Star Citizen Developer Post",
+                    description=f"**{post.get('title', 'New Developer Post')}**",
+                    url=post.get('url', ''),
+                    color=0xf0c674,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                
+                if post.get('content'):
+                    embed.add_field(
+                        name="💬 Content Preview",
+                        value=post['content'][:500] + ("..." if len(post.get('content', '')) > 500 else ""),
+                        inline=False
+                    )
+                
+                embed.set_footer(text="🌟 Star Citizen Spectrum Tracker")
+                
+                await channel.send(embed=embed)
+                logger.info(f"Sent SC Spectrum update to guild {guild_id}")
+                
+        except Exception as e:
+            logger.error(f"Error sending SC Spectrum update: {e}")
+
+    async def send_sc_patch_update(self, patch):
+        """Send Star Citizen patch update"""
+        try:
+            guilds = await self.get_guilds_with_updates()
+            
+            for guild_id, channel_id in guilds:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+                
+                embed = discord.Embed(
+                    title="🎯 Star Citizen Patch Notes",
+                    description=f"**{patch.get('title', 'New Patch')}**",
+                    url=patch.get('url', ''),
+                    color=0xff6b35,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                
+                if patch.get('excerpt'):
+                    embed.add_field(
+                        name="📋 Patch Summary",
+                        value=patch['excerpt'][:500] + ("..." if len(patch.get('excerpt', '')) > 500 else ""),
+                        inline=False
+                    )
+                
+                embed.set_footer(text="🚀 Star Citizen Patch Tracker")
+                
+                await channel.send(embed=embed)
+                logger.info(f"Sent SC patch update to guild {guild_id}")
+                
+        except Exception as e:
+            logger.error(f"Error sending SC patch update: {e}")
+
+    async def send_sc_ship_sale_update(self, ship):
+        """Send Star Citizen ship sale update"""
+        try:
+            guilds = await self.get_guilds_with_updates()
+            
+            for guild_id, channel_id in guilds:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+                
+                embed = discord.Embed(
+                    title="🚢 Star Citizen Ship Sale",
+                    description=f"**{ship.get('name', 'Ship')}** is now available!",
+                    color=0x00ff00,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                
+                if ship.get('price'):
+                    embed.add_field(name="💰 Price", value=f"${ship['price']}", inline=True)
+                
+                if ship.get('limited_availability'):
+                    embed.add_field(name="⏰ Availability", value="Limited Time", inline=True)
+                
+                embed.set_footer(text="🚢 Star Citizen Ship Tracker")
+                
+                await channel.send(embed=embed)
+                logger.info(f"Sent SC ship sale update to guild {guild_id}")
+                
+        except Exception as e:
+            logger.error(f"Error sending SC ship sale update: {e}")
+
+    async def send_lunar_apollo_update(self, data):
+        """Send Lunar Client Apollo update"""
+        try:
+            guilds = await self.get_guilds_with_updates()
+            
+            for guild_id, channel_id in guilds:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+                
+                embed = discord.Embed(
+                    title="🌙 Lunar Client Apollo Update",
+                    description=f"**Version {data.get('launcherVersion', 'Unknown')}**",
+                    color=0x5865f2,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                
+                if data.get('changelog'):
+                    embed.add_field(
+                        name="📋 Changelog",
+                        value=data['changelog'][:500] + ("..." if len(data.get('changelog', '')) > 500 else ""),
+                        inline=False
+                    )
+                
+                embed.set_footer(text="🌙 Lunar Client Apollo Tracker")
+                
+                await channel.send(embed=embed)
+                logger.info(f"Sent Lunar Apollo update to guild {guild_id}")
+                
+        except Exception as e:
+            logger.error(f"Error sending Lunar Apollo update: {e}")
+
+    async def send_lunar_blog_update(self, content):
+        """Send Lunar Client blog update"""
+        try:
+            guilds = await self.get_guilds_with_updates()
+            
+            for guild_id, channel_id in guilds:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+                
+                embed = discord.Embed(
+                    title="📝 Lunar Client Blog Update",
+                    description="New blog post detected",
+                    color=0x5865f2,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                
+                embed.add_field(
+                    name="📄 Content Preview",
+                    value=content[:500] + ("..." if len(content) > 500 else ""),
+                    inline=False
+                )
+                
+                embed.set_footer(text="📝 Lunar Client Blog Tracker")
+                
+                await channel.send(embed=embed)
+                logger.info(f"Sent Lunar blog update to guild {guild_id}")
+                
+        except Exception as e:
+            logger.error(f"Error sending Lunar blog update: {e}")
+
+    async def send_special_ops_update(self, operation):
+        """Send special operations update"""
+        try:
+            guilds = await self.get_guilds_with_updates()
+            
+            for guild_id, channel_id in guilds:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+                
+                embed = discord.Embed(
+                    title="🎯 Special Operations Activity",
+                    description=f"**{operation.get('type', 'Unknown Operation')}**",
+                    color=0x2f3136,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                
+                if operation.get('location'):
+                    embed.add_field(name="📍 Location", value=operation['location'], inline=True)
+                
+                embed.set_footer(text="🎯 Special Operations Tracker")
+                
+                await channel.send(embed=embed)
+                logger.info(f"Sent special ops update to guild {guild_id}")
+                
+        except Exception as e:
+            logger.error(f"Error sending special ops update: {e}")
+
     async def send_military_flight_update(self, flight, flight_type, airport):
         """Send military flight update"""
         try:
@@ -566,7 +754,7 @@ class ActiveUpdateTracker:
             cur.close()
             conn.close()
             
-            return [(guild['guild_id'], guild['updates_channel_id']) for guild in guilds]
+            return [(guild[0], guild[1]) for guild in guilds]
             
         except Exception as e:
             logger.error(f"Error getting guilds with updates: {e}")
@@ -622,6 +810,75 @@ def setup_active_tracker(bot):
     except Exception as e:
         logger.error(f"Error setting up active tracker: {e}")
         return None
+
+# Main execution for standalone running
+if __name__ == "__main__":
+    import logging
+    
+    # Setup logging
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(levelname)s:%(name)s:%(message)s'
+    )
+    
+    logger = logging.getLogger(__name__)
+    
+    async def main():
+        """Main execution function"""
+        # Discord bot setup
+        intents = discord.Intents.default()
+        intents.message_content = True
+        intents.guilds = True
+        
+        bot = commands.Bot(command_prefix='!', intents=intents)
+        
+        @bot.event
+        async def on_ready():
+            logger.info("✅ Active Update Tracker module ready")
+            logger.info("🚀 Monitoring: Star Citizen, Lunar Client, Military Flights")
+            logger.info("⏰ Check intervals: SC (15min), Lunar (10min), Military (5min)")
+            
+            # Initialize the tracker
+            tracker = setup_active_tracker(bot)
+            
+            # Send test notification to verify it's working
+            try:
+                guild = bot.get_guild(872042429472178208)
+                if guild:
+                    channel = guild.get_channel(1328948377810894858)
+                    if channel:
+                        embed = discord.Embed(
+                            title="🚀 Active Update Tracker Started",
+                            description="Monitoring Star Citizen, Lunar Client, and Military Flight updates",
+                            color=0x00ff00,
+                            timestamp=datetime.now(timezone.utc)
+                        )
+                        embed.add_field(
+                            name="📊 Monitoring Sources",
+                            value="• Star Citizen Comm-Links (15min)\n• Lunar Client releases (10min)\n• Military flight activity (5min)",
+                            inline=False
+                        )
+                        embed.set_footer(text="🎯 Update Tracker System")
+                        
+                        await channel.send(embed=embed)
+                        logger.info("✅ Sent startup notification to council-decrees")
+            except Exception as e:
+                logger.error(f"Error sending startup notification: {e}")
+        
+        # Run the bot
+        discord_token = os.getenv('DISCORD_TOKEN')
+        if discord_token:
+            await bot.start(discord_token)
+        else:
+            logger.error("❌ DISCORD_TOKEN not found")
+    
+    # Run the main function
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logger.info("🛑 Active Update Tracker stopped")
+    except Exception as e:
+        logger.error(f"❌ Error running Active Update Tracker: {e}")
 
 if __name__ == "__main__":
     print("✅ Active Update Tracker module ready")
