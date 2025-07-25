@@ -473,6 +473,18 @@ def integrate_direct_commands(bot):
         callback=sticky_handler.unsticky_command
     )
     
+    @discord.app_commands.describe(channel="Channel to receive updates")
+    async def setup_updates_wrapper(interaction: discord.Interaction, channel: discord.TextChannel):
+        from setup_updates_channel_command import UpdatesChannelSetup
+        setup_handler = UpdatesChannelSetup(bot)
+        await setup_handler.setup_updates_channel(interaction, channel)
+    
+    setup_updates_cmd = discord.app_commands.Command(
+        name="setup-updates-channel",
+        description="Configure channel for Star Citizen, Lunar Client, and Military flight updates",
+        callback=setup_updates_wrapper
+    )
+    
     # Clear existing commands first (global)
     bot.tree.clear_commands(guild=None)
     
@@ -484,8 +496,9 @@ def integrate_direct_commands(bot):
     bot.tree.add_command(ticket_panel_cmd)
     bot.tree.add_command(sticky_cmd)
     bot.tree.add_command(unsticky_cmd)
+    bot.tree.add_command(setup_updates_cmd)
     
-    logger.info("✅ Commands integrated: /leaderboard, /mystats, /verify, /sc-ship, /ticket-panel, /sticky, /unsticky")
+    logger.info("✅ Commands integrated: /leaderboard, /mystats, /verify, /sc-ship, /ticket-panel, /sticky, /unsticky, /setup-updates-channel")
     
     return True
 
