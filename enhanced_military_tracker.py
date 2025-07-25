@@ -84,35 +84,93 @@ class EnhancedMilitaryTracker:
         
         return False
     
-    def identify_aircraft_type(self, callsign: str) -> str:
-        """Identify likely aircraft type based on callsign patterns"""
+    def identify_aircraft_type(self, callsign: str) -> tuple:
+        """Identify specific aircraft type and model based on callsign patterns"""
         callsign = callsign.upper()
         
-        # Fighter patterns
-        if any(x in callsign for x in ['VIPER', 'FALCON', 'EAGLE', 'HAWK', 'SABRE']):
-            return 'Fighter Aircraft'
+        # Specific fighter aircraft identification
+        if 'VIPER' in callsign or 'FALCON' in callsign:
+            return ('F-16 Fighting Falcon', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/F-16_June_2008.jpg/800px-F-16_June_2008.jpg')
+        elif 'EAGLE' in callsign:
+            return ('F-15 Eagle', 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/F-15C_Eagle.jpg/800px-F-15C_Eagle.jpg')
+        elif 'RAPTOR' in callsign:
+            return ('F-22 Raptor', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/F-22_Raptor_-_100702-F-4815G-217.jpg/800px-F-22_Raptor_-_100702-F-4815G-217.jpg')
+        elif 'LIGHTNING' in callsign:
+            return ('F-35 Lightning II', 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/F-35A_Lightning_II.jpg/800px-F-35A_Lightning_II.jpg')
+        elif 'HORNET' in callsign:
+            return ('F/A-18 Super Hornet', 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/61/FA-18_Super_Hornet_VFA-22.jpg/800px-FA-18_Super_Hornet_VFA-22.jpg')
+        elif 'TOMCAT' in callsign:
+            return ('F-14 Tomcat', 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/F-14A_VF-114_over_Iraq_1998.jpg/800px-F-14A_VF-114_over_Iraq_1998.jpg')
         
-        # Bomber patterns
-        if any(x in callsign for x in ['THUNDER', 'GHOST', 'SPIRIT', 'BONE']):
-            return 'Strategic Bomber'
+        # Attack aircraft
+        elif 'HOG' in callsign or 'WARTHOG' in callsign:
+            return ('A-10 Thunderbolt II', 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/57/A-10_Thunderbolt_II_In-flight-2.jpg/800px-A-10_Thunderbolt_II_In-flight-2.jpg')
+        elif 'APACHE' in callsign:
+            return ('AH-64 Apache', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/AH-64D_Apache_Longbow.jpg/800px-AH-64D_Apache_Longbow.jpg')
         
-        # Transport patterns
-        if any(x in callsign for x in ['STEEL', 'IRON', 'HEAVY', 'CARGO']):
-            return 'Military Transport'
+        # Strategic bombers
+        elif 'THUNDER' in callsign:
+            return ('B-1B Lancer', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/B-1B_over_the_pacific_ocean.jpg/800px-B-1B_over_the_pacific_ocean.jpg')
+        elif 'GHOST' in callsign or 'SPIRIT' in callsign:
+            return ('B-2 Spirit', 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/B-2_Spirit_original.jpg/800px-B-2_Spirit_original.jpg')
+        elif 'BONE' in callsign:
+            return ('B-52 Stratofortress', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/B-52H_Stratofortress_2.jpg/800px-B-52H_Stratofortress_2.jpg')
         
-        # Tanker patterns
-        if any(x in callsign for x in ['FUEL', 'GAS', 'TANKER', 'BOOM']):
-            return 'Air Refueling Tanker'
+        # Tankers and refueling
+        elif 'STRATOTANKER' in callsign or 'TANKER' in callsign:
+            return ('KC-135 Stratotanker', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/KC-135R_Stratotanker.jpg/800px-KC-135R_Stratotanker.jpg')
+        elif 'PEGASUS' in callsign:
+            return ('KC-46 Pegasus', 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/KC-46A_Pegasus.jpg/800px-KC-46A_Pegasus.jpg')
+        elif 'EXTENDER' in callsign:
+            return ('KC-10 Extender', 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/KC-10A_Extender.jpg/800px-KC-10A_Extender.jpg')
         
-        # Reconnaissance patterns
-        if any(x in callsign for x in ['RECON', 'SHADOW', 'PHANTOM', 'DRAGON']):
-            return 'Reconnaissance Aircraft'
+        # Transport aircraft
+        elif 'GLOBEMASTER' in callsign or 'HEAVY' in callsign:
+            return ('C-17 Globemaster III', 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/35/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
+        elif 'GALAXY' in callsign:
+            return ('C-5 Galaxy', 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/C-5_Galaxy.jpg/800px-C-5_Galaxy.jpg')
+        elif 'HERCULES' in callsign or 'HERC' in callsign:
+            return ('C-130 Hercules', 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3b/C-130_Hercules.jpg/800px-C-130_Hercules.jpg')
+        
+        # Reconnaissance and surveillance
+        elif 'GLOBAL' in callsign and 'HAWK' in callsign:
+            return ('RQ-4 Global Hawk', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f5/RQ-4_Global_Hawk.jpg/800px-RQ-4_Global_Hawk.jpg')
+        elif 'PREDATOR' in callsign:
+            return ('MQ-1 Predator', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/MQ-1_Predator.jpg/800px-MQ-1_Predator.jpg')
+        elif 'REAPER' in callsign:
+            return ('MQ-9 Reaper', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f3/MQ-9_Reaper.jpg/800px-MQ-9_Reaper.jpg')
+        elif 'RIVET' in callsign:
+            return ('RC-135 Rivet Joint', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/RC-135W_Rivet_Joint.jpg/800px-RC-135W_Rivet_Joint.jpg')
+        elif 'SENTRY' in callsign or 'AWACS' in callsign:
+            return ('E-3 Sentry AWACS', 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/E-3_Sentry.jpg/800px-E-3_Sentry.jpg')
         
         # Special operations
-        if any(x in callsign for x in ['SPECIAL', 'OPS', 'NIGHT', 'STEALTH']):
-            return 'Special Operations'
+        elif 'OSPREY' in callsign:
+            return ('V-22 Osprey', 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/V-22_Osprey_tiltrotor_aircraft.jpg/800px-V-22_Osprey_tiltrotor_aircraft.jpg')
+        elif 'PAVE' in callsign:
+            return ('MH-53 Pave Low', 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/MH-53_Pave_Low.jpg/800px-MH-53_Pave_Low.jpg')
+        elif 'BLACK' in callsign and 'HAWK' in callsign:
+            return ('UH-60 Black Hawk', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/28/UH-60_Black_Hawk.jpg/800px-UH-60_Black_Hawk.jpg')
         
-        return 'Military Aircraft'
+        # Navy aircraft
+        elif 'PROWLER' in callsign:
+            return ('EA-6B Prowler', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/EA-6B_Prowler.jpg/800px-EA-6B_Prowler.jpg')
+        elif 'GREYHOUND' in callsign:
+            return ('C-2 Greyhound', 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/64/C-2_Greyhound.jpg/800px-C-2_Greyhound.jpg')
+        elif 'HAWKEYE' in callsign:
+            return ('E-2 Hawkeye', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/E-2C_Hawkeye.jpg/800px-E-2C_Hawkeye.jpg')
+        
+        # Generic categories with representative images
+        elif any(x in callsign for x in ['FIGHTER', 'VIPER', 'FALCON']):
+            return ('Fighter Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/F-16_June_2008.jpg/800px-F-16_June_2008.jpg')
+        elif any(x in callsign for x in ['BOMBER', 'STRIKE']):
+            return ('Strategic Bomber', 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d3/B-2_Spirit_original.jpg/800px-B-2_Spirit_original.jpg')
+        elif any(x in callsign for x in ['TRANSPORT', 'CARGO']):
+            return ('Military Transport', 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/35/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
+        elif any(x in callsign for x in ['REFUEL', 'FUEL']):
+            return ('Air Refueling Tanker', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/KC-135R_Stratotanker.jpg/800px-KC-135R_Stratotanker.jpg')
+        
+        return ('Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/F-16_June_2008.jpg/800px-F-16_June_2008.jpg')
     
     def determine_flight_status(self, state) -> str:
         """Determine flight status based on aircraft data"""
@@ -200,11 +258,17 @@ class EnhancedMilitaryTracker:
                                         'squawk': state[14],
                                         'spi': state[15],
                                         'position_source': state[16],
-                                        'source': 'OpenSky Network',
-                                        'aircraft_type': self.identify_aircraft_type(callsign.strip()),
+                                        'source': 'OpenSky Network'
+                                    }
+                                    
+                                    # Get aircraft type and image
+                                    aircraft_type, aircraft_image = self.identify_aircraft_type(callsign.strip())
+                                    aircraft_data.update({
+                                        'aircraft_type': aircraft_type,
+                                        'aircraft_image': aircraft_image,
                                         'flight_status': self.determine_flight_status(state),
                                         'geographical_area': self.get_geographical_area(state[6], state[5])
-                                    }
+                                    })
                                     military_aircraft.append(aircraft_data)
                                     
                     logger.info(f"Found {len(military_aircraft)} potential military aircraft on OpenSky")
@@ -258,6 +322,15 @@ class EnhancedMilitaryTracker:
                                         'base_name': base_info['name'],
                                         'source': 'Base Activity Monitor'
                                     }
+                                    
+                                    # Get aircraft type and image for base activity
+                                    if state[1]:
+                                        aircraft_type, aircraft_image = self.identify_aircraft_type(state[1].strip())
+                                        aircraft_data.update({
+                                            'aircraft_type': aircraft_type,
+                                            'aircraft_image': aircraft_image
+                                        })
+                                    
                                     base_activity.append(aircraft_data)
                                     
                         await asyncio.sleep(1)  # Rate limit protection
@@ -304,11 +377,17 @@ class EnhancedMilitaryTracker:
                                     'vertical_rate': aircraft.get('baro_rate'),
                                     'squawk': aircraft.get('squawk'),
                                     'category': aircraft.get('category', 'Military'),
-                                    'source': 'ADS-B Exchange',
-                                    'aircraft_type': self.identify_aircraft_type(aircraft.get('call', '')),
+                                    'source': 'ADS-B Exchange'
+                                }
+                                
+                                # Get aircraft type and image
+                                aircraft_type, aircraft_image = self.identify_aircraft_type(aircraft.get('call', ''))
+                                aircraft_data.update({
+                                    'aircraft_type': aircraft_type,
+                                    'aircraft_image': aircraft_image,
                                     'flight_status': 'Military Operations',
                                     'geographical_area': self.get_geographical_area(aircraft.get('lat'), aircraft.get('lon'))
-                                }
+                                })
                                 military_aircraft.append(aircraft_data)
                     
                     logger.info(f"ADS-B Exchange: Found {len(military_aircraft)} military aircraft")
@@ -352,11 +431,17 @@ class EnhancedMilitaryTracker:
                                     'velocity': aircraft[5],
                                     'vertical_rate': aircraft[15] if len(aircraft) > 15 else None,
                                     'origin_country': aircraft[11] if len(aircraft) > 11 else None,
-                                    'source': 'FlightRadar24',
-                                    'aircraft_type': self.identify_aircraft_type(str(callsign)),
+                                    'source': 'FlightRadar24'
+                                }
+                                
+                                # Get aircraft type and image
+                                aircraft_type, aircraft_image = self.identify_aircraft_type(str(callsign))
+                                aircraft_data.update({
+                                    'aircraft_type': aircraft_type,
+                                    'aircraft_image': aircraft_image,
                                     'flight_status': self.determine_flight_status_fr24(aircraft),
                                     'geographical_area': self.get_geographical_area(aircraft[1], aircraft[2])
-                                }
+                                })
                                 military_aircraft.append(aircraft_data)
                     
                     logger.info(f"FlightRadar24: Found {len(military_aircraft)} military aircraft")
@@ -494,13 +579,17 @@ class EnhancedMilitaryTracker:
                     timestamp=datetime.now(timezone.utc)
                 )
             
-            # Aircraft identification and type
+            # Aircraft identification and type with image
             if aircraft.get('aircraft_type'):
                 embed.add_field(
                     name="✈️ Aircraft Type",
                     value=aircraft['aircraft_type'],
                     inline=True
                 )
+                
+            # Add aircraft image if available
+            if aircraft.get('aircraft_image'):
+                embed.set_image(url=aircraft['aircraft_image'])
             
             # Flight status
             if aircraft.get('flight_status'):
