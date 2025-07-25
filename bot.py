@@ -1022,6 +1022,59 @@ async def on_ready():
     await asyncio.sleep(10)  # Reduced wait time for faster testing
     await sync_slash_commands_with_backoff()
 
+@bot.event
+async def on_member_remove(member):
+    """Auto-ban users who leave the server"""
+    try:
+        guild = member.guild
+        
+        # Check if bot has ban permissions
+        if not guild.me.guild_permissions.ban_members:
+            logger.warning(f"Cannot auto-ban {member} from {guild.name} - missing ban permissions")
+            return
+        
+        # Check if member is a bot (optional: skip banning bots)
+        if member.bot:
+            logger.info(f"Skipping auto-ban for bot {member} in {guild.name}")
+            return
+        
+        # Ban the user who left
+        await guild.ban(
+            member, 
+            reason="Auto-ban: User left the server",
+            delete_message_days=0  # Don't delete their messages
+        )
+        
+        logger.info(f"🔨 Auto-banned {member} (ID: {member.id}) from {guild.name} for leaving the server")
+        
+        # Send notification to configured channels if available
+        try:
+            # Try to send to a logs channel or admin channel
+            for channel in guild.text_channels:
+                if any(keyword in channel.name.lower() for keyword in ['log', 'admin', 'mod', 'staff']):
+                    embed = discord.Embed(
+                        title="🔨 Auto-Ban Executed",
+                        description=f"**User:** {member.mention} ({member})\n**Reason:** Left the server\n**Action:** Automatically banned",
+                        color=0xFF4444,
+                        timestamp=discord.utils.utcnow()
+                    )
+                    embed.add_field(
+                        name="User Details",
+                        value=f"**ID:** {member.id}\n**Account Created:** {member.created_at.strftime('%B %d, %Y')}\n**Joined Server:** {member.joined_at.strftime('%B %d, %Y') if member.joined_at else 'Unknown'}",
+                        inline=False
+                    )
+                    await channel.send(embed=embed)
+                    break
+        except Exception as log_error:
+            logger.warning(f"Failed to send auto-ban notification: {log_error}")
+        
+    except discord.Forbidden:
+        logger.warning(f"Cannot auto-ban {member} from {guild.name} - insufficient permissions")
+    except discord.HTTPException as e:
+        logger.error(f"Failed to auto-ban {member} from {guild.name}: {e}")
+    except Exception as e:
+        logger.error(f"Error in auto-ban system for {member} in {guild.name}: {e}")
+
 async def delayed_command_sync():
     """Sync commands after rate limit resolves"""
     # Wait for rate limit to clear
