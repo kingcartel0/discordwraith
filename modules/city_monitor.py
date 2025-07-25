@@ -227,8 +227,16 @@ class CityMonitorModule:
             desc = "Data Unavailable"
             humidity = 50
         
-        # Create embed
-        embed = discord.Embed(color=0x00d4ff)
+        # Create embed with thumbnail and image
+        embed = discord.Embed(
+            title=f"🌍 CARTEL Global Presence",
+            description=f"**Currently Monitoring:** {city['name']}, {city['country_code']} {city['flag_emoji']}\n\nWelcome to our exclusive Star Citizen organization with global operations.",
+            color=0x00d4ff
+        )
+        
+        # Add server banner/thumbnail
+        embed.set_thumbnail(url="https://cdn.discordapp.com/icons/872042429472178208/a_d0a6f8e4b0c5b6c9e9c4c8e8e4c5b6c9.gif")
+        embed.set_image(url="https://joincartel.org/assets/cartel-banner.png")
         
         embed.add_field(
             name=f"{city['flag_emoji']} {city['name']}, {city['country_code']}",
@@ -280,10 +288,16 @@ class CityMonitorModule:
                 except discord.NotFound:
                     logger.warning("Message not found, creating new one")
             
-            # Create new message
-            message = await channel.send(embed=embed)
+            # Create new message with persistent view
+            from utils.persistent_views import PersistentCityMonitoringView
+            view = PersistentCityMonitoringView()
+            
+            message = await channel.send(embed=embed, view=view)
             await self.store_message_id(message.id)
-            logger.info(f"✅ Created new message {message.id}")
+            
+            # Store persistent view in database
+            await self.store_persistent_view(message.id, channel.id)
+            logger.info(f"✅ Created new message {message.id} with persistent view")
             
         except Exception as e:
             logger.error(f"❌ Discord update error: {e}")
@@ -307,6 +321,51 @@ class CityMonitorModule:
         except Exception as e:
             logger.error(f"❌ Database read error: {e}")
             return None
+    
+    async def store_persistent_view(self, message_id: int, channel_id: int):
+        """Store persistent view for city monitoring"""
+        try:
+            import json
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            view_data = {
+                "type": "city_monitoring",
+                "components": [
+                    {
+                        "type": "select",
+                        "custom_id": "persistent_interest_select",
+                        "placeholder": "Are you interested in joining CARTEL?",
+                        "options": [
+                            {"emoji": "✅", "label": "Yes, I'm interested in joining!", "value": "interested"},
+                            {"emoji": "👀", "label": "Just browsing for now", "value": "browsing"},
+                            {"emoji": "🏆", "label": "Already a member", "value": "member"}
+                        ]
+                    },
+                    {
+                        "type": "button",
+                        "label": "🎫 Open Ticket",
+                        "style": "green", 
+                        "custom_id": "persistent_open_ticket"
+                    }
+                ]
+            }
+            
+            cur.execute("""
+                INSERT INTO persistent_views (message_id, channel_id, guild_id, view_type, view_data)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (message_id) DO UPDATE SET
+                view_type = EXCLUDED.view_type,
+                view_data = EXCLUDED.view_data,
+                updated_at = NOW()
+            """, (message_id, channel_id, self.guild_id, "city_monitoring", json.dumps(view_data)))
+            
+            conn.commit()
+            conn.close()
+            logger.info(f"✅ Stored persistent view for message {message_id}")
+            
+        except Exception as e:
+            logger.error(f"❌ Error storing persistent view: {e}")
     
     async def store_message_id(self, message_id: int):
         """Store message ID in database"""
