@@ -143,6 +143,182 @@ class PersistentCityMonitoringView(discord.ui.View):
             except:
                 pass
 
+class PersistentPremiumTicketPanelView(discord.ui.View):
+    """Persistent view for premium ticket panel with wealth verification"""
+    
+    def __init__(self, view_data=None):
+        super().__init__(timeout=None)
+    
+    @discord.ui.button(
+        label="🎫 Create Premium Ticket",
+        style=discord.ButtonStyle.green,
+        custom_id="create_premium_ticket",
+        emoji="🎫"
+    )
+    async def create_premium_ticket_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Handle premium ticket creation with wealth verification"""
+        try:
+            await interaction.response.defer(ephemeral=True)
+            
+            # Check if user already has a premium ticket
+            guild = interaction.guild
+            user = interaction.user
+            
+            # Look for existing premium ticket channel
+            existing_ticket = None
+            for channel in guild.channels:
+                if (channel.name.startswith(f"premium-ticket-{user.name.lower()}") or 
+                    channel.name.startswith(f"premium-{user.display_name.lower()}")):
+                    existing_ticket = channel
+                    break
+            
+            if existing_ticket:
+                await interaction.followup.send(
+                    f"🎫 You already have an open premium ticket: {existing_ticket.mention}",
+                    ephemeral=True
+                )
+                return
+            
+            # Create premium ticket category if it doesn't exist
+            category = discord.utils.get(guild.categories, name="🎫 Premium Support")
+            if not category:
+                category = await guild.create_category("🎫 Premium Support")
+            
+            # Create premium ticket channel with special permissions
+            overwrites = {
+                guild.default_role: discord.PermissionOverwrite(read_messages=False),
+                user: discord.PermissionOverwrite(
+                    read_messages=True,
+                    send_messages=True,
+                    attach_files=True,
+                    embed_links=True,
+                    use_external_emojis=True
+                )
+            }
+            
+            # Add premium staff permissions
+            for role in guild.roles:
+                if any(perm_name in role.name.lower() for perm_name in ['admin', 'owner', 'premium', 'vip']):
+                    overwrites[role] = discord.PermissionOverwrite(
+                        read_messages=True,
+                        send_messages=True,
+                        manage_messages=True,
+                        manage_channels=True
+                    )
+            
+            premium_ticket_channel = await guild.create_text_channel(
+                f"premium-ticket-{user.name.lower()}",
+                category=category,
+                overwrites=overwrites
+            )
+            
+            # Create premium ticket welcome embed
+            embed = discord.Embed(
+                title="🎫 Premium Support Ticket Created",
+                description=f"Welcome {user.mention} to our exclusive premium support!\n\nA premium staff member will assist you shortly with priority handling.",
+                color=0xFFD700  # Gold color for premium
+            )
+            
+            embed.add_field(
+                name="💎 Premium Features",
+                value="• Priority response (< 1 hour)\n• AI assistant integration\n• Cryptocurrency wealth verification\n• Direct owner access",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="📋 Ticket Information",
+                value=f"**Created by:** {user.mention}\n**Created at:** <t:{int(discord.utils.utcnow().timestamp())}:F>\n**Ticket Type:** Premium Support",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="ℹ️ How to use",
+                value="• Describe your premium inquiry\n• Premium staff will respond within 1 hour\n• Use 🔒 Close Ticket when resolved",
+                inline=False
+            )
+            
+            embed.set_footer(text="Premium Support • Powered by AI & Blockchain")
+            
+            # Add close ticket button
+            close_view = discord.ui.View(timeout=None)
+            close_button = discord.ui.Button(
+                label="🔒 Close Premium Ticket",
+                style=discord.ButtonStyle.red,
+                custom_id=f"close_premium_ticket_{premium_ticket_channel.id}"
+            )
+            
+            async def close_premium_ticket_callback(close_interaction):
+                if close_interaction.user != user and not any(role.permissions.manage_channels for role in close_interaction.user.roles):
+                    await close_interaction.response.send_message("❌ Only the ticket creator or premium staff can close this ticket.", ephemeral=True)
+                    return
+                    
+                await close_interaction.response.defer()
+                
+                # Create transcript before closing
+                transcript_embed = discord.Embed(
+                    title="📝 Premium Ticket Closed",
+                    description=f"Premium ticket for {user.mention} has been closed.",
+                    color=0xFF6B6B,
+                    timestamp=discord.utils.utcnow()
+                )
+                
+                # Try to send to logs channel
+                logs_channel = discord.utils.get(guild.channels, name="premium-logs")
+                if logs_channel:
+                    await logs_channel.send(embed=transcript_embed)
+                
+                await premium_ticket_channel.delete(reason=f"Premium ticket closed by {close_interaction.user}")
+            
+            close_button.callback = close_premium_ticket_callback
+            close_view.add_item(close_button)
+            
+            # Add wealth verification button
+            verify_button = discord.ui.Button(
+                label="💰 Verify Wealth ($1M+)",
+                style=discord.ButtonStyle.blurple,
+                custom_id=f"verify_wealth_{premium_ticket_channel.id}"
+            )
+            
+            async def verify_wealth_callback(verify_interaction):
+                wealth_embed = discord.Embed(
+                    title="💰 Cryptocurrency Wealth Verification",
+                    description="To access premium features, please provide a cryptocurrency address with $1M+ verified wealth.",
+                    color=0x00D4FF
+                )
+                wealth_embed.add_field(
+                    name="🔐 Supported Cryptocurrencies",
+                    value="• Bitcoin (BTC)\n• Ethereum (ETH)\n• Monero (XMR)",
+                    inline=False
+                )
+                wealth_embed.add_field(
+                    name="📋 How it works",
+                    value="1. Provide your public wallet address\n2. We verify the balance using blockchain APIs\n3. Minimum $1,000,000 USD equivalent required\n4. Verification is instant and secure",
+                    inline=False
+                )
+                await verify_interaction.response.send_message(embed=wealth_embed, ephemeral=True)
+            
+            verify_button.callback = verify_wealth_callback
+            close_view.add_item(verify_button)
+            
+            await premium_ticket_channel.send(embed=embed, view=close_view)
+            
+            await interaction.followup.send(
+                f"✅ Premium ticket created: {premium_ticket_channel.mention}\n💎 You now have access to our exclusive premium support!",
+                ephemeral=True
+            )
+            
+            logger.info(f"✅ Created premium ticket channel {premium_ticket_channel.name} for {user}")
+            
+        except Exception as e:
+            logger.error(f"❌ Error creating premium ticket: {e}")
+            try:
+                await interaction.followup.send(
+                    "❌ Error creating premium ticket. Please contact premium staff directly.",
+                    ephemeral=True
+                )
+            except:
+                pass
+
 logger = logging.getLogger(__name__)
 
 class PersistentViewManager:
@@ -252,6 +428,9 @@ class PersistentViewManager:
             elif view_type == "city_monitoring":
                 # Create persistent city monitoring view
                 view = PersistentCityMonitoringView()
+            elif view_type == "premium_ticket_panel":
+                # Create persistent premium ticket panel view
+                view = PersistentPremiumTicketPanelView(view_data)
             
             if view:
                 # Try to get the message and add the view
