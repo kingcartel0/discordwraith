@@ -77,12 +77,17 @@ class ModularSystemManager:
             
             # Start price refresh
             if 'price_refresh' in self.modules:
-                task = await self.modules['price_refresh'].start()
-                if task:
-                    self.tasks['price_refresh'] = task
-                    logger.info("✅ Price refresh task started")
-                    # Keep reference to prevent garbage collection
-                    task.add_done_callback(lambda t: logger.error(f"🚨 Price refresh task ended: {t.exception()}"))
+                try:
+                    task = await self.modules['price_refresh'].start()
+                    if task:
+                        self.tasks['price_refresh'] = task
+                        logger.info("✅ Price refresh task started")
+                        # Keep reference to prevent garbage collection
+                        task.add_done_callback(lambda t: logger.error(f"🚨 Price refresh task ended: {t.exception()}") if t.exception() else None)
+                    else:
+                        logger.warning("⚠️ Price refresh task not created")
+                except Exception as e:
+                    logger.error(f"❌ Failed to start price refresh: {e}")
             
             # Configure CARTEL guild for price refresh
             if 'price_refresh' in self.modules:
