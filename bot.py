@@ -2074,8 +2074,41 @@ async def initialize_premium_tickets():
             from direct_command_fix import integrate_direct_commands
             integrate_direct_commands(bot)
             logger.info("✅ Direct command integration successful - bypassing rate limits")
+            
+            # Force sync commands immediately
+            async def sync_commands():
+                try:
+                    # Try guild-specific sync first
+                    guild_id = 872042429472178208
+                    guild = bot.get_guild(guild_id)
+                    if guild:
+                        synced = await bot.tree.sync(guild=guild)
+                        logger.info(f"✅ GUILD SYNC: {len(synced)} commands synced")
+                        for cmd in synced:
+                            logger.info(f"  ✓ /{cmd.name}")
+                except discord.HTTPException as e:
+                    if e.status == 429:
+                        logger.warning("Rate limited on guild sync, using global sync")
+                    else:
+                        logger.error(f"Guild sync error: {e}")
+                
+                try:
+                    # Global sync as backup
+                    await asyncio.sleep(1)
+                    global_synced = await bot.tree.sync()
+                    logger.info(f"✅ GLOBAL SYNC: {len(global_synced)} commands synced globally")
+                    for cmd in global_synced:
+                        logger.info(f"  🌍 /{cmd.name}")
+                except Exception as ge:
+                    logger.error(f"Global sync error: {ge}")
+            
+            # Schedule sync for after bot is ready
+            asyncio.create_task(sync_commands())
+            
         except Exception as e:
             logger.warning(f"Direct command integration failed: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
         
         # Add persistent button commands
         from utils.persistent_button_commands import PersistentButtonCommands
