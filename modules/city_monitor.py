@@ -215,51 +215,50 @@ class CityMonitorModule:
         # Determine day/night
         hour = current_time.hour
         is_day = 6 <= hour < 18
-        time_emoji = "☀️" if is_day else "🌙"
+        
+        # Set color based on day/night
+        embed_color = 0xFFD700 if is_day else 0x4F5D6B  # Yellow for day, blue steel grey for night
         
         # Weather info
         if weather_data:
             temp = int(weather_data.get('main', {}).get('temp', 20))
             desc = weather_data.get('weather', [{}])[0].get('description', 'Clear').title()
-            humidity = weather_data.get('main', {}).get('humidity', 50)
         else:
             temp = 20
             desc = "Data Unavailable"
-            humidity = 50
         
-        # Create embed with thumbnail and image
+        # Create simple embed with city title
         embed = discord.Embed(
-            title=f"🌍 CARTEL Global Presence",
-            description=f"**Currently Monitoring:** {city['name']}, {city['country_code']} {city['flag_emoji']}\n\nWelcome to our exclusive Star Citizen organization with global operations.",
-            color=0x00d4ff
+            title=f"{city['flag_emoji']} **{city['name']}**",
+            description="",
+            color=embed_color,
+            timestamp=datetime.now(timezone.utc)
         )
         
-        # Add server banner/thumbnail
-        embed.set_thumbnail(url="https://cdn.discordapp.com/icons/872042429472178208/a_d0a6f8e4b0c5b6c9e9c4c8e8e4c5b6c9.gif")
-        embed.set_image(url="https://joincartel.org/assets/cartel-banner.png")
-        
+        # Add time field
         embed.add_field(
-            name=f"{city['flag_emoji']} {city['name']}, {city['country_code']}",
-            value=f"{time_emoji} **Local Time**\n{current_time.strftime('%I:%M %p')}\n{current_time.strftime('%A, %B %d, %Y')}",
+            name="🕐 Local Time",
+            value=f"**{current_time.strftime('%I:%M %p')}**\n{current_time.strftime('%A, %B %d')}",
             inline=True
         )
         
+        # Add weather field
         embed.add_field(
-            name=f"🌤️ **Weather**",
-            value=f"{temp}°C • {desc}\n💧 {humidity}%",
+            name="🌤️ Weather",
+            value=f"**{temp}°C**\n{desc}",
             inline=True
         )
         
+        # Add status field
         embed.add_field(
-            name="🔗 **Quick Links**",
-            value="[Official Website](https://joincartel.org/) • [Contact Us](mailto:wealth@joincartel.org)",
-            inline=False
+            name="📡 Status",
+            value="**Live Data**\nUpdating...",
+            inline=True
         )
         
         city_number = self.current_city_index + 1
         total_cities = len(self.cities)
-        utc_now = datetime.now(timezone.utc)
-        embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {total_cities} • Last updated: {utc_now.strftime('%H:%M UTC')}")
+        embed.set_footer(text=f"City {city_number} of {total_cities} • Rotating every 4 minutes")
         
         return embed
     
@@ -282,10 +281,8 @@ class CityMonitorModule:
             if message_id:
                 try:
                     message = await channel.fetch_message(message_id)
-                    # Add persistent view to existing message
-                    from utils.persistent_views import PersistentCityMonitoringView
-                    view = PersistentCityMonitoringView()
-                    await message.edit(embed=embed, view=view)
+                    # Update with just the embed, no interactive components
+                    await message.edit(embed=embed, view=None)
                     logger.info(f"✅ Updated message {message_id}")
                     return
                 except discord.NotFound:
