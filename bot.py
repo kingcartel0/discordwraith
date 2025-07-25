@@ -2050,6 +2050,17 @@ async def initialize_premium_tickets():
         leaderboard_commands = LeaderboardCommands(bot, leaderboard_system)
         await bot.add_cog(leaderboard_commands)
         
+        # Add leaderboard event tracking
+        from utils.leaderboard_system import LeaderboardEvents
+        leaderboard_events = LeaderboardEvents(bot, leaderboard_system)
+        await bot.add_cog(leaderboard_events)
+        
+        # Initialize ranking system and event handlers
+        from utils.ranking_event_handlers import setup_ranking_handlers
+        setup_ranking_handlers(bot)
+        
+        logger.info("✅ Leaderboard system with event tracking initialized")
+        
         # Add persistent button commands
         from utils.persistent_button_commands import PersistentButtonCommands
         persistent_commands = PersistentButtonCommands(bot)
