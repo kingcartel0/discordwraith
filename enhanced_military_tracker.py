@@ -181,13 +181,7 @@ class EnhancedMilitaryTracker:
         """Identify specific aircraft type and model with authentic verification"""
         callsign = callsign.upper()
         
-        # Real aircraft identification based on verified callsign patterns ONLY
-        # No ICAO database lookup without verified external source
-        
-        # NO TRAINING CALLSIGNS - All filtered out at callsign detection level
-        # This section is now obsolete as training callsigns are rejected earlier
-        
-        # Only identify aircraft with verified military service callsigns
+        # Real aircraft identification based on verified callsign patterns
         if callsign.startswith('REACH'):
             return ('C-17A Globemaster III (USAF Transport)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
         elif callsign.startswith('SPAR'):
@@ -195,10 +189,8 @@ class EnhancedMilitaryTracker:
         elif callsign.startswith('VENUS'):
             return ('C-32A (USAF VIP Transport)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/C-32A.jpg/800px-C-32A.jpg')
         elif callsign.startswith('SAM') and len(callsign) <= 5 and callsign[3:].isdigit():
-            # Only US Presidential SAM flights (SAM26000, SAM28000, SAM29000)
             return ('VC-25A Air Force One', 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/VC-25A_Air_Force_One.jpg/800px-VC-25A_Air_Force_One.jpg')
         elif callsign.startswith('SAMU'):
-            # French Emergency Medical Service helicopters
             return ('Eurocopter EC145 (French Medical Emergency)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Eurocopter_EC145_SAMU.jpg/800px-Eurocopter_EC145_SAMU.jpg')
         elif callsign.startswith('JANET'):
             return ('Boeing 737-600 (DOD Classified Transport)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Janet_Airlines_Boeing_737-600.jpg/800px-Janet_Airlines_Boeing_737-600.jpg')
@@ -207,8 +199,20 @@ class EnhancedMilitaryTracker:
         elif callsign.startswith(('ARMY', 'NAVY', 'USAF', 'USCG', 'USMC')):
             return ('Verified Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
         
-        # If we reach here, something passed through incorrectly - return None to filter out
-        return None
+        # Additional military patterns based on callsign database
+        elif any(pattern in callsign for pattern in ['BLADE', 'COBRA', 'GHOST', 'TIGER', 'EAGLE', 'FALCON', 'VIPER', 'HAWK', 'RAVEN', 'WOLF']):
+            return ('Military Training Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/F-16_Fighting_Falcon.jpg/800px-F-16_Fighting_Falcon.jpg')
+        elif callsign.startswith(('RCH', 'CNV', 'KNIFE', 'SENTRY', 'BARON')):
+            return ('Military Operations Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
+        
+        # Government/military agency aircraft by registration prefix
+        elif aircraft_data and aircraft_data.get('icao24'):
+            icao24 = aircraft_data['icao24'].upper()
+            if icao24.startswith(('AE', 'ADF', 'AE0', 'AE1', 'AE2')):  # US Military ranges
+                return ('US Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
+        
+        # If valid military callsign passed detection but no specific type known
+        return ('Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
 
     def log_api_call(self, source: str, detections: int = 0, rate_limited: bool = False, error: bool = False):
         """Log API call statistics for analytics"""
@@ -735,13 +739,14 @@ class EnhancedMilitaryTracker:
         """Check if we've already reported this aircraft recently with adaptive cooldowns"""
         current_time = datetime.now()
         
-        # Different cooldown periods based on aircraft type
-        cooldown_seconds = 1800  # Default 30 minutes
+        # Reduced cooldown periods for better detection rate
+        cooldown_seconds = 600  # Default 10 minutes (reduced from 30)
         if callsign and any(word in callsign for word in ['BLADE', 'COBRA', 'GHOST', 'TIGER', 'EAGLE', 'FALCON', 'VIPER']):
-            cooldown_seconds = 3600  # 1 hour for training exercises to reduce spam
+            cooldown_seconds = 1200  # 20 minutes for training exercises (reduced from 60)
         
         if aircraft_id in self.last_notifications:
             time_diff = (current_time - self.last_notifications[aircraft_id]).total_seconds()
+            logger.info(f"Duplicate check for {aircraft_id}: {time_diff:.0f}s ago (cooldown: {cooldown_seconds}s)")
             if time_diff < cooldown_seconds:
                 return True
         
@@ -975,10 +980,19 @@ class EnhancedMilitaryTracker:
             sent_notifications = 0
             for aircraft in all_detections:
                 aircraft_id = f"{aircraft['callsign']}_{aircraft.get('icao24', 'unknown')}"
-                if not await self.is_duplicate_detection(aircraft_id):
+                callsign = aircraft.get('callsign', 'UNKNOWN')
+                
+                # Debug logging for duplicate detection
+                is_duplicate = await self.is_duplicate_detection(aircraft_id, callsign)
+                logger.info(f"Processing {callsign} (ID: {aircraft_id}) - Duplicate: {is_duplicate}")
+                
+                if not is_duplicate:
                     detection_type = 'base_activity' if aircraft.get('base_name') else 'military_pattern'
                     await self.send_military_notification(aircraft, detection_type)
                     sent_notifications += 1
+                    logger.info(f"Sent notification for {callsign}")
+                else:
+                    logger.info(f"Skipped duplicate notification for {callsign}")
             
             # Send status update every 20 cycles or when we have successful detections
             if self.check_count % 20 == 0 or (successful_requests > 0 and self.check_count % 10 == 0):
