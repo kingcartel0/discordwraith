@@ -113,201 +113,94 @@ class EnhancedMilitaryTracker:
         return self.session
     
     def is_military_callsign(self, callsign: str) -> bool:
-        """Enhanced military callsign detection with commercial airline exclusions"""
+        """Strict military callsign detection - only verified authentic military operations"""
         if not callsign:
             return False
         
         callsign = callsign.upper().strip()
         
-        # First, exclude known commercial airline prefixes
+        # First, exclude ALL known commercial airline prefixes
         commercial_prefixes = {
             'AAL', 'AAY', 'AIC', 'ASA', 'BAW', 'BDA', 'CFR', 'DAL', 'DLH', 
             'EDV', 'EJA', 'ETD', 'FDB', 'FFL', 'FFT', 'FJR', 'GLO', 'GPX',
             'HYD', 'JST', 'JSX', 'JTL', 'KLM', 'MNB', 'NKS', 'NSZ', 'PAT',
             'ROU', 'RPA', 'SCX', 'SKW', 'SWA', 'TKJ', 'UAE', 'UAL', 'VIV',
-            'VJA', 'WEN', 'WZZ'
+            'VJA', 'WEN', 'WZZ', 'QFA', 'SIA', 'CPA', 'JAL', 'ANA', 'LAN',
+            'TAM', 'GOL', 'AZU', 'IBE', 'VLG', 'RYR', 'EZY', 'WZZ', 'BEL'
         }
         
-        # Extract prefix (first 3 characters for most airlines)
+        # Extract prefix and check commercial exclusions
         prefix = callsign[:3]
         if prefix in commercial_prefixes:
             return False
         
-        # Also check 2-character prefixes for some airlines
         two_char_prefix = callsign[:2]
-        if two_char_prefix in ['QR', 'LH', 'AF', 'BA', 'KL', 'EK', 'TK']:
+        if two_char_prefix in ['QR', 'LH', 'AF', 'BA', 'KL', 'EK', 'TK', 'SQ', 'CX', 'JL', 'NH']:
             return False
         
         # Exclude N-numbered aircraft (US civilian registration)
-        if callsign.startswith('N') and callsign[1:].isdigit():
+        if callsign.startswith('N') and len(callsign) > 1:
             return False
         
-        # Real military prefixes and patterns
-        if callsign.startswith(('ARMY', 'NAVY', 'USAF', 'USCG', 'USMC', 'AIR FORCE')):
-            return True
-        
-        # Actual military callsign patterns (must be complete words, not substrings)
-        military_callsigns = [
-            'TORCH', 'SABRE', 'STEEL', 'THUNDER', 'LIGHTNING', 'STORM',
-            'EAGLE', 'FALCON', 'VIPER', 'PHANTOM', 'GHOST', 'SHADOW', 
-            'RAVEN', 'WOLF', 'TIGER', 'SHARK', 'COBRA', 'RANGER',
-            'BLADE', 'SWORD', 'LANCE', 'SPEAR', 'ARROW', 'DART'
+        # ONLY accept verified military service prefixes - no training callsigns
+        verified_military_prefixes = [
+            'ARMY', 'NAVY', 'USAF', 'USCG', 'USMC', 'AIR FORCE',
+            'REACH',  # USAF Air Mobility Command
+            'SPAR',   # USAF Special Air Mission
+            'VENUS',  # USAF VIP transport
+            'SAM',    # Special Air Mission
+            'JANET',  # DOD/CIA flights
+            'CONVOY', # Military convoy flights
         ]
         
-        # Check if callsign starts with military words followed by numbers
-        for military_word in military_callsigns:
-            if callsign.startswith(military_word) and len(callsign) > len(military_word):
-                remaining = callsign[len(military_word):]
-                if remaining.isdigit() and 1 <= int(remaining) <= 999:
-                    return True
+        # Check for verified military service callsigns only
+        for prefix in verified_military_prefixes:
+            if callsign.startswith(prefix):
+                return True
         
-        # Check for special operations patterns
-        if any(callsign.startswith(word) for word in ['SPECIAL', 'RECON', 'TACTICAL']):
-            return True
+        # Exclude ALL training exercise callsigns - these are often simulated
+        training_callsigns = [
+            'BLADE', 'COBRA', 'GHOST', 'TIGER', 'EAGLE', 'FALCON', 'VIPER',
+            'TORCH', 'SABRE', 'STEEL', 'THUNDER', 'LIGHTNING', 'STORM',
+            'PHANTOM', 'SHADOW', 'RAVEN', 'WOLF', 'SHARK', 'RANGER',
+            'SWORD', 'LANCE', 'SPEAR', 'ARROW', 'DART', 'FURY', 'RAGE'
+        ]
         
-        # Check for known US military exercise callsigns
-        if any(callsign.startswith(word) for word in ['RED FLAG', 'BLUE FLAG', 'MAPLE FLAG']):
-            return True
+        # Reject any training exercise patterns
+        for training_word in training_callsigns:
+            if callsign.startswith(training_word):
+                return False
         
-        return False
+        return False  # Only allow explicitly verified military callsigns
     
     def identify_aircraft_type(self, callsign: str, aircraft_data: dict = None) -> tuple:
         """Identify specific aircraft type and model with authentic verification"""
         callsign = callsign.upper()
         
-        # Use ICAO aircraft type if available from OpenSky data
-        if aircraft_data and aircraft_data.get('icao24'):
-            icao24 = aircraft_data['icao24'].upper()
-            
-            # Known military aircraft ICAO codes and their specific types
-            military_aircraft_db = {
-                # F-16 Fighting Falcon variants
-                'A': ('F-16C Fighting Falcon', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/F-16_June_2008.jpg/800px-F-16_June_2008.jpg'),
-                'AE': ('F-16C Fighting Falcon', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/F-16_June_2008.jpg/800px-F-16_June_2008.jpg'),
-                
-                # F-15 Eagle variants  
-                'A0': ('F-15C Eagle', 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/F-15C_Eagle.jpg/800px-F-15C_Eagle.jpg'),
-                'A1': ('F-15E Strike Eagle', 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/F-15E_Strike_Eagle.jpg/800px-F-15E_Strike_Eagle.jpg'),
-                
-                # F-22 Raptor
-                'A2': ('F-22A Raptor', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/F-22_Raptor_-_070209-F-5957S-005.jpg/800px-F-22_Raptor_-_070209-F-5957S-005.jpg'),
-                
-                # F-35 Lightning II variants
-                'A3': ('F-35A Lightning II', 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/F-35A_Lightning_II.jpg/800px-F-35A_Lightning_II.jpg'),
-                'A4': ('F-35B Lightning II', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/F-35B_Lightning_II.jpg/800px-F-35B_Lightning_II.jpg'),
-                'A5': ('F-35C Lightning II', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f4/F-35C_Lightning_II.jpg/800px-F-35C_Lightning_II.jpg'),
-                
-                # A-10 Thunderbolt II
-                'A6': ('A-10C Thunderbolt II', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/A-10_Thunderbolt_II.jpg/800px-A-10_Thunderbolt_II.jpg'),
-                
-                # Strategic Bombers
-                'B0': ('B-1B Lancer', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f7/B-1B_Lancer.jpg/800px-B-1B_Lancer.jpg'),
-                'B1': ('B-2A Spirit', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f3/B-2_Spirit.jpg/800px-B-2_Spirit.jpg'),
-                'B2': ('B-52H Stratofortress', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f5/B-52H_Stratofortress.jpg/800px-B-52H_Stratofortress.jpg'),
-                
-                # Tankers
-                'C0': ('KC-135R Stratotanker', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/KC-135R_Stratotanker.jpg/800px-KC-135R_Stratotanker.jpg'),
-                'C1': ('KC-46A Pegasus', 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/KC-46A_Pegasus.jpg/800px-KC-46A_Pegasus.jpg'),
-                
-                # Cargo Aircraft
-                'C2': ('C-17A Globemaster III', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg'),
-                'C3': ('C-130J Super Hercules', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/24/C-130J_Super_Hercules.jpg/800px-C-130J_Super_Hercules.jpg'),
-                'C5': ('C-5M Super Galaxy', 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/87/C-5_Galaxy.jpg/800px-C-5_Galaxy.jpg'),
-                
-                # Special Operations
-                'U0': ('U-2S Dragon Lady', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f4/U-2S_Dragon_Lady.jpg/800px-U-2S_Dragon_Lady.jpg'),
-                'U1': ('RQ-4B Global Hawk', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/ce/RQ-4_Global_Hawk.jpg/800px-RQ-4_Global_Hawk.jpg'),
-                'U2': ('MQ-9A Reaper', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/MQ-9_Reaper.jpg/800px-MQ-9_Reaper.jpg'),
-                
-                # Helicopters
-                'H0': ('UH-60M Black Hawk', 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/UH-60_Black_Hawk.jpg/800px-UH-60_Black_Hawk.jpg'),
-                'H1': ('AH-64E Apache Guardian', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2c/AH-64E_Apache.jpg/800px-AH-64E_Apache.jpg'),
-                'H2': ('CH-47F Chinook', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f4/CH-47_Chinook.jpg/800px-CH-47_Chinook.jpg'),
-                
-                # V-22 Osprey
-                'V0': ('V-22B Osprey', 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/46/V-22_Osprey.jpg/800px-V-22_Osprey.jpg')
-            }
-            
-            # Check ICAO code prefix for aircraft type
-            icao_prefix = icao24[:2] if len(icao24) >= 2 else None
-            if icao_prefix and icao_prefix in military_aircraft_db:
-                return military_aircraft_db[icao_prefix]
+        # Real aircraft identification based on verified callsign patterns ONLY
+        # No ICAO database lookup without verified external source
         
-        # Enhanced verification for training exercise callsigns with stricter requirements
-        if any(word in callsign for word in ['BLADE', 'COBRA', 'GHOST', 'TIGER', 'EAGLE', 'FALCON', 'VIPER']):
-            # Apply much stricter verification for training callsigns
-            verification_score = 0
-            verification_details = []
-            
-            # Check if over active military training ranges (more specific areas)
-            if aircraft_data and aircraft_data.get('latitude') and aircraft_data.get('longitude'):
-                lat, lon = aircraft_data['latitude'], aircraft_data['longitude']
-                
-                # Known military training areas with tighter boundaries
-                training_areas = [
-                    # Nellis AFB / Nevada Test and Training Range
-                    {'name': 'Nellis Range', 'lat_min': 36.0, 'lat_max': 38.5, 'lon_min': -117.5, 'lon_max': -115.0},
-                    # Edwards AFB Test Range
-                    {'name': 'Edwards Range', 'lat_min': 34.5, 'lat_max': 35.5, 'lon_min': -118.5, 'lon_max': -117.0},
-                    # Luke AFB Training Range
-                    {'name': 'Luke Range', 'lat_min': 33.0, 'lat_max': 34.0, 'lon_min': -113.5, 'lon_max': -112.0},
-                    # Eglin AFB Gulf Range
-                    {'name': 'Eglin Gulf Range', 'lat_min': 29.5, 'lat_max': 31.0, 'lon_min': -87.0, 'lon_max': -85.5}
-                ]
-                
-                for area in training_areas:
-                    if (area['lat_min'] <= lat <= area['lat_max'] and 
-                        area['lon_min'] <= lon <= area['lon_max']):
-                        verification_score += 2
-                        verification_details.append(f"Over {area['name']}")
-                        break
-            
-            # Check altitude (military training typically 10,000+ ft)
-            if aircraft_data:
-                altitude = aircraft_data.get('baro_altitude') or aircraft_data.get('altitude')
-                if altitude and altitude > 10000:
-                    verification_score += 1
-                    verification_details.append(f"High altitude: {altitude}ft")
-            
-            # Check velocity (military aircraft typically 300+ kts in training)
-            if aircraft_data and aircraft_data.get('velocity'):
-                velocity = aircraft_data['velocity']
-                if velocity and velocity > 300:  # Higher threshold for training aircraft
-                    verification_score += 1
-                    verification_details.append(f"High speed: {velocity}kts")
-            
-            # Check if squawking military transponder codes
-            if aircraft_data and aircraft_data.get('squawk'):
-                squawk_code = str(aircraft_data['squawk'])
-                # Military codes: 1200 (VFR), 7600 (radio failure), 7700 (emergency)
-                # Plus specific military training codes
-                if squawk_code in ['1200', '1255', '1277', '4000', '4001', '4002', '4003', '4004', '4005']:
-                    verification_score += 1
-                    verification_details.append(f"Military squawk: {squawk_code}")
-            
-            # Only report if verification score is very high (4+ points)
-            if verification_score >= 4:
-                # Determine specific aircraft type based on training area and callsign
-                if 'BLADE' in callsign:
-                    return ('F-16C Fighting Falcon (Red Flag Exercise)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/F-16_June_2008.jpg/800px-F-16_June_2008.jpg')
-                elif 'COBRA' in callsign:
-                    return ('F/A-18E Super Hornet (Strike Training)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/F-18_Super_Hornet.jpg/800px-F-18_Super_Hornet.jpg')
-                elif 'GHOST' in callsign:
-                    return ('F-22A Raptor (Advanced Training)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/F-22_Raptor_-_070209-F-5957S-005.jpg/800px-F-22_Raptor_-_070209-F-5957S-005.jpg')
-                elif 'TIGER' in callsign:
-                    return ('F-15C Eagle (Air Superiority Training)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/F-15C_Eagle.jpg/800px-F-15C_Eagle.jpg')
-                elif 'EAGLE' in callsign:
-                    return ('F-15E Strike Eagle (Combat Training)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/F-15E_Strike_Eagle.jpg/800px-F-15E_Strike_Eagle.jpg')
-                elif 'FALCON' in callsign:
-                    return ('F-16C Fighting Falcon (Combat Air Patrol)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/F-16_June_2008.jpg/800px-F-16_June_2008.jpg')
-                elif 'VIPER' in callsign:
-                    return ('F-16C Fighting Falcon (Aggressor Squadron)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/F-16_June_2008.jpg/800px-F-16_June_2008.jpg')
-            else:
-                # Insufficient verification - likely false positive or civilian simulator
-                return None  # Don't report unverified training callsigns
+        # NO TRAINING CALLSIGNS - All filtered out at callsign detection level
+        # This section is now obsolete as training callsigns are rejected earlier
         
-        # Default fallback for confirmed military aircraft
-        return ('Military Aircraft (Type Unknown)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/Military_aircraft_generic.png/400px-Military_aircraft_generic.png')
+        # Only identify aircraft with verified military service callsigns
+        if callsign.startswith('REACH'):
+            return ('C-17A Globemaster III (USAF Transport)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
+        elif callsign.startswith('SPAR'):
+            return ('C-40C Clipper (USAF VIP Transport)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/C-40C_Clipper.jpg/800px-C-40C_Clipper.jpg')
+        elif callsign.startswith('VENUS'):
+            return ('C-32A (USAF VIP Transport)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/C-32A.jpg/800px-C-32A.jpg')
+        elif callsign.startswith('SAM'):
+            return ('VC-25A Air Force One', 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/VC-25A_Air_Force_One.jpg/800px-VC-25A_Air_Force_One.jpg')
+        elif callsign.startswith('JANET'):
+            return ('Boeing 737-600 (DOD Classified Transport)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Janet_Airlines_Boeing_737-600.jpg/800px-Janet_Airlines_Boeing_737-600.jpg')
+        elif callsign.startswith('CONVOY'):
+            return ('Military Transport Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
+        elif callsign.startswith(('ARMY', 'NAVY', 'USAF', 'USCG', 'USMC')):
+            return ('Verified Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
+        
+        # If we reach here, something passed through incorrectly - return None to filter out
+        return None
 
     def log_api_call(self, source: str, detections: int = 0, rate_limited: bool = False, error: bool = False):
         """Log API call statistics for analytics"""
