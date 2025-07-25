@@ -333,6 +333,85 @@ class DirectTicketCommands:
         
         await interaction.followup.send(embed=embed, view=view)
 
+class DirectStickyCommands:
+    """Direct sticky commands integrated into main bot"""
+    
+    def __init__(self, bot):
+        self.bot = bot
+        self.db_url = os.getenv('DATABASE_URL')
+    
+    def get_db_connection(self):
+        return psycopg2.connect(self.db_url)
+    
+    async def sticky_command(self, interaction: discord.Interaction, message: str):
+        """Create a sticky message"""
+        await interaction.response.defer()
+        
+        try:
+            conn = self.get_db_connection()
+            cur = conn.cursor()
+            
+            # Insert sticky message
+            cur.execute("""
+                INSERT INTO sticky_messages (guild_id, channel_id, message_content, created_by, is_active)
+                VALUES (%s, %s, %s, %s, %s)
+            """, (interaction.guild.id, interaction.channel.id, message, interaction.user.id, True))
+            
+            conn.commit()
+            cur.close()
+            conn.close()
+            
+            embed = discord.Embed(
+                title="📌 Sticky Message Created",
+                description=f"Sticky message set in {interaction.channel.mention}",
+                color=0x00ff00
+            )
+            embed.add_field(name="Message", value=message[:1024], inline=False)
+            
+            await interaction.followup.send(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"Sticky command error: {e}")
+            await interaction.followup.send("❌ Error creating sticky message", ephemeral=True)
+    
+    async def unsticky_command(self, interaction: discord.Interaction):
+        """Remove sticky message from channel"""
+        await interaction.response.defer()
+        
+        try:
+            conn = self.get_db_connection()
+            cur = conn.cursor()
+            
+            # Deactivate sticky message
+            cur.execute("""
+                UPDATE sticky_messages 
+                SET is_active = false 
+                WHERE guild_id = %s AND channel_id = %s AND is_active = true
+            """, (interaction.guild.id, interaction.channel.id))
+            
+            if cur.rowcount > 0:
+                conn.commit()
+                embed = discord.Embed(
+                    title="📌 Sticky Message Removed",
+                    description=f"Sticky message removed from {interaction.channel.mention}",
+                    color=0xff9900
+                )
+            else:
+                embed = discord.Embed(
+                    title="📌 No Sticky Message",
+                    description="No active sticky message found in this channel",
+                    color=0x999999
+                )
+            
+            cur.close()
+            conn.close()
+            
+            await interaction.followup.send(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"Unsticky command error: {e}")
+            await interaction.followup.send("❌ Error removing sticky message", ephemeral=True)
+
 def integrate_direct_commands(bot):
     """Integrate commands directly into the main bot tree"""
     logger.info("🔧 Integrating commands directly into main bot...")
@@ -341,6 +420,7 @@ def integrate_direct_commands(bot):
     leaderboard_handler = DirectLeaderboardCommands(bot)
     sc_handler = DirectStarCitizenCommands(bot)
     ticket_handler = DirectTicketCommands(bot)
+    sticky_handler = DirectStickyCommands(bot)
     
     # Create command objects
     leaderboard_cmd = discord.app_commands.Command(
@@ -377,14 +457,35 @@ def integrate_direct_commands(bot):
         callback=ticket_handler.ticket_panel_command
     )
     
+    @discord.app_commands.describe(message="The message to make sticky")
+    async def sticky_wrapper(interaction: discord.Interaction, message: str):
+        await sticky_handler.sticky_command(interaction, message)
+    
+    sticky_cmd = discord.app_commands.Command(
+        name="sticky",
+        description="Create a sticky message in this channel",
+        callback=sticky_wrapper
+    )
+    
+    unsticky_cmd = discord.app_commands.Command(
+        name="unsticky",
+        description="Remove sticky message from this channel",
+        callback=sticky_handler.unsticky_command
+    )
+    
+    # Clear existing commands first (global)
+    bot.tree.clear_commands(guild=None)
+    
     # Add commands to bot tree
     bot.tree.add_command(leaderboard_cmd)
     bot.tree.add_command(mystats_cmd)
     bot.tree.add_command(verify_cmd)
     bot.tree.add_command(sc_ship_cmd)
     bot.tree.add_command(ticket_panel_cmd)
+    bot.tree.add_command(sticky_cmd)
+    bot.tree.add_command(unsticky_cmd)
     
-    logger.info("✅ Commands integrated: /leaderboard, /mystats, /verify, /sc-ship, /ticket-panel")
+    logger.info("✅ Commands integrated: /leaderboard, /mystats, /verify, /sc-ship, /ticket-panel, /sticky, /unsticky")
     
     return True
 
