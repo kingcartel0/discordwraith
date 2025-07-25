@@ -113,28 +113,60 @@ class EnhancedMilitaryTracker:
         return self.session
     
     def is_military_callsign(self, callsign: str) -> bool:
-        """Enhanced military callsign detection"""
+        """Enhanced military callsign detection with commercial airline exclusions"""
         if not callsign:
             return False
         
         callsign = callsign.upper().strip()
         
-        # Check against known military patterns
-        for pattern in self.military_patterns:
-            if pattern in callsign:
-                return True
+        # First, exclude known commercial airline prefixes
+        commercial_prefixes = {
+            'AAL', 'AAY', 'AIC', 'ASA', 'BAW', 'BDA', 'CFR', 'DAL', 'DLH', 
+            'EDV', 'EJA', 'ETD', 'FDB', 'FFL', 'FFT', 'FJR', 'GLO', 'GPX',
+            'HYD', 'JST', 'JSX', 'JTL', 'KLM', 'MNB', 'NKS', 'NSZ', 'PAT',
+            'ROU', 'RPA', 'SCX', 'SKW', 'SWA', 'TKJ', 'UAE', 'UAL', 'VIV',
+            'VJA', 'WEN', 'WZZ'
+        }
         
-        # Check for military service prefixes
+        # Extract prefix (first 3 characters for most airlines)
+        prefix = callsign[:3]
+        if prefix in commercial_prefixes:
+            return False
+        
+        # Also check 2-character prefixes for some airlines
+        two_char_prefix = callsign[:2]
+        if two_char_prefix in ['QR', 'LH', 'AF', 'BA', 'KL', 'EK', 'TK']:
+            return False
+        
+        # Exclude N-numbered aircraft (US civilian registration)
+        if callsign.startswith('N') and callsign[1:].isdigit():
+            return False
+        
+        # Real military prefixes and patterns
         if callsign.startswith(('ARMY', 'NAVY', 'USAF', 'USCG', 'USMC', 'AIR FORCE')):
             return True
         
-        # Check for typical military numbering patterns
-        if (callsign.endswith(('01', '02', '03', '04', '05')) and 
-            len(callsign) >= 4 and len(callsign) <= 8):
-            return True
+        # Actual military callsign patterns (must be complete words, not substrings)
+        military_callsigns = [
+            'TORCH', 'SABRE', 'STEEL', 'THUNDER', 'LIGHTNING', 'STORM',
+            'EAGLE', 'FALCON', 'VIPER', 'PHANTOM', 'GHOST', 'SHADOW', 
+            'RAVEN', 'WOLF', 'TIGER', 'SHARK', 'COBRA', 'RANGER',
+            'BLADE', 'SWORD', 'LANCE', 'SPEAR', 'ARROW', 'DART'
+        ]
+        
+        # Check if callsign starts with military words followed by numbers
+        for military_word in military_callsigns:
+            if callsign.startswith(military_word) and len(callsign) > len(military_word):
+                remaining = callsign[len(military_word):]
+                if remaining.isdigit() and 1 <= int(remaining) <= 999:
+                    return True
         
         # Check for special operations patterns
-        if any(word in callsign for word in ['SPECIAL', 'OPS', 'TACTICAL', 'RECON']):
+        if any(callsign.startswith(word) for word in ['SPECIAL', 'RECON', 'TACTICAL']):
+            return True
+        
+        # Check for known US military exercise callsigns
+        if any(callsign.startswith(word) for word in ['RED FLAG', 'BLUE FLAG', 'MAPLE FLAG']):
             return True
         
         return False
