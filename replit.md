@@ -6,6 +6,9 @@ This is a comprehensive Discord bot ecosystem for Star Citizen organizations, fe
 
 ## Recent Changes (July 2025)
 
+- ✅ **CRITICAL CITY MONITORING FIX (July 25, 2025)**: RESOLVED CRITICAL HEARTBEAT BLOCKING ISSUE - Fixed Discord bot heartbeat being blocked for 200+ seconds by converting synchronous PostgreSQL queries to async with proper timeouts in server_name_manager.py, city rotation system now operational
+- ✅ **DATABASE TIMEOUT PROTECTION (July 25, 2025)**: Implemented async database connections with 5-second timeouts in price refresh system, preventing event loop blocking that was causing Discord disconnections
+- ✅ **CITY ROTATION RESTORED (July 25, 2025)**: Fixed missing get_current_city method, city monitoring system now properly rotating through cities with Los Angeles currently active, weather API integration working (OpenWeatherMap configured)
 - ✅ **CUSTOM RANKING SYSTEM FULLY OPERATIONAL (July 25, 2025)**: Complete custom ranking system implemented and functional with 10 ranks (Newcomer → Champion), beautiful image-based rank cards using PIL with gradients and progress bars, PostgreSQL database integration with user_rankings and rank_up_history tables
 - ✅ **REAL LEADERBOARD DATA WORKING (July 25, 2025)**: Successfully resolved "mock data" issue - leaderboard commands now display actual user rankings from database with real points, ranks, and activity statistics using SimpleRankingSystem
 - ✅ **IMAGE-BASED RANK CARDS GENERATED (July 25, 2025)**: Dynamic rank cards with user avatars, rank progression visualization, custom colors per rank level, progress bars showing next rank advancement, and comprehensive statistics display
