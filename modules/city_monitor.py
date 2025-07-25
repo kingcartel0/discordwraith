@@ -213,10 +213,10 @@ class CityMonitorModule:
         city_tz = ZoneInfo(city['timezone'])
         current_time = datetime.now(city_tz)
         
-        # Determine day/night
+        # Determine day/night  
         hour = current_time.hour
         is_day = 6 <= hour < 18
-        time_emoji = "☀️" if is_day else "🌙"
+        time_emoji = "<:daytime:1396940729879756850>" if is_day else "<:nighttime:1396940719658369104>"
         
         # Weather info
         if weather_data:
