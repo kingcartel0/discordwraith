@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""
+City Monitor Module - Centralized city rotation and monitoring
+"""
+
+import asyncio
+import aiohttp
+import logging
+import os
+import psycopg2
+from datetime import datetime, timezone, timedelta
+from typing import Dict, List, Optional
+import discord
+
+logger = logging.getLogger(__name__)
+
+class CityMonitorModule:
+    """Modular city monitoring system with diagnostic capabilities"""
+    
+    def __init__(self, bot):
+        self.bot = bot
+        self.session = None
+        self.running = False
+        self.weather_api_key = os.getenv('WEATHER_API_KEY') or os.getenv('OPENWEATHER_API_KEY')
+        self.database_url = os.getenv('DATABASE_URL')
+        self.current_city_index = 0
+        self.rotation_interval = 240  # 4 minutes
+        self.update_interval = 120    # 2 minutes
+        
+        # Cities list
+        self.cities = [
+            {'name': 'New York', 'country_code': 'US', 'timezone': 'America/New_York', 'flag_emoji': '🇺🇸', 'coords': {'lat': 40.7128, 'lon': -74.0060}},
+            {'name': 'London', 'country_code': 'GB', 'timezone': 'Europe/London', 'flag_emoji': '🇬🇧', 'coords': {'lat': 51.5074, 'lon': -0.1278}},
+            {'name': 'Tokyo', 'country_code': 'JP', 'timezone': 'Asia/Tokyo', 'flag_emoji': '🇯🇵', 'coords': {'lat': 35.6762, 'lon': 139.6503}},
+            {'name': 'Paris', 'country_code': 'FR', 'timezone': 'Europe/Paris', 'flag_emoji': '🇫🇷', 'coords': {'lat': 48.8566, 'lon': 2.3522}},
+            {'name': 'Sydney', 'country_code': 'AU', 'timezone': 'Australia/Sydney', 'flag_emoji': '🇦🇺', 'coords': {'lat': -33.8688, 'lon': 151.2093}},
+            {'name': 'Berlin', 'country_code': 'DE', 'timezone': 'Europe/Berlin', 'flag_emoji': '🇩🇪', 'coords': {'lat': 52.5200, 'lon': 13.4050}}
+        ]
+        
+        self.guild_id = 872042429472178208  # CARTEL guild
+        self.channel_id = 1373451738379583529  # visitor-notice channel
+        
+    async def initialize(self):
+        """Initialize the city monitor module"""
+        try:
+            await self.create_session()
+            await self.setup_database()
+            logger.info("✅ City Monitor Module initialized")
+            return True
+        except Exception as e:
+            logger.error(f"❌ City Monitor initialization failed: {e}")
+            return False
+    
+    async def create_session(self):
+        """Create HTTP session"""
+        if self.session and not self.session.closed:
+            return
+        self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30))
+    
+    async def setup_database(self):
+        """Setup database tables"""
+        conn = psycopg2.connect(self.database_url)
+        cur = conn.cursor()
+        
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS city_monitor_status (
+                id SERIAL PRIMARY KEY,
+                guild_id BIGINT NOT NULL,
+                channel_id BIGINT NOT NULL,
+                message_id BIGINT,
+                current_city_index INTEGER DEFAULT 0,
+                last_rotation TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+                last_update TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+                is_active BOOLEAN DEFAULT true,
+                UNIQUE(guild_id, channel_id)
+            )
+        """)
+        
+        conn.commit()
+        conn.close()
+    
+    async def initialize_guild_entry(self):
+        """Initialize database entry for CARTEL guild"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                INSERT INTO city_monitor_status (guild_id, channel_id, current_city_index, is_active)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (guild_id, channel_id) DO UPDATE SET
+                    is_active = EXCLUDED.is_active,
+                    last_update = NOW()
+            """, (self.guild_id, self.channel_id, self.current_city_index, True))
+            
+            conn.commit()
+            conn.close()
+            logger.info("✅ Initialized CARTEL guild entry in city monitor")
+            
+        except Exception as e:
+            logger.error(f"❌ Error initializing guild entry: {e}")
+    
+    async def start(self):
+        """Start city monitoring with both rotation and updates"""
+        if self.running:
+            logger.warning("City monitor already running")
+            return
+        
+        self.running = True
+        logger.info("🌍 Starting City Monitor Module")
+        
+        # Initialize database entry for CARTEL guild
+        await self.initialize_guild_entry()
+        
+        # Do initial update to create message
+        await self.update_city_data()
+        
+        # Start both loops
+        rotation_task = asyncio.create_task(self.rotation_loop())
+        update_task = asyncio.create_task(self.update_loop())
+        
+        logger.info("✅ City monitor started with rotation and update loops")
+        
+        # Return tasks for management
+        return rotation_task, update_task
+    
+    async def rotation_loop(self):
+        """City rotation loop - every 4 minutes"""
+        while self.running:
+            try:
+                await asyncio.sleep(self.rotation_interval)
+                if self.running:
+                    await self.rotate_city()
+                    logger.info(f"🔄 City rotated to: {self.cities[self.current_city_index]['name']}")
+            except Exception as e:
+                logger.error(f"❌ Rotation loop error: {e}")
+                await asyncio.sleep(60)
+    
+    async def update_loop(self):
+        """Data update loop - every 2 minutes"""
+        while self.running:
+            try:
+                await asyncio.sleep(self.update_interval)
+                if self.running:
+                    await self.update_city_data()
+                    logger.info(f"🔄 Updated data for: {self.cities[self.current_city_index]['name']}")
+            except Exception as e:
+                logger.error(f"❌ Update loop error: {e}")
+                await asyncio.sleep(30)
+    
+    async def rotate_city(self):
+        """Rotate to next city"""
+        old_city = self.cities[self.current_city_index]['name']
+        self.current_city_index = (self.current_city_index + 1) % len(self.cities)
+        new_city = self.cities[self.current_city_index]['name']
+        
+        # Update database
+        await self.update_database_status()
+        
+        # Update the message with new city
+        await self.update_city_data()
+        
+        logger.info(f"✅ Rotated: {old_city} → {new_city}")
+    
+    async def update_city_data(self):
+        """Update current city data and Discord message"""
+        try:
+            city = self.cities[self.current_city_index]
+            
+            # Get weather data
+            weather_data = await self.fetch_weather(city)
+            
+            # Create embed
+            embed = await self.create_city_embed(city, weather_data)
+            
+            # Update Discord message
+            await self.update_discord_message(embed)
+            
+        except Exception as e:
+            logger.error(f"❌ Error updating city data: {e}")
+    
+    async def fetch_weather(self, city: Dict) -> Optional[Dict]:
+        """Fetch weather data from API"""
+        try:
+            if not self.weather_api_key or len(self.weather_api_key) < 10:
+                return None
+            
+            coords = city['coords']
+            url = "https://api.openweathermap.org/data/2.5/weather"
+            params = {
+                'lat': coords['lat'],
+                'lon': coords['lon'],
+                'appid': self.weather_api_key,
+                'units': 'metric'
+            }
+            
+            await self.create_session()
+            async with self.session.get(url, params=params) as response:
+                if response.status == 200:
+                    return await response.json()
+                    
+        except Exception as e:
+            logger.error(f"❌ Weather fetch error: {e}")
+        
+        return None
+    
+    async def create_city_embed(self, city: Dict, weather_data: Optional[Dict]) -> discord.Embed:
+        """Create city information embed"""
+        from zoneinfo import ZoneInfo
+        
+        # Get current time in city timezone
+        city_tz = ZoneInfo(city['timezone'])
+        current_time = datetime.now(city_tz)
+        
+        # Determine day/night
+        hour = current_time.hour
+        is_day = 6 <= hour < 18
+        time_emoji = "☀️" if is_day else "🌙"
+        
+        # Weather info
+        if weather_data:
+            temp = int(weather_data.get('main', {}).get('temp', 20))
+            desc = weather_data.get('weather', [{}])[0].get('description', 'Clear').title()
+            humidity = weather_data.get('main', {}).get('humidity', 50)
+        else:
+            temp = 20
+            desc = "Data Unavailable"
+            humidity = 50
+        
+        # Create embed
+        embed = discord.Embed(color=0x00d4ff)
+        
+        embed.add_field(
+            name=f"{city['flag_emoji']} {city['name']}, {city['country_code']}",
+            value=f"{time_emoji} **Local Time**\n{current_time.strftime('%I:%M %p')}\n{current_time.strftime('%A, %B %d, %Y')}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name=f"🌤️ **Weather**",
+            value=f"{temp}°C • {desc}\n💧 {humidity}%",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🔗 **Quick Links**",
+            value="[Official Website](https://joincartel.org/) • [Contact Us](mailto:wealth@joincartel.org)",
+            inline=False
+        )
+        
+        city_number = self.current_city_index + 1
+        total_cities = len(self.cities)
+        utc_now = datetime.now(timezone.utc)
+        embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {total_cities} • Last updated: {utc_now.strftime('%H:%M UTC')}")
+        
+        return embed
+    
+    async def update_discord_message(self, embed: discord.Embed):
+        """Update Discord message with city information"""
+        try:
+            guild = self.bot.get_guild(self.guild_id)
+            if not guild:
+                logger.error("Guild not found")
+                return
+            
+            channel = guild.get_channel(self.channel_id)
+            if not channel:
+                logger.error("Channel not found")
+                return
+            
+            # Get stored message ID
+            message_id = await self.get_message_id()
+            
+            if message_id:
+                try:
+                    message = await channel.fetch_message(message_id)
+                    await message.edit(embed=embed)
+                    logger.info(f"✅ Updated message {message_id}")
+                    return
+                except discord.NotFound:
+                    logger.warning("Message not found, creating new one")
+            
+            # Create new message
+            message = await channel.send(embed=embed)
+            await self.store_message_id(message.id)
+            logger.info(f"✅ Created new message {message.id}")
+            
+        except Exception as e:
+            logger.error(f"❌ Discord update error: {e}")
+    
+    async def get_message_id(self) -> Optional[int]:
+        """Get stored message ID from database"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                SELECT message_id FROM city_monitor_status
+                WHERE guild_id = %s AND channel_id = %s
+            """, (self.guild_id, self.channel_id))
+            
+            result = cur.fetchone()
+            conn.close()
+            
+            return result[0] if result else None
+            
+        except Exception as e:
+            logger.error(f"❌ Database read error: {e}")
+            return None
+    
+    async def store_message_id(self, message_id: int):
+        """Store message ID in database"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                INSERT INTO city_monitor_status (guild_id, channel_id, message_id, current_city_index)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (guild_id, channel_id) DO UPDATE SET
+                    message_id = EXCLUDED.message_id,
+                    current_city_index = EXCLUDED.current_city_index,
+                    last_update = NOW()
+            """, (self.guild_id, self.channel_id, message_id, self.current_city_index))
+            
+            conn.commit()
+            conn.close()
+            
+        except Exception as e:
+            logger.error(f"❌ Database write error: {e}")
+    
+    async def update_database_status(self):
+        """Update database with current status"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                UPDATE city_monitor_status
+                SET current_city_index = %s,
+                    last_rotation = NOW(),
+                    last_update = NOW()
+                WHERE guild_id = %s AND channel_id = %s
+            """, (self.current_city_index, self.guild_id, self.channel_id))
+            
+            conn.commit()
+            conn.close()
+            
+        except Exception as e:
+            logger.error(f"❌ Database status update error: {e}")
+    
+    async def stop(self):
+        """Stop city monitoring"""
+        self.running = False
+        if self.session and not self.session.closed:
+            await self.session.close()
+        logger.info("🛑 City Monitor Module stopped")
+    
+    async def get_diagnostics(self) -> Dict:
+        """Get diagnostic information"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                SELECT current_city_index, last_rotation, last_update, is_active, message_id
+                FROM city_monitor_status
+                WHERE guild_id = %s AND channel_id = %s
+            """, (self.guild_id, self.channel_id))
+            
+            result = cur.fetchone()
+            conn.close()
+            
+            if result:
+                city_index, last_rotation, last_update, is_active, message_id = result
+                current_city = self.cities[city_index] if city_index < len(self.cities) else None
+                
+                return {
+                    'status': 'active' if is_active else 'inactive',
+                    'current_city': current_city['name'] if current_city else 'Unknown',
+                    'city_index': city_index,
+                    'last_rotation': last_rotation,
+                    'last_update': last_update,
+                    'message_id': message_id,
+                    'running': self.running,
+                    'weather_api_configured': bool(self.weather_api_key and len(self.weather_api_key) > 10)
+                }
+            else:
+                return {'status': 'not_initialized'}
+                
+        except Exception as e:
+            return {'status': 'error', 'error': str(e)}
+
+# Global instance
+_city_monitor_instance = None
+
+def get_city_monitor(bot):
+    """Get or create city monitor instance"""
+    global _city_monitor_instance
+    if _city_monitor_instance is None:
+        _city_monitor_instance = CityMonitorModule(bot)
+    return _city_monitor_instance
