@@ -22,14 +22,6 @@ args = "Management API"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Discord Bot"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Sticky Commands Bot"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "City Monitor Emergency"
 
 [[workflows.workflow.tasks]]
@@ -53,22 +45,6 @@ author = "agent"
 task = "shell.exec"
 args = "python management_api.py"
 waitForPort = 5002
-
-[[workflows.workflow]]
-name = "Discord Bot"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python bot.py"
-
-[[workflows.workflow]]
-name = "Sticky Commands Bot"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python simple_command_sync.py"
 
 [[workflows.workflow]]
 name = "City Monitor Emergency"
