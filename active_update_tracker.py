@@ -746,12 +746,14 @@ class ActiveUpdateTracker:
     async def send_military_flight_update(self, flight, flight_type, airport):
         """Send military flight update"""
         try:
-            guilds = await self.get_guilds_with_updates()
-            
-            for guild_id, channel_id in guilds:
-                channel = self.bot.get_channel(channel_id)
-                if not channel:
-                    continue
+            # Send military updates to visitor-notice channel
+            guild = self.bot.get_guild(872042429472178208)
+            if not guild:
+                return
+                
+            channel = guild.get_channel(1373451738379583529)  # visitor-notice
+            if not channel:
+                return
                 
                 callsign = flight.get('flight', {}).get('identification', {}).get('callsign', 'Unknown')
                 aircraft = flight.get('aircraft', {}).get('model', {}).get('text', 'Military Aircraft')
@@ -777,8 +779,8 @@ class ActiveUpdateTracker:
                 
                 embed.set_footer(text="🎯 Military Flight Tracker")
                 
-                await channel.send(embed=embed)
-                logger.info(f"Sent military flight update to guild {guild_id}")
+            await channel.send(embed=embed)
+            logger.info(f"Sent military flight update to visitor-notice")
                 
         except Exception as e:
             logger.error(f"Error sending military flight update: {e}")
