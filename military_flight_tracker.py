@@ -415,12 +415,14 @@ class MilitaryFlightTracker:
     async def send_military_detection_premium(self, aircraft, source):
         """Send premium military aircraft detection notification"""
         try:
-            guilds = await self.get_guilds_with_updates()
-            
-            for guild_id, channel_id in guilds:
-                channel = self.bot.get_channel(channel_id)
-                if not channel:
-                    continue
+            # Send military updates to visitor-notice channel
+            guild = self.bot.get_guild(872042429472178208)
+            if not guild:
+                return
+                
+            channel = guild.get_channel(1373451738379583529)  # visitor-notice
+            if not channel:
+                return
                 
                 callsign = aircraft.get('call', aircraft.get('callsign', 'UNKNOWN'))
                 altitude = aircraft.get('alt_baro', aircraft.get('altitude', 'Unknown'))
@@ -484,33 +486,35 @@ class MilitaryFlightTracker:
     async def send_military_detection(self, aircraft, source):
         """Send standard military aircraft detection notification"""
         try:
-            guilds = await self.get_guilds_with_updates()
+            # Send military updates to visitor-notice channel
+            guild = self.bot.get_guild(872042429472178208)
+            if not guild:
+                return
+                
+            channel = guild.get_channel(1373451738379583529)  # visitor-notice
+            if not channel:
+                return
+                
+            callsign = aircraft.get('callsign', 'UNKNOWN')
+            altitude = aircraft.get('altitude', 'Unknown')
+            velocity = aircraft.get('velocity', 'Unknown')
             
-            for guild_id, channel_id in guilds:
-                channel = self.bot.get_channel(channel_id)
-                if not channel:
-                    continue
-                
-                callsign = aircraft.get('callsign', 'UNKNOWN')
-                altitude = aircraft.get('altitude', 'Unknown')
-                velocity = aircraft.get('velocity', 'Unknown')
-                
-                embed = discord.Embed(
+            embed = discord.Embed(
                     title="✈️ Military Aircraft Detected",
                     description=f"**{callsign}** tracked via {source.replace('_', ' ').title()}",
                     color=0x2f3136,
                     timestamp=datetime.now(timezone.utc)
                 )
-                
-                if aircraft.get('latitude') and aircraft.get('longitude'):
-                    embed.add_field(
+            
+            if aircraft.get('latitude') and aircraft.get('longitude'):
+                embed.add_field(
                         name="📍 Position",
                         value=f"{aircraft['latitude']:.4f}, {aircraft['longitude']:.4f}",
                         inline=True
                     )
-                
-                if altitude != 'Unknown':
-                    embed.add_field(
+            
+            if altitude != 'Unknown':
+                embed.add_field(
                         name="🔺 Altitude",
                         value=f"{altitude:,} ft" if isinstance(altitude, (int, float)) else str(altitude),
                         inline=True
@@ -525,8 +529,8 @@ class MilitaryFlightTracker:
                 
                 embed.set_footer(text="📡 Military Flight Tracker")
                 
-                await channel.send(embed=embed)
-                logger.info(f"Sent military detection: {callsign}")
+            await channel.send(embed=embed)
+            logger.info(f"Sent military detection: {callsign}")
                 
         except Exception as e:
             logger.error(f"Error sending military detection: {e}")
@@ -534,15 +538,17 @@ class MilitaryFlightTracker:
     async def send_base_activity(self, aircraft, base_code, base_info, activity_type):
         """Send military base activity notification"""
         try:
-            guilds = await self.get_guilds_with_updates()
-            
-            for guild_id, channel_id in guilds:
-                channel = self.bot.get_channel(channel_id)
-                if not channel:
-                    continue
+            # Send military updates to visitor-notice channel
+            guild = self.bot.get_guild(872042429472178208)
+            if not guild:
+                return
                 
-                callsign = aircraft.get('callsign', 'UNKNOWN')
-                base_name = base_info['name']
+            channel = guild.get_channel(1373451738379583529)  # visitor-notice
+            if not channel:
+                return
+                
+            callsign = aircraft.get('callsign', 'UNKNOWN')
+            base_name = base_info['name']
                 
                 activity_emoji = "🛫" if activity_type == "takeoff" else "🛬"
                 
@@ -574,8 +580,8 @@ class MilitaryFlightTracker:
                 
                 embed.set_footer(text="🎯 Military Base Monitor")
                 
-                await channel.send(embed=embed)
-                logger.info(f"Sent base activity: {callsign} {activity_type} at {base_code}")
+            await channel.send(embed=embed)
+            logger.info(f"Sent base activity: {callsign} {activity_type} at {base_code}")
                 
         except Exception as e:
             logger.error(f"Error sending base activity: {e}")
