@@ -205,7 +205,7 @@ class CityMonitorModule:
         return None
     
     async def create_city_embed(self, city: Dict, weather_data: Optional[Dict]) -> discord.Embed:
-        """Create city information embed"""
+        """Create city information embed with ORIGINAL format"""
         from zoneinfo import ZoneInfo
         
         # Get current time in city timezone
@@ -215,50 +215,55 @@ class CityMonitorModule:
         # Determine day/night
         hour = current_time.hour
         is_day = 6 <= hour < 18
-        
-        # Set color based on day/night
-        embed_color = 0xFFD700 if is_day else 0x4F5D6B  # Yellow for day, blue steel grey for night
+        time_emoji = "☀️" if is_day else "🌙"
         
         # Weather info
         if weather_data:
             temp = int(weather_data.get('main', {}).get('temp', 20))
             desc = weather_data.get('weather', [{}])[0].get('description', 'Clear').title()
+            humidity = weather_data.get('main', {}).get('humidity', 50)
         else:
             temp = 20
             desc = "Data Unavailable"
+            humidity = 50
         
-        # Create simple embed with city title
+        # ORIGINAL embed with CARTEL branding and server elements
         embed = discord.Embed(
-            title=f"{city['flag_emoji']} **{city['name']}**",
-            description="",
-            color=embed_color,
-            timestamp=datetime.now(timezone.utc)
+            title=f"🌍 CARTEL Global Presence",
+            description=f"**Currently Monitoring:** {city['name']}, {city['country_code']} {city['flag_emoji']}\n\nWelcome to our exclusive Star Citizen organization with global operations.",
+            color=0x00d4ff
         )
         
-        # Add time field
+        # Add server icon as thumbnail and banner as image
+        guild = self.bot.get_guild(self.guild_id)
+        if guild:
+            if guild.icon:
+                embed.set_thumbnail(url=guild.icon.url)
+            if guild.banner:
+                embed.set_image(url=guild.banner.url)
+        
         embed.add_field(
-            name="🕐 Local Time",
-            value=f"**{current_time.strftime('%I:%M %p')}**\n{current_time.strftime('%A, %B %d')}",
+            name=f"{city['flag_emoji']} {city['name']}, {city['country_code']}",
+            value=f"{time_emoji} **Local Time**\n{current_time.strftime('%I:%M %p')}\n{current_time.strftime('%A, %B %d, %Y')}",
             inline=True
         )
         
-        # Add weather field
         embed.add_field(
-            name="🌤️ Weather",
-            value=f"**{temp}°C**\n{desc}",
+            name=f"🌤️ **Weather**",
+            value=f"{temp}°C • {desc}\n💧 {humidity}%",
             inline=True
         )
         
-        # Add status field
         embed.add_field(
-            name="📡 Status",
-            value="**Live Data**\nUpdating...",
-            inline=True
+            name="🔗 **Quick Links**",
+            value="[Official Website](https://joincartel.org/) • [Contact Us](mailto:wealth@joincartel.org)",
+            inline=False
         )
         
         city_number = self.current_city_index + 1
         total_cities = len(self.cities)
-        embed.set_footer(text=f"City {city_number} of {total_cities} • Rotating every 4 minutes")
+        utc_now = datetime.now(timezone.utc)
+        embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {total_cities} • Last updated: {utc_now.strftime('%H:%M UTC')}")
         
         return embed
     
@@ -281,8 +286,10 @@ class CityMonitorModule:
             if message_id:
                 try:
                     message = await channel.fetch_message(message_id)
-                    # Update with just the embed, no interactive components
-                    await message.edit(embed=embed, view=None)
+                    # RESTORE original with persistent view and dropdown
+                    from utils.persistent_views import PersistentCityMonitoringView
+                    view = PersistentCityMonitoringView()
+                    await message.edit(embed=embed, view=view)
                     logger.info(f"✅ Updated message {message_id}")
                     return
                 except discord.NotFound:
