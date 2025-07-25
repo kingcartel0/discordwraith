@@ -2051,13 +2051,21 @@ async def initialize_premium_tickets():
         await bot.add_cog(leaderboard_commands)
         
         # Add leaderboard event tracking
-        from utils.leaderboard_system import LeaderboardEvents
-        leaderboard_events = LeaderboardEvents(bot, leaderboard_system)
-        await bot.add_cog(leaderboard_events)
+        try:
+            from utils.leaderboard_system import LeaderboardEvents
+            leaderboard_events = LeaderboardEvents(bot, leaderboard_system)
+            await bot.add_cog(leaderboard_events)
+            logger.info("✅ Leaderboard event tracking added")
+        except Exception as e:
+            logger.warning(f"Leaderboard events not available: {e}")
         
         # Initialize ranking system and event handlers
-        from utils.ranking_event_handlers import setup_ranking_handlers
-        setup_ranking_handlers(bot)
+        try:
+            from utils.ranking_event_handlers import setup_ranking_handlers
+            setup_ranking_handlers(bot)
+            logger.info("✅ Ranking event handlers setup")
+        except Exception as e:
+            logger.warning(f"Ranking handlers not available: {e}")
         
         logger.info("✅ Leaderboard system with event tracking initialized")
         
