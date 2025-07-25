@@ -934,15 +934,19 @@ class EnhancedMilitaryTracker:
                 all_detections.extend(military_aircraft)
                 logger.info(f"OpenSky: {len(military_aircraft)} detections")
             
-            # Rotate through additional APIs
-            if api_cycle == 0 and self.rapid_api_key:
-                # Check ADS-B Exchange via RapidAPI
+            # Always check ADS-B Exchange since we have paid access
+            if self.adsb_exchange_key:
                 adsb_aircraft = await self.check_adsb_exchange()
                 if adsb_aircraft is not None:
                     successful_requests += 1
                     all_detections.extend(adsb_aircraft)
                     logger.info(f"ADS-B Exchange: {len(adsb_aircraft)} detections")
             
+            # Rotate through other additional APIs
+            if api_cycle == 0:
+            
+                # Placeholder for future expansion
+                pass
             elif api_cycle == 1:
                 # Check FlightRadar24
                 fr24_aircraft = await self.check_flightradar24()
