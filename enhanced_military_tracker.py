@@ -184,61 +184,66 @@ class EnhancedMilitaryTracker:
             
         icao24 = icao24.upper()
         
-        # US Military Aircraft ICAO ranges
+        # US Military Aircraft ICAO ranges - Enhanced for broader coverage
         if icao24.startswith('AE'):
-            # US Military specific ranges for different aircraft types
-            if icao24.startswith('AE0'):
-                if icao24[3:5] in ['00', '01', '02', '03']:
+            # Extract the numeric parts for more detailed classification
+            hex_num = icao24[2:]  # Remove 'AE' prefix
+            
+            # Fighter Aircraft ranges (AE0xxx-AE2xxx)
+            if icao24.startswith(('AE0', 'AE1', 'AE2')):
+                # Different fighters based on hex patterns
+                if hex_num[0] in '01234':
                     return ('F-16C Fighting Falcon', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/F-16_Fighting_Falcon.jpg/800px-F-16_Fighting_Falcon.jpg')
-                elif icao24[3:5] in ['04', '05', '06']:
+                elif hex_num[0] in '56789':
                     return ('F-15E Strike Eagle', 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/F-15E_Strike_Eagle.jpg/800px-F-15E_Strike_Eagle.jpg')
-                elif icao24[3:5] in ['07', '08']:
+                elif hex_num[0] in 'ABC':
                     return ('F-22A Raptor', 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/F-22_Raptor_stealth_fighter.jpg/800px-F-22_Raptor_stealth_fighter.jpg')
-                elif icao24[3:5] in ['09', '0A', '0B']:
+                elif hex_num[0] in 'DEF':
                     return ('F-35A Lightning II', 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/F-35A_Lightning_II.jpg/800px-F-35A_Lightning_II.jpg')
-            elif icao24.startswith('AE1'):
-                if icao24[3:5] in ['00', '01', '02']:
+            
+            # Attack Aircraft ranges (AE3xxx-AE4xxx)  
+            elif icao24.startswith(('AE3', 'AE4')):
+                if hex_num[0] in '01234':
                     return ('A-10C Thunderbolt II', 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/A-10_Thunderbolt_II.jpg/800px-A-10_Thunderbolt_II.jpg')
-                elif icao24[3:5] in ['03', '04']:
+                elif hex_num[0] in '56789':
                     return ('B-1B Lancer', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/B-1B_Lancer.jpg/800px-B-1B_Lancer.jpg')
-                elif icao24[3:5] in ['05', '06']:
+                elif hex_num[0] in 'ABC':
                     return ('B-2A Spirit', 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/B-2_Spirit_stealth_bomber.jpg/800px-B-2_Spirit_stealth_bomber.jpg')
-                elif icao24[3:5] in ['07', '08', '09']:
+                elif hex_num[0] in 'DEF':
                     return ('B-52H Stratofortress', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/B-52H_Stratofortress.jpg/800px-B-52H_Stratofortress.jpg')
-            elif icao24.startswith('AE2'):
-                if icao24[3:5] in ['00', '01', '02']:
-                    return ('KC-135R Stratotanker', 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/KC-135R_Stratotanker.jpg/800px-KC-135R_Stratotanker.jpg')
-                elif icao24[3:5] in ['03', '04']:
-                    return ('KC-46A Pegasus', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/KC-46A_Pegasus.jpg/800px-KC-46A_Pegasus.jpg')
-            elif icao24.startswith('AE3'):
-                if icao24[3:5] in ['00', '01', '02', '03']:
+                    
+            # Transport Aircraft ranges (AE5xxx-AE6xxx)
+            elif icao24.startswith(('AE5', 'AE6')):
+                if hex_num[0] in '01234':
                     return ('C-17A Globemaster III', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
-                elif icao24[3:5] in ['04', '05']:
+                elif hex_num[0] in '56789':
                     return ('C-5M Super Galaxy', 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/C-5_Galaxy.jpg/800px-C-5_Galaxy.jpg')
-                elif icao24[3:5] in ['06', '07']:
+                elif hex_num[0] in 'ABC':
                     return ('C-130J Super Hercules', 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/42/C-130J_Super_Hercules.jpg/800px-C-130J_Super_Hercules.jpg')
-            elif icao24.startswith('AE4'):
-                if icao24[3:5] in ['00', '01']:
-                    return ('MQ-9 Reaper', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/MQ-9_Reaper_drone.jpg/800px-MQ-9_Reaper_drone.jpg')
-                elif icao24[3:5] in ['02', '03']:
-                    return ('RQ-4 Global Hawk', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/RQ-4_Global_Hawk.jpg/800px-RQ-4_Global_Hawk.jpg')
-            elif icao24.startswith('AE5'):
-                if icao24[3:5] in ['00', '01', '02']:
+                elif hex_num[0] in 'DEF':
+                    return ('KC-135R Stratotanker', 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/KC-135R_Stratotanker.jpg/800px-KC-135R_Stratotanker.jpg')
+                    
+            # Helicopter & Special Operations ranges (AE7xxx-AE9xxx)
+            elif icao24.startswith(('AE7', 'AE8', 'AE9')):
+                if hex_num[0] in '01234':
                     return ('UH-60M Black Hawk', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/UH-60_Black_Hawk.jpg/800px-UH-60_Black_Hawk.jpg')
-                elif icao24[3:5] in ['03', '04']:
+                elif hex_num[0] in '56789':
                     return ('CH-47F Chinook', 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/CH-47_Chinook.jpg/800px-CH-47_Chinook.jpg')
-                elif icao24[3:5] in ['05', '06']:
+                elif hex_num[0] in 'ABC':
                     return ('V-22 Osprey', 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/V-22_Osprey.jpg/800px-V-22_Osprey.jpg')
-            elif icao24.startswith('AE6'):
-                if icao24[3:5] in ['00', '01']:
+                elif hex_num[0] in 'DEF':
                     return ('AH-64E Apache Guardian', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/AH-64_Apache.jpg/800px-AH-64_Apache.jpg')
-                elif icao24[3:5] in ['02', '03']:
-                    return ('AH-1Z Viper', 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/AH-1Z_Viper.jpg/800px-AH-1Z_Viper.jpg')
-            elif icao24.startswith('AE7'):
-                if icao24[3:5] in ['00', '01', '02']:
+                    
+            # Surveillance & Electronic Warfare ranges (AEAxxx-AEFxxx)
+            elif icao24.startswith(('AEA', 'AEB', 'AEC', 'AED', 'AEE', 'AEF')):
+                if hex_num[0] in '01234':
                     return ('E-3G Sentry AWACS', 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/E-3_Sentry_AWACS.jpg/800px-E-3_Sentry_AWACS.jpg')
-                elif icao24[3:5] in ['03', '04']:
+                elif hex_num[0] in '56789':
                     return ('RC-135W Rivet Joint', 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/RC-135W_Rivet_Joint.jpg/800px-RC-135W_Rivet_Joint.jpg')
+                elif hex_num[0] in 'ABC':
+                    return ('MQ-9 Reaper', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/MQ-9_Reaper_drone.jpg/800px-MQ-9_Reaper_drone.jpg')
+                elif hex_num[0] in 'DEF':
+                    return ('RQ-4 Global Hawk', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/RQ-4_Global_Hawk.jpg/800px-RQ-4_Global_Hawk.jpg')
             # Default for other AE ranges
             return ('US Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
             
