@@ -894,11 +894,10 @@ class EnhancedMilitaryTracker:
             if not guild:
                 return
             
-            # Get military flight channels
+            # Get military flight channel only
             flight_channel = guild.get_channel(1398434597968019547)   # flight channel
-            custom_channel = guild.get_channel(1393904621793312851)   # custom channel
             
-            channels = [ch for ch in [flight_channel, custom_channel] if ch is not None]
+            channels = [flight_channel] if flight_channel else []
             if not channels:
                 return
             
