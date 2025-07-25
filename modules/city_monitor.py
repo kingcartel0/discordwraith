@@ -172,6 +172,35 @@ class CityMonitorModule:
                 logger.error(f"❌ Update loop error: {e}")
                 await asyncio.sleep(30)
     
+    async def send_city_notification(self, notification_type, message):
+        """Send notification to lifecycle channel"""
+        try:
+            guild = self.bot.get_guild(self.guild_id)
+            if not guild:
+                return
+            
+            # Find lifecycle channel
+            lifecycle_channel = None
+            for channel in guild.text_channels:
+                if 'council-decrees' in channel.name.lower() or 'lifecycle' in channel.name.lower():
+                    lifecycle_channel = channel
+                    break
+            
+            if lifecycle_channel:
+                embed = discord.Embed(
+                    title="🌍 City Monitor",
+                    description=message,
+                    color=0x00d4ff,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                embed.set_footer(text="City Monitor System")
+                
+                await lifecycle_channel.send(embed=embed)
+                logger.info(f"✅ Sent city notification: {message}")
+                
+        except Exception as e:
+            logger.error(f"Error sending city notification: {e}")
+
     async def rotate_city(self):
         """Rotate to next city"""
         old_city = self.cities[self.current_city_index]['name']
@@ -180,7 +209,6 @@ class CityMonitorModule:
         
         # Send city rotation notification to lifecycle channel
         await self.send_city_notification("rotation", f"Rotated from {old_city} to {new_city}")
-        new_city = self.cities[self.current_city_index]['name']
         
         # Update database
         await self.update_database_status()

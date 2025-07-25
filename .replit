@@ -2,7 +2,7 @@ modules = ["python-3.11", "postgresql-16", "python3", "nodejs-20"]
 
 [nix]
 channel = "stable-24_05"
-packages = ["cargo", "freetype", "geckodriver", "jq", "lcms2", "libiconv", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "openssl", "pkg-config", "postgresql", "rustc", "sqlite", "tcl", "tk", "xcodebuild", "zlib"]
+packages = ["cargo", "freetype", "geckodriver", "jq", "lcms2", "libiconv", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "openssl", "pkg-config", "postgresql", "rustc", "sqlite", "tcl", "tk", "xcodebuild", "zlib", "curl"]
 
 [workflows]
 runButton = "Project"
@@ -31,6 +31,10 @@ args = "Price Refresh System"
 [[workflows.workflow.tasks]]
 task = "workflow.run"
 args = "Leaderboard Tracker"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Active Update Tracker"
 
 [[workflows.workflow]]
 name = "Website"
@@ -72,6 +76,14 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python fix_leaderboard_tracking.py"
+
+[[workflows.workflow]]
+name = "Active Update Tracker"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python active_update_tracker.py"
 
 [deployment]
 run = ["sh", "-c", "python bot.py"]

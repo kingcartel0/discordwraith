@@ -2110,6 +2110,24 @@ async def initialize_premium_tickets():
             import traceback
             logger.error(traceback.format_exc())
         
+        # Initialize Active Update Tracker
+        try:
+            from active_update_tracker import setup_active_tracker
+            update_tracker = setup_active_tracker(bot)
+            bot.update_tracker = update_tracker
+            logger.info("✅ Active Update Tracker initialized - monitoring SC, Lunar Client, and Military flights")
+        except Exception as e:
+            logger.warning(f"Active Update Tracker initialization failed: {e}")
+        
+        # Add updates channel setup command
+        try:
+            from setup_updates_channel_command import UpdatesChannelSetup
+            updates_setup = UpdatesChannelSetup(bot)
+            await bot.add_cog(updates_setup)
+            logger.info("✅ Updates channel setup command added")
+        except Exception as e:
+            logger.warning(f"Updates channel setup failed: {e}")
+        
         # Add persistent button commands
         from utils.persistent_button_commands import PersistentButtonCommands
         persistent_commands = PersistentButtonCommands(bot)
