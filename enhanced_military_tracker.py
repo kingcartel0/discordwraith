@@ -81,6 +81,86 @@ class EnhancedMilitaryTracker:
         
         return False
     
+    def identify_aircraft_type(self, callsign: str) -> str:
+        """Identify likely aircraft type based on callsign patterns"""
+        callsign = callsign.upper()
+        
+        # Fighter patterns
+        if any(x in callsign for x in ['VIPER', 'FALCON', 'EAGLE', 'HAWK', 'SABRE']):
+            return 'Fighter Aircraft'
+        
+        # Bomber patterns
+        if any(x in callsign for x in ['THUNDER', 'GHOST', 'SPIRIT', 'BONE']):
+            return 'Strategic Bomber'
+        
+        # Transport patterns
+        if any(x in callsign for x in ['STEEL', 'IRON', 'HEAVY', 'CARGO']):
+            return 'Military Transport'
+        
+        # Tanker patterns
+        if any(x in callsign for x in ['FUEL', 'GAS', 'TANKER', 'BOOM']):
+            return 'Air Refueling Tanker'
+        
+        # Reconnaissance patterns
+        if any(x in callsign for x in ['RECON', 'SHADOW', 'PHANTOM', 'DRAGON']):
+            return 'Reconnaissance Aircraft'
+        
+        # Special operations
+        if any(x in callsign for x in ['SPECIAL', 'OPS', 'NIGHT', 'STEALTH']):
+            return 'Special Operations'
+        
+        return 'Military Aircraft'
+    
+    def determine_flight_status(self, state) -> str:
+        """Determine flight status based on aircraft data"""
+        if state[8]:  # on_ground
+            return 'Ground Operations'
+        
+        altitude = state[7]  # baro_altitude
+        vertical_rate = state[11]
+        
+        if altitude and vertical_rate:
+            if altitude < 5000:
+                return 'Low Altitude Operations'
+            elif altitude > 30000:
+                return 'High Altitude Cruise'
+            elif vertical_rate > 500:
+                return 'Climbing'
+            elif vertical_rate < -500:
+                return 'Descending'
+            else:
+                return 'Level Flight'
+        
+        return 'Active Flight'
+    
+    def get_geographical_area(self, lat, lon) -> str:
+        """Determine geographical area from coordinates"""
+        if not lat or not lon:
+            return 'Unknown Region'
+        
+        # Continental US regions
+        if 24 <= lat <= 49 and -125 <= lon <= -66:
+            if lat > 40:
+                return 'Northern US Airspace'
+            elif lat < 33:
+                return 'Southern US Airspace'
+            else:
+                return 'Central US Airspace'
+        
+        # International regions
+        elif 45 <= lat <= 70 and -10 <= lon <= 40:
+            return 'European Airspace'
+        elif 10 <= lat <= 50 and 90 <= lon <= 160:
+            return 'Asia-Pacific Region'
+        elif -35 <= lat <= 35 and -20 <= lon <= 50:
+            return 'African Airspace'
+        elif lat > 60:
+            return 'Arctic Region'
+        elif lat < -50:
+            return 'Antarctic Region'
+        
+        return 'International Airspace'
+    
     async def check_opensky_military(self) -> List[Dict]:
         """Check OpenSky Network for military aircraft"""
         military_aircraft = []
@@ -98,15 +178,29 @@ class EnhancedMilitaryTracker:
                             if len(state) > 10:
                                 callsign = state[1]
                                 if callsign and self.is_military_callsign(callsign.strip()):
+                                    # Enhanced data extraction
                                     aircraft_data = {
                                         'icao24': state[0],
                                         'callsign': callsign.strip(),
-                                        'latitude': state[6],
+                                        'origin_country': state[2],
+                                        'time_position': state[3],
+                                        'last_contact': state[4],
                                         'longitude': state[5],
-                                        'altitude': state[7],
+                                        'latitude': state[6],
+                                        'baro_altitude': state[7],
+                                        'on_ground': state[8],
                                         'velocity': state[9],
-                                        'heading': state[10],
-                                        'source': 'OpenSky Network'
+                                        'true_track': state[10],
+                                        'vertical_rate': state[11],
+                                        'sensors': state[12],
+                                        'geo_altitude': state[13],
+                                        'squawk': state[14],
+                                        'spi': state[15],
+                                        'position_source': state[16],
+                                        'source': 'OpenSky Network',
+                                        'aircraft_type': self.identify_aircraft_type(callsign.strip()),
+                                        'flight_status': self.determine_flight_status(state),
+                                        'geographical_area': self.get_geographical_area(state[6], state[5])
                                     }
                                     military_aircraft.append(aircraft_data)
                                     
@@ -224,44 +318,110 @@ class EnhancedMilitaryTracker:
                     timestamp=datetime.now(timezone.utc)
                 )
             
-            # Add position if available
-            if aircraft.get('latitude') and aircraft.get('longitude'):
-                lat, lon = aircraft['latitude'], aircraft['longitude']
+            # Aircraft identification and type
+            if aircraft.get('aircraft_type'):
                 embed.add_field(
-                    name="📍 Position",
-                    value=f"{lat:.4f}°N, {lon:.4f}°W",
+                    name="✈️ Aircraft Type",
+                    value=aircraft['aircraft_type'],
                     inline=True
                 )
             
-            # Add altitude if available
-            if aircraft.get('altitude'):
-                alt = aircraft['altitude']
-                if isinstance(alt, (int, float)) and alt > 0:
+            # Flight status
+            if aircraft.get('flight_status'):
+                embed.add_field(
+                    name="📊 Status",
+                    value=aircraft['flight_status'],
+                    inline=True
+                )
+            
+            # Geographical area
+            if aircraft.get('geographical_area'):
+                embed.add_field(
+                    name="🌍 Region",
+                    value=aircraft['geographical_area'],
+                    inline=True
+                )
+            
+            # Enhanced position with coordinates
+            if aircraft.get('latitude') and aircraft.get('longitude'):
+                lat, lon = aircraft['latitude'], aircraft['longitude']
+                lat_dir = 'N' if lat >= 0 else 'S'
+                lon_dir = 'E' if lon >= 0 else 'W'
+                embed.add_field(
+                    name="📍 Coordinates",
+                    value=f"{abs(lat):.4f}°{lat_dir}, {abs(lon):.4f}°{lon_dir}",
+                    inline=True
+                )
+            
+            # Enhanced altitude information
+            if aircraft.get('baro_altitude') or aircraft.get('geo_altitude'):
+                alt_info = []
+                if aircraft.get('baro_altitude') and aircraft['baro_altitude'] > 0:
+                    alt_info.append(f"Baro: {aircraft['baro_altitude']:,.0f} ft")
+                if aircraft.get('geo_altitude') and aircraft['geo_altitude'] > 0:
+                    alt_info.append(f"Geo: {aircraft['geo_altitude']:,.0f} ft")
+                
+                if alt_info:
                     embed.add_field(
                         name="🔺 Altitude",
-                        value=f"{alt:,.0f} ft",
+                        value="\n".join(alt_info),
                         inline=True
                     )
             
-            # Add velocity if available
-            if aircraft.get('velocity'):
-                vel = aircraft['velocity']
-                if isinstance(vel, (int, float)) and vel > 0:
-                    embed.add_field(
-                        name="⚡ Speed",
-                        value=f"{vel:.0f} kt",
-                        inline=True
-                    )
+            # Enhanced velocity and track information
+            velocity_info = []
+            if aircraft.get('velocity') and aircraft['velocity'] > 0:
+                velocity_info.append(f"Speed: {aircraft['velocity']:.0f} kt")
+            if aircraft.get('true_track') is not None:
+                velocity_info.append(f"Track: {aircraft['true_track']:.0f}°")
+            if aircraft.get('vertical_rate'):
+                vr = aircraft['vertical_rate']
+                if vr > 0:
+                    velocity_info.append(f"Climbing: {vr:.0f} ft/min")
+                elif vr < 0:
+                    velocity_info.append(f"Descending: {abs(vr):.0f} ft/min")
             
-            # Add heading if available
-            if aircraft.get('heading'):
-                heading = aircraft['heading']
-                if isinstance(heading, (int, float)):
-                    embed.add_field(
-                        name="🧭 Heading",
-                        value=f"{heading:.0f}°",
-                        inline=True
-                    )
+            if velocity_info:
+                embed.add_field(
+                    name="⚡ Flight Dynamics",
+                    value="\n".join(velocity_info),
+                    inline=True
+                )
+            
+            # Transponder information
+            transponder_info = []
+            if aircraft.get('squawk'):
+                transponder_info.append(f"Squawk: {aircraft['squawk']}")
+            if aircraft.get('origin_country'):
+                transponder_info.append(f"Origin: {aircraft['origin_country']}")
+            if aircraft.get('on_ground') is not None:
+                status = "Ground" if aircraft['on_ground'] else "Airborne"
+                transponder_info.append(f"Status: {status}")
+            
+            if transponder_info:
+                embed.add_field(
+                    name="📡 Transponder Data",
+                    value="\n".join(transponder_info),
+                    inline=True
+                )
+            
+            # Data freshness
+            if aircraft.get('last_contact'):
+                from datetime import datetime
+                last_contact = datetime.fromtimestamp(aircraft['last_contact'])
+                time_diff = (datetime.now() - last_contact).total_seconds()
+                if time_diff < 60:
+                    freshness = f"Live ({time_diff:.0f}s ago)"
+                elif time_diff < 3600:
+                    freshness = f"Recent ({time_diff/60:.0f}m ago)"
+                else:
+                    freshness = f"Delayed ({time_diff/3600:.1f}h ago)"
+                
+                embed.add_field(
+                    name="⏱️ Data Freshness",
+                    value=freshness,
+                    inline=True
+                )
             
             embed.add_field(
                 name="📡 Data Source",
