@@ -228,11 +228,10 @@ class CityMonitorModule:
             desc = "Data Unavailable"
             humidity = 50
         
-        # ORIGINAL embed with CARTEL branding and server elements
+        # Clean embed with just city data
         embed = discord.Embed(
-            title=f"🌍 CARTEL Global Presence",
-            description=f"**Currently Monitoring:** {city['name']}, {city['country_code']} {city['flag_emoji']}\n\nWelcome to our exclusive Star Citizen organization with global operations.",
-            color=0x00d4ff
+            title=f"{city['flag_emoji']} **{city['name']}**",
+            color=0xFFD700 if is_day else 0x4F5D6B
         )
         
         # Add server icon as thumbnail and banner as image
@@ -243,22 +242,25 @@ class CityMonitorModule:
             if guild.banner:
                 embed.set_image(url=guild.banner.url)
         
+        # Time field
         embed.add_field(
-            name=f"{city['flag_emoji']} {city['name']}, {city['country_code']}",
-            value=f"{time_emoji} **Local Time**\n{current_time.strftime('%I:%M %p')}\n{current_time.strftime('%A, %B %d, %Y')}",
+            name="",
+            value=f"{time_emoji} **Local Time**\n**{current_time.strftime('%I:%M %p')}**\n**{current_time.strftime('%A, %B %d')}**",
             inline=True
         )
         
+        # Weather field  
         embed.add_field(
-            name=f"🌤️ **Weather**",
-            value=f"{temp}°C • {desc}\n💧 {humidity}%",
+            name="",
+            value=f"☀️ **Weather**\n**{temp}°C • {desc}**\n💧 **{humidity}%**",
             inline=True
         )
         
+        # Airport field with operational status
         embed.add_field(
-            name="🔗 **Quick Links**",
-            value="[Official Website](https://joincartel.org/) • [Contact Us](mailto:wealth@joincartel.org)",
-            inline=False
+            name="",
+            value=f"✅ **Airport**\n**({city.get('airport_code', 'N/A')})**\n**Operational**",
+            inline=True
         )
         
         city_number = self.current_city_index + 1
