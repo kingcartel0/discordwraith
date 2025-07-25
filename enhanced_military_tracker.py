@@ -409,11 +409,11 @@ async def run_enhanced_tracker():
                     
                     if success:
                         rate_limit_count = 0
-                        await asyncio.sleep(120)  # 2 minute intervals when working
+                        await asyncio.sleep(90)  # 90 second intervals when working
                     else:
                         rate_limit_count += 1
-                        # Exponential backoff for rate limits
-                        wait_time = min(300, 60 * (2 ** min(rate_limit_count, 3)))  # Max 5 minutes
+                        # Shorter backoff for more frequent attempts
+                        wait_time = min(180, 30 * (2 ** min(rate_limit_count, 2)))  # Max 3 minutes
                         logger.info(f"Rate limited, waiting {wait_time}s before retry (attempt {rate_limit_count})")
                         await asyncio.sleep(wait_time)
                         
