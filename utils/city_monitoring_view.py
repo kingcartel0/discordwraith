@@ -164,13 +164,7 @@ class CityMonitoringView(discord.ui.View):
         )
         self.add_item(link_button)
         
-        # Add Open Ticket button
-        ticket_button = discord.ui.Button(
-            label="🎫 Open Ticket",
-            style=discord.ButtonStyle.secondary,
-            custom_id="open_ticket_city_embed"
-        )
-        self.add_item(ticket_button)
+        # Open Ticket button is added via decorator below
     
     @discord.ui.button(label="🎫 Open Ticket", style=discord.ButtonStyle.secondary, custom_id="open_ticket_city_embed")
     async def open_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
