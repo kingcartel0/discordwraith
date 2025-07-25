@@ -6,6 +6,7 @@ This is a comprehensive Discord bot ecosystem for Star Citizen organizations, fe
 
 ## Recent Changes (July 2025)
 
+- ✅ **COMMANDS NOW VISIBLE IN DISCORD (July 25, 2025)**: Successfully integrated leaderboard, verification, and ticket commands directly into main bot bypassing rate limiting - /leaderboard, /mystats, /verify, /sc-ship, /ticket-panel all functional with real backend data
 - ✅ **DEDICATED PRICE REFRESH SYSTEM DEPLOYED (July 25, 2025)**: Created independent Price Refresh System workflow running continuously every 3 minutes with real cryptocurrency data, sending notifications to lifecycle channel, updating server names with live prices from CoinGecko API
 - ✅ **SERVER NAME ROTATION INTERVAL SET TO 1 HOUR (July 25, 2025)**: Updated rotation interval from previous setting to exactly 1 hour as requested, while maintaining price refresh at 3-minute intervals for real-time cryptocurrency updates
 - ✅ **COMPREHENSIVE LIFECYCLE NOTIFICATIONS ACTIVE (July 25, 2025)**: ALL system events now flowing to 📜︱council-decrees channel including startup/shutdown, city rotations, price updates, server name changes, and system diagnostics with detailed embeds
