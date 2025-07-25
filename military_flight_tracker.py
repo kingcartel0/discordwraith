@@ -27,9 +27,18 @@ class MilitaryFlightTracker:
         self.db_url = os.getenv('DATABASE_URL')
         self.session = None
         
-        # Enhanced API configurations
+        # Enhanced API configurations with RapidAPI premium access
+        self.rapid_api_key = os.getenv('RAPID_API_KEY')
+        
         self.apis = {
-            'adsb_exchange': {
+            'adsb_exchange_premium': {
+                'url': 'https://adsbexchange-com1.p.rapidapi.com/v2/aircraft/',
+                'headers': {
+                    'X-RapidAPI-Key': self.rapid_api_key,
+                    'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com'
+                }
+            },
+            'adsb_exchange_free': {
                 'url': 'https://globe.adsbexchange.com/data/aircraft.json',
                 'headers': {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
             },
@@ -37,9 +46,12 @@ class MilitaryFlightTracker:
                 'url': 'https://opensky-network.org/api/states/all',
                 'headers': {'User-Agent': 'MilitaryFlightTracker/1.0'}
             },
-            'flightradar24': {
-                'url': 'https://data-cloud.flightradar24.com/zones/fcgi/feed.js',
-                'headers': {'User-Agent': 'Mozilla/5.0 (compatible; FlightTracker/1.0)'}
+            'rapidapi_flight_sim': {
+                'url': 'https://adsbx-flight-sim-traffic.p.rapidapi.com/api/aircraft/json',
+                'headers': {
+                    'X-RapidAPI-Key': self.rapid_api_key,
+                    'X-RapidAPI-Host': 'adsbx-flight-sim-traffic.p.rapidapi.com'
+                }
             }
         }
         
@@ -114,26 +126,64 @@ class MilitaryFlightTracker:
             logger.error(f"Error checking duplicate flight: {e}")
             return False
     
-    @tasks.loop(minutes=3)
+    @tasks.loop(minutes=2)
     async def military_flight_monitor(self):
-        """Monitor military flights every 3 minutes"""
+        """Monitor military flights every 2 minutes with premium APIs"""
         try:
-            logger.info("✈️ Checking military flight activity...")
+            logger.info("✈️ Checking military flight activity with premium APIs...")
             
-            await self.check_adsb_exchange()
+            if self.rapid_api_key:
+                logger.info("🎯 Using premium ADS-B Exchange data via RapidAPI")
+                await self.check_adsb_premium()
+                await self.check_rapidapi_flight_sim()
+            else:
+                logger.info("📡 Using free APIs")
+                await self.check_adsb_exchange()
+            
             await self.check_opensky_network()
             await self.check_base_vicinity()
             
         except Exception as e:
             logger.error(f"Error in military flight monitor: {e}")
     
-    async def check_adsb_exchange(self):
-        """Check ADS-B Exchange for military aircraft"""
+    async def check_adsb_premium(self):
+        """Check premium ADS-B Exchange via RapidAPI"""
         try:
             session = await self.get_session()
             
-            async with session.get(self.apis['adsb_exchange']['url'], 
-                                 headers=self.apis['adsb_exchange']['headers']) as response:
+            async with session.get(self.apis['adsb_exchange_premium']['url'], 
+                                 headers=self.apis['adsb_exchange_premium']['headers']) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    military_aircraft = []
+                    for aircraft in data.get('ac', []):  # RapidAPI format uses 'ac' array
+                        if self.is_military_aircraft_premium(aircraft):
+                            military_aircraft.append(aircraft)
+                    
+                    logger.info(f"🎯 Found {len(military_aircraft)} military aircraft on Premium ADS-B Exchange")
+                    
+                    for aircraft in military_aircraft[:15]:  # Premium allows more processing
+                        await self.process_military_aircraft_premium(aircraft, 'adsb_exchange_premium')
+                        
+                elif response.status == 429:
+                    logger.warning("⚠️ RapidAPI rate limit reached, falling back to free API")
+                    await self.check_adsb_exchange()
+                else:
+                    logger.error(f"Premium ADS-B API error: {response.status}")
+                    await self.check_adsb_exchange()
+                        
+        except Exception as e:
+            logger.error(f"Error checking premium ADS-B Exchange: {e}")
+            await self.check_adsb_exchange()  # Fallback to free
+
+    async def check_rapidapi_flight_sim(self):
+        """Check RapidAPI Flight Sim Traffic for additional military data"""
+        try:
+            session = await self.get_session()
+            
+            async with session.get(self.apis['rapidapi_flight_sim']['url'], 
+                                 headers=self.apis['rapidapi_flight_sim']['headers']) as response:
                 if response.status == 200:
                     data = await response.json()
                     
@@ -142,13 +192,36 @@ class MilitaryFlightTracker:
                         if self.is_military_aircraft(aircraft):
                             military_aircraft.append(aircraft)
                     
-                    logger.info(f"Found {len(military_aircraft)} military aircraft on ADS-B Exchange")
+                    logger.info(f"🛩️ Found {len(military_aircraft)} military aircraft on Flight Sim API")
                     
-                    for aircraft in military_aircraft[:10]:  # Limit to 10 most interesting
-                        await self.process_military_aircraft(aircraft, 'adsb_exchange')
+                    for aircraft in military_aircraft[:10]:
+                        await self.process_military_aircraft(aircraft, 'rapidapi_flight_sim')
                         
         except Exception as e:
-            logger.error(f"Error checking ADS-B Exchange: {e}")
+            logger.error(f"Error checking RapidAPI Flight Sim: {e}")
+
+    async def check_adsb_exchange(self):
+        """Check free ADS-B Exchange for military aircraft (fallback)"""
+        try:
+            session = await self.get_session()
+            
+            async with session.get(self.apis['adsb_exchange_free']['url'], 
+                                 headers=self.apis['adsb_exchange_free']['headers']) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    military_aircraft = []
+                    for aircraft in data.get('aircraft', []):
+                        if self.is_military_aircraft(aircraft):
+                            military_aircraft.append(aircraft)
+                    
+                    logger.info(f"📡 Found {len(military_aircraft)} military aircraft on Free ADS-B Exchange")
+                    
+                    for aircraft in military_aircraft[:10]:
+                        await self.process_military_aircraft(aircraft, 'adsb_exchange_free')
+                        
+        except Exception as e:
+            logger.error(f"Error checking free ADS-B Exchange: {e}")
     
     async def check_opensky_network(self):
         """Check OpenSky Network for military flights"""
@@ -223,8 +296,45 @@ class MilitaryFlightTracker:
         except Exception as e:
             logger.error(f"Error checking base vicinity: {e}")
     
+    def is_military_aircraft_premium(self, aircraft):
+        """Enhanced military aircraft detection for premium API format"""
+        try:
+            # Premium API uses different field names
+            callsign = aircraft.get('call', aircraft.get('callsign', '')).upper().strip()
+            icao24 = aircraft.get('hex', aircraft.get('icao24', '')).upper()
+            registration = aircraft.get('reg', '').upper()
+            aircraft_type = aircraft.get('t', aircraft.get('type', '')).upper()
+            
+            # Check callsign patterns
+            if any(pattern in callsign for pattern in self.military_identifiers['callsigns']):
+                return True
+            
+            # Check ICAO hex codes (US Military ranges)
+            if icao24.startswith(tuple(self.military_identifiers['hex_codes'])):
+                return True
+            
+            # Check aircraft type codes
+            if any(mil_type in aircraft_type for mil_type in self.military_identifiers['aircraft_types']):
+                return True
+            
+            # Check registration for military patterns
+            if registration and any(pattern in registration for pattern in ['USAF', 'USN', 'USMC', 'USCG']):
+                return True
+            
+            # Special callsign patterns
+            if (callsign.startswith(('ARMY', 'NAVY', 'USAF', 'USCG', 'USMC', 'GUARD')) or
+                'MILITARY' in callsign or
+                'RESCUE' in callsign or
+                callsign.endswith(('01', '02', '03', '04', '05')) and len(callsign) <= 6):
+                return True
+            
+            return False
+            
+        except Exception:
+            return False
+
     def is_military_aircraft(self, aircraft):
-        """Enhanced military aircraft detection"""
+        """Enhanced military aircraft detection for standard API format"""
         try:
             callsign = aircraft.get('callsign', '').upper().strip()
             icao24 = aircraft.get('icao24', '').upper()
@@ -260,8 +370,21 @@ class MilitaryFlightTracker:
         callsign = callsign.upper().strip()
         return any(pattern in callsign for pattern in self.military_identifiers['callsigns'])
     
+    async def process_military_aircraft_premium(self, aircraft, source):
+        """Process detected military aircraft from premium API"""
+        try:
+            callsign = aircraft.get('call', aircraft.get('callsign', 'UNKNOWN'))
+            hex_code = aircraft.get('hex', aircraft.get('icao24', 'UNKNOWN'))
+            flight_id = f"{callsign}_{hex_code}"
+            
+            if not await self.is_duplicate_flight(flight_id, 'detection'):
+                await self.send_military_detection_premium(aircraft, source)
+                
+        except Exception as e:
+            logger.error(f"Error processing premium military aircraft: {e}")
+
     async def process_military_aircraft(self, aircraft, source):
-        """Process detected military aircraft"""
+        """Process detected military aircraft from standard API"""
         try:
             callsign = aircraft.get('callsign', 'UNKNOWN')
             flight_id = f"{callsign}_{aircraft.get('icao24', 'UNKNOWN')}"
@@ -289,8 +412,77 @@ class MilitaryFlightTracker:
         except Exception as e:
             logger.error(f"Error processing base activity: {e}")
     
+    async def send_military_detection_premium(self, aircraft, source):
+        """Send premium military aircraft detection notification"""
+        try:
+            guilds = await self.get_guilds_with_updates()
+            
+            for guild_id, channel_id in guilds:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+                
+                callsign = aircraft.get('call', aircraft.get('callsign', 'UNKNOWN'))
+                altitude = aircraft.get('alt_baro', aircraft.get('altitude', 'Unknown'))
+                velocity = aircraft.get('gs', aircraft.get('velocity', 'Unknown'))
+                aircraft_type = aircraft.get('t', 'Unknown')
+                registration = aircraft.get('reg', 'Unknown')
+                
+                # Premium APIs provide more data
+                embed = discord.Embed(
+                    title="🎯 Military Aircraft Detected (Premium)",
+                    description=f"**{callsign}** tracked via {source.replace('_', ' ').title()}",
+                    color=0xff6b35,  # Orange for premium
+                    timestamp=datetime.now(timezone.utc)
+                )
+                
+                # Position data
+                lat = aircraft.get('lat', aircraft.get('latitude'))
+                lon = aircraft.get('lon', aircraft.get('longitude'))
+                if lat and lon:
+                    embed.add_field(
+                        name="📍 Position",
+                        value=f"{lat:.4f}, {lon:.4f}",
+                        inline=True
+                    )
+                
+                # Aircraft details
+                if aircraft_type != 'Unknown':
+                    embed.add_field(name="✈️ Type", value=aircraft_type, inline=True)
+                
+                if registration != 'Unknown':
+                    embed.add_field(name="🔖 Registration", value=registration, inline=True)
+                
+                # Flight data
+                if altitude != 'Unknown':
+                    embed.add_field(
+                        name="🔺 Altitude",
+                        value=f"{altitude:,} ft" if isinstance(altitude, (int, float)) else str(altitude),
+                        inline=True
+                    )
+                
+                if velocity != 'Unknown':
+                    embed.add_field(
+                        name="⚡ Speed",
+                        value=f"{velocity:.0f} kt" if isinstance(velocity, (int, float)) else str(velocity),
+                        inline=True
+                    )
+                
+                # Track heading
+                track = aircraft.get('track', aircraft.get('heading'))
+                if track:
+                    embed.add_field(name="🧭 Heading", value=f"{track}°", inline=True)
+                
+                embed.set_footer(text="🎯 Premium Military Flight Tracker • ADS-B Exchange")
+                
+                await channel.send(embed=embed)
+                logger.info(f"🎯 Sent premium military detection: {callsign} ({aircraft_type})")
+                
+        except Exception as e:
+            logger.error(f"Error sending premium military detection: {e}")
+
     async def send_military_detection(self, aircraft, source):
-        """Send military aircraft detection notification"""
+        """Send standard military aircraft detection notification"""
         try:
             guilds = await self.get_guilds_with_updates()
             
@@ -331,7 +523,7 @@ class MilitaryFlightTracker:
                         inline=True
                     )
                 
-                embed.set_footer(text="🎯 Military Flight Tracker")
+                embed.set_footer(text="📡 Military Flight Tracker")
                 
                 await channel.send(embed=embed)
                 logger.info(f"Sent military detection: {callsign}")
