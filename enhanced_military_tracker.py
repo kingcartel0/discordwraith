@@ -302,33 +302,69 @@ class EnhancedMilitaryTracker:
         if callsign.startswith('N') and len(callsign) > 1:
             return False
         
-        # ONLY accept verified military service prefixes - no training callsigns
+        # International military service prefixes (verified authentic)
         verified_military_prefixes = [
+            # US Military
             'ARMY', 'NAVY', 'USAF', 'USCG', 'USMC', 'AIR FORCE',
             'REACH',  # USAF Air Mobility Command
             'SPAR',   # USAF Special Air Mission
             'VENUS',  # USAF VIP transport
             'SAM',    # Special Air Mission (US Presidential)
-            'SAMU',   # French Emergency Medical Service
             'JANET',  # DOD/CIA flights
             'CONVOY', # Military convoy flights
+            
+            # International Military
+            'RAF',    # Royal Air Force (UK)
+            'RCH',    # RCAF (Canada)
+            'RESCUE', # Search and rescue operations
+            'MEDIC',  # Medical evacuation
+            'AIRLIFT', # Military airlift operations
+            'TANKER', # Aerial refueling
+            'PATROL', # Maritime/border patrol
+            'GUARD',  # Coast guard operations
+            'MILITARY', # Generic military identifier
+            
+            # NATO and Allied Forces
+            'NATO',   # NATO operations
+            'AWACS',  # Airborne Warning and Control System
+            'SENTRY', # E-3 AWACS operations
+            'RIVET',  # RC-135 Rivet Joint
+            'COMPASS', # Military reconnaissance
+            
+            # International Emergency Services
+            'SAMU',   # French Emergency Medical Service
+            'RESCUE', # International rescue operations
+            'LIFEGUARD', # Medical emergency flights
         ]
         
-        # Check for verified military service callsigns only
+        # Check for verified military service callsigns
         for prefix in verified_military_prefixes:
             if callsign.startswith(prefix):
                 return True
         
-        # Exclude ALL training exercise callsigns - these are often simulated
-        training_callsigns = [
-            'BLADE', 'COBRA', 'GHOST', 'TIGER', 'EAGLE', 'FALCON', 'VIPER',
+        # Check for military aircraft registration patterns (tail numbers)
+        # Most military aircraft have specific registration patterns
+        if (callsign.startswith(('ZZ', 'MM', 'F-', 'G-', 'D-', 'PH-', 'OE-', 'SE-', 'LN-')) and 
+            len(callsign) > 3):
+            return True
+        
+        # Check for numbered military flights (common international pattern)
+        if (callsign.startswith(('AF', 'RU', 'CN', 'IN', 'BR', 'DE', 'FR', 'IT', 'ES', 'NL', 
+                                'BE', 'NO', 'DK', 'SE', 'FI', 'PL', 'CZ', 'HU', 'GR', 'PT',
+                                'AU', 'NZ', 'CA', 'JP', 'KR', 'SG', 'TH', 'ID', 'MY', 'PH',
+                                'TR', 'IL', 'SA', 'AE', 'EG', 'ZA', 'NG', 'KE', 'ET', 'MA')) and 
+            len(callsign) >= 4):
+            return True
+        
+        # Exclude most training exercise callsigns but allow some verified ones
+        excluded_training = [
             'TORCH', 'SABRE', 'STEEL', 'THUNDER', 'LIGHTNING', 'STORM',
-            'PHANTOM', 'SHADOW', 'RAVEN', 'WOLF', 'SHARK', 'RANGER',
+            'PHANTOM', 'SHADOW', 'WOLF', 'SHARK', 'RANGER',
             'SWORD', 'LANCE', 'SPEAR', 'ARROW', 'DART', 'FURY', 'RAGE'
         ]
         
-        # Reject any training exercise patterns
-        for training_word in training_callsigns:
+        # Reject common training exercise patterns
+        for training_word in excluded_training:
             if callsign.startswith(training_word):
                 return False
         
@@ -1242,10 +1278,28 @@ class EnhancedMilitaryTracker:
             # Enhanced altitude information
             if aircraft.get('baro_altitude') or aircraft.get('geo_altitude'):
                 alt_info = []
-                if aircraft.get('baro_altitude') and aircraft['baro_altitude'] > 0:
-                    alt_info.append(f"Baro: {aircraft['baro_altitude']:,.0f} ft")
-                if aircraft.get('geo_altitude') and aircraft['geo_altitude'] > 0:
-                    alt_info.append(f"Geo: {aircraft['geo_altitude']:,.0f} ft")
+                
+                # Handle baro_altitude with safe type conversion
+                baro_alt = aircraft.get('baro_altitude')
+                if baro_alt is not None:
+                    try:
+                        baro_alt_num = float(baro_alt)
+                        if baro_alt_num > 0:
+                            alt_info.append(f"Baro: {baro_alt_num:,.0f} ft")
+                    except (ValueError, TypeError):
+                        if str(baro_alt).strip() not in ['', 'Unknown', 'None']:
+                            alt_info.append(f"Baro: {baro_alt}")
+                
+                # Handle geo_altitude with safe type conversion
+                geo_alt = aircraft.get('geo_altitude')
+                if geo_alt is not None:
+                    try:
+                        geo_alt_num = float(geo_alt)
+                        if geo_alt_num > 0:
+                            alt_info.append(f"Geo: {geo_alt_num:,.0f} ft")
+                    except (ValueError, TypeError):
+                        if str(geo_alt).strip() not in ['', 'Unknown', 'None']:
+                            alt_info.append(f"Geo: {geo_alt}")
                 
                 if alt_info:
                     embed.add_field(
@@ -1256,16 +1310,40 @@ class EnhancedMilitaryTracker:
             
             # Enhanced velocity and track information
             velocity_info = []
-            if aircraft.get('velocity') and aircraft['velocity'] > 0:
-                velocity_info.append(f"Speed: {aircraft['velocity']:.0f} kt")
-            if aircraft.get('true_track') is not None:
-                velocity_info.append(f"Track: {aircraft['true_track']:.0f}°")
-            if aircraft.get('vertical_rate'):
-                vr = aircraft['vertical_rate']
-                if vr > 0:
-                    velocity_info.append(f"Climbing: {vr:.0f} ft/min")
-                elif vr < 0:
-                    velocity_info.append(f"Descending: {abs(vr):.0f} ft/min")
+            
+            # Handle velocity with safe type conversion
+            velocity = aircraft.get('velocity')
+            if velocity is not None:
+                try:
+                    velocity_num = float(velocity)
+                    if velocity_num > 0:
+                        velocity_info.append(f"Speed: {velocity_num:.0f} kt")
+                except (ValueError, TypeError):
+                    if str(velocity).strip() not in ['', 'Unknown', 'None']:
+                        velocity_info.append(f"Speed: {velocity}")
+            
+            # Handle true_track with safe type conversion
+            true_track = aircraft.get('true_track')
+            if true_track is not None:
+                try:
+                    track_num = float(true_track)
+                    velocity_info.append(f"Track: {track_num:.0f}°")
+                except (ValueError, TypeError):
+                    if str(true_track).strip() not in ['', 'Unknown', 'None']:
+                        velocity_info.append(f"Track: {true_track}°")
+            
+            # Handle vertical_rate with safe type conversion
+            vertical_rate = aircraft.get('vertical_rate')
+            if vertical_rate is not None:
+                try:
+                    vr = float(vertical_rate)
+                    if vr > 0:
+                        velocity_info.append(f"Climbing: {vr:.0f} ft/min")
+                    elif vr < 0:
+                        velocity_info.append(f"Descending: {abs(vr):.0f} ft/min")
+                except (ValueError, TypeError):
+                    if str(vertical_rate).strip() not in ['', 'Unknown', 'None']:
+                        velocity_info.append(f"Vertical Rate: {vertical_rate}")
             
             if velocity_info:
                 embed.add_field(
