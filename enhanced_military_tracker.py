@@ -151,7 +151,8 @@ class EnhancedMilitaryTracker:
             'REACH',  # USAF Air Mobility Command
             'SPAR',   # USAF Special Air Mission
             'VENUS',  # USAF VIP transport
-            'SAM',    # Special Air Mission
+            'SAM',    # Special Air Mission (US Presidential)
+            'SAMU',   # French Emergency Medical Service
             'JANET',  # DOD/CIA flights
             'CONVOY', # Military convoy flights
         ]
@@ -193,8 +194,12 @@ class EnhancedMilitaryTracker:
             return ('C-40C Clipper (USAF VIP Transport)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1f/C-40C_Clipper.jpg/800px-C-40C_Clipper.jpg')
         elif callsign.startswith('VENUS'):
             return ('C-32A (USAF VIP Transport)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/C-32A.jpg/800px-C-32A.jpg')
-        elif callsign.startswith('SAM'):
+        elif callsign.startswith('SAM') and len(callsign) <= 5 and callsign[3:].isdigit():
+            # Only US Presidential SAM flights (SAM26000, SAM28000, SAM29000)
             return ('VC-25A Air Force One', 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3a/VC-25A_Air_Force_One.jpg/800px-VC-25A_Air_Force_One.jpg')
+        elif callsign.startswith('SAMU'):
+            # French Emergency Medical Service helicopters
+            return ('Eurocopter EC145 (French Medical Emergency)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Eurocopter_EC145_SAMU.jpg/800px-Eurocopter_EC145_SAMU.jpg')
         elif callsign.startswith('JANET'):
             return ('Boeing 737-600 (DOD Classified Transport)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Janet_Airlines_Boeing_737-600.jpg/800px-Janet_Airlines_Boeing_737-600.jpg')
         elif callsign.startswith('CONVOY'):
