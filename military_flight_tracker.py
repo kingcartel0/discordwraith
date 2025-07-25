@@ -475,13 +475,17 @@ class MilitaryFlightTracker:
     async def send_military_detection_premium(self, aircraft, source):
         """Send premium military aircraft detection notification"""
         try:
-            # Send military updates to visitor-notice channel
+            # Send military updates to both channels
             guild = self.bot.get_guild(872042429472178208)
             if not guild:
                 return
                 
-            channel = guild.get_channel(1373451738379583529)  # visitor-notice
-            if not channel:
+            # Get both channels
+            visitor_channel = guild.get_channel(1373451738379583529)  # visitor-notice
+            scrolls_channel = guild.get_channel(1359716142188335104)  # scrolls-of-note
+            
+            channels = [ch for ch in [visitor_channel, scrolls_channel] if ch is not None]
+            if not channels:
                 return
                 
                 callsign = aircraft.get('call', aircraft.get('callsign', 'UNKNOWN'))
@@ -537,8 +541,10 @@ class MilitaryFlightTracker:
                 
                 embed.set_footer(text="🎯 Premium Military Flight Tracker • ADS-B Exchange")
                 
-                await channel.send(embed=embed)
-                logger.info(f"🎯 Sent premium military detection: {callsign} ({aircraft_type})")
+                # Send to both channels
+                for channel in channels:
+                    await channel.send(embed=embed)
+                logger.info(f"🎯 Sent premium military detection to {len(channels)} channels: {callsign} ({aircraft_type})")
                 
         except Exception as e:
             logger.error(f"Error sending premium military detection: {e}")
@@ -546,13 +552,17 @@ class MilitaryFlightTracker:
     async def send_military_detection(self, aircraft, source):
         """Send standard military aircraft detection notification"""
         try:
-            # Send military updates to visitor-notice channel
+            # Send military updates to both channels
             guild = self.bot.get_guild(872042429472178208)
             if not guild:
                 return
                 
-            channel = guild.get_channel(1373451738379583529)  # visitor-notice
-            if not channel:
+            # Get both channels
+            visitor_channel = guild.get_channel(1373451738379583529)  # visitor-notice
+            scrolls_channel = guild.get_channel(1359716142188335104)  # scrolls-of-note
+            
+            channels = [ch for ch in [visitor_channel, scrolls_channel] if ch is not None]
+            if not channels:
                 return
                 
             callsign = aircraft.get('callsign', 'UNKNOWN')
@@ -588,9 +598,11 @@ class MilitaryFlightTracker:
                     )
                 
                 embed.set_footer(text="📡 Military Flight Tracker")
-                
-            await channel.send(embed=embed)
-            logger.info(f"Sent military detection: {callsign}")
+            
+            # Send to both channels
+            for channel in channels:
+                await channel.send(embed=embed)
+            logger.info(f"Sent military detection to {len(channels)} channels: {callsign}")
                 
         except Exception as e:
             logger.error(f"Error sending military detection: {e}")
@@ -598,13 +610,17 @@ class MilitaryFlightTracker:
     async def send_base_activity(self, aircraft, base_code, base_info, activity_type):
         """Send military base activity notification"""
         try:
-            # Send military updates to visitor-notice channel
+            # Send military updates to both channels
             guild = self.bot.get_guild(872042429472178208)
             if not guild:
                 return
                 
-            channel = guild.get_channel(1373451738379583529)  # visitor-notice
-            if not channel:
+            # Get both channels
+            visitor_channel = guild.get_channel(1373451738379583529)  # visitor-notice
+            scrolls_channel = guild.get_channel(1359716142188335104)  # scrolls-of-note
+            
+            channels = [ch for ch in [visitor_channel, scrolls_channel] if ch is not None]
+            if not channels:
                 return
                 
             callsign = aircraft.get('callsign', 'UNKNOWN')
@@ -639,9 +655,11 @@ class MilitaryFlightTracker:
             )
             
             embed.set_footer(text="🎯 Military Base Monitor")
-                
-            await channel.send(embed=embed)
-            logger.info(f"Sent base activity: {callsign} {activity_type} at {base_code}")
+            
+            # Send to both channels
+            for channel in channels:
+                await channel.send(embed=embed)
+            logger.info(f"Sent base activity to {len(channels)} channels: {callsign} {activity_type} at {base_code}")
                 
         except Exception as e:
             logger.error(f"Error sending base activity: {e}")
