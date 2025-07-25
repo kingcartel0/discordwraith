@@ -12,6 +12,137 @@ import os
 from typing import Dict, Any, Optional
 import json
 
+class PersistentCityMonitoringView(discord.ui.View):
+    """Persistent view for city monitoring with Open Ticket button"""
+    
+    def __init__(self):
+        super().__init__(timeout=None)
+        
+        # Add website link button
+        website_button = discord.ui.Button(
+            label="🌐 Visit Website",
+            style=discord.ButtonStyle.link,
+            url="https://joincartel.org/"
+        )
+        self.add_item(website_button)
+        
+    @discord.ui.button(
+        label="🎫 Open Ticket",
+        style=discord.ButtonStyle.green,
+        custom_id="persistent_open_ticket"
+    )
+    async def open_ticket_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Handle Open Ticket button press - create ticket channel"""
+        try:
+            await interaction.response.defer(ephemeral=True)
+            
+            # Check if user already has a ticket
+            guild = interaction.guild
+            user = interaction.user
+            
+            # Look for existing ticket channel
+            existing_ticket = None
+            for channel in guild.channels:
+                if (channel.name.startswith(f"ticket-{user.name.lower()}") or 
+                    channel.name.startswith(f"ticket-{user.display_name.lower()}")):
+                    existing_ticket = channel
+                    break
+            
+            if existing_ticket:
+                await interaction.followup.send(
+                    f"🎫 You already have an open ticket: {existing_ticket.mention}",
+                    ephemeral=True
+                )
+                return
+            
+            # Create ticket category if it doesn't exist
+            category = discord.utils.get(guild.categories, name="🎫 Support Tickets")
+            if not category:
+                category = await guild.create_category("🎫 Support Tickets")
+            
+            # Create ticket channel
+            overwrites = {
+                guild.default_role: discord.PermissionOverwrite(read_messages=False),
+                user: discord.PermissionOverwrite(
+                    read_messages=True,
+                    send_messages=True,
+                    attach_files=True,
+                    embed_links=True
+                )
+            }
+            
+            # Add staff/admin permissions
+            for role in guild.roles:
+                if any(perm_name in role.name.lower() for perm_name in ['admin', 'mod', 'staff', 'support']):
+                    overwrites[role] = discord.PermissionOverwrite(
+                        read_messages=True,
+                        send_messages=True,
+                        manage_messages=True
+                    )
+            
+            ticket_channel = await guild.create_text_channel(
+                f"ticket-{user.name.lower()}",
+                category=category,
+                overwrites=overwrites
+            )
+            
+            # Create ticket welcome embed
+            embed = discord.Embed(
+                title="🎫 Support Ticket Created",
+                description=f"Welcome {user.mention}! A staff member will assist you shortly.",
+                color=0x00ff00
+            )
+            
+            embed.add_field(
+                name="📋 Ticket Information",
+                value=f"**Created by:** {user.mention}\n**Created at:** <t:{int(discord.utils.utcnow().timestamp())}:F>",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="ℹ️ How to use",
+                value="• Describe your issue or question\n• Staff will respond when available\n• Use 🔒 Close Ticket when resolved",
+                inline=False
+            )
+            
+            # Add close ticket button
+            close_view = discord.ui.View(timeout=None)
+            close_button = discord.ui.Button(
+                label="🔒 Close Ticket",
+                style=discord.ButtonStyle.red,
+                custom_id=f"close_ticket_{ticket_channel.id}"
+            )
+            
+            async def close_ticket_callback(close_interaction):
+                if close_interaction.user != user and not any(role.permissions.manage_channels for role in close_interaction.user.roles):
+                    await close_interaction.response.send_message("❌ Only the ticket creator or staff can close this ticket.", ephemeral=True)
+                    return
+                    
+                await close_interaction.response.defer()
+                await ticket_channel.delete(reason=f"Ticket closed by {close_interaction.user}")
+            
+            close_button.callback = close_ticket_callback
+            close_view.add_item(close_button)
+            
+            await ticket_channel.send(embed=embed, view=close_view)
+            
+            await interaction.followup.send(
+                f"✅ Ticket created: {ticket_channel.mention}",
+                ephemeral=True
+            )
+            
+            logger.info(f"✅ Created ticket channel {ticket_channel.name} for {user}")
+            
+        except Exception as e:
+            logger.error(f"❌ Error creating ticket: {e}")
+            try:
+                await interaction.followup.send(
+                    "❌ Error creating ticket. Please contact staff directly.",
+                    ephemeral=True
+                )
+            except:
+                pass
+
 logger = logging.getLogger(__name__)
 
 class PersistentViewManager:
@@ -118,6 +249,9 @@ class PersistentViewManager:
                 view = LootboxOpeningView(view_data)
             elif view_type == "sticky_management":
                 view = StickyManagementView(view_data)
+            elif view_type == "city_monitoring":
+                # Create persistent city monitoring view
+                view = PersistentCityMonitoringView()
             
             if view:
                 # Try to get the message and add the view
