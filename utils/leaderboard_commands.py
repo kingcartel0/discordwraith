@@ -119,7 +119,12 @@ class LeaderboardCommands(commands.Cog):
                 )
                 
                 if category in ["messages", "points"]:
-                    talkers = leaderboard_data.get('top_talkers', [])
+                    # Handle leaderboard_data as dict or fallback to empty list
+                    if isinstance(leaderboard_data, dict):
+                        talkers = leaderboard_data.get('top_talkers', [])
+                    else:
+                        talkers = []
+                    
                     if talkers:
                         leaderboard_lines = []
                         for i, user in enumerate(talkers[:3]):
@@ -138,7 +143,11 @@ class LeaderboardCommands(commands.Cog):
                         )
                 
                 if category in ["voice", "points"]:
-                    voice_users = leaderboard_data.get('top_voice', [])
+                    # Handle leaderboard_data as dict or fallback to empty list
+                    if isinstance(leaderboard_data, dict):
+                        voice_users = leaderboard_data.get('top_voice', [])
+                    else:
+                        voice_users = []
                     if voice_users:
                         voice_lines = []
                         for i, user in enumerate(voice_users[:3]):
