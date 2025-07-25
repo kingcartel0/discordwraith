@@ -55,23 +55,83 @@ class MilitaryFlightTracker:
             }
         }
         
-        # Military bases and airports to monitor
+        # Military bases and airports to monitor - EXPANDED COVERAGE
         self.military_bases = {
+            # Major Air Force Bases
             'KADW': {'name': 'Andrews Air Force Base', 'coords': [38.8101, -76.8670]},
-            'KNGP': {'name': 'Norfolk Naval Station', 'coords': [36.9376, -76.2897]},
-            'KNKX': {'name': 'Miramar MCAS', 'coords': [32.8677, -117.1417]},
             'KEDW': {'name': 'Edwards AFB', 'coords': [34.9054, -117.8839]},
             'KWRI': {'name': 'Wright-Patterson AFB', 'coords': [39.8261, -84.0483]},
             'KBAF': {'name': 'Westover Air Reserve Base', 'coords': [42.1966, -72.5386]},
             'KTIK': {'name': 'Tinker AFB', 'coords': [35.4148, -97.3867]},
-            'KOFF': {'name': 'Offutt AFB', 'coords': [41.1184, -95.9146]}
+            'KOFF': {'name': 'Offutt AFB', 'coords': [41.1184, -95.9146]},
+            'KNDZ': {'name': 'Nellis AFB', 'coords': [36.2361, -115.0347]},
+            'KLUF': {'name': 'Luke AFB', 'coords': [33.5353, -112.3830]},
+            'KDMA': {'name': 'Davis-Monthan AFB', 'coords': [32.1665, -110.8832]},
+            'KBKF': {'name': 'Buckley AFB', 'coords': [39.7016, -104.7516]},
+            'KEND': {'name': 'Vance AFB', 'coords': [36.3394, -97.9172]},
+            'KRND': {'name': 'Randolph AFB', 'coords': [29.5297, -98.2789]},
+            'KSKF': {'name': 'Lackland AFB', 'coords': [29.3844, -98.5814]},
+            'KBAD': {'name': 'Barksdale AFB', 'coords': [32.5018, -93.6627]},
+            'KEFD': {'name': 'Ellington AFB', 'coords': [29.6073, -95.1588]},
+            'KIAH': {'name': 'Bush Intercontinental (Military)', 'coords': [29.9844, -95.3414]},
+            'KNGZ': {'name': 'NAS Alameda', 'coords': [37.7861, -122.3186]},
+            'KTCM': {'name': 'McChord AFB', 'coords': [47.1378, -122.4764]},
+            'KFAI': {'name': 'Fairchild AFB', 'coords': [47.6153, -117.6558]},
+            'KMTC': {'name': 'Selfridge ANGB', 'coords': [42.6086, -82.8419]},
+            
+            # Naval Air Stations & Marine Corps
+            'KNGP': {'name': 'Norfolk Naval Station', 'coords': [36.9376, -76.2897]},
+            'KNKX': {'name': 'Miramar MCAS', 'coords': [32.8677, -117.1417]},
+            'KNIP': {'name': 'NAS Jacksonville', 'coords': [30.2356, -81.6806]},
+            'KNSE': {'name': 'NAS Whidbey Island', 'coords': [48.3520, -122.6556]},
+            'KNTU': {'name': 'NAS Oceana', 'coords': [36.8206, -76.0331]},
+            'KNGU': {'name': 'NAS Point Mugu', 'coords': [34.1203, -119.1211]},
+            'KNBC': {'name': 'NAS Corpus Christi', 'coords': [27.6927, -97.2906]},
+            'KNYL': {'name': 'MCAS Yuma', 'coords': [32.6565, -114.6060]},
+            'KNHK': {'name': 'MCAS New River', 'coords': [34.7082, -77.4403]},
+            'KBPK': {'name': 'MCAS Beaufort', 'coords': [32.4769, -80.7234]},
+            'KNQI': {'name': 'MCAS Quantico', 'coords': [38.5019, -77.3053]},
+            'KNKN': {'name': 'NAS Kingsville', 'coords': [27.5072, -97.8094]},
+            'KNPA': {'name': 'NAS Pensacola', 'coords': [30.3528, -87.3069]},
+            
+            # Army Aviation & Joint Bases
+            'KFTK': {'name': 'Fort Knox Army Airfield', 'coords': [37.9070, -85.9719]},
+            'KFRI': {'name': 'Pope Army Airfield', 'coords': [35.1715, -79.0145]},
+            'KHLR': {'name': 'Fort Hood (Killeen)', 'coords': [31.1387, -97.7144]},
+            'KCQB': {'name': 'Fort Campbell', 'coords': [36.6685, -87.4664]},
+            'KGVT': {'name': 'Majors Airport (Greenville)', 'coords': [33.0678, -96.0653]},
+            'KHUA': {'name': 'Redstone Arsenal', 'coords': [34.6794, -86.6886]},
+            'KMLB': {'name': 'Melbourne International', 'coords': [28.1028, -80.6453]},
+            
+            # Coast Guard Air Stations
+            'KOTH': {'name': 'CGAS North Bend', 'coords': [43.4172, -124.2469]},
+            'KCQF': {'name': 'CGAS Mobile', 'coords': [30.6264, -88.0683]},
+            'KPVG': {'name': 'CGAS Traverse City', 'coords': [44.7411, -85.5822]},
+            'KACY': {'name': 'CGAS Atlantic City', 'coords': [39.4576, -74.5772]},
+            
+            # Strategic & Special Operations
+            'KPSM': {'name': 'Portsmouth Naval Shipyard', 'coords': [43.0773, -70.7363]},
+            'KPOB': {'name': 'Pope AAF (Special Operations)', 'coords': [35.1715, -79.0145]},
+            'KCHS': {'name': 'Charleston AFB', 'coords': [32.8986, -80.0406]},
+            'KBWI': {'name': 'BWI (NSA/CIA)', 'coords': [39.1754, -76.6683]},
+            'KIAD': {'name': 'Dulles (CIA/Military)', 'coords': [38.9445, -77.4558]},
+            
+            # Training & Testing Facilities
+            'KPAM': {'name': 'Tyndall AFB', 'coords': [30.0697, -85.5753]},
+            'KEVB': {'name': 'New Smyrna Beach', 'coords': [29.0584, -80.9483]},
+            'KEGV': {'name': 'Eagle Lake', 'coords': [27.9889, -81.7781]}
         }
         
-        # Military aircraft identifiers
+        # Military aircraft identifiers - EXPANDED
         self.military_identifiers = {
-            'callsigns': ['RCH', 'REACH', 'SAM', 'VENUS', 'KNIFE', 'SENTRY', 'COBRA', 'CASTLE', 'GRIM', 'DEATH'],
-            'aircraft_types': ['C130', 'C17', 'KC135', 'KC46', 'B52', 'F16', 'F18', 'F22', 'F35', 'A10', 'CV22', 'MV22'],
-            'hex_codes': ['AE04', 'AE05', 'AE06', 'AE07', 'AE08']  # US Military hex ranges
+            'callsigns': ['RCH', 'REACH', 'SAM', 'VENUS', 'KNIFE', 'SENTRY', 'COBRA', 'CASTLE', 'GRIM', 'DEATH', 
+                         'TORCH', 'SABRE', 'STEEL', 'IRON', 'THUNDER', 'LIGHTNING', 'STORM', 'HAWK', 'EAGLE', 'FALCON',
+                         'VIPER', 'PHANTOM', 'GHOST', 'SHADOW', 'RAVEN', 'WOLF', 'TIGER', 'LION', 'BEAR', 'SHARK',
+                         'DRAGON', 'PHOENIX', 'DEMON', 'ANGEL', 'KNIGHT', 'WARRIOR', 'GUARDIAN', 'SENTINEL', 'RANGER'],
+            'aircraft_types': ['C130', 'C17', 'KC135', 'KC46', 'B52', 'F16', 'F18', 'F22', 'F35', 'A10', 'CV22', 'MV22',
+                              'C5', 'C141', 'KC10', 'E3', 'E4', 'E6', 'RC135', 'U2', 'B1', 'B2', 'F117', 'AC130',
+                              'MC130', 'HC130', 'EC130', 'WC130', 'C12', 'C20', 'C21', 'C26', 'C27', 'C32', 'C37', 'C40'],
+            'hex_codes': ['AE04', 'AE05', 'AE06', 'AE07', 'AE08', 'AE09', 'AE0A', 'AE0B', 'AE0C', 'AE0D']  # US Military hex ranges
         }
         
         # Start monitoring
@@ -549,36 +609,36 @@ class MilitaryFlightTracker:
                 
             callsign = aircraft.get('callsign', 'UNKNOWN')
             base_name = base_info['name']
-                
-                activity_emoji = "🛫" if activity_type == "takeoff" else "🛬"
-                
-                embed = discord.Embed(
-                    title=f"{activity_emoji} Military Base Activity",
-                    description=f"**{callsign}** {activity_type} at {base_name}",
-                    color=0xff6b35 if activity_type == "takeoff" else 0x4CAF50,
-                    timestamp=datetime.now(timezone.utc)
-                )
-                
+            
+            activity_emoji = "🛫" if activity_type == "takeoff" else "🛬"
+            
+            embed = discord.Embed(
+                title=f"{activity_emoji} Military Base Activity",
+                description=f"**{callsign}** {activity_type} at {base_name}",
+                color=0xff6b35 if activity_type == "takeoff" else 0x4CAF50,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            embed.add_field(
+                name="🏛️ Base",
+                value=f"{base_name} ({base_code})",
+                inline=True
+            )
+            
+            if aircraft.get('altitude'):
                 embed.add_field(
-                    name="🏛️ Base",
-                    value=f"{base_name} ({base_code})",
+                    name="🔺 Altitude",
+                    value=f"{aircraft['altitude']:,} ft",
                     inline=True
                 )
-                
-                if aircraft.get('altitude'):
-                    embed.add_field(
-                        name="🔺 Altitude",
-                        value=f"{aircraft['altitude']:,} ft",
-                        inline=True
-                    )
-                
-                embed.add_field(
-                    name="🕐 Time",
-                    value=f"<t:{int(datetime.now().timestamp())}:R>",
-                    inline=True
-                )
-                
-                embed.set_footer(text="🎯 Military Base Monitor")
+            
+            embed.add_field(
+                name="🕐 Time",
+                value=f"<t:{int(datetime.now().timestamp())}:R>",
+                inline=True
+            )
+            
+            embed.set_footer(text="🎯 Military Base Monitor")
                 
             await channel.send(embed=embed)
             logger.info(f"Sent base activity: {callsign} {activity_type} at {base_code}")
