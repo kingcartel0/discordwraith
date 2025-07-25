@@ -86,24 +86,20 @@ class PriceRefreshModule:
     
     async def refresh_loop(self):
         """Price refresh loop"""
-        # Do initial refresh
-        await asyncio.sleep(5)  # Wait for bot to stabilize
-        if self.running:
-            await self.refresh_all_guilds()
-            logger.info("💰 Initial price refresh completed")
+        logger.info("💰 Starting price refresh loop")
         
-        # Wait for first refresh interval, then continue loop
-        await asyncio.sleep(self.refresh_interval)
+        # Do immediate initial refresh
+        await asyncio.sleep(2)  # Brief wait for bot to stabilize
         
         while self.running:
             try:
-                if self.running:
-                    await self.refresh_all_guilds()
-                    logger.info("💰 Price refresh cycle completed")
+                logger.info("💰 Executing price refresh cycle")
+                await self.refresh_all_guilds()
+                logger.info("💰 Price refresh cycle completed")
                 await asyncio.sleep(self.refresh_interval)
             except Exception as e:
                 logger.error(f"❌ Refresh loop error: {e}")
-                await asyncio.sleep(60)
+                await asyncio.sleep(30)  # Shorter retry interval
     
     async def refresh_all_guilds(self):
         """Refresh prices for all enabled guilds"""
@@ -119,16 +115,21 @@ class PriceRefreshModule:
             """)
             
             guilds = cur.fetchall()
+            logger.info(f"💰 Found {len(guilds)} guilds with price refresh enabled")
             conn.close()
             
             for guild_id, template, last_refresh, interval in guilds:
                 # Check if refresh is due
+                time_since_refresh = 0
                 if last_refresh:
                     time_since_refresh = (datetime.now(timezone.utc) - last_refresh).total_seconds()
-                    if time_since_refresh < interval:
-                        continue
-                
-                await self.refresh_guild_prices(guild_id, template)
+                    logger.info(f"💰 Guild {guild_id}: {time_since_refresh:.1f}s since last refresh (interval: {interval}s)")
+                    
+                if not last_refresh or time_since_refresh >= interval:
+                    logger.info(f"💰 Refreshing prices for guild {guild_id}")
+                    await self.refresh_guild_prices(guild_id, template)
+                else:
+                    logger.info(f"💰 Guild {guild_id} not due for refresh yet")
                 
         except Exception as e:
             logger.error(f"❌ Error refreshing guilds: {e}")
