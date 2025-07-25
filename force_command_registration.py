@@ -1,124 +1,332 @@
 #!/usr/bin/env python3
 """
-Force Discord Command Registration
+Force register missing leaderboard and Star Citizen commands
 """
 
 import discord
 from discord.ext import commands
 import asyncio
-import logging
 import os
-from config import Config
+import logging
+import psycopg2
+from datetime import datetime, timezone
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-class CommandRegistrationBot(commands.Bot):
-    def __init__(self):
-        intents = discord.Intents.default()
-        intents.message_content = True
-        intents.guilds = True
-        intents.members = True
-        
-        super().__init__(
-            command_prefix='!',
-            intents=intents,
-            help_command=None
-        )
-
-    async def setup_hook(self):
-        """Set up the bot with essential commands"""
-        logger.info("🚀 Setting up essential commands...")
-        
-        # Add essential commands
-        @self.tree.command(name="test-bot", description="Test if bot is responding")
-        async def test_bot(interaction: discord.Interaction):
-            embed = discord.Embed(
-                title="✅ Bot Status",
-                description="Bot is online and responding to commands!",
-                color=0x00FF00
-            )
-            embed.add_field(name="Ping", value=f"{round(self.latency * 1000)}ms", inline=True)
-            embed.add_field(name="Guilds", value=len(self.guilds), inline=True)
-            await interaction.response.send_message(embed=embed)
-        
-        @self.tree.command(name="sync-commands", description="Force sync all commands (Admin only)")
-        async def sync_commands(interaction: discord.Interaction):
-            if not interaction.user.guild_permissions.administrator:
-                await interaction.response.send_message("❌ Admin only command", ephemeral=True)
-                return
-            
-            await interaction.response.defer()
-            
-            try:
-                # Clear existing commands first
-                self.tree.clear_commands()
-                
-                # Re-add essential commands
-                await self.setup_hook()
-                
-                # Sync globally
-                synced = await self.tree.sync()
-                logger.info(f"✅ Synced {len(synced)} commands globally")
-                
-                # Also sync to current guild
-                guild = interaction.guild
-                if guild:
-                    synced_guild = await self.tree.sync(guild=guild)
-                    logger.info(f"✅ Synced {len(synced_guild)} commands to {guild.name}")
-                
-                embed = discord.Embed(
-                    title="✅ Commands Synced",
-                    description=f"Successfully synced {len(synced)} global commands",
-                    color=0x00FF00
-                )
-                
-                if guild and synced_guild:
-                    embed.add_field(
-                        name="Guild Sync", 
-                        value=f"{len(synced_guild)} commands synced to {guild.name}",
-                        inline=False
-                    )
-                
-                await interaction.followup.send(embed=embed)
-                
-            except Exception as e:
-                logger.error(f"❌ Sync error: {e}")
-                await interaction.followup.send(f"❌ Sync failed: {str(e)}")
-
-    async def on_ready(self):
-        logger.info(f"✅ {self.user} connected to Discord!")
-        logger.info(f"📊 Connected to {len(self.guilds)} guilds")
-        
-        # Force command sync
-        try:
-            logger.info("🔄 Force syncing commands...")
-            synced = await self.tree.sync()
-            logger.info(f"✅ Synced {len(synced)} commands")
-            
-            # List available commands
-            commands = [cmd.name for cmd in self.tree.get_commands()]
-            logger.info(f"📋 Available commands: {commands}")
-            
-        except Exception as e:
-            logger.error(f"❌ Command sync error: {e}")
-
-async def main():
-    """Run the command registration bot"""
-    config = Config()
-    
-    if not config.DISCORD_TOKEN:
-        logger.error("❌ DISCORD_TOKEN not found!")
-        return
-    
-    bot = CommandRegistrationBot()
+# Simple leaderboard and SC commands
+@discord.app_commands.command(name="leaderboard", description="Show the top users by points")
+async def leaderboard_cmd(interaction: discord.Interaction):
+    """Display server leaderboard"""
+    await interaction.response.defer()
     
     try:
-        await bot.start(config.DISCORD_TOKEN)
+        conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+        cur = conn.cursor()
+        
+        # Get top 10 users
+        cur.execute("""
+            SELECT user_id, total_points, current_rank, total_messages, total_voice_minutes
+            FROM user_rankings 
+            WHERE guild_id = %s 
+            ORDER BY total_points DESC 
+            LIMIT 10
+        """, (interaction.guild.id,))
+        
+        users = cur.fetchall()
+        
+        if not users:
+            embed = discord.Embed(
+                title="📊 Server Leaderboard",
+                description="No rankings data available yet. Start chatting to earn points!",
+                color=0x3498db
+            )
+            await interaction.followup.send(embed=embed)
+            return
+        
+        # Create leaderboard embed
+        embed = discord.Embed(
+            title="🏆 CARTEL Leaderboard",
+            description="Top community members by activity points",
+            color=0xFFD700,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        rank_names = {
+            1: "🆕 Newcomer", 2: "👤 Member", 3: "⚡ Active", 4: "🌟 Contributor",
+            5: "🔥 Veteran", 6: "💎 Elite", 7: "👑 Legend", 8: "🏆 Master",
+            9: "🎯 Grandmaster", 10: "⭐ Champion"
+        }
+        
+        leaderboard_text = ""
+        for i, (user_id, points, rank, messages, voice) in enumerate(users, 1):
+            try:
+                user = interaction.client.get_user(user_id)
+                name = user.display_name if user else f"User {user_id}"
+            except:
+                name = f"User {user_id}"
+            
+            rank_name = rank_names.get(rank, f"Rank {rank}")
+            medal = "🥇" if i == 1 else "🥈" if i == 2 else "🥉" if i == 3 else f"`{i}.`"
+            
+            leaderboard_text += f"{medal} **{name}** - {rank_name}\n"
+            leaderboard_text += f"   `{points:,} points` • `{messages} messages` • `{voice} voice mins`\n\n"
+        
+        embed.add_field(
+            name="🏅 Top Members",
+            value=leaderboard_text,
+            inline=False
+        )
+        
+        embed.set_footer(text="🎮 Earn points: 1 per message, 2 per voice minute")
+        
+        await interaction.followup.send(embed=embed)
+        
+        cur.close()
+        conn.close()
+        
     except Exception as e:
-        logger.error(f"❌ Bot startup error: {e}")
-    finally:
+        logger.error(f"Leaderboard command error: {e}")
+        await interaction.followup.send("❌ Error retrieving leaderboard data", ephemeral=True)
+
+@discord.app_commands.command(name="mystats", description="Show your personal ranking statistics")
+async def mystats_cmd(interaction: discord.Interaction):
+    """Display user's personal stats"""
+    await interaction.response.defer()
+    
+    try:
+        conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+        cur = conn.cursor()
+        
+        # Get user's stats
+        cur.execute("""
+            SELECT total_points, current_rank, total_messages, total_voice_minutes, last_rank_up
+            FROM user_rankings 
+            WHERE guild_id = %s AND user_id = %s
+        """, (interaction.guild.id, interaction.user.id))
+        
+        result = cur.fetchone()
+        
+        if not result:
+            embed = discord.Embed(
+                title="📊 Your Stats",
+                description="You haven't earned any points yet! Start chatting or join voice channels to earn points.",
+                color=0x95a5a6
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            return
+        
+        points, rank, messages, voice, last_rank_up = result
+        
+        # Get user's position
+        cur.execute("""
+            SELECT COUNT(*) + 1 as position
+            FROM user_rankings 
+            WHERE guild_id = %s AND total_points > %s
+        """, (interaction.guild.id, points))
+        
+        position = cur.fetchone()[0]
+        
+        # Get next rank info
+        rank_thresholds = [
+            (0, 1, "Newcomer"), (100, 2, "Member"), (500, 3, "Active"), 
+            (1000, 4, "Contributor"), (2500, 5, "Veteran"), (5000, 6, "Elite"),
+            (10000, 7, "Legend"), (25000, 8, "Master"), (50000, 9, "Grandmaster"),
+            (100000, 10, "Champion")
+        ]
+        
+        current_rank_name = "Unknown"
+        next_rank_points = None
+        next_rank_name = "Max Level"
+        
+        for threshold, rank_num, name in rank_thresholds:
+            if rank_num == rank:
+                current_rank_name = name
+            elif rank_num == rank + 1:
+                next_rank_points = threshold
+                next_rank_name = name
+                break
+        
+        # Create stats embed
+        embed = discord.Embed(
+            title=f"📊 {interaction.user.display_name}'s Stats",
+            color=0x3498db,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        embed.add_field(
+            name="🏆 Current Rank",
+            value=f"**{current_rank_name}** (Level {rank})",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="📈 Server Position",
+            value=f"**#{position}**",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🎯 Total Points",
+            value=f"**{points:,}**",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="💬 Messages Sent",
+            value=f"**{messages:,}**",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="🎤 Voice Time",
+            value=f"**{voice:,}** minutes",
+            inline=True
+        )
+        
+        if next_rank_points:
+            points_needed = next_rank_points - points
+            embed.add_field(
+                name="⬆️ Next Rank",
+                value=f"**{next_rank_name}** in {points_needed:,} points",
+                inline=True
+            )
+        
+        if last_rank_up:
+            embed.add_field(
+                name="🕐 Last Rank Up",
+                value=f"<t:{int(last_rank_up.timestamp())}:R>",
+                inline=False
+            )
+        
+        embed.set_thumbnail(url=interaction.user.display_avatar.url)
+        embed.set_footer(text="🎮 Keep being active to climb the ranks!")
+        
+        await interaction.followup.send(embed=embed, ephemeral=True)
+        
+        cur.close()
+        conn.close()
+        
+    except Exception as e:
+        logger.error(f"MyStats command error: {e}")
+        await interaction.followup.send("❌ Error retrieving your stats", ephemeral=True)
+
+@discord.app_commands.command(name="verify", description="Verify your Star Citizen account")
+async def verify_cmd(interaction: discord.Interaction):
+    """Star Citizen verification command"""
+    await interaction.response.defer()
+    
+    embed = discord.Embed(
+        title="🚀 Star Citizen Verification",
+        description="Verify your RSI account to access CARTEL features",
+        color=0x00ff41
+    )
+    
+    embed.add_field(
+        name="📋 Verification Steps",
+        value=(
+            "1. Visit [RSI Website](https://robertsspaceindustries.com)\n"
+            "2. Add verification code to your profile bio\n"
+            "3. Return here to complete verification"
+        ),
+        inline=False
+    )
+    
+    embed.set_footer(text="🌟 Verified members get special roles and access")
+    
+    await interaction.followup.send(embed=embed)
+
+@discord.app_commands.command(name="sc-ship", description="Get information about Star Citizen ships")
+@discord.app_commands.describe(ship_name="Name of the ship to look up")
+async def sc_ship_cmd(interaction: discord.Interaction, ship_name: str):
+    """Star Citizen ship information"""
+    await interaction.response.defer()
+    
+    # Simple ship database
+    ships = {
+        "aurora": {"name": "Aurora MR", "manufacturer": "RSI", "price": "$20", "role": "Starter"},
+        "mustang": {"name": "Mustang Alpha", "manufacturer": "Consolidated Outland", "price": "$30", "role": "Starter"},
+        "avenger": {"name": "Avenger Titan", "manufacturer": "Aegis", "price": "$55", "role": "Light Fighter"},
+        "cutlass": {"name": "Cutlass Black", "manufacturer": "Drake", "price": "$105", "role": "Medium Fighter"},
+        "freelancer": {"name": "Freelancer", "manufacturer": "MISC", "price": "$110", "role": "Multi-role"},
+    }
+    
+    ship = ships.get(ship_name.lower())
+    
+    if ship:
+        embed = discord.Embed(
+            title=f"🚀 {ship['name']}",
+            description=f"**Manufacturer:** {ship['manufacturer']}\n**Role:** {ship['role']}\n**Price:** {ship['price']}",
+            color=0x00ff41
+        )
+    else:
+        embed = discord.Embed(
+            title="❌ Ship Not Found",
+            description=f"No information found for '{ship_name}'. Try: aurora, mustang, avenger, cutlass, freelancer",
+            color=0xff0000
+        )
+    
+    await interaction.followup.send(embed=embed)
+
+async def force_register_commands():
+    """Force register commands to bot tree directly"""
+    logger.info("🔧 Force registering missing commands...")
+    
+    intents = discord.Intents.default()
+    intents.message_content = True
+    
+    bot = commands.Bot(command_prefix='!', intents=intents)
+    
+    @bot.event
+    async def on_ready():
+        logger.info(f"✅ Connected as {bot.user}")
+        
+        # Add commands directly to tree
+        bot.tree.add_command(leaderboard_cmd)
+        bot.tree.add_command(mystats_cmd) 
+        bot.tree.add_command(verify_cmd)
+        bot.tree.add_command(sc_ship_cmd)
+        
+        logger.info("📋 Added commands to tree: /leaderboard, /mystats, /verify, /sc-ship")
+        
+        # Try to sync to CARTEL guild first
+        guild_id = 872042429472178208
+        guild = bot.get_guild(guild_id)
+        
+        if guild:
+            try:
+                synced = await bot.tree.sync(guild=guild)
+                logger.info(f"✅ Guild sync successful: {len(synced)} commands to {guild.name}")
+                
+                for cmd in synced:
+                    logger.info(f"  - /{cmd.name}: {cmd.description}")
+                    
+                logger.info("🎉 COMMANDS SHOULD NOW BE VISIBLE IN DISCORD!")
+                
+            except discord.HTTPException as e:
+                if e.status == 429:
+                    logger.warning(f"Rate limited for {e.retry_after} seconds")
+                    logger.info("⏳ Commands will appear after rate limit expires")
+                else:
+                    logger.error(f"Guild sync error: {e}")
+        
+        # Try global sync as backup
+        try:
+            await asyncio.sleep(2)  # Brief delay
+            global_synced = await bot.tree.sync()
+            logger.info(f"🌍 Global sync: {len(global_synced)} commands")
+        except discord.HTTPException as e:
+            if e.status == 429:
+                logger.warning(f"Global sync rate limited for {e.retry_after} seconds")
+            else:
+                logger.error(f"Global sync error: {e}")
+        
         await bot.close()
+    
+    try:
+        await bot.start(os.getenv('DISCORD_TOKEN'))
+    except Exception as e:
+        logger.error(f"Bot error: {e}")
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(force_register_commands())

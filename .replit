@@ -18,10 +18,6 @@ args = "Website"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Management API"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "City Monitor Emergency"
 
 [[workflows.workflow.tasks]]
@@ -44,15 +40,6 @@ author = "agent"
 task = "shell.exec"
 args = "node server.js"
 waitForPort = 5000
-
-[[workflows.workflow]]
-name = "Management API"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python management_api.py"
-waitForPort = 5002
 
 [[workflows.workflow]]
 name = "City Monitor Emergency"
