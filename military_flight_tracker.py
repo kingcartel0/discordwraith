@@ -627,7 +627,7 @@ async def run_military_tracker():
             
             # Send startup notification
             guild_id = 872042429472178208
-            channel_id = 1373516463158116403  # council-decrees
+            channel_id = 1328948377810894858  # council-decrees (correct ID)
             
             guild = bot.get_guild(guild_id)
             if guild:
@@ -645,7 +645,12 @@ async def run_military_tracker():
                     )
                     embed.add_field(
                         name="⏰ Check Interval",
-                        value="Every 3 minutes",
+                        value="Every 2 minutes",
+                        inline=True
+                    )
+                    embed.add_field(
+                        name="📡 API Status",
+                        value="Premium RapidAPI + Free OpenSky",
                         inline=True
                     )
                     embed.set_footer(text="Military Flight Tracker Service")
