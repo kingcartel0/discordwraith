@@ -167,7 +167,7 @@ class SimpleStarCitizenShipCommand:
                 logger.error(f"Error in verify command: {e}")
                 await interaction.followup.send("❌ Error starting verification process", ephemeral=True)
         
-        @self.bot.tree.command(name="verification-panel", description="Create a verification panel for Star Citizen members")
+        @self.bot.tree.command(name="verification-panel", description="Create a verification panel for Star Citizen verification")
         @app_commands.default_permissions(administrator=True)
         async def verification_panel_command(interaction: discord.Interaction):
             """Create verification panel"""

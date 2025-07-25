@@ -1075,6 +1075,81 @@ async def on_member_remove(member):
     except Exception as e:
         logger.error(f"Error in auto-ban system for {member} in {guild.name}: {e}")
 
+@bot.event
+async def on_member_join(member):
+    """Send welcome DM to new users with verification warning"""
+    try:
+        # Skip bots
+        if member.bot:
+            return
+        
+        # Create warning embed
+        embed = discord.Embed(
+            title="🚀 Welcome to CARTEL!",
+            description="Welcome to our Star Citizen organization! Please read this important message about server requirements.",
+            color=0x00d4ff
+        )
+        
+        embed.add_field(
+            name="⚠️ IMPORTANT: Verification Required",
+            value="You must verify your Star Citizen account to remain in this server. Users who leave without verifying will be automatically banned.",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="🔐 How to Verify",
+            value="Use the `/verify` command in the server with your RSI handle to start the verification process.",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="🛡️ Auto-Ban Policy",
+            value="**WARNING:** If you leave the server without completing verification, you will be automatically banned and cannot rejoin.",
+            inline=False
+        )
+        
+        embed.add_field(
+            name="📋 What You Need",
+            value="• Your Star Citizen RSI handle\n• Access to edit your RSI profile\n• Membership in a Star Citizen organization",
+            inline=False
+        )
+        
+        embed.set_footer(text="CARTEL • Star Citizen Organization • discord.gg/cartel")
+        embed.set_thumbnail(url="https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/71240/69ee8c96b4393004bac16ace63b22eef4b2bb15b.jpg")
+        
+        # Send DM to user
+        try:
+            await member.send(embed=embed)
+            logger.info(f"📨 Sent verification warning DM to {member} (ID: {member.id}) who joined {member.guild.name}")
+        except discord.Forbidden:
+            logger.warning(f"Cannot send DM to {member} - DMs disabled")
+            # Try to send in a welcome channel as fallback
+            for channel in member.guild.text_channels:
+                if any(keyword in channel.name.lower() for keyword in ['welcome', 'general', 'entry']):
+                    welcome_msg = f"{member.mention} Welcome! Please check your DMs for important verification instructions. Use `/verify` to start verification."
+                    await channel.send(welcome_msg)
+                    break
+        except Exception as dm_error:
+            logger.error(f"Error sending welcome DM to {member}: {dm_error}")
+        
+        # Log the join for administrators
+        try:
+            for channel in member.guild.text_channels:
+                if any(keyword in channel.name.lower() for keyword in ['log', 'admin', 'mod', 'staff']):
+                    log_embed = discord.Embed(
+                        title="👋 New Member Joined",
+                        description=f"**User:** {member.mention} ({member})\n**Account Created:** {member.created_at.strftime('%B %d, %Y')}\n**Action:** Verification warning DM sent",
+                        color=0x00FF00,
+                        timestamp=discord.utils.utcnow()
+                    )
+                    await channel.send(embed=log_embed)
+                    break
+        except Exception as log_error:
+            logger.warning(f"Failed to send join notification: {log_error}")
+        
+    except Exception as e:
+        logger.error(f"Error in welcome DM system for {member}: {e}")
+
 async def delayed_command_sync():
     """Sync commands after rate limit resolves"""
     # Wait for rate limit to clear
