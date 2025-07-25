@@ -519,24 +519,25 @@ class EnhancedMilitaryTracker:
         return base_activity
     
     async def check_adsb_exchange(self) -> List[Dict]:
-        """Check ADS-B Exchange for military aircraft via RapidAPI"""
+        """Check ADS-B Exchange for military aircraft via dedicated API key"""
         military_aircraft = []
         
-        if not self.rapid_api_key:
-            logger.warning("RapidAPI key not configured for ADS-B Exchange")
+        if not self.adsb_exchange_key:
+            logger.debug("ADS-B Exchange API key not configured")
             return military_aircraft
         
         try:
             session = await self.get_session()
             
-            # ADS-B Exchange API via RapidAPI
+            # ADS-B Exchange API via RapidAPI with dedicated key
             url = "https://adsbexchange-com1.p.rapidapi.com/v2/mil/"
             headers = {
-                "X-RapidAPI-Key": self.rapid_api_key,
+                "X-RapidAPI-Key": self.adsb_exchange_key,
                 "X-RapidAPI-Host": "adsbexchange-com1.p.rapidapi.com"
             }
             
-            async with session.get(url, headers=headers, timeout=30) as response:
+            timeout = aiohttp.ClientTimeout(total=30)
+            async with session.get(url, headers=headers, timeout=timeout) as response:
                 if response.status == 200:
                     data = await response.json()
                     
@@ -578,7 +579,10 @@ class EnhancedMilitaryTracker:
                     
                 elif response.status == 429:
                     logger.warning("ADS-B Exchange rate limited")
-                    return None
+                    return military_aircraft
+                elif response.status == 403:
+                    logger.warning("ADS-B Exchange API key invalid or expired") 
+                    return military_aircraft
                 else:
                     logger.warning(f"ADS-B Exchange API returned status {response.status}")
                     
