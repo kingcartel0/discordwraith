@@ -30,6 +30,7 @@ dependencies = [
     "selenium>=4.33.0",
     "sentry-sdk>=2.33.2",
     "sift-stack-py>=0.7.0",
+    "traffic>=2.13",
     "trafilatura>=2.0.0",
     "webdriver-manager>=4.0.2",
 ]
