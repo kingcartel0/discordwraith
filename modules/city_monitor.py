@@ -126,24 +126,30 @@ class CityMonitorModule:
     
     async def rotation_loop(self):
         """City rotation loop - every 4 minutes"""
+        # First rotation after 4 minutes
+        await asyncio.sleep(self.rotation_interval)
+        
         while self.running:
             try:
-                await asyncio.sleep(self.rotation_interval)
                 if self.running:
                     await self.rotate_city()
                     logger.info(f"🔄 City rotated to: {self.cities[self.current_city_index]['name']}")
+                await asyncio.sleep(self.rotation_interval)
             except Exception as e:
                 logger.error(f"❌ Rotation loop error: {e}")
                 await asyncio.sleep(60)
     
     async def update_loop(self):
         """Data update loop - every 2 minutes"""
+        # First update after 2 minutes 
+        await asyncio.sleep(self.update_interval)
+        
         while self.running:
             try:
-                await asyncio.sleep(self.update_interval)
                 if self.running:
                     await self.update_city_data()
                     logger.info(f"🔄 Updated data for: {self.cities[self.current_city_index]['name']}")
+                await asyncio.sleep(self.update_interval)
             except Exception as e:
                 logger.error(f"❌ Update loop error: {e}")
                 await asyncio.sleep(30)
