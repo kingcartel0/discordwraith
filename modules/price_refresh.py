@@ -228,6 +228,10 @@ class PriceRefreshModule:
                 
                 # Send price update notification to lifecycle channel
                 await self.send_price_update_notification(guild_id, old_name, new_name, prices)
+            else:
+                # Send notification even if name didn't change (for testing)
+                logger.info(f"📊 Server name unchanged: {guild.name} (prices: {prices})")
+                await self.send_price_update_notification(guild_id, guild.name, new_name, prices)
             
         except discord.Forbidden:
             logger.warning(f"No permission to edit guild {guild_id} name")
