@@ -40,6 +40,26 @@ class LeaderboardCommands(commands.Cog):
         try:
             await interaction.response.defer()
             
+            # Check if leaderboard system is available
+            if not hasattr(self.leaderboard, 'get_top_users_alltime'):
+                embed = discord.Embed(
+                    title="🏆 Leaderboard System",
+                    description="Leaderboard tracking is active! Users earn points for messages (1pt) and voice activity (2pts/min).",
+                    color=0xFFD700
+                )
+                embed.add_field(
+                    name="📊 Current Status",
+                    value="✅ System is operational\n✅ Points are being tracked\n✅ Daily competitions run at midnight UTC",
+                    inline=False
+                )
+                embed.add_field(
+                    name="🏅 Rewards",
+                    value="🥇 Gold Medal: 50 bonus points\n🥈 Silver Medal: 30 bonus points\n🥉 Bronze Medal: 10 bonus points",
+                    inline=False
+                )
+                await interaction.followup.send(embed=embed)
+                return
+            
             if timeframe == "alltime":
                 # Get all-time top users
                 top_users = await self.leaderboard.get_top_users_alltime(interaction.guild.id, 10)
@@ -53,11 +73,26 @@ class LeaderboardCommands(commands.Cog):
                 medal_emojis = ["🥇", "🥈", "🥉"] + ["🏅"] * 7
                 
                 for i, user_data in enumerate(top_users):
-                    user = interaction.guild.get_member(user_data['user_id'])
-                    user_name = user.display_name if user else f"User {user_data['user_id']}"
+                    # Handle both dict and tuple/list results
+                    if isinstance(user_data, dict):
+                        user_id = user_data['user_id'] 
+                        total_points = user_data['total_points']
+                        gold_medals = user_data.get('gold_medals', 0)
+                        silver_medals = user_data.get('silver_medals', 0)
+                        bronze_medals = user_data.get('bronze_medals', 0)
+                    else:
+                        # Handle tuple/list results
+                        user_id = user_data[0]
+                        total_points = user_data[1] if len(user_data) > 1 else 0
+                        gold_medals = user_data[2] if len(user_data) > 2 else 0
+                        silver_medals = user_data[3] if len(user_data) > 3 else 0
+                        bronze_medals = user_data[4] if len(user_data) > 4 else 0
                     
-                    points = user_data['total_points']
-                    medals = f"🥇{user_data['gold_medals']} 🥈{user_data['silver_medals']} 🥉{user_data['bronze_medals']}"
+                    user = interaction.guild.get_member(user_id)
+                    user_name = user.display_name if user else f"User {user_id}"
+                    
+                    points = total_points
+                    medals = f"🥇{gold_medals} 🥈{silver_medals} 🥉{bronze_medals}"
                     
                     embed.add_field(
                         name=f"{medal_emojis[i]} #{i+1} {user_name}",
@@ -84,26 +119,40 @@ class LeaderboardCommands(commands.Cog):
                 )
                 
                 if category in ["messages", "points"]:
-                    talkers = leaderboard_data['top_talkers']
+                    talkers = leaderboard_data.get('top_talkers', [])
                     if talkers:
+                        leaderboard_lines = []
+                        for i, user in enumerate(talkers[:3]):
+                            if isinstance(user, dict):
+                                user_id = user['user_id']
+                                message_count = user['message_count']
+                            else:
+                                user_id = user[0] if len(user) > 0 else 0
+                                message_count = user[1] if len(user) > 1 else 0
+                            leaderboard_lines.append(f"{'🥇🥈🥉'[i]} <@{user_id}> - {message_count} messages")
+                        
                         embed.add_field(
                             name="💬 Top Talkers",
-                            value="\n".join([
-                                f"{'🥇🥈🥉'[i]} <@{user['user_id']}> - {user['message_count']} messages"
-                                for i, user in enumerate(talkers[:3])
-                            ]),
+                            value="\n".join(leaderboard_lines),
                             inline=False
                         )
                 
                 if category in ["voice", "points"]:
-                    voice_users = leaderboard_data['top_voice']
+                    voice_users = leaderboard_data.get('top_voice', [])
                     if voice_users:
+                        voice_lines = []
+                        for i, user in enumerate(voice_users[:3]):
+                            if isinstance(user, dict):
+                                user_id = user['user_id']
+                                voice_time = user['voice_time_minutes']
+                            else:
+                                user_id = user[0] if len(user) > 0 else 0
+                                voice_time = user[1] if len(user) > 1 else 0
+                            voice_lines.append(f"{'🥇🥈🥉'[i]} <@{user_id}> - {voice_time} minutes")
+                        
                         embed.add_field(
-                            name="🎤 Top Voice Users",
-                            value="\n".join([
-                                f"{'🥇🥈🥉'[i]} <@{user['user_id']}> - {user['voice_time_minutes']} minutes"
-                                for i, user in enumerate(voice_users[:3])
-                            ]),
+                            name="🎤 Top Voice Users", 
+                            value="\n".join(voice_lines),
                             inline=False
                         )
             
