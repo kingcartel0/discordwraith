@@ -260,15 +260,7 @@ class PremiumTicketPanelView(discord.ui.View):
         view = CryptoSelectionView()
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
     
-    @discord.ui.button(label="Close Panel", style=discord.ButtonStyle.secondary, emoji="❌")
-    async def close_panel(self, interaction: discord.Interaction, button: discord.ui.Button):
-        """Close the panel"""
-        if hasattr(interaction.user, 'guild_permissions') and interaction.user.guild_permissions.administrator:
-            if interaction.message:
-                await interaction.message.delete()
-            await interaction.response.send_message("Panel closed by administrator.", ephemeral=True)
-        else:
-            await interaction.response.send_message("Only administrators can close panels.", ephemeral=True)
+
 
 class CryptoSelectionView(discord.ui.View):
     """Crypto currency selection dropdown"""
