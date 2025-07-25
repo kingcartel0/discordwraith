@@ -8,6 +8,7 @@ import logging
 import discord
 from discord.ext import commands
 import os
+from datetime import datetime
 from dotenv import load_dotenv
 
 # Setup
@@ -139,11 +140,80 @@ class ModularSystemManager:
 # Global manager instance
 manager = ModularSystemManager(bot)
 
+async def send_system_notification(event_type: str, details: str = ""):
+    """Send system notifications to lifecycle channel"""
+    try:
+        import psycopg2
+        conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT lifecycle_channel_id FROM guild_config 
+            WHERE guild_id = 872042429472178208
+        """)
+        result = cur.fetchone()
+        conn.close()
+        
+        if not result or not result[0]:
+            return
+            
+        channel = bot.get_channel(result[0])
+        if not channel:
+            return
+        
+        # Create embed based on event type
+        if event_type == "startup":
+            embed = discord.Embed(
+                title="🚀 Modular Bot System Started",
+                description="All systems are now online and operational",
+                color=0x00ff00,
+                timestamp=datetime.utcnow()
+            )
+            embed.add_field(
+                name="📊 System Status",
+                value="```yaml\nBot: 🟢 Online\nCity Monitor: 🟢 Active\nPrice Refresh: 🟢 Active\nDiagnostics: 🟢 Running```",
+                inline=False
+            )
+            embed.add_field(
+                name="🌐 Connected Servers",
+                value=f"**{len(bot.guilds)} guilds**",
+                inline=True
+            )
+            
+        elif event_type == "shutdown":
+            embed = discord.Embed(
+                title="🔴 Modular Bot System Shutdown",
+                description="All systems are shutting down",
+                color=0xff0000,
+                timestamp=datetime.utcnow()
+            )
+            embed.add_field(
+                name="📊 System Status",
+                value="```yaml\nBot: 🔴 Offline\nCity Monitor: 🔴 Stopped\nPrice Refresh: 🔴 Stopped\nDiagnostics: 🔴 Stopped```",
+                inline=False
+            )
+        
+        if details:
+            embed.add_field(name="ℹ️ Details", value=details, inline=False)
+        
+        embed.set_footer(
+            text="🤖 Modular Bot System",
+            icon_url=bot.user.avatar.url if bot.user and bot.user.avatar else None
+        )
+        
+        await channel.send(embed=embed)
+        logger.info(f"✅ Sent system {event_type} notification to lifecycle channel")
+        
+    except Exception as e:
+        logger.error(f"❌ Failed to send system notification: {e}")
+
 @bot.event
 async def on_ready():
     """Bot ready event"""
     logger.info(f"🤖 {bot.user} connected to Discord!")
     logger.info(f"📊 Connected to {len(bot.guilds)} guilds")
+    
+    # Send startup notification
+    await send_system_notification("startup", f"Connected to {len(bot.guilds)} guilds")
     
     # Initialize and start all modules
     await manager.initialize_all_modules()
@@ -220,6 +290,8 @@ async def main():
     except Exception as e:
         logger.error(f"❌ Bot error: {e}")
     finally:
+        # Send shutdown notification
+        await send_system_notification("shutdown", "System shutdown requested")
         await manager.stop_all_modules()
         await bot.close()
 
