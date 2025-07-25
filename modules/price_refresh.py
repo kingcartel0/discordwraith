@@ -226,8 +226,7 @@ class PriceRefreshModule:
                 await guild.edit(name=new_name)
                 logger.info(f"✅ Updated server name: {guild.name} → {new_name}")
                 
-                # Send lifecycle notification
-                await self.send_price_update_notification(guild_id, old_name, new_name, prices)
+                # Only log price updates, don't send notifications to avoid spam
             
         except discord.Forbidden:
             logger.warning(f"No permission to edit guild {guild_id} name")
