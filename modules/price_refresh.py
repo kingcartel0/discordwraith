@@ -215,6 +215,7 @@ class PriceRefreshModule:
             
             # Replace price placeholders in template
             new_name = template
+            old_name = guild.name
             for symbol, price in prices.items():
                 placeholder = f"{{{symbol}_price}}"
                 price_str = f"${price:.2f}"
@@ -224,11 +225,85 @@ class PriceRefreshModule:
             if new_name != guild.name:
                 await guild.edit(name=new_name)
                 logger.info(f"✅ Updated server name: {guild.name} → {new_name}")
+                
+                # Send lifecycle notification
+                await self.send_price_update_notification(guild_id, old_name, new_name, prices)
             
         except discord.Forbidden:
             logger.warning(f"No permission to edit guild {guild_id} name")
         except Exception as e:
             logger.error(f"❌ Server name update error: {e}")
+    
+    async def send_price_update_notification(self, guild_id: int, old_name: str, new_name: str, prices: Dict[str, float]):
+        """Send price update notification to lifecycle channel"""
+        try:
+            # Get lifecycle channel for the guild
+            lifecycle_channel = await self.get_lifecycle_channel(guild_id)
+            if not lifecycle_channel:
+                return
+            
+            # Create embed for price update
+            embed = discord.Embed(
+                title="💰 Server Name Price Update",
+                description="Cryptocurrency prices have been updated in the server name",
+                color=0x00d4ff,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            embed.add_field(
+                name="🏷️ Name Change",
+                value=f"**Previous:** `{old_name}`\n**Current:** `{new_name}`",
+                inline=False
+            )
+            
+            # Add price details
+            price_details = []
+            for symbol, price in prices.items():
+                crypto_name = symbol.upper()
+                price_details.append(f"**{crypto_name}:** ${price:.2f}")
+            
+            if price_details:
+                embed.add_field(
+                    name="📊 Current Prices",
+                    value="\n".join(price_details),
+                    inline=True
+                )
+            
+            embed.set_footer(
+                text="Price Refresh System • Auto-update every 3 minutes",
+                icon_url="https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/Money%20bag/3D/money_bag_3d.png"
+            )
+            
+            await lifecycle_channel.send(embed=embed)
+            logger.info(f"✅ Sent price update notification to lifecycle channel")
+            
+        except Exception as e:
+            logger.error(f"❌ Failed to send price update notification: {e}")
+    
+    async def get_lifecycle_channel(self, guild_id: int):
+        """Get lifecycle channel for a guild"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            # Get lifecycle channel ID from guild config
+            cur.execute("""
+                SELECT lifecycle_channel_id 
+                FROM guild_config 
+                WHERE guild_id = %s
+            """, (guild_id,))
+            
+            result = cur.fetchone()
+            conn.close()
+            
+            if result and result[0]:
+                channel = self.bot.get_channel(result[0])
+                return channel
+            
+        except Exception as e:
+            logger.error(f"❌ Error getting lifecycle channel: {e}")
+        
+        return None
     
     async def update_price_status(self, guild_id: int, prices: Dict[str, float]):
         """Update price status in database"""
