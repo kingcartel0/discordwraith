@@ -40,10 +40,6 @@ args = "Active Update Tracker"
 task = "workflow.run"
 args = "Enhanced Military Tracker"
 
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Military Detection Simulator"
-
 [[workflows.workflow]]
 name = "Website"
 author = "agent"
@@ -100,14 +96,6 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python enhanced_military_tracker.py"
-
-[[workflows.workflow]]
-name = "Military Detection Simulator"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python military_detection_simulator.py"
 
 [deployment]
 run = ["sh", "-c", "python bot.py"]
