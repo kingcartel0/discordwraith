@@ -282,22 +282,19 @@ class CityMonitorModule:
             if message_id:
                 try:
                     message = await channel.fetch_message(message_id)
-                    await message.edit(embed=embed)
+                    # Add persistent view to existing message
+                    from utils.persistent_views import PersistentCityMonitoringView
+                    view = PersistentCityMonitoringView()
+                    await message.edit(embed=embed, view=view)
                     logger.info(f"✅ Updated message {message_id}")
                     return
                 except discord.NotFound:
-                    logger.warning("Message not found, creating new one")
+                    logger.warning("Target message not found - will not create new message")
+                    return
             
-            # Create new message with persistent view
-            from utils.persistent_views import PersistentCityMonitoringView
-            view = PersistentCityMonitoringView()
-            
-            message = await channel.send(embed=embed, view=view)
-            await self.store_message_id(message.id)
-            
-            # Store persistent view in database
-            await self.store_persistent_view(message.id, channel.id)
-            logger.info(f"✅ Created new message {message.id} with persistent view")
+            # Do not create new messages - only update the specified target
+            logger.warning("Target message not accessible - no new message will be created")
+            return
             
         except Exception as e:
             logger.error(f"❌ Discord update error: {e}")
