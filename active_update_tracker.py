@@ -117,7 +117,7 @@ class ActiveUpdateTracker:
             cur.close()
             conn.close()
             
-            is_duplicate = result[0] > 0
+            is_duplicate = result['count'] > 0 if result else False
             
             if not is_duplicate:
                 await self.store_update_hash(source, update_hash)
@@ -759,33 +759,34 @@ class ActiveUpdateTracker:
             if not channels:
                 return
                 
-                callsign = flight.get('flight', {}).get('identification', {}).get('callsign', 'Unknown')
-                aircraft = flight.get('aircraft', {}).get('model', {}).get('text', 'Military Aircraft')
-                
-                embed = discord.Embed(
-                    title=f"✈️ Military Flight {flight_type.title()}",
-                    description=f"**{callsign}** - {aircraft}",
-                    color=0x2f3136,
-                    timestamp=datetime.now(timezone.utc)
-                )
-                
-                embed.add_field(
-                    name="🛫 Airport",
-                    value=airport,
-                    inline=True
-                )
-                
-                embed.add_field(
-                    name="🕐 Time",
-                    value=f"<t:{int(datetime.now().timestamp())}:R>",
-                    inline=True
-                )
-                
-                embed.set_footer(text="🎯 Military Flight Tracker")
+            callsign = flight.get('flight', {}).get('identification', {}).get('callsign', 'Unknown')
+            aircraft = flight.get('aircraft', {}).get('model', {}).get('text', 'Military Aircraft')
+            
+            embed = discord.Embed(
+                title=f"✈️ Military Flight {flight_type.title()}",
+                description=f"**{callsign}** - {aircraft}",
+                color=0x2f3136,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            embed.add_field(
+                name="🛫 Airport",
+                value=airport,
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🕐 Time",
+                value=f"<t:{int(datetime.now().timestamp())}:R>",
+                inline=True
+            )
+            
+            embed.set_footer(text="🎯 Military Flight Tracker")
                 
             # Send to both channels
             for channel in channels:
-                await channel.send(embed=embed)
+                if hasattr(channel, 'send'):
+                    await channel.send(embed=embed)
             logger.info(f"Sent military flight update to {len(channels)} channels")
                 
         except Exception as e:
@@ -807,7 +808,7 @@ class ActiveUpdateTracker:
             cur.close()
             conn.close()
             
-            return [(guild[0], guild[1]) for guild in guilds]
+            return [(guild['guild_id'], guild['updates_channel_id']) for guild in guilds]
             
         except Exception as e:
             logger.error(f"Error getting guilds with updates: {e}")
