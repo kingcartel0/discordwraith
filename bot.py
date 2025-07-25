@@ -1022,66 +1022,95 @@ async def on_ready():
     await asyncio.sleep(10)  # Reduced wait time for faster testing
     await sync_slash_commands_with_backoff()
 
+# Global variable to store join messages for deletion after banning
+join_message_cache = {}
+
 @bot.event
 async def on_member_remove(member):
-    """Auto-ban users who leave the server"""
+    """Auto-ban users who leave the server and delete their join logs"""
     try:
         guild = member.guild
         
+        logger.info(f"🚨 MEMBER LEFT: {member} (ID: {member.id}) from {guild.name} - TRIGGERING AUTO-BAN")
+        
         # Check if bot has ban permissions
         if not guild.me.guild_permissions.ban_members:
-            logger.warning(f"Cannot auto-ban {member} from {guild.name} - missing ban permissions")
+            logger.warning(f"❌ Cannot auto-ban {member} from {guild.name} - missing ban permissions")
             return
         
         # Check if member is a bot (optional: skip banning bots)
         if member.bot:
-            logger.info(f"Skipping auto-ban for bot {member} in {guild.name}")
+            logger.info(f"⚙️ Skipping auto-ban for bot {member} in {guild.name}")
             return
         
         # Ban the user who left
-        await guild.ban(
-            member, 
-            reason="Auto-ban: User left the server",
-            delete_message_days=0  # Don't delete their messages
-        )
-        
-        logger.info(f"🔨 Auto-banned {member} (ID: {member.id}) from {guild.name} for leaving the server")
-        
-        # Send notification to configured channels if available
         try:
-            # Try to send to a logs channel or admin channel
-            for channel in guild.text_channels:
-                if any(keyword in channel.name.lower() for keyword in ['log', 'admin', 'mod', 'staff']):
-                    embed = discord.Embed(
-                        title="🔨 Auto-Ban Executed",
-                        description=f"**User:** {member.mention} ({member})\n**Reason:** Left the server\n**Action:** Automatically banned",
-                        color=0xFF4444,
-                        timestamp=discord.utils.utcnow()
-                    )
-                    embed.add_field(
-                        name="User Details",
-                        value=f"**ID:** {member.id}\n**Account Created:** {member.created_at.strftime('%B %d, %Y')}\n**Joined Server:** {member.joined_at.strftime('%B %d, %Y') if member.joined_at else 'Unknown'}",
-                        inline=False
-                    )
-                    await channel.send(embed=embed)
-                    break
-        except Exception as log_error:
-            logger.warning(f"Failed to send auto-ban notification: {log_error}")
+            await guild.ban(
+                member, 
+                reason="Auto-ban: User left the server without verification",
+                delete_message_days=1  # Delete their messages from the last day
+            )
+            
+            logger.info(f"🔨 AUTO-BAN SUCCESSFUL: {member} (ID: {member.id}) banned from {guild.name}")
+            
+            # Delete join log messages if they exist
+            user_id = member.id
+            if user_id in join_message_cache:
+                try:
+                    join_message = join_message_cache[user_id]
+                    if hasattr(join_message, 'delete'):
+                        await join_message.delete()
+                        logger.info(f"🗑️ Deleted join log for banned user {member}")
+                    del join_message_cache[user_id]
+                except Exception as delete_error:
+                    logger.warning(f"Failed to delete join log for {member}: {delete_error}")
+            
+            # Send notification to configured channels
+            try:
+                # Try to send to a logs channel or admin channel
+                for channel in guild.text_channels:
+                    if any(keyword in channel.name.lower() for keyword in ['log', 'admin', 'mod', 'staff']):
+                        embed = discord.Embed(
+                            title="🔨 AUTO-BAN EXECUTED",
+                            description=f"**User:** {member.mention} ({member})\n**User ID:** {member.id}\n**Reason:** Left server without verification\n**Action:** Automatically banned and join logs deleted",
+                            color=0xFF4444,
+                            timestamp=discord.utils.utcnow()
+                        )
+                        embed.add_field(
+                            name="📊 User Details",
+                            value=f"**Account Created:** {member.created_at.strftime('%B %d, %Y')}\n**Joined Server:** {member.joined_at.strftime('%B %d, %Y') if member.joined_at else 'Unknown'}\n**Time in Server:** {(discord.utils.utcnow() - member.joined_at).days if member.joined_at else 'Unknown'} days",
+                            inline=False
+                        )
+                        embed.add_field(
+                            name="⚡ Actions Taken",
+                            value="• User permanently banned\n• Join logs automatically deleted\n• Message history purged (1 day)",
+                            inline=False
+                        )
+                        embed.set_footer(text="CARTEL Auto-Moderation System")
+                        await channel.send(embed=embed)
+                        break
+            except Exception as log_error:
+                logger.warning(f"Failed to send auto-ban notification: {log_error}")
+                
+        except discord.Forbidden:
+            logger.error(f"❌ FORBIDDEN: Cannot ban {member} from {guild.name} - insufficient permissions")
+        except discord.HTTPException as e:
+            logger.error(f"❌ HTTP ERROR: Failed to ban {member} from {guild.name}: {e}")
         
-    except discord.Forbidden:
-        logger.warning(f"Cannot auto-ban {member} from {guild.name} - insufficient permissions")
-    except discord.HTTPException as e:
-        logger.error(f"Failed to auto-ban {member} from {guild.name}: {e}")
     except Exception as e:
-        logger.error(f"Error in auto-ban system for {member} in {guild.name}: {e}")
+        logger.error(f"❌ CRITICAL ERROR in auto-ban system for {member} in {guild.name}: {e}")
+        import traceback
+        traceback.print_exc()
 
 @bot.event
 async def on_member_join(member):
-    """Send welcome DM to new users with verification warning"""
+    """Send welcome DM to new users with verification warning and log join"""
     try:
         # Skip bots
         if member.bot:
             return
+        
+        logger.info(f"👋 NEW MEMBER JOINED: {member} (ID: {member.id}) in {member.guild.name}")
         
         # Create warning embed
         embed = discord.Embed(
@@ -1091,64 +1120,76 @@ async def on_member_join(member):
         )
         
         embed.add_field(
-            name="⚠️ IMPORTANT: Verification Required",
-            value="You must verify your Star Citizen account to remain in this server. Users who leave without verifying will be automatically banned.",
+            name="⚠️ CRITICAL: Verification Required",
+            value="You MUST verify your Star Citizen account to remain in this server. Users who leave without verifying will be AUTOMATICALLY BANNED.",
             inline=False
         )
         
         embed.add_field(
             name="🔐 How to Verify",
-            value="Use the `/verify` command in the server with your RSI handle to start the verification process.",
+            value="Use the `/verify` command in the server with your RSI handle to start verification.",
             inline=False
         )
         
         embed.add_field(
             name="🛡️ Auto-Ban Policy",
-            value="**WARNING:** If you leave the server without completing verification, you will be automatically banned and cannot rejoin.",
+            value="**⚠️ WARNING:** If you leave the server without completing verification, you will be automatically banned and permanently cannot rejoin.",
             inline=False
         )
         
         embed.add_field(
-            name="📋 What You Need",
-            value="• Your Star Citizen RSI handle\n• Access to edit your RSI profile\n• Membership in a Star Citizen organization",
+            name="📋 Requirements",
+            value="• Valid Star Citizen RSI handle\n• Access to edit your RSI profile\n• Star Citizen organization membership",
             inline=False
         )
         
-        embed.set_footer(text="CARTEL • Star Citizen Organization • discord.gg/cartel")
+        embed.set_footer(text="CARTEL • Star Citizen Organization • Auto-Ban Enabled")
         embed.set_thumbnail(url="https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/71240/69ee8c96b4393004bac16ace63b22eef4b2bb15b.jpg")
         
         # Send DM to user
         try:
             await member.send(embed=embed)
-            logger.info(f"📨 Sent verification warning DM to {member} (ID: {member.id}) who joined {member.guild.name}")
+            logger.info(f"📨 VERIFICATION WARNING DM SENT to {member} (ID: {member.id})")
         except discord.Forbidden:
-            logger.warning(f"Cannot send DM to {member} - DMs disabled")
+            logger.warning(f"Cannot send DM to {member} - DMs disabled, using channel fallback")
             # Try to send in a welcome channel as fallback
             for channel in member.guild.text_channels:
-                if any(keyword in channel.name.lower() for keyword in ['welcome', 'general', 'entry']):
-                    welcome_msg = f"{member.mention} Welcome! Please check your DMs for important verification instructions. Use `/verify` to start verification."
+                if any(keyword in channel.name.lower() for keyword in ['welcome', 'general', 'entry', 'gate']):
+                    welcome_msg = f"🚨 {member.mention} **URGENT:** Check your DMs for verification requirements! Use `/verify` to avoid auto-ban. Leaving without verification = permanent ban."
                     await channel.send(welcome_msg)
                     break
         except Exception as dm_error:
             logger.error(f"Error sending welcome DM to {member}: {dm_error}")
         
-        # Log the join for administrators
+        # Log the join for administrators and store for potential deletion
         try:
             for channel in member.guild.text_channels:
                 if any(keyword in channel.name.lower() for keyword in ['log', 'admin', 'mod', 'staff']):
                     log_embed = discord.Embed(
                         title="👋 New Member Joined",
-                        description=f"**User:** {member.mention} ({member})\n**Account Created:** {member.created_at.strftime('%B %d, %Y')}\n**Action:** Verification warning DM sent",
+                        description=f"**User:** {member.mention} ({member})\n**User ID:** {member.id}\n**Account Created:** {member.created_at.strftime('%B %d, %Y')}\n**Action:** Verification warning DM sent",
                         color=0x00FF00,
                         timestamp=discord.utils.utcnow()
                     )
-                    await channel.send(embed=log_embed)
+                    log_embed.add_field(
+                        name="⚠️ Auto-Ban Warning",
+                        value="This user will be automatically banned if they leave without verification. Join log will be deleted upon ban.",
+                        inline=False
+                    )
+                    join_log_message = await channel.send(embed=log_embed)
+                    
+                    # Store the join log message for potential deletion
+                    global join_message_cache
+                    join_message_cache[member.id] = join_log_message
+                    logger.info(f"📋 Join log stored for {member} - will auto-delete if user leaves")
                     break
         except Exception as log_error:
             logger.warning(f"Failed to send join notification: {log_error}")
         
     except Exception as e:
         logger.error(f"Error in welcome DM system for {member}: {e}")
+        import traceback
+        traceback.print_exc()
 
 async def delayed_command_sync():
     """Sync commands after rate limit resolves"""
@@ -1504,26 +1545,48 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             ticket_system = None
 
         # Initialize and start update tracking systems
+        global sc_update_tracker, lunar_client_tracker, sc_devtracker, enhanced_lunar_tracker
         try:
-            global sc_update_tracker, lunar_client_tracker, sc_devtracker
             
             # Star Citizen Update Tracker
-            sc_update_tracker = SCUpdateTracker(bot)
-            await sc_update_tracker.initialize()
-            asyncio.create_task(sc_update_tracker.start_monitoring())
-            logger.info("Star Citizen Update Tracker started - monitoring Comm-Links, Events, Ships, Status")
+            try:
+                from utils.sc_update_tracker import SCUpdateTracker
+                sc_update_tracker = SCUpdateTracker(bot)
+                await sc_update_tracker.initialize()
+                asyncio.create_task(sc_update_tracker.start_monitoring())
+                logger.info("✅ Star Citizen Update Tracker started - monitoring Comm-Links, Events, Ships, Status")
+            except Exception as sc_error:
+                logger.warning(f"Star Citizen Update Tracker failed to start: {sc_error}")
             
-            # Lunar Client Update Tracker  
-            lunar_client_tracker = LunarClientTracker(bot)
-            await lunar_client_tracker.initialize()
-            asyncio.create_task(lunar_client_tracker.start_monitoring())
-            logger.info("Lunar Client Update Tracker started - monitoring Releases, Commits, Versions, Docs")
+            # Enhanced Lunar Client Update Tracker  
+            try:
+                from utils.enhanced_lunar_tracker import EnhancedLunarTracker
+                enhanced_lunar_tracker = EnhancedLunarTracker(bot)
+                await enhanced_lunar_tracker.initialize()
+                asyncio.create_task(enhanced_lunar_tracker.start_monitoring())
+                logger.info("✅ Enhanced Lunar Client Tracker started - monitoring Store, Releases, API, Status")
+            except Exception as lunar_error:
+                logger.warning(f"Enhanced Lunar Client Tracker failed to start: {lunar_error}")
+            
+            # Fallback Lunar Client Update Tracker
+            try:
+                from utils.lunar_client_tracker import LunarClientTracker
+                lunar_client_tracker = LunarClientTracker(bot)
+                await lunar_client_tracker.initialize()
+                asyncio.create_task(lunar_client_tracker.start_monitoring())
+                logger.info("✅ Lunar Client Update Tracker started - monitoring Releases, Commits, Versions, Docs")
+            except Exception as lunar_fallback_error:
+                logger.warning(f"Fallback Lunar Client Tracker failed to start: {lunar_fallback_error}")
             
             # Star Citizen Developer Tracker
-            sc_devtracker = SCDevTracker(bot)
-            await sc_devtracker.initialize()
-            asyncio.create_task(sc_devtracker.start_monitoring())
-            logger.info("Star Citizen Developer Tracker started - monitoring RSI Spectrum, Reddit, Twitter")
+            try:
+                from utils.sc_devtracker import SCDevTracker
+                sc_devtracker = SCDevTracker(bot)
+                await sc_devtracker.initialize()
+                asyncio.create_task(sc_devtracker.start_monitoring())
+                logger.info("✅ Star Citizen Developer Tracker started - monitoring RSI Spectrum, Reddit, Twitter")
+            except Exception as dev_error:
+                logger.warning(f"Star Citizen Developer Tracker failed to start: {dev_error}")
             
             # Add button to specific message as requested
             try:
@@ -1568,7 +1631,6 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             
             # Initialize Enhanced Lunar Client Tracker
             from utils.enhanced_lunar_tracker import EnhancedLunarTracker
-            global enhanced_lunar_tracker
             enhanced_lunar_tracker = EnhancedLunarTracker(bot)
             await enhanced_lunar_tracker.initialize()
             asyncio.create_task(enhanced_lunar_tracker.start_monitoring())
