@@ -24,6 +24,9 @@ class EnhancedMilitaryTracker:
         self.check_count = 0
         self.last_notifications = {}
         
+        # API configuration
+        self.rapid_api_key = os.getenv('RAPID_API_KEY')
+        
         # Military callsign patterns (comprehensive)
         self.military_patterns = [
             'TORCH', 'SABRE', 'STEEL', 'THUNDER', 'LIGHTNING', 'STORM',
@@ -32,7 +35,7 @@ class EnhancedMilitaryTracker:
             'BULL', 'RAGE', 'FURY', 'BLADE', 'SWORD', 'LANCE',
             'SPEAR', 'ARROW', 'DART', 'BOLT', 'FLASH', 'BLAZE',
             'FIRE', 'FLAME', 'BURN', 'ROCK', 'STONE', 'IRON',
-            'STEEL', 'METAL', 'GOLD', 'SILVER'
+            'STEEL', 'METAL', 'GOLD', 'SILVER', 'THUNDER', 'STORM'
         ]
         
         # Military base codes and locations
@@ -264,6 +267,179 @@ class EnhancedMilitaryTracker:
         
         return base_activity
     
+    async def check_adsb_exchange(self) -> List[Dict]:
+        """Check ADS-B Exchange for military aircraft via RapidAPI"""
+        military_aircraft = []
+        
+        if not self.rapid_api_key:
+            logger.warning("RapidAPI key not configured for ADS-B Exchange")
+            return military_aircraft
+        
+        try:
+            session = await self.get_session()
+            
+            # ADS-B Exchange API via RapidAPI
+            url = "https://adsbexchange-com1.p.rapidapi.com/v2/mil/"
+            headers = {
+                "X-RapidAPI-Key": self.rapid_api_key,
+                "X-RapidAPI-Host": "adsbexchange-com1.p.rapidapi.com"
+            }
+            
+            async with session.get(url, headers=headers, timeout=30) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    if data.get('ac'):  # Aircraft list
+                        for aircraft in data['ac']:
+                            if aircraft.get('call'):  # Has callsign
+                                aircraft_data = {
+                                    'icao24': aircraft.get('hex', 'Unknown'),
+                                    'callsign': aircraft.get('call', '').strip(),
+                                    'latitude': aircraft.get('lat'),
+                                    'longitude': aircraft.get('lon'),
+                                    'baro_altitude': aircraft.get('alt_baro'),
+                                    'geo_altitude': aircraft.get('alt_geom'),
+                                    'velocity': aircraft.get('gs'),  # Ground speed
+                                    'true_track': aircraft.get('track'),
+                                    'vertical_rate': aircraft.get('baro_rate'),
+                                    'squawk': aircraft.get('squawk'),
+                                    'category': aircraft.get('category', 'Military'),
+                                    'source': 'ADS-B Exchange',
+                                    'aircraft_type': self.identify_aircraft_type(aircraft.get('call', '')),
+                                    'flight_status': 'Military Operations',
+                                    'geographical_area': self.get_geographical_area(aircraft.get('lat'), aircraft.get('lon'))
+                                }
+                                military_aircraft.append(aircraft_data)
+                    
+                    logger.info(f"ADS-B Exchange: Found {len(military_aircraft)} military aircraft")
+                    
+                elif response.status == 429:
+                    logger.warning("ADS-B Exchange rate limited")
+                    return None
+                else:
+                    logger.warning(f"ADS-B Exchange API returned status {response.status}")
+                    
+        except Exception as e:
+            logger.error(f"Error checking ADS-B Exchange: {e}")
+        
+        return military_aircraft
+    
+    async def check_flightradar24(self) -> List[Dict]:
+        """Check FlightRadar24 for military aircraft"""
+        military_aircraft = []
+        
+        try:
+            session = await self.get_session()
+            
+            # FlightRadar24 public endpoint (limited data)
+            url = "https://data-live.flightradar24.com/zones/fcgi/feed.js?bounds=50,-125,25,-66&faa=1&satellite=1&mlat=1&flarm=1&adsb=1&gnd=1&air=1&vehicles=1&estimated=1&maxage=14400&gliders=1&stats=1"
+            
+            async with session.get(url, timeout=30) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    for key, aircraft in data.items():
+                        if isinstance(aircraft, list) and len(aircraft) > 10:
+                            callsign = aircraft[16] if len(aircraft) > 16 else None
+                            if callsign and self.is_military_callsign(str(callsign)):
+                                aircraft_data = {
+                                    'icao24': key,
+                                    'callsign': str(callsign).strip(),
+                                    'latitude': aircraft[1],
+                                    'longitude': aircraft[2],
+                                    'true_track': aircraft[3],
+                                    'baro_altitude': aircraft[4],
+                                    'velocity': aircraft[5],
+                                    'vertical_rate': aircraft[15] if len(aircraft) > 15 else None,
+                                    'origin_country': aircraft[11] if len(aircraft) > 11 else None,
+                                    'source': 'FlightRadar24',
+                                    'aircraft_type': self.identify_aircraft_type(str(callsign)),
+                                    'flight_status': self.determine_flight_status_fr24(aircraft),
+                                    'geographical_area': self.get_geographical_area(aircraft[1], aircraft[2])
+                                }
+                                military_aircraft.append(aircraft_data)
+                    
+                    logger.info(f"FlightRadar24: Found {len(military_aircraft)} military aircraft")
+                    
+                elif response.status == 429:
+                    logger.warning("FlightRadar24 rate limited")
+                    return None
+                    
+        except Exception as e:
+            logger.error(f"Error checking FlightRadar24: {e}")
+        
+        return military_aircraft
+    
+    async def check_aviation_stack(self) -> List[Dict]:
+        """Check Aviation Stack API for military flights"""
+        military_aircraft = []
+        
+        try:
+            session = await self.get_session()
+            
+            # Aviation Stack API (requires API key from environment)
+            api_key = os.getenv('AVIATION_STACK_API_KEY')
+            if not api_key:
+                logger.debug("Aviation Stack API key not configured")
+                return military_aircraft
+            
+            url = f"http://api.aviationstack.com/v1/flights?access_key={api_key}&limit=100"
+            
+            async with session.get(url, timeout=30) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    if data.get('data'):
+                        for flight in data['data']:
+                            flight_iata = flight.get('flight', {}).get('iata', '')
+                            flight_icao = flight.get('flight', {}).get('icao', '')
+                            
+                            # Check both IATA and ICAO codes for military patterns
+                            if (flight_iata and self.is_military_callsign(flight_iata)) or \
+                               (flight_icao and self.is_military_callsign(flight_icao)):
+                                
+                                callsign = flight_icao or flight_iata
+                                live_data = flight.get('live', {})
+                                
+                                aircraft_data = {
+                                    'icao24': flight.get('flight', {}).get('icao', 'Unknown'),
+                                    'callsign': callsign,
+                                    'latitude': live_data.get('latitude'),
+                                    'longitude': live_data.get('longitude'),
+                                    'baro_altitude': live_data.get('altitude'),
+                                    'velocity': live_data.get('speed_horizontal'),
+                                    'true_track': live_data.get('direction'),
+                                    'aircraft_type': flight.get('aircraft', {}).get('iata', 'Military'),
+                                    'departure': flight.get('departure', {}).get('airport', 'Unknown'),
+                                    'arrival': flight.get('arrival', {}).get('airport', 'Unknown'),
+                                    'source': 'Aviation Stack',
+                                    'flight_status': flight.get('flight_status', 'Unknown'),
+                                    'geographical_area': self.get_geographical_area(live_data.get('latitude'), live_data.get('longitude'))
+                                }
+                                military_aircraft.append(aircraft_data)
+                    
+                    logger.info(f"Aviation Stack: Found {len(military_aircraft)} military flights")
+                    
+                elif response.status == 429:
+                    logger.warning("Aviation Stack rate limited")
+                    return None
+                    
+        except Exception as e:
+            logger.error(f"Error checking Aviation Stack: {e}")
+        
+        return military_aircraft
+    
+    def determine_flight_status_fr24(self, aircraft_data) -> str:
+        """Determine flight status for FlightRadar24 data"""
+        if len(aircraft_data) > 4:
+            altitude = aircraft_data[4]
+            if altitude and altitude < 1000:
+                return 'Low Level Operations'
+            elif altitude and altitude > 35000:
+                return 'High Altitude Mission'
+        
+        return 'Active Military Flight'
+    
     async def is_duplicate_detection(self, aircraft_id: str) -> bool:
         """Check if we've already reported this aircraft recently"""
         current_time = datetime.now()
@@ -441,47 +617,83 @@ class EnhancedMilitaryTracker:
             logger.error(f"Error sending military notification: {e}")
     
     async def run_monitoring_cycle(self):
-        """Run a complete monitoring cycle"""
+        """Run a complete monitoring cycle with multiple APIs"""
         try:
             self.check_count += 1
             logger.info(f"Starting military flight monitoring cycle #{self.check_count}")
             
             successful_requests = 0
+            all_detections = []
             
-            # Check OpenSky for military callsigns
+            # API rotation strategy to avoid overwhelming any single source
+            api_cycle = self.check_count % 4
+            
+            # Always check OpenSky (primary source)
             military_aircraft = await self.check_opensky_military()
-            
-            if military_aircraft is not None:  # None indicates rate limit, [] indicates no data
+            if military_aircraft is not None:
                 successful_requests += 1
-                for aircraft in military_aircraft:
-                    aircraft_id = f"{aircraft['callsign']}_{aircraft['icao24']}"
-                    if not await self.is_duplicate_detection(aircraft_id):
-                        await self.send_military_notification(aircraft, 'military_pattern')
+                all_detections.extend(military_aircraft)
+                logger.info(f"OpenSky: {len(military_aircraft)} detections")
             
-            # Check base activity (every other cycle to reduce load)
-            if self.check_count % 2 == 0:
+            # Rotate through additional APIs
+            if api_cycle == 0 and self.rapid_api_key:
+                # Check ADS-B Exchange via RapidAPI
+                adsb_aircraft = await self.check_adsb_exchange()
+                if adsb_aircraft is not None:
+                    successful_requests += 1
+                    all_detections.extend(adsb_aircraft)
+                    logger.info(f"ADS-B Exchange: {len(adsb_aircraft)} detections")
+            
+            elif api_cycle == 1:
+                # Check FlightRadar24
+                fr24_aircraft = await self.check_flightradar24()
+                if fr24_aircraft is not None:
+                    successful_requests += 1
+                    all_detections.extend(fr24_aircraft)
+                    logger.info(f"FlightRadar24: {len(fr24_aircraft)} detections")
+            
+            elif api_cycle == 2:
+                # Check Aviation Stack
+                avstack_aircraft = await self.check_aviation_stack()
+                if avstack_aircraft is not None:
+                    successful_requests += 1
+                    all_detections.extend(avstack_aircraft)
+                    logger.info(f"Aviation Stack: {len(avstack_aircraft)} detections")
+            
+            elif api_cycle == 3:
+                # Check base activity
                 base_activity = await self.check_base_activity()
-                
                 if base_activity is not None:
                     successful_requests += 1
-                    for aircraft in base_activity:
-                        aircraft_id = f"{aircraft['callsign']}_{aircraft['base_code']}"
-                        if not await self.is_duplicate_detection(aircraft_id):
-                            await self.send_military_notification(aircraft, 'base_activity')
+                    all_detections.extend(base_activity)
+                    logger.info(f"Base Activity: {len(base_activity)} detections")
             
-            # Send status update every 20 cycles (40 minutes) or when APIs are working
+            # Process all detections and send notifications
+            sent_notifications = 0
+            for aircraft in all_detections:
+                aircraft_id = f"{aircraft['callsign']}_{aircraft.get('icao24', 'unknown')}"
+                if not await self.is_duplicate_detection(aircraft_id):
+                    detection_type = 'base_activity' if aircraft.get('base_name') else 'military_pattern'
+                    await self.send_military_notification(aircraft, detection_type)
+                    sent_notifications += 1
+            
+            # Send status update every 20 cycles or when we have successful detections
             if self.check_count % 20 == 0 or (successful_requests > 0 and self.check_count % 10 == 0):
-                await self.send_status_update()
+                await self.send_status_update(api_summary={
+                    'total_apis': successful_requests,
+                    'total_detections': len(all_detections),
+                    'notifications_sent': sent_notifications
+                })
             
-            logger.info(f"Completed monitoring cycle #{self.check_count} - {successful_requests} successful API calls")
+            logger.info(f"Completed monitoring cycle #{self.check_count} - {successful_requests} APIs, {len(all_detections)} detections, {sent_notifications} notifications")
             
-            return successful_requests > 0  # Return True if any APIs worked
+            return successful_requests > 0
             
         except Exception as e:
             logger.error(f"Error in monitoring cycle: {e}")
             return False
     
-    async def send_status_update(self):
+    async def send_status_update(self, api_summary=None):
         """Send status update to lifecycle channel"""
         try:
             guild = self.bot.get_guild(872042429472178208)
