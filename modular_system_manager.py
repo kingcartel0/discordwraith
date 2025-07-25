@@ -75,19 +75,28 @@ class ModularSystemManager:
                     for task in tasks:
                         task.add_done_callback(lambda t: logger.error(f"🚨 City monitor task ended: {t.exception()}"))
             
-            # Start price refresh
+            # Start price refresh with enhanced error handling
             if 'price_refresh' in self.modules:
                 try:
+                    logger.info("💰 Attempting to start price refresh module...")
                     task = await self.modules['price_refresh'].start()
                     if task:
                         self.tasks['price_refresh'] = task
-                        logger.info("✅ Price refresh task started")
+                        logger.info("✅ Price refresh task started successfully")
                         # Keep reference to prevent garbage collection
-                        task.add_done_callback(lambda t: logger.error(f"🚨 Price refresh task ended: {t.exception()}") if t.exception() else None)
+                        task.add_done_callback(lambda t: logger.error(f"🚨 Price refresh task ended: {t.exception()}") if t.exception() else logger.info("Price refresh task completed normally"))
                     else:
-                        logger.warning("⚠️ Price refresh task not created")
+                        logger.error("❌ Price refresh task not created - module.start() returned None")
+                        # Try to manually create the task
+                        if hasattr(self.modules['price_refresh'], 'refresh_loop'):
+                            logger.info("💰 Manually creating price refresh task...")
+                            manual_task = asyncio.create_task(self.modules['price_refresh'].refresh_loop())
+                            self.tasks['price_refresh'] = manual_task
+                            logger.info("✅ Manual price refresh task created")
                 except Exception as e:
                     logger.error(f"❌ Failed to start price refresh: {e}")
+                    import traceback
+                    logger.error(f"❌ Price refresh error details: {traceback.format_exc()}")
             
             # Configure CARTEL guild for price refresh
             if 'price_refresh' in self.modules:
