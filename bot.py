@@ -2069,6 +2069,14 @@ async def initialize_premium_tickets():
         
         logger.info("✅ Leaderboard system with event tracking initialized")
         
+        # Integrate direct commands to bypass rate limiting
+        try:
+            from direct_command_fix import integrate_direct_commands
+            integrate_direct_commands(bot)
+            logger.info("✅ Direct command integration successful - bypassing rate limits")
+        except Exception as e:
+            logger.warning(f"Direct command integration failed: {e}")
+        
         # Add persistent button commands
         from utils.persistent_button_commands import PersistentButtonCommands
         persistent_commands = PersistentButtonCommands(bot)
