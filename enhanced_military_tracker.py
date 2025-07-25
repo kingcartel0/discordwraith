@@ -544,13 +544,23 @@ class EnhancedMilitaryTracker:
             async with session.get(url, headers=headers, timeout=timeout) as response:
                 if response.status == 200:
                     data = await response.json()
+                    logger.info(f"ADS-B Exchange response: {len(data.get('ac', []))} total aircraft")
                     
                     if data.get('ac'):  # Aircraft list
+                        sample_callsigns = []
+                        for i, aircraft in enumerate(data['ac'][:10]):  # Sample first 10 for debugging
+                            if aircraft.get('call'):
+                                sample_callsigns.append(aircraft.get('call', '').strip())
+                        
+                        logger.info(f"Sample callsigns from premium military endpoint: {sample_callsigns}")
+                        
                         for aircraft in data['ac']:
                             if aircraft.get('call'):  # Has callsign
+                                callsign = aircraft.get('call', '').strip()
+                                
                                 aircraft_data = {
                                     'icao24': aircraft.get('hex', 'Unknown'),
-                                    'callsign': aircraft.get('call', '').strip(),
+                                    'callsign': callsign,
                                     'latitude': aircraft.get('lat'),
                                     'longitude': aircraft.get('lon'),
                                     'baro_altitude': aircraft.get('alt_baro'),
@@ -560,24 +570,38 @@ class EnhancedMilitaryTracker:
                                     'vertical_rate': aircraft.get('baro_rate'),
                                     'squawk': aircraft.get('squawk'),
                                     'category': aircraft.get('category', 'Military'),
-                                    'source': 'ADS-B Exchange'
+                                    'source': 'ADS-B Exchange (Premium)'
                                 }
                                 
-                                # Get aircraft type and image
-                                aircraft_identification = self.identify_aircraft_type(aircraft.get('call', ''), aircraft_data)
-                                
-                                # Skip unverified training aircraft (returns None)
-                                if aircraft_identification is None:
-                                    continue
+                                # Since this is the premium military endpoint, trust the data
+                                # but still apply our callsign verification for relevance
+                                if self.is_military_callsign(callsign):
+                                    aircraft_identification = self.identify_aircraft_type(callsign, aircraft_data)
                                     
-                                aircraft_type, aircraft_image = aircraft_identification
-                                aircraft_data.update({
-                                    'aircraft_type': aircraft_type,
-                                    'aircraft_image': aircraft_image,
-                                    'flight_status': 'Military Operations',
-                                    'geographical_area': self.get_geographical_area(aircraft.get('lat'), aircraft.get('lon'))
-                                })
-                                military_aircraft.append(aircraft_data)
+                                    if aircraft_identification is not None:
+                                        aircraft_type, aircraft_image = aircraft_identification
+                                        aircraft_data.update({
+                                            'aircraft_type': aircraft_type,
+                                            'aircraft_image': aircraft_image,
+                                            'flight_status': 'Military Operations',
+                                            'geographical_area': self.get_geographical_area(aircraft.get('lat'), aircraft.get('lon'))
+                                        })
+                                        military_aircraft.append(aircraft_data)
+                                        logger.info(f"Added premium military aircraft: {callsign}")
+                                    else:
+                                        # Even if type unknown, include from premium military endpoint
+                                        aircraft_data.update({
+                                            'aircraft_type': 'Military Aircraft (Premium)',
+                                            'aircraft_image': 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg',
+                                            'flight_status': 'Military Operations',
+                                            'geographical_area': self.get_geographical_area(aircraft.get('lat'), aircraft.get('lon'))
+                                        })
+                                        military_aircraft.append(aircraft_data)
+                                        logger.info(f"Added unknown type premium military: {callsign}")
+                                else:
+                                    logger.info(f"Skipped non-military callsign from premium endpoint: {callsign}")
+                    else:
+                        logger.warning("ADS-B Exchange returned no aircraft data")
                     
                     logger.info(f"ADS-B Exchange: Found {len(military_aircraft)} military aircraft")
                     
@@ -929,23 +953,28 @@ class EnhancedMilitaryTracker:
             successful_requests = 0
             all_detections = []
             
-            # API rotation strategy to avoid overwhelming any single source
+            # API rotation strategy with premium priority
             api_cycle = self.check_count % 4
             
-            # Always check OpenSky (primary source)
-            military_aircraft = await self.check_opensky_military()
-            if military_aircraft is not None:
-                successful_requests += 1
-                all_detections.extend(military_aircraft)
-                logger.info(f"OpenSky: {len(military_aircraft)} detections")
-            
-            # Always check ADS-B Exchange since we have paid access
+            # Prioritize ADS-B Exchange premium API when available
             if self.adsb_exchange_key:
+                logger.info("Using premium ADS-B Exchange API as primary source")
                 adsb_aircraft = await self.check_adsb_exchange()
                 if adsb_aircraft is not None:
                     successful_requests += 1
                     all_detections.extend(adsb_aircraft)
-                    logger.info(f"ADS-B Exchange: {len(adsb_aircraft)} detections")
+                    logger.info(f"ADS-B Exchange (Premium): {len(adsb_aircraft)} detections")
+                else:
+                    logger.warning("ADS-B Exchange premium API failed, falling back to OpenSky")
+            
+            # Use OpenSky as primary or fallback source
+            if not self.adsb_exchange_key or len(all_detections) == 0:
+                military_aircraft = await self.check_opensky_military()
+                if military_aircraft is not None:
+                    successful_requests += 1
+                    all_detections.extend(military_aircraft)
+                    source_type = "fallback" if self.adsb_exchange_key else "primary"
+                    logger.info(f"OpenSky ({source_type}): {len(military_aircraft)} detections")
             
             # Rotate through other additional APIs
             if api_cycle == 0:
