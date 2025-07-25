@@ -304,6 +304,19 @@ class EnhancedMilitaryTracker:
         
         embed.set_footer(text="🎯 Enhanced Military Tracker v4.0 - Detection Analytics")
         return embed
+
+    async def send_analytics_report(self):
+        """Send analytics report to council channel"""
+        try:
+            guild = self.bot.get_guild(872042429472178208)
+            if guild:
+                council_channel = guild.get_channel(1328948377810894858)  # council-decrees
+                if council_channel:
+                    report_embed = await self.generate_analytics_report()
+                    await council_channel.send(embed=report_embed)
+                    logger.info("📊 Sent analytics report to council-decrees")
+        except Exception as e:
+            logger.error(f"Error sending analytics report: {e}")
     
     def determine_flight_status(self, state) -> str:
         """Determine flight status based on aircraft data"""
