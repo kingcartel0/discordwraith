@@ -136,6 +136,9 @@ class CityMonitorModule:
         
         logger.info("✅ City monitor started with rotation and update loops")
         
+        # Send startup notification
+        await self.send_city_notification("startup", "City monitoring is now active")
+        
         # Return tasks for management
         return rotation_task, update_task
     
@@ -173,6 +176,10 @@ class CityMonitorModule:
         """Rotate to next city"""
         old_city = self.cities[self.current_city_index]['name']
         self.current_city_index = (self.current_city_index + 1) % len(self.cities)
+        new_city = self.cities[self.current_city_index]['name']
+        
+        # Send city rotation notification to lifecycle channel
+        await self.send_city_notification("rotation", f"Rotated from {old_city} to {new_city}")
         new_city = self.cities[self.current_city_index]['name']
         
         # Update database
