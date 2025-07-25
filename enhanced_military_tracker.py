@@ -10,7 +10,7 @@ import aiohttp
 import logging
 import os
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Optional
 
 # Configure logging
@@ -26,6 +26,24 @@ class EnhancedMilitaryTracker:
         
         # API configuration
         self.rapid_api_key = os.getenv('RAPID_API_KEY')
+        
+        # Detection analytics tracking
+        self.analytics = {
+            'total_api_calls': 0,
+            'total_detections': 0,
+            'total_notifications_sent': 0,
+            'api_performance': {
+                'OpenSky Network': {'calls': 0, 'detections': 0, 'rate_limited': 0, 'errors': 0, 'last_detection': None},
+                'ADS-B Exchange': {'calls': 0, 'detections': 0, 'rate_limited': 0, 'errors': 0, 'last_detection': None},
+                'FlightRadar24': {'calls': 0, 'detections': 0, 'rate_limited': 0, 'errors': 0, 'last_detection': None},
+                'Aviation Stack': {'calls': 0, 'detections': 0, 'rate_limited': 0, 'errors': 0, 'last_detection': None},
+                'Base Activity Monitor': {'calls': 0, 'detections': 0, 'rate_limited': 0, 'errors': 0, 'last_detection': None}
+            },
+            'recent_detections': [],
+            'notification_history': [],
+            'start_time': datetime.now(timezone.utc).isoformat(),
+            'cycle_count': 0
+        }
         
         # Military callsign patterns (comprehensive)
         self.military_patterns = [
@@ -171,6 +189,121 @@ class EnhancedMilitaryTracker:
             return ('Air Refueling Tanker', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/KC-135R_Stratotanker.jpg/800px-KC-135R_Stratotanker.jpg')
         
         return ('Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/F-16_June_2008.jpg/800px-F-16_June_2008.jpg')
+
+    def log_api_call(self, source: str, detections: int = 0, rate_limited: bool = False, error: bool = False):
+        """Log API call statistics for analytics"""
+        if source in self.analytics['api_performance']:
+            stats = self.analytics['api_performance'][source]
+            stats['calls'] += 1
+            
+            if detections > 0:
+                stats['detections'] += detections
+                stats['last_detection'] = datetime.now(timezone.utc).isoformat()
+                self.analytics['total_detections'] += detections
+                
+                # Log detection details
+                self.analytics['recent_detections'].append({
+                    'timestamp': datetime.now(timezone.utc).isoformat(),
+                    'source': source,
+                    'count': detections
+                })
+                
+                # Keep only last 50 detection records
+                if len(self.analytics['recent_detections']) > 50:
+                    self.analytics['recent_detections'] = self.analytics['recent_detections'][-50:]
+            
+            if rate_limited:
+                stats['rate_limited'] += 1
+            
+            if error:
+                stats['errors'] += 1
+            
+            self.analytics['total_api_calls'] += 1
+
+    def log_notification_sent(self, aircraft_data: Dict, channel_name: str):
+        """Log when a notification is sent"""
+        self.analytics['total_notifications_sent'] += 1
+        self.analytics['notification_history'].append({
+            'timestamp': datetime.now(timezone.utc).isoformat(),
+            'channel': channel_name,
+            'aircraft_type': aircraft_data.get('aircraft_type', 'Unknown'),
+            'callsign': aircraft_data.get('callsign', 'UNKNOWN'),
+            'source': aircraft_data.get('source', 'Unknown')
+        })
+        
+        # Keep only last 50 notification records
+        if len(self.analytics['notification_history']) > 50:
+            self.analytics['notification_history'] = self.analytics['notification_history'][-50:]
+
+    async def generate_analytics_report(self) -> discord.Embed:
+        """Generate comprehensive analytics report"""
+        embed = discord.Embed(
+            title="🔍 Military Detection Analytics Report",
+            description="Real-time cross-reference of detections vs notifications",
+            color=0x00ff00,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        # Calculate rates
+        detection_rate = (self.analytics['total_detections'] / self.analytics['total_api_calls'] * 100) if self.analytics['total_api_calls'] > 0 else 0
+        notification_rate = (self.analytics['total_notifications_sent'] / self.analytics['total_detections'] * 100) if self.analytics['total_detections'] > 0 else 0
+        
+        # Overall statistics
+        embed.add_field(
+            name="📊 Detection vs Notification Analysis",
+            value=f"**API Calls Made**: {self.analytics['total_api_calls']}\n"
+                  f"**Real Detections**: {self.analytics['total_detections']}\n"
+                  f"**Notifications Sent**: {self.analytics['total_notifications_sent']}\n"
+                  f"**Detection Rate**: {detection_rate:.2f}%\n"
+                  f"**Notification Rate**: {notification_rate:.2f}%",
+            inline=False
+        )
+        
+        # API Source Performance
+        api_performance_text = ""
+        for source, stats in self.analytics['api_performance'].items():
+            if stats['calls'] > 0:
+                api_detection_rate = (stats['detections'] / stats['calls'] * 100)
+                api_performance_text += f"**{source}**\n"
+                api_performance_text += f"├ Calls: {stats['calls']}\n"
+                api_performance_text += f"├ Detections: {stats['detections']} ({api_detection_rate:.1f}%)\n"
+                api_performance_text += f"├ Rate Limited: {stats['rate_limited']}\n"
+                api_performance_text += f"└ Errors: {stats['errors']}\n\n"
+        
+        if api_performance_text:
+            embed.add_field(
+                name="🛰️ Per-API Detection Performance",
+                value=api_performance_text[:1024],
+                inline=False
+            )
+        
+        # Recent activity summary
+        recent_hour = datetime.now(timezone.utc) - timedelta(hours=1)
+        recent_detections = [d for d in self.analytics['recent_detections'] 
+                           if datetime.fromisoformat(d['timestamp']) > recent_hour]
+        recent_notifications = [n for n in self.analytics['notification_history'] 
+                              if datetime.fromisoformat(n['timestamp']) > recent_hour]
+        
+        embed.add_field(
+            name="⏱️ Last Hour Cross-Reference",
+            value=f"**Detections**: {len(recent_detections)}\n"
+                  f"**Notifications**: {len(recent_notifications)}\n"
+                  f"**Coverage**: {(len(recent_notifications)/len(recent_detections)*100) if recent_detections else 0:.1f}%",
+            inline=True
+        )
+        
+        # System efficiency
+        uptime_hours = (datetime.now(timezone.utc) - datetime.fromisoformat(self.analytics['start_time'])).total_seconds() / 3600
+        embed.add_field(
+            name="📈 System Efficiency",
+            value=f"**Uptime**: {uptime_hours:.1f} hours\n"
+                  f"**Detections/Hour**: {(self.analytics['total_detections'] / uptime_hours):.1f}\n"
+                  f"**API Calls/Hour**: {(self.analytics['total_api_calls'] / uptime_hours):.1f}",
+            inline=True
+        )
+        
+        embed.set_footer(text="🎯 Enhanced Military Tracker v4.0 - Detection Analytics")
+        return embed
     
     def determine_flight_status(self, state) -> str:
         """Determine flight status based on aircraft data"""
