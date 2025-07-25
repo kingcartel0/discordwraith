@@ -26,6 +26,9 @@ class EnhancedMilitaryTracker:
         
         # API configuration
         self.rapid_api_key = os.getenv('RAPID_API_KEY')
+        self.aviation_stack_key = os.getenv('AVIATION_STACK_API_KEY')
+        self.flightradar24_key = os.getenv('FLIGHTRADAR24_API_KEY')
+        self.adsb_exchange_key = os.getenv('ADSB_EXCHANGE_API_KEY')
         
         # Detection analytics tracking
         self.analytics = {
@@ -639,14 +642,19 @@ class EnhancedMilitaryTracker:
             session = await self.get_session()
             
             # Aviation Stack API (requires API key from environment)
-            api_key = os.getenv('AVIATION_STACK_API_KEY')
-            if not api_key:
+            if not self.aviation_stack_key:
                 logger.debug("Aviation Stack API key not configured")
                 return military_aircraft
             
-            url = f"http://api.aviationstack.com/v1/flights?access_key={api_key}&limit=100"
+            url = f"http://api.aviationstack.com/v1/flights"
+            params = {
+                'access_key': self.aviation_stack_key,
+                'limit': 100,
+                'flight_status': 'active'
+            }
             
-            async with session.get(url, timeout=30) as response:
+            timeout = aiohttp.ClientTimeout(total=30)
+            async with session.get(url, params=params, timeout=timeout) as response:
                 if response.status == 200:
                     data = await response.json()
                     
@@ -670,20 +678,33 @@ class EnhancedMilitaryTracker:
                                     'baro_altitude': live_data.get('altitude'),
                                     'velocity': live_data.get('speed_horizontal'),
                                     'true_track': live_data.get('direction'),
-                                    'aircraft_type': flight.get('aircraft', {}).get('iata', 'Military'),
                                     'departure': flight.get('departure', {}).get('airport', 'Unknown'),
                                     'arrival': flight.get('arrival', {}).get('airport', 'Unknown'),
                                     'source': 'Aviation Stack',
                                     'flight_status': flight.get('flight_status', 'Unknown'),
                                     'geographical_area': self.get_geographical_area(live_data.get('latitude'), live_data.get('longitude'))
                                 }
+                                
+                                # Enhanced aircraft identification with verification
+                                aircraft_identification = self.identify_aircraft_type(str(callsign), aircraft_data)
+                                
+                                # Skip unverified training aircraft (returns None)
+                                if aircraft_identification is None:
+                                    continue
+                                    
+                                aircraft_type, aircraft_image = aircraft_identification
+                                aircraft_data.update({
+                                    'aircraft_type': aircraft_type,
+                                    'aircraft_image': aircraft_image
+                                })
+                                
                                 military_aircraft.append(aircraft_data)
                     
                     logger.info(f"Aviation Stack: Found {len(military_aircraft)} military flights")
                     
                 elif response.status == 429:
                     logger.warning("Aviation Stack rate limited")
-                    return None
+                    return military_aircraft
                     
         except Exception as e:
             logger.error(f"Error checking Aviation Stack: {e}")
