@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+"""
+Enhanced Military Flight Tracker
+Real-time monitoring of military aircraft takeoffs, landings, and special operations
+"""
+
+import discord
+from discord.ext import commands, tasks
+import aiohttp
+import asyncio
+import os
+import psycopg2
+from psycopg2.extras import RealDictCursor
+import logging
+from datetime import datetime, timezone, timedelta
+import json
+import hashlib
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+class MilitaryFlightTracker:
+    """Enhanced military flight tracking system"""
+    
+    def __init__(self, bot):
+        self.bot = bot
+        self.db_url = os.getenv('DATABASE_URL')
+        self.session = None
+        
+        # Enhanced API configurations
+        self.apis = {
+            'adsb_exchange': {
+                'url': 'https://globe.adsbexchange.com/data/aircraft.json',
+                'headers': {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
+            },
+            'opensky': {
+                'url': 'https://opensky-network.org/api/states/all',
+                'headers': {'User-Agent': 'MilitaryFlightTracker/1.0'}
+            },
+            'flightradar24': {
+                'url': 'https://data-cloud.flightradar24.com/zones/fcgi/feed.js',
+                'headers': {'User-Agent': 'Mozilla/5.0 (compatible; FlightTracker/1.0)'}
+            }
+        }
+        
+        # Military bases and airports to monitor
+        self.military_bases = {
+            'KADW': {'name': 'Andrews Air Force Base', 'coords': [38.8101, -76.8670]},
+            'KNGP': {'name': 'Norfolk Naval Station', 'coords': [36.9376, -76.2897]},
+            'KNKX': {'name': 'Miramar MCAS', 'coords': [32.8677, -117.1417]},
+            'KEDW': {'name': 'Edwards AFB', 'coords': [34.9054, -117.8839]},
+            'KWRI': {'name': 'Wright-Patterson AFB', 'coords': [39.8261, -84.0483]},
+            'KBAF': {'name': 'Westover Air Reserve Base', 'coords': [42.1966, -72.5386]},
+            'KTIK': {'name': 'Tinker AFB', 'coords': [35.4148, -97.3867]},
+            'KOFF': {'name': 'Offutt AFB', 'coords': [41.1184, -95.9146]}
+        }
+        
+        # Military aircraft identifiers
+        self.military_identifiers = {
+            'callsigns': ['RCH', 'REACH', 'SAM', 'VENUS', 'KNIFE', 'SENTRY', 'COBRA', 'CASTLE', 'GRIM', 'DEATH'],
+            'aircraft_types': ['C130', 'C17', 'KC135', 'KC46', 'B52', 'F16', 'F18', 'F22', 'F35', 'A10', 'CV22', 'MV22'],
+            'hex_codes': ['AE04', 'AE05', 'AE06', 'AE07', 'AE08']  # US Military hex ranges
+        }
+        
+        # Start monitoring
+        if not self.military_flight_monitor.is_running():
+            self.military_flight_monitor.start()
+            logger.info("✈️ Military flight monitoring started")
+    
+    async def get_session(self):
+        """Get or create aiohttp session"""
+        if self.session is None or self.session.closed:
+            self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30))
+        return self.session
+    
+    def get_db_connection(self):
+        """Get database connection"""
+        return psycopg2.connect(self.db_url, cursor_factory=RealDictCursor)
+    
+    async def is_duplicate_flight(self, flight_id, activity_type):
+        """Check if flight activity already tracked"""
+        try:
+            conn = self.get_db_connection()
+            cur = conn.cursor()
+            
+            cur.execute("""
+                SELECT COUNT(*) as count FROM update_hashes 
+                WHERE source = 'military_flights' 
+                AND hash_value = %s
+                AND created_at > NOW() - INTERVAL '6 hours'
+            """, (f"{flight_id}_{activity_type}",))
+            
+            result = cur.fetchone()
+            cur.close()
+            conn.close()
+            
+            is_duplicate = result['count'] > 0
+            
+            if not is_duplicate:
+                # Store new activity
+                conn = self.get_db_connection()
+                cur = conn.cursor()
+                cur.execute("""
+                    INSERT INTO update_hashes (source, hash_value, created_at)
+                    VALUES ('military_flights', %s, NOW())
+                """, (f"{flight_id}_{activity_type}",))
+                conn.commit()
+                cur.close()
+                conn.close()
+            
+            return is_duplicate
+            
+        except Exception as e:
+            logger.error(f"Error checking duplicate flight: {e}")
+            return False
+    
+    @tasks.loop(minutes=3)
+    async def military_flight_monitor(self):
+        """Monitor military flights every 3 minutes"""
+        try:
+            logger.info("✈️ Checking military flight activity...")
+            
+            await self.check_adsb_exchange()
+            await self.check_opensky_network()
+            await self.check_base_vicinity()
+            
+        except Exception as e:
+            logger.error(f"Error in military flight monitor: {e}")
+    
+    async def check_adsb_exchange(self):
+        """Check ADS-B Exchange for military aircraft"""
+        try:
+            session = await self.get_session()
+            
+            async with session.get(self.apis['adsb_exchange']['url'], 
+                                 headers=self.apis['adsb_exchange']['headers']) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    military_aircraft = []
+                    for aircraft in data.get('aircraft', []):
+                        if self.is_military_aircraft(aircraft):
+                            military_aircraft.append(aircraft)
+                    
+                    logger.info(f"Found {len(military_aircraft)} military aircraft on ADS-B Exchange")
+                    
+                    for aircraft in military_aircraft[:10]:  # Limit to 10 most interesting
+                        await self.process_military_aircraft(aircraft, 'adsb_exchange')
+                        
+        except Exception as e:
+            logger.error(f"Error checking ADS-B Exchange: {e}")
+    
+    async def check_opensky_network(self):
+        """Check OpenSky Network for military flights"""
+        try:
+            session = await self.get_session()
+            
+            async with session.get(self.apis['opensky']['url'],
+                                 headers=self.apis['opensky']['headers']) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    military_flights = []
+                    if data.get('states'):
+                        for state in data['states']:
+                            # OpenSky state vector format: [icao24, callsign, origin_country, ...]
+                            if len(state) > 1:
+                                callsign = state[1]
+                                if callsign and self.is_military_callsign(callsign.strip()):
+                                    flight_data = {
+                                        'icao24': state[0],
+                                        'callsign': callsign.strip(),
+                                        'latitude': state[6],
+                                        'longitude': state[5],
+                                        'altitude': state[7],
+                                        'velocity': state[9],
+                                        'heading': state[10]
+                                    }
+                                    military_flights.append(flight_data)
+                    
+                    logger.info(f"Found {len(military_flights)} military flights on OpenSky")
+                    
+                    for flight in military_flights[:10]:
+                        await self.process_military_aircraft(flight, 'opensky')
+                        
+        except Exception as e:
+            logger.error(f"Error checking OpenSky Network: {e}")
+    
+    async def check_base_vicinity(self):
+        """Check for aircraft near military bases"""
+        try:
+            session = await self.get_session()
+            
+            for base_code, base_info in self.military_bases.items():
+                lat, lon = base_info['coords']
+                
+                # Use OpenSky Network with geographic bounds
+                bbox_url = f"{self.apis['opensky']['url']}?lamin={lat-0.1}&lomin={lon-0.1}&lamax={lat+0.1}&lomax={lon+0.1}"
+                
+                async with session.get(bbox_url, headers=self.apis['opensky']['headers']) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        
+                        if data.get('states'):
+                            for state in data['states']:
+                                if len(state) > 10:
+                                    aircraft_data = {
+                                        'icao24': state[0],
+                                        'callsign': state[1].strip() if state[1] else 'UNKNOWN',
+                                        'latitude': state[6],
+                                        'longitude': state[5],
+                                        'altitude': state[7],
+                                        'velocity': state[9],
+                                        'base_vicinity': base_info['name']
+                                    }
+                                    
+                                    if self.is_military_aircraft(aircraft_data):
+                                        await self.process_base_activity(aircraft_data, base_code, base_info)
+                
+                # Small delay to avoid rate limiting
+                await asyncio.sleep(0.5)
+                
+        except Exception as e:
+            logger.error(f"Error checking base vicinity: {e}")
+    
+    def is_military_aircraft(self, aircraft):
+        """Enhanced military aircraft detection"""
+        try:
+            callsign = aircraft.get('callsign', '').upper().strip()
+            icao24 = aircraft.get('icao24', '').upper()
+            
+            # Check callsign patterns
+            if any(pattern in callsign for pattern in self.military_identifiers['callsigns']):
+                return True
+            
+            # Check ICAO hex codes (US Military ranges)
+            if icao24.startswith(tuple(self.military_identifiers['hex_codes'])):
+                return True
+            
+            # Check for military aircraft types in callsign
+            if any(aircraft_type in callsign for aircraft_type in self.military_identifiers['aircraft_types']):
+                return True
+            
+            # Special patterns
+            if (callsign.startswith(('ARMY', 'NAVY', 'USAF', 'USCG', 'USMC')) or
+                'MILITARY' in callsign or
+                callsign.endswith(('01', '02', '03', '04', '05')) and len(callsign) <= 6):
+                return True
+            
+            return False
+            
+        except Exception:
+            return False
+    
+    def is_military_callsign(self, callsign):
+        """Check if callsign indicates military aircraft"""
+        if not callsign:
+            return False
+        
+        callsign = callsign.upper().strip()
+        return any(pattern in callsign for pattern in self.military_identifiers['callsigns'])
+    
+    async def process_military_aircraft(self, aircraft, source):
+        """Process detected military aircraft"""
+        try:
+            callsign = aircraft.get('callsign', 'UNKNOWN')
+            flight_id = f"{callsign}_{aircraft.get('icao24', 'UNKNOWN')}"
+            
+            if not await self.is_duplicate_flight(flight_id, 'detection'):
+                await self.send_military_detection(aircraft, source)
+                
+        except Exception as e:
+            logger.error(f"Error processing military aircraft: {e}")
+    
+    async def process_base_activity(self, aircraft, base_code, base_info):
+        """Process aircraft activity near military bases"""
+        try:
+            callsign = aircraft.get('callsign', 'UNKNOWN')
+            altitude = aircraft.get('altitude', 0)
+            
+            # Determine if takeoff or landing based on altitude
+            activity_type = 'takeoff' if altitude and altitude > 500 else 'landing'
+            
+            flight_id = f"{callsign}_{base_code}"
+            
+            if not await self.is_duplicate_flight(flight_id, activity_type):
+                await self.send_base_activity(aircraft, base_code, base_info, activity_type)
+                
+        except Exception as e:
+            logger.error(f"Error processing base activity: {e}")
+    
+    async def send_military_detection(self, aircraft, source):
+        """Send military aircraft detection notification"""
+        try:
+            guilds = await self.get_guilds_with_updates()
+            
+            for guild_id, channel_id in guilds:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+                
+                callsign = aircraft.get('callsign', 'UNKNOWN')
+                altitude = aircraft.get('altitude', 'Unknown')
+                velocity = aircraft.get('velocity', 'Unknown')
+                
+                embed = discord.Embed(
+                    title="✈️ Military Aircraft Detected",
+                    description=f"**{callsign}** tracked via {source.replace('_', ' ').title()}",
+                    color=0x2f3136,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                
+                if aircraft.get('latitude') and aircraft.get('longitude'):
+                    embed.add_field(
+                        name="📍 Position",
+                        value=f"{aircraft['latitude']:.4f}, {aircraft['longitude']:.4f}",
+                        inline=True
+                    )
+                
+                if altitude != 'Unknown':
+                    embed.add_field(
+                        name="🔺 Altitude",
+                        value=f"{altitude:,} ft" if isinstance(altitude, (int, float)) else str(altitude),
+                        inline=True
+                    )
+                
+                if velocity != 'Unknown':
+                    embed.add_field(
+                        name="⚡ Speed",
+                        value=f"{velocity:.0f} kt" if isinstance(velocity, (int, float)) else str(velocity),
+                        inline=True
+                    )
+                
+                embed.set_footer(text="🎯 Military Flight Tracker")
+                
+                await channel.send(embed=embed)
+                logger.info(f"Sent military detection: {callsign}")
+                
+        except Exception as e:
+            logger.error(f"Error sending military detection: {e}")
+    
+    async def send_base_activity(self, aircraft, base_code, base_info, activity_type):
+        """Send military base activity notification"""
+        try:
+            guilds = await self.get_guilds_with_updates()
+            
+            for guild_id, channel_id in guilds:
+                channel = self.bot.get_channel(channel_id)
+                if not channel:
+                    continue
+                
+                callsign = aircraft.get('callsign', 'UNKNOWN')
+                base_name = base_info['name']
+                
+                activity_emoji = "🛫" if activity_type == "takeoff" else "🛬"
+                
+                embed = discord.Embed(
+                    title=f"{activity_emoji} Military Base Activity",
+                    description=f"**{callsign}** {activity_type} at {base_name}",
+                    color=0xff6b35 if activity_type == "takeoff" else 0x4CAF50,
+                    timestamp=datetime.now(timezone.utc)
+                )
+                
+                embed.add_field(
+                    name="🏛️ Base",
+                    value=f"{base_name} ({base_code})",
+                    inline=True
+                )
+                
+                if aircraft.get('altitude'):
+                    embed.add_field(
+                        name="🔺 Altitude",
+                        value=f"{aircraft['altitude']:,} ft",
+                        inline=True
+                    )
+                
+                embed.add_field(
+                    name="🕐 Time",
+                    value=f"<t:{int(datetime.now().timestamp())}:R>",
+                    inline=True
+                )
+                
+                embed.set_footer(text="🎯 Military Base Monitor")
+                
+                await channel.send(embed=embed)
+                logger.info(f"Sent base activity: {callsign} {activity_type} at {base_code}")
+                
+        except Exception as e:
+            logger.error(f"Error sending base activity: {e}")
+    
+    async def get_guilds_with_updates(self):
+        """Get guilds configured for updates"""
+        try:
+            conn = self.get_db_connection()
+            cur = conn.cursor()
+            
+            cur.execute("""
+                SELECT guild_id, updates_channel_id 
+                FROM guild_configurations 
+                WHERE updates_channel_id IS NOT NULL
+            """)
+            
+            guilds = cur.fetchall()
+            cur.close()
+            conn.close()
+            
+            return [(guild['guild_id'], guild['updates_channel_id']) for guild in guilds]
+            
+        except Exception as e:
+            logger.error(f"Error getting guilds with updates: {e}")
+            return []
+
+async def run_military_tracker():
+    """Run the military flight tracker service"""
+    logger.info("🚀 Starting Military Flight Tracker Service...")
+    
+    try:
+        intents = discord.Intents.default()
+        intents.message_content = True
+        intents.guilds = True
+        
+        bot = commands.Bot(command_prefix='!', intents=intents)
+        
+        @bot.event
+        async def on_ready():
+            logger.info(f"✈️ Military Flight Tracker connected as {bot.user}")
+            
+            # Initialize tracker
+            tracker = MilitaryFlightTracker(bot)
+            
+            logger.info("✅ Military Flight Tracker service online")
+            logger.info("🎯 Monitoring military bases:")
+            for code, info in tracker.military_bases.items():
+                logger.info(f"   {code}: {info['name']}")
+            
+            # Send startup notification
+            guild_id = 872042429472178208
+            channel_id = 1373516463158116403  # council-decrees
+            
+            guild = bot.get_guild(guild_id)
+            if guild:
+                channel = guild.get_channel(channel_id)
+                if channel:
+                    embed = discord.Embed(
+                        title="✈️ Military Flight Tracker Online",
+                        description="Real-time monitoring of military aircraft activity",
+                        color=0x2f3136
+                    )
+                    embed.add_field(
+                        name="🎯 Monitoring",
+                        value="• Military base takeoffs/landings\n• Special operations flights\n• ADS-B Exchange data\n• OpenSky Network feed",
+                        inline=False
+                    )
+                    embed.add_field(
+                        name="⏰ Check Interval",
+                        value="Every 3 minutes",
+                        inline=True
+                    )
+                    embed.set_footer(text="Military Flight Tracker Service")
+                    
+                    await channel.send(embed=embed)
+        
+        # Start the bot
+        discord_token = os.getenv('DISCORD_TOKEN')
+        if discord_token:
+            await bot.start(discord_token)
+        else:
+            logger.error("❌ DISCORD_TOKEN not found")
+            
+    except Exception as e:
+        logger.error(f"Military tracker error: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
+
+if __name__ == "__main__":
+    asyncio.run(run_military_tracker())

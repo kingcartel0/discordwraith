@@ -36,6 +36,10 @@ args = "Leaderboard Tracker"
 task = "workflow.run"
 args = "Active Update Tracker"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Military Flight Tracker"
+
 [[workflows.workflow]]
 name = "Website"
 author = "agent"
@@ -84,6 +88,14 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python active_update_tracker.py"
+
+[[workflows.workflow]]
+name = "Military Flight Tracker"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python military_flight_tracker.py"
 
 [deployment]
 run = ["sh", "-c", "python bot.py"]
