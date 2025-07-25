@@ -289,9 +289,9 @@ class CityMonitorModule:
             if message_id:
                 try:
                     message = await channel.fetch_message(message_id)
-                    # RESTORE original with persistent view and dropdown
-                    from utils.persistent_views import PersistentCityMonitoringView
-                    view = PersistentCityMonitoringView()
+                    # Add dropdown and buttons view
+                    from utils.city_monitoring_view import CityMonitoringView
+                    view = CityMonitoringView()
                     await message.edit(embed=embed, view=view)
                     logger.info(f"✅ Updated message {message_id}")
                     return
