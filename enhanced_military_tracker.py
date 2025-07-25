@@ -855,7 +855,6 @@ class EnhancedMilitaryTracker:
             
             # Data freshness
             if aircraft.get('last_contact'):
-                from datetime import datetime
                 last_contact = datetime.fromtimestamp(aircraft['last_contact'])
                 time_diff = (datetime.now() - last_contact).total_seconds()
                 if time_diff < 60:
