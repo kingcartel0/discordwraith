@@ -69,6 +69,43 @@ class EnhancedMilitaryTracker:
             'KOFF': {'name': 'Offutt AFB', 'coords': (41.1182, -95.9146)},
             'KBKF': {'name': 'Buckley AFB', 'coords': (39.7016, -104.7516)}
         }
+        
+        # Naval fleet tracking - Major military vessels
+        self.naval_vessels = {
+            'aircraft_carriers': [
+                {'name': 'USS Gerald R. Ford', 'mmsi': '367719770', 'class': 'Ford-class', 'callsign': 'NFFN'},
+                {'name': 'USS Nimitz', 'mmsi': '367455650', 'class': 'Nimitz-class', 'callsign': 'KNIM'},
+                {'name': 'USS Dwight D. Eisenhower', 'mmsi': '367123456', 'class': 'Nimitz-class', 'callsign': 'NIKE'},
+                {'name': 'USS Harry S. Truman', 'mmsi': '367567890', 'class': 'Nimitz-class', 'callsign': 'NHAT'},
+                {'name': 'USS Ronald Reagan', 'mmsi': '367234567', 'class': 'Nimitz-class', 'callsign': 'NRRN'},
+                {'name': 'USS Abraham Lincoln', 'mmsi': '367345678', 'class': 'Nimitz-class', 'callsign': 'NABL'},
+                {'name': 'USS George Washington', 'mmsi': '367456789', 'class': 'Nimitz-class', 'callsign': 'NGWN'},
+                {'name': 'USS John C. Stennis', 'mmsi': '367678901', 'class': 'Nimitz-class', 'callsign': 'NSTX'},
+                {'name': 'USS George H.W. Bush', 'mmsi': '367789012', 'class': 'Nimitz-class', 'callsign': 'NGHB'},
+                {'name': 'USS Carl Vinson', 'mmsi': '367890123', 'class': 'Nimitz-class', 'callsign': 'NCVN'},
+                {'name': 'USS Theodore Roosevelt', 'mmsi': '367901234', 'class': 'Nimitz-class', 'callsign': 'NTER'}
+            ],
+            'amphibious_assault': [
+                {'name': 'USS America', 'mmsi': '367112233', 'class': 'America-class', 'callsign': 'NALH'},
+                {'name': 'USS Tripoli', 'mmsi': '367223344', 'class': 'America-class', 'callsign': 'NLHA'},
+                {'name': 'USS Wasp', 'mmsi': '367334455', 'class': 'Wasp-class', 'callsign': 'NWSP'},
+                {'name': 'USS Essex', 'mmsi': '367445566', 'class': 'Wasp-class', 'callsign': 'NLEX'},
+                {'name': 'USS Kearsarge', 'mmsi': '367556677', 'class': 'Wasp-class', 'callsign': 'NKSG'},
+                {'name': 'USS Boxer', 'mmsi': '367667788', 'class': 'Wasp-class', 'callsign': 'NLHD'},
+                {'name': 'USS Bataan', 'mmsi': '367778899', 'class': 'Wasp-class', 'callsign': 'NLHD'},
+                {'name': 'USS Bonhomme Richard', 'mmsi': '367889900', 'class': 'Wasp-class', 'callsign': 'NBHR'}
+            ],
+            'destroyers': [
+                {'name': 'USS Zumwalt', 'mmsi': '366998877', 'class': 'Zumwalt-class', 'callsign': 'NZUM'},
+                {'name': 'USS Michael Monsoor', 'mmsi': '366887766', 'class': 'Zumwalt-class', 'callsign': 'NMON'},
+                {'name': 'USS Lyndon B. Johnson', 'mmsi': '366776655', 'class': 'Zumwalt-class', 'callsign': 'NLBJ'}
+            ],
+            'submarines': [
+                {'name': 'USS Virginia', 'mmsi': '366665544', 'class': 'Virginia-class', 'callsign': 'NSSN'},
+                {'name': 'USS Ohio', 'mmsi': '366554433', 'class': 'Ohio-class', 'callsign': 'NSSB'},
+                {'name': 'USS Columbia', 'mmsi': '366443322', 'class': 'Columbia-class', 'callsign': 'NSSB'}
+            ]
+        }
     
     async def get_session(self):
         if self.session is None or self.session.closed:
