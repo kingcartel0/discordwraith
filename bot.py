@@ -1666,7 +1666,17 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     except Exception as e:
         logger.error(f"Failed to start status monitor: {type(e).__name__}: {e}")
     
-    # Restore persistent views
+    # Initialize and restore persistent views system
+    try:
+        from utils.persistent_views import get_persistent_view_manager
+        persistent_manager = get_persistent_view_manager(bot)
+        await persistent_manager.initialize_database()
+        await persistent_manager.restore_all_views()
+        logger.info("✅ Persistent views system initialized and restored")
+    except Exception as e:
+        logger.error(f"❌ Error initializing persistent views system: {e}")
+    
+    # Restore existing persistent views
     await restore_persistent_views()
     
     # Register critical persistent views to prevent duplicate on_ready handlers
