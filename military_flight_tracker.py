@@ -482,9 +482,9 @@ class MilitaryFlightTracker:
                 
             # Get both channels
             visitor_channel = guild.get_channel(1373451738379583529)  # visitor-notice
-            scrolls_channel = guild.get_channel(1359716142188335104)  # scrolls-of-note
+            custom_channel = guild.get_channel(1393904621793312851)   # custom channel
             
-            channels = [ch for ch in [visitor_channel, scrolls_channel] if ch is not None]
+            channels = [ch for ch in [visitor_channel, custom_channel] if ch is not None]
             if not channels:
                 return
                 
@@ -559,9 +559,9 @@ class MilitaryFlightTracker:
                 
             # Get both channels
             visitor_channel = guild.get_channel(1373451738379583529)  # visitor-notice
-            scrolls_channel = guild.get_channel(1359716142188335104)  # scrolls-of-note
+            custom_channel = guild.get_channel(1393904621793312851)   # custom channel
             
-            channels = [ch for ch in [visitor_channel, scrolls_channel] if ch is not None]
+            channels = [ch for ch in [visitor_channel, custom_channel] if ch is not None]
             if not channels:
                 return
                 
@@ -617,9 +617,9 @@ class MilitaryFlightTracker:
                 
             # Get both channels
             visitor_channel = guild.get_channel(1373451738379583529)  # visitor-notice
-            scrolls_channel = guild.get_channel(1359716142188335104)  # scrolls-of-note
+            custom_channel = guild.get_channel(1393904621793312851)   # custom channel
             
-            channels = [ch for ch in [visitor_channel, scrolls_channel] if ch is not None]
+            channels = [ch for ch in [visitor_channel, custom_channel] if ch is not None]
             if not channels:
                 return
                 
