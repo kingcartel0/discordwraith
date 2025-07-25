@@ -299,7 +299,6 @@ class CityMonitor:
         # Create embed with city title
         embed = discord.Embed(
             title=f"{city_info['flag']} **{city_info['name']}**",
-            description="",
             color=embed_color,
             timestamp=datetime.utcnow()
         )
