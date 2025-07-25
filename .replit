@@ -28,6 +28,10 @@ args = "Discord Bot"
 task = "workflow.run"
 args = "Sticky Commands Bot"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "City Monitor Emergency"
+
 [[workflows.workflow]]
 name = "Website"
 author = "agent"
@@ -61,6 +65,14 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python simple_command_sync.py"
+
+[[workflows.workflow]]
+name = "City Monitor Emergency"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python force_city_system.py"
 
 [deployment]
 run = ["sh", "-c", "python bot.py"]

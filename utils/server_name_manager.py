@@ -717,20 +717,30 @@ class ServerNameManager:
             # Get all guilds with rotation enabled and price refresh enabled
             if self.guild_config_db:
                 try:
-                    import psycopg2
-                    with psycopg2.connect(self.guild_config_db.database_url) as conn:
-                        with conn.cursor() as cursor:
+                    import asyncio
+                    import asyncpg
+                    
+                    # Use async database connection with manual timeout handling
+                    try:
+                        conn_task = asyncio.create_task(asyncpg.connect(self.guild_config_db.database_url))
+                        conn = await asyncio.wait_for(conn_task, timeout=5.0)  # 5 second timeout
+                        
+                        try:
                             # Get guilds with price refresh enabled
-                            cursor.execute('''
+                            fetch_task = asyncio.create_task(conn.fetch('''
                                 SELECT guild_id, price_refresh_interval_minutes, updated_at as last_price_refresh
                                 FROM guild_config 
                                 WHERE server_name_enabled = TRUE AND price_refresh_enabled = TRUE
-                            ''')
+                            '''))
+                            guilds_to_refresh = await asyncio.wait_for(fetch_task, timeout=5.0)
                             
-                            guilds_to_refresh = cursor.fetchall()
                             logger.info(f"Price refresh check: Found {len(guilds_to_refresh)} guilds with price refresh enabled")
                             
-                            for guild_id, interval_minutes, last_refresh in guilds_to_refresh:
+                            for row in guilds_to_refresh:
+                                guild_id = row['guild_id']
+                                interval_minutes = row['price_refresh_interval_minutes']
+                                last_refresh = row['last_price_refresh']
+                                
                                 # Check if it's time to refresh prices
                                 should_refresh = self.should_refresh_prices(last_refresh, interval_minutes)
                                 logger.info(f"Guild {guild_id}: should_refresh={should_refresh}, interval={interval_minutes}min, last_refresh={last_refresh}")
@@ -738,14 +748,20 @@ class ServerNameManager:
                                 if should_refresh:
                                     await self.refresh_guild_prices(guild_id)
                                     # Update last refresh time
-                                    cursor.execute('''
+                                    update_task = asyncio.create_task(conn.execute('''
                                         UPDATE guild_config 
                                         SET updated_at = NOW() 
-                                        WHERE guild_id = %s
-                                    ''', (guild_id,))
-                                    conn.commit()
+                                        WHERE guild_id = $1
+                                    ''', guild_id))
+                                    await asyncio.wait_for(update_task, timeout=3.0)
                                     logger.info(f"Updated last_price_refresh timestamp for guild {guild_id}")
+                        finally:
+                            await conn.close()
+                    except asyncio.TimeoutError:
+                        logger.error("Database operation timeout in price refresh check")
                                     
+                except asyncio.TimeoutError:
+                    logger.error("Database query timeout in price refresh check (10 seconds)")
                 except Exception as e:
                     logger.error(f"Error during price refresh check: {e}")
                     

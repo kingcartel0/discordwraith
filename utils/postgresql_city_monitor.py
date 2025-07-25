@@ -1080,7 +1080,7 @@ class PostgreSQLCityMonitor:
             await self.rotate_to_next_city()
             
             # Get current city data
-            current_city = await self.get_current_city()
+            current_city = self.cities[self.current_city_index]
             if not current_city:
                 logger.error("No current city data available")
                 return False
