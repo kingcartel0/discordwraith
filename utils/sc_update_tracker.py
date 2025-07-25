@@ -19,14 +19,14 @@ class SCUpdateTracker:
         self.check_interval = 300  # 5 minutes
         self.guild_configs = {}  # guild_id -> config
         
-        # API endpoints
+        # API endpoints - Updated with working alternatives
         self.apis = {
-            'wiki_commlinks': 'https://api.star-citizen.wiki/api/comm-links',
-            'wiki_ships': 'https://api.star-citizen.wiki/api/ships',
-            'starcitizen_api': 'https://starcitizen-api.com/api/live/status',
-            'events_api': 'https://starcitizen.events/api/v1/ingame/events',
-            'uexcorp_api': 'https://uexcorp.space/api/community_made',
-            'status_api': 'https://api.starcitizen-api.com/live'
+            'rsi_commlinks': 'https://robertsspaceindustries.com/api/hub/getCommLinks',
+            'rsi_ships': 'https://robertsspaceindustries.com/api/stats/getCCUBasePrice',
+            'status_api': 'https://status.robertsspaceindustries.com/api/v2/status.json',
+            'pledge_store': 'https://robertsspaceindustries.com/api/store/getStoreSkus',
+            'spectrum_api': 'https://robertsspaceindustries.com/api/spectrum/forum/threads',
+            'releases_api': 'https://api.github.com/repos/starcitizen-api/api/releases'
         }
         
         # Cache for tracking changes
@@ -48,9 +48,59 @@ class SCUpdateTracker:
             logger.error(f"Failed to initialize SC Update Tracker: {e}")
     
     async def load_guild_configs(self):
-        """Load guild configurations for update tracking"""
-        # This would load from database in a real implementation
-        pass
+        """Load guild configurations and populate initial cache data"""
+        try:
+            # Load initial data to prevent everything being "new"
+            await self.populate_initial_cache()
+            logger.info("✅ SC Update Tracker initial cache populated")
+        except Exception as e:
+            logger.error(f"❌ Error loading initial cache: {e}")
+    
+    async def populate_initial_cache(self):
+        """Populate initial cache to prevent false positives"""
+        try:
+            # Load recent comm-links to cache
+            url = self.apis['wiki_commlinks']
+            async with self.session.get(url, timeout=30) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    commlinks = data.get('data', [])
+                    for commlink in commlinks[:50]:  # Cache last 50
+                        commlink_id = str(commlink.get('id'))
+                        self.last_updates['commlinks'].add(commlink_id)
+                    logger.info(f"🔄 Cached {len(self.last_updates['commlinks'])} existing comm-links")
+            
+            # Load recent ships to cache
+            url = self.apis['wiki_ships']
+            async with self.session.get(url, timeout=30) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    ships = data.get('data', [])
+                    for ship in ships[:100]:  # Cache last 100
+                        ship_id = str(ship.get('id'))
+                        self.last_updates['ships'].add(ship_id)
+                    logger.info(f"🔄 Cached {len(self.last_updates['ships'])} existing ships")
+                        
+            # Load recent events to cache
+            url = self.apis['events_api']
+            async with self.session.get(url, timeout=30) as response:
+                if response.status == 200:
+                    events = await response.json()
+                    for event in events[:20]:  # Cache last 20
+                        event_id = str(event.get('id'))
+                        self.last_updates['events'].add(event_id)
+                    logger.info(f"🔄 Cached {len(self.last_updates['events'])} existing events")
+            
+            # Get current status
+            url = self.apis['status_api']
+            async with self.session.get(url, timeout=30) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    self.last_updates['status'] = data.get('version', '')
+                    logger.info(f"🔄 Cached current SC version: {self.last_updates['status']}")
+                    
+        except Exception as e:
+            logger.error(f"❌ Error populating initial cache: {e}")
     
     async def start_monitoring(self):
         """Start monitoring for all Star Citizen updates"""
@@ -82,28 +132,37 @@ class SCUpdateTracker:
         logger.info("Star Citizen update tracking stopped")
     
     async def check_commlinks(self):
-        """Check for new Comm-Links from Star Citizen Wiki API"""
+        """Check for new Comm-Links from RSI directly"""
         try:
-            url = self.apis['wiki_commlinks']
+            url = self.apis['rsi_commlinks']
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+                'Accept': 'application/json',
+                'Referer': 'https://robertsspaceindustries.com/'
+            }
             
-            async with self.session.get(url, timeout=30) as response:
+            async with self.session.get(url, headers=headers, timeout=30) as response:
                 if response.status == 200:
                     data = await response.json()
                     commlinks = data.get('data', [])
                     
                     new_commlinks = []
                     for commlink in commlinks[:10]:  # Check last 10
-                        commlink_id = str(commlink.get('id'))
-                        if commlink_id not in self.last_updates['commlinks']:
+                        commlink_id = str(commlink.get('id', commlink.get('uid', '')))
+                        if commlink_id and commlink_id not in self.last_updates['commlinks']:
                             new_commlinks.append(commlink)
                             self.last_updates['commlinks'].add(commlink_id)
                     
                     if new_commlinks:
                         await self.notify_commlinks(new_commlinks)
-                        logger.info(f"Found {len(new_commlinks)} new Comm-Links")
+                        logger.info(f"📰 Found {len(new_commlinks)} new Comm-Links")
+                else:
+                    logger.warning(f"RSI Comm-Links API returned {response.status}")
                         
         except Exception as e:
             logger.error(f"Error checking Comm-Links: {e}")
+            # Try alternate method - scraping main news page
+            await self.check_commlinks_fallback()
     
     async def check_events(self):
         """Check for new Star Citizen events"""
@@ -305,7 +364,7 @@ class SCUpdateTracker:
             
             cur.execute("""
                 SELECT guild_id, updates_channel_id 
-                FROM guild_config 
+                FROM guild_configs 
                 WHERE updates_channel_id IS NOT NULL
             """)
             

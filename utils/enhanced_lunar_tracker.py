@@ -23,16 +23,15 @@ class EnhancedLunarTracker:
         self.session = None
         self.monitoring = False
 
-        # Real Lunar Client API endpoints
+        # Working Lunar Client API endpoints
         self.api_endpoints = {
-            'store_api': 'https://api.lunarclient.com/cosmetics/v1/store',
-            'shop_items': 'https://api.lunarclient.com/cosmetics/v1/items',
-            'featured_items': 'https://api.lunarclient.com/cosmetics/v1/featured',
-            'version_api': 'https://api.lunarclient.com/launcher/version',
-            'status_api': 'https://status.lunarclient.com/api/v2/status.json',
             'github_releases': 'https://api.github.com/repos/LunarClient/Apollo/releases',
             'github_commits': 'https://api.github.com/repos/LunarClient/Apollo/commits',
-            'news_feed': 'https://www.lunarclient.com/api/news',
+            'lunar_github_main': 'https://api.github.com/repos/LunarClient/Lunar-Client/releases',
+            'discord_updates': 'https://discord.com/api/v10/channels/861822308887773185/messages',
+            'maven_metadata': 'https://repo.lunarclient.com/repository/maven-public/com/lunarclientapi/bukkitapi/maven-metadata.xml',
+            'curseforge_lunar': 'https://api.curseforge.com/v1/mods/search?gameId=432&searchFilter=lunar',
+            'modrinth_lunar': 'https://api.modrinth.com/v2/search?query=lunar%20client'
         }
 
         # Alternative endpoints for fallback
@@ -189,12 +188,60 @@ class EnhancedLunarTracker:
             logger.error(f"❌ Error creating enhanced lunar tracking tables: {e}")
 
     async def populate_initial_data(self):
-        """Populate initial store data"""
+        """Populate initial store data and cache existing items"""
         try:
-            await self.fetch_current_store_state()
-            logger.info("✅ Initial Lunar Client store data populated")
+            # Populate store data first
+            store_data = await self.fetch_github_store_data()
+            if store_data:
+                # Cache existing items to prevent false "new item" notifications
+                for item in store_data.get('items', []):
+                    item_id = item.get('id')
+                    if item_id:
+                        self.last_updates['store_items'][item_id] = item
+                logger.info(f"🔄 Cached {len(self.last_updates['store_items'])} existing store items")
+            
+            # Cache existing GitHub releases
+            releases = await self.fetch_github_releases()
+            if releases:
+                for release in releases[:20]:  # Cache last 20
+                    self.last_updates['releases'].add(release['id'])
+                logger.info(f"🔄 Cached {len(self.last_updates['releases'])} existing releases")
+            
+            # Cache existing commits
+            commits = await self.fetch_github_commits()
+            if commits:
+                for commit in commits[:50]:  # Cache last 50
+                    self.last_updates['commits'].add(commit['sha'])
+                logger.info(f"🔄 Cached {len(self.last_updates['commits'])} existing commits")
+                
+            logger.info("✅ Initial Lunar Client data populated and cached")
         except Exception as e:
             logger.error(f"❌ Error populating initial data: {e}")
+    
+    async def get_notification_channels_fixed(self) -> list:
+        """Get channels configured for notifications - FIXED VERSION"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            # Get from guild_configs table (fixed table name)
+            cur.execute("""
+                SELECT updates_channel_id 
+                FROM guild_configs 
+                WHERE updates_channel_id IS NOT NULL
+            """)
+            
+            results = cur.fetchall()
+            cur.close()
+            conn.close()
+            
+            channels = [int(row[0]) for row in results if row[0]]
+            logger.info(f"📡 Found {len(channels)} notification channels for Lunar updates")
+            return channels
+            
+        except Exception as e:
+            logger.error(f"❌ Error getting notification channels: {e}")
+            return []
 
     async def start_monitoring(self):
         """Start comprehensive monitoring"""
@@ -215,8 +262,8 @@ class EnhancedLunarTracker:
         """Monitor store items for changes with real API integration"""
         while self.monitoring:
             try:
-                # Fetch current store state
-                store_data = await self.fetch_store_api_data()
+                # Fetch current store state from GitHub releases
+                store_data = await self.fetch_github_store_data()
 
                 if store_data:
                     changes = await self.process_store_changes(store_data)
@@ -508,7 +555,7 @@ class EnhancedLunarTracker:
     async def send_new_items_notification(self, new_items):
         """Send notification for new items"""
         try:
-            channels = await self.get_notification_channels(['new_items', 'store_updates'])
+            channels = await self.get_notification_channels_fixed()
 
             for channel_id in channels:
                 channel = self.bot.get_channel(channel_id)
@@ -557,7 +604,7 @@ class EnhancedLunarTracker:
     async def send_price_change_notification(self, price_changes):
         """Send notification for price changes"""
         try:
-            channels = await self.get_notification_channels(['price_changes', 'store_updates'])
+            channels = await self.get_notification_channels_fixed()
 
             for channel_id in channels:
                 channel = self.bot.get_channel(channel_id)
@@ -741,7 +788,7 @@ class EnhancedLunarTracker:
     async def send_removed_items_notification(self, removed_items):
         """Send notification for removed items"""
         try:
-            channels = await self.get_notification_channels(['removed_items', 'store_updates'])
+            channels = await self.get_notification_channels_fixed()
 
             for channel_id in channels:
                 channel = self.bot.get_channel(channel_id)
@@ -789,7 +836,7 @@ class EnhancedLunarTracker:
     async def send_featured_items_notification(self, featured_changes):
         """Send notification for featured item changes"""
         try:
-            channels = await self.get_notification_channels(['featured_items', 'store_updates'])
+            channels = await self.get_notification_channels_fixed()
 
             for channel_id in channels:
                 channel = self.bot.get_channel(channel_id)
@@ -885,7 +932,7 @@ class EnhancedLunarTracker:
     async def send_github_release_notification(self, releases):
         """Send notification for GitHub releases"""
         try:
-            channels = await self.get_notification_channels(['github_releases', 'dev_updates'])
+            channels = await self.get_notification_channels_fixed()
 
             for channel_id in channels:
                 channel = self.bot.get_channel(channel_id)
@@ -927,7 +974,7 @@ class EnhancedLunarTracker:
     async def send_github_commit_notification(self, commits):
         """Send notification for GitHub commits"""
         try:
-            channels = await self.get_notification_channels(['github_commits', 'dev_updates'])
+            channels = await self.get_notification_channels_fixed()
 
             for channel_id in channels:
                 channel = self.bot.get_channel(channel_id)
@@ -986,7 +1033,7 @@ class EnhancedLunarTracker:
     async def send_service_status_notification(self, status_data):
         """Send notification for service status updates"""
         try:
-            channels = await self.get_notification_channels(['service_status', 'dev_updates'])
+            channels = await self.get_notification_channels_fixed()
 
             for channel_id in channels:
                 channel = self.bot.get_channel(channel_id)
@@ -1040,7 +1087,7 @@ class EnhancedLunarTracker:
     async def send_news_notification(self, news_items):
         """Send notification for news updates"""
         try:
-            channels = await self.get_notification_channels(['news_updates', 'dev_updates'])
+            channels = await self.get_notification_channels_fixed()
 
             for channel_id in channels:
                 channel = self.bot.get_channel(channel_id)

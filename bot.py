@@ -1612,6 +1612,11 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             test_update_sender = TestUpdateSender(bot, sc_update_tracker, lunar_client_tracker, sc_devtracker)
             logger.info("Test update sender initialized")
             
+            # Add manual tracking test commands
+            from utils.manual_tracking_commands import ManualTrackingCommands
+            await bot.add_cog(ManualTrackingCommands(bot))
+            logger.info("✅ Manual tracking test commands added")
+            
             # Initialize Sentry AI Monitor
             if sentry_initialized:
                 from utils.sentry_ai_monitor import SentryAIMonitor
