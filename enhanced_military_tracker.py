@@ -1015,9 +1015,17 @@ class EnhancedMilitaryTracker:
                     all_detections.extend(base_activity)
                     logger.info(f"Base Activity: {len(base_activity)} detections")
             
-            # Process all detections and send notifications
+            # Process all detections and send notifications with spam prevention
             sent_notifications = 0
-            for aircraft in all_detections:
+            max_notifications_per_cycle = 15  # Limit notifications per cycle
+            notification_delay = 4  # Seconds between notifications
+            
+            for i, aircraft in enumerate(all_detections):
+                # Limit notifications per cycle to prevent spam
+                if sent_notifications >= max_notifications_per_cycle:
+                    logger.info(f"Reached max notifications limit ({max_notifications_per_cycle}), remaining {len(all_detections) - i} aircraft will be processed next cycle")
+                    break
+                    
                 aircraft_id = f"{aircraft['callsign']}_{aircraft.get('icao24', 'unknown')}"
                 callsign = aircraft.get('callsign', 'UNKNOWN')
                 
@@ -1030,6 +1038,11 @@ class EnhancedMilitaryTracker:
                     await self.send_military_notification(aircraft, detection_type)
                     sent_notifications += 1
                     logger.info(f"Sent notification for {callsign}")
+                    
+                    # Add delay between notifications to prevent spam
+                    if sent_notifications < max_notifications_per_cycle and i < len(all_detections) - 1:
+                        logger.info(f"Waiting {notification_delay}s before next notification...")
+                        await asyncio.sleep(notification_delay)
                 else:
                     logger.info(f"Skipped duplicate notification for {callsign}")
             
