@@ -2024,10 +2024,15 @@ async def initialize_premium_tickets():
         # Add leaderboard commands
         leaderboard_commands = LeaderboardCommands(bot, leaderboard_system)
         await bot.add_cog(leaderboard_commands)
+        
+        # Setup custom ranking system with event handlers
+        from utils.ranking_event_handlers import setup_ranking_handlers
+        setup_ranking_handlers(bot)
+        
         logger.info("📊 Leaderboard commands added to bot tree")
         logger.info("✅ Leaderboard system initialized with daily competitions and point rewards")
     except Exception as e:
-        logger.error(f"Failed to initialize premium ticket system: {e}")
+        logger.error(f"Failed to initialize leaderboard system: {e}")
         logger.exception("Full error traceback:")
         ticket_system = None
 
