@@ -195,9 +195,10 @@ class CityMonitorModule:
             }
             
             await self.create_session()
-            async with self.session.get(url, params=params) as response:
-                if response.status == 200:
-                    return await response.json()
+            if self.session:
+                async with self.session.get(url, params=params) as response:
+                    if response.status == 200:
+                        return await response.json()
                     
         except Exception as e:
             logger.error(f"❌ Weather fetch error: {e}")
