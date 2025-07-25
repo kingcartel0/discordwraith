@@ -292,8 +292,11 @@ class CityMonitorModule:
                     # Add dropdown and buttons view
                     from utils.city_monitoring_view import CityMonitoringView
                     view = CityMonitoringView()
+                    logger.info(f"🔧 View created with {len(view.children)} components")
+                    for i, child in enumerate(view.children):
+                        logger.info(f"Component {i}: {type(child).__name__}")
                     await message.edit(embed=embed, view=view)
-                    logger.info(f"✅ Updated message {message_id}")
+                    logger.info(f"✅ Updated message {message_id} with view")
                     return
                 except discord.NotFound:
                     logger.warning("Target message not found - will not create new message")
