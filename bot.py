@@ -1848,21 +1848,36 @@ async def attempt_command_sync():
     """Attempt command sync in background without blocking startup"""
     try:
         logger.info("🔄 Background command sync starting...")
-        await asyncio.sleep(5)  # Brief delay
+        await asyncio.sleep(15)  # Longer delay to avoid rate limits
         
         # Check if we have commands to sync
         commands = bot.tree.get_commands()
         if commands:
             logger.info(f"📋 Attempting to sync {len(commands)} commands in background...")
+            
+            # Try guild-specific sync first (faster and less rate limited)
+            cartel_guild = bot.get_guild(872042429472178208)
+            if cartel_guild:
+                try:
+                    guild_synced = await bot.tree.sync(guild=cartel_guild)
+                    logger.info(f"✅ Guild sync successful: {len(guild_synced)} commands to CARTEL")
+                except Exception as guild_error:
+                    logger.warning(f"⚠️ Guild sync failed: {guild_error}")
+            
+            # Then try global sync with longer backoff
+            await asyncio.sleep(30)  # Extra delay for global sync
             synced = await bot.tree.sync()
-            logger.info(f"✅ Background sync successful: {len(synced)} commands")
+            logger.info(f"✅ Global sync successful: {len(synced)} commands")
         else:
             logger.warning("❌ No commands found for background sync")
             
     except discord.HTTPException as e:
         if e.status == 429:
-            retry_after = int(e.response.headers.get('retry-after', '60'))
-            logger.warning(f"⏳ Background sync rate limited: {retry_after}s (ignoring)")
+            retry_after = int(e.response.headers.get('retry-after', '300'))
+            logger.warning(f"⏳ Background sync rate limited: {retry_after}s (will retry later)")
+            # Schedule retry after rate limit expires
+            await asyncio.sleep(retry_after)
+            await attempt_command_sync()  # Recursive retry
         else:
             logger.error(f"❌ Background sync HTTP error: {e}")
     except Exception as e:
