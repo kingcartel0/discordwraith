@@ -233,33 +233,61 @@ class EnhancedMilitaryTracker:
             if icao_prefix and icao_prefix in military_aircraft_db:
                 return military_aircraft_db[icao_prefix]
         
-        # Enhanced verification for training exercise callsigns
+        # Enhanced verification for training exercise callsigns with stricter requirements
         if any(word in callsign for word in ['BLADE', 'COBRA', 'GHOST', 'TIGER', 'EAGLE', 'FALCON', 'VIPER']):
-            # Verify this is likely a real military training exercise by checking additional factors
+            # Apply much stricter verification for training callsigns
             verification_score = 0
+            verification_details = []
             
-            # Check altitude (military training typically above 5000ft)
-            if aircraft_data and aircraft_data.get('baro_altitude'):
-                altitude = aircraft_data['baro_altitude']
-                if altitude and altitude > 5000:
-                    verification_score += 1
-            
-            # Check velocity (military aircraft typically faster than civilian)
-            if aircraft_data and aircraft_data.get('velocity'):
-                velocity = aircraft_data['velocity']
-                if velocity and velocity > 250:  # kts
-                    verification_score += 1
-            
-            # Check geographical area (over military training areas)
+            # Check if over active military training ranges (more specific areas)
             if aircraft_data and aircraft_data.get('latitude') and aircraft_data.get('longitude'):
                 lat, lon = aircraft_data['latitude'], aircraft_data['longitude']
-                # Check if over known military training areas (simplified check)
-                if (25 <= lat <= 50 and -125 <= lon <= -65):  # Continental US airspace
-                    verification_score += 1
+                
+                # Known military training areas with tighter boundaries
+                training_areas = [
+                    # Nellis AFB / Nevada Test and Training Range
+                    {'name': 'Nellis Range', 'lat_min': 36.0, 'lat_max': 38.5, 'lon_min': -117.5, 'lon_max': -115.0},
+                    # Edwards AFB Test Range
+                    {'name': 'Edwards Range', 'lat_min': 34.5, 'lat_max': 35.5, 'lon_min': -118.5, 'lon_max': -117.0},
+                    # Luke AFB Training Range
+                    {'name': 'Luke Range', 'lat_min': 33.0, 'lat_max': 34.0, 'lon_min': -113.5, 'lon_max': -112.0},
+                    # Eglin AFB Gulf Range
+                    {'name': 'Eglin Gulf Range', 'lat_min': 29.5, 'lat_max': 31.0, 'lon_min': -87.0, 'lon_max': -85.5}
+                ]
+                
+                for area in training_areas:
+                    if (area['lat_min'] <= lat <= area['lat_max'] and 
+                        area['lon_min'] <= lon <= area['lon_max']):
+                        verification_score += 2
+                        verification_details.append(f"Over {area['name']}")
+                        break
             
-            # If verification score is high enough, identify as training exercise
-            if verification_score >= 2:
-                # Map callsign patterns to likely aircraft types used in training
+            # Check altitude (military training typically 10,000+ ft)
+            if aircraft_data:
+                altitude = aircraft_data.get('baro_altitude') or aircraft_data.get('altitude')
+                if altitude and altitude > 10000:
+                    verification_score += 1
+                    verification_details.append(f"High altitude: {altitude}ft")
+            
+            # Check velocity (military aircraft typically 300+ kts in training)
+            if aircraft_data and aircraft_data.get('velocity'):
+                velocity = aircraft_data['velocity']
+                if velocity and velocity > 300:  # Higher threshold for training aircraft
+                    verification_score += 1
+                    verification_details.append(f"High speed: {velocity}kts")
+            
+            # Check if squawking military transponder codes
+            if aircraft_data and aircraft_data.get('squawk'):
+                squawk_code = str(aircraft_data['squawk'])
+                # Military codes: 1200 (VFR), 7600 (radio failure), 7700 (emergency)
+                # Plus specific military training codes
+                if squawk_code in ['1200', '1255', '1277', '4000', '4001', '4002', '4003', '4004', '4005']:
+                    verification_score += 1
+                    verification_details.append(f"Military squawk: {squawk_code}")
+            
+            # Only report if verification score is very high (4+ points)
+            if verification_score >= 4:
+                # Determine specific aircraft type based on training area and callsign
                 if 'BLADE' in callsign:
                     return ('F-16C Fighting Falcon (Red Flag Exercise)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/F-16_June_2008.jpg/800px-F-16_June_2008.jpg')
                 elif 'COBRA' in callsign:
@@ -275,8 +303,8 @@ class EnhancedMilitaryTracker:
                 elif 'VIPER' in callsign:
                     return ('F-16C Fighting Falcon (Aggressor Squadron)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/F-16_June_2008.jpg/800px-F-16_June_2008.jpg')
             else:
-                # Low verification score - might be false positive
-                return ('Possible Training Aircraft (Verification Required)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/Military_aircraft_generic.png/400px-Military_aircraft_generic.png')
+                # Insufficient verification - likely false positive or civilian simulator
+                return None  # Don't report unverified training callsigns
         
         # Default fallback for confirmed military aircraft
         return ('Military Aircraft (Type Unknown)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/Military_aircraft_generic.png/400px-Military_aircraft_generic.png')
@@ -498,8 +526,14 @@ class EnhancedMilitaryTracker:
                                         'source': 'OpenSky Network'
                                     }
                                     
-                                    # Get aircraft type and image
-                                    aircraft_type, aircraft_image = self.identify_aircraft_type(callsign.strip())
+                                    # Get aircraft type and image with verification
+                                    aircraft_identification = self.identify_aircraft_type(callsign.strip(), aircraft_data)
+                                    
+                                    # Skip unverified training aircraft (returns None)
+                                    if aircraft_identification is None:
+                                        continue
+                                        
+                                    aircraft_type, aircraft_image = aircraft_identification
                                     aircraft_data.update({
                                         'aircraft_type': aircraft_type,
                                         'aircraft_image': aircraft_image,
@@ -562,7 +596,13 @@ class EnhancedMilitaryTracker:
                                     
                                     # Get aircraft type and image for base activity
                                     if state[1]:
-                                        aircraft_type, aircraft_image = self.identify_aircraft_type(state[1].strip())
+                                        aircraft_identification = self.identify_aircraft_type(state[1].strip(), aircraft_data)
+                                        
+                                        # Skip unverified training aircraft (returns None)
+                                        if aircraft_identification is None:
+                                            continue
+                                            
+                                        aircraft_type, aircraft_image = aircraft_identification
                                         aircraft_data.update({
                                             'aircraft_type': aircraft_type,
                                             'aircraft_image': aircraft_image
@@ -618,7 +658,13 @@ class EnhancedMilitaryTracker:
                                 }
                                 
                                 # Get aircraft type and image
-                                aircraft_type, aircraft_image = self.identify_aircraft_type(aircraft.get('call', ''))
+                                aircraft_identification = self.identify_aircraft_type(aircraft.get('call', ''), aircraft_data)
+                                
+                                # Skip unverified training aircraft (returns None)
+                                if aircraft_identification is None:
+                                    continue
+                                    
+                                aircraft_type, aircraft_image = aircraft_identification
                                 aircraft_data.update({
                                     'aircraft_type': aircraft_type,
                                     'aircraft_image': aircraft_image,
@@ -762,13 +808,18 @@ class EnhancedMilitaryTracker:
         
         return 'Active Military Flight'
     
-    async def is_duplicate_detection(self, aircraft_id: str) -> bool:
-        """Check if we've already reported this aircraft recently"""
+    async def is_duplicate_detection(self, aircraft_id: str, callsign: str = None) -> bool:
+        """Check if we've already reported this aircraft recently with adaptive cooldowns"""
         current_time = datetime.now()
+        
+        # Different cooldown periods based on aircraft type
+        cooldown_seconds = 1800  # Default 30 minutes
+        if callsign and any(word in callsign for word in ['BLADE', 'COBRA', 'GHOST', 'TIGER', 'EAGLE', 'FALCON', 'VIPER']):
+            cooldown_seconds = 3600  # 1 hour for training exercises to reduce spam
         
         if aircraft_id in self.last_notifications:
             time_diff = (current_time - self.last_notifications[aircraft_id]).total_seconds()
-            if time_diff < 1800:  # 30 minutes cooldown
+            if time_diff < cooldown_seconds:
                 return True
         
         self.last_notifications[aircraft_id] = current_time
