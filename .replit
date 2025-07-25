@@ -28,6 +28,10 @@ args = "City Monitor Emergency"
 task = "workflow.run"
 args = "Modular System"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Price Refresh System"
+
 [[workflows.workflow]]
 name = "Website"
 author = "agent"
@@ -61,6 +65,14 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python modular_system_manager.py"
+
+[[workflows.workflow]]
+name = "Price Refresh System"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python force_price_system_restart.py"
 
 [deployment]
 run = ["sh", "-c", "python bot.py"]
