@@ -70,6 +70,9 @@ class ModularSystemManager:
                 if tasks:
                     self.tasks['city_monitor'] = tasks
                     logger.info("✅ City monitor tasks started")
+                    # Keep references to prevent garbage collection
+                    for task in tasks:
+                        task.add_done_callback(lambda t: logger.error(f"🚨 City monitor task ended: {t.exception()}"))
             
             # Start price refresh
             if 'price_refresh' in self.modules:
@@ -77,6 +80,8 @@ class ModularSystemManager:
                 if task:
                     self.tasks['price_refresh'] = task
                     logger.info("✅ Price refresh task started")
+                    # Keep reference to prevent garbage collection
+                    task.add_done_callback(lambda t: logger.error(f"🚨 Price refresh task ended: {t.exception()}"))
             
             # Configure CARTEL guild for price refresh
             if 'price_refresh' in self.modules:

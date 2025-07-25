@@ -92,12 +92,15 @@ class PriceRefreshModule:
             await self.refresh_all_guilds()
             logger.info("💰 Initial price refresh completed")
         
+        # Wait for first refresh interval, then continue loop
+        await asyncio.sleep(self.refresh_interval)
+        
         while self.running:
             try:
-                await asyncio.sleep(self.refresh_interval)
                 if self.running:
                     await self.refresh_all_guilds()
                     logger.info("💰 Price refresh cycle completed")
+                await asyncio.sleep(self.refresh_interval)
             except Exception as e:
                 logger.error(f"❌ Refresh loop error: {e}")
                 await asyncio.sleep(60)
@@ -184,6 +187,7 @@ class PriceRefreshModule:
                 'vs_currencies': 'usd'
             }
             
+            await self.create_session()
             async with self.session.get(url, params=params) as response:
                 if response.status == 200:
                     data = await response.json()
