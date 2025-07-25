@@ -92,51 +92,8 @@ async def force_start_city_monitoring():
                 except Exception as e:
                     logger.error(f"❌ Failed to force city rotation: {e}")
                 
-                # Update the specific Discord message
-                try:
-                    guild_id = 872042429472178208
-                    channel_id = 1373451738379583529
-                    message_id = 1397917959112101899
-                    
-                    guild = client.get_guild(guild_id)
-                    if guild:
-                        channel = guild.get_channel(channel_id)
-                        if channel:
-                            message = await channel.fetch_message(message_id)
-                            
-                            # Create updated embed
-                            embed = discord.Embed(
-                                title="🌍 Live City Monitoring - RESTORED",
-                                description=f"City monitoring system has been restored and is now operational!",
-                                color=0x00ff00,
-                                timestamp=datetime.now()
-                            )
-                            
-                            embed.add_field(
-                                name="🔄 System Status", 
-                                value="✅ OPERATIONAL", 
-                                inline=True
-                            )
-                            
-                            embed.add_field(
-                                name="🌍 Current City", 
-                                value=f"{city_monitor.cities[city_monitor.current_city_index]['name']} {city_monitor.cities[city_monitor.current_city_index]['flag_emoji']}", 
-                                inline=True
-                            )
-                            
-                            embed.add_field(
-                                name="⏰ Rotation Schedule", 
-                                value="Every 4 minutes", 
-                                inline=True
-                            )
-                            
-                            embed.set_footer(text="City monitoring restored • Background systems operational")
-                            
-                            await message.edit(embed=embed)
-                            logger.info("✅ Updated Discord message with restoration notice")
-                        
-                except Exception as e:
-                    logger.error(f"❌ Failed to update Discord message: {e}")
+                # Skip the RESTORED embed update - user requested removal
+                logger.info("✅ Skipping RESTORED embed update as requested by user")
                 
                 logger.info("🎯 EMERGENCY RESTORATION COMPLETE - City monitoring is now active!")
                 
