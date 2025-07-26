@@ -650,6 +650,35 @@ class EnhancedMilitaryTracker:
         """Identify specific aircraft type and model with authentic verification"""
         callsign = callsign.upper()
         
+        # First, check if we have authentic aircraft data from the database lookup
+        if aircraft_data and aircraft_data.get('authentic_aircraft_data'):
+            auth_data = aircraft_data['authentic_aircraft_data']
+            
+            # Build authentic aircraft description from real database data
+            parts = []
+            registration = auth_data.get('registration', '')
+            model = auth_data.get('model', '')
+            aircraft_type = auth_data.get('type', '')
+            operator = auth_data.get('operator', '') or auth_data.get('owner', '')
+            
+            # Use the actual aircraft model/type from the database
+            if model and model.strip():
+                aircraft_description = model.strip()
+                if operator and operator.strip():
+                    aircraft_description += f" ({operator.strip()})"
+            elif aircraft_type and aircraft_type.strip():
+                aircraft_description = aircraft_type.strip()
+                if operator and operator.strip():
+                    aircraft_description += f" ({operator.strip()})"
+            else:
+                aircraft_description = f"Military Aircraft"
+                if operator and operator.strip():
+                    aircraft_description += f" ({operator.strip()})"
+            
+            # Get appropriate image based on aircraft type
+            image_url = self.get_aircraft_image(auth_data)
+            return (aircraft_description, image_url)
+        
         # Real aircraft identification based on verified callsign patterns
         if callsign.startswith('REACH'):
             return ('C-17A Globemaster III (USAF Transport)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
