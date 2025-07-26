@@ -309,10 +309,14 @@ class EnhancedMilitaryTracker:
                     except (ValueError, TypeError):
                         continue
             
-            # If no valid timestamp found, assume stale data
+            # If no valid timestamp found, check if this is live ADS-B Exchange data
             if not last_seen:
-                logger.debug(f"No valid timestamp found for {callsign} - excluding as potentially stale")
-                return False
+                # ADS-B Exchange data is live by definition - assume current time
+                if 'source' in aircraft_data and 'ADS-B Exchange' in str(aircraft_data.get('source', '')):
+                    last_seen = current_time
+                else:
+                    logger.debug(f"No valid timestamp found for {callsign} - excluding as potentially stale")
+                    return False
             
             # Exclude aircraft not seen in last 10 minutes (600 seconds) - prevents PETRO83 type stale data
             time_since_seen = current_time - last_seen
@@ -344,7 +348,13 @@ class EnhancedMilitaryTracker:
                 'EZY', 'EASYJET', 'RYR', 'RYANAIR', 'SAS', 'SCANDINAVIAN',
                 'CES', 'CSN', 'CPA', 'CUA', 'CSS', 'CXA', 'CQH', 'GCR',
                 'EPA', 'CKK', 'CAO', 'PBD', 'NWS', 'SBI', 'UTA', 'SDM',
-                'KNE', 'VIR'
+                'KNE', 'VIR',
+                # Brazilian Airlines
+                'GLO', 'GOL', 'AZU', 'AZUL', 'TAM', 'JTA', 'ONE',
+                # Asian Airlines  
+                'EVA', 'CAL', 'CHINA AIR', 'TLM', 'AIQ', 'ACA', 'BOX',
+                # Additional International
+                'QTR', 'QATAR', 'ETD', 'ETIHAD', 'UAE', 'EMIRATES'
             ]
             
             for exclusion in civilian_patterns:
@@ -388,17 +398,29 @@ class EnhancedMilitaryTracker:
             
             # Check for exact verified military callsign patterns
             for pattern, is_verified in authentic_military_patterns.items():
-                if callsign.startswith(pattern):
+                if pattern in callsign:  # Changed from startswith to contains for better matching
                     if pattern == 'SAM':
                         # Special validation for SAM - must be SAM + 2-3 digits (not SAMU medical)
-                        remaining = callsign[3:]
-                        if remaining.isdigit() and 2 <= len(remaining) <= 3:
+                        if callsign.startswith('SAM') and not callsign.startswith('SAMU'):
+                            remaining = callsign[3:]
+                            if remaining.isdigit() and 2 <= len(remaining) <= 3:
+                                return True
+                    elif pattern == 'SPAR':
+                        # SPAR (Special Air Mission) - SPAR + numbers
+                        if callsign.startswith('SPAR'):
+                            remaining = callsign[4:]
+                            if remaining.isdigit() and len(remaining) >= 2:
+                                return True
+                    elif pattern == 'RCH' or pattern == 'REACH':
+                        # REACH aircraft - RCH or REACH + numbers
+                        if callsign.startswith(('RCH', 'REACH')):
                             return True
                     elif pattern == 'C':
                         # Coast Guard validation - C + 4 digits
-                        remaining = callsign[1:]
-                        if remaining.isdigit() and len(remaining) == 4:
-                            return True
+                        if callsign.startswith('C') and len(callsign) == 5:
+                            remaining = callsign[1:]
+                            if remaining.isdigit() and len(remaining) == 4:
+                                return True
                     elif len(callsign) > len(pattern):
                         # Standard validation - pattern + numbers/alphanumeric
                         remaining = callsign[len(pattern):]
@@ -1190,6 +1212,12 @@ class EnhancedMilitaryTracker:
                                 
                                 if self.is_military_aircraft(aircraft_data):
                                     military_aircraft.append(aircraft_data)
+                                    logger.info(f"✅ OPENSKY MILITARY: {aircraft_data.get('callsign', 'NO_CALLSIGN')} (ICAO: {aircraft_data.get('icao24', 'NO_ICAO')})")
+                                else:
+                                    # Debug log for known military callsigns that aren't being detected
+                                    callsign = str(aircraft_data.get('callsign', '')).upper().strip()
+                                    if any(pattern in callsign for pattern in ['SPAR', 'RCH', 'SAM', 'REACH', 'JANET']):
+                                        logger.warning(f"❌ OPENSKY MILITARY NOT DETECTED: {callsign} (ICAO: {aircraft_data.get('icao24', 'NO_ICAO')})")
                 
                 logger.info(f"OpenSky API: Found {len(military_aircraft)} military aircraft")
                 
@@ -1250,6 +1278,12 @@ class EnhancedMilitaryTracker:
                                     if self.is_military_aircraft(aircraft_data):
                                         military_aircraft.append(aircraft_data)
                                         region_military_count += 1
+                                        logger.info(f"✅ MILITARY DETECTED: {aircraft_data.get('callsign', 'NO_CALLSIGN')} (ICAO: {aircraft_data.get('icao24', 'NO_ICAO')})")
+                                    else:
+                                        # Debug log for known military callsigns that aren't being detected
+                                        callsign = str(aircraft_data.get('callsign', '')).upper().strip()
+                                        if any(pattern in callsign for pattern in ['SPAR', 'RCH', 'SAM', 'REACH', 'JANET']):
+                                            logger.warning(f"❌ KNOWN MILITARY NOT DETECTED: {callsign} (ICAO: {aircraft_data.get('icao24', 'NO_ICAO')})")
                                 
                                 logger.info(f"Found {len(data.get('ac', []))} total aircraft, {region_military_count} military in {region_name}")
                         else:
