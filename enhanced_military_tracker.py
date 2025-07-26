@@ -1548,7 +1548,7 @@ class EnhancedMilitaryTracker:
         return 'Active Military Flight'
     
     def detect_aircraft_operation_type(self, aircraft: Dict) -> Optional[str]:
-        """Detect if aircraft is taking off, landing, or in other operations"""
+        """Detect aircraft operation type: takeoffs, landings, and high altitude cruising"""
         altitude = aircraft.get('baro_altitude') or aircraft.get('geo_altitude')
         velocity = aircraft.get('velocity')
         vertical_rate = aircraft.get('vertical_rate')
@@ -1556,36 +1556,49 @@ class EnhancedMilitaryTracker:
         if altitude is None:
             return None
             
-        # Convert altitude to feet if needed
-        if altitude < 1000:  # Likely in meters, convert to feet
-            altitude = altitude * 3.28084
+        # OpenSky Network returns altitude in meters, convert to feet for consistency
+        altitude_feet = altitude * 3.28084
             
-        # Landing detection
-        if altitude < 5000 and vertical_rate and vertical_rate < -500:  # Descending rapidly at low altitude
+        # Landing detection - rapid descent at low altitude
+        if altitude_feet < 5000 and vertical_rate and vertical_rate < -500:
             return "🛬 LANDING"
             
-        # Takeoff detection  
-        if altitude < 10000 and vertical_rate and vertical_rate > 1000:  # Climbing rapidly at low altitude
+        # Takeoff detection - rapid climb at low altitude  
+        if altitude_feet < 8000 and vertical_rate and vertical_rate > 1000:
             return "🛫 TAKEOFF"
             
-        # Ground operations
-        if altitude < 1000 and velocity and velocity < 50:  # Very low altitude, slow speed
+        # Ground operations - very low altitude, slow speed
+        if altitude_feet < 1000 and velocity and velocity < 50:
             return "🚁 GROUND OPS"
             
-        # High altitude cruise - filter out
-        if altitude > 15000:
-            return None  # Don't show cruise flights
+        # High altitude cruise flights - show all cruise operations
+        if altitude_feet > 25000:
+            return "✈️ HIGH ALT CRUISE"
             
-        # Low altitude operations
-        if altitude < 15000:
-            return "✈️ LOW ALT OPS"
+        # Medium altitude cruise
+        if altitude_feet > 15000 and altitude_feet <= 25000:
+            return "✈️ MID ALT CRUISE"
             
-        return None
+        # Approach/departure operations
+        if altitude_feet > 5000 and altitude_feet <= 15000:
+            if vertical_rate and (vertical_rate > 500 or vertical_rate < -300):
+                return "✈️ APPROACH/DEPARTURE"
+            else:
+                return "✈️ LOW CRUISE"
+            
+        # Low altitude operations (under 5000 feet)
+        return "✈️ LOW ALT OPS"
 
     async def is_takeoff_or_landing_operation(self, aircraft: Dict) -> bool:
-        """Check if aircraft is performing takeoff or landing operations"""
+        """Check if aircraft is performing operations we want to show"""
         operation_type = self.detect_aircraft_operation_type(aircraft)
-        return operation_type in ["🛬 LANDING", "🛫 TAKEOFF", "🚁 GROUND OPS", "✈️ LOW ALT OPS"] if operation_type else False
+        # Show takeoffs, landings, and all cruise operations
+        allowed_operations = [
+            "🛬 LANDING", "🛫 TAKEOFF", "🚁 GROUND OPS", 
+            "✈️ APPROACH/DEPARTURE", "✈️ LOW ALT OPS",
+            "✈️ HIGH ALT CRUISE", "✈️ MID ALT CRUISE", "✈️ LOW CRUISE"
+        ]
+        return operation_type in allowed_operations if operation_type else False
     
     async def send_military_notification(self, aircraft: Dict, detection_type: str):
         """Send military aircraft notification to both channels"""
