@@ -180,57 +180,212 @@ class EnhancedMilitaryTracker:
         self.check_count = 0
         self.detected_hashes = set()
         
-        # Military bases worldwide for proximity detection
+        # Comprehensive US Military Bases Database with State Information
         self.military_bases = {
-            # United States
-            'Andrews AFB': {'lat': 38.8108, 'lon': -76.8669, 'country': 'United States', 'region': 'North America', 'type': 'Air Force Base'},
-            'Nellis AFB': {'lat': 36.2361, 'lon': -115.0347, 'country': 'United States', 'region': 'North America', 'type': 'Air Force Base'},
-            'Edwards AFB': {'lat': 34.9054, 'lon': -117.8839, 'country': 'United States', 'region': 'North America', 'type': 'Air Force Base'},
-            'Dover AFB': {'lat': 39.1295, 'lon': -75.4664, 'country': 'United States', 'region': 'North America', 'type': 'Air Force Base'},
-            'McChord AFB': {'lat': 47.1378, 'lon': -122.4764, 'country': 'United States', 'region': 'North America', 'type': 'Air Force Base'},
+            # CALIFORNIA
+            'Edwards AFB': {'lat': 34.9054, 'lon': -117.8839, 'country': 'United States', 'state': 'California', 'region': 'North America', 'type': 'Air Force Base'},
+            'Travis AFB': {'lat': 38.2626, 'lon': -121.9277, 'country': 'United States', 'state': 'California', 'region': 'North America', 'type': 'Air Force Base'},
+            'Beale AFB': {'lat': 39.1361, 'lon': -121.4364, 'country': 'United States', 'state': 'California', 'region': 'North America', 'type': 'Air Force Base'},
+            'Vandenberg SFB': {'lat': 34.7420, 'lon': -120.5724, 'country': 'United States', 'state': 'California', 'region': 'North America', 'type': 'Space Force Base'},
+            'Naval Base San Diego': {'lat': 32.6783, 'lon': -117.2308, 'country': 'United States', 'state': 'California', 'region': 'North America', 'type': 'Naval Base'},
+            'NAS Lemoore': {'lat': 36.3333, 'lon': -119.9528, 'country': 'United States', 'state': 'California', 'region': 'North America', 'type': 'Naval Air Station'},
+            'NAS North Island': {'lat': 32.6992, 'lon': -117.2153, 'country': 'United States', 'state': 'California', 'region': 'North America', 'type': 'Naval Air Station'},
+            'China Lake NAWS': {'lat': 35.6850, 'lon': -117.6918, 'country': 'United States', 'state': 'California', 'region': 'North America', 'type': 'Naval Air Weapons Station'},
+            'Marine Corps Air Station Miramar': {'lat': 32.8681, 'lon': -117.1419, 'country': 'United States', 'state': 'California', 'region': 'North America', 'type': 'Marine Corps Air Station'},
+            'Twentynine Palms': {'lat': 34.2975, 'lon': -116.1608, 'country': 'United States', 'state': 'California', 'region': 'North America', 'type': 'Marine Corps Base'},
+            
+            # COLORADO
+            'US Air Force Academy': {'lat': 38.9719, 'lon': -104.8786, 'country': 'United States', 'state': 'Colorado', 'region': 'North America', 'type': 'Air Force Academy'},
+            'Peterson SFB': {'lat': 38.8125, 'lon': -104.7006, 'country': 'United States', 'state': 'Colorado', 'region': 'North America', 'type': 'Space Force Base'},
+            'Cheyenne Mountain': {'lat': 38.7453, 'lon': -104.8464, 'country': 'United States', 'state': 'Colorado', 'region': 'North America', 'type': 'NORAD/USSPACECOM'},
+            'Schriever SFB': {'lat': 38.1347, 'lon': -104.5267, 'country': 'United States', 'state': 'Colorado', 'region': 'North America', 'type': 'Space Force Base'},
+            'Buckley SFB': {'lat': 39.7167, 'lon': -104.7508, 'country': 'United States', 'state': 'Colorado', 'region': 'North America', 'type': 'Space Force Base'},
+            
+            # WASHINGTON DC / MARYLAND / VIRGINIA
+            'Andrews AFB': {'lat': 38.8108, 'lon': -76.8669, 'country': 'United States', 'state': 'Maryland', 'region': 'North America', 'type': 'Air Force Base'},
+            'Pentagon': {'lat': 38.8719, 'lon': -77.0563, 'country': 'United States', 'state': 'Virginia', 'region': 'North America', 'type': 'Department of Defense HQ'},
+            'Norfolk Naval Base': {'lat': 36.9467, 'lon': -76.3287, 'country': 'United States', 'state': 'Virginia', 'region': 'North America', 'type': 'Naval Base'},
+            'NAS Patuxent River': {'lat': 38.2869, 'lon': -76.4119, 'country': 'United States', 'state': 'Maryland', 'region': 'North America', 'type': 'Naval Air Station'},
+            'Naval Academy': {'lat': 38.9826, 'lon': -76.4891, 'country': 'United States', 'state': 'Maryland', 'region': 'North America', 'type': 'Naval Academy'},
+            'Quantico': {'lat': 38.5015, 'lon': -77.3075, 'country': 'United States', 'state': 'Virginia', 'region': 'North America', 'type': 'Marine Corps Base'},
+            'Fort Belvoir': {'lat': 38.7192, 'lon': -77.1414, 'country': 'United States', 'state': 'Virginia', 'region': 'North America', 'type': 'Army Base'},
+            
+            # NEBRASKA
+            'Offutt AFB': {'lat': 41.1183, 'lon': -95.9144, 'country': 'United States', 'state': 'Nebraska', 'region': 'North America', 'type': 'Air Force Base (USSTRATCOM)'},
+            
+            # FLORIDA
+            'MacDill AFB': {'lat': 27.8492, 'lon': -82.5031, 'country': 'United States', 'state': 'Florida', 'region': 'North America', 'type': 'Air Force Base'},
+            'Eglin AFB': {'lat': 30.4833, 'lon': -86.5250, 'country': 'United States', 'state': 'Florida', 'region': 'North America', 'type': 'Air Force Base'},
+            'Patrick SFB': {'lat': 28.2347, 'lon': -80.6108, 'country': 'United States', 'state': 'Florida', 'region': 'North America', 'type': 'Space Force Base'},
+            'Tyndall AFB': {'lat': 30.0697, 'lon': -85.5756, 'country': 'United States', 'state': 'Florida', 'region': 'North America', 'type': 'Air Force Base'},
+            'NAS Pensacola': {'lat': 30.3528, 'lon': -87.3069, 'country': 'United States', 'state': 'Florida', 'region': 'North America', 'type': 'Naval Air Station'},
+            'NAS Jacksonville': {'lat': 30.2356, 'lon': -81.6806, 'country': 'United States', 'state': 'Florida', 'region': 'North America', 'type': 'Naval Air Station'},
+            'Homestead ARB': {'lat': 25.4889, 'lon': -80.3833, 'country': 'United States', 'state': 'Florida', 'region': 'North America', 'type': 'Air Reserve Base'},
+            
+            # DELAWARE
+            'Dover AFB': {'lat': 39.1295, 'lon': -75.4664, 'country': 'United States', 'state': 'Delaware', 'region': 'North America', 'type': 'Air Force Base'},
+            
+            # NORTH DAKOTA
+            'Minot AFB': {'lat': 48.4158, 'lon': -101.3578, 'country': 'United States', 'state': 'North Dakota', 'region': 'North America', 'type': 'Air Force Base'},
+            'Grand Forks AFB': {'lat': 47.9608, 'lon': -97.4011, 'country': 'United States', 'state': 'North Dakota', 'region': 'North America', 'type': 'Air Force Base'},
+            
+            # SOUTH DAKOTA
+            'Ellsworth AFB': {'lat': 44.1450, 'lon': -103.1036, 'country': 'United States', 'state': 'South Dakota', 'region': 'North America', 'type': 'Air Force Base'},
+            
+            # NEW MEXICO
+            'Holloman AFB': {'lat': 32.8522, 'lon': -106.1064, 'country': 'United States', 'state': 'New Mexico', 'region': 'North America', 'type': 'Air Force Base'},
+            'Kirtland AFB': {'lat': 35.0403, 'lon': -106.5489, 'country': 'United States', 'state': 'New Mexico', 'region': 'North America', 'type': 'Air Force Base'},
+            'Cannon AFB': {'lat': 34.3828, 'lon': -103.3219, 'country': 'United States', 'state': 'New Mexico', 'region': 'North America', 'type': 'Air Force Base'},
+            'White Sands Missile Range': {'lat': 32.3803, 'lon': -106.4889, 'country': 'United States', 'state': 'New Mexico', 'region': 'North America', 'type': 'Army Test Range'},
+            
+            # TEXAS
+            'Lackland AFB': {'lat': 29.3842, 'lon': -98.5811, 'country': 'United States', 'state': 'Texas', 'region': 'North America', 'type': 'Air Force Base'},
+            'Randolph AFB': {'lat': 29.5297, 'lon': -98.2786, 'country': 'United States', 'state': 'Texas', 'region': 'North America', 'type': 'Air Force Base'},
+            'Laughlin AFB': {'lat': 29.3581, 'lon': -100.7833, 'country': 'United States', 'state': 'Texas', 'region': 'North America', 'type': 'Air Force Base'},
+            'Sheppard AFB': {'lat': 33.9886, 'lon': -98.4983, 'country': 'United States', 'state': 'Texas', 'region': 'North America', 'type': 'Air Force Base'},
+            'Dyess AFB': {'lat': 32.4208, 'lon': -99.8467, 'country': 'United States', 'state': 'Texas', 'region': 'North America', 'type': 'Air Force Base'},
+            'Goodfellow AFB': {'lat': 31.4175, 'lon': -100.4042, 'country': 'United States', 'state': 'Texas', 'region': 'North America', 'type': 'Air Force Base'},
+            'NAS Corpus Christi': {'lat': 27.6928, 'lon': -97.2906, 'country': 'United States', 'state': 'Texas', 'region': 'North America', 'type': 'Naval Air Station'},
+            'NAS Kingsville': {'lat': 27.5072, 'lon': -97.8097, 'country': 'United States', 'state': 'Texas', 'region': 'North America', 'type': 'Naval Air Station'},
+            'Fort Hood': {'lat': 31.1350, 'lon': -97.7828, 'country': 'United States', 'state': 'Texas', 'region': 'North America', 'type': 'Army Base'},
+            'Fort Bliss': {'lat': 31.8442, 'lon': -106.4178, 'country': 'United States', 'state': 'Texas', 'region': 'North America', 'type': 'Army Base'},
+            'Ellington Field': {'lat': 29.6075, 'lon': -95.1586, 'country': 'United States', 'state': 'Texas', 'region': 'North America', 'type': 'Joint Reserve Base'},
+            
+            # WASHINGTON STATE
+            'McChord AFB': {'lat': 47.1378, 'lon': -122.4764, 'country': 'United States', 'state': 'Washington', 'region': 'North America', 'type': 'Air Force Base'},
+            'NAS Whidbey Island': {'lat': 48.3522, 'lon': -122.6556, 'country': 'United States', 'state': 'Washington', 'region': 'North America', 'type': 'Naval Air Station'},
+            'Naval Base Kitsap': {'lat': 47.5547, 'lon': -122.6264, 'country': 'United States', 'state': 'Washington', 'region': 'North America', 'type': 'Naval Base'},
+            'Fairchild AFB': {'lat': 47.6158, 'lon': -117.6558, 'country': 'United States', 'state': 'Washington', 'region': 'North America', 'type': 'Air Force Base'},
+            
+            # ALASKA
+            'Elmendorf AFB': {'lat': 61.2533, 'lon': -149.8075, 'country': 'United States', 'state': 'Alaska', 'region': 'North America', 'type': 'Air Force Base'},
+            'Eielson AFB': {'lat': 64.6656, 'lon': -147.1011, 'country': 'United States', 'state': 'Alaska', 'region': 'North America', 'type': 'Air Force Base'},
+            'Fort Wainwright': {'lat': 64.8378, 'lon': -147.6406, 'country': 'United States', 'state': 'Alaska', 'region': 'North America', 'type': 'Army Base'},
+            
+            # NEVADA
+            'Nellis AFB': {'lat': 36.2361, 'lon': -115.0347, 'country': 'United States', 'state': 'Nevada', 'region': 'North America', 'type': 'Air Force Base'},
+            'Creech AFB': {'lat': 36.5761, 'lon': -115.6731, 'country': 'United States', 'state': 'Nevada', 'region': 'North America', 'type': 'Air Force Base'},
+            'NAS Fallon': {'lat': 39.4167, 'lon': -118.7017, 'country': 'United States', 'state': 'Nevada', 'region': 'North America', 'type': 'Naval Air Station'},
+            
+            # LOUISIANA
+            'Barksdale AFB': {'lat': 32.5017, 'lon': -93.6622, 'country': 'United States', 'state': 'Louisiana', 'region': 'North America', 'type': 'Air Force Base'},
+            'NAS New Orleans': {'lat': 29.8264, 'lon': -90.0303, 'country': 'United States', 'state': 'Louisiana', 'region': 'North America', 'type': 'Naval Air Station'},
+            'Fort Polk': {'lat': 31.0450, 'lon': -93.1914, 'country': 'United States', 'state': 'Louisiana', 'region': 'North America', 'type': 'Army Base'},
+            
+            # MISSOURI
+            'Whiteman AFB': {'lat': 38.7300, 'lon': -93.5478, 'country': 'United States', 'state': 'Missouri', 'region': 'North America', 'type': 'Air Force Base'},
+            'Fort Leonard Wood': {'lat': 37.7481, 'lon': -92.1514, 'country': 'United States', 'state': 'Missouri', 'region': 'North America', 'type': 'Army Base'},
+            
+            # OHIO
+            'Wright-Patterson AFB': {'lat': 39.8264, 'lon': -84.0483, 'country': 'United States', 'state': 'Ohio', 'region': 'North America', 'type': 'Air Force Base'},
+            
+            # GEORGIA
+            'Robins AFB': {'lat': 32.6381, 'lon': -83.5917, 'country': 'United States', 'state': 'Georgia', 'region': 'North America', 'type': 'Air Force Base'},
+            'Dobbins ARB': {'lat': 33.9153, 'lon': -84.5161, 'country': 'United States', 'state': 'Georgia', 'region': 'North America', 'type': 'Air Reserve Base'},
+            'Fort Moore': {'lat': 32.3844, 'lon': -84.9467, 'country': 'United States', 'state': 'Georgia', 'region': 'North America', 'type': 'Army Base'},
+            'Naval Submarine Base Kings Bay': {'lat': 30.7969, 'lon': -81.5150, 'country': 'United States', 'state': 'Georgia', 'region': 'North America', 'type': 'Naval Submarine Base'},
+            
+            # HAWAII
+            'Pearl Harbor': {'lat': 21.3389, 'lon': -157.9647, 'country': 'United States', 'state': 'Hawaii', 'region': 'Pacific', 'type': 'Naval Base'},
+            'Joint Base Pearl Harbor-Hickam': {'lat': 21.3386, 'lon': -157.9231, 'country': 'United States', 'state': 'Hawaii', 'region': 'Pacific', 'type': 'Joint Base'},
+            'Marine Corps Base Hawaii': {'lat': 21.4450, 'lon': -157.7489, 'country': 'United States', 'state': 'Hawaii', 'region': 'Pacific', 'type': 'Marine Corps Base'},
+            
+            # INTERNATIONAL US BASES
             'Ramstein AB': {'lat': 49.4369, 'lon': 7.6003, 'country': 'Germany', 'region': 'Europe', 'type': 'US Air Base'},
             'Incirlik AB': {'lat': 37.0021, 'lon': 35.4259, 'country': 'Turkey', 'region': 'Middle East', 'type': 'US Air Base'},
-            
-            # NATO/Allied Bases
-            'RAF Mildenhall': {'lat': 52.3617, 'lon': 0.4864, 'country': 'United Kingdom', 'region': 'Europe', 'type': 'RAF Base'},
-            'RAF Lakenheath': {'lat': 52.4093, 'lon': 0.5606, 'country': 'United Kingdom', 'region': 'Europe', 'type': 'RAF Base'},
             'Kadena AB': {'lat': 26.3556, 'lon': 127.7681, 'country': 'Japan', 'region': 'Asia Pacific', 'type': 'US Air Base'},
             'Yokota AB': {'lat': 35.7486, 'lon': 139.3481, 'country': 'Japan', 'region': 'Asia Pacific', 'type': 'US Air Base'},
             'Osan AB': {'lat': 37.0908, 'lon': 127.0297, 'country': 'South Korea', 'region': 'Asia Pacific', 'type': 'US Air Base'},
-            'Kunsan AB': {'lat': 35.9036, 'lon': 126.6156, 'country': 'South Korea', 'region': 'Asia Pacific', 'type': 'US Air Base'},
-            
-            # Strategic Locations
             'Al Udeid AB': {'lat': 25.1175, 'lon': 51.315, 'country': 'Qatar', 'region': 'Middle East', 'type': 'US Air Base'},
-            'Ali Al Salem AB': {'lat': 29.3469, 'lon': 47.8189, 'country': 'Kuwait', 'region': 'Middle East', 'type': 'US Air Base'},
             'Aviano AB': {'lat': 46.0319, 'lon': 12.5964, 'country': 'Italy', 'region': 'Europe', 'type': 'US Air Base'},
             'Spangdahlem AB': {'lat': 49.9728, 'lon': 6.6925, 'country': 'Germany', 'region': 'Europe', 'type': 'US Air Base'},
-            
-            # Naval Bases
-            'Norfolk Naval Base': {'lat': 36.9467, 'lon': -76.3287, 'country': 'United States', 'region': 'North America', 'type': 'Naval Base'},
-            'Naval Base San Diego': {'lat': 32.6783, 'lon': -117.2308, 'country': 'United States', 'region': 'North America', 'type': 'Naval Base'},
-            'Pearl Harbor': {'lat': 21.3389, 'lon': -157.9647, 'country': 'United States', 'region': 'Pacific', 'type': 'Naval Base'},
             'Guantanamo Bay': {'lat': 19.9057, 'lon': -75.0677, 'country': 'Cuba (US Base)', 'region': 'Caribbean', 'type': 'Naval Base'},
             
-            # Russian Bases
-            'Khmeimim AB': {'lat': 35.4011, 'lon': 35.9478, 'country': 'Syria (Russian Base)', 'region': 'Middle East', 'type': 'Russian Air Base'},
-            'Kaliningrad': {'lat': 54.7104, 'lon': 20.4522, 'country': 'Russia', 'region': 'Europe', 'type': 'Military District'},
-            
-            # Chinese Bases
-            'Djibouti Base': {'lat': 11.5721, 'lon': 43.1456, 'country': 'Djibouti (Chinese Base)', 'region': 'Africa', 'type': 'Chinese Naval Base'}
+            # NATO/ALLIED BASES
+            'RAF Mildenhall': {'lat': 52.3617, 'lon': 0.4864, 'country': 'United Kingdom', 'region': 'Europe', 'type': 'RAF Base'},
+            'RAF Lakenheath': {'lat': 52.4093, 'lon': 0.5606, 'country': 'United Kingdom', 'region': 'Europe', 'type': 'RAF Base'}
         }
         
         # API Configuration - Premium sources prioritized
-        # Multiple ADS-B Exchange regional endpoints for global coverage
+        # Comprehensive US state-by-state military aircraft monitoring
         self.adsb_regions = [
-            "https://adsbexchange-com1.p.rapidapi.com/v2/mil/",  # Global military endpoint
-            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/35/lon/139/dist/500/",  # Asia Pacific (Japan)
-            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/51/lon/0/dist/500/",    # Europe (UK)
-            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/39/lon/116/dist/500/",  # China/Asia
-            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/55/lon/37/dist/500/",   # Russia/Eastern Europe
-            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/25/lon/51/dist/500/",   # Middle East
-            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/-35/lon/149/dist/500/", # Australia
-            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/-15/lon/-47/dist/500/", # South America
-            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/28/lon/77/dist/500/",   # India
+            # GLOBAL MILITARY ENDPOINT (Priority #1)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/mil/",
+            
+            # COMPLETE US STATE COVERAGE - Major Military Regions
+            # California (Multiple major bases)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/34.9/lon/-117.9/dist/300/",  # Edwards AFB, Palmdale, California
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/32.7/lon/-117.2/dist/200/",  # San Diego Naval Base, California
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/37.8/lon/-122.4/dist/200/",  # San Francisco Bay Area, California
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/35.4/lon/-119.1/dist/200/",  # China Lake, Lemoore NAS, California
+            
+            # Colorado (NORAD, Air Force Academy)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/38.8/lon/-104.8/dist/200/",  # Colorado Springs, NORAD, Air Force Academy
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/39.7/lon/-104.9/dist/150/",  # Denver area, Colorado
+            
+            # Washington DC / Maryland / Virginia (Pentagon, Andrews AFB)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/38.9/lon/-77.0/dist/200/",  # Washington DC, Andrews AFB, Pentagon
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/36.9/lon/-76.3/dist/200/",  # Norfolk Naval Base, Virginia
+            
+            # Nebraska (Offutt AFB - Strategic Command)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/41.1/lon/-95.9/dist/200/",  # Omaha, Offutt AFB, Nebraska
+            
+            # Florida (MacDill AFB, Patrick AFB, Eglin AFB)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/27.8/lon/-82.5/dist/200/",  # Tampa, MacDill AFB, Florida
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/30.5/lon/-86.5/dist/200/",  # Eglin AFB, Pensacola NAS, Florida
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/28.2/lon/-80.6/dist/150/",  # Patrick AFB, Cape Canaveral, Florida
+            
+            # Delaware (Dover AFB)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/39.1/lon/-75.5/dist/150/",  # Dover AFB, Delaware
+            
+            # North Dakota (Minot AFB, Grand Forks AFB)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/48.4/lon/-101.4/dist/200/",  # Minot AFB, North Dakota
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/47.9/lon/-97.4/dist/150/",  # Grand Forks AFB, North Dakota
+            
+            # South Dakota (Ellsworth AFB)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/44.1/lon/-103.1/dist/150/",  # Ellsworth AFB, Rapid City, South Dakota
+            
+            # New Mexico (Holloman AFB, Kirtland AFB)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/32.9/lon/-106.1/dist/200/",  # Holloman AFB, White Sands, New Mexico
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/35.0/lon/-106.6/dist/150/",  # Kirtland AFB, Albuquerque, New Mexico
+            
+            # Texas (Multiple major bases)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/32.8/lon/-97.4/dist/200/",  # Fort Worth, DFW area, Texas
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/29.4/lon/-98.5/dist/200/",  # San Antonio, Lackland AFB, Randolph AFB, Texas
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/29.8/lon/-95.4/dist/150/",  # Houston, Ellington Field, Texas
+            
+            # Washington State (McChord AFB, Boeing)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/47.1/lon/-122.5/dist/200/",  # McChord AFB, Seattle area, Washington
+            
+            # Alaska (Elmendorf AFB, Eielson AFB)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/61.3/lon/-149.8/dist/300/",  # Elmendorf AFB, Anchorage, Alaska
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/64.7/lon/-147.1/dist/200/",  # Eielson AFB, Fairbanks, Alaska
+            
+            # Nevada (Nellis AFB)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/36.2/lon/-115.0/dist/200/",  # Nellis AFB, Las Vegas, Nevada
+            
+            # Louisiana (Barksdale AFB)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/32.5/lon/-93.7/dist/150/",  # Barksdale AFB, Shreveport, Louisiana
+            
+            # Missouri (Whiteman AFB)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/38.7/lon/-93.5/dist/150/",  # Whiteman AFB, Missouri
+            
+            # Ohio (Wright-Patterson AFB)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/39.8/lon/-84.0/dist/150/",  # Wright-Patterson AFB, Dayton, Ohio
+            
+            # Georgia (Robins AFB, Dobbins ARB)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/32.6/lon/-83.6/dist/150/",  # Robins AFB, Warner Robins, Georgia
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/33.9/lon/-84.5/dist/150/",  # Dobbins ARB, Atlanta area, Georgia
+            
+            # INTERNATIONAL COVERAGE
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/35/lon/139/dist/500/",    # Asia Pacific (Japan)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/51/lon/0/dist/500/",      # Europe (UK)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/39/lon/116/dist/500/",    # China/Asia
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/55/lon/37/dist/500/",     # Russia/Eastern Europe
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/25/lon/51/dist/500/",     # Middle East
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/-35/lon/149/dist/500/",   # Australia
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/-15/lon/-47/dist/500/",   # South America
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/28/lon/77/dist/500/",     # India
         ]
         self.adsb_api_key = os.getenv('ADSB_EXCHANGE_API_KEY')
         self.aviation_edge_api_url = "https://aviation-edge.com/v2/public/flights"
