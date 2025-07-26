@@ -1547,23 +1547,45 @@ class EnhancedMilitaryTracker:
         
         return 'Active Military Flight'
     
-    async def is_duplicate_detection(self, aircraft_id: str, callsign: str = None) -> bool:
-        """Check if we've already reported this aircraft recently with adaptive cooldowns"""
-        current_time = datetime.now()
+    def detect_aircraft_operation_type(self, aircraft: Dict) -> Optional[str]:
+        """Detect if aircraft is taking off, landing, or in other operations"""
+        altitude = aircraft.get('baro_altitude') or aircraft.get('geo_altitude')
+        velocity = aircraft.get('velocity')
+        vertical_rate = aircraft.get('vertical_rate')
         
-        # Reduced cooldown periods for better detection rate
-        cooldown_seconds = 600  # Default 10 minutes (reduced from 30)
-        if callsign and any(word in callsign for word in ['BLADE', 'COBRA', 'GHOST', 'TIGER', 'EAGLE', 'FALCON', 'VIPER']):
-            cooldown_seconds = 1200  # 20 minutes for training exercises (reduced from 60)
-        
-        if aircraft_id in self.last_notifications:
-            time_diff = (current_time - self.last_notifications[aircraft_id]).total_seconds()
-            logger.info(f"Duplicate check for {aircraft_id}: {time_diff:.0f}s ago (cooldown: {cooldown_seconds}s)")
-            if time_diff < cooldown_seconds:
-                return True
-        
-        self.last_notifications[aircraft_id] = current_time
-        return False
+        if altitude is None:
+            return None
+            
+        # Convert altitude to feet if needed
+        if altitude < 1000:  # Likely in meters, convert to feet
+            altitude = altitude * 3.28084
+            
+        # Landing detection
+        if altitude < 5000 and vertical_rate and vertical_rate < -500:  # Descending rapidly at low altitude
+            return "🛬 LANDING"
+            
+        # Takeoff detection  
+        if altitude < 10000 and vertical_rate and vertical_rate > 1000:  # Climbing rapidly at low altitude
+            return "🛫 TAKEOFF"
+            
+        # Ground operations
+        if altitude < 1000 and velocity and velocity < 50:  # Very low altitude, slow speed
+            return "🚁 GROUND OPS"
+            
+        # High altitude cruise - filter out
+        if altitude > 15000:
+            return None  # Don't show cruise flights
+            
+        # Low altitude operations
+        if altitude < 15000:
+            return "✈️ LOW ALT OPS"
+            
+        return None
+
+    async def is_takeoff_or_landing_operation(self, aircraft: Dict) -> bool:
+        """Check if aircraft is performing takeoff or landing operations"""
+        operation_type = self.detect_aircraft_operation_type(aircraft)
+        return operation_type in ["🛬 LANDING", "🛫 TAKEOFF", "🚁 GROUND OPS", "✈️ LOW ALT OPS"] if operation_type else False
     
     async def send_military_notification(self, aircraft: Dict, detection_type: str):
         """Send military aircraft notification to both channels"""
@@ -1582,26 +1604,29 @@ class EnhancedMilitaryTracker:
             callsign = aircraft.get('callsign', 'UNKNOWN')
             source = aircraft.get('source', 'Unknown')
             
+            # Get operation type for display
+            operation_type = aircraft.get('operation_type', '✈️ ACTIVE')
+            
             # Create embed based on detection type
             if detection_type == 'military_pattern':
                 embed = discord.Embed(
-                    title="✈️ Military Aircraft Detected",
-                    description=f"**{callsign}** identified via pattern recognition",
+                    title=f"{operation_type} Military Aircraft",
+                    description=f"**{callsign}** performing {operation_type.lower()}",
                     color=0x2f3136,
                     timestamp=datetime.now(timezone.utc)
                 )
             elif detection_type == 'base_activity':
                 base_name = aircraft.get('base_name', 'Unknown Base')
                 embed = discord.Embed(
-                    title="🏗️ Military Base Activity",
-                    description=f"Aircraft **{callsign}** near {base_name}",
+                    title=f"🏗️ {operation_type} at Military Base",
+                    description=f"Aircraft **{callsign}** {operation_type.lower()} near {base_name}",
                     color=0xff6b35,
                     timestamp=datetime.now(timezone.utc)
                 )
             else:
                 embed = discord.Embed(
-                    title="📡 Military Flight Tracking",
-                    description=f"**{callsign}** detected",
+                    title=f"📡 {operation_type} Military Flight",
+                    description=f"**{callsign}** {operation_type.lower()}",
                     color=0x36393f,
                     timestamp=datetime.now(timezone.utc)
                 )
@@ -1871,36 +1896,23 @@ class EnhancedMilitaryTracker:
                 # Placeholder for future expansion
                 pass
             
-            # Process all detections and send notifications with spam prevention
+            # Process all detections and filter for takeoff/landing operations only
             sent_notifications = 0
-            max_notifications_per_cycle = 15  # Limit notifications per cycle
-            notification_delay = 4  # Seconds between notifications
             
             for i, aircraft in enumerate(all_detections):
-                # Limit notifications per cycle to prevent spam
-                if sent_notifications >= max_notifications_per_cycle:
-                    logger.info(f"Reached max notifications limit ({max_notifications_per_cycle}), remaining {len(all_detections) - i} aircraft will be processed next cycle")
-                    break
-                    
-                aircraft_id = f"{aircraft['callsign']}_{aircraft.get('icao24', 'unknown')}"
                 callsign = aircraft.get('callsign', 'UNKNOWN')
                 
-                # Debug logging for duplicate detection
-                is_duplicate = await self.is_duplicate_detection(aircraft_id, callsign)
-                logger.info(f"Processing {callsign} (ID: {aircraft_id}) - Duplicate: {is_duplicate}")
-                
-                if not is_duplicate:
+                # Check if aircraft is performing takeoff/landing operations
+                if await self.is_takeoff_or_landing_operation(aircraft):
+                    operation_type = self.detect_aircraft_operation_type(aircraft)
+                    aircraft['operation_type'] = operation_type
+                    
                     detection_type = 'base_activity' if aircraft.get('base_name') else 'military_pattern'
                     await self.send_military_notification(aircraft, detection_type)
                     sent_notifications += 1
-                    logger.info(f"Sent notification for {callsign}")
-                    
-                    # Add delay between notifications to prevent spam
-                    if sent_notifications < max_notifications_per_cycle and i < len(all_detections) - 1:
-                        logger.info(f"Waiting {notification_delay}s before next notification...")
-                        await asyncio.sleep(notification_delay)
+                    logger.info(f"Sent {operation_type} notification for {callsign}")
                 else:
-                    logger.info(f"Skipped duplicate notification for {callsign}")
+                    logger.debug(f"Skipped cruise flight: {callsign} (not takeoff/landing operation)")
             
             # Send status update every 20 cycles or when we have successful detections
             if self.check_count % 20 == 0 or (successful_requests > 0 and self.check_count % 10 == 0):
