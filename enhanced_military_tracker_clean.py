@@ -2198,6 +2198,34 @@ class EnhancedMilitaryTracker:
                         logger.info(f"✅ Found Planespotters image for {registration}: {url}")
                         return validated_url
             
+            # Try AirHistory.net for rare/historical aircraft
+            if registration:
+                airhistory_urls = [
+                    f"https://airhistory.net/photo/{registration.upper()}.jpg",
+                    f"https://www.airhistory.net/images/{registration.replace('-', '')}.jpg",
+                    f"https://airhistory.net/gallery/{registration.lower()}/1.jpg"
+                ]
+                
+                for url in airhistory_urls:
+                    validated_url = await self.validate_image_url(url)
+                    if validated_url:
+                        logger.info(f"✅ Found AirHistory.net image for {registration}: {url}")
+                        return validated_url
+            
+            # Try AircraftSpotting.net for rare/VIP aircraft
+            if registration:
+                spotting_urls = [
+                    f"https://aircraftspotting.net/photos/{registration.upper()}.jpg",
+                    f"https://www.aircraftspotting.net/gallery/{registration.lower()}/main.jpg",
+                    f"https://aircraftspotting.net/images/aircraft/{registration.replace('-', '')}.jpg"
+                ]
+                
+                for url in spotting_urls:
+                    validated_url = await self.validate_image_url(url)
+                    if validated_url:
+                        logger.info(f"✅ Found AircraftSpotting.net image for {registration}: {url}")
+                        return validated_url
+
             # Try JetPhotos.com as fallback
             if registration:
                 jetphotos_urls = [
