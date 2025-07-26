@@ -2615,6 +2615,8 @@ async def run_enhanced_tracker():
                         except Exception as e:
                             logger.error(f"Error in maritime monitoring: {e}")
                     
+
+                    
                     if success:
                         rate_limit_count = 0
                         await asyncio.sleep(60)  # 60 second intervals for more frequent updates
