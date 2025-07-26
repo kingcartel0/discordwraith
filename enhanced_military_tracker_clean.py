@@ -295,22 +295,40 @@ class EnhancedMilitaryTracker:
             callsign = str(aircraft_data.get('callsign', '')).upper().strip()
             icao24 = str(aircraft_data.get('icao24', '')).upper()
             
-            # FIRST: Check if data is real-time (exclude stale/cached data)
-            last_seen = aircraft_data.get('last_seen', aircraft_data.get('time', 0))
+            # FIRST: Check if data is real-time (exclude stale/cached data like PETRO83)
             current_time = time.time()
+            last_seen = 0
             
-            # Exclude aircraft not seen in last 10 minutes (600 seconds)
-            if last_seen and (current_time - last_seen) > 600:
+            # Check multiple timestamp fields (different APIs use different formats)
+            timestamp_fields = ['last_seen', 'time', 'lastSeen', 'timestamp', 'updated', 'lastUpdate']
+            for field in timestamp_fields:
+                if field in aircraft_data and aircraft_data[field]:
+                    try:
+                        last_seen = float(aircraft_data[field])
+                        break
+                    except (ValueError, TypeError):
+                        continue
+            
+            # If no valid timestamp found, assume stale data
+            if not last_seen:
+                logger.debug(f"No valid timestamp found for {callsign} - excluding as potentially stale")
                 return False
             
-            # SECOND: Exclude ALL test, training, fake, and demo callsigns
+            # Exclude aircraft not seen in last 10 minutes (600 seconds) - prevents PETRO83 type stale data
+            time_since_seen = current_time - last_seen
+            if time_since_seen > 600:
+                logger.debug(f"Aircraft {callsign} last seen {time_since_seen:.0f} seconds ago - excluding as stale")
+                return False
+            
+            # SECOND: Exclude ALL test, training, fake, and demo callsigns (including known stale aircraft)
             fake_test_patterns = [
                 'TEST', 'DEMO', 'FAKE', 'DECOY', 'TRAINING', 'EXERCISE',
                 'SIMULATION', 'SIM', 'MOCK', 'DRILL', 'PRACTICE',
                 'BLADE', 'COBRA', 'GHOST', 'SHADOW', 'PHANTOM', 'VIPER',
                 'EAGLE', 'HAWK', 'FALCON', 'THUNDER', 'LIGHTNING', 'STORM',
                 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO', 'FOXTROT',
-                'GRZLY'  # Exclude GRZLY aircraft as they show stale data
+                'GRZLY',  # Exclude GRZLY aircraft as they show stale data
+                'PETRO'   # Exclude PETRO aircraft (PETRO83 landed years ago)
             ]
             
             for fake_pattern in fake_test_patterns:
