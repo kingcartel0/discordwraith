@@ -838,19 +838,34 @@ class EnhancedMilitaryTracker:
                 if airline_op in operator:
                     return 'AIRLINE'
             
-            # === MILITARY CLASSIFICATION ===
-            # Military callsign patterns
+            # === MILITARY CLASSIFICATION (HIGHEST PRIORITY) ===
+            # Military callsign patterns - CHECK FIRST before anything else
             military_callsigns = [
-                # US Military
+                # US Military (exact matches and patterns)
                 'RCH', 'REACH', 'SPAR', 'SAM', 'AF1', 'AF2', 'CNV', 'CONVOY', 'JANET',
                 'KNIFE', 'TORCH', 'VENUS', 'DREAD', 'BLADE', 'GHOST', 'SHADOW', 'VIPER',
+                'USAF', 'USN', 'USMC', 'USCG', 'ARMY',
                 # International Military
                 'RAF', 'ASCOT', 'GAF', 'GAFTT', 'COTAM', 'AMF', 'IAM', 'FAB', 'JAF',
-                'RCAF', 'CFC', 'PLAAF', 'JASDF', 'ROKAF', 'RAAF', 'IAF', 'VVS', 'RFF'
+                'RCAF', 'CFC', 'PLAAF', 'JASDF', 'ROKAF', 'RAAF', 'IAF', 'VVS', 'RFF',
+                'UAF'  # Ukrainian Air Force
             ]
             
+            # PRIORITY CHECK: Military callsigns override everything else
             for mil_callsign in military_callsigns:
                 if mil_callsign in callsign:
+                    return 'MILITARY'
+            
+            # Specific military aircraft models (C-17, F-16, etc.) are always military
+            military_aircraft_models = [
+                'C-17', 'GLOBEMASTER', 'F-16', 'F-15', 'F-22', 'F-35', 'A-10', 'THUNDERBOLT',
+                'C-130', 'HERCULES', 'KC-135', 'KC-46', 'STRATOTANKER', 'B-1', 'B-2', 'B-52',
+                'UH-60', 'BLACK HAWK', 'AH-64', 'APACHE', 'CH-47', 'CHINOOK', 'MH-65', 'DOLPHIN',
+                'T-6', 'TEXAN', 'T-44', 'PEGASUS', 'RAPTOR', 'EAGLE', 'FALCON FIGHTER'
+            ]
+            
+            for mil_model in military_aircraft_models:
+                if mil_model in model:
                     return 'MILITARY'
             
             # Check military operators
@@ -1711,12 +1726,17 @@ class EnhancedMilitaryTracker:
                                 image_extension = image_url.lower().split('.')[-1] if '.' in image_url else ''
                                 is_good_format = image_extension in ['jpg', 'jpeg', 'png']
                                 
-                                # Prefer images from authentic military/aviation sources
-                                is_preferred = any(source in context_url.lower() for source in preferred_sources)
-                                
-                                if not is_unwanted and image_url:
-                                    logger.info(f"Found Google image for {model}: {image_url}")
-                                    return image_url
+                                # PRIORITY SCORING SYSTEM
+                                if not is_unwanted and is_good_format and is_content_valid:
+                                    # Premium sources get highest priority
+                                    if is_premium_source:
+                                        logger.info(f"Found premium Google image for {manufacturer} {model}: {image_url}")
+                                        return image_url
+                                    # Accept any valid image if we don't have many results
+                                    elif len(data['items']) <= 3:
+                                        logger.info(f"Found Google image for {manufacturer} {model}: {image_url}")
+                                        return image_url
+
                             
                             # If no good images found, try a simplified search
                             if manufacturer and model:
