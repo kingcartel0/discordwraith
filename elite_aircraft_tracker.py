@@ -287,9 +287,24 @@ class EliteAircraftTracker:
         try:
             registration = aircraft.get('registration', '').upper()
             icao24 = aircraft.get('icao24', '').upper()
+            callsign = aircraft.get('callsign', '').upper()
             
             # Check against our elite aircraft database
-            return registration in self.elite_aircraft or icao24 in self.elite_aircraft
+            if registration in self.elite_aircraft or icao24 in self.elite_aircraft:
+                return True
+            
+            # Also check common elite aircraft patterns for broader detection
+            elite_patterns = ['N628TS', 'N271DV', 'N887WM', 'N194NV', 'N758BA']
+            if registration in elite_patterns or icao24 in elite_patterns:
+                return True
+                
+            # Check for billionaire callsign patterns
+            elite_callsigns = ['ELON', 'BEZOS', 'GATES', 'MUSK']
+            if any(pattern in callsign for pattern in elite_callsigns):
+                return True
+                
+            logger.debug(f"Checked {registration}/{icao24}/{callsign} - not elite")
+            return False
         
         except Exception as e:
             logger.debug(f"Error checking elite aircraft: {e}")
