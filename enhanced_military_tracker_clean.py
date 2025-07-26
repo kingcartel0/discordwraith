@@ -1073,11 +1073,22 @@ class EnhancedMilitaryTracker:
             # Query multiple global regions for comprehensive coverage
             for region_url in self.adsb_regions:
                 try:
+                    region_name = "Global"
+                    if "lat" in region_url:
+                        parts = region_url.split("/")
+                        lat_idx = parts.index([p for p in parts if p.startswith("lat")][0])
+                        lat = parts[lat_idx].replace("lat", "")
+                        lon = parts[lat_idx + 2].replace("lon", "")
+                        region_name = f"Region {lat},{lon}"
+                    
+                    logger.info(f"Querying ADS-B Exchange region: {region_name}")
+                    
                     async with self.session.get(region_url, headers=headers) as response:
                         if response.status == 200:
                             data = await response.json()
                             
                             if data and 'ac' in data:
+                                region_military_count = 0
                                 for aircraft in data['ac']:
                                     # Convert ADS-B format to standard format
                                     aircraft_data = {
@@ -1088,18 +1099,23 @@ class EnhancedMilitaryTracker:
                                         'altitude': aircraft.get('alt_baro'),
                                         'velocity': aircraft.get('gs'),
                                         'heading': aircraft.get('track'),
-                                        'source': f'ADS-B Exchange Premium ({region_url.split("/")[-3] if "lat" in region_url else "Global"})'
+                                        'source': f'ADS-B Exchange Premium ({region_name})'
                                     }
                                     
                                     # Filter for military aircraft using our comprehensive detection
                                     if self.is_military_aircraft(aircraft_data):
                                         military_aircraft.append(aircraft_data)
+                                        region_military_count += 1
+                                
+                                logger.info(f"Found {len(data.get('ac', []))} total aircraft, {region_military_count} military in {region_name}")
+                        else:
+                            logger.warning(f"ADS-B region {region_name} returned status {response.status}")
                         
                         # Rate limiting between regional queries
                         await asyncio.sleep(0.3)
                         
                 except Exception as e:
-                    logger.debug(f"Error querying ADS-B region {region_url}: {e}")
+                    logger.error(f"Error querying ADS-B region {region_url}: {e}")
                     continue
                 
             logger.info(f"ADS-B Exchange Premium API: Found {len(military_aircraft)} military aircraft across all regions")
@@ -1446,6 +1462,12 @@ class EnhancedMilitaryTracker:
                 # Create hash for deduplication - more flexible approach
                 lat = aircraft.get('latitude', 0)
                 lon = aircraft.get('longitude', 0)
+                
+                # Log geographic distribution for verification
+                if lat and lon:
+                    location_info = self.get_geographic_location(lat, lon)
+                    if location_info['region'] not in ['North America']:
+                        logger.info(f"International aircraft detected: {callsign} in {location_info['region']}, {location_info['country']} at {lat:.2f},{lon:.2f}")
                 
                 # Create more permissive hash for better detection rates
                 if lat and lon:
