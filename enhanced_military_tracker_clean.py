@@ -21,8 +21,8 @@ PIXABAY_API_KEY = "51493979-2c0628980643d3b346dac1dca"
 PIXABAY_BASE_URL = "https://pixabay.com/api/"
 
 # Google Images API configuration (preferred for better aircraft matching)
-GOOGLE_API_KEY = "GOOGLE_API_KEY"  # Will be replaced with actual key
-GOOGLE_SEARCH_ENGINE_ID = "GOOGLE_SEARCH_ENGINE_ID"  # Will be replaced with actual ID
+GOOGLE_API_KEY = os.environ.get("GOOGLE_API_KEY", "GOOGLE_API_KEY")
+GOOGLE_SEARCH_ENGINE_ID = "42821ad077c5b4b15"
 GOOGLE_CUSTOM_SEARCH_URL = "https://www.googleapis.com/customsearch/v1"
 
 # Try to import traffic library for enhanced aircraft database
