@@ -1522,57 +1522,70 @@ class EnhancedMilitaryTracker:
                             
                             callsign = flight_icao if flight_icao else flight_iata
                             if not callsign:
-                                continue
-                                
-                            # Get position data
+                                callsign = f"UNKNOWN_{aircraft_icao24}" if aircraft_icao24 else f"UNKNOWN_AVIATION_EDGE_{len(military_aircraft)}"
+                            
+                            # Extract location data
                             geography = flight.get('geography', {})
-                            if not geography.get('latitude') or not geography.get('longitude'):
-                                continue
-                                
+                            lat = geography.get('latitude')
+                            lon = geography.get('longitude')
+                            altitude = geography.get('altitude')
+                            
+                            # Extract speed and direction
+                            speed = flight.get('speed', {})
+                            velocity = speed.get('horizontal') if speed else None
+                            vertical_rate = speed.get('vertical') if speed else None
+                            direction = speed.get('direction') if speed else None
+                            
+                            # Extract departure and arrival airports
+                            departure_info = flight.get('departure', {})
+                            arrival_info = flight.get('arrival', {})
+                            departure_airport = departure_info.get('iataCode') or departure_info.get('icaoCode')
+                            arrival_airport = arrival_info.get('iataCode') or arrival_info.get('icaoCode')
+                            
                             aircraft_data = {
                                 'icao24': aircraft_icao24,
-                                'callsign': callsign.strip(),
-                                'latitude': float(geography.get('latitude', 0)),
-                                'longitude': float(geography.get('longitude', 0)),
-                                'baro_altitude': geography.get('altitude'),
-                                'velocity': geography.get('speed'),
-                                'true_track': geography.get('direction'),
+                                'callsign': str(callsign).strip(),
+                                'latitude': lat,
+                                'longitude': lon,
+                                'baro_altitude': altitude,
+                                'velocity': velocity,
+                                'vertical_rate': vertical_rate,
+                                'true_track': direction,
+                                'departure': departure_airport,
+                                'arrival': arrival_airport,
                                 'source': 'Aviation Edge',
-                                'departure_airport': flight.get('departure', {}).get('icaoCode'),
-                                'arrival_airport': flight.get('arrival', {}).get('icaoCode'),
-                                'aircraft_type_code': flight.get('aircraft', {}).get('iataCode'),
-                                'aircraft_registration': flight.get('aircraft', {}).get('regNumber'),
-                                'airline': flight.get('airline', {}).get('name', '')
+                                'origin_country': 'Unknown'
                             }
                             
-                            # Enhanced aircraft identification using Aviation Edge data
-                            aircraft_type, aircraft_image = self.identify_aircraft_type(callsign, aircraft_data)
+                            # Get aircraft type and image
+                            aircraft_type, aircraft_image = self.identify_aircraft_type(str(callsign), aircraft_data)
                             
-                            # If Aviation Edge provides specific aircraft info, use it
-                            if flight.get('aircraft', {}).get('modelText'):
-                                aircraft_type = flight['aircraft']['modelText']
-                                if aircraft_data.get('airline'):
-                                    aircraft_type += f" ({aircraft_data['airline']})"
+                            # Identify nearby military base
+                            nearby_base = self.identify_nearby_military_base(lat, lon) if lat and lon else None
+                            if nearby_base:
+                                base_operation = self.determine_base_operation_type(aircraft_data, nearby_base)
+                                aircraft_data.update({
+                                    'nearby_military_base': nearby_base,
+                                    'base_operation_type': base_operation
+                                })
                             
                             aircraft_data.update({
                                 'aircraft_type': aircraft_type,
                                 'aircraft_image': aircraft_image,
-                                'flight_status': 'Military Operations',
-                                'geographical_area': self.get_geographical_area(
-                                    aircraft_data['latitude'], 
-                                    aircraft_data['longitude']
-                                )
+                                'flight_status': self.determine_flight_status(aircraft_data),
+                                'geographical_area': self.get_geographical_area(lat, lon) if lat and lon else 'Unknown Location'
                             })
                             
                             military_aircraft.append(aircraft_data)
+                            logger.info(f"Aviation Edge military detection: {callsign} ({aircraft_type})")
                     
                     logger.info(f"Aviation Edge: Found {len(military_aircraft)} military aircraft")
                     
+                elif response.status == 401:
+                    logger.warning("Aviation Edge API key invalid or expired")
+                    return military_aircraft
                 elif response.status == 429:
                     logger.warning("Aviation Edge rate limited")
-                    return military_aircraft
-                elif response.status == 403:
-                    logger.warning("Aviation Edge API key invalid or expired")
                     return military_aircraft
                 else:
                     logger.warning(f"Aviation Edge API returned status {response.status}")
