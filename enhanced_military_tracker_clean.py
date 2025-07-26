@@ -486,8 +486,8 @@ class EnhancedMilitaryTracker:
             # Classify operation type
             operation_classification = self.classify_operation_type(callsign, aircraft_info, icao24)
             
-            # Select appropriate image and manufacturer logo
-            image_url = self.get_aircraft_image_by_type(aircraft_info)
+            # Select appropriate image and manufacturer logo with Pixabay integration
+            image_url = await self.get_real_aircraft_image(aircraft_info)
             manufacturer_logo = self.get_manufacturer_logo(aircraft_info)
             
             return identification, image_url, aircraft_info, operation_classification, manufacturer_logo
@@ -766,6 +766,90 @@ class EnhancedMilitaryTracker:
         
         # Default military aircraft image
         return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
+
+    async def get_real_aircraft_image(self, aircraft_info: Dict) -> str:
+        """Get real aircraft image using Pixabay API based on specific aircraft model"""
+        try:
+            manufacturer = aircraft_info.get('manufacturer', '').upper()
+            model = aircraft_info.get('model', '').upper()
+            
+            # Extract key aircraft model terms for better search results
+            search_terms = []
+            
+            # Specific military aircraft searches with detailed model names
+            if 'T-6' in model or 'TEXAN' in model:
+                search_terms = ['T-6 Texan military trainer aircraft', 'T-6A Texan II USAF', 'military training aircraft']
+            elif 'T-44' in model or 'PEGASUS' in model:
+                search_terms = ['T-44 Pegasus military aircraft', 'Beech T-44 Navy', 'military training plane']
+            elif 'C-17' in model or 'GLOBEMASTER' in model:
+                search_terms = ['C-17 Globemaster military transport', 'C-17A USAF cargo', 'military transport aircraft']
+            elif 'KC-135' in model or 'STRATOTANKER' in model:
+                search_terms = ['KC-135 Stratotanker refueling', 'KC-135R military tanker', 'air force tanker aircraft']
+            elif 'KC-46' in model or 'PEGASUS' in model:
+                search_terms = ['KC-46 Pegasus tanker', 'KC-46A military refueling', 'air force tanker']
+            elif 'F-16' in model or 'FALCON' in model:
+                search_terms = ['F-16 Fighting Falcon fighter', 'F-16C military jet', 'air force fighter']
+            elif 'F-15' in model or 'EAGLE' in model:
+                search_terms = ['F-15 Eagle fighter jet', 'F-15E Strike Eagle', 'military fighter aircraft']
+            elif 'F-22' in model or 'RAPTOR' in model:
+                search_terms = ['F-22 Raptor stealth fighter', 'F-22A military jet', 'stealth fighter aircraft']
+            elif 'F-35' in model or 'LIGHTNING' in model:
+                search_terms = ['F-35 Lightning II fighter', 'F-35A military jet', 'joint strike fighter']
+            elif 'A-10' in model or 'THUNDERBOLT' in model or 'WARTHOG' in model:
+                search_terms = ['A-10 Thunderbolt II Warthog', 'A-10C military aircraft', 'close air support aircraft']
+            elif 'C-130' in model or 'HERCULES' in model:
+                search_terms = ['C-130 Hercules military transport', 'C-130J aircraft', 'military cargo plane']
+            elif 'UH-60' in model or 'BLACK HAWK' in model:
+                search_terms = ['UH-60 Black Hawk helicopter', 'Black Hawk military helicopter', 'army helicopter']
+            elif 'MH-65' in model or 'DOLPHIN' in model:
+                search_terms = ['MH-65 Dolphin helicopter', 'Coast Guard helicopter', 'rescue helicopter']
+            elif 'C-12' in model or 'HURON' in model:
+                search_terms = ['C-12 Huron military aircraft', 'Beech C-12 transport', 'military utility aircraft']
+            elif 'GULFSTREAM' in manufacturer or 'C-37' in model:
+                search_terms = ['C-37 Gulfstream military jet', 'Gulfstream G550 military', 'VIP military aircraft']
+            elif 'CESSNA' in manufacturer:
+                search_terms = ['Cessna military aircraft', 'Cessna Citation military', 'military utility plane']
+            elif 'BEECH' in manufacturer or 'RAYTHEON' in manufacturer:
+                search_terms = ['Beech military aircraft', 'Raytheon T-6 Texan', 'military training aircraft']
+            else:
+                # Generic military aircraft search
+                search_terms = ['military aircraft', 'air force plane', 'military jet fighter']
+            
+            # Try each search term with Pixabay API
+            for search_term in search_terms:
+                params = {
+                    'key': PIXABAY_API_KEY,
+                    'q': search_term.replace(' ', '+'),
+                    'image_type': 'photo',
+                    'orientation': 'horizontal',
+                    'category': 'transportation',
+                    'min_width': 800,
+                    'min_height': 400,
+                    'per_page': 3,
+                    'safesearch': 'true'
+                }
+                
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(PIXABAY_BASE_URL, params=params) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            if data.get('hits') and len(data['hits']) > 0:
+                                # Return the first high-quality image
+                                image = data['hits'][0]
+                                pixabay_url = image.get('webformatURL', image.get('largeImageURL', ''))
+                                if pixabay_url:
+                                    logger.info(f"Found Pixabay image for {model}: {pixabay_url}")
+                                    return pixabay_url
+                
+                # Small delay between searches
+                await asyncio.sleep(0.2)
+            
+            # Fallback to aircraft-specific static images
+            return self.get_aircraft_image_by_type(aircraft_info)
+            
+        except Exception as e:
+            logger.error(f"Error fetching Pixabay aircraft image: {e}")
+            return self.get_aircraft_image_by_type(aircraft_info)
     
     def get_manufacturer_logo(self, aircraft_info: Dict) -> str:
         """Get manufacturer logo URL for thumbnail"""
