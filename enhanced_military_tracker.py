@@ -2023,25 +2023,34 @@ async def run_enhanced_tracker():
                     await channel.send(embed=embed)
                     logger.info("Sent startup notification")
             
-            # Start monitoring loop with adaptive intervals
+            # Start monitoring loop immediately with adaptive intervals
             rate_limit_count = 0
+            
+            # Force immediate first monitoring cycle
+            logger.info("🚀 FORCING IMMEDIATE MONITORING CYCLE")
+            try:
+                success = await tracker.run_monitoring_cycle()
+                logger.info(f"Initial monitoring cycle completed: success={success}")
+            except Exception as e:
+                logger.error(f"Initial monitoring cycle failed: {e}")
+            
             while True:
                 try:
                     success = await tracker.run_monitoring_cycle()
                     
                     if success:
                         rate_limit_count = 0
-                        await asyncio.sleep(90)  # 90 second intervals when working
+                        await asyncio.sleep(60)  # 60 second intervals for more frequent updates
                     else:
                         rate_limit_count += 1
                         # Shorter backoff for more frequent attempts
-                        wait_time = min(180, 30 * (2 ** min(rate_limit_count, 2)))  # Max 3 minutes
+                        wait_time = min(120, 30 * (2 ** min(rate_limit_count, 2)))  # Max 2 minutes
                         logger.info(f"Rate limited, waiting {wait_time}s before retry (attempt {rate_limit_count})")
                         await asyncio.sleep(wait_time)
                         
                 except Exception as e:
                     logger.error(f"Error in monitoring loop: {e}")
-                    await asyncio.sleep(60)  # Shorter wait on error
+                    await asyncio.sleep(30)  # Shorter wait on error
         
         # Start the bot
         discord_token = os.getenv('DISCORD_TOKEN')
