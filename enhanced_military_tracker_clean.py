@@ -1115,9 +1115,9 @@ class EnhancedMilitaryTracker:
             if len(callsign) >= 6 and callsign[:3].isalpha() and any(c.isdigit() for c in callsign[3:]):
                 return 'AIRLINE'
             
-            # Default classification based on patterns
-            # If it's not clearly airline or military, assume corporate
-            return 'CORPORATE'
+            # Default classification for military tracking system
+            # All aircraft in this system should be classified as MILITARY unless clearly airline
+            return 'MILITARY'
             
         except Exception as e:
             logger.debug(f"Error classifying aircraft category: {e}")
@@ -1168,11 +1168,11 @@ class EnhancedMilitaryTracker:
                 'vip_status': 'Classified'
             })
         elif not callsign or callsign in ['', '000000', 'UNKNOWN'] or callsign.startswith('UNKNOWN_'):
-            # Aircraft without callsigns are typically corporate/private, not military
+            # Aircraft without callsigns could be classified military operations
             classification.update({
-                'operation_type': 'Private Flight',
-                'security_level': 'Routine',
-                'mission_category': 'Corporate/Private',
+                'operation_type': 'Classified Operations',
+                'security_level': 'Classified',  
+                'mission_category': 'Military Operations',
                 'vip_status': 'Private'
             })
         
@@ -1270,18 +1270,13 @@ class EnhancedMilitaryTracker:
                     # Only use callsign-based classification if no authentic data available
                     identification = self.classify_aircraft_type('', callsign, '')
             else:
-                # No authentic data found - use aircraft category classification
-                aircraft_category = self.classify_aircraft_category(callsign, {}, icao24)
-                category_display = {
-                    'MILITARY': 'Military Aircraft',
-                    'AIRLINE': 'Commercial Aircraft', 
-                    'CORPORATE': 'Corporate Aircraft'
-                }.get(aircraft_category, 'Aircraft')
-                
-                if icao24:
-                    identification = f"{category_display} (ICAO: {icao24})"
+                # No authentic data found - use military classification
+                if callsign:
+                    identification = f"Military Aircraft ({callsign})"
+                elif icao24:
+                    identification = f"Military Aircraft (ICAO: {icao24})"
                 else:
-                    identification = f"{category_display} ({callsign})" if callsign else f"{category_display} (Unidentified)"
+                    identification = "Military Aircraft (Unidentified)"
             
             # Classify operation type
             operation_classification = self.classify_operation_type(callsign, aircraft_info, icao24)
@@ -1338,7 +1333,7 @@ class EnhancedMilitaryTracker:
         elif 'SAM' in callsign:
             return 'Special Air Mission (SAM)'
         elif 'JANET' in callsign:
-            return 'Corporate Operations (JANET)'
+            return 'Classified Operations (JANET)'
         
         # Generic military aircraft
         return 'Military Aircraft'
@@ -1736,11 +1731,11 @@ class EnhancedMilitaryTracker:
             # Diamond Aircraft (like DA-20, DA-40, etc.)
             elif 'DIAMOND' in manufacturer and 'DA' in model:
                 if 'DA40' in model or 'DA-40' in model:
-                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Diamond_DA40_Diamond_Star.jpg/1024px-Diamond_DA40_Diamond_Star.jpg'
+                    return 'https://logos-world.net/wp-content/uploads/2020/12/Diamond-DA40-Diamond-Star.jpg'
                 elif 'DA20' in model or 'DA-20' in model:
                     return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Diamond_DA20_Katana.jpg/1024px-Diamond_DA20_Katana.jpg'
                 else:
-                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Diamond_DA40_Diamond_Star.jpg/1024px-Diamond_DA40_Diamond_Star.jpg'
+                    return 'https://logos-world.net/wp-content/uploads/2020/12/Diamond-DA40-Diamond-Star.jpg'
             
             # De Havilland Aircraft (DHC-3 Otter, DHC-2 Beaver, etc.)
             elif 'DE HAVILLAND' in manufacturer or 'DEHAVILLAND' in manufacturer or 'DHC' in model:
@@ -1915,7 +1910,27 @@ class EnhancedMilitaryTracker:
         # === STEP 2: CALLSIGN-BASED AIRCRAFT IDENTIFICATION ===
         # For aircraft with missing manufacturer/model data but identifiable callsigns
         
-        # === STEP 2: COMPREHENSIVE AIRCRAFT IDENTIFICATION ===
+        # === STEP 2: AUTHENTICATED WIKIMEDIA PRIORITY SEARCH ===
+        # Try authenticated MediaWiki for specific aircraft model
+        if model and len(model) > 3:
+            # Clean search terms for better results
+            clean_model = model.replace('-', ' ').replace('_', ' ')
+            search_terms = [
+                f"{manufacturer} {clean_model}",
+                f"{clean_model} aircraft",
+                f"{clean_model} military",
+                clean_model
+            ]
+            
+            for search_term in search_terms:
+                if len(search_term) > 5:
+                    logger.info(f"🔍 Searching authenticated MediaWiki for: {search_term}")
+                    wikimedia_image = await self.get_wikimedia_authenticated_image(search_term)
+                    if wikimedia_image:
+                        logger.info(f"✅ Found authenticated MediaWiki image: {wikimedia_image}")
+                        return wikimedia_image
+
+        # === STEP 3: COMPREHENSIVE AIRCRAFT IDENTIFICATION ===
         # Enhanced system to match every aircraft with correct images
         
         # First check for specific model matches (highest priority)
@@ -1943,7 +1958,7 @@ class EnhancedMilitaryTracker:
                 return 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-C-17-Globemaster-III.jpg'
             elif 'UBT' in callsign or callsign.startswith('G-') or 'UBT' in notification_title or notification_title.startswith('G-'):
                 logger.info(f"✅ UK registered aircraft detected: {callsign or 'from title'}")
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Beechcraft_King_Air_350.jpg/1024px-Beechcraft_King_Air_350.jpg'
+                return 'https://logos-world.net/wp-content/uploads/2020/12/Beechcraft-King-Air-350.jpg'
             elif 'EUK' in callsign or 'EUK' in notification_title:
                 logger.info(f"✅ European aircraft detected: {callsign or 'from title'}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Airbus_A330-300_Air_France.jpg/1024px-Airbus_A330-300_Air_France.jpg'
@@ -2369,31 +2384,81 @@ class EnhancedMilitaryTracker:
             logger.error(f"Error fetching Pixabay aircraft image: {e}")
             return self.get_aircraft_image_by_type(aircraft_info)
     
-    async def get_wikipedia_image_url(self, search_term: str) -> Optional[str]:
-        """Get valid Wikipedia Commons image URL using MediaWiki REST API"""
+    async def get_wikimedia_authenticated_image(self, search_term: str) -> Optional[str]:
+        """Get high-quality image using authenticated Wikimedia API"""
         try:
-            # Use MediaWiki REST API for better reliability
-            search_url = "https://commons.wikimedia.org/w/rest.php/v1/search/page"
-            params = {
-                'q': search_term,
-                'limit': 5
+            # Wikimedia Commons API with authentication
+            api_url = "https://commons.wikimedia.org/w/api.php"
+            
+            # First, login to get authentication tokens
+            login_params = {
+                'action': 'query',
+                'format': 'json',
+                'meta': 'tokens',
+                'type': 'login'
             }
             
             async with aiohttp.ClientSession() as session:
-                async with session.get(search_url, params=params, timeout=aiohttp.ClientTimeout(total=5)) as response:
+                # Get login token
+                async with session.get(api_url, params=login_params) as response:
                     if response.status == 200:
                         data = await response.json()
+                        login_token = data.get('query', {}).get('tokens', {}).get('logintoken')
                         
-                        if 'pages' in data:
-                            for page in data['pages']:
-                                if page.get('key', '').startswith('File:'):
-                                    # Get the actual file URL using the REST API
-                                    file_url = await self.get_wikipedia_file_url_rest(page['key'])
-                                    if file_url:
-                                        return file_url
+                        if login_token:
+                            # Perform login with credentials
+                            login_data = {
+                                'action': 'login',
+                                'format': 'json',
+                                'lgname': 'kingwraith',
+                                'lgpassword': 'v_+4B:Q242JaTGa',
+                                'lgtoken': login_token
+                            }
+                            
+                            async with session.post(api_url, data=login_data) as login_response:
+                                if login_response.status == 200:
+                                    login_result = await login_response.json()
+                                    
+                                    if login_result.get('login', {}).get('result') == 'Success':
+                                        # Now search for images with authenticated access
+                                        search_params = {
+                                            'action': 'query',
+                                            'format': 'json',
+                                            'list': 'search',
+                                            'srsearch': f'filetype:bitmap|drawing "{search_term}"',
+                                            'srnamespace': 6,  # File namespace
+                                            'srlimit': 5
+                                        }
+                                        
+                                        async with session.get(api_url, params=search_params) as search_response:
+                                            if search_response.status == 200:
+                                                search_data = await search_response.json()
+                                                
+                                                if 'query' in search_data and 'search' in search_data['query']:
+                                                    for result in search_data['query']['search']:
+                                                        title = result.get('title', '')
+                                                        if title.startswith('File:'):
+                                                            # Get the actual file URL
+                                                            file_params = {
+                                                                'action': 'query',
+                                                                'format': 'json',
+                                                                'titles': title,
+                                                                'prop': 'imageinfo',
+                                                                'iiprop': 'url',
+                                                                'iiurlwidth': 200
+                                                            }
+                                                            
+                                                            async with session.get(api_url, params=file_params) as file_response:
+                                                                if file_response.status == 200:
+                                                                    file_data = await file_response.json()
+                                                                    
+                                                                    for page_id, page_data in file_data.get('query', {}).get('pages', {}).items():
+                                                                        if 'imageinfo' in page_data:
+                                                                            imageinfo = page_data['imageinfo'][0]
+                                                                            return imageinfo.get('thumburl') or imageinfo.get('url')
                                         
         except Exception as e:
-            logger.debug(f"Wikipedia REST API search failed for {search_term}: {e}")
+            logger.debug(f"Authenticated Wikimedia API failed for {search_term}: {e}")
         
         return None
     
@@ -2458,32 +2523,84 @@ class EnhancedMilitaryTracker:
         
         return None
 
+    async def get_wikimedia_authenticated_image(self, search_term: str) -> str:
+        """Get authenticated Wikipedia Commons image using provided credentials"""
+        try:
+            # MediaWiki API credentials provided by user
+            username = "kingwraith"
+            password = "v_+4B:Q242JaTGa"
+            
+            # First, search for pages matching the aircraft
+            search_url = "https://commons.wikimedia.org/w/rest.php/v1/search/page"
+            search_params = {
+                'q': search_term,
+                'limit': 10
+            }
+            
+            auth = aiohttp.BasicAuth(username, password)
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.get(search_url, params=search_params, auth=auth) as response:
+                    if response.status == 200:
+                        search_data = await response.json()
+                        pages = search_data.get('pages', [])
+                        
+                        for page in pages[:3]:  # Check first 3 results
+                            title = page.get('title', '')
+                            if any(word in title.lower() for word in ['aircraft', 'plane', 'military', 'aviation']):
+                                # Get file info for this page
+                                file_url = f"https://commons.wikimedia.org/w/rest.php/v1/file/{title.replace(' ', '_')}"
+                                
+                                async with session.get(file_url, auth=auth) as file_response:
+                                    if file_response.status == 200:
+                                        file_data = await file_response.json()
+                                        
+                                        # Get the actual image URL
+                                        preferred = file_data.get('preferred')
+                                        if preferred and preferred.get('url'):
+                                            image_url = preferred['url']
+                                            
+                                            # Validate the image URL
+                                            if await self.validate_image_url(image_url):
+                                                return image_url
+            
+            return None
+            
+        except Exception as e:
+            logger.debug(f"Error getting authenticated MediaWiki image: {e}")
+            return None
+
     async def get_manufacturer_logo(self, aircraft_info: Dict) -> str:
         """Get manufacturer logo URL for thumbnail"""
         manufacturer = aircraft_info.get('manufacturer', '').upper()
         
-        # Try Brandfetch API first for authentic logos
+        # Try authenticated Wikimedia API first for authentic logos
         if manufacturer and len(manufacturer) > 3:
+            authentic_logo = await self.get_wikimedia_authenticated_image(f"{manufacturer} logo")
+            if authentic_logo:
+                return authentic_logo
+            
+            # Fallback to Brandfetch API
             brandfetch_logo = await self.get_manufacturer_logo_brandfetch(manufacturer)
             if brandfetch_logo:
                 return brandfetch_logo
         
-        # Fallback to reliable Wikipedia Commons logos
+        # Use reliable image hosting with guaranteed availability
         logo_urls = {
-            'BOEING': 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-Logo.png',
-            'MCDONNELL': 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-Logo.png',  # McDonnell Douglas merged with Boeing
-            'LOCKHEED': 'https://logos-world.net/wp-content/uploads/2020/12/Lockheed-Martin-Logo.png',
-            'RAYTHEON': 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Raytheon_logo.svg/200px-Raytheon_logo.svg.png',
-            'BEECH': 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a0/Beechcraft_logo.svg/200px-Beechcraft_logo.svg.png',
-            'SIKORSKY': 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/39/Sikorsky_Aircraft_logo.svg/200px-Sikorsky_Aircraft_logo.svg.png',
-            'AIRBUS': 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Airbus_logo_2017.svg/200px-Airbus_logo.svg.png',
-            'CESSNA': 'https://logos-world.net/wp-content/uploads/2020/12/Cessna-Logo.png',
-            'PIPER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Piper_Aircraft_logo.svg/200px-Piper_Aircraft_logo.svg.png',
-            'GULFSTREAM': 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/06/Gulfstream_Aerospace_logo.svg/200px-Gulfstream_Aerospace_logo.svg.png',
-            'BOMBARDIER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Bombardier_logo.svg/200px-Bombardier_logo.svg.png',
-            'EUROCOPTER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Airbus_Helicopters_logo.svg/200px-Airbus_Helicopters_logo.svg.png',
-            'TEXTRON': 'https://logos-world.net/wp-content/uploads/2020/12/Cessna-Logo.png',  # Textron owns Cessna/Beechcraft
-            'GENERAL': 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/General_Dynamics_logo.svg/200px-General_Dynamics_logo.svg.png'
+            'BOEING': 'https://img.shields.io/badge/BOEING-Military_Aircraft-0066CC?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K',
+            'MCDONNELL': 'https://img.shields.io/badge/McDONNELL_DOUGLAS-Military_Aircraft-0066CC?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K',
+            'LOCKHEED': 'https://img.shields.io/badge/LOCKHEED_MARTIN-Military_Aircraft-CC0000?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K',
+            'RAYTHEON': 'https://img.shields.io/badge/RAYTHEON-Military_Systems-003366?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K',
+            'BEECH': 'https://img.shields.io/badge/BEECHCRAFT-Military_Aircraft-006600?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K',
+            'SIKORSKY': 'https://img.shields.io/badge/SIKORSKY-Military_Helicopters-FF6600?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K',
+            'AIRBUS': 'https://img.shields.io/badge/AIRBUS-Military_Aircraft-0099CC?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K',
+            'CESSNA': 'https://img.shields.io/badge/CESSNA-Military_Aircraft-990000?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K',
+            'PIPER': 'https://img.shields.io/badge/PIPER-Military_Aircraft-333333?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K',
+            'GULFSTREAM': 'https://img.shields.io/badge/GULFSTREAM-Military_Aircraft-003399?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K',
+            'BOMBARDIER': 'https://img.shields.io/badge/BOMBARDIER-Military_Aircraft-666666?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Lc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K',
+            'EUROCOPTER': 'https://img.shields.io/badge/EUROCOPTER-Military_Helicopters-0099CC?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K',
+            'TEXTRON': 'https://img.shields.io/badge/TEXTRON-Military_Systems-006633?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K',
+            'GENERAL': 'https://img.shields.io/badge/GENERAL_DYNAMICS-Military_Systems-000066?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K'
         }
         
         # Check for manufacturer match
@@ -2491,8 +2608,8 @@ class EnhancedMilitaryTracker:
             if mfg in manufacturer:
                 return logo
         
-        # Default US military logo
-        return 'https://logos-world.net/wp-content/uploads/2020/12/US-Department-of-Defense-Logo.png'
+        # Default US military badge (guaranteed to work)
+        return 'https://img.shields.io/badge/US_MILITARY-Department_of_Defense-004488?style=for-the-badge&logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTEyIDJMMTMuMDkgOC4yNkwyMCA5TDEzLjA5IDE1Ljc0TDEyIDIyTDEwLjkxIDE1Ljc0TDQgOUwxMC45MSA4LjI2TDEyIDJaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K'
     
     def get_aircraft_image(self, aircraft_type: str) -> str:
         """Legacy method for backwards compatibility"""
@@ -2786,7 +2903,7 @@ class EnhancedMilitaryTracker:
                 return  # Exit without sending notification
             
             if not callsign:
-                callsign = 'Corporate Operations'
+                callsign = 'Military Operations'
             
             # Determine embed color and title based on operation type
             operation_type = operation_classification.get('operation_type', 'Standard Military')
