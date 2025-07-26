@@ -41,12 +41,28 @@ class ComprehensiveMilitaryTracker:
             'TU-95', 'TU-160', 'IL-76', 'AN-124', 'J-20', 'J-10', 'H-6'
         }
         
-        # Military callsign patterns
+        # Precise military callsign patterns (must be exact matches or specific patterns)
         self.military_callsigns = {
             'RCH', 'CNV', 'REACH', 'EVAL', 'SPAR', 'LION', 'KING', 'DUKE',
             'NAVY', 'MARINE', 'ARMY', 'COAST', 'RESCUE', 'MEDEVAC', 'ANGEL',
             'COPPER', 'MAGIC', 'STEEL', 'VIPER', 'HAWK', 'EAGLE', 'FALCON',
-            'SAM', 'JANET', 'CONVOY', 'USAF', 'USCG', 'USMC'
+            'JANET', 'CONVOY', 'USAF', 'USCG', 'USMC'
+        }
+        
+        # Special military callsign patterns that need exact matching
+        self.special_military_patterns = {
+            'SAM': lambda x: x.startswith('SAM') and len(x) >= 4 and x[3:].isdigit(),  # SAM + numbers only
+            'AF1': lambda x: x == 'AF1',  # Exact match only
+            'AF2': lambda x: x == 'AF2',  # Exact match only
+            'ARMY': lambda x: x.startswith('ARMY') and len(x) > 4,
+            'NAVY': lambda x: x.startswith('NAVY') and len(x) > 4
+        }
+        
+        # Civilian airline codes to exclude (prevent false positives)
+        self.civilian_airline_codes = {
+            'AFR', 'AIR FRANCE', 'DLH', 'LUFTHANSA', 'BAW', 'BRITISH AIRWAYS',
+            'UAL', 'UNITED', 'AAL', 'AMERICAN', 'DAL', 'DELTA', 'SWA', 'SOUTHWEST',
+            'JBU', 'JETBLUE', 'VIR', 'VIRGIN', 'EZY', 'EASYJET', 'RYR', 'RYANAIR'
         }
         
         # Global monitoring areas for worldwide military detection
@@ -166,7 +182,25 @@ class ComprehensiveMilitaryTracker:
         # Enhanced military detection - check all identifiers
         all_identifiers = [callsign_icao, callsign_iata, registration, airline_iata, airline_icao, airline_name]
         
-        # Check callsign patterns (more comprehensive)
+        # First, exclude obvious civilian airlines to prevent false positives like AFR226
+        for identifier in [callsign_icao, callsign_iata, airline_iata, airline_icao]:
+            if identifier:
+                # Only exclude if it's an exact match or starts with civilian code + numbers
+                for civilian_code in self.civilian_airline_codes:
+                    if (identifier == civilian_code or 
+                        (identifier.startswith(civilian_code) and len(identifier) > len(civilian_code) and identifier[len(civilian_code):].isdigit())):
+                        logger.debug(f"Civilian airline detected: {identifier}")
+                        return False
+        
+        # Check special military patterns first (most precise)
+        for identifier in [callsign_icao, callsign_iata]:
+            if identifier:
+                for pattern_name, pattern_func in self.special_military_patterns.items():
+                    if pattern_func(identifier):
+                        logger.info(f"Military flight detected by special pattern: {identifier} matches {pattern_name}")
+                        return True
+        
+        # Check standard military callsign patterns (broader matching like before)
         for identifier in all_identifiers:
             if identifier:
                 for military_call in self.military_callsigns:
@@ -202,10 +236,10 @@ class ComprehensiveMilitaryTracker:
                 logger.info(f"Military flight detected by registration: {registration} contains {pattern}")
                 return True
         
-        # Check for government/military flight numbers
+        # Check for VIP flights (not covered by special patterns)
         for identifier in [callsign_icao, callsign_iata]:
-            if any(num in identifier for num in ['SAM', 'AF1', 'AF2', 'VIP']):
-                logger.info(f"Military flight detected by special callsign: {identifier}")
+            if 'VIP' in identifier:
+                logger.info(f"Military VIP flight detected: {identifier}")
                 return True
         
         # Also check for common military terms in airline name
