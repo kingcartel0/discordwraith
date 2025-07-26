@@ -171,7 +171,18 @@ class EnhancedMilitaryTracker:
         }
         
         # API Configuration - Premium sources prioritized
-        self.adsb_api_url = "https://adsbexchange-com1.p.rapidapi.com/v2/mil/"
+        # Multiple ADS-B Exchange regional endpoints for global coverage
+        self.adsb_regions = [
+            "https://adsbexchange-com1.p.rapidapi.com/v2/mil/",  # Global military endpoint
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/35/lon/139/dist/500/",  # Asia Pacific (Japan)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/51/lon/0/dist/500/",    # Europe (UK)
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/39/lon/116/dist/500/",  # China/Asia
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/55/lon/37/dist/500/",   # Russia/Eastern Europe
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/25/lon/51/dist/500/",   # Middle East
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/-35/lon/149/dist/500/", # Australia
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/-15/lon/-47/dist/500/", # South America
+            "https://adsbexchange-com1.p.rapidapi.com/v2/lat/28/lon/77/dist/500/",   # India
+        ]
         self.adsb_api_key = os.getenv('ADSB_EXCHANGE_API_KEY')
         self.aviation_edge_api_url = "https://aviation-edge.com/v2/public/flights"
         self.aviation_edge_api_key = os.getenv('AVIATION_EDGE_API_KEY')
@@ -1044,7 +1055,7 @@ class EnhancedMilitaryTracker:
         return military_aircraft
     
     async def get_adsb_aircraft(self) -> List[Dict]:
-        """Get aircraft from ADS-B Exchange premium API (PRIMARY SOURCE)"""
+        """Get aircraft from ADS-B Exchange premium API across multiple global regions (PRIMARY SOURCE)"""
         military_aircraft = []
         
         if not self.adsb_api_key:
@@ -1059,28 +1070,39 @@ class EnhancedMilitaryTracker:
                 'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com'
             }
             
-            async with self.session.get(self.adsb_api_url, headers=headers) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    
-                    if data and 'ac' in data:
-                        for aircraft in data['ac']:
-                            # Convert ADS-B format to standard format
-                            aircraft_data = {
-                                'icao24': aircraft.get('hex', ''),
-                                'callsign': aircraft.get('flight', ''),
-                                'latitude': aircraft.get('lat'),
-                                'longitude': aircraft.get('lon'),
-                                'altitude': aircraft.get('alt_baro'),
-                                'velocity': aircraft.get('gs'),
-                                'heading': aircraft.get('track'),
-                                'source': 'ADS-B Exchange Premium'
-                            }
+            # Query multiple global regions for comprehensive coverage
+            for region_url in self.adsb_regions:
+                try:
+                    async with self.session.get(region_url, headers=headers) as response:
+                        if response.status == 200:
+                            data = await response.json()
                             
-                            # All aircraft from military endpoint are considered military
-                            military_aircraft.append(aircraft_data)
+                            if data and 'ac' in data:
+                                for aircraft in data['ac']:
+                                    # Convert ADS-B format to standard format
+                                    aircraft_data = {
+                                        'icao24': aircraft.get('hex', ''),
+                                        'callsign': aircraft.get('flight', ''),
+                                        'latitude': aircraft.get('lat'),
+                                        'longitude': aircraft.get('lon'),
+                                        'altitude': aircraft.get('alt_baro'),
+                                        'velocity': aircraft.get('gs'),
+                                        'heading': aircraft.get('track'),
+                                        'source': f'ADS-B Exchange Premium ({region_url.split("/")[-3] if "lat" in region_url else "Global"})'
+                                    }
+                                    
+                                    # Filter for military aircraft using our comprehensive detection
+                                    if self.is_military_aircraft(aircraft_data):
+                                        military_aircraft.append(aircraft_data)
+                        
+                        # Rate limiting between regional queries
+                        await asyncio.sleep(0.3)
+                        
+                except Exception as e:
+                    logger.debug(f"Error querying ADS-B region {region_url}: {e}")
+                    continue
                 
-                logger.info(f"ADS-B Exchange Premium API: Found {len(military_aircraft)} military aircraft")
+            logger.info(f"ADS-B Exchange Premium API: Found {len(military_aircraft)} military aircraft across all regions")
                 
         except Exception as e:
             logger.error(f"Error fetching ADS-B Exchange data: {e}")
@@ -1098,67 +1120,94 @@ class EnhancedMilitaryTracker:
         try:
             await self.create_session()
             
-            # Query multiple strategic regions for global military coverage
+            # Expanded global regions for comprehensive international military coverage
             regions = [
-                # North America
-                {"lat": 38.9072, "lng": -77.0369, "distance": 500},  # Washington DC, USA
-                {"lat": 45.4215, "lng": -75.6972, "distance": 500},  # Ottawa, Canada
+                # North America - Enhanced coverage
+                {"lat": 38.9072, "lng": -77.0369, "distance": 700, "name": "Washington DC (Pentagon/Andrews AFB)"},
+                {"lat": 45.4215, "lng": -75.6972, "distance": 700, "name": "Ottawa (Canadian Forces)"},
+                {"lat": 64.7716, "lng": -147.3494, "distance": 700, "name": "Alaska (Elmendorf-Richardson)"},
                 
-                # Europe
-                {"lat": 49.4369, "lng": 7.6003, "distance": 500},   # Ramstein AB, Germany
-                {"lat": 51.5074, "lng": -0.1278, "distance": 500},  # London, UK
-                {"lat": 48.8566, "lng": 2.3522, "distance": 500},   # Paris, France
-                {"lat": 55.7558, "lng": 37.6173, "distance": 500},  # Moscow, Russia
+                # Europe - NATO Military Hubs
+                {"lat": 49.4369, "lng": 7.6003, "distance": 700, "name": "Ramstein AB (US/NATO Hub)"},
+                {"lat": 51.5074, "lng": -0.1278, "distance": 700, "name": "London (RAF Northolt)"},
+                {"lat": 48.8566, "lng": 2.3522, "distance": 700, "name": "Paris (French Military)"},
+                {"lat": 55.7558, "lng": 37.6173, "distance": 700, "name": "Moscow (Russian Military)"},
+                {"lat": 52.3617, "lng": 13.5007, "distance": 700, "name": "Berlin (German Luftwaffe)"},
+                {"lat": 41.9028, "lng": 12.4964, "distance": 700, "name": "Rome (Italian Military)"},
                 
-                # Asia Pacific
-                {"lat": 39.9042, "lng": 116.4074, "distance": 500}, # Beijing, China
-                {"lat": 35.6762, "lng": 139.6503, "distance": 500}, # Tokyo, Japan
-                {"lat": 37.5665, "lng": 126.9780, "distance": 500}, # Seoul, South Korea
-                {"lat": 28.7041, "lng": 77.1025, "distance": 500},  # New Delhi, India
+                # Asia Pacific - Military Powers
+                {"lat": 39.9042, "lng": 116.4074, "distance": 700, "name": "Beijing (PLAAF Command)"},
+                {"lat": 35.6762, "lng": 139.6503, "distance": 700, "name": "Tokyo (JASDF Headquarters)"},
+                {"lat": 37.5665, "lng": 126.9780, "distance": 700, "name": "Seoul (ROKAF Base)"},
+                {"lat": 28.7041, "lng": 77.1025, "distance": 700, "name": "New Delhi (Indian Air Force)"},
+                {"lat": 25.2048, "lng": 55.2708, "distance": 700, "name": "Dubai (UAE Military)"},
+                {"lat": 1.3521, "lng": 103.8198, "distance": 700, "name": "Singapore (RSAF)"},
                 
-                # Middle East
-                {"lat": 25.1175, "lng": 51.315, "distance": 500},   # Al Udeid AB, Qatar
-                {"lat": 31.2001, "lng": 29.9187, "distance": 500},  # Alexandria, Egypt
+                # Middle East - Strategic Zones
+                {"lat": 25.1175, "lng": 51.315, "distance": 700, "name": "Al Udeid AB (US Central Command)"},
+                {"lat": 31.2001, "lng": 29.9187, "distance": 700, "name": "Alexandria (Egyptian Military)"},
+                {"lat": 32.0833, "lng": 34.8, "distance": 700, "name": "Tel Aviv (Israeli Air Force)"},
+                {"lat": 35.6944, "lng": 51.4215, "distance": 700, "name": "Tehran (Iranian Military)"},
                 
-                # South America  
-                {"lat": -15.8267, "lng": -47.9218, "distance": 500}, # Brasilia, Brazil
+                # Africa - Military Operations
+                {"lat": 11.5721, "lng": 43.1456, "distance": 700, "name": "Djibouti (Chinese/US Bases)"},
+                {"lat": -26.2041, "lng": 28.0473, "distance": 700, "name": "Johannesburg (South African AF)"},
                 
-                # Australia/Oceania
-                {"lat": -35.2809, "lng": 149.1300, "distance": 500}, # Canberra, Australia
+                # South America - Regional Powers
+                {"lat": -15.8267, "lng": -47.9218, "distance": 700, "name": "Brasilia (Brazilian Air Force)"},
+                {"lat": -34.6037, "lng": -58.3816, "distance": 700, "name": "Buenos Aires (Argentine AF)"},
+                
+                # Australia/Oceania - Pacific Defense
+                {"lat": -35.2809, "lng": 149.1300, "distance": 700, "name": "Canberra (RAAF Headquarters)"},
+                {"lat": -37.8136, "lng": 144.9631, "distance": 700, "name": "Melbourne (RAAF Base)"},
             ]
             
             for region in regions:
-                params = {
-                    'key': self.aviation_edge_api_key,
-                    'lat': region['lat'],
-                    'lng': region['lng'],
-                    'distance': region['distance'],
-                    'limit': 100
-                }
-                
-                async with self.session.get(self.aviation_edge_api_url, params=params) as response:
-                    if response.status == 200:
-                        data = await response.json()
-                        
-                        if isinstance(data, list):
-                            for flight in data:
-                                aircraft_data = {
-                                    'icao24': flight.get('hex', ''),
-                                    'callsign': flight.get('flight', {}).get('iata', ''),
-                                    'latitude': float(flight.get('geography', {}).get('latitude', 0)) if flight.get('geography', {}).get('latitude') else None,
-                                    'longitude': float(flight.get('geography', {}).get('longitude', 0)) if flight.get('geography', {}).get('longitude') else None,
-                                    'altitude': flight.get('geography', {}).get('altitude'),
-                                    'velocity': flight.get('speed', {}).get('horizontal'),
-                                    'heading': flight.get('geography', {}).get('direction'),
-                                    'source': 'Aviation Edge Premium'
-                                }
+                try:
+                    params = {
+                        'key': self.aviation_edge_api_key,
+                        'lat': region['lat'],
+                        'lng': region['lng'],
+                        'distance': region['distance'],
+                        'limit': 100
+                    }
+                    
+                    logger.debug(f"Querying Aviation Edge region: {region['name']}")
+                    
+                    async with self.session.get(self.aviation_edge_api_url, params=params) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            
+                            if isinstance(data, list):
+                                region_military_count = 0
+                                for flight in data:
+                                    aircraft_data = {
+                                        'icao24': flight.get('hex', ''),
+                                        'callsign': flight.get('flight', {}).get('iata', ''),
+                                        'latitude': float(flight.get('geography', {}).get('latitude', 0)) if flight.get('geography', {}).get('latitude') else None,
+                                        'longitude': float(flight.get('geography', {}).get('longitude', 0)) if flight.get('geography', {}).get('longitude') else None,
+                                        'altitude': flight.get('geography', {}).get('altitude'),
+                                        'velocity': flight.get('speed', {}).get('horizontal'),
+                                        'heading': flight.get('geography', {}).get('direction'),
+                                        'source': f'Aviation Edge Premium ({region["name"]})'
+                                    }
+                                    
+                                    # Filter for military aircraft
+                                    if self.is_military_aircraft(aircraft_data):
+                                        military_aircraft.append(aircraft_data)
+                                        region_military_count += 1
                                 
-                                # Filter for military aircraft
-                                if self.is_military_aircraft(aircraft_data):
-                                    military_aircraft.append(aircraft_data)
-                
-                # Rate limiting between regions
-                await asyncio.sleep(0.5)
+                                if region_military_count > 0:
+                                    logger.info(f"Found {region_military_count} military aircraft in {region['name']}")
+                        else:
+                            logger.debug(f"Aviation Edge region {region['name']} returned status {response.status}")
+                    
+                    # Rate limiting between regions
+                    await asyncio.sleep(0.4)
+                    
+                except Exception as e:
+                    logger.debug(f"Error querying Aviation Edge region {region['name']}: {e}")
+                    continue
             
             logger.info(f"Aviation Edge Premium API: Found {len(military_aircraft)} military aircraft")
                 
