@@ -102,11 +102,11 @@ class AircraftDatabase:
             # Query traffic aircraft database
             try:
                 result = aircraft.query(f"icao24 == '{icao24}'")
-                if hasattr(result, 'empty') and not result.empty and hasattr(result, 'iloc'):
+                if result is not None and hasattr(result, 'empty') and not result.empty and hasattr(result, 'iloc'):
                     ac_data = result.iloc[0]
                 else:
                     return None
-            except:
+            except Exception:
                 return None
             
             return {
@@ -784,41 +784,59 @@ class EnhancedMilitaryTracker:
         return await self.get_pixabay_aircraft_image(aircraft_info)
     
     async def get_google_aircraft_image(self, aircraft_info: Dict) -> Optional[str]:
-        """Get aircraft image using Google Custom Search API"""
+        """Get aircraft image using Google Custom Search API with enhanced filtering for clean professional photos"""
         try:
             manufacturer = aircraft_info.get('manufacturer', '').upper()
             model = aircraft_info.get('model', '').upper()
             
-            # Create specific search query for Google Images
-            search_query = f"{manufacturer} {model} military aircraft"
+            # Create specific search query for Google Images with exclusions
+            search_query = f"{manufacturer} {model} military aircraft in flight -game -toy -video -simulation -artwork -cartoon -illustration"
             
-            # Clean up search query
+            # Clean up search query for specific aircraft types
             if 'T-6' in model or 'TEXAN' in model:
-                search_query = "T-6 Texan II military trainer aircraft USAF"
+                search_query = "T-6 Texan II military trainer aircraft USAF flying -game -toy -video -simulation"
             elif 'T-44' in model or 'PEGASUS' in model:
-                search_query = "T-44 Pegasus military training aircraft Navy"
+                search_query = "T-44 Pegasus military training aircraft Navy in flight -game -toy -video"
             elif 'C-17' in model or 'GLOBEMASTER' in model:
-                search_query = "C-17 Globemaster III military transport aircraft"
+                search_query = "C-17 Globemaster III military transport aircraft flying -game -toy -video -simulation"
             elif 'MH-65' in model or 'DOLPHIN' in model:
-                search_query = "MH-65 Dolphin Coast Guard helicopter"
+                search_query = "MH-65 Dolphin Coast Guard helicopter flying rescue -game -toy -video"
+            elif 'HC-144' in model or 'OCEAN SENTRY' in model:
+                search_query = "HC-144 Ocean Sentry Coast Guard aircraft patrol -game -toy -video"
+            elif 'UC-35' in model or 'CITATION' in model:
+                search_query = "UC-35 Citation military aircraft business jet -game -toy -video"
+            elif 'PA-28' in model:
+                search_query = "PA-28 Piper Cherokee aircraft flying general aviation -game -toy -video"
+            elif 'DHC-6' in model or 'TWIN OTTER' in model:
+                search_query = "DHC-6 Twin Otter aircraft flying utility -game -toy -video"
+            elif 'KC-130' in model or 'HERCULES' in model:
+                search_query = "KC-130 Hercules military tanker aircraft flying -game -toy -video"
+            elif 'C-40' in model:
+                search_query = "C-40 Boeing military transport aircraft flying -game -toy -video"
             elif 'F-16' in model:
-                search_query = "F-16 Fighting Falcon military fighter jet"
+                search_query = "F-16 Fighting Falcon military fighter jet flying -game -toy -video -simulation"
             elif 'F-15' in model:
-                search_query = "F-15 Eagle military fighter aircraft"
+                search_query = "F-15 Eagle military fighter aircraft flying -game -toy -video"
             elif 'A-10' in model:
-                search_query = "A-10 Thunderbolt II Warthog military aircraft"
+                search_query = "A-10 Thunderbolt II Warthog military aircraft flying -game -toy -video"
             elif 'C-130' in model:
-                search_query = "C-130 Hercules military transport aircraft"
+                search_query = "C-130 Hercules military transport aircraft flying -game -toy -video"
+            elif '182Q' in model:
+                search_query = "Cessna 182 aircraft flying general aviation -game -toy -video -simulation"
+            elif model == '' or model == 'UNKNOWN':
+                search_query = "military aircraft in flight professional photo -game -toy -video -simulation -artwork"
             
             params = {
                 'key': GOOGLE_API_KEY,
                 'cx': GOOGLE_SEARCH_ENGINE_ID,
                 'q': search_query,
                 'searchType': 'image',
-                'num': 3,
+                'num': 5,
                 'safe': 'active',
                 'imgSize': 'large',
-                'imgType': 'photo'
+                'imgType': 'photo',
+                'fileType': 'jpg,png',
+                'rights': 'cc_publicdomain,cc_attribute,cc_sharealike'
             }
             
             async with aiohttp.ClientSession() as session:
@@ -826,11 +844,52 @@ class EnhancedMilitaryTracker:
                     if response.status == 200:
                         data = await response.json()
                         if data.get('items'):
-                            # Return the first high-quality image
-                            image_url = data['items'][0].get('link', '')
-                            if image_url:
-                                logger.info(f"Found Google image for {model}: {image_url}")
-                                return image_url
+                            # Filter and validate images to exclude toys, games, and irrelevant content
+                            for item in data['items']:
+                                image_url = item.get('link', '')
+                                context_url = item.get('image', {}).get('contextLink', '')
+                                title = item.get('title', '').lower()
+                                
+                                # Exclude unwanted content
+                                unwanted_keywords = [
+                                    'lego', 'letbricks', 'toy', 'game', 'simulation', 'video',
+                                    'artwork', 'cartoon', 'illustration', 'drawing', 'model kit',
+                                    'minecraft', 'roblox', 'plastic', 'diecast', 'nintendo',
+                                    'steam', 'app', 'software', 'animation', 'render', '3d model'
+                                ]
+                                
+                                # Preferred sources for authentic aircraft photos
+                                preferred_sources = [
+                                    'military.com', 'defense.gov', 'airforce.mil', 'navy.mil',
+                                    'marines.mil', 'army.mil', 'wikipedia.org', 'airbus.com',
+                                    'boeing.com', 'lockheedmartin.com', 'aviation', 'aircraft'
+                                ]
+                                
+                                # Check if image/source is unwanted
+                                is_unwanted = any(keyword in image_url.lower() or 
+                                                keyword in context_url.lower() or 
+                                                keyword in title for keyword in unwanted_keywords)
+                                
+                                # Prefer images from authentic military/aviation sources
+                                is_preferred = any(source in context_url.lower() for source in preferred_sources)
+                                
+                                if not is_unwanted and image_url:
+                                    logger.info(f"Found Google image for {model}: {image_url}")
+                                    return image_url
+                            
+                            # If no good images found, try a simplified search
+                            if manufacturer and model:
+                                fallback_query = f"{manufacturer} {model} aircraft -toy -game -video"
+                                params['q'] = fallback_query
+                                async with session.get(GOOGLE_CUSTOM_SEARCH_URL, params=params) as fallback_response:
+                                    if fallback_response.status == 200:
+                                        fallback_data = await fallback_response.json()
+                                        if fallback_data.get('items'):
+                                            for item in fallback_data['items']:
+                                                image_url = item.get('link', '')
+                                                if image_url and not any(keyword in image_url.lower() for keyword in unwanted_keywords[:5]):
+                                                    logger.info(f"Found fallback Google image for {model}: {image_url}")
+                                                    return image_url
             
             return None
             
