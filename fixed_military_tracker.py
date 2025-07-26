@@ -32,13 +32,50 @@ class ComprehensiveMilitaryTracker:
         self.marinetraffic_api_key = os.getenv('MARINETRAFFIC_API_KEY')
         self.vesselfinder_api_key = os.getenv('VESSELFINDER_API_KEY')
         
-        # Military aircraft patterns for identification
+        # Comprehensive military aircraft types (essential for detecting aircraft without callsigns)
         self.military_aircraft_types = {
-            'F-16', 'F-18', 'F-22', 'F-35', 'F-15', 'A-10', 'B-52', 'B-1', 'B-2',
-            'KC-135', 'KC-10', 'C-130', 'C-17', 'C-5', 'E-3', 'E-4', 'RC-135',
-            'U-2', 'P-8', 'MQ-9', 'RQ-4', 'TYPHOON', 'TORNADO', 'GRIPEN',
-            'RAFALE', 'MIRAGE', 'SU-27', 'SU-30', 'SU-35', 'MIG-29', 'MIG-31',
-            'TU-95', 'TU-160', 'IL-76', 'AN-124', 'J-20', 'J-10', 'H-6'
+            # US Military Aircraft with multiple name variants
+            'F16', 'F-16', 'FALCON', 'FIGHTING FALCON', 'VIPER',
+            'F15', 'F-15', 'EAGLE', 'STRIKE EAGLE',
+            'F22', 'F-22', 'RAPTOR',
+            'F35', 'F-35', 'LIGHTNING', 'LIGHTNING II',
+            'F18', 'F-18', 'HORNET', 'SUPER HORNET',
+            'A10', 'A-10', 'THUNDERBOLT', 'WARTHOG',
+            'C130', 'C-130', 'HERCULES',
+            'C17', 'C-17', 'GLOBEMASTER',
+            'KC135', 'KC-135', 'STRATOTANKER',
+            'KC46', 'KC-46', 'PEGASUS',
+            'KC10', 'KC-10', 'EXTENDER',
+            'B1', 'B-1', 'LANCER',
+            'B2', 'B-2', 'SPIRIT',
+            'B52', 'B-52', 'STRATOFORTRESS',
+            'C5', 'C-5', 'GALAXY', 'SUPER GALAXY',
+            'MQ9', 'MQ-9', 'REAPER',
+            'RQ4', 'RQ-4', 'GLOBAL HAWK',
+            'UH60', 'UH-60', 'BLACK HAWK', 'BLACKHAWK',
+            'AH64', 'AH-64', 'APACHE',
+            'CH47', 'CH-47', 'CHINOOK',
+            'V22', 'V-22', 'OSPREY',
+            'P8', 'P-8', 'POSEIDON',
+            'E3', 'E-3', 'SENTRY', 'AWACS',
+            'E2', 'E-2', 'HAWKEYE',
+            'E4', 'E-4', 'NIGHTWATCH',
+            'RC135', 'RC-135', 'RIVET JOINT',
+            'U2', 'U-2', 'DRAGON LADY',
+            'EA18', 'EA-18', 'GROWLER',
+            'MH60', 'MH-60', 'SEAHAWK', 'JAYHAWK',
+            'MH65', 'MH-65', 'DOLPHIN',
+            # International Military Aircraft
+            'RAFALE', 'MIRAGE', 'EUROFIGHTER', 'TYPHOON', 'TORNADO', 'GRIPEN',
+            'SU27', 'SU-27', 'FLANKER',
+            'SU30', 'SU-30', 'SU35', 'SU-35',
+            'MIG29', 'MIG-29', 'FULCRUM',
+            'MIG31', 'MIG-31', 'FOXHOUND',
+            'TU95', 'TU-95', 'BEAR',
+            'TU160', 'TU-160', 'BLACKJACK',
+            'IL76', 'IL-76', 'CANDID',
+            'AN124', 'AN-124', 'RUSLAN',
+            'J20', 'J-20', 'J10', 'J-10', 'H6', 'H-6'
         }
         
         # Precise military callsign patterns (must be exact matches or specific patterns)
@@ -223,11 +260,31 @@ class ComprehensiveMilitaryTracker:
                     logger.info(f"Military flight detected by airline code: {identifier} contains {code}")
                     return True
         
-        # Check aircraft type for military variants
-        for military_type in self.military_aircraft_types:
-            if military_type in aircraft_type or military_type in aircraft_icao:
-                logger.info(f"Military flight detected by aircraft type: {aircraft_type} or {aircraft_icao} contains {military_type}")
+        # Check aircraft type for military aircraft (CRITICAL for detecting aircraft without callsigns)
+        aircraft_data = flight.get('aircraft', {})
+        if aircraft_data:
+            aircraft_type = str(aircraft_data.get('iataCode', '')).upper()
+            aircraft_icao = str(aircraft_data.get('icaoCode', '')).upper()
+            
+            # Enhanced military aircraft detection
+            for military_type in self.military_aircraft_types:
+                if military_type in aircraft_type or military_type in aircraft_icao:
+                    logger.info(f"Military flight detected by aircraft type: {aircraft_type} or {aircraft_icao} contains {military_type}")
+                    return True
+        
+        # Additional detection for aircraft without callsigns but from military operators
+        if not callsign_icao and not callsign_iata:
+            # Check if airline is military/government
+            if airline_name and any(mil_term in airline_name for mil_term in ['FORCE', 'MILITARY', 'GOVERNMENT', 'DEFENSE', 'ARMY', 'NAVY', 'AIR WING']):
+                logger.info(f"Military flight detected by operator: {airline_name} (no callsign)")
                 return True
+            
+            # Check registration patterns for government/military aircraft without callsigns
+            if registration:
+                # US military registration patterns
+                if any(pattern in registration for pattern in ['AF', 'ARMY', 'NAVY', 'CG', 'USAF']):
+                    logger.info(f"Military flight detected by registration pattern: {registration} (no callsign)")
+                    return True
         
         # Check registration patterns for military aircraft
         military_reg_patterns = ['USAF', 'USN', 'USMC', 'USCG', 'RAF', 'GAF', 'FAB', 'CAF']

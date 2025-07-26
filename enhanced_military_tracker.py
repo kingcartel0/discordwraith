@@ -2970,6 +2970,7 @@ async def run_enhanced_tracker():
     logger.info("🚀 Starting Enhanced Military Flight Tracker...")
     
     try:
+        rate_limit_count = 0
         intents = discord.Intents.default()
         intents.message_content = True
         intents.guilds = True
@@ -3057,7 +3058,7 @@ async def run_enhanced_tracker():
             logger.error(f"Error in enhanced military tracker main: {e}")
             
         finally:
-            if tracker.session and not tracker.session.closed:
+            if 'tracker' in locals() and tracker.session and not tracker.session.closed:
                 await tracker.session.close()
 
     async def send_missile_notification(self, detection: Dict):
