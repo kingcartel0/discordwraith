@@ -180,7 +180,14 @@ class MaritimeTracker:
             'WARSHIP', 'NAVAL', 'MILITARY', 'COAST GUARD', 'PATROL', 'FRIGATE', 
             'DESTROYER', 'CRUISER', 'SUBMARINE', 'CARRIER', 'CORVETTE', 'MINESWEEPER',
             'AMPHIBIOUS', 'SUPPORT', 'AUXILIARY', 'RESEARCH', 'SURVEY', 'ICEBREAKER',
-            'CUTTER', 'GUNBOAT', 'FAST ATTACK', 'MISSILE BOAT', 'TORPEDO BOAT'
+            'CUTTER', 'GUNBOAT', 'FAST ATTACK', 'MISSILE BOAT', 'TORPEDO BOAT',
+            'BATTLESHIP', 'BATTLECRUISER', 'LANDING CRAFT', 'LANDING SHIP',
+            'REPLENISHMENT', 'TENDER', 'HOSPITAL SHIP', 'INTELLIGENCE',
+            'SURVEILLANCE', 'RECONNAISSANCE', 'TRAINING SHIP', 'ACADEMY',
+            'HYDROGRAPHIC', 'OCEANOGRAPHIC', 'COMMAND SHIP', 'FLAGSHIP',
+            'ESCORT', 'SENTRY', 'INTERCEPTOR', 'FAST PATROL', 'SPECIAL FORCES',
+            'LITTORAL COMBAT', 'MULTI-MISSION', 'STEALTH', 'ATTACK SUBMARINE',
+            'BALLISTIC MISSILE SUB', 'NUCLEAR SUBMARINE', 'DIESEL SUBMARINE'
         }
         
         self.military_flags = {
@@ -429,6 +436,73 @@ class MaritimeTracker:
             return 'Naval Research Vessel'
         
         return 'Military Vessel'
+    
+    def assess_vessel_threat_level(self, vessel_data: Dict) -> str:
+        """Assess threat level of military vessel based on type and capabilities"""
+        vessel_name = vessel_data.get('shipname', '').upper()
+        vessel_type = vessel_data.get('vesselType', '').upper()
+        
+        # High threat - Strategic assets
+        if any(term in vessel_name or term in vessel_type for term in 
+               ['CARRIER', 'NUCLEAR', 'BALLISTIC', 'CRUISER', 'DESTROYER']):
+            return 'HIGH'
+        
+        # Medium threat - Combat vessels
+        if any(term in vessel_name or term in vessel_type for term in 
+               ['FRIGATE', 'CORVETTE', 'SUBMARINE', 'ATTACK', 'MISSILE']):
+            return 'MEDIUM'
+        
+        # Low threat - Support and patrol vessels
+        if any(term in vessel_name or term in vessel_type for term in 
+               ['PATROL', 'COAST GUARD', 'SUPPORT', 'AUXILIARY', 'RESEARCH']):
+            return 'LOW'
+        
+        return 'MEDIUM'  # Default for unclassified military vessels
+    
+    def determine_vessel_operational_status(self, vessel_data: Dict) -> str:
+        """Determine operational status based on speed and movement patterns"""
+        speed = vessel_data.get('speed', 0)
+        
+        try:
+            speed = float(speed)
+            
+            if speed < 1:
+                return 'ANCHORED/MOORED'
+            elif speed < 5:
+                return 'MANEUVERING'
+            elif speed < 15:
+                return 'PATROL SPEED'
+            elif speed < 25:
+                return 'TRANSIT SPEED'
+            else:
+                return 'HIGH SPEED TRANSIT'
+                
+        except (ValueError, TypeError):
+            return 'STATUS UNKNOWN'
+    
+    def get_vessel_emoji(self, vessel_data: Dict) -> str:
+        """Get appropriate emoji for vessel type"""
+        vessel_name = vessel_data.get('shipname', '').upper()
+        vessel_type = vessel_data.get('vesselType', '').upper()
+        
+        # Aircraft carriers
+        if any(term in vessel_name or term in vessel_type for term in ['CARRIER']):
+            return '🛩️'
+        
+        # Submarines
+        if any(term in vessel_name or term in vessel_type for term in ['SUBMARINE']):
+            return '🟫'
+        
+        # Destroyers and cruisers
+        if any(term in vessel_name or term in vessel_type for term in ['DESTROYER', 'CRUISER']):
+            return '⚓'
+        
+        # Coast Guard
+        if any(term in vessel_name for term in ['USCGC', 'COAST GUARD']):
+            return '🚁'
+        
+        # Default military vessel
+        return '🚢'
 
 class EnhancedMilitaryTracker:
     def __init__(self, bot):
@@ -2394,14 +2468,24 @@ class EnhancedMilitaryTracker:
         try:
             logger.info("Starting maritime vessel monitoring cycle")
             
-            # Check vessels in different maritime areas
+            # Check vessels in different maritime areas with enhanced coverage
             areas_to_check = [
                 "WMED,EMED",  # Western and Eastern Mediterranean
                 "NATL",       # North Atlantic
                 "NPAC",       # North Pacific
                 "PERS",       # Persian Gulf
                 "BALT",       # Baltic Sea
-                "NORT"        # North Sea
+                "NORT",       # North Sea
+                "CARB",       # Caribbean Sea
+                "GUIN",       # Gulf of Guinea
+                "HIND",       # Arabian Sea/Indian Ocean
+                "MALC",       # Strait of Malacca
+                "SUEZ",       # Suez Canal Region
+                "HORM",       # Strait of Hormuz
+                "GIBR",       # Strait of Gibraltar
+                "BOSS",       # Bosphorus Strait
+                "DANE",       # Danish Straits
+                "DARD"        # Dardanelles
             ]
             
             all_military_vessels = []
@@ -2451,12 +2535,25 @@ class EnhancedMilitaryTracker:
             mmsi = vessel.get('mmsi', 'Unknown')
             flag = vessel.get('flag', 'Unknown')
             military_classification = vessel.get('military_classification', 'Military Vessel')
+            threat_level = vessel.get('threat_level', 'MEDIUM')
+            operational_status = vessel.get('operational_status', 'STATUS UNKNOWN')
             
-            # Create maritime vessel embed
+            # Get appropriate emoji and color based on vessel type and threat level
+            vessel_emoji = self.maritime_tracker.get_vessel_emoji(vessel)
+            
+            # Color based on threat level
+            color_map = {
+                'HIGH': 0xDC2626,    # Red
+                'MEDIUM': 0xF59E0B,  # Amber
+                'LOW': 0x10B981     # Green
+            }
+            embed_color = color_map.get(threat_level, 0x1E3A8A)
+            
+            # Create enhanced maritime vessel embed
             embed = discord.Embed(
-                title=f"🚢 {military_classification} Detected",
+                title=f"{vessel_emoji} {military_classification} Detected",
                 description=f"**{vessel_name}** ({vessel_type})",
-                color=0x1E3A8A,  # Naval blue color
+                color=embed_color,
                 timestamp=datetime.now(timezone.utc)
             )
             
