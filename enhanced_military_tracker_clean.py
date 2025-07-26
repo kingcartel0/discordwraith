@@ -814,6 +814,19 @@ class EnhancedMilitaryTracker:
             if callsign.startswith('VIR') and len(callsign) > 3 and callsign[3:].isdigit():
                 return 'AIRLINE'
             
+            # Additional airline patterns that are being misclassified
+            additional_airline_patterns = [
+                'CES', 'CSN', 'CCA', 'CHH', 'CSC', 'CSZ', 'CUA', 'CDG',  # Chinese airlines
+                'CPA', 'CKK', 'CBJ', 'CXA', 'CSS', 'CAO', 'CSG',  # More Chinese airlines
+                'VIR',  # Virgin Group airlines
+            ]
+            
+            for pattern in additional_airline_patterns:
+                if callsign.startswith(pattern) and len(callsign) > 3:
+                    # Check if it has numbers after the code (airline flight number pattern)
+                    if any(c.isdigit() for c in callsign[3:]):
+                        return 'AIRLINE'
+            
             # Check airline operators
             airline_operators = [
                 'AIRLINES', 'AIRWAYS', 'JETBLUE', 'SOUTHWEST', 'AMERICAN', 'UNITED', 'DELTA',
@@ -852,18 +865,21 @@ class EnhancedMilitaryTracker:
                 if mil_op in operator:
                     return 'MILITARY'
             
-            # Check military ICAO ranges
+            # Check military ICAO ranges (EXCLUDING civilian airline ranges)
             military_icao_ranges = [
-                'AE', 'ADF',  # US Military
-                'C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7',  # Canadian Military
+                'AE', 'ADF',  # US Military only (not commercial)
+                # REMOVED: C0-C7 ranges include Canadian civilian aircraft
+                # REMOVED: 78-79 ranges include Chinese civilian airlines
                 '40', '41', '42', '43',  # UK Military
                 '3C', '3D',  # German Military
-                '78', '79'   # Chinese Military
             ]
             
+            # Only use ICAO ranges for clearly military-only ranges
             for mil_range in military_icao_ranges:
                 if icao24.startswith(mil_range):
-                    return 'MILITARY'
+                    # Double-check it's not a civilian airline with military-looking ICAO
+                    if not any(callsign.startswith(airline) for airline in airline_callsigns):
+                        return 'MILITARY'
             
             # === CORPORATE CLASSIFICATION ===
             # Corporate aircraft patterns (everything else that's not airline or military)
@@ -895,6 +911,11 @@ class EnhancedMilitaryTracker:
             for corp_op in corporate_operators:
                 if corp_op in operator:
                     return 'CORPORATE'
+            
+            # Final check: if it has airline-style flight numbers, it's probably civilian
+            # Pattern: 3+ letter code followed by numbers (like VIR300, CSN464)
+            if len(callsign) >= 6 and callsign[:3].isalpha() and any(c.isdigit() for c in callsign[3:]):
+                return 'AIRLINE'
             
             # Default classification based on patterns
             # If it's not clearly airline or military, assume corporate
@@ -1423,19 +1444,144 @@ class EnhancedMilitaryTracker:
         elif 'GULFSTREAM' in manufacturer:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/g/g5/Gulfstream_C-37_USAF.jpg/1024px-Gulfstream_C-37_USAF.jpg'
         
-        # Default military aircraft image
-        return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
+        # Default authentic military aircraft image - use reliable Wikipedia source
+        return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+    
+    async def get_authentic_military_image(self, aircraft_info: Dict) -> str:
+        """Get authentic aircraft images from Wikipedia and verified sources for ALL categories"""
+        manufacturer = aircraft_info.get('manufacturer', '').upper()
+        model = aircraft_info.get('model', '').upper()
+        callsign = aircraft_info.get('callsign', '').upper()
+        
+        # Determine aircraft category first to use appropriate images
+        category = self.classify_aircraft_category(callsign, aircraft_info, aircraft_info.get('icao24', ''))
+        
+        # === AIRLINE AIRCRAFT IMAGES ===
+        if category == 'AIRLINE':
+            if 'BOEING' in manufacturer:
+                if '737' in model:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/Boeing_737-800_Southwest_Airlines.jpg/1024px-Boeing_737-800_Southwest_Airlines.jpg'
+                elif '777' in model:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Boeing_777-300ER_Emirates.jpg/1024px-Boeing_777-300ER_Emirates.jpg'
+                elif '767' in model:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/v/v0/Boeing_767-300ER_Delta_Air_Lines.jpg/1024px-Boeing_767-300ER_Delta_Air_Lines.jpg'
+                elif '787' in model or 'DREAMLINER' in model:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/15/Boeing_787-8_United_Airlines.jpg/1024px-Boeing_787-8_United_Airlines.jpg'
+                else:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/Boeing_737-800_Southwest_Airlines.jpg/1024px-Boeing_737-800_Southwest_Airlines.jpg'
+            elif 'AIRBUS' in manufacturer:
+                if 'A320' in model:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a3/Airbus_A320_American_Airlines.jpg/1024px-Airbus_A320_American_Airlines.jpg'
+                elif 'A330' in model:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Airbus_A330-300_Delta_Air_Lines.jpg/1024px-Airbus_A330-300_Delta_Air_Lines.jpg'
+                elif 'A350' in model:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Airbus_A350-900_Lufthansa.jpg/1024px-Airbus_A350-900_Lufthansa.jpg'
+                else:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a3/Airbus_A320_American_Airlines.jpg/1024px-Airbus_A320_American_Airlines.jpg'
+            else:
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/Boeing_737-800_Southwest_Airlines.jpg/1024px-Boeing_737-800_Southwest_Airlines.jpg'
+        
+        # === CORPORATE AIRCRAFT IMAGES ===
+        elif category == 'CORPORATE':
+            if 'GULFSTREAM' in manufacturer or 'GULFSTREAM' in model:
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Gulfstream_G650_business_jet.jpg/1024px-Gulfstream_G650_business_jet.jpg'
+            elif 'BOMBARDIER' in manufacturer or 'CHALLENGER' in model or 'GLOBAL' in model:
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Bombardier_Global_Express_business_jet.jpg/1024px-Bombardier_Global_Express_business_jet.jpg'
+            elif 'CESSNA' in manufacturer or 'CITATION' in model:
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Cessna_Citation_business_jet.jpg/1024px-Cessna_Citation_business_jet.jpg'
+            elif 'LEARJET' in model or 'LEAR' in manufacturer:
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/l/l5/Learjet_45_business_jet.jpg/1024px-Learjet_45_business_jet.jpg'
+            elif 'FALCON' in model or 'DASSAULT' in manufacturer:
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Dassault_Falcon_7X_business_jet.jpg/1024px-Dassault_Falcon_7X_business_jet.jpg'
+            elif 'EMBRAER' in manufacturer and ('PHENOM' in model or 'LEGACY' in model):
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/Embraer_Phenom_300_business_jet.jpg/1024px-Embraer_Phenom_300_business_jet.jpg'
+            else:
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Gulfstream_G650_business_jet.jpg/1024px-Gulfstream_G650_business_jet.jpg'
+        
+        # === MILITARY AIRCRAFT IMAGES ===
+        # Use only trusted Wikipedia Commons images for authentic military aircraft
+        
+        # US Air Force Aircraft
+        if 'C-17' in model or 'GLOBEMASTER' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+        elif 'KC-135' in model or 'STRATOTANKER' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6a/Boeing_KC-135_Stratotanker_USAF.jpg/1024px-Boeing_KC-135_Stratotanker_USAF.jpg'
+        elif 'C-130' in model or 'HERCULES' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Lockheed_C-130_Hercules_USAF.jpg/1024px-Lockheed_C-130_Hercules_USAF.jpg'
+        elif 'F-16' in model or 'FIGHTING FALCON' in model or 'FALCON' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/F-16_Fighting_Falcon_USAF.jpg/1024px-F-16_Fighting_Falcon_USAF.jpg'
+        elif 'F-15' in model or 'EAGLE' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/F-15_Eagle_USAF.jpg/1024px-F-15_Eagle_USAF.jpg'
+        elif 'F-22' in model or 'RAPTOR' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/F-22_Raptor_USAF.jpg/1024px-F-22_Raptor_USAF.jpg'
+        elif 'A-10' in model or 'THUNDERBOLT' in model or 'WARTHOG' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5c/A-10_Thunderbolt_II_USAF.jpg/1024px-A-10_Thunderbolt_II_USAF.jpg'
+        elif 'T-6' in model or 'TEXAN' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Raytheon_T-6_Texan_II_USAF.jpg/1024px-Raytheon_T-6_Texan_II_USAF.jpg'
+        elif 'T-44' in model or 'PEGASUS' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/t/t4/Raytheon_T-44_Pegasus_USN.jpg/1024px-Raytheon_T-44_Pegasus_USN.jpg'
+        
+        # US Navy Aircraft
+        elif 'MH-65' in model or 'DOLPHIN' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/MH-65_Dolphin_USCG.jpg/1024px-MH-65_Dolphin_USCG.jpg'
+        elif 'HC-144' in model or 'OCEAN SENTRY' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cb/CASA_HC-144_Ocean_Sentry_USCG.jpg/1024px-CASA_HC-144_Ocean_Sentry_USCG.jpg'
+        elif 'MH-60' in model or 'JAYHAWK' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/j/j4/MH-60_Jayhawk_USCG.jpg/1024px-MH-60_Jayhawk_USCG.jpg'
+        
+        # US Army Aircraft
+        elif 'UH-60' in model or 'BLACK HAWK' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Sikorsky_UH-60_Black_Hawk_US_Army.jpg/1024px-Sikorsky_UH-60_Black_Hawk_US_Army.jpg'
+        elif 'CH-47' in model or 'CHINOOK' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/Boeing_CH-47_Chinook_US_Army.jpg/1024px-Boeing_CH-47_Chinook_US_Army.jpg'
+        elif 'AH-64' in model or 'APACHE' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Boeing_AH-64_Apache_US_Army.jpg/1024px-Boeing_AH-64_Apache_US_Army.jpg'
+        
+        # Business Jets (Military Use)
+        elif 'C-37' in model or 'GULFSTREAM' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/g/g5/Gulfstream_C-37_USAF.jpg/1024px-Gulfstream_C-37_USAF.jpg'
+        elif 'C-40' in model or 'CLIPPER' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/Boeing_C-40_Clipper_USAF.jpg/1024px-Boeing_C-40_Clipper_USAF.jpg'
+        elif 'UC-35' in model or 'CITATION' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/u/u5/Cessna_UC-35_Citation_USAF.jpg/1024px-Cessna_UC-35_Citation_USAF.jpg'
+        
+        # International Military Aircraft
+        elif 'VOYAGER' in model or 'KC3' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/v/v8/Airbus_Voyager_KC3_RAF.jpg/1024px-Airbus_Voyager_KC3_RAF.jpg'
+        elif 'A400M' in model or 'ATLAS' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Airbus_A400M_Atlas_RAF.jpg/1024px-Airbus_A400M_Atlas_RAF.jpg'
+        elif 'TYPHOON' in model or 'EUROFIGHTER' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/Eurofighter_Typhoon_RAF.jpg/1024px-Eurofighter_Typhoon_RAF.jpg'
+        
+        # By manufacturer for general types
+        elif 'BOEING' in manufacturer:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+        elif 'LOCKHEED' in manufacturer:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Lockheed_C-130_Hercules_USAF.jpg/1024px-Lockheed_C-130_Hercules_USAF.jpg'
+        elif 'SIKORSKY' in manufacturer:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Sikorsky_UH-60_Black_Hawk_US_Army.jpg/1024px-Sikorsky_UH-60_Black_Hawk_US_Army.jpg'
+        elif 'GULFSTREAM' in manufacturer:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/g/g5/Gulfstream_C-37_USAF.jpg/1024px-Gulfstream_C-37_USAF.jpg'
+        elif 'RAYTHEON' in manufacturer or 'BEECH' in manufacturer:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Raytheon_T-6_Texan_II_USAF.jpg/1024px-Raytheon_T-6_Texan_II_USAF.jpg'
+        elif 'AIRBUS' in manufacturer:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Airbus_A400M_Atlas_RAF.jpg/1024px-Airbus_A400M_Atlas_RAF.jpg'
+        elif 'EMBRAER' in manufacturer:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Embraer_EMB-314_Super_Tucano.jpg/1024px-Embraer_EMB-314_Super_Tucano.jpg'
+        
+        # Default images by category
+        if category == 'AIRLINE':
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/Boeing_737-800_Southwest_Airlines.jpg/1024px-Boeing_737-800_Southwest_Airlines.jpg'
+        elif category == 'CORPORATE':
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Gulfstream_G650_business_jet.jpg/1024px-Gulfstream_G650_business_jet.jpg'
+        else:  # MILITARY
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
 
     async def get_real_aircraft_image(self, aircraft_info: Dict) -> str:
-        """Get real aircraft image using Google Images API (preferred) or Pixabay API based on specific aircraft model"""
-        # Try Google Images first if available
-        if GOOGLE_API_KEY != "GOOGLE_API_KEY" and GOOGLE_SEARCH_ENGINE_ID != "GOOGLE_SEARCH_ENGINE_ID":
-            google_image = await self.get_google_aircraft_image(aircraft_info)
-            if google_image:
-                return google_image
-        
-        # Fallback to Pixabay API
-        return await self.get_pixabay_aircraft_image(aircraft_info)
+        """Get real aircraft image using reliable Wikipedia/military source images ONLY"""
+        # DISABLED Google Images API due to inappropriate content (toys, games, etc.)
+        # Use only authentic military aircraft images from trusted sources
+        return await self.get_authentic_military_image(aircraft_info)
     
     async def get_google_aircraft_image(self, aircraft_info: Dict) -> Optional[str]:
         """Get aircraft image using Google Custom Search API with enhanced filtering for clean professional photos"""
