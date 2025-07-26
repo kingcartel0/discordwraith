@@ -1742,6 +1742,17 @@ class EnhancedMilitaryTracker:
                 else:
                     return 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Diamond_DA40_Diamond_Star.jpg/1024px-Diamond_DA40_Diamond_Star.jpg'
             
+            # De Havilland Aircraft (DHC-3 Otter, DHC-2 Beaver, etc.)
+            elif 'DE HAVILLAND' in manufacturer or 'DEHAVILLAND' in manufacturer or 'DHC' in model:
+                if 'DHC-3' in model or 'OTTER' in model:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/De_Havilland_DHC-3_Otter.jpg/1024px-De_Havilland_DHC-3_Otter.jpg'
+                elif 'DHC-2' in model or 'BEAVER' in model:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/De_Havilland_DHC-2_Beaver.jpg/1024px-De_Havilland_DHC-2_Beaver.jpg'
+                elif 'DHC-6' in model or 'TWIN OTTER' in model:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/t/tc/De_Havilland_DHC-6_Twin_Otter.jpg/1024px-De_Havilland_DHC-6_Twin_Otter.jpg'
+                else:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/De_Havilland_DHC-3_Otter.jpg/1024px-De_Havilland_DHC-3_Otter.jpg'
+            
             # Business Jets (only for actual jets)
             elif 'GULFSTREAM' in manufacturer or 'GULFSTREAM' in model:
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Gulfstream_G650_business_jet.jpg/1024px-Gulfstream_G650_business_jet.jpg'
@@ -1840,14 +1851,41 @@ class EnhancedMilitaryTracker:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
 
     async def get_real_aircraft_image(self, aircraft_info: Dict) -> str:
-        """Get real aircraft image using Google Images API with super specific searches, fallback to Wikipedia"""
-        # Try Google Images first with ultra-specific search terms
+        """Get real aircraft image using enhanced specific matching, Google Images API, fallback to Wikipedia"""
+        manufacturer = aircraft_info.get('manufacturer', '').upper()
+        model = aircraft_info.get('model', '').upper()
+        callsign = aircraft_info.get('callsign', '').upper()
+        
+        # === STEP 1: ULTRA-SPECIFIC AIRCRAFT MATCHING FIRST ===
+        # This ensures specific aircraft like DHC-3, Cessna 172M get correct images
+        
+        # De Havilland Aircraft (DHC-3 Otter specifically)
+        if 'DE HAVILLAND' in manufacturer or 'DEHAVILLAND' in manufacturer or 'DHC' in model:
+            if 'DHC-3' in model or 'OTTER' in model:
+                logger.info(f"Found specific DHC-3 Otter aircraft")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/De_Havilland_DHC-3_Otter.jpg/1024px-De_Havilland_DHC-3_Otter.jpg'
+            elif 'DHC-2' in model or 'BEAVER' in model:
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/De_Havilland_DHC-2_Beaver.jpg/1024px-De_Havilland_DHC-2_Beaver.jpg'
+            elif 'DHC-6' in model or 'TWIN OTTER' in model:
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/t/tc/De_Havilland_DHC-6_Twin_Otter.jpg/1024px-De_Havilland_DHC-6_Twin_Otter.jpg'
+        
+        # Cessna Aircraft (specific model matching)
+        if 'CESSNA' in manufacturer:
+            if '172' in model:  # Cessna 172M, 172N, 172P, etc.
+                logger.info(f"Found specific Cessna 172 variant: {model}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Cessna_172_Skyhawk.jpg/1024px-Cessna_172_Skyhawk.jpg'
+            elif '182' in model:
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Cessna_182_Skylane.jpg/1024px-Cessna_182_Skylane.jpg'
+            elif '206' in model:
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Cessna_206_Stationair.jpg/1024px-Cessna_206_Stationair.jpg'
+        
+        # Try Google Images for additional enhancement
         if GOOGLE_API_KEY != "GOOGLE_API_KEY" and GOOGLE_SEARCH_ENGINE_ID != "GOOGLE_SEARCH_ENGINE_ID":
             google_image = await self.get_google_aircraft_image(aircraft_info)
             if google_image:
                 return google_image
         
-        # Fallback to authentic Wikipedia images
+        # Fallback to comprehensive Wikipedia images
         return await self.get_authentic_military_image(aircraft_info)
     
     async def get_google_aircraft_image(self, aircraft_info: Dict) -> Optional[str]:
