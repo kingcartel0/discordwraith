@@ -172,6 +172,264 @@ class AircraftDatabase:
         
         return None
 
+class MaritimeTracker:
+    """Handles maritime vessel tracking using transparency-everywhere position API"""
+    
+    def __init__(self):
+        self.military_vessel_types = {
+            'WARSHIP', 'NAVAL', 'MILITARY', 'COAST GUARD', 'PATROL', 'FRIGATE', 
+            'DESTROYER', 'CRUISER', 'SUBMARINE', 'CARRIER', 'CORVETTE', 'MINESWEEPER',
+            'AMPHIBIOUS', 'SUPPORT', 'AUXILIARY', 'RESEARCH', 'SURVEY', 'ICEBREAKER',
+            'CUTTER', 'GUNBOAT', 'FAST ATTACK', 'MISSILE BOAT', 'TORPEDO BOAT'
+        }
+        
+        self.military_flags = {
+            'US': 'United States Navy/Coast Guard',
+            'UK': 'Royal Navy', 
+            'FR': 'French Navy',
+            'DE': 'German Navy',
+            'IT': 'Italian Navy',
+            'ES': 'Spanish Navy',
+            'NL': 'Royal Netherlands Navy',
+            'CA': 'Royal Canadian Navy',
+            'AU': 'Royal Australian Navy',
+            'JP': 'Japan Maritime Self-Defense Force',
+            'KR': 'Republic of Korea Navy',
+            'IN': 'Indian Navy',
+            'CN': 'People\'s Liberation Army Navy',
+            'RU': 'Russian Navy',
+            'TR': 'Turkish Navy',
+            'GR': 'Hellenic Navy',
+            'NO': 'Royal Norwegian Navy',
+            'SE': 'Swedish Navy',
+            'DK': 'Royal Danish Navy',
+            'FI': 'Finnish Navy',
+            'PL': 'Polish Navy',
+            'BR': 'Brazilian Navy',
+            'AR': 'Argentine Navy',
+            'CL': 'Chilean Navy',
+            'PE': 'Peruvian Navy',
+            'CO': 'Colombian Navy',
+            'MX': 'Mexican Navy',
+            'EG': 'Egyptian Navy',
+            'SA': 'Royal Saudi Navy',
+            'AE': 'UAE Navy',
+            'IL': 'Israeli Navy',
+            'ZA': 'South African Navy',
+            'NG': 'Nigerian Navy',
+            'MA': 'Royal Moroccan Navy',
+            'DZ': 'Algerian Navy',
+            'TN': 'Tunisian Navy'
+        }
+        
+        self.military_ports = {
+            'Norfolk Naval Base': {'lat': 36.9467, 'lon': -76.3297, 'country': 'US'},
+            'Pearl Harbor': {'lat': 21.3681, 'lon': -157.9444, 'country': 'US'},
+            'San Diego Naval Base': {'lat': 32.6961, 'lon': -117.1147, 'country': 'US'},
+            'Portsmouth Naval Shipyard': {'lat': 43.0825, 'lon': -70.7342, 'country': 'US'},
+            'Mayport Naval Station': {'lat': 30.3964, 'lon': -81.4211, 'country': 'US'},
+            'Bremerton Naval Base': {'lat': 47.5615, 'lon': -122.6507, 'country': 'US'},
+            'HMNB Portsmouth': {'lat': 50.8018, 'lon': -1.1090, 'country': 'UK'},
+            'HMNB Devonport': {'lat': 50.3755, 'lon': -4.1427, 'country': 'UK'},
+            'HMNB Clyde': {'lat': 56.0067, 'lon': -4.8178, 'country': 'UK'},
+            'Toulon Naval Base': {'lat': 43.1242, 'lon': 5.9311, 'country': 'FR'},
+            'Brest Naval Base': {'lat': 48.3826, 'lon': -4.4914, 'country': 'FR'},
+            'Wilhelmshaven Naval Base': {'lat': 53.5293, 'lon': 8.1398, 'country': 'DE'},
+            'Kiel Naval Base': {'lat': 54.3233, 'lon': 10.1394, 'country': 'DE'},
+            'La Spezia Naval Base': {'lat': 44.1070, 'lon': 9.8248, 'country': 'IT'},
+            'Taranto Naval Base': {'lat': 40.4668, 'lon': 17.2500, 'country': 'IT'},
+            'Rota Naval Base': {'lat': 36.6420, 'lon': -6.3475, 'country': 'ES'},
+            'Cartagena Naval Base': {'lat': 37.6000, 'lon': -0.9864, 'country': 'ES'},
+            'Den Helder Naval Base': {'lat': 52.9634, 'lon': 4.7894, 'country': 'NL'},
+            'Halifax Naval Base': {'lat': 44.6476, 'lon': -63.5728, 'country': 'CA'},
+            'Esquimalt Naval Base': {'lat': 48.4359, 'lon': -123.3957, 'country': 'CA'},
+            'Fleet Base East': {'lat': -33.7394, 'lon': 151.1581, 'country': 'AU'},
+            'Fleet Base West': {'lat': -32.1961, 'lon': 115.7781, 'country': 'AU'},
+            'Yokosuka Naval Base': {'lat': 35.2939, 'lon': 139.6617, 'country': 'JP'},
+            'Sasebo Naval Base': {'lat': 33.1456, 'lon': 129.7239, 'country': 'JP'},
+            'Busan Naval Base': {'lat': 35.0975, 'lon': 129.0228, 'country': 'KR'},
+            'Jinhae Naval Base': {'lat': 35.1467, 'lon': 128.6947, 'country': 'KR'},
+            'Mumbai Naval Base': {'lat': 18.9220, 'lon': 72.8347, 'country': 'IN'},
+            'Kochi Naval Base': {'lat': 9.9312, 'lon': 76.2673, 'country': 'IN'},
+            'Visakhapatnam Naval Base': {'lat': 17.7231, 'lon': 83.3754, 'country': 'IN'},
+            'Qingdao Naval Base': {'lat': 36.0986, 'lon': 120.3719, 'country': 'CN'},
+            'Zhanjiang Naval Base': {'lat': 21.1967, 'lon': 110.4031, 'country': 'CN'},
+            'Severomorsk Naval Base': {'lat': 69.0700, 'lon': 33.4178, 'country': 'RU'},
+            'Kaliningrad Naval Base': {'lat': 54.7065, 'lon': 20.5108, 'country': 'RU'},
+            'Aksaz Naval Base': {'lat': 36.7167, 'lon': 28.0333, 'country': 'TR'},
+            'Golcuk Naval Base': {'lat': 40.7167, 'lon': 29.8167, 'country': 'TR'}
+        }
+    
+    def is_military_vessel(self, vessel_data: Dict) -> bool:
+        """Determine if a vessel is military based on various indicators"""
+        
+        # Check vessel type
+        vessel_type = vessel_data.get('vesselType', '').upper()
+        if any(mil_type in vessel_type for mil_type in self.military_vessel_types):
+            return True
+        
+        # Check vessel name for military indicators
+        vessel_name = vessel_data.get('shipname', '').upper()
+        if any(mil_type in vessel_name for mil_type in self.military_vessel_types):
+            return True
+        
+        # Check flag for military vessels
+        flag = vessel_data.get('flag', '').upper()
+        if flag in ['MILITARY', 'NAVAL', 'GOVERNMENT']:
+            return True
+        
+        # Check specific military prefixes in ship names
+        military_prefixes = ['HMS', 'USS', 'USCGC', 'FGS', 'ITS', 'ESPS', 'HNLMS', 'HMCS', 'HMAS', 'JS', 'ROKS', 'INS', 'TCG']
+        if any(vessel_name.startswith(prefix) for prefix in military_prefixes):
+            return True
+        
+        # Check MMSI ranges for military vessels (some countries have dedicated ranges)
+        mmsi = vessel_data.get('mmsi', '')
+        if mmsi:
+            try:
+                mmsi_int = int(mmsi)
+                # US Coast Guard: 338000000-338999999, US Navy: 368000000-369999999
+                if (338000000 <= mmsi_int <= 338999999) or (368000000 <= mmsi_int <= 369999999):
+                    return True
+                # UK military vessels often use 232000000-235999999 range
+                if 232000000 <= mmsi_int <= 235999999:
+                    return True
+            except (ValueError, TypeError):
+                pass
+        
+        return False
+    
+    def identify_naval_base(self, lat: float, lon: float, max_distance_km: float = 50) -> Optional[Dict]:
+        """Identify nearby naval/military port"""
+        if not lat or not lon:
+            return None
+        
+        import math
+        
+        def haversine_distance(lat1, lon1, lat2, lon2):
+            R = 6371  # Earth's radius in kilometers
+            dLat = math.radians(lat2 - lat1)
+            dLon = math.radians(lon2 - lon1)
+            a = math.sin(dLat/2) * math.sin(dLat/2) + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dLon/2) * math.sin(dLon/2)
+            c = 2 * math.atan2(math.sqrt(a), math.sqrt(1-a))
+            return R * c
+        
+        closest_base = None
+        min_distance = float('inf')
+        
+        for base_name, base_info in self.military_ports.items():
+            distance = haversine_distance(lat, lon, base_info['lat'], base_info['lon'])
+            
+            if distance <= max_distance_km and distance < min_distance:
+                min_distance = distance
+                closest_base = {
+                    'name': base_name,
+                    'country': base_info['country'],
+                    'distance_km': round(distance, 1),
+                    'coordinates': f"{base_info['lat']:.4f}, {base_info['lon']:.4f}"
+                }
+        
+        return closest_base
+    
+    async def check_vessels_in_area(self, area: str = "WMED,EMED") -> List[Dict]:
+        """Check vessels in specified maritime areas"""
+        military_vessels = []
+        
+        try:
+            # Use transparency-everywhere position API
+            url = f"https://position-api.transparency-everywhere.com/legacy/getVesselsInArea/{area}"
+            
+            async with aiohttp.ClientSession() as session:
+                timeout = aiohttp.ClientTimeout(total=30)
+                async with session.get(url, timeout=timeout) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        
+                        if isinstance(data, list):
+                            for vessel in data:
+                                if self.is_military_vessel(vessel):
+                                    # Enhance vessel data
+                                    lat = vessel.get('lat') or vessel.get('latitude')
+                                    lon = vessel.get('lon') or vessel.get('longitude')
+                                    
+                                    # Identify nearby naval base
+                                    nearby_base = self.identify_naval_base(lat, lon) if lat and lon else None
+                                    
+                                    vessel_data = {
+                                        'mmsi': vessel.get('mmsi', ''),
+                                        'vessel_name': vessel.get('shipname', ''),
+                                        'vessel_type': vessel.get('vesselType', ''),
+                                        'flag': vessel.get('flag', ''),
+                                        'latitude': lat,
+                                        'longitude': lon,
+                                        'speed': vessel.get('speed', 0),
+                                        'course': vessel.get('course', 0),
+                                        'destination': vessel.get('destination', ''),
+                                        'eta': vessel.get('eta', ''),
+                                        'length': vessel.get('length', 0),
+                                        'width': vessel.get('width', 0),
+                                        'draught': vessel.get('draught', 0),
+                                        'last_update': vessel.get('timestamp', ''),
+                                        'source': 'Transparency Everywhere AIS',
+                                        'nearby_naval_base': nearby_base,
+                                        'military_classification': self.classify_military_vessel(vessel)
+                                    }
+                                    
+                                    military_vessels.append(vessel_data)
+                    
+                    elif response.status == 429:
+                        logger.warning("Maritime API rate limited")
+                    else:
+                        logger.warning(f"Maritime API returned status {response.status}")
+                        
+        except Exception as e:
+            logger.error(f"Error checking maritime vessels: {e}")
+        
+        return military_vessels
+    
+    def classify_military_vessel(self, vessel_data: Dict) -> str:
+        """Classify the type of military vessel"""
+        vessel_name = vessel_data.get('shipname', '').upper()
+        vessel_type = vessel_data.get('vesselType', '').upper()
+        
+        # Aircraft carriers
+        if any(term in vessel_name or term in vessel_type for term in ['CARRIER', 'CVN', 'CV-']):
+            return 'Aircraft Carrier'
+        
+        # Destroyers
+        if any(term in vessel_name or term in vessel_type for term in ['DESTROYER', 'DDG', 'DD-']):
+            return 'Destroyer'
+        
+        # Frigates
+        if any(term in vessel_name or term in vessel_type for term in ['FRIGATE', 'FFG', 'FF-']):
+            return 'Frigate'
+        
+        # Cruisers
+        if any(term in vessel_name or term in vessel_type for term in ['CRUISER', 'CG-', 'CGN']):
+            return 'Cruiser'
+        
+        # Submarines
+        if any(term in vessel_name or term in vessel_type for term in ['SUBMARINE', 'SSN', 'SSB', 'SSBN']):
+            return 'Submarine'
+        
+        # Coast Guard
+        if any(term in vessel_name for term in ['USCGC', 'COAST GUARD', 'CUTTER']):
+            return 'Coast Guard Vessel'
+        
+        # Patrol vessels
+        if any(term in vessel_name or term in vessel_type for term in ['PATROL', 'PC-', 'PB-']):
+            return 'Patrol Vessel'
+        
+        # Support vessels
+        if any(term in vessel_name or term in vessel_type for term in ['SUPPLY', 'AUXILIARY', 'SUPPORT', 'REPLENISHMENT']):
+            return 'Naval Support Vessel'
+        
+        # Research vessels
+        if any(term in vessel_name or term in vessel_type for term in ['RESEARCH', 'SURVEY', 'OCEANOGRAPHIC']):
+            return 'Naval Research Vessel'
+        
+        return 'Military Vessel'
+
 class EnhancedMilitaryTracker:
     def __init__(self, bot):
         self.bot = bot
@@ -181,6 +439,9 @@ class EnhancedMilitaryTracker:
         
         # Initialize aircraft database
         self.aircraft_db = AircraftDatabase()
+        
+        # Initialize maritime tracker
+        self.maritime_tracker = MaritimeTracker()
         
         # API configuration
         self.rapid_api_key = os.getenv('RAPID_API_KEY')
@@ -2127,6 +2388,158 @@ class EnhancedMilitaryTracker:
                     logger.info("Sent status update to council-decrees")
         except Exception as e:
             logger.error(f"Error sending status update: {e}")
+    
+    async def run_maritime_monitoring_cycle(self):
+        """Run maritime vessel monitoring cycle"""
+        try:
+            logger.info("Starting maritime vessel monitoring cycle")
+            
+            # Check vessels in different maritime areas
+            areas_to_check = [
+                "WMED,EMED",  # Western and Eastern Mediterranean
+                "NATL",       # North Atlantic
+                "NPAC",       # North Pacific
+                "PERS",       # Persian Gulf
+                "BALT",       # Baltic Sea
+                "NORT"        # North Sea
+            ]
+            
+            all_military_vessels = []
+            
+            for area in areas_to_check:
+                try:
+                    vessels = await self.maritime_tracker.check_vessels_in_area(area)
+                    all_military_vessels.extend(vessels)
+                    if vessels:
+                        logger.info(f"Found {len(vessels)} military vessels in {area}")
+                except Exception as e:
+                    logger.error(f"Error checking vessels in {area}: {e}")
+                    
+                # Small delay between area checks to avoid rate limiting
+                await asyncio.sleep(1)
+            
+            # Send notifications for detected military vessels
+            if all_military_vessels:
+                logger.info(f"Total military vessels detected: {len(all_military_vessels)}")
+                
+                # Send notifications (limit to avoid spam)
+                for vessel in all_military_vessels[:5]:  # Limit to 5 notifications per cycle
+                    await self.send_maritime_notification(vessel)
+                    await asyncio.sleep(2)  # Delay between notifications
+                    
+            else:
+                logger.info("No military vessels detected in current cycle")
+                
+        except Exception as e:
+            logger.error(f"Error in maritime monitoring cycle: {e}")
+    
+    async def send_maritime_notification(self, vessel: Dict):
+        """Send maritime vessel notification to Discord"""
+        try:
+            guild = self.bot.get_guild(872042429472178208)
+            if not guild:
+                return
+            
+            # Send to the same military flight channel
+            flight_channel = guild.get_channel(1398434597968019547)
+            
+            if not flight_channel:
+                return
+            
+            vessel_name = vessel.get('vessel_name', 'Unknown Vessel')
+            vessel_type = vessel.get('vessel_type', 'Unknown Type')
+            mmsi = vessel.get('mmsi', 'Unknown')
+            flag = vessel.get('flag', 'Unknown')
+            military_classification = vessel.get('military_classification', 'Military Vessel')
+            
+            # Create maritime vessel embed
+            embed = discord.Embed(
+                title=f"🚢 {military_classification} Detected",
+                description=f"**{vessel_name}** ({vessel_type})",
+                color=0x1E3A8A,  # Naval blue color
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            # Vessel identification
+            embed.add_field(
+                name="🆔 Vessel ID",
+                value=f"MMSI: {mmsi}\nFlag: {flag}",
+                inline=True
+            )
+            
+            # Position information
+            if vessel.get('latitude') and vessel.get('longitude'):
+                lat, lon = vessel['latitude'], vessel['longitude']
+                lat_dir = 'N' if lat >= 0 else 'S'
+                lon_dir = 'E' if lon >= 0 else 'W'
+                embed.add_field(
+                    name="📍 Position",
+                    value=f"{abs(lat):.4f}°{lat_dir}, {abs(lon):.4f}°{lon_dir}",
+                    inline=True
+                )
+            
+            # Movement data
+            movement_info = []
+            if vessel.get('speed'):
+                movement_info.append(f"Speed: {vessel['speed']} knots")
+            if vessel.get('course'):
+                movement_info.append(f"Course: {vessel['course']}°")
+            if movement_info:
+                embed.add_field(
+                    name="🧭 Movement",
+                    value="\n".join(movement_info),
+                    inline=True
+                )
+            
+            # Vessel specifications
+            specs = []
+            if vessel.get('length'):
+                specs.append(f"Length: {vessel['length']} m")
+            if vessel.get('width'):
+                specs.append(f"Width: {vessel['width']} m")
+            if vessel.get('draught'):
+                specs.append(f"Draught: {vessel['draught']} m")
+            if specs:
+                embed.add_field(
+                    name="📏 Specifications",
+                    value="\n".join(specs),
+                    inline=True
+                )
+            
+            # Destination and ETA
+            if vessel.get('destination'):
+                embed.add_field(
+                    name="🎯 Destination",
+                    value=vessel['destination'],
+                    inline=True
+                )
+            
+            # Naval base information
+            if vessel.get('nearby_naval_base'):
+                base_info = vessel['nearby_naval_base']
+                base_text = f"**{base_info['name']}** ({base_info['country']})"
+                base_text += f"\n📏 Distance: {base_info['distance_km']} km"
+                
+                embed.add_field(
+                    name="⚓ Nearby Naval Base",
+                    value=base_text,
+                    inline=False
+                )
+            
+            # Data source
+            embed.add_field(
+                name="📡 Data Source",
+                value=vessel.get('source', 'Maritime AIS'),
+                inline=False
+            )
+            
+            embed.set_footer(text="🌊 Maritime Military Vessel Tracker")
+            
+            await flight_channel.send(embed=embed)
+            logger.info(f"Sent maritime notification: {vessel_name} (MMSI: {mmsi})")
+            
+        except Exception as e:
+            logger.error(f"Error sending maritime notification: {e}")
 
 async def run_enhanced_tracker():
     """Run the enhanced military flight tracker"""
@@ -2152,18 +2565,18 @@ async def run_enhanced_tracker():
                 channel = guild.get_channel(1328948377810894858)  # council-decrees
                 if channel:
                     embed = discord.Embed(
-                        title="✈️ Enhanced Military Flight Tracker Online",
-                        description="Multi-source real-time military aircraft monitoring",
+                        title="✈️🚢 Enhanced Military Tracker Online",
+                        description="Multi-source real-time military aircraft & maritime vessel monitoring",
                         color=0x2f3136
                     )
                     embed.add_field(
                         name="🎯 Capabilities",
-                        value="• Pattern-based callsign detection\n• Military base activity monitoring\n• Dual channel notifications\n• Rate limit protection",
+                        value="• Aircraft pattern-based callsign detection\n• Military base activity monitoring\n• Maritime vessel tracking (AIS)\n• Naval base proximity detection\n• Dual channel notifications\n• Rate limit protection",
                         inline=False
                     )
                     embed.add_field(
                         name="📡 Data Sources",
-                        value="• OpenSky Network API\n• Geographic base monitoring\n• Enhanced pattern recognition",
+                        value="• OpenSky Network API (Aircraft)\n• ADS-B Exchange Premium (Aircraft)\n• Transparency Everywhere API (Maritime)\n• Geographic base monitoring\n• Enhanced pattern recognition",
                         inline=False
                     )
                     embed.add_field(
@@ -2183,12 +2596,24 @@ async def run_enhanced_tracker():
             try:
                 success = await tracker.run_monitoring_cycle()
                 logger.info(f"Initial monitoring cycle completed: success={success}")
+                
+                # Also run initial maritime monitoring cycle
+                await tracker.run_maritime_monitoring_cycle()
+                logger.info("Initial maritime monitoring cycle completed")
             except Exception as e:
                 logger.error(f"Initial monitoring cycle failed: {e}")
             
             while True:
                 try:
                     success = await tracker.run_monitoring_cycle()
+                    
+                    # Run maritime monitoring every 3 cycles (every 3 minutes)
+                    if tracker.check_count % 3 == 0:
+                        try:
+                            await tracker.run_maritime_monitoring_cycle()
+                            logger.info("Completed maritime monitoring cycle")
+                        except Exception as e:
+                            logger.error(f"Error in maritime monitoring: {e}")
                     
                     if success:
                         rate_limit_count = 0
