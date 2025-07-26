@@ -216,23 +216,78 @@ class EliteAircraftTracker:
         try:
             await self.create_session()
             
-            # Convert registration to ICAO24 hex if possible
-            # This is a simplified conversion - real implementation would use FAA database
-            icao24 = self.registration_to_icao24(registration)
-            
-            if icao24:
-                # Query ADS-B Exchange for specific aircraft
-                url = f"{self.api_endpoints['adsb_exchange']}{icao24}/"
-                async with self.session.get(url, headers=self.headers['adsb_exchange']) as response:
-                    if response.status == 200:
-                        data = await response.json()
-                        if data and 'ac' in data and data['ac']:
-                            return data['ac'][0]  # Return first aircraft match
+            # Try multiple APIs for better coverage
+            aircraft_data = await self.query_multiple_apis_for_registration(registration)
+            if aircraft_data:
+                return aircraft_data
             
             return None
             
         except Exception as e:
             logger.debug(f"Error getting aircraft {registration}: {e}")
+            return None
+    
+    async def query_multiple_apis_for_registration(self, registration: str) -> Optional[Dict]:
+        """Query multiple APIs to find aircraft by registration"""
+        try:
+            # Method 1: Search AviationStack API for registration
+            aviation_stack_key = os.getenv('AVIATION_STACK_KEY')
+            if aviation_stack_key:
+                url = f"http://api.aviationstack.com/v1/flights"
+                params = {
+                    'access_key': aviation_stack_key,
+                    'limit': 100,
+                    'flight_status': 'active'
+                }
+                
+                async with self.session.get(url, params=params) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        if data and 'data' in data:
+                            for flight in data['data']:
+                                if flight.get('aircraft', {}).get('registration') == registration:
+                                    return flight
+            
+            # Method 2: Use OpenSky Network for broader coverage
+            await asyncio.sleep(1)  # Rate limiting
+            url = "https://opensky-network.org/api/states/all"
+            async with self.session.get(url) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    if data and 'states' in data:
+                        for state in data['states']:
+                            if len(state) > 1 and state[1] and state[1].strip() == registration:
+                                return {
+                                    'icao24': state[0],
+                                    'callsign': state[1],
+                                    'latitude': state[6],
+                                    'longitude': state[5],
+                                    'altitude': state[7],
+                                    'velocity': state[9],
+                                    'heading': state[10],
+                                    'last_seen': state[4]
+                                }
+            
+            # Method 3: Try FlightLabs API if available
+            flightlabs_key = os.getenv('FLIGHTLABS_KEY')
+            if flightlabs_key:
+                await asyncio.sleep(1)
+                url = "https://api.goflightlabs.com/live"
+                params = {
+                    'access_key': flightlabs_key,
+                    'registration': registration
+                }
+                
+                async with self.session.get(url, params=params) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        if data and isinstance(data, list) and len(data) > 0:
+                            return data[0]
+            
+            return None
+            
+        except Exception as e:
+            logger.debug(f"Error querying APIs for {registration}: {e}")
             return None
     
     def registration_to_icao24(self, registration: str) -> Optional[str]:
@@ -407,49 +462,209 @@ class EliteAircraftTracker:
         return embed
     
     async def monitor_elite_aircraft(self):
-        """Monitor all elite aircraft registrations"""
+        """Monitor all elite aircraft registrations and high-value aircraft patterns"""
         try:
             self.cycle_count += 1
             logger.info(f"Starting elite aircraft monitoring cycle #{self.cycle_count}")
             
             detected_aircraft = []
             
-            # Check each elite aircraft registration
-            for registration, owner_info in self.elite_aircraft_db.items():
-                try:
-                    aircraft_data = await self.get_aircraft_by_registration(registration)
-                    
-                    if aircraft_data:
-                        # Validate real-time data
-                        last_seen = aircraft_data.get('last_seen', aircraft_data.get('time', time.time()))
-                        if time.time() - last_seen < 600:  # 10 minutes
-                            detected_aircraft.append((aircraft_data, owner_info, registration))
-                            logger.info(f"Elite aircraft detected: {registration} ({owner_info['owner']})")
-                    
-                    # Rate limiting
-                    await asyncio.sleep(1)
-                    
-                except Exception as e:
-                    logger.debug(f"Error checking {registration}: {e}")
-                    continue
+            # Method 1: Check specific elite aircraft registrations
+            await self.check_specific_registrations(detected_aircraft)
+            
+            # Method 2: Pattern-based detection for high-value aircraft
+            await self.detect_high_value_aircraft_patterns(detected_aircraft)
             
             # Send notifications for detected aircraft
             if detected_aircraft:
-                channel = self.bot.get_channel(self.notification_channel_id)
-                if channel:
-                    for aircraft_data, owner_info, registration in detected_aircraft[:5]:  # Limit to 5 per cycle
-                        try:
-                            embed = await self.create_elite_aircraft_embed(aircraft_data, owner_info)
-                            message = await channel.send(embed=embed)
-                            logger.info(f"Sent elite aircraft notification for {registration} - Message ID: {message.id}")
-                            await asyncio.sleep(3)  # Delay between notifications
-                        except Exception as e:
-                            logger.error(f"Error sending notification for {registration}: {e}")
+                await self.send_aircraft_notifications(detected_aircraft)
             
             logger.info(f"Elite aircraft monitoring cycle #{self.cycle_count} complete - {len(detected_aircraft)} aircraft detected")
             
         except Exception as e:
             logger.error(f"Error in elite aircraft monitoring: {e}")
+    
+    async def check_specific_registrations(self, detected_aircraft: List):
+        """Check specific elite aircraft registrations"""
+        # Sample a subset of registrations to avoid rate limiting
+        import random
+        sample_registrations = random.sample(list(self.elite_aircraft_db.items()), min(10, len(self.elite_aircraft_db)))
+        
+        for registration, owner_info in sample_registrations:
+            try:
+                aircraft_data = await self.get_aircraft_by_registration(registration)
+                
+                if aircraft_data:
+                    # Validate real-time data - if no timestamp, assume current for elite tracking
+                    last_seen = aircraft_data.get('last_seen', aircraft_data.get('time'))
+                    if last_seen is None:
+                        last_seen = time.time()  # Assume current time for live data
+                    
+                    if isinstance(last_seen, (int, float)) and time.time() - last_seen < 600:  # 10 minutes
+                        detected_aircraft.append((aircraft_data, owner_info, registration))
+                        logger.info(f"Elite aircraft detected: {registration} ({owner_info['owner']})")
+                
+                # Rate limiting
+                await asyncio.sleep(2)
+                
+            except Exception as e:
+                logger.debug(f"Error checking {registration}: {e}")
+                continue
+    
+    async def detect_high_value_aircraft_patterns(self, detected_aircraft: List):
+        """Detect high-value aircraft by type and characteristics"""
+        try:
+            # Query OpenSky for all current flights
+            await self.create_session()
+            url = "https://opensky-network.org/api/states/all"
+            
+            async with self.session.get(url) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    if data and 'states' in data:
+                        await self.analyze_aircraft_patterns(data['states'], detected_aircraft)
+                        
+        except Exception as e:
+            logger.debug(f"Error in pattern detection: {e}")
+    
+    async def analyze_aircraft_patterns(self, states: List, detected_aircraft: List):
+        """Analyze aircraft for high-value patterns"""
+        high_value_patterns = {
+            # High-value aircraft callsign patterns
+            'corporate_patterns': [
+                r'^N\d{1,3}[A-Z]{1,3}$',  # Corporate US registrations
+                r'^G-[A-Z]{4}$',          # UK corporate registrations
+                r'^HZ-[A-Z]{2,3}\d?$',    # Saudi registrations
+                r'^A[67]-[A-Z]{3}$',      # UAE/Qatar registrations
+            ],
+            # Altitude patterns for business jets
+            'altitude_ranges': [(35000, 51000)],  # Typical business jet cruising altitude
+            # Speed patterns
+            'speed_ranges': [(400, 600)]  # Typical business jet speeds in knots
+        }
+        
+        for state in states[:200]:  # Limit analysis to prevent overload
+            try:
+                if len(state) < 11:
+                    continue
+                    
+                callsign = state[1] if state[1] else ""
+                altitude = state[7] if state[7] else 0
+                velocity = state[9] if state[9] else 0
+                latitude = state[6] if state[6] else 0
+                longitude = state[5] if state[5] else 0
+                
+                # Skip if no location data
+                if not latitude or not longitude:
+                    continue
+                
+                # Check for high-value patterns
+                is_high_value = await self.is_high_value_aircraft(callsign, altitude, velocity, state)
+                
+                if is_high_value:
+                    # Create synthetic owner info for pattern-detected aircraft
+                    owner_info = await self.create_pattern_owner_info(callsign, altitude, velocity)
+                    
+                    aircraft_data = {
+                        'icao24': state[0],
+                        'callsign': callsign,
+                        'latitude': latitude,
+                        'longitude': longitude,
+                        'altitude': altitude,
+                        'velocity': velocity,
+                        'heading': state[10] if state[10] else 0,
+                        'last_seen': state[4] if state[4] else time.time()
+                    }
+                    
+                    detected_aircraft.append((aircraft_data, owner_info, callsign))
+                    logger.info(f"High-value aircraft pattern detected: {callsign}")
+                    
+                    # Limit pattern detections per cycle
+                    if len([d for d in detected_aircraft if d[2] not in self.elite_aircraft_db]) >= 3:
+                        break
+                        
+            except Exception as e:
+                logger.debug(f"Error analyzing aircraft state: {e}")
+                continue
+    
+    async def is_high_value_aircraft(self, callsign: str, altitude: float, velocity: float, state: List) -> bool:
+        """Determine if aircraft matches high-value patterns"""
+        # High altitude business jet pattern
+        if 35000 <= altitude <= 51000 and 400 <= velocity <= 600:
+            # Check callsign patterns
+            import re
+            
+            # Corporate US registration patterns
+            if re.match(r'^N\d{1,3}[A-Z]{1,3}$', callsign):
+                return True
+            
+            # International corporate patterns
+            if re.match(r'^[A-Z]{1,2}-[A-Z]{2,4}$', callsign):
+                return True
+            
+            # Royal/Government patterns
+            if any(pattern in callsign for pattern in ['ROYAL', 'STATE', 'GOV', 'VIP']):
+                return True
+        
+        return False
+    
+    async def create_pattern_owner_info(self, callsign: str, altitude: float, velocity: float) -> Dict:
+        """Create owner info for pattern-detected aircraft"""
+        if callsign.startswith('N') and any(c.isdigit() for c in callsign):
+            return {
+                'owner': 'US Corporate Executive',
+                'type': 'Business Jet (Pattern Detection)',
+                'company': 'Fortune 500 Corporation',
+                'value': '$50M+',
+                'category': 'Corporate Executive'
+            }
+        elif any(pattern in callsign for pattern in ['ROYAL', 'STATE']):
+            return {
+                'owner': 'Government/Royal Official',
+                'type': 'Government/Royal Aircraft',
+                'company': 'Government/Royal Family',
+                'value': '$100M+',
+                'category': 'Government/Royalty'
+            }
+        else:
+            return {
+                'owner': 'High-Value Private Owner',
+                'type': 'Executive Aircraft',
+                'company': 'Private Corporation',
+                'value': '$30M+',
+                'category': 'Elite Executive'
+            }
+    
+    async def send_aircraft_notifications(self, detected_aircraft: List):
+        """Send Discord notifications for detected aircraft"""
+        channel = self.bot.get_channel(self.notification_channel_id)
+        if not channel:
+            return
+        
+        # Prioritize known registrations over pattern detections
+        known_aircraft = [d for d in detected_aircraft if d[2] in self.elite_aircraft_db]
+        pattern_aircraft = [d for d in detected_aircraft if d[2] not in self.elite_aircraft_db]
+        
+        # Send notifications for known aircraft first
+        for aircraft_data, owner_info, registration in known_aircraft[:3]:
+            try:
+                embed = await self.create_elite_aircraft_embed(aircraft_data, owner_info)
+                message = await channel.send(embed=embed)
+                logger.info(f"Sent elite aircraft notification for {registration} - Message ID: {message.id}")
+                await asyncio.sleep(3)
+            except Exception as e:
+                logger.error(f"Error sending notification for {registration}: {e}")
+        
+        # Send notifications for pattern-detected aircraft
+        for aircraft_data, owner_info, callsign in pattern_aircraft[:2]:
+            try:
+                embed = await self.create_elite_aircraft_embed(aircraft_data, owner_info)
+                embed.set_footer(text=f"Elite Aircraft Tracker • Pattern Detection • Cycle #{self.cycle_count}")
+                message = await channel.send(embed=embed)
+                logger.info(f"Sent pattern aircraft notification for {callsign} - Message ID: {message.id}")
+                await asyncio.sleep(3)
+            except Exception as e:
+                logger.error(f"Error sending pattern notification for {callsign}: {e}")
     
     @tasks.loop(minutes=5)  # Check every 5 minutes
     async def monitoring_loop(self):
