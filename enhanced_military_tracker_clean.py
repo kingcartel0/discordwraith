@@ -2,7 +2,7 @@
 """
 Enhanced Military Flight Tracker - Restored Original Working Version
 Real-time monitoring with FAA registration data and Traffic library
-Enhanced with AI-powered validation system
+Enhanced with AI-powered validation system and persistent data storage
 """
 
 import discord
@@ -16,6 +16,15 @@ from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Optional, Tuple
 import hashlib
 import time
+
+# Import aircraft persistence system
+try:
+    from aircraft_persistence_system import aircraft_persistence
+    PERSISTENCE_AVAILABLE = True
+    logging.info("✅ Aircraft persistence system loaded")
+except ImportError:
+    PERSISTENCE_AVAILABLE = False
+    logging.warning("⚠️ Aircraft persistence system not available")
 
 # AI validation system
 try:
@@ -1236,6 +1245,47 @@ class EnhancedMilitaryTracker:
             icao24 = aircraft_data.get('icao24', '')
             callsign = str(aircraft_data.get('callsign', '')).upper().strip()
             
+            # First check persistence system for saved data
+            saved_data = None
+            if PERSISTENCE_AVAILABLE:
+                saved_data = aircraft_persistence.get_aircraft_info(icao24)
+                if saved_data:
+                    logger.info(f"📖 Using saved aircraft data for {icao24}")
+                    aircraft_info = {
+                        'manufacturer': saved_data.get('manufacturer', 'Unknown'),
+                        'model': saved_data.get('model', 'Unknown'),
+                        'registration': saved_data.get('registration', 'Unknown'),
+                        'operator': saved_data.get('operator', 'Unknown'),
+                        'source': saved_data.get('data_source', 'Database')
+                    }
+                    
+                    # Get saved images if available
+                    cached_image = aircraft_persistence.get_validated_image(icao24, callsign, aircraft_info['manufacturer'], aircraft_info['model'])
+                    if cached_image:
+                        image_url = cached_image
+                        manufacturer_logo = saved_data.get('manufacturer_logo', '')
+                        operation_classification = {
+                            'operation_type': saved_data.get('operation_type', 'Military Operations'),
+                            'security_level': saved_data.get('security_level', 'Classified'),
+                            'mission_category': saved_data.get('mission_category', 'Defense'),
+                            'vip_status': saved_data.get('vip_status', 'No')
+                        }
+                        
+                        # Create identification string
+                        if aircraft_info['registration'] != 'Unknown' and aircraft_info['model'] != 'Unknown':
+                            if aircraft_info['manufacturer'] != 'Unknown':
+                                identification = f"{aircraft_info['manufacturer']} {aircraft_info['model']} ({aircraft_info['registration']})"
+                            else:
+                                identification = f"{aircraft_info['model']} ({aircraft_info['registration']})"
+                        elif aircraft_info['registration'] != 'Unknown':
+                            identification = f"Military Aircraft ({aircraft_info['registration']})"
+                        elif callsign:
+                            identification = f"Military Aircraft ({callsign})"
+                        else:
+                            identification = f"Military Aircraft (ICAO: {icao24})"
+                        
+                        return identification, image_url, aircraft_info, operation_classification, manufacturer_logo
+            
             # Get detailed aircraft info from authentic databases
             details = await self.aircraft_db.get_aircraft_details(icao24)
             
@@ -1285,17 +1335,41 @@ class EnhancedMilitaryTracker:
             image_url = await self.get_real_aircraft_image(aircraft_info, identification)
             manufacturer_logo = await self.get_manufacturer_logo(aircraft_info)
             
+            # Save to persistence system for future use
+            if PERSISTENCE_AVAILABLE:
+                aircraft_data_to_save = {
+                    'callsign': callsign,
+                    'manufacturer': aircraft_info.get('manufacturer', ''),
+                    'model': aircraft_info.get('model', ''),
+                    'registration': aircraft_info.get('registration', ''),
+                    'operator': aircraft_info.get('operator', ''),
+                    'aircraft_type': identification,
+                    'operation_type': operation_classification.get('operation_type', ''),
+                    'security_level': operation_classification.get('security_level', ''),
+                    'mission_category': operation_classification.get('mission_category', ''),
+                    'vip_status': operation_classification.get('vip_status', ''),
+                    'image_url': image_url,
+                    'manufacturer_logo': manufacturer_logo,
+                    'data_source': aircraft_info.get('source', 'ADS-B'),
+                    'additional_info': {'last_detection': datetime.now(timezone.utc).isoformat()}
+                }
+                aircraft_persistence.save_aircraft_info(icao24, aircraft_data_to_save)
+                
+                # Save validated image separately
+                if image_url and not image_url.startswith('https://img.shields.io'):
+                    aircraft_persistence.save_validated_image(
+                        icao24, callsign, 
+                        aircraft_info.get('manufacturer', ''), 
+                        aircraft_info.get('model', ''), 
+                        image_url, 'aircraft'
+                    )
+            
             return identification, image_url, aircraft_info, operation_classification, manufacturer_logo
             
         except Exception as e:
             logger.debug(f"Error getting aircraft identification: {e}")
-            # Use aircraft category classification for fallback
-            aircraft_category = self.classify_aircraft_category(callsign, {}, icao24)
-            category_display = {
-                'MILITARY': 'Military Aircraft',
-                'AIRLINE': 'Commercial Aircraft',
-                'CORPORATE': 'Corporate Aircraft'
-            }.get(aircraft_category, 'Aircraft')
+            # Use military classification for fallback since this is military tracking system
+            category_display = 'Military Aircraft'
             
             fallback_id = f"{category_display} (ICAO: {icao24})" if icao24 else category_display
             
@@ -2928,13 +3002,12 @@ class EnhancedMilitaryTracker:
                 embed_color = 0xff0000  # Standard red
                 title_emoji = "🎯"
             
-            # Create comprehensive embed with proper category-based titles
+            # Create comprehensive embed with military-focused titles
             if aircraft_category == 'MILITARY':
                 title = f"{title_emoji} MILITARY AIRCRAFT DETECTED"
-            elif aircraft_category == 'CORPORATE':
-                title = f"🛩️ CORPORATE AIRCRAFT DETECTED"
             else:
-                title = f"✈️ AIRCRAFT DETECTED"
+                # Default to military for all tracked aircraft since this is military tracking system
+                title = f"{title_emoji} MILITARY AIRCRAFT DETECTED"
             
             embed = discord.Embed(
                 title=title,
