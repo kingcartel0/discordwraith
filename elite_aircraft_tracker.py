@@ -19,6 +19,22 @@ from datetime import datetime, timezone
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
+# Import our comprehensive military aircraft database
+try:
+    from global_military_aircraft_database import (
+        military_aircraft_db,
+        get_military_aircraft_info,
+        get_elite_aircraft_info,
+        get_aircraft_owner_info,
+        is_known_military_aircraft,
+        is_known_elite_aircraft
+    )
+    GLOBAL_DATABASE_AVAILABLE = True
+    logger.info("✅ Global Military Aircraft Database loaded successfully")
+except ImportError as e:
+    GLOBAL_DATABASE_AVAILABLE = False
+    logger.warning(f"⚠️ Global Military Aircraft Database not available: {e}")
+
 class EliteAircraftTracker:
     def __init__(self):
         self.bot = discord.Client(intents=discord.Intents.default())

@@ -50,6 +50,24 @@ except ImportError:
     TRAFFIC_AVAILABLE = False
     logging.warning("Traffic library not available - using basic aircraft database")
 
+# Import our comprehensive military aircraft database
+try:
+    from global_military_aircraft_database import (
+        military_aircraft_db,
+        get_military_aircraft_info,
+        get_elite_aircraft_info,
+        get_aircraft_owner_info,
+        is_known_military_aircraft,
+        is_known_elite_aircraft
+    )
+    GLOBAL_DATABASE_AVAILABLE = True
+    logger = logging.getLogger(__name__)
+    logger.info("✅ Global Military Aircraft Database loaded successfully")
+except ImportError as e:
+    GLOBAL_DATABASE_AVAILABLE = False
+    logger = logging.getLogger(__name__)
+    logger.warning(f"⚠️ Global Military Aircraft Database not available: {e}")
+
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
@@ -371,7 +389,7 @@ class EnhancedMilitaryTracker:
                 if fake_pattern in callsign:
                     return False
             
-            # Exclude obvious civilian airlines (expanded list)
+            # Exclude obvious civilian airlines (comprehensive list)
             civilian_patterns = [
                 'AFR', 'AIR FRANCE', 'DLH', 'LUFTHANSA', 'BAW', 'BRITISH',
                 'UAL', 'UNITED', 'AAL', 'AMERICAN', 'DAL', 'DELTA',
@@ -381,29 +399,36 @@ class EnhancedMilitaryTracker:
                 'CES', 'CSN', 'CPA', 'CUA', 'CSS', 'CXA', 'CQH', 'GCR',
                 'EPA', 'CKK', 'CAO', 'PBD', 'NWS', 'SBI', 'UTA', 'SDM',
                 'KNE', 'VIR',
-                # Brazilian Airlines
+                # Brazilian Airlines & Aircraft
                 'GLO', 'GOL', 'AZU', 'AZUL', 'TAM', 'JTA', 'ONE',
+                'PTOGL', 'PSEAK', 'PRDLR', 'PSTAB', 'PRWDA', 'PSLSS',
+                'PREMK', 'PSCHO', 'PRTFM', 'PSLOO', 'PSGTW', 'PPAAD',
+                'PSHVD', 'PTOJM', 'PSSFI', 'PRCAN', 'PSGLZ',
                 # Asian Airlines  
                 'EVA', 'CAL', 'CHINA AIR', 'TLM', 'AIQ', 'ACA', 'BOX',
                 # Additional International
-                'QTR', 'QATAR', 'ETD', 'ETIHAD', 'UAE', 'EMIRATES'
+                'QTR', 'QATAR', 'ETD', 'ETIHAD', 'UAE', 'EMIRATES',
+                # South American General Aviation
+                'ACN', 'CFG', 'SAFE'  # Common South American civilian callsigns
             ]
             
             for exclusion in civilian_patterns:
                 if exclusion in callsign:
                     return False
             
-            # Global verified authentic military patterns (with real-time validation)
+            # STRICT verified authentic military patterns ONLY
             authentic_military_patterns = {
-                # US Military - verified patterns
+                # US Military - VERIFIED patterns only
                 'RCH': True,      # REACH flights (verified authentic)
                 'SPAR': True,     # Special Air Mission (verified)
-                'SAM': True,      # Special Air Mission (must validate numbers)
+                'SAM': True,      # Special Air Mission (must validate numbers)  
                 'AF1': True,      # Air Force One
                 'AF2': True,      # Air Force Two
                 'CNV': True,      # CONVOY flights (verified authentic like CNV4769)
-                'C': True,        # Coast Guard callsigns (like C6592)
                 'JANET': True,    # Janet flights (verified)
+                'KNIFE': True,    # USAF Special Operations
+                'TORCH': True,    # Military transport
+                'VENUS': True,    # VP transport
                 
                 # Canadian Military
                 'CFC': True,      # Canadian Forces
@@ -417,12 +442,12 @@ class EnhancedMilitaryTracker:
                 'AMF': True,      # French Military
                 'IAM': True,      # Italian Air Force
                 
-                # Other International Military
+                # Other International Military (VERIFIED ONLY)
                 'PLAAF': True,    # Chinese Air Force
                 'JASDF': True,    # Japan Air Self-Defense Force
                 'ROKAF': True,    # Republic of Korea Air Force
                 'RAAF': True,     # Royal Australian Air Force
-                'FAB': True,      # Brazilian Air Force
+                'FAB': True,      # Brazilian Air Force (STRICT - only with proper validation)
                 'IAF': True,      # Israeli Air Force
                 'VVS': True,      # Russian Air Force
                 'RFF': True       # Russian Federation Forces
@@ -448,11 +473,14 @@ class EnhancedMilitaryTracker:
                         if callsign.startswith(('RCH', 'REACH')):
                             return True
                     elif pattern == 'C':
-                        # Coast Guard validation - C + 4 digits
+                        # Coast Guard validation - C + 4 digits (STRICT - only USCG format)
                         if callsign.startswith('C') and len(callsign) == 5:
                             remaining = callsign[1:]
                             if remaining.isdigit() and len(remaining) == 4:
-                                return True
+                                # Additional validation - typical USCG ranges
+                                coast_guard_num = int(remaining)
+                                if 6000 <= coast_guard_num <= 6999:  # USCG range
+                                    return True
                     elif len(callsign) > len(pattern):
                         # Standard validation - pattern + numbers/alphanumeric
                         remaining = callsign[len(pattern):]
@@ -462,24 +490,45 @@ class EnhancedMilitaryTracker:
                         # Exact match (like AF1, AF2)
                         return True
             
-            # Global military ICAO hex ranges (with real-time validation)
+            # Global military ICAO hex ranges (PROPERLY CONFIGURED)
             verified_military_hex = [
-                'AE', 'ADF',  # US Military
+                # US Military - FULL ranges (most important for detection)
+                'AE', 'ADF',  # US Military (broad range needed for proper detection)
+                
+                # Other confirmed military ranges (excluding problematic ones)
                 'C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7',  # Canadian Military
-                '15', '16', '17', '18',  # Russian Military
                 '40', '41', '42', '43',  # UK Military
                 '3C', '3D',  # German Military
                 '78', '79',  # Chinese Military
-                '880', '881', '882', '883',  # Korean Military
-                '840', '841', '842', '843',  # Japanese Military
-                'E4', 'E5', 'E6', 'E7',  # Brazilian Military
-                '898', '899', '89A', '89B',  # Indian Military
-                '738', '739', '73A', '73B'   # Israeli Military
+                
+                # NOTE: Removed E4-E7 Brazilian ranges as they include civilian aircraft
+                # Brazilian military will be detected by FAB callsign pattern instead
             ]
             
+            # Only check strict military ICAO ranges
             for hex_range in verified_military_hex:
                 if icao24.startswith(hex_range):
                     return True
+            
+            # Add explicit Brazilian civilian aircraft exclusion
+            # Brazilian civilian aircraft registrations: PS*, PT*, PP*, PR*
+            if any(callsign.startswith(prefix) for prefix in ['PS', 'PT', 'PP', 'PR']) and len(callsign) == 5:
+                logger.debug(f"Excluding Brazilian civilian aircraft: {callsign}")
+                return False
+            
+            # Add explicit exclusion for South American civilian patterns
+            south_american_civilian = [
+                'PS', 'PT', 'PP', 'PR',  # Brazil civilian
+                'LV', 'LQ',  # Argentina civilian  
+                'CC', 'CE',  # Chile civilian
+                'HC', 'HK',  # Colombia civilian
+                'HJ', 'XA', 'XB', 'XC'  # Mexico civilian
+            ]
+            
+            for pattern in south_american_civilian:
+                if callsign.startswith(pattern) and len(callsign) <= 6:
+                    logger.debug(f"Excluding South American civilian aircraft: {callsign}")
+                    return False
             
             # Only detect aircraft with verified military registration patterns
             # This ensures we only track authentic military aircraft
@@ -1569,7 +1618,17 @@ class EnhancedMilitaryTracker:
                 inline=True
             )
             
-            # Authentic aircraft details
+            # Get comprehensive ownership information from our database
+            ownership_info = {}
+            if GLOBAL_DATABASE_AVAILABLE:
+                try:
+                    icao24 = aircraft_data.get('icao24', '')
+                    tail_number = aircraft_info.get('registration', '') if aircraft_info else ''
+                    ownership_info = get_aircraft_owner_info(callsign, icao24, tail_number)
+                except Exception as e:
+                    logger.warning(f"Error getting ownership info: {e}")
+            
+            # Enhanced aircraft details with ownership information
             if aircraft_info and any(v != 'Unknown' for v in aircraft_info.values()):
                 details_text = ""
                 if aircraft_info.get('manufacturer') != 'Unknown':
@@ -1581,10 +1640,63 @@ class EnhancedMilitaryTracker:
                 if aircraft_info.get('operator') != 'Unknown':
                     details_text += f"**Operator:** {aircraft_info['operator']}\n"
                 
+                # Add age/year information if available from ownership database
+                if ownership_info.get('first_flight') != 'Unknown':
+                    details_text += f"**First Flight:** {ownership_info['first_flight']}\n"
+                
                 if details_text:
                     embed.add_field(
                         name="🏭 Aircraft Details",
                         value=details_text.strip(),
+                        inline=True
+                    )
+            
+            # Enhanced ownership information for elite/VIP aircraft
+            if ownership_info and any(v not in ['Unknown', 'Standard'] for v in ownership_info.values()):
+                owner_text = ""
+                
+                # Check if this is an elite private aircraft
+                if ownership_info.get('is_elite'):
+                    owner_text += f"**🏆 ELITE AIRCRAFT DETECTED**\n"
+                    if ownership_info.get('owner') != 'Unknown':
+                        owner_text += f"**Owner:** {ownership_info['owner']}\n"
+                    if ownership_info.get('owner_type') != 'Unknown':
+                        owner_text += f"**Type:** {ownership_info['owner_type']}\n"
+                    if ownership_info.get('company') != 'Unknown':
+                        owner_text += f"**Company:** {ownership_info['company']}\n"
+                    if ownership_info.get('net_worth') != 'Unknown':
+                        owner_text += f"**Net Worth:** {ownership_info['net_worth']}\n"
+                    if ownership_info.get('tracking_priority') != 'Standard':
+                        owner_text += f"**Priority:** {ownership_info['tracking_priority']}\n"
+                elif ownership_info.get('is_military'):
+                    # Enhanced military information
+                    if ownership_info.get('category') != 'Unknown':
+                        owner_text += f"**Force:** {ownership_info['category']}\n"
+                    if ownership_info.get('unit_cost') != 'Unknown':
+                        owner_text += f"**Unit Cost:** {ownership_info['unit_cost']}\n"
+                    if ownership_info.get('total_built') != 'Unknown':
+                        owner_text += f"**Total Built:** {ownership_info['total_built']}\n"
+                    if ownership_info.get('status') != 'Unknown':
+                        owner_text += f"**Status:** {ownership_info['status']}\n"
+                
+                # Station/base information
+                bases = ownership_info.get('bases', [])
+                if bases and bases != ['Unknown']:
+                    if isinstance(bases, list) and len(bases) > 0:
+                        base_list = bases[:3]  # Show first 3 bases
+                        owner_text += f"**Stationed:** {', '.join(base_list)}\n"
+                        if len(bases) > 3:
+                            owner_text += f"**+ {len(bases)-3} more bases**\n"
+                
+                # Aircraft specifications
+                if ownership_info.get('range') != 'Unknown':
+                    owner_text += f"**Range:** {ownership_info['range']}\n"
+                
+                if owner_text:
+                    field_name = "👑 Elite Aircraft Info" if ownership_info.get('is_elite') else "🎖️ Military Specifications"
+                    embed.add_field(
+                        name=field_name,
+                        value=owner_text.strip(),
                         inline=True
                     )
             
