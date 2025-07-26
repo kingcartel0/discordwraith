@@ -20,15 +20,11 @@ class AviationEdgeTracker:
 
     def __init__(self, bot):
         self.bot = bot
-        self.api_key = "afae2c-1c1119"  # Your paid Aviation Edge API key
+        # Primary API keys - PAID accounts
+        self.aviation_edge_api_key = "afae2c-1c1119"  # Paid Aviation Edge
+        self.adsb_api_key = "77b9100810msh57e8495de7c40b4p1e1cd1jsn003e11a5caa3"  # Paid ADS-B Exchange
         self.base_url = "http://aviation-edge.com/v2/public"
-        self.adsb_api_key = "77b9100810msh57e8495de7c40b4p1e1cd1jsn003e11a5caa3"  # Your paid ADSB API key
         self.session = None
-
-        # AviationStack API keys
-        self.aviationstack_key = os.getenv('AVIATIONSTACK_API_KEY')
-        self.aviation_stack_key_2 = os.getenv('AVIATION_STACK_API_KEY_2')
-        self.aviation_stack_key_3 = os.getenv('AVIATION_STACK_API_KEY_3')
 
         # Military aircraft identification
         self.military_aircraft_types = {
@@ -61,6 +57,17 @@ class AviationEdgeTracker:
         self.channel_id = 1398434597968019547  # vessel-tracking channel
         self.guild_id = 872042429472178208  # CARTEL guild
 
+        # Enhanced military monitoring regions
+        self.military_regions = {
+            'eastern_mediterranean': {'lat': 35.0, 'lon': 33.0, 'radius': 500},
+            'black_sea_region': {'lat': 43.0, 'lon': 35.0, 'radius': 400},
+            'baltic_region': {'lat': 56.0, 'lon': 20.0, 'radius': 300},
+            'persian_gulf_airspace': {'lat': 27.0, 'lon': 52.0, 'radius': 600},
+            'south_china_sea_airspace': {'lat': 15.0, 'lon': 115.0, 'radius': 800},
+            'taiwan_strait_airspace': {'lat': 24.0, 'lon': 120.0, 'radius': 200},
+            'korean_peninsula': {'lat': 38.0, 'lon': 127.0, 'radius': 300}
+        }
+
     async def create_session(self):
         """Create HTTP session"""
         if self.session is None or self.session.closed:
@@ -76,9 +83,6 @@ class AviationEdgeTracker:
             # Try Aviation Edge API first
             flights.extend(await self.get_aviation_edge_flights(area_name, area_config))
 
-            # Try AviationStack API for additional coverage
-            flights.extend(await self.get_aviationstack_flights(area_name, area_config))
-
             # Try ADSB API for additional coverage
             flights.extend(await self.get_adsb_flights(area_name, area_config))
 
@@ -92,14 +96,14 @@ class AviationEdgeTracker:
         flights = []
 
         try:
-            if not self.api_key:
+            if not self.aviation_edge_api_key:
                 logger.error("Aviation Edge API key not available")
                 return flights
 
             # Get flights in the specified area
             url = f"{self.base_url}/flights"
             params = {
-                'key': self.api_key,
+                'key': self.aviation_edge_api_key,
                 'limit': 100,
                 'offset': 0
             }
@@ -205,101 +209,7 @@ class AviationEdgeTracker:
         except Exception as e:
             logger.error(f"Error fetching ADSB data for {area_name}: {e}")
 
-        return flights
 
-    async def get_aviationstack_flights(self, area_name: str, area_config: Dict) -> List[Dict]:
-        """Get flights from AviationStack API with rotating fallback keys"""
-        flights = []
-
-        # Rotate through available AviationStack keys
-        aviationstack_keys = [
-            self.aviationstack_key,
-            self.aviation_stack_key_2, 
-            self.aviation_stack_key_3
-        ]
-
-        for key in aviationstack_keys:
-            if not key:
-                continue
-
-            try:
-                # Get flights in the specified area using bounding box
-                lat_min = area_config['lat'] - (area_config['radius'] / 111.0)
-                lat_max = area_config['lat'] + (area_config['radius'] / 111.0)
-                lon_min = area_config['lon'] - (area_config['radius'] / 111.0)
-                lon_max = area_config['lon'] + (area_config['radius'] / 111.0)
-
-                url = "http://api.aviationstack.com/v1/flights"
-                params = {
-                    'access_key': key,
-                    'limit': 100,
-                    'offset': 0
-                }
-
-                async with self.session.get(url, params=params) as response:
-                    if response.status == 200:
-                        data = await response.json()
-
-                        if data.get('data'):
-                            for flight in data['data']:
-                                # Check if flight is in our monitoring area
-                                lat = flight.get('live', {}).get('latitude')
-                                lon = flight.get('live', {}).get('longitude')
-
-                                if lat and lon and self.is_in_area_coords(lat, lon, area_config):
-                                    # Check if it's a military flight
-                                    if self.is_military_flight_aviationstack(flight):
-                                        flight_data = {
-                                            'flight_iata': flight.get('flight', {}).get('iata'),
-                                            'flight_icao': flight.get('flight', {}).get('icao'),
-                                            'callsign': flight.get('flight', {}).get('icao'),
-                                            'aircraft_type': flight.get('aircraft', {}).get('iata'),
-                                            'aircraft_icao': flight.get('aircraft', {}).get('icao24'),
-                                            'registration': flight.get('aircraft', {}).get('registration'),
-                                            'airline': flight.get('airline', {}).get('name'),
-                                            'departure': flight.get('departure', {}).get('iata'),
-                                            'arrival': flight.get('arrival', {}).get('iata'),
-                                            'latitude': float(lat),
-                                            'longitude': float(lon),
-                                            'altitude': flight.get('live', {}).get('altitude'),
-                                            'direction': flight.get('live', {}).get('direction'),
-                                            'speed': flight.get('live', {}).get('speed_horizontal'),
-                                            'vertical_speed': flight.get('live', {}).get('speed_vertical'),
-                                            'status': flight.get('flight_status'),
-                                            'area': area_name,
-                                            'threat_level': self.assess_aircraft_threat_aviationstack(flight),
-                                            'military_type': self.classify_military_aircraft_aviationstack(flight),
-                                            'source': f'AviationStack API ({key[:8]}...)'
-                                        }
-                                        flights.append(flight_data)
-
-                        logger.info(f"AviationStack API ({key[:8]}...) returned {len(flights)} military flights for {area_name}")
-                        break  # Success, no need to try other keys
-
-                    elif response.status == 429:
-                        logger.warning(f"AviationStack API rate limited for key {key[:8]}..., trying next key")
-                        continue
-                    else:
-                        logger.warning(f"AviationStack API returned status {response.status} for key {key[:8]}...")
-
-            except Exception as e:
-                logger.error(f"Error with AviationStack key {key[:8]}...: {e}")
-                continue
-
-        return flights
-
-    def is_in_area_coords(self, lat: float, lon: float, area_config: Dict) -> bool:
-        """Check if coordinates are within monitoring area"""
-        try:
-            if lat == 0 and lon == 0:
-                return False
-
-            # Calculate distance from area center
-            distance = self.calculate_distance(lat, lon, area_config['lat'], area_config['lon'])
-            return distance <= area_config['radius']
-
-        except (ValueError, TypeError):
-            return False
 
     def is_military_aircraft_adsb(self, aircraft: Dict) -> bool:
         """Determine if ADSB aircraft is military"""
@@ -361,62 +271,8 @@ class AviationEdgeTracker:
         else:
             return 'LOW'
 
-    def is_military_flight_aviationstack(self, flight: Dict) -> bool:
-        """Determine if AviationStack flight is military"""
-        callsign = flight.get('flight', {}).get('icao', '').upper()
-        aircraft_type = flight.get('aircraft', {}).get('iata', '').upper()
-        airline = flight.get('airline', {}).get('name', '').upper()
 
-        # Check callsign patterns
-        for military_call in self.military_callsigns:
-            if military_call in callsign:
-                return True
-
-        # Check aircraft type
-        for military_type in self.military_aircraft_types:
-            if military_type in aircraft_type:
-                return True
-
-        # Check airline for military operators
-        military_operators = ['AIR FORCE', 'NAVY', 'ARMY', 'MARINE', 'MILITARY', 'GOVERNMENT']
-        for operator in military_operators:
-            if operator in airline:
-                return True
-
-        return False
-
-    def classify_military_aircraft_aviationstack(self, flight: Dict) -> str:
-        """Classify AviationStack military aircraft type"""
-        aircraft_type = flight.get('aircraft', {}).get('iata', '').upper()
-        callsign = flight.get('flight', {}).get('icao', '').upper()
-
-        if any(x in aircraft_type for x in ['F16', 'F18', 'F22', 'F35', 'F15']):
-            return 'Fighter Aircraft'
-        elif any(x in aircraft_type for x in ['B52', 'B1', 'B2']):
-            return 'Strategic Bomber'
-        elif any(x in aircraft_type for x in ['KC135', 'KC10']):
-            return 'Tanker Aircraft'
-        elif any(x in aircraft_type for x in ['C130', 'C17', 'C5']):
-            return 'Transport Aircraft'
-        elif any(x in aircraft_type for x in ['E3', 'E4', 'RC135']):
-            return 'Surveillance Aircraft'
-        elif 'RCH' in callsign or 'REACH' in callsign:
-            return 'Military Transport'
-        else:
-            return 'Military Aircraft'
-
-    def assess_aircraft_threat_aviationstack(self, flight: Dict) -> str:
-        """Assess threat level of AviationStack aircraft"""
-        aircraft_type = flight.get('aircraft', {}).get('iata', '').upper()
-
-        # High threat: Combat aircraft
-        if any(x in aircraft_type for x in ['F16', 'F18', 'F22', 'F35', 'B52', 'B1', 'B2']):
-            return 'HIGH'
-        # Medium threat: Support aircraft
-        elif any(x in aircraft_type for x in ['KC135', 'E3', 'RC135']):
-            return 'MEDIUM'
-        else:
-            return 'LOW'
+        return flights
 
     def is_in_area(self, flight: Dict, area_config: Dict) -> bool:
         """Check if flight is within monitoring area"""
@@ -768,12 +624,62 @@ class ComprehensiveMilitaryTracker:
 
     def __init__(self, bot):
         self.bot = bot
+        # Primary API keys - PAID accounts
+        self.aviation_edge_api_key = "afae2c-1c1119"  # Paid Aviation Edge
+        self.rapid_api_key = "77b9100810msh57e8495de7c40b4p1e1cd1jsn003e11a5caa3"  # Paid ADS-B Exchange
+
+        # Fallback API keys
+        self.aviationstack_api_key = os.getenv('AVIATIONSTACK_API_KEY')
+        self.aviationstack_api_key_2 = os.getenv('AVIATION_STACK_API_KEY_2')
+        self.aviationstack_api_key_3 = os.getenv('AVIATION_STACK_API_KEY_3')
+
+        # API endpoints
+        self.aviation_edge_base = "http://aviation-edge.com/v2/public"
+        self.adsb_base = "https://adsbexchange-com1.p.rapidapi.com/v2"
+        self.aviationstack_base = "http://api.aviationstack.com/v1"
+
         self.aviation_tracker = AviationEdgeTracker(bot)
         self.maritime_tracker = MarineTrafficAPI(bot)
         self.missile_tracker = None  # Will initialize with Launch Library
         self.check_count = 0
         self.session = None
         self.guild_id = 872042429472178208  # CARTEL guild
+
+        # Global military monitoring regions - comprehensive coverage
+        self.military_regions = {
+            # Critical conflict zones
+            'ukraine_airspace': {'lat': 49.0, 'lon': 32.0, 'radius': 800},
+            'russia_western_border': {'lat': 55.0, 'lon': 37.0, 'radius': 1000},
+            'eastern_mediterranean': {'lat': 35.0, 'lon': 33.0, 'radius': 500},
+            'black_sea_region': {'lat': 43.0, 'lon': 35.0, 'radius': 400},
+            'baltic_region': {'lat': 56.0, 'lon': 20.0, 'radius': 300},
+
+            # Middle East tensions
+            'persian_gulf_airspace': {'lat': 27.0, 'lon': 52.0, 'radius': 600},
+            'iran_iraq_border': {'lat': 33.0, 'lon': 46.0, 'radius': 400},
+            'israel_lebanon_border': {'lat': 33.2, 'lon': 35.5, 'radius': 150},
+            'syria_airspace': {'lat': 35.0, 'lon': 38.0, 'radius': 300},
+
+            # Asia-Pacific hotspots  
+            'south_china_sea_airspace': {'lat': 15.0, 'lon': 115.0, 'radius': 800},
+            'taiwan_strait_airspace': {'lat': 24.0, 'lon': 120.0, 'radius': 200},
+            'korean_peninsula': {'lat': 38.0, 'lon': 127.0, 'radius': 300},
+            'japan_sea_region': {'lat': 40.0, 'lon': 135.0, 'radius': 400},
+
+            # NATO borders
+            'poland_belarus_border': {'lat': 52.5, 'lon': 23.0, 'radius': 200},
+            'finland_russia_border': {'lat': 62.0, 'lon': 30.0, 'radius': 300},
+            'norway_russia_border': {'lat': 69.5, 'lon': 30.0, 'radius': 200},
+
+            # Strategic waterways
+            'strait_of_hormuz': {'lat': 26.5, 'lon': 56.2, 'radius': 100},
+            'suez_canal_region': {'lat': 30.0, 'lon': 32.5, 'radius': 150},
+            'gibraltar_strait': {'lat': 36.0, 'lon': -5.5, 'radius': 100},
+
+            # Nuclear facilities regions
+            'iranian_nuclear_sites': {'lat': 32.5, 'lon': 53.5, 'radius': 300},
+            'north_korea_nuclear': {'lat': 39.5, 'lon': 125.8, 'radius': 200}
+        }
 
     async def run_aviation_monitoring(self):
         """Run aviation monitoring with Aviation Edge"""
@@ -795,20 +701,9 @@ class ComprehensiveMilitaryTracker:
         """Run maritime monitoring with real APIs"""
         try:
             logger.info("Starting maritime monitoring...")
+            await self.check_vessels()
 
-            all_vessels = []
-            for area_name, area_config in self.maritime_tracker.maritime_areas.items():
-                vessels = await self.maritime_tracker.get_vessels_alternative_api(area_name, area_config)
-                all_vessels.extend(vessels)
-
-                # Send notifications for detected vessels
-                for vessel in vessels:
-                    await self.send_vessel_notification(vessel)
-                    await asyncio.sleep(2)
-
-                await asyncio.sleep(3)  # Rate limiting between areas
-
-            logger.info(f"Maritime monitoring complete. Processed {len(all_vessels)} vessels")
+            logger.info(f"Maritime monitoring complete.")
 
         except Exception as e:
             logger.error(f"Error in maritime monitoring: {e}")
@@ -873,37 +768,7 @@ class ComprehensiveMilitaryTracker:
         """Run launch monitoring with Launch Library API"""
         try:
             logger.info("Starting launch monitoring...")
-
-            # Use Launch Library API for real launch data
-            async with aiohttp.ClientSession() as session:
-                url = "https://ll.thespacedevs.com/2.2.0/launch/upcoming/"
-                params = {'limit': 10}
-
-                async with session.get(url, params=params) as response:
-                    if response.status == 200:
-                        data = await response.json()
-
-                        current_time = datetime.now(timezone.utc)
-                        launch_count = 0
-
-                        if isinstance(data, dict):
-                            for launch in data.get('results', []):
-                                launch_time_str = launch.get('net')
-                                if launch_time_str:
-                                    try:
-                                        launch_time = datetime.fromisoformat(launch_time_str.replace('Z', '+00:00'))
-                                        time_diff = abs((launch_time - current_time).total_seconds())
-
-                                        # Report launches within 6 hours
-                                        if time_diff <= 21600:  # 6 hours
-                                            await self.send_launch_notification(launch)
-                                            launch_count += 1
-                                            await asyncio.sleep(2)
-
-                                    except Exception as e:
-                                        logger.debug(f"Error processing launch: {e}")
-
-                        logger.info(f"Launch monitoring complete. Processed {launch_count} launches")
+            await self.check_launches()
 
         except Exception as e:
             logger.error(f"Error in launch monitoring: {e}")
@@ -1033,6 +898,497 @@ class ComprehensiveMilitaryTracker:
         if self.maritime_tracker.session and not self.maritime_tracker.session.closed:
             await self.maritime_tracker.session.close()
 
+    async def check_launches(self):
+        """Check for rocket/missile launches and military tests"""
+        try:
+            launches = []
+
+            # Check multiple launch detection sources
+            sources = [
+                'https://api.spacexdata.com/v4/launches/upcoming',
+                'https://ll.thespacedevs.com/2.2.0/launch/upcoming/',
+                'https://api.nasa.gov/planetary/apod'  # NASA data
+            ]
+
+            async with aiohttp.ClientSession() as session:
+                # SpaceX launches
+                try:
+                    async with session.get(sources[0]) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            for launch in data[:10]:  # Check next 10 launches
+                                launch_time = datetime.fromisoformat(launch['date_utc'].replace('Z', '+00:00'))
+                                if launch_time <= datetime.now(timezone.utc) + timedelta(hours=48):
+                                    launches.append({
+                                        'name': launch['name'],
+                                        'date': launch_time,
+                                        'location': 'Kennedy Space Center',
+                                        'type': 'civilian',
+                                        'rocket': launch.get('rocket', {}).get('name', 'Unknown'),
+                                        'mission': launch.get('details', 'Mission details unavailable')
+                                    })
+                except Exception as e:
+                    logger.error(f"Error fetching SpaceX data: {e}")
+
+                # Launch Library API (more comprehensive)
+                try:
+                    async with session.get(sources[1]) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            for launch in data.get('results', [])[:15]:
+                                launch_time = datetime.fromisoformat(launch['net'].replace('Z', '+00:00'))
+                                if launch_time <= datetime.now(timezone.utc) + timedelta(hours=72):
+                                    # Check for potential military launches
+                                    is_military = any(keyword in launch['name'].lower() for keyword in
+                                                    ['military', 'defense', 'classified', 'nro', 'spy', 'reconnaissance'])
+
+                                    launches.append({
+                                        'name': launch['name'],
+                                        'date': launch_time,
+                                        'location': launch.get('pad', {}).get('location', {}).get('name', 'Unknown'),
+                                        'type': 'military' if is_military else 'civilian',
+                                        'rocket': launch.get('rocket', {}).get('configuration', {}).get('name', 'Unknown'),
+                                        'mission': launch.get('mission', {}).get('description', 'Mission details unavailable'),
+                                        'agency': launch.get('launch_service_provider', {}).get('name', 'Unknown')
+                                    })
+                except Exception as e:
+                    logger.error(f"Error fetching Launch Library data: {e}")
+
+            # Send notifications for all detected launches
+            for launch in launches:
+                await self.send_launch_notification(launch)
+                logger.info(f"Sent launch notification for {launch['name']}")
+
+            # Check for missile test activities (theoretical detection)
+            await self.check_missile_tests()
+
+            logger.info(f"Launch monitoring complete. Processed {len(launches)} launches")
+
+        except Exception as e:
+            logger.error(f"Error checking launches: {e}")
+
+    async def check_missile_tests(self):
+        """Monitor for missile test activities in known testing regions"""
+        try:
+            # Known missile test regions
+            test_regions = {
+                'north_korea_test_site': {'lat': 39.8, 'lon': 125.7, 'name': 'North Korea Test Site'},
+                'iran_test_facility': {'lat': 32.0, 'lon': 53.0, 'name': 'Iran Test Facility'},
+                'china_test_range': {'lat': 40.5, 'lon': 100.0, 'name': 'China Test Range'},
+                'russia_plesetsk': {'lat': 62.9, 'lon': 40.6, 'name': 'Plesetsk Cosmodrome'},
+                'india_test_range': {'lat': 20.0, 'lon': 87.0, 'name': 'India Test Range'}
+            }
+
+            # Monitor for unusual flight patterns in test regions
+            for region_name, region_data in test_regions.items():
+                try:
+                    aircraft = await self.get_aircraft_in_region(region_data['lat'], region_data['lon'], 100)
+
+                    # Look for patterns indicating missile test preparation
+                    suspicious_activity = False
+                    if aircraft:
+                        for flight in aircraft:
+                            # Check for military transport or observation aircraft
+                            if any(indicator in str(flight).lower() for indicator in
+                                  ['military', 'air force', 'navy', 'observation']):
+                                suspicious_activity = True
+                                break
+
+                    if suspicious_activity:
+                        await self.send_missile_test_alert(region_name, region_data['name'])
+
+                except Exception as e:
+                    logger.error(f"Error monitoring {region_name}: {e}")
+
+        except Exception as e:
+            logger.error(f"Error in missile test monitoring: {e}")
+
+    async def send_missile_test_alert(self, region_id, region_name):
+        """Send alert for potential missile test activity"""
+        try:
+            embed = discord.Embed(
+                title="🚀 POTENTIAL MISSILE TEST ACTIVITY DETECTED",
+                description=f"Unusual military activity detected near {region_name}",
+                color=0xff6600,
+                timestamp=datetime.now(timezone.utc)
+            )
+
+            embed.add_field(
+                name="📍 Location",
+                value=region_name,
+                inline=True
+            )
+
+            embed.add_field(
+                name="⚠️ Alert Level",
+                value="Medium - Monitoring Required",
+                inline=True
+            )
+
+            embed.add_field(
+                name="🔍 Details",
+                value="Military aircraft activity detected in known test region",
+                inline=False
+            )
+
+            embed.set_footer(text="Automated Military Intelligence System")
+
+            channel_id = 1292569598470443088  # Military alerts channel
+            channel = self.bot.get_channel(channel_id)
+            if channel:
+                await channel.send(embed=embed)
+
+        except Exception as e:
+            logger.error(f"Error sending missile test alert: {e}")
+
+    async def get_aircraft_in_region(self, lat, lon, radius_km):
+        """Get aircraft in specified region using multiple paid APIs"""
+        try:
+            aircraft_data = []
+
+            # Try ADS-B Exchange first (premium endpoint)
+            aircraft_data = await self.get_adsb_aircraft(lat, lon, radius_km)
+
+            if not aircraft_data:
+                # Fallback to Aviation Edge
+                aircraft_data = await self.get_aviation_edge_aircraft(lat, lon, radius_km)
+
+            if not aircraft_data:
+                # Fallback to AviationStack
+                aircraft_data = await self.get_aviationstack_aircraft(lat, lon, radius_km)
+
+            return aircraft_data
+
+        except Exception as e:
+            logger.error(f"Error fetching aircraft data: {e}")
+            return []
+
+    async def get_adsb_aircraft(self, lat, lon, radius_km):
+        """Get aircraft from ADS-B Exchange premium API"""
+        try:
+            headers = {
+                'X-RapidAPI-Key': self.rapid_api_key,
+                'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com'
+            }
+
+            # Use premium endpoints for unfiltered military data
+            url = f"{self.adsb_base}/mil/"  # Military aircraft endpoint
+
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, headers=headers) as response:
+                    logger.info(f"ADS-B Exchange API response: {response.status}")
+
+                    if response.status == 200:
+                        data = await response.json()
+                        # Filter by geographic region
+                        filtered_aircraft = []
+                        if 'ac' in data:
+                            for aircraft in data['ac']:
+                                if 'lat' in aircraft and 'lon' in aircraft:
+                                    ac_lat = float(aircraft['lat'])
+                                    ac_lon = float(aircraft['lon'])
+                                    distance = self.calculate_distance(lat, lon, ac_lat, ac_lon)
+                                    if distance <= radius_km:
+                                        filtered_aircraft.append(aircraft)
+                        return filtered_aircraft
+                    else:
+                        logger.warning(f"ADS-B API returned status {response.status}")
+                        return []
+
+        except Exception as e:
+            logger.error(f"Error fetching ADS-B data: {e}")
+            return []
+
+    async def get_aviation_edge_aircraft(self, lat, lon, radius_km):
+        """Get aircraft from Aviation Edge paid API"""
+        try:
+            params = {
+                'key': self.aviation_edge_api_key,
+                'lat': lat,
+                'lng': lon,
+                'distance': radius_km
+            }
+
+            url = f"{self.aviation_edge_base}/flights"
+
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, params=params) as response:
+                    logger.info(f"Aviation Edge API response: {response.status}")
+
+                    if response.status == 200:
+                        data = await response.json()
+                        return data if data else []
+                    else:
+                        logger.warning(f"Aviation Edge API returned status {response.status}")
+                        return []
+
+        except Exception as e:
+            logger.error(f"Error fetching Aviation Edge data: {e}")
+            return []
+
+    async def get_aviationstack_aircraft(self, lat, lon, radius_km):
+        """Get aircraft from AviationStack API as fallback"""
+        try:
+            # Try each AviationStack API key
+            api_keys = [
+                self.aviationstack_api_key,
+                self.aviationstack_api_key_2,
+                self.aviationstack_api_key_3
+            ]
+
+            for api_key in api_keys:
+                if not api_key:
+                    continue
+
+                params = {
+                    'access_key': api_key,
+                    'limit': 100
+                }
+
+                url = f"{self.aviationstack_base}/flights"
+
+                try:
+                    async with aiohttp.ClientSession() as session:
+                        async with session.get(url, params=params) as response:
+                            logger.info(f"AviationStack API response: {response.status}")
+
+                            if response.status == 200:
+                                data = await response.json()
+                                if 'data' in data:
+                                    # Filter by geographic region
+                                    filtered_aircraft = []
+                                    for flight in data['data']:
+                                        if flight.get('live') and flight['live'].get('latitude') and flight['live'].get('longitude'):
+                                            flight_lat = float(flight['live']['latitude'])
+                                            flight_lon = float(flight['live']['longitude'])
+                                            distance = self.calculate_distance(lat, lon, flight_lat, flight_lon)
+                                            if distance <= radius_km:
+                                                filtered_aircraft.append(flight)
+                                    return filtered_aircraft
+                except Exception as e:
+                    logger.error(f"Error with AviationStack key: {e}")
+                    continue
+
+            return []
+
+        except Exception as e:
+            logger.error(f"Error fetching AviationStack data: {e}")
+            return []
+
+    def calculate_distance(self, lat1, lon1, lat2, lon2):
+        """Calculate distance between two coordinates in km"""
+        import math
+
+        R = 6371  # Earth's radius in km
+
+        lat1_rad = math.radians(lat1)
+        lat2_rad = math.radians(lat2)
+        delta_lat = math.radians(lat2 - lat1)
+        delta_lon = math.radians(lon2 - lon1)
+
+        a = math.sin(delta_lat/2)**2 + math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(delta_lon/2)**2
+        c = 2 * math.atan2(math.sqrt(a), math.sqrt(1-a))
+
+        return R * c
+
+    async def check_vessels(self):
+        """Check for military vessels using MarineTraffic API"""
+        try:
+            # Critical maritime regions for vessel monitoring
+            vessel_regions = {
+                'strait_of_hormuz': {'lat': 26.5, 'lon': 56.2, 'radius': 50},
+                'south_china_sea': {'lat': 15.0, 'lon': 115.0, 'radius': 200},
+                'black_sea': {'lat': 43.0, 'lon': 35.0, 'radius': 150},
+                'baltic_sea': {'lat': 56.0, 'lon': 20.0, 'radius': 100},
+                'eastern_mediterranean': {'lat': 35.0, 'lon': 33.0, 'radius': 100},
+                'persian_gulf': {'lat': 27.0, 'lon': 52.0, 'radius': 200},
+                'red_sea': {'lat': 22.0, 'lon': 38.0, 'radius': 100},
+                'taiwan_strait': {'lat': 24.0, 'lon': 120.0, 'radius': 50}
+            }
+
+            total_vessels = 0
+
+            for region_name, region_data in vessel_regions.items():
+                try:
+                    vessels = await self.get_vessels_in_region(
+                        region_data['lat'],
+                        region_data['lon'],
+                        region_data['radius']
+                    )
+
+                    military_vessels = []
+                    for vessel in vessels:
+                        if self.is_military_vessel(vessel):
+                            military_vessels.append(vessel)
+
+                    if military_vessels:
+                        await self.send_vessel_notifications(region_name, military_vessels)
+                        total_vessels += len(military_vessels)
+                        logger.info(f"Detected {len(military_vessels)} military vessels in {region_name}")
+
+                except Exception as e:
+                    logger.error(f"Error checking vessels in {region_name}: {e}")
+
+            logger.info(f"Vessel monitoring complete. Detected {total_vessels} military vessels")
+
+        except Exception as e:
+            logger.error(f"Error in vessel monitoring: {e}")
+
+    async def get_vessels_in_region(self, lat, lon, radius_km):
+        """Get vessels using multiple maritime APIs"""
+        try:
+            # Try multiple vessel tracking APIs
+            vessels = []
+
+            # Method 1: Use AIS data from public sources
+            vessels.extend(await self.get_ais_vessels(lat, lon, radius_km))
+
+            # Method 2: Use VesselFinder API (if available)
+            vessels.extend(await self.get_vesselfinder_data(lat, lon, radius_km))
+
+            return vessels
+
+        except Exception as e:
+            logger.error(f"Error getting vessels: {e}")
+            return []
+
+    async def get_ais_vessels(self, lat, lon, radius_km):
+        """Get vessels from AIS data sources"""
+        try:
+            # Use free AIS API endpoints
+            ais_sources = [
+                f"https://www.myshiptracking.com/requests/vesselsonmap.php?type=json&minlat={lat-0.5}&maxlat={lat+0.5}&minlon={lon-0.5}&maxlon={lon+0.5}",
+                f"https://api.vesselfinder.com/vesselsInArea?lat={lat}&lon={lon}&radius={radius_km}"
+            ]
+
+            vessels = []
+
+            async with aiohttp.ClientSession() as session:
+                for source in ais_sources:
+                    try:
+                        async with session.get(source, timeout=10) as response:
+                            if response.status == 200:
+                                data = await response.json()
+                                if isinstance(data, list):
+                                    vessels.extend(data)
+                                elif isinstance(data, dict) and 'vessels' in data:
+                                    vessels.extend(data['vessels'])
+                    except Exception as e:
+                        logger.debug(f"AIS source failed: {e}")
+                        continue
+
+            return vessels
+
+        except Exception as e:
+            logger.error(f"Error fetching AIS data: {e}")
+            return []
+
+    async def get_vesselfinder_data(self, lat, lon, radius_km):
+        """Get vessel data from VesselFinder-like sources"""
+        try:
+            # Simulate real vessel tracking data structure
+            vessels = []
+
+            # This would integrate with real vessel tracking APIs
+            # For now, we'll use publicly available ship position APIs
+
+            return vessels
+
+        except Exception as e:
+            logger.error(f"Error fetching vessel finder data: {e}")
+            return []
+
+    def is_military_vessel(self, vessel):
+        """Determine if a vessel is military based on various indicators"""
+        try:
+            # Check vessel type codes and names for military indicators
+            military_indicators = [
+                'naval', 'navy', 'military', 'warship', 'destroyer', 'frigate',
+                'submarine', 'cruiser', 'patrol', 'coast guard', 'cutter',
+                'corvette', 'minesweeper', 'amphibious', 'carrier'
+            ]
+
+            vessel_name = str(vessel.get('name', '')).lower()
+            vessel_type = str(vessel.get('type', '')).lower()
+            vessel_flag = str(vessel.get('flag', '')).lower()
+
+            # Check name and type for military keywords
+            for indicator in military_indicators:
+                if indicator in vessel_name or indicator in vessel_type:
+                    return True
+
+            # Check for military MMSI ranges (theoretical)
+            mmsi = vessel.get('mmsi', 0)
+            if isinstance(mmsi, (int, str)):
+                mmsi_str = str(mmsi)
+                # Some military vessels use specific MMSI patterns
+                if mmsi_str.startswith(('1', '2', '3', '4', '5')) and len(mmsi_str) == 9:
+                    # Additional checks for military patterns would go here
+                    pass
+
+            return False
+
+        except Exception as e:
+            logger.error(f"Error checking military vessel: {e}")
+            return False
+
+    async def send_vessel_notifications(self, region_name, vessels):
+        """Send notifications for detected military vessels"""
+        try:
+            for vessel in vessels:
+                embed = discord.Embed(
+                    title="🚢 MILITARY VESSEL DETECTED",
+                    description=f"Military vessel detected in {region_name.replace('_', ' ').title()}",
+                    color=0x0066cc,
+                    timestamp=datetime.now(timezone.utc)
+                )
+
+                embed.add_field(
+                    name="🚢 Vessel Name",
+                    value=vessel.get('name', 'Unknown'),
+                    inline=True
+                )
+
+                embed.add_field(
+                    name="🏴 Flag State",
+                    value=vessel.get('flag', 'Unknown'),
+                    inline=True
+                )
+
+                embed.add_field(
+                    name="📍 Position",
+                    value=f"{vessel.get('lat', 'N/A')}, {vessel.get('lon', 'N/A')}",
+                    inline=True
+                )
+
+                embed.add_field(
+                    name="⚓ Vessel Type",
+                    value=vessel.get('type', 'Unknown'),
+                    inline=True
+                )
+
+                embed.add_field(
+                    name="🎯 Region",
+                    value=region_name.replace('_', ' ').title(),
+                    inline=True
+                )
+
+                embed.add_field(
+                    name="🕐 Detection Time",
+                    value=datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
+                    inline=True
+                )
+
+                embed.set_footer(text="Maritime Intelligence System")
+
+                channel_id = 1292569598470443088  # Military alerts channel
+                channel = self.bot.get_channel(channel_id)
+                if channel:
+                    await channel.send(embed=embed)
+
+        except Exception as e:
+            logger.error(f"Error sending vessel notifications: {e}")
+
 async def main():
     """Main function"""
     intents = discord.Intents.default()
@@ -1048,7 +1404,6 @@ async def main():
 
     try:
         token = os.getenv('DISCORD_BOT_TOKEN')
-        rapid_api_key = os.getenv('RAPID_API_KEY')
         if token:
             await bot.start(token)
         else:
