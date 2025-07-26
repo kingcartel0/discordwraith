@@ -687,6 +687,67 @@ class EnhancedMilitaryTracker:
             'registration': icao24
         }
     
+    def find_nearby_military_bases(self, aircraft_lat: float, aircraft_lon: float, max_distance_km: float = 200) -> list:
+        """Find military bases within specified distance of aircraft"""
+        nearby_bases = []
+        
+        for base_name, base_info in self.military_bases.items():
+            distance = self.haversine_distance(
+                aircraft_lat, aircraft_lon,
+                base_info['lat'], base_info['lon']
+            )
+            
+            if distance <= max_distance_km:
+                nearby_bases.append({
+                    'name': base_name,
+                    'distance_km': round(distance, 1),
+                    'state': base_info.get('state', 'Unknown'),
+                    'country': base_info.get('country', 'Unknown'),
+                    'type': base_info.get('type', 'Military Base'),
+                    'operator': self.get_base_operator(base_info.get('type', ''))
+                })
+        
+        # Sort by distance
+        nearby_bases.sort(key=lambda x: x['distance_km'])
+        return nearby_bases
+    
+    def get_base_operator(self, base_type: str) -> str:
+        """Determine base operator from base type"""
+        if 'Air Force' in base_type:
+            return 'US Air Force'
+        elif 'Naval' in base_type or 'NAS' in base_type:
+            return 'US Navy'
+        elif 'Marine' in base_type:
+            return 'US Marine Corps'
+        elif 'Army' in base_type:
+            return 'US Army'
+        elif 'Space Force' in base_type:
+            return 'US Space Force'
+        elif 'Coast Guard' in base_type:
+            return 'US Coast Guard'
+        elif 'NORAD' in base_type:
+            return 'NORAD/USSPACECOM'
+        elif 'Pentagon' in base_type:
+            return 'Department of Defense'
+        else:
+            return 'US Military'
+    
+    def haversine_distance(self, lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+        """Calculate distance between two points on Earth using Haversine formula"""
+        from math import radians, cos, sin, asin, sqrt
+        
+        # Convert decimal degrees to radians
+        lat1, lon1, lat2, lon2 = map(radians, [lat1, lon1, lat2, lon2])
+        
+        # Haversine formula
+        dlat = lat2 - lat1
+        dlon = lon2 - lon1
+        a = sin(dlat/2)**2 + cos(lat1) * cos(lat2) * sin(dlon/2)**2
+        c = 2 * asin(sqrt(a))
+        r = 6371  # Radius of earth in kilometers
+        
+        return c * r
+    
     async def send_aircraft_notification(self, aircraft: Dict, manufacturer: str, model: str, callsign: str):
         """Send Discord notification with database images"""
         try:
@@ -715,7 +776,7 @@ class EnhancedMilitaryTracker:
                 inline=False
             )
             
-            # Add flight data
+            # Add flight data and nearby bases
             lat = aircraft.get('latitude', 0)
             lon = aircraft.get('longitude', 0)
             alt = aircraft.get('altitude', 0)
@@ -730,6 +791,23 @@ class EnhancedMilitaryTracker:
                 ),
                 inline=True
             )
+            
+            # Add nearby military base information
+            if lat and lon:
+                nearby_bases = self.find_nearby_military_bases(lat, lon)
+                
+                if nearby_bases:
+                    base_info = nearby_bases[0]  # Closest base
+                    embed.add_field(
+                        name="🏛️ Nearby Military Base",
+                        value=(
+                            f"**Base:** {base_info['name']}\n"
+                            f"**Operator:** {base_info['operator']}\n"
+                            f"**Distance:** {base_info['distance_km']} km\n"
+                            f"**Location:** {base_info['state']}, {base_info['country']}"
+                        ),
+                        inline=True
+                    )
             
             # Set aircraft image
             if aircraft_image:
