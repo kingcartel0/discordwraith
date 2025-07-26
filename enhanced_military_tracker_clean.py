@@ -16,9 +16,14 @@ from typing import List, Dict, Optional, Tuple
 import hashlib
 import time
 
-# Pixabay API configuration for real aircraft images
+# Image API configuration for real aircraft images
 PIXABAY_API_KEY = "51493979-2c0628980643d3b346dac1dca"
 PIXABAY_BASE_URL = "https://pixabay.com/api/"
+
+# Google Images API configuration (preferred for better aircraft matching)
+GOOGLE_API_KEY = "GOOGLE_API_KEY"  # Will be replaced with actual key
+GOOGLE_SEARCH_ENGINE_ID = "GOOGLE_SEARCH_ENGINE_ID"  # Will be replaced with actual ID
+GOOGLE_CUSTOM_SEARCH_URL = "https://www.googleapis.com/customsearch/v1"
 
 # Try to import traffic library for enhanced aircraft database
 try:
@@ -768,6 +773,72 @@ class EnhancedMilitaryTracker:
         return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
 
     async def get_real_aircraft_image(self, aircraft_info: Dict) -> str:
+        """Get real aircraft image using Google Images API (preferred) or Pixabay API based on specific aircraft model"""
+        # Try Google Images first if available
+        if GOOGLE_API_KEY != "GOOGLE_API_KEY" and GOOGLE_SEARCH_ENGINE_ID != "GOOGLE_SEARCH_ENGINE_ID":
+            google_image = await self.get_google_aircraft_image(aircraft_info)
+            if google_image:
+                return google_image
+        
+        # Fallback to Pixabay API
+        return await self.get_pixabay_aircraft_image(aircraft_info)
+    
+    async def get_google_aircraft_image(self, aircraft_info: Dict) -> Optional[str]:
+        """Get aircraft image using Google Custom Search API"""
+        try:
+            manufacturer = aircraft_info.get('manufacturer', '').upper()
+            model = aircraft_info.get('model', '').upper()
+            
+            # Create specific search query for Google Images
+            search_query = f"{manufacturer} {model} military aircraft"
+            
+            # Clean up search query
+            if 'T-6' in model or 'TEXAN' in model:
+                search_query = "T-6 Texan II military trainer aircraft USAF"
+            elif 'T-44' in model or 'PEGASUS' in model:
+                search_query = "T-44 Pegasus military training aircraft Navy"
+            elif 'C-17' in model or 'GLOBEMASTER' in model:
+                search_query = "C-17 Globemaster III military transport aircraft"
+            elif 'MH-65' in model or 'DOLPHIN' in model:
+                search_query = "MH-65 Dolphin Coast Guard helicopter"
+            elif 'F-16' in model:
+                search_query = "F-16 Fighting Falcon military fighter jet"
+            elif 'F-15' in model:
+                search_query = "F-15 Eagle military fighter aircraft"
+            elif 'A-10' in model:
+                search_query = "A-10 Thunderbolt II Warthog military aircraft"
+            elif 'C-130' in model:
+                search_query = "C-130 Hercules military transport aircraft"
+            
+            params = {
+                'key': GOOGLE_API_KEY,
+                'cx': GOOGLE_SEARCH_ENGINE_ID,
+                'q': search_query,
+                'searchType': 'image',
+                'num': 3,
+                'safe': 'active',
+                'imgSize': 'large',
+                'imgType': 'photo'
+            }
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.get(GOOGLE_CUSTOM_SEARCH_URL, params=params) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        if data.get('items'):
+                            # Return the first high-quality image
+                            image_url = data['items'][0].get('link', '')
+                            if image_url:
+                                logger.info(f"Found Google image for {model}: {image_url}")
+                                return image_url
+            
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error fetching Google aircraft image: {e}")
+            return None
+    
+    async def get_pixabay_aircraft_image(self, aircraft_info: Dict) -> str:
         """Get real aircraft image using Pixabay API based on specific aircraft model"""
         try:
             manufacturer = aircraft_info.get('manufacturer', '').upper()
