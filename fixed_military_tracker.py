@@ -284,7 +284,13 @@ class ComprehensiveMilitaryTracker:
                             for flight in data:
                                 if flight and isinstance(flight, dict):
                                     # Check if it's a military flight first (more efficient)
-                                    if self.is_military_flight(flight):
+                                    is_military = self.is_military_flight(flight)
+                                    if is_military:
+                                        flight_id = flight.get('flight', {})
+                                        if flight_id:
+                                            logger.info(f"Military flight found: {flight_id.get('icaoNumber', 'Unknown')}")
+                                        else:
+                                            logger.info(f"Military flight found: Unknown ID")
                                         # Then check if it's in our monitoring area
                                         if self.is_in_area(flight, area_config):
                                             try:
@@ -519,6 +525,122 @@ class ComprehensiveMilitaryTracker:
             logger.error(f"Error fetching MarineTraffic data for {zone_name}: {e}")
             
         return vessels
+    
+    async def get_free_maritime_data(self, zone_name: str, zone_config: Dict) -> List[Dict]:
+        """Get vessels from free AIS data sources as fallback"""
+        vessels = []
+        
+        try:
+            await self.create_session()
+            
+            # Try AISHub free API (requires registration but has free tier)
+            lat_min = zone_config['lat'] - (zone_config['radius'] / 111)
+            lat_max = zone_config['lat'] + (zone_config['radius'] / 111)
+            lon_min = zone_config['lon'] - (zone_config['radius'] / (111 * math.cos(math.radians(zone_config['lat']))))
+            lon_max = zone_config['lon'] + (zone_config['radius'] / (111 * math.cos(math.radians(zone_config['lat']))))
+            
+            # Try MyShipTracking free endpoint
+            url = "https://www.myshiptracking.com/requests/vesselsonmap.php"
+            params = {
+                'type': 'json',
+                'minlat': lat_min,
+                'maxlat': lat_max,
+                'minlon': lon_min,
+                'maxlon': lon_max
+            }
+            
+            headers = {
+                'User-Agent': 'CARTEL Maritime Tracker v1.0',
+                'Referer': 'https://www.myshiptracking.com/'
+            }
+            
+            async with self.session.get(url, params=params, headers=headers) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    if isinstance(data, list):
+                        for vessel in data:
+                            if self.is_military_vessel_free(vessel):
+                                vessel_data = {
+                                    'vessel_name': vessel.get('shipname', 'Unknown'),
+                                    'mmsi': vessel.get('mmsi', 'Unknown'),
+                                    'imo': vessel.get('imo', 'Unknown'),
+                                    'vessel_type': vessel.get('ship_type', 'Unknown'),
+                                    'flag': vessel.get('flag', 'Unknown'),
+                                    'latitude': float(vessel.get('lat', 0)),
+                                    'longitude': float(vessel.get('lon', 0)),
+                                    'speed': vessel.get('speed', 0),
+                                    'course': vessel.get('course', 0),
+                                    'heading': vessel.get('heading', 0),
+                                    'length': vessel.get('length', 0),
+                                    'width': vessel.get('width', 0),
+                                    'zone': zone_name,
+                                    'threat_level': self.assess_vessel_threat_free(vessel),
+                                    'vessel_class': self.classify_military_vessel_free(vessel),
+                                    'source': 'Free AIS Data (Real Data)',
+                                    'detection_time': datetime.now(timezone.utc)
+                                }
+                                vessels.append(vessel_data)
+                    
+                    logger.info(f"Free maritime API response for {zone_name}: {len(vessels)} military vessels")
+                    
+                else:
+                    logger.debug(f"Free maritime API returned status {response.status}")
+                    
+        except Exception as e:
+            logger.debug(f"Error fetching free maritime data for {zone_name}: {e}")
+            
+        return vessels
+    
+    def is_military_vessel_free(self, vessel: Dict) -> bool:
+        """Check if vessel is military using free API data format"""
+        if not vessel:
+            return False
+        
+        vessel_name = str(vessel.get('shipname', '')).upper()
+        vessel_type = str(vessel.get('ship_type', '')).upper()
+        
+        # Check vessel name prefixes
+        for military_prefix in self.military_vessel_names:
+            if vessel_name.startswith(military_prefix):
+                return True
+        
+        # Check vessel type
+        for military_type in self.military_vessel_types:
+            if military_type in vessel_type:
+                return True
+        
+        return False
+    
+    def assess_vessel_threat_free(self, vessel: Dict) -> str:
+        """Assess threat for free API vessels"""
+        vessel_type = str(vessel.get('ship_type', '')).upper()
+        speed = vessel.get('speed', 0)
+        
+        if any(threat_type in vessel_type for threat_type in ['DESTROYER', 'CRUISER', 'CARRIER']):
+            return 'HIGH'
+        elif any(threat_type in vessel_type for threat_type in ['FRIGATE', 'CORVETTE', 'PATROL']):
+            return 'MEDIUM'
+        elif speed > 20:
+            return 'MEDIUM'
+        else:
+            return 'LOW'
+    
+    def classify_military_vessel_free(self, vessel: Dict) -> str:
+        """Classify military vessel from free API"""
+        vessel_name = str(vessel.get('shipname', '')).upper()
+        vessel_type = str(vessel.get('ship_type', '')).upper()
+        
+        if 'CARRIER' in vessel_type or 'CARRIER' in vessel_name:
+            return 'Aircraft Carrier'
+        elif 'DESTROYER' in vessel_type:
+            return 'Destroyer'
+        elif 'FRIGATE' in vessel_type:
+            return 'Frigate'
+        elif 'PATROL' in vessel_type:
+            return 'Patrol Vessel'
+        else:
+            return 'Military Vessel'
     
     def is_military_vessel(self, vessel: Dict) -> bool:
         """Determine if vessel is military based on multiple criteria"""
@@ -764,11 +886,16 @@ class ComprehensiveMilitaryTracker:
             for zone_name, zone_config in self.maritime_zones.items():
                 logger.info(f"Checking {zone_name} for military vessels...")
                 
-                # Get vessels from maritime APIs
+                # Get vessels from maritime APIs (premium and free)
                 marine_vessels = await self.get_marine_traffic_vessels(zone_name, zone_config)
+                free_vessels = await self.get_free_maritime_data(zone_name, zone_config)
+                
+                # Combine vessel data
+                all_zone_vessels = marine_vessels + free_vessels
                 
                 logger.info(f"MarineTraffic API response for {zone_name}: {len(marine_vessels)}")
-                all_vessel_detections.extend(marine_vessels)
+                logger.info(f"Free maritime API response for {zone_name}: {len(free_vessels)}")
+                all_vessel_detections.extend(all_zone_vessels)
             
             # Send notifications for detected military assets
             logger.info(f"Total military aircraft detected: {len(all_aircraft_detections)}")
