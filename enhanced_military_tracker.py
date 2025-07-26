@@ -466,11 +466,11 @@ class EnhancedMilitaryTracker:
             return ('US Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
         
         # United Kingdom (RAF, Royal Navy, Army Air Corps)
-        elif icao24.startswith(('40', '41', '42', '43', '44', '45', '46', '47')):
+        elif icao24.startswith(('40', '41', '42', '43', '44', '45', '46', '47')) or icao24.startswith('43C'):
             return ('UK Military Aircraft (RAF/RN/AAC)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/RAF_Typhoon.jpg/800px-RAF_Typhoon.jpg')
         
         # Germany (Luftwaffe, Marine)
-        elif icao24.startswith(('38', '39', '3A', '3B', '3C', '3D', '3E', '3F')):
+        elif icao24.startswith(('38', '39', '3A', '3B', '3C', '3D', '3E', '3F')) or icao24.startswith('3BFF'):
             return ('German Military Aircraft (Luftwaffe)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Eurofighter_Typhoon.jpg/800px-Eurofighter_Typhoon.jpg')
         
         # France (Armée de l'Air et de l'Espace, Marine Nationale)
@@ -478,7 +478,7 @@ class EnhancedMilitaryTracker:
             return ('French Military Aircraft (AAE/MN)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Rafale_C_142_113-GU_1.jpg/800px-Rafale_C_142_113-GU_1.jpg')
         
         # Italy (Aeronautica Militare, Marina Militare)
-        elif icao24.startswith(('33', '34', '35', '36', '37')):
+        elif icao24.startswith(('33', '34', '35', '36', '37')) or icao24.startswith('35'):
             return ('Italian Military Aircraft (AM/MM)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Eurofighter_Typhoon.jpg/800px-Eurofighter_Typhoon.jpg')
         
         # Australia (RAAF, RAN, Army Aviation)
@@ -494,7 +494,7 @@ class EnhancedMilitaryTracker:
             return ('Canadian Military Aircraft (RCAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a9/F-18_Super_Hornet.jpg/800px-F-18_Super_Hornet.jpg')
         
         # Netherlands (Royal Netherlands Air Force)
-        elif icao24.startswith(('48', '49', '4A', '4B')):
+        elif icao24.startswith(('48', '49', '4A', '4B')) or icao24.startswith('4B8'):
             return ('Dutch Military Aircraft (RNLAF)', 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b1/F-16_Fighting_Falcon.jpg/800px-F-16_Fighting_Falcon.jpg')
         
         # Spain (Ejército del Aire y del Espacio)
@@ -1156,14 +1156,15 @@ class EnhancedMilitaryTracker:
                                 
                                 if icao_identification:
                                     aircraft_type, aircraft_image = icao_identification
+                                    geographical_area = self.get_geographical_area(aircraft.get('lat'), aircraft.get('lon'))
                                     aircraft_data.update({
                                         'aircraft_type': aircraft_type,
                                         'aircraft_image': aircraft_image,
                                         'flight_status': 'Classified Operations',
-                                        'geographical_area': self.get_geographical_area(aircraft.get('lat'), aircraft.get('lon'))
+                                        'geographical_area': geographical_area
                                     })
                                     military_aircraft.append(aircraft_data)
-                                    logger.info(f"Added ICAO-identified military: {callsign} ({aircraft_type})")
+                                    logger.info(f"Added ICAO-identified military: {callsign} ({aircraft_type}) Location: {geographical_area}")
                                 else:
                                     # Fallback for unknown ICAO ranges
                                     aircraft_data.update({
