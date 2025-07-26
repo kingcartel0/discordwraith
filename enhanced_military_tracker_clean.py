@@ -295,13 +295,22 @@ class EnhancedMilitaryTracker:
             callsign = str(aircraft_data.get('callsign', '')).upper().strip()
             icao24 = str(aircraft_data.get('icao24', '')).upper()
             
-            # FIRST: Exclude ALL test, training, fake, and demo callsigns
+            # FIRST: Check if data is real-time (exclude stale/cached data)
+            last_seen = aircraft_data.get('last_seen', aircraft_data.get('time', 0))
+            current_time = time.time()
+            
+            # Exclude aircraft not seen in last 10 minutes (600 seconds)
+            if last_seen and (current_time - last_seen) > 600:
+                return False
+            
+            # SECOND: Exclude ALL test, training, fake, and demo callsigns
             fake_test_patterns = [
                 'TEST', 'DEMO', 'FAKE', 'DECOY', 'TRAINING', 'EXERCISE',
                 'SIMULATION', 'SIM', 'MOCK', 'DRILL', 'PRACTICE',
                 'BLADE', 'COBRA', 'GHOST', 'SHADOW', 'PHANTOM', 'VIPER',
                 'EAGLE', 'HAWK', 'FALCON', 'THUNDER', 'LIGHTNING', 'STORM',
-                'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO', 'FOXTROT'
+                'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO', 'FOXTROT',
+                'GRZLY'  # Exclude GRZLY aircraft as they show stale data
             ]
             
             for fake_pattern in fake_test_patterns:
@@ -371,18 +380,24 @@ class EnhancedMilitaryTracker:
                         # Exact match (like AF1, AF2)
                         return True
             
-            # Verified military ICAO hex ranges (most reliable)
-            verified_military_hex = [
+            # Only North American military ICAO hex ranges (most reliable data)
+            north_american_military_hex = [
                 'AE', 'ADF',  # US Military
-                '15', '16', '17', '18',  # Russian Military (confirmed patterns)
-                '40', '41', '42', '43',  # UK Military
-                '3C', '3D',  # German Military
-                '78', '79',  # Chinese Military (confirmed)
+                'C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7',  # Canadian Military
             ]
             
-            for hex_range in verified_military_hex:
+            for hex_range in north_american_military_hex:
                 if icao24.startswith(hex_range):
                     return True
+            
+            # Geographic filtering - only North American operations (most reliable data)
+            lat = aircraft_data.get('latitude', aircraft_data.get('lat'))
+            lon = aircraft_data.get('longitude', aircraft_data.get('lon'))
+            
+            if lat and lon:
+                # North America bounds (including Mexico for completeness)
+                if not (15.0 <= lat <= 85.0 and -170.0 <= lon <= -50.0):
+                    return False
             
             # Only detect aircraft with verified military registration patterns
             # This ensures we only track authentic military aircraft
