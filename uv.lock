@@ -907,6 +907,18 @@ wheels = [
 ]
 
 [[package]]
+name = "flightradar24"
+version = "0.3.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/80/27/984c28a422fd3289952ce4ab0ddb9dfa021c5a7cfdeb349b796d571a4364/flightradar24-0.3.1.tar.gz", hash = "sha256:00d7087b9de87b9b18510c3f72d2e9547a16e55437ed48b2e12c8bb68e17f118", size = 2858 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2c/2c/bfb1e3b1c0cc2386d8a63ca4b3d56941f741cced8677d272178c8e97eb7b/flightradar24-0.3.1-py3-none-any.whl", hash = "sha256:07a571d6cc28b7be69f24f5f5057c95f0e6462bf93ef4702dc2c537d5783366c", size = 3767 },
+]
+
+[[package]]
 name = "flightradarapi"
 version = "1.4.0"
 source = { registry = "https://pypi.org/simple" }
@@ -3047,6 +3059,7 @@ dependencies = [
     { name = "flask-login" },
     { name = "flask-session" },
     { name = "flask-wtf" },
+    { name = "flightradar24" },
     { name = "flightradarapi" },
     { name = "google-genai" },
     { name = "lxml" },
@@ -3081,6 +3094,7 @@ requires-dist = [
     { name = "flask-login", specifier = ">=0.6.3" },
     { name = "flask-session", specifier = ">=0.8.0" },
     { name = "flask-wtf", specifier = ">=1.2.2" },
+    { name = "flightradar24", specifier = ">=0.3.1" },
     { name = "flightradarapi", specifier = ">=1.4.0" },
     { name = "google-genai", specifier = ">=1.25.0" },
     { name = "lxml", specifier = ">=5.4.0" },
