@@ -240,6 +240,19 @@ class EnhancedMilitaryTracker:
             'KHIF': {'name': 'Hill AFB', 'coords': (41.1239, -111.9725), 'type': 'Air Force', 'country': 'USA'},
             'KRCA': {'name': 'Ellsworth AFB', 'coords': (44.1450, -103.1037), 'type': 'Air Force', 'country': 'USA'},
             'KSPS': {'name': 'Sheppard AFB', 'coords': (33.9888, -98.4919), 'type': 'Air Force', 'country': 'USA'},
+            'KAFF': {'name': 'USAFA', 'coords': (38.9719, -104.8106), 'type': 'Air Force', 'country': 'USA'},
+            'KXTA': {'name': 'Corpus Christi Army Depot', 'coords': (27.7708, -97.5011), 'type': 'Army', 'country': 'USA'},
+            'KGUS': {'name': 'Grissom ARB', 'coords': (40.6486, -86.1519), 'type': 'Air Force', 'country': 'USA'},
+            'KMCF': {'name': 'MacDill AFB', 'coords': (27.8492, -82.5219), 'type': 'Air Force', 'country': 'USA'},
+            'KPAM': {'name': 'Tyndall AFB', 'coords': (30.0697, -85.5756), 'type': 'Air Force', 'country': 'USA'},
+            'KBGM': {'name': 'Greater Binghamton', 'coords': (42.2081, -75.9797), 'type': 'Air Force', 'country': 'USA'},
+            'KCOS': {'name': 'Peterson SFB', 'coords': (38.8058, -104.7006), 'type': 'Space Force', 'country': 'USA'},
+            'KLTS': {'name': 'Altus AFB', 'coords': (34.6669, -99.2664), 'type': 'Air Force', 'country': 'USA'},
+            'KCSM': {'name': 'Clinton-Sherman', 'coords': (35.3397, -99.2006), 'type': 'Air Force', 'country': 'USA'},
+            'KHMN': {'name': 'Holloman AFB', 'coords': (32.8525, -106.1064), 'type': 'Air Force', 'country': 'USA'},
+            'KMER': {'name': 'Castle Airport', 'coords': (37.3806, -120.5669), 'type': 'Air Force', 'country': 'USA'},
+            'KCBF': {'name': 'Council Bluffs', 'coords': (41.2597, -95.7606), 'type': 'Air Force', 'country': 'USA'},
+            'KMUO': {'name': 'Mountain Home AFB', 'coords': (43.0436, -115.8717), 'type': 'Air Force', 'country': 'USA'},
             
             # Naval Air Stations
             'KNKX': {'name': 'NAS Miramar', 'coords': (32.8673, -117.1417), 'type': 'Navy', 'country': 'USA'},
@@ -266,6 +279,16 @@ class EnhancedMilitaryTracker:
             'KFRI': {'name': 'Fort Riley AAF', 'coords': (39.0555, -96.7644), 'type': 'Army', 'country': 'USA'},
             'KLSF': {'name': 'Fort Eisenhower AAF', 'coords': (33.3697, -82.1678), 'type': 'Army', 'country': 'USA'},
             'KPOB': {'name': 'Fort Johnson AAF', 'coords': (32.3433, -92.0372), 'type': 'Army', 'country': 'USA'},
+            
+            # Coast Guard Air Stations
+            'CGAS_MIAMI': {'name': 'Coast Guard Air Station Miami', 'coords': (25.8222, -80.2811), 'type': 'Coast Guard', 'country': 'USA'},
+            'CGAS_CLEARWATER': {'name': 'Coast Guard Air Station Clearwater', 'coords': (27.9152, -82.6872), 'type': 'Coast Guard', 'country': 'USA'},
+            'CGAS_SAVANNAH': {'name': 'Coast Guard Air Station Savannah', 'coords': (32.1275, -81.2019), 'type': 'Coast Guard', 'country': 'USA'},
+            'CGAS_ELIZABETH_CITY': {'name': 'Coast Guard Air Station Elizabeth City', 'coords': (36.2606, -76.1750), 'type': 'Coast Guard', 'country': 'USA'},
+            'CGAS_CAPE_COD': {'name': 'Coast Guard Air Station Cape Cod', 'coords': (41.6581, -70.5219), 'type': 'Coast Guard', 'country': 'USA'},
+            'CGAS_ATLANTIC_CITY': {'name': 'Coast Guard Air Station Atlantic City', 'coords': (39.4517, -74.5778), 'type': 'Coast Guard', 'country': 'USA'},
+            'CGAS_NEW_ORLEANS': {'name': 'Coast Guard Air Station New Orleans', 'coords': (29.8233, -90.0281), 'type': 'Coast Guard', 'country': 'USA'},
+            'CGAS_HOUSTON': {'name': 'Coast Guard Air Station Houston', 'coords': (29.6103, -95.1581), 'type': 'Coast Guard', 'country': 'USA'},
             
             # International Military Bases (NATO & Allies)
             'ETAR': {'name': 'Ramstein AB', 'coords': (49.4369, 7.6003), 'type': 'Air Force', 'country': 'Germany'},
@@ -826,7 +849,7 @@ class EnhancedMilitaryTracker:
         r = 6371
         return c * r
     
-    def identify_nearby_military_base(self, aircraft_lat, aircraft_lon, max_distance_km=50) -> Optional[Dict]:
+    def identify_nearby_military_base(self, aircraft_lat, aircraft_lon, max_distance_km=100) -> Optional[Dict]:
         """Identify the nearest military base to aircraft coordinates"""
         if not aircraft_lat or not aircraft_lon:
             return None
@@ -1134,6 +1157,9 @@ class EnhancedMilitaryTracker:
                                             'nearby_military_base': nearby_base,
                                             'base_operation_type': base_operation
                                         })
+                                        logger.info(f"Military base detected for {callsign.strip()}: {nearby_base['name']} ({nearby_base['distance_km']}km) - {base_operation}")
+                                    else:
+                                        logger.debug(f"No military base found within 50km of {callsign.strip()} at {state[6]:.3f}, {state[5]:.3f}")
                                     
                                     aircraft_data.update({
                                         'aircraft_type': aircraft_type,
@@ -1286,6 +1312,7 @@ class EnhancedMilitaryTracker:
                                             'nearby_military_base': nearby_base,
                                             'base_operation_type': base_operation
                                         })
+                                        logger.info(f"Military base detected for {callsign}: {nearby_base['name']} ({nearby_base['distance_km']}km) - {base_operation}")
                                     
                                     aircraft_data.update({
                                         'aircraft_type': aircraft_type,
@@ -1305,6 +1332,7 @@ class EnhancedMilitaryTracker:
                                             'nearby_military_base': nearby_base,
                                             'base_operation_type': base_operation
                                         })
+                                        logger.info(f"Military base detected for unidentified {callsign}: {nearby_base['name']} ({nearby_base['distance_km']}km) - {base_operation}")
                                     
                                     aircraft_data.update({
                                         'aircraft_type': 'Military Aircraft (Premium)',
