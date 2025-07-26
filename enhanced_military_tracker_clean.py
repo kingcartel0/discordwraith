@@ -1578,9 +1578,14 @@ class EnhancedMilitaryTracker:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
 
     async def get_real_aircraft_image(self, aircraft_info: Dict) -> str:
-        """Get real aircraft image using reliable Wikipedia/military source images ONLY"""
-        # DISABLED Google Images API due to inappropriate content (toys, games, etc.)
-        # Use only authentic military aircraft images from trusted sources
+        """Get real aircraft image using Google Images API with super specific searches, fallback to Wikipedia"""
+        # Try Google Images first with ultra-specific search terms
+        if GOOGLE_API_KEY != "GOOGLE_API_KEY" and GOOGLE_SEARCH_ENGINE_ID != "GOOGLE_SEARCH_ENGINE_ID":
+            google_image = await self.get_google_aircraft_image(aircraft_info)
+            if google_image:
+                return google_image
+        
+        # Fallback to authentic Wikipedia images
         return await self.get_authentic_military_image(aircraft_info)
     
     async def get_google_aircraft_image(self, aircraft_info: Dict) -> Optional[str]:
@@ -1589,42 +1594,59 @@ class EnhancedMilitaryTracker:
             manufacturer = aircraft_info.get('manufacturer', '').upper()
             model = aircraft_info.get('model', '').upper()
             
-            # Create specific search query for Google Images with exclusions
-            search_query = f"{manufacturer} {model} military aircraft in flight -game -toy -video -simulation -artwork -cartoon -illustration"
+            # Determine aircraft category for ultra-specific searches
+            category = self.classify_aircraft_category(aircraft_info.get('callsign', ''), aircraft_info, aircraft_info.get('icao24', ''))
             
-            # Clean up search query for specific aircraft types
-            if 'T-6' in model or 'TEXAN' in model:
-                search_query = "T-6 Texan II military trainer aircraft USAF flying -game -toy -video -simulation"
-            elif 'T-44' in model or 'PEGASUS' in model:
-                search_query = "T-44 Pegasus military training aircraft Navy in flight -game -toy -video"
-            elif 'C-17' in model or 'GLOBEMASTER' in model:
-                search_query = "C-17 Globemaster III military transport aircraft flying -game -toy -video -simulation"
-            elif 'MH-65' in model or 'DOLPHIN' in model:
-                search_query = "MH-65 Dolphin Coast Guard helicopter flying rescue -game -toy -video"
-            elif 'HC-144' in model or 'OCEAN SENTRY' in model:
-                search_query = "HC-144 Ocean Sentry Coast Guard aircraft patrol -game -toy -video"
-            elif 'UC-35' in model or 'CITATION' in model:
-                search_query = "UC-35 Citation military aircraft business jet -game -toy -video"
-            elif 'PA-28' in model:
-                search_query = "PA-28 Piper Cherokee aircraft flying general aviation -game -toy -video"
-            elif 'DHC-6' in model or 'TWIN OTTER' in model:
-                search_query = "DHC-6 Twin Otter aircraft flying utility -game -toy -video"
-            elif 'KC-130' in model or 'HERCULES' in model:
-                search_query = "KC-130 Hercules military tanker aircraft flying -game -toy -video"
-            elif 'C-40' in model:
-                search_query = "C-40 Boeing military transport aircraft flying -game -toy -video"
-            elif 'F-16' in model:
-                search_query = "F-16 Fighting Falcon military fighter jet flying -game -toy -video -simulation"
-            elif 'F-15' in model:
-                search_query = "F-15 Eagle military fighter aircraft flying -game -toy -video"
-            elif 'A-10' in model:
-                search_query = "A-10 Thunderbolt II Warthog military aircraft flying -game -toy -video"
-            elif 'C-130' in model:
-                search_query = "C-130 Hercules military transport aircraft flying -game -toy -video"
-            elif '182Q' in model:
-                search_query = "Cessna 182 aircraft flying general aviation -game -toy -video -simulation"
-            elif model == '' or model == 'UNKNOWN':
-                search_query = "military aircraft in flight professional photo -game -toy -video -simulation -artwork"
+            # Create ULTRA-SPECIFIC search queries based on category and aircraft type
+            if category == 'AIRLINE':
+                if 'BOEING' in manufacturer:
+                    if '737' in model:
+                        search_query = 'Boeing 737-800 commercial airliner flying "airline livery" site:boeing.com OR site:airliners.net OR site:planespotters.net -toy -game -model -lego'
+                    elif '777' in model:
+                        search_query = 'Boeing 777-300ER commercial airliner "airline livery" flying site:boeing.com OR site:airliners.net -toy -game -model'
+                    elif '787' in model:
+                        search_query = 'Boeing 787 Dreamliner commercial airliner flying "airline livery" site:boeing.com OR site:airliners.net -toy -game'
+                    else:
+                        search_query = f'Boeing {model} commercial airliner flying "airline livery" site:boeing.com OR site:airliners.net -toy -game -model'
+                elif 'AIRBUS' in manufacturer:
+                    if 'A320' in model:
+                        search_query = 'Airbus A320 commercial airliner flying "airline livery" site:airbus.com OR site:airliners.net -toy -game -model'
+                    elif 'A330' in model:
+                        search_query = 'Airbus A330 commercial airliner flying "airline livery" site:airbus.com OR site:airliners.net -toy -game'
+                    else:
+                        search_query = f'Airbus {model} commercial airliner flying "airline livery" site:airbus.com OR site:airliners.net -toy -game -model'
+                else:
+                    search_query = f'{manufacturer} {model} commercial airliner flying "airline livery" site:airliners.net -toy -game -model -lego'
+            
+            elif category == 'CORPORATE':
+                if 'GULFSTREAM' in manufacturer or 'GULFSTREAM' in model:
+                    search_query = 'Gulfstream G650 business jet flying "corporate aviation" site:gulfstream.com OR site:bizjetphotos.com -toy -game -model'
+                elif 'CITATION' in model or 'CESSNA' in manufacturer:
+                    search_query = 'Cessna Citation business jet flying "corporate aviation" site:cessna.com OR site:bizjetphotos.com -toy -game -model'
+                elif 'LEARJET' in model:
+                    search_query = 'Learjet business jet flying "corporate aviation" site:bombardier.com OR site:bizjetphotos.com -toy -game -model'
+                elif 'FALCON' in model:
+                    search_query = 'Dassault Falcon business jet flying "corporate aviation" site:dassaultfalcon.com OR site:bizjetphotos.com -toy -game'
+                else:
+                    search_query = f'{manufacturer} {model} business jet flying "corporate aviation" site:bizjetphotos.com -toy -game -model -lego'
+            
+            else:  # MILITARY
+                if 'C-17' in model or 'GLOBEMASTER' in model:
+                    search_query = 'Boeing C-17 Globemaster III military transport aircraft USAF flying site:defense.gov OR site:airforce.mil -toy -game -model -lego'
+                elif 'F-16' in model or 'FALCON' in model:
+                    search_query = 'F-16 Fighting Falcon military fighter jet USAF flying site:defense.gov OR site:airforce.mil -toy -game -model -lego'
+                elif 'C-130' in model or 'HERCULES' in model:
+                    search_query = 'C-130 Hercules military transport aircraft flying site:defense.gov OR site:airforce.mil -toy -game -model -lego'
+                elif 'MH-65' in model or 'DOLPHIN' in model:
+                    search_query = 'MH-65 Dolphin Coast Guard helicopter rescue operation site:defense.gov OR site:coastguard.mil -toy -game -model'
+                elif 'UH-60' in model or 'BLACK HAWK' in model:
+                    search_query = 'UH-60 Black Hawk military helicopter US Army flying site:defense.gov OR site:army.mil -toy -game -model -lego'
+                elif 'T-6' in model or 'TEXAN' in model:
+                    search_query = 'T-6 Texan II military trainer aircraft USAF flying site:defense.gov OR site:airforce.mil -toy -game -model'
+                elif model == '' or model == 'UNKNOWN':
+                    search_query = 'military aircraft flying "official military photo" site:defense.gov OR site:airforce.mil -toy -game -model -lego -artwork'
+                else:
+                    search_query = f'{manufacturer} {model} military aircraft flying site:defense.gov OR site:airforce.mil OR site:navy.mil -toy -game -model -lego'
             
             params = {
                 'key': GOOGLE_API_KEY,
@@ -1650,25 +1672,44 @@ class EnhancedMilitaryTracker:
                                 context_url = item.get('image', {}).get('contextLink', '')
                                 title = item.get('title', '').lower()
                                 
-                                # Exclude unwanted content
+                                # ULTRA-STRICT exclusion keywords
                                 unwanted_keywords = [
-                                    'lego', 'letbricks', 'toy', 'game', 'simulation', 'video',
-                                    'artwork', 'cartoon', 'illustration', 'drawing', 'model kit',
-                                    'minecraft', 'roblox', 'plastic', 'diecast', 'nintendo',
-                                    'steam', 'app', 'software', 'animation', 'render', '3d model'
+                                    'lego', 'letbricks', 'toy', 'game', 'simulation', 'video', 'gaming',
+                                    'artwork', 'cartoon', 'illustration', 'drawing', 'model kit', 'diecast',
+                                    'minecraft', 'roblox', 'plastic', 'nintendo', 'steam', 'app', 'software',
+                                    'animation', 'render', '3d model', 'cgi', 'digital art', 'concept',
+                                    'fictional', 'fantasy', 'sci-fi', 'movie', 'film', 'hollywood',
+                                    'wallpaper', 'desktop', 'screensaver', 'poster', 'print', 'art print',
+                                    'deviantart', 'artstation', 'pinterest', 'etsy', 'amazon', 'ebay',
+                                    'aliexpress', 'wish', 'temu', 'banggood', 'gearbest'
+                                ]
+                                                                
+                                # PREMIUM authentic aircraft photo sources (prioritized)
+                                premium_sources = [
+                                    'defense.gov', 'airforce.mil', 'navy.mil', 'army.mil', 'marines.mil', 'coastguard.mil',
+                                    'boeing.com', 'airbus.com', 'lockheedmartin.com', 'northropgrumman.com', 'raytheon.com',
+                                    'gulfstream.com', 'cessna.com', 'dassaultfalcon.com', 'bombardier.com',
+                                    'airliners.net', 'planespotters.net', 'jetphotos.com', 'bizjetphotos.com',
+                                    'flightglobal.com', 'avweb.com', 'aviationweek.com', 'flightaware.com',
+                                    'wikipedia.org', 'commons.wikimedia.org'
                                 ]
                                 
-                                # Preferred sources for authentic aircraft photos
-                                preferred_sources = [
-                                    'military.com', 'defense.gov', 'airforce.mil', 'navy.mil',
-                                    'marines.mil', 'army.mil', 'wikipedia.org', 'airbus.com',
-                                    'boeing.com', 'lockheedmartin.com', 'aviation', 'aircraft'
-                                ]
-                                
-                                # Check if image/source is unwanted
+                                # MULTI-LAYER filtering system
                                 is_unwanted = any(keyword in image_url.lower() or 
                                                 keyword in context_url.lower() or 
                                                 keyword in title for keyword in unwanted_keywords)
+                                
+                                # Check for premium authentic sources (BOOST PRIORITY)
+                                is_premium_source = any(source in context_url.lower() for source in premium_sources)
+                                
+                                # Additional content validation
+                                context_snippet = item.get('snippet', '').lower()
+                                is_content_valid = not any(bad_word in context_snippet for bad_word in 
+                                                         ['toy', 'game', 'model', 'art', 'drawing', 'cartoon'])
+                                
+                                # File extension check (prefer JPG/PNG, avoid GIF/SVG)
+                                image_extension = image_url.lower().split('.')[-1] if '.' in image_url else ''
+                                is_good_format = image_extension in ['jpg', 'jpeg', 'png']
                                 
                                 # Prefer images from authentic military/aviation sources
                                 is_preferred = any(source in context_url.lower() for source in preferred_sources)
