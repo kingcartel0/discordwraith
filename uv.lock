@@ -907,6 +907,19 @@ wheels = [
 ]
 
 [[package]]
+name = "flightradarapi"
+version = "1.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "brotli" },
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/6b/0f/ca8156c6adc812e0809377a52bb494ad928ebc60f2b5624e7ddfd5981a1a/flightradarapi-1.4.0.tar.gz", hash = "sha256:b458de4b99b5bd493af411c885722becfca0f1b1ee449cf5768ca9e81d1cfc22", size = 21669 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/c5/5bc414695e467dbaa5043e9815fef84748f0e457c0ffa424fb234b1577a8/flightradarapi-1.4.0-py3-none-any.whl", hash = "sha256:489636a2320895e11a283484bd80b4087ad47c87c886d9002307cf2e3f8195a3", size = 20369 },
+]
+
+[[package]]
 name = "fonttools"
 version = "4.59.0"
 source = { registry = "https://pypi.org/simple" }
@@ -3034,6 +3047,7 @@ dependencies = [
     { name = "flask-login" },
     { name = "flask-session" },
     { name = "flask-wtf" },
+    { name = "flightradarapi" },
     { name = "google-genai" },
     { name = "lxml" },
     { name = "numpy" },
@@ -3067,6 +3081,7 @@ requires-dist = [
     { name = "flask-login", specifier = ">=0.6.3" },
     { name = "flask-session", specifier = ">=0.8.0" },
     { name = "flask-wtf", specifier = ">=1.2.2" },
+    { name = "flightradarapi", specifier = ">=1.4.0" },
     { name = "google-genai", specifier = ">=1.25.0" },
     { name = "lxml", specifier = ">=5.4.0" },
     { name = "numpy", specifier = ">=2.3.1" },
