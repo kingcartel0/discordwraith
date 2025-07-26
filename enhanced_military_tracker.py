@@ -79,7 +79,8 @@ class AircraftDatabase:
             url = f"https://opensky-network.org/api/metadata/aircraft/icao/{icao24}"
             
             async with aiohttp.ClientSession() as session:
-                async with session.get(url, timeout=10) as response:
+                timeout = aiohttp.ClientTimeout(total=10)
+                async with session.get(url, timeout=timeout) as response:
                     if response.status == 200:
                         data = await response.json()
                         
@@ -108,20 +109,20 @@ class AircraftDatabase:
             # Query aircraft by ICAO24 address
             aircraft_info = traffic_aircraft.query(f"icao24 == '{icao24.lower()}'")
             
-            if aircraft_info is not None and not aircraft_info.empty:
-                # Extract first matching aircraft
-                first_aircraft = aircraft_info.iloc[0]
-                
-                return {
-                    'registration': first_aircraft.get('registration', '').strip(),
-                    'model': first_aircraft.get('typecode', '').strip(),
-                    'type': first_aircraft.get('model', '').strip(),
-                    'manufacturer': first_aircraft.get('manufacturername', '').strip(),
-                    'owner': first_aircraft.get('owner', '').strip(),
-                    'operator': first_aircraft.get('operator', '').strip(),
-                    'source': 'Traffic Library Database',
-                    'icao24': icao24
-                }
+            if aircraft_info is not None and hasattr(aircraft_info, '__len__') and len(aircraft_info) > 0:
+                # Traffic library returns pandas-like structure, handle appropriately
+                if hasattr(aircraft_info, 'iloc') and hasattr(aircraft_info, 'empty') and not aircraft_info.empty:
+                    first_aircraft = aircraft_info.iloc[0]
+                    return {
+                        'registration': getattr(first_aircraft, 'registration', '') or '',
+                        'model': getattr(first_aircraft, 'typecode', '') or '',
+                        'type': getattr(first_aircraft, 'model', '') or '',
+                        'manufacturer': getattr(first_aircraft, 'manufacturername', '') or '',
+                        'owner': getattr(first_aircraft, 'owner', '') or '',
+                        'operator': getattr(first_aircraft, 'operator', '') or '',
+                        'source': 'Traffic Library Database',
+                        'icao24': icao24
+                    }
                 
         except Exception as e:
             logger.debug(f"Traffic library lookup failed for {icao24}: {e}")
@@ -447,7 +448,7 @@ class EnhancedMilitaryTracker:
     async def identify_aircraft_by_icao(self, icao24: str) -> tuple:
         """Authentic aircraft identification using OpenSky Network and FAA databases"""
         if not icao24:
-            return None
+            return ("Unknown Aircraft", "https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg")
             
         icao24 = icao24.upper()
         
@@ -1110,7 +1111,8 @@ class EnhancedMilitaryTracker:
             session = await self.get_session()
             url = "https://opensky-network.org/api/states/all"
             
-            async with session.get(url, timeout=30) as response:
+            timeout = aiohttp.ClientTimeout(total=30)
+            async with session.get(url, timeout=timeout) as response:
                 if response.status == 200:
                     data = await response.json()
                     
@@ -1173,14 +1175,14 @@ class EnhancedMilitaryTracker:
                     
                 elif response.status == 429:
                     logger.warning("OpenSky Network rate limited - will retry later")
-                    return None  # Indicate rate limit
+                    return []  # Return empty list instead of None
                 else:
                     logger.warning(f"OpenSky API returned status {response.status}")
-                    return None  # Indicate API error
+                    return []  # Return empty list instead of None
                     
         except Exception as e:
             logger.error(f"Error checking OpenSky Network: {e}")
-            return None  # Indicate connection error
+            return []  # Return empty list instead of None
         
         return military_aircraft
     
@@ -1202,7 +1204,8 @@ class EnhancedMilitaryTracker:
                            f"lamin={lat-0.05}&lomin={lon-0.05}&"
                            f"lamax={lat+0.05}&lomax={lon+0.05}")
                 
-                async with session.get(bbox_url, timeout=20) as response:
+                timeout = aiohttp.ClientTimeout(total=20)
+                async with session.get(bbox_url, timeout=timeout) as response:
                     if response.status == 200:
                         data = await response.json()
                         
@@ -1406,7 +1409,8 @@ class EnhancedMilitaryTracker:
             # FlightRadar24 public endpoint (limited data)
             url = "https://data-live.flightradar24.com/zones/fcgi/feed.js?bounds=50,-125,25,-66&faa=1&satellite=1&mlat=1&flarm=1&adsb=1&gnd=1&air=1&vehicles=1&estimated=1&maxage=14400&gliders=1&stats=1"
             
-            async with session.get(url, timeout=30) as response:
+            timeout = aiohttp.ClientTimeout(total=30)
+            async with session.get(url, timeout=timeout) as response:
                 if response.status == 200:
                     data = await response.json()
                     
