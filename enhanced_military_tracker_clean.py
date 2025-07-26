@@ -539,6 +539,41 @@ class EnhancedMilitaryTracker:
             callsign = str(aircraft_data.get('callsign', '')).upper().strip()
             icao24 = str(aircraft_data.get('icao24', '')).upper()
             
+            # STEP 0: CHECK AIRLINES FIRST TO PREVENT FALSE MILITARY CLASSIFICATIONS  
+            # This is CRITICAL - airlines must be excluded before military check
+            civilian_airline_patterns = [
+                # Chinese Airlines (Major False Positives)
+                'CES', 'CSN', 'CCA', 'CHH', 'CSC', 'CPA', 'CSS', 'CAO', 'CSG', 'CKK', 'CBJ', 'CXA',
+                # European Airlines
+                'VIR', 'BAW', 'KLM', 'AFR', 'DLH', 'EWG', 'TUI', 'EXS', 'EZY', 'RYR', 'WZZ', 'SWR',
+                # US Airlines
+                'AAL', 'UAL', 'DAL', 'SWA', 'JBU', 'ASA', 'SKW', 'FFT', 'NKS',
+                # Canadian Airlines  
+                'TSC', 'POE', 'WJA', 'ACA', 'JZA',
+                # Asian Airlines
+                'JAL', 'ANA', 'SIA', 'THA', 'QTR', 'UAE', 'ETD', 'MAS', 'GAR', 'HDA',
+                # Other Airlines
+                'ROU', 'PAG', 'SN', 'IBE', 'SAS', 'FIN', 'AUA', 'TAP', 'MSR', 'THY',
+                # Cargo Airlines
+                'FDX', 'UPS', 'DHL', 'GTI', 'ABX', 'ATN', 'CKS', 'CFG'
+            ]
+            
+            # If callsign matches airline pattern with flight number, it's NOT military
+            for airline_code in civilian_airline_patterns:
+                if callsign.startswith(airline_code) and len(callsign) > 3:
+                    # Check if it has flight number pattern (airline + digits/letters)
+                    flight_number = callsign[len(airline_code):]
+                    if flight_number.isdigit() or (len(flight_number) <= 4 and flight_number.isalnum()):
+                        logger.info(f"❌ EXCLUDING AIRLINE: {callsign} is {airline_code} commercial airline")
+                        return False
+            
+            # Special Virgin Atlantic check (handles VIR25B, VIR127C patterns)
+            if callsign.startswith('VIR') and len(callsign) > 3:
+                flight_number = callsign[3:]
+                if flight_number.isdigit() or (len(flight_number) <= 4 and flight_number.isalnum()):
+                    logger.info(f"❌ EXCLUDING AIRLINE: {callsign} is Virgin Atlantic")
+                    return False
+            
             # FIRST: Check if data is real-time (exclude stale/cached data like PETRO83)
             current_time = time.time()
             last_seen = 0
@@ -826,9 +861,12 @@ class EnhancedMilitaryTracker:
                 if callsign.startswith(airline_code):
                     return 'AIRLINE'
             
-            # Special case for Virgin Atlantic (VIR followed by numbers)
-            if callsign.startswith('VIR') and len(callsign) > 3 and callsign[3:].isdigit():
-                return 'AIRLINE'
+            # Special case for Virgin Atlantic (VIR followed by numbers/letters)
+            if callsign.startswith('VIR') and len(callsign) > 3:
+                # Virgin flight numbers can be digits or alphanumeric (VIR25B, VIR300)
+                flight_number = callsign[3:]
+                if flight_number.isdigit() or (len(flight_number) <= 4 and flight_number.isalnum()):
+                    return 'AIRLINE'
             
             # CRITICAL: Check civilian airlines FIRST before military classification
             civilian_airline_codes = [
@@ -846,8 +884,9 @@ class EnhancedMilitaryTracker:
             # IMMEDIATE CHECK: If it matches airline pattern, return AIRLINE
             for airline_code in civilian_airline_codes:
                 if callsign.startswith(airline_code) and len(callsign) > 3:
-                    # Must have flight number pattern (letters + numbers)
-                    if any(c.isdigit() for c in callsign[3:]):
+                    # Flight number can be digits or alphanumeric (CSN464, VIR25B, EXS2WM)
+                    flight_number = callsign[len(airline_code):]
+                    if flight_number.isdigit() or (len(flight_number) <= 4 and flight_number.isalnum()):
                         return 'AIRLINE'
             
             # Check airline operators
@@ -872,9 +911,18 @@ class EnhancedMilitaryTracker:
                 if mil_callsign in callsign:
                     return 'MILITARY'
             
-            # Military aircraft models
+            # Military aircraft models (only if not civilian airline)
             if any(mil_type in model for mil_type in ['C-17', 'GLOBEMASTER', 'F-16', 'F-15', 'C-130', 'HERCULES']):
                 return 'MILITARY'
+            
+            # === STEP 3: CORPORATE CHECK ===
+            # Aircraft without callsigns or with weak military indicators are likely corporate
+            if not callsign or callsign == '' or len(callsign) < 3:
+                return 'CORPORATE'  # No callsign = private/corporate aircraft
+            
+            # Check for N-numbers (US private aircraft)
+            if callsign.startswith('N') and len(callsign) >= 4:
+                return 'CORPORATE'
             
             # Check military operators
             military_operators = [
@@ -985,7 +1033,7 @@ class EnhancedMilitaryTracker:
             })
         
         # Classified Operations
-        elif callsign in ['JANET', 'COPPER'] or 'CLASSIFIED' in callsign or callsign == 'Classified Operations':
+        elif callsign in ['JANET', 'COPPER'] or 'CLASSIFIED' in callsign or callsign == 'Corporate Operations':
             classification.update({
                 'operation_type': 'Classified Operations',
                 'security_level': 'Top Secret',
@@ -993,11 +1041,12 @@ class EnhancedMilitaryTracker:
                 'vip_status': 'Classified'
             })
         elif not callsign or callsign in ['', '000000', 'UNKNOWN'] or callsign.startswith('UNKNOWN_'):
+            # Aircraft without callsigns are typically corporate/private, not military
             classification.update({
-                'operation_type': 'Covert Operations',
-                'security_level': 'Classified',
-                'mission_category': 'Special Operations',
-                'vip_status': 'Classified'
+                'operation_type': 'Private Flight',
+                'security_level': 'Routine',
+                'mission_category': 'Corporate/Private',
+                'vip_status': 'Private'
             })
         
         # Combat Operations
@@ -1094,11 +1143,18 @@ class EnhancedMilitaryTracker:
                     # Only use callsign-based classification if no authentic data available
                     identification = self.classify_aircraft_type('', callsign, '')
             else:
-                # No authentic data found - use ICAO24 for tracking if available
+                # No authentic data found - use aircraft category classification
+                aircraft_category = self.classify_aircraft_category(callsign, {}, icao24)
+                category_display = {
+                    'MILITARY': 'Military Aircraft',
+                    'AIRLINE': 'Commercial Aircraft', 
+                    'CORPORATE': 'Corporate Aircraft'
+                }.get(aircraft_category, 'Aircraft')
+                
                 if icao24:
-                    identification = f"Military Aircraft (ICAO: {icao24})"
+                    identification = f"{category_display} (ICAO: {icao24})"
                 else:
-                    identification = f"Military Aircraft ({callsign})" if callsign else "Military Aircraft (Unidentified)"
+                    identification = f"{category_display} ({callsign})" if callsign else f"{category_display} (Unidentified)"
             
             # Classify operation type
             operation_classification = self.classify_operation_type(callsign, aircraft_info, icao24)
@@ -1111,7 +1167,17 @@ class EnhancedMilitaryTracker:
             
         except Exception as e:
             logger.debug(f"Error getting aircraft identification: {e}")
-            return (f"Military Aircraft (ICAO: {icao24})" if icao24 else "Military Aircraft", 
+            # Use aircraft category classification for fallback
+            aircraft_category = self.classify_aircraft_category(callsign, {}, icao24)
+            category_display = {
+                'MILITARY': 'Military Aircraft',
+                'AIRLINE': 'Commercial Aircraft',
+                'CORPORATE': 'Corporate Aircraft'
+            }.get(aircraft_category, 'Aircraft')
+            
+            fallback_id = f"{category_display} (ICAO: {icao24})" if icao24 else category_display
+            
+            return (fallback_id, 
                     'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg', 
                     {}, {}, 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Boeing_logo.svg/200px-Boeing_logo.svg.png')
     
@@ -1145,7 +1211,7 @@ class EnhancedMilitaryTracker:
         elif 'SAM' in callsign:
             return 'Special Air Mission (SAM)'
         elif 'JANET' in callsign:
-            return 'Classified Operations (JANET)'
+            return 'Corporate Operations (JANET)'
         
         # Generic military aircraft
         return 'Military Aircraft'
@@ -2152,7 +2218,7 @@ class EnhancedMilitaryTracker:
                 aircraft_data.get('icao24', '')
             )
             if not callsign:
-                callsign = 'Classified Operations'
+                callsign = 'Corporate Operations'
             
             # Determine embed color and title based on operation type
             operation_type = operation_classification.get('operation_type', 'Standard Military')
