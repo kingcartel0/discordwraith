@@ -103,27 +103,91 @@ class ComprehensiveMilitaryTracker:
         if not flight:
             return False
             
-        callsign = str(flight.get('flight', {}).get('icao', '')).upper()
-        aircraft_type = str(flight.get('aircraft', {}).get('iata', '')).upper()
-        airline = str(flight.get('airline', {}).get('name', '')).upper()
+        # Get all relevant identifiers
+        flight_data = flight.get('flight', {})
+        aircraft_data = flight.get('aircraft', {})
+        airline_data = flight.get('airline', {})
         
-        # Check callsign patterns
-        for military_call in self.military_callsigns:
-            if military_call in callsign:
+        callsign_icao = str(flight_data.get('icaoNumber', '')).upper()
+        callsign_iata = str(flight_data.get('iataNumber', '')).upper()
+        aircraft_type = str(aircraft_data.get('iataCode', '')).upper()
+        aircraft_icao = str(aircraft_data.get('icaoCode', '')).upper()
+        registration = str(aircraft_data.get('regNumber', '')).upper()
+        airline_iata = str(airline_data.get('iataCode', '')).upper()
+        airline_icao = str(airline_data.get('icaoCode', '')).upper()
+        
+        # Enhanced military detection
+        all_identifiers = [callsign_icao, callsign_iata, registration, airline_iata, airline_icao]
+        
+        # Check callsign patterns (more comprehensive)
+        for identifier in all_identifiers:
+            if identifier:
+                for military_call in self.military_callsigns:
+                    if military_call in identifier:
+                        return True
+        
+        # Check for specific military airline codes
+        military_airline_codes = {
+            'RCH': 'US Air Force', 'AMC': 'US Air Mobility Command', 'CNV': 'US Convoy',
+            'USN': 'US Navy', 'USMC': 'US Marines', 'USCG': 'US Coast Guard',
+            'RAF': 'Royal Air Force', 'RRR': 'Royal Air Force', 'RAFAIR': 'Royal Air Force',
+            'GAF': 'German Air Force', 'BAF': 'Belgian Air Force', 'FAF': 'French Air Force',
+            'FAB': 'Brazilian Air Force', 'CAF': 'Canadian Air Force', 'RCAF': 'Royal Canadian Air Force'
+        }
+        
+        for code in military_airline_codes:
+            if code in airline_icao or code in airline_iata or code in callsign_icao:
                 return True
         
-        # Check aircraft type
+        # Check aircraft type for military variants
         for military_type in self.military_aircraft_types:
-            if military_type in aircraft_type:
+            if military_type in aircraft_type or military_type in aircraft_icao:
                 return True
         
-        # Check airline for military operators
-        military_operators = ['AIR FORCE', 'NAVY', 'ARMY', 'MARINE', 'MILITARY', 'GOVERNMENT']
-        for operator in military_operators:
-            if operator in airline:
+        # Check registration patterns for military aircraft
+        military_reg_patterns = ['USAF', 'USN', 'USMC', 'USCG', 'RAF', 'GAF', 'FAB', 'CAF']
+        for pattern in military_reg_patterns:
+            if pattern in registration:
                 return True
         
+        # Check for government/military flight numbers
+        if any(num in callsign_icao for num in ['SAM', 'AF1', 'AF2', 'VIP']):
+            return True
+            
         return False
+    
+    def assess_aircraft_threat_adsb(self, aircraft: Dict) -> str:
+        """Assess threat level for ADS-B aircraft"""
+        altitude = aircraft.get('alt_baro', 0)
+        speed = aircraft.get('gs', 0)
+        callsign = str(aircraft.get('flight', '')).upper()
+        
+        # High threat indicators
+        if any(pattern in callsign for pattern in ['SAM', 'JANET', 'CONVOY']):
+            return 'HIGH'
+        elif altitude > 35000 and speed > 450:
+            return 'MEDIUM'
+        else:
+            return 'LOW'
+    
+    def classify_military_aircraft_adsb(self, aircraft: Dict) -> str:
+        """Classify military aircraft type from ADS-B data"""
+        callsign = str(aircraft.get('flight', '')).upper()
+        aircraft_type = str(aircraft.get('t', '')).upper()
+        
+        # Transport aircraft
+        if any(pattern in callsign for pattern in ['REACH', 'CNV', 'CONVOY']):
+            return 'Military Transport'
+        elif 'SAM' in callsign:
+            return 'VIP Transport'
+        elif 'JANET' in callsign:
+            return 'Classified Operations'
+        elif any(fighter in aircraft_type for fighter in ['F16', 'F15', 'F22', 'F35']):
+            return 'Fighter Aircraft'
+        elif any(bomber in aircraft_type for bomber in ['B1', 'B2', 'B52']):
+            return 'Strategic Bomber'
+        else:
+            return 'Military Aircraft'
     
     def classify_military_aircraft(self, flight: Dict) -> str:
         """Classify military aircraft type"""
@@ -227,71 +291,110 @@ class ComprehensiveMilitaryTracker:
         return flights
     
     async def get_adsb_flights(self, area_name: str, area_config: Dict) -> List[Dict]:
-        """Get flights from ADS-B Exchange API"""
+        """Get flights from paid ADS-B Exchange RapidAPI"""
         flights = []
         
         try:
             if not self.adsb_api_key:
                 logger.warning("ADS-B Exchange API key not available")
                 return flights
-            
+                
             await self.create_session()
             
-            # ADS-B Exchange API endpoint
-            url = "https://adsbexchange-com1.p.rapidapi.com/v2/lat/{lat}/lon/{lon}/dist/{dist}/".format(
-                lat=area_config['lat'],
-                lon=area_config['lon'],
-                dist=area_config['radius']
-            )
+            # Use paid RapidAPI ADS-B Exchange endpoint
+            url = f"https://adsbexchange-com1.p.rapidapi.com/v2/lat/{area_config['lat']}/lon/{area_config['lon']}/dist/{area_config['radius']}/"
             
             headers = {
                 'X-RapidAPI-Key': self.adsb_api_key,
-                'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com'
+                'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com',
+                'User-Agent': 'CARTEL Military Tracker v2.0'
             }
             
-            async with self.session.get(url, headers=headers) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    logger.info(f"ADSB API response for {area_name}: {len(data.get('aircraft', [])) if isinstance(data, dict) else 'Invalid data'}")
-                    
-                    if isinstance(data, dict) and 'aircraft' in data:
-                        for aircraft in data['aircraft']:
-                            if aircraft and isinstance(aircraft, dict):
-                                # Check if it's a military aircraft based on callsign or type
-                                callsign = str(aircraft.get('flight', '')).strip().upper()
-                                hex_code = str(aircraft.get('hex', '')).upper()
+            try:
+                async with self.session.get(url, headers=headers) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            logger.info(f"ADSB API response for {area_name}: {len(data.get('aircraft', [])) if isinstance(data, dict) else 'Invalid data'}")
+                            
+                            if isinstance(data, dict) and 'aircraft' in data:
+                                for aircraft in data['aircraft']:
+                                    if aircraft and isinstance(aircraft, dict):
+                                        # Check if aircraft is in our monitoring area first
+                                        lat = float(aircraft.get('lat', 0))
+                                        lon = float(aircraft.get('lon', 0))
+                                        
+                                        if lat != 0 and lon != 0:
+                                            distance = self.calculate_distance(
+                                                lat, lon, area_config['lat'], area_config['lon']
+                                            )
+                                            
+                                            if distance <= area_config['radius']:
+                                                # Check if it's a military aircraft
+                                                callsign = str(aircraft.get('flight', '')).strip().upper()
+                                                hex_code = str(aircraft.get('hex', '')).upper()
+                                                reg = str(aircraft.get('r', '')).upper()
+                                                aircraft_type = str(aircraft.get('t', '')).upper()
+                                                
+                                                # Enhanced military identification
+                                                is_military = False
+                                                
+                                                # Check callsign patterns
+                                                if callsign:
+                                                    for military_call in self.military_callsigns:
+                                                        if military_call in callsign:
+                                                            is_military = True
+                                                            break
+                                                
+                                                # Check aircraft type patterns
+                                                if aircraft_type:
+                                                    for mil_type in self.military_aircraft_types:
+                                                        if mil_type in aircraft_type:
+                                                            is_military = True
+                                                            break
+                                                
+                                                # Check for military registration patterns
+                                                military_reg_patterns = ['USAF', 'USN', 'USMC', 'USCG', 'RAF', 'FAB', 'CAF']
+                                                if reg:
+                                                    for pattern in military_reg_patterns:
+                                                        if pattern in reg:
+                                                            is_military = True
+                                                            break
+                                                
+                                                if is_military:
+                                                    try:
+                                                        flight_data = {
+                                                            'callsign': callsign or f"MILITARY_{hex_code}",
+                                                            'hex_code': hex_code,
+                                                            'latitude': lat,
+                                                            'longitude': lon,
+                                                            'altitude': aircraft.get('alt_baro', 0),
+                                                            'speed': aircraft.get('gs', 0),
+                                                            'track': aircraft.get('track', 0),
+                                                            'vertical_rate': aircraft.get('baro_rate', 0),
+                                                            'aircraft_type': aircraft_type or 'Unknown',
+                                                            'registration': reg or 'Unknown',
+                                                            'area': area_name,
+                                                            'threat_level': self.assess_aircraft_threat_adsb(aircraft),
+                                                            'military_type': self.classify_military_aircraft_adsb(aircraft),
+                                                            'source': 'ADS-B Exchange Free API (Real Data)',
+                                                            'detection_time': datetime.now(timezone.utc)
+                                                        }
+                                                        flights.append(flight_data)
+                                                    except Exception as e:
+                                                        logger.debug(f"Error processing ADS-B aircraft data: {e}")
+                            
+                            # If we got valid data, break out of the loop
+                            if isinstance(data, dict) and 'aircraft' in data:
+                                break
                                 
-                                # Military identification
-                                is_military = False
-                                for military_call in self.military_callsigns:
-                                    if military_call in callsign:
-                                        is_military = True
-                                        break
-                                
-                                if is_military:
-                                    try:
-                                        flight_data = {
-                                            'callsign': callsign or f"MILITARY_{hex_code}",
-                                            'hex_code': hex_code,
-                                            'latitude': float(aircraft.get('lat', 0)),
-                                            'longitude': float(aircraft.get('lon', 0)),
-                                            'altitude': aircraft.get('alt_baro', 0),
-                                            'speed': aircraft.get('gs', 0),
-                                            'track': aircraft.get('track', 0),
-                                            'vertical_rate': aircraft.get('baro_rate', 0),
-                                            'aircraft_type': aircraft.get('t', 'Unknown'),
-                                            'registration': aircraft.get('r', 'Unknown'),
-                                            'area': area_name,
-                                            'threat_level': 'MEDIUM',
-                                            'military_type': 'Military Aircraft',
-                                            'source': 'ADS-B Exchange API (Real Data)',
-                                            'detection_time': datetime.now(timezone.utc)
-                                        }
-                                        flights.append(flight_data)
-                                    except Exception as e:
-                                        logger.debug(f"Error processing ADS-B aircraft data: {e}")
-                else:
-                    logger.warning(f"ADS-B Exchange API returned status {response.status}")
+                        elif response.status == 402:
+                            logger.warning(f"ADS-B Exchange requires paid subscription for endpoint: {endpoint_url}")
+                        else:
+                            logger.warning(f"ADS-B Exchange API returned status {response.status} for {endpoint_url}")
+                            
+                except Exception as e:
+                    logger.debug(f"Error with endpoint {endpoint_url}: {e}")
+                    continue
                     
         except Exception as e:
             logger.error(f"Error fetching ADS-B data for {area_name}: {e}")
