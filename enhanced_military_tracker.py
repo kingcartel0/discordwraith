@@ -216,18 +216,69 @@ class EnhancedMilitaryTracker:
             'STEEL', 'METAL', 'GOLD', 'SILVER', 'THUNDER', 'STORM'
         ]
         
-        # Military base codes and locations
+        # Comprehensive military base codes and locations
         self.military_bases = {
-            'KADW': {'name': 'Andrews AFB', 'coords': (38.8109, -76.8671)},
-            'KEDW': {'name': 'Edwards AFB', 'coords': (34.9054, -117.8839)},
-            'KWRI': {'name': 'Wright-Patterson AFB', 'coords': (39.8289, -84.0482)},
-            'KNDZ': {'name': 'Nellis AFB', 'coords': (36.2362, -115.0342)},
-            'KLUF': {'name': 'Luke AFB', 'coords': (33.5351, -112.3830)},
-            'KDMA': {'name': 'Davis-Monthan AFB', 'coords': (32.1665, -110.8831)},
-            'KBAD': {'name': 'Barksdale AFB', 'coords': (32.5018, -93.6627)},
-            'KTIK': {'name': 'Tinker AFB', 'coords': (35.4148, -97.3861)},
-            'KOFF': {'name': 'Offutt AFB', 'coords': (41.1182, -95.9146)},
-            'KBKF': {'name': 'Buckley AFB', 'coords': (39.7016, -104.7516)}
+            # Major Air Force Bases
+            'KADW': {'name': 'Andrews AFB', 'coords': (38.8109, -76.8671), 'type': 'Air Force', 'country': 'USA'},
+            'KEDW': {'name': 'Edwards AFB', 'coords': (34.9054, -117.8839), 'type': 'Air Force', 'country': 'USA'},
+            'KWRI': {'name': 'Wright-Patterson AFB', 'coords': (39.8289, -84.0482), 'type': 'Air Force', 'country': 'USA'},
+            'KNDZ': {'name': 'Nellis AFB', 'coords': (36.2362, -115.0342), 'type': 'Air Force', 'country': 'USA'},
+            'KLUF': {'name': 'Luke AFB', 'coords': (33.5351, -112.3830), 'type': 'Air Force', 'country': 'USA'},
+            'KDMA': {'name': 'Davis-Monthan AFB', 'coords': (32.1665, -110.8831), 'type': 'Air Force', 'country': 'USA'},
+            'KBAD': {'name': 'Barksdale AFB', 'coords': (32.5018, -93.6627), 'type': 'Air Force', 'country': 'USA'},
+            'KTIK': {'name': 'Tinker AFB', 'coords': (35.4148, -97.3861), 'type': 'Air Force', 'country': 'USA'},
+            'KOFF': {'name': 'Offutt AFB', 'coords': (41.1182, -95.9146), 'type': 'Air Force', 'country': 'USA'},
+            'KBKF': {'name': 'Buckley AFB', 'coords': (39.7016, -104.7516), 'type': 'Air Force', 'country': 'USA'},
+            'KBAF': {'name': 'Westover ARB', 'coords': (42.1966, -72.5386), 'type': 'Air Force', 'country': 'USA'},
+            'KEND': {'name': 'Vance AFB', 'coords': (36.3394, -97.9172), 'type': 'Air Force', 'country': 'USA'},
+            'KRND': {'name': 'Randolph AFB', 'coords': (29.5297, -98.2789), 'type': 'Air Force', 'country': 'USA'},
+            'KSKF': {'name': 'Lackland AFB', 'coords': (29.3844, -98.5814), 'type': 'Air Force', 'country': 'USA'},
+            'KEFD': {'name': 'Ellington AFB', 'coords': (29.6073, -95.1588), 'type': 'Air Force', 'country': 'USA'},
+            'KTCM': {'name': 'McChord AFB', 'coords': (47.1378, -122.4764), 'type': 'Air Force', 'country': 'USA'},
+            'KDOV': {'name': 'Dover AFB', 'coords': (39.1295, -75.4664), 'type': 'Air Force', 'country': 'USA'},
+            'KCHA': {'name': 'Chattanooga AFB', 'coords': (35.0353, -85.2034), 'type': 'Air Force', 'country': 'USA'},
+            'KHIF': {'name': 'Hill AFB', 'coords': (41.1239, -111.9725), 'type': 'Air Force', 'country': 'USA'},
+            'KRCA': {'name': 'Ellsworth AFB', 'coords': (44.1450, -103.1037), 'type': 'Air Force', 'country': 'USA'},
+            'KSPS': {'name': 'Sheppard AFB', 'coords': (33.9888, -98.4919), 'type': 'Air Force', 'country': 'USA'},
+            
+            # Naval Air Stations
+            'KNKX': {'name': 'NAS Miramar', 'coords': (32.8673, -117.1417), 'type': 'Navy', 'country': 'USA'},
+            'KNGU': {'name': 'NAS Norfolk', 'coords': (36.9377, -76.2889), 'type': 'Navy', 'country': 'USA'},
+            'KNGZ': {'name': 'NAS Alameda', 'coords': (37.7861, -122.3186), 'type': 'Navy', 'country': 'USA'},
+            'KNHK': {'name': 'NAS Patuxent River', 'coords': (38.2859, -76.4119), 'type': 'Navy', 'country': 'USA'},
+            'KNIP': {'name': 'NAS Pensacola', 'coords': (30.4528, -87.1867), 'type': 'Navy', 'country': 'USA'},
+            'KNSE': {'name': 'NAS Whidbey Island', 'coords': (48.3517, -122.6556), 'type': 'Navy', 'country': 'USA'},
+            'KNTD': {'name': 'NAS Point Mugu', 'coords': (34.1205, -119.1197), 'type': 'Navy', 'country': 'USA'},
+            'KNBP': {'name': 'NAS Brunswick', 'coords': (43.8920, -69.9334), 'type': 'Navy', 'country': 'USA'},
+            'KNBC': {'name': 'NAS Corpus Christi', 'coords': (27.6908, -97.2908), 'type': 'Navy', 'country': 'USA'},
+            
+            # Marine Corps Air Stations
+            'KBOS': {'name': 'MCAS Beaufort', 'coords': (32.4722, -80.7233), 'type': 'Marines', 'country': 'USA'},
+            'KNKX': {'name': 'MCAS Miramar', 'coords': (32.8673, -117.1417), 'type': 'Marines', 'country': 'USA'},
+            'KNHC': {'name': 'MCAS Cherry Point', 'coords': (34.9008, -76.8806), 'type': 'Marines', 'country': 'USA'},
+            'KNUC': {'name': 'MCAS New River', 'coords': (34.7086, -77.4403), 'type': 'Marines', 'country': 'USA'},
+            'KNJK': {'name': 'MCAS Jacksonville', 'coords': (34.8286, -77.6083), 'type': 'Marines', 'country': 'USA'},
+            
+            # Army Airfields
+            'KFTY': {'name': 'Fort Liberty AAF', 'coords': (35.1314, -78.9386), 'type': 'Army', 'country': 'USA'},
+            'KLOR': {'name': 'Fort Moore AAF', 'coords': (32.3372, -84.9914), 'type': 'Army', 'country': 'USA'},
+            'KFTS': {'name': 'Fort Campbell AAF', 'coords': (36.6694, -87.4886), 'type': 'Army', 'country': 'USA'},
+            'KFRI': {'name': 'Fort Riley AAF', 'coords': (39.0555, -96.7644), 'type': 'Army', 'country': 'USA'},
+            'KLSF': {'name': 'Fort Eisenhower AAF', 'coords': (33.3697, -82.1678), 'type': 'Army', 'country': 'USA'},
+            'KPOB': {'name': 'Fort Johnson AAF', 'coords': (32.3433, -92.0372), 'type': 'Army', 'country': 'USA'},
+            
+            # International Military Bases (NATO & Allies)
+            'ETAR': {'name': 'Ramstein AB', 'coords': (49.4369, 7.6003), 'type': 'Air Force', 'country': 'Germany'},
+            'ETAD': {'name': 'Spangdahlem AB', 'coords': (49.9728, 6.6925), 'type': 'Air Force', 'country': 'Germany'},
+            'EGUN': {'name': 'RAF Mildenhall', 'coords': (52.3619, 0.4861), 'type': 'Air Force', 'country': 'UK'},
+            'EGUL': {'name': 'RAF Lakenheath', 'coords': (52.4093, 0.5608), 'type': 'Air Force', 'country': 'UK'},
+            'EGSC': {'name': 'RAF Fairford', 'coords': (51.6822, -1.7900), 'type': 'Air Force', 'country': 'UK'},
+            'EGVN': {'name': 'RAF Brize Norton', 'coords': (51.7500, -1.5836), 'type': 'Air Force', 'country': 'UK'},
+            'RJTY': {'name': 'Yokota AB', 'coords': (35.7486, 139.3481), 'type': 'Air Force', 'country': 'Japan'},
+            'RODN': {'name': 'Kadena AB', 'coords': (26.3556, 127.7678), 'type': 'Air Force', 'country': 'Japan'},
+            'OSAN': {'name': 'Osan AB', 'coords': (37.0906, 127.0297), 'type': 'Air Force', 'country': 'South Korea'},
+            'PHIK': {'name': 'Hickam AFB', 'coords': (21.3186, -157.9486), 'type': 'Air Force', 'country': 'USA'},
+            'PJUA': {'name': 'Andersen AFB', 'coords': (13.5839, 144.9306), 'type': 'Air Force', 'country': 'Guam'}
         }
         
         # Naval fleet tracking - Major military vessels
@@ -758,6 +809,92 @@ class EnhancedMilitaryTracker:
         
         return 'Active Flight'
     
+    def calculate_distance(self, lat1, lon1, lat2, lon2) -> float:
+        """Calculate distance between two coordinates in kilometers using Haversine formula"""
+        import math
+        
+        # Convert latitude and longitude from degrees to radians
+        lat1, lon1, lat2, lon2 = map(math.radians, [lat1, lon1, lat2, lon2])
+        
+        # Haversine formula
+        dlat = lat2 - lat1
+        dlon = lon2 - lon1
+        a = math.sin(dlat/2)**2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon/2)**2
+        c = 2 * math.asin(math.sqrt(a))
+        
+        # Radius of earth in kilometers
+        r = 6371
+        return c * r
+    
+    def identify_nearby_military_base(self, aircraft_lat, aircraft_lon, max_distance_km=50) -> Optional[Dict]:
+        """Identify the nearest military base to aircraft coordinates"""
+        if not aircraft_lat or not aircraft_lon:
+            return None
+        
+        try:
+            # Convert to float if needed
+            if isinstance(aircraft_lat, str):
+                aircraft_lat = float(aircraft_lat)
+            if isinstance(aircraft_lon, str):
+                aircraft_lon = float(aircraft_lon)
+        except (ValueError, TypeError):
+            return None
+        
+        nearest_base = None
+        min_distance = float('inf')
+        
+        for base_code, base_data in self.military_bases.items():
+            base_lat, base_lon = base_data['coords']
+            distance = self.calculate_distance(aircraft_lat, aircraft_lon, base_lat, base_lon)
+            
+            if distance < max_distance_km and distance < min_distance:
+                min_distance = distance
+                nearest_base = {
+                    'code': base_code,
+                    'name': base_data['name'],
+                    'type': base_data['type'],
+                    'country': base_data['country'],
+                    'distance_km': round(distance, 1)
+                }
+        
+        return nearest_base
+    
+    def determine_base_operation_type(self, aircraft_data: Dict, base_info: Dict) -> str:
+        """Determine if aircraft is departing from, arriving at, or operating near base"""
+        altitude = aircraft_data.get('baro_altitude') or aircraft_data.get('geo_altitude')
+        vertical_rate = aircraft_data.get('vertical_rate')
+        velocity = aircraft_data.get('velocity')
+        
+        try:
+            if altitude is not None:
+                altitude = float(altitude)
+            if vertical_rate is not None:
+                vertical_rate = float(vertical_rate)
+            if velocity is not None:
+                velocity = float(velocity)
+        except (ValueError, TypeError):
+            return 'operating near'
+        
+        # If very close to base (within 10km) and low altitude, likely departure/arrival
+        if base_info['distance_km'] <= 10:
+            if altitude and altitude < 3000:  # Low altitude
+                if vertical_rate and vertical_rate > 500:
+                    return 'departing from'
+                elif vertical_rate and vertical_rate < -500:
+                    return 'arriving at'
+                elif velocity and velocity < 100:  # Slow speed, likely ground operations
+                    return 'ground operations at'
+        
+        # Within 30km could be in approach/departure pattern
+        elif base_info['distance_km'] <= 30:
+            if altitude and altitude < 10000:
+                if vertical_rate and vertical_rate > 300:
+                    return 'departing from vicinity of'
+                elif vertical_rate and vertical_rate < -300:
+                    return 'approaching'
+        
+        return 'operating near'
+
     def get_geographical_area(self, lat, lon) -> str:
         """Get detailed geographical area including country, state/province from coordinates"""
         if not lat or not lon:
@@ -989,6 +1126,15 @@ class EnhancedMilitaryTracker:
                                         continue
                                         
                                     aircraft_type, aircraft_image = aircraft_identification
+                                    # Identify nearby military base
+                                    nearby_base = self.identify_nearby_military_base(state[6], state[5])
+                                    if nearby_base:
+                                        base_operation = self.determine_base_operation_type(aircraft_data, nearby_base)
+                                        aircraft_data.update({
+                                            'nearby_military_base': nearby_base,
+                                            'base_operation_type': base_operation
+                                        })
+                                    
                                     aircraft_data.update({
                                         'aircraft_type': aircraft_type,
                                         'aircraft_image': aircraft_image,
@@ -1132,6 +1278,15 @@ class EnhancedMilitaryTracker:
                                 aircraft_identification = self.identify_aircraft_type(callsign, aircraft_data)
                                 if aircraft_identification is not None:
                                     aircraft_type, aircraft_image = aircraft_identification
+                                    # Identify nearby military base
+                                    nearby_base = self.identify_nearby_military_base(aircraft.get('lat'), aircraft.get('lon'))
+                                    if nearby_base:
+                                        base_operation = self.determine_base_operation_type(aircraft_data, nearby_base)
+                                        aircraft_data.update({
+                                            'nearby_military_base': nearby_base,
+                                            'base_operation_type': base_operation
+                                        })
+                                    
                                     aircraft_data.update({
                                         'aircraft_type': aircraft_type,
                                         'aircraft_image': aircraft_image,
@@ -1142,6 +1297,15 @@ class EnhancedMilitaryTracker:
                                     logger.info(f"Added identified premium military: {callsign}")
                                 else:
                                     # Include unidentified but from premium military endpoint
+                                    # Identify nearby military base
+                                    nearby_base = self.identify_nearby_military_base(aircraft.get('lat'), aircraft.get('lon'))
+                                    if nearby_base:
+                                        base_operation = self.determine_base_operation_type(aircraft_data, nearby_base)
+                                        aircraft_data.update({
+                                            'nearby_military_base': nearby_base,
+                                            'base_operation_type': base_operation
+                                        })
+                                    
                                     aircraft_data.update({
                                         'aircraft_type': 'Military Aircraft (Premium)',
                                         'aircraft_image': 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg',
@@ -1157,6 +1321,16 @@ class EnhancedMilitaryTracker:
                                 if icao_identification:
                                     aircraft_type, aircraft_image = icao_identification
                                     geographical_area = self.get_geographical_area(aircraft.get('lat'), aircraft.get('lon'))
+                                    
+                                    # Identify nearby military base
+                                    nearby_base = self.identify_nearby_military_base(aircraft.get('lat'), aircraft.get('lon'))
+                                    if nearby_base:
+                                        base_operation = self.determine_base_operation_type(aircraft_data, nearby_base)
+                                        aircraft_data.update({
+                                            'nearby_military_base': nearby_base,
+                                            'base_operation_type': base_operation
+                                        })
+                                    
                                     aircraft_data.update({
                                         'aircraft_type': aircraft_type,
                                         'aircraft_image': aircraft_image,
@@ -1305,6 +1479,16 @@ class EnhancedMilitaryTracker:
                                     continue
                                     
                                 aircraft_type, aircraft_image = aircraft_identification
+                                
+                                # Identify nearby military base
+                                nearby_base = self.identify_nearby_military_base(live_data.get('latitude'), live_data.get('longitude'))
+                                if nearby_base:
+                                    base_operation = self.determine_base_operation_type(aircraft_data, nearby_base)
+                                    aircraft_data.update({
+                                        'nearby_military_base': nearby_base,
+                                        'base_operation_type': base_operation
+                                    })
+                                
                                 aircraft_data.update({
                                     'aircraft_type': aircraft_type,
                                     'aircraft_image': aircraft_image
@@ -1420,6 +1604,23 @@ class EnhancedMilitaryTracker:
                     name="🌍 Location",
                     value=aircraft['geographical_area'],
                     inline=True
+                )
+            
+            # Military base information
+            if aircraft.get('nearby_military_base'):
+                base_info = aircraft['nearby_military_base']
+                base_operation = aircraft.get('base_operation_type', 'operating near')
+                
+                base_text = f"{base_operation.title()} **{base_info['name']}**"
+                if base_info.get('country') and base_info['country'] != 'USA':
+                    base_text += f" ({base_info['country']})"
+                base_text += f"\n📏 Distance: {base_info['distance_km']} km"
+                base_text += f"\n🏛️ Type: {base_info['type']} Base"
+                
+                embed.add_field(
+                    name="🏗️ Military Base Activity",
+                    value=base_text,
+                    inline=False
                 )
             
             # Enhanced position with coordinates
