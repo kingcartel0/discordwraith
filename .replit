@@ -43,7 +43,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python3 comprehensive_military_tracker.py"
+args = "python3 fixed_military_tracker.py"
 
 [[workflows.workflow]]
 name = "Active Update Tracker"
