@@ -35,6 +35,19 @@ except ImportError as e:
     GLOBAL_DATABASE_AVAILABLE = False
     logger.warning(f"⚠️ Global Military Aircraft Database not available: {e}")
 
+# Import cross-reference validation system
+try:
+    from cross_reference_validator import (
+        cross_reference_validator,
+        validate_aircraft_cross_reference,
+        get_validation_summary
+    )
+    CROSS_REFERENCE_AVAILABLE = True
+    logger.info("✅ Cross-Reference Validation System loaded successfully")
+except ImportError as e:
+    CROSS_REFERENCE_AVAILABLE = False
+    logger.warning(f"⚠️ Cross-Reference Validation System not available: {e}")
+
 class EliteAircraftTracker:
     def __init__(self):
         self.bot = discord.Client(intents=discord.Intents.default())

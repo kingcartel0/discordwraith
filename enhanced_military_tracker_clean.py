@@ -68,6 +68,19 @@ except ImportError as e:
     logger = logging.getLogger(__name__)
     logger.warning(f"⚠️ Global Military Aircraft Database not available: {e}")
 
+# Import cross-reference validation system
+try:
+    from cross_reference_validator import (
+        cross_reference_validator,
+        validate_aircraft_cross_reference,
+        get_validation_summary
+    )
+    CROSS_REFERENCE_AVAILABLE = True
+    logger.info("✅ Cross-Reference Validation System loaded successfully")
+except ImportError as e:
+    CROSS_REFERENCE_AVAILABLE = False
+    logger.warning(f"⚠️ Cross-Reference Validation System not available: {e}")
+
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
@@ -1620,6 +1633,8 @@ class EnhancedMilitaryTracker:
             
             # Get comprehensive ownership information from our database
             ownership_info = {}
+            cross_ref_validation = {}
+            
             if GLOBAL_DATABASE_AVAILABLE:
                 try:
                     icao24 = aircraft_data.get('icao24', '')
@@ -1627,6 +1642,25 @@ class EnhancedMilitaryTracker:
                     ownership_info = get_aircraft_owner_info(callsign, icao24, tail_number)
                 except Exception as e:
                     logger.warning(f"Error getting ownership info: {e}")
+            
+            # Perform cross-reference validation for high-priority aircraft
+            if CROSS_REFERENCE_AVAILABLE:
+                try:
+                    # Run cross-reference validation for priority aircraft
+                    priority_patterns = ['RCH', 'SPAR', 'SAM', 'AF1', 'AF2', 'JANET', 'CNV', 'N628TS', 'N271DV', 'N887WM']
+                    if any(pattern in callsign.upper() for pattern in priority_patterns) or ownership_info.get('is_elite'):
+                        logger.info(f"🔍 Running cross-reference validation for priority aircraft: {callsign}")
+                        cross_ref_validation = await validate_aircraft_cross_reference(
+                            callsign, 
+                            aircraft_data.get('icao24', ''), 
+                            aircraft_info.get('registration', '') if aircraft_info else ''
+                        )
+                        
+                        if cross_ref_validation.get('validated'):
+                            validation_summary = get_validation_summary(cross_ref_validation)
+                            logger.info(f"✅ Cross-reference validation for {callsign}: {validation_summary}")
+                except Exception as e:
+                    logger.warning(f"Cross-reference validation failed for {callsign}: {e}")
             
             # Enhanced aircraft details with ownership information
             if aircraft_info and any(v != 'Unknown' for v in aircraft_info.values()):
@@ -1707,6 +1741,31 @@ class EnhancedMilitaryTracker:
                 f"**Mission Type:** {operation_classification.get('mission_category', 'Unknown')}\n"
                 f"**VIP Status:** {operation_classification.get('vip_status', 'Unknown')}"
             )
+            
+            # Add cross-reference validation field if available
+            if cross_ref_validation and cross_ref_validation.get('validated'):
+                sources_confirmed = cross_ref_validation.get('sources_confirmed', 0)
+                total_sources = cross_ref_validation.get('total_sources_checked', 0)
+                confidence = cross_ref_validation.get('confidence_score', 0)
+                
+                # Get data sources that confirmed the aircraft
+                confirmed_sources = []
+                for source, data in cross_ref_validation.get('cross_reference_data', {}).items():
+                    if data.get('found'):
+                        confirmed_sources.append(data.get('source', source).title())
+                
+                cross_ref_text = (
+                    f"**Sources Confirmed:** {sources_confirmed}/{total_sources}\n"
+                    f"**Confidence:** {confidence:.1%}\n"
+                    f"**Validated By:** {', '.join(confirmed_sources[:3])}\n"
+                    f"**Status:** {'✅ Authenticated' if confidence >= 0.8 else '🟡 Probable' if confidence >= 0.5 else '🔴 Unverified'}"
+                )
+                
+                embed.add_field(
+                    name="🔍 Cross-Reference Validation",
+                    value=cross_ref_text,
+                    inline=True
+                )
             
             # Add AI validation field if available
             if aircraft_data.get('ai_validation'):
