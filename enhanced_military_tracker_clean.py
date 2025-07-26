@@ -813,7 +813,7 @@ class EnhancedMilitaryTracker:
     
     def classify_aircraft_category(self, callsign: str, aircraft_info: Dict, icao24: str) -> str:
         """Classify aircraft into AIRLINE, MILITARY, or CORPORATE categories
-        CRITICAL: Airlines checked FIRST to prevent false military classifications
+        CRITICAL: Military callsigns checked FIRST to prevent legitimate military being blocked
         """
         try:
             callsign = callsign.upper().strip() if callsign else ''
@@ -821,7 +821,70 @@ class EnhancedMilitaryTracker:
             model = aircraft_info.get('model', '').upper()
             registration = aircraft_info.get('registration', '').upper()
             
-            # === STEP 1: AIRLINE CHECK (PREVENT FALSE MILITARY) ===
+            # === STEP 1: HIGH-VALUE MILITARY OPERATIONS CHECK FIRST ===
+            # CRITICAL: Prioritize fighters, refueling, medical choppers, VTOLs, royalty, international military
+            
+            # Fighter aircraft callsigns and models
+            fighter_patterns = [
+                'RAPTOR', 'VIPER', 'EAGLE', 'LIGHTNING', 'WARTHOG', 'FALCON', 'TOMCAT',
+                'HORNET', 'SUPER', 'STEALTH', 'FIGHTER', 'ATTACK', 'STRIKER', 'PHANTOM'
+            ]
+            
+            # Refueling tanker callsigns and models  
+            refueling_patterns = [
+                'SHELL', 'COPPER', 'TEXACO', 'TANKER', 'KC-135', 'KC-46', 'KC-10', 'KC-767',
+                'STRATOTANKER', 'PEGASUS', 'EXTENDER'
+            ]
+            
+            # Medical helicopters and aircraft
+            medical_patterns = [
+                'LIFEGUARD', 'MEDEVAC', 'RESCUE', 'DUSTOFF', 'PEDRO', 'ANGEL', 'MERCY',
+                'MH-65', 'MH-60', 'UH-60', 'HH-60', 'DOLPHIN', 'JAYHAWK', 'PAVE'
+            ]
+            
+            # VTOL aircraft
+            vtol_patterns = [
+                'OSPREY', 'V-22', 'HARRIER', 'AV-8', 'F-35B', 'LIGHTNING'
+            ]
+            
+            # Royal and VIP aircraft
+            royal_vip_patterns = [
+                'SAM', 'AF1', 'AF2', 'VENUS', 'CROWN', 'ROYAL', 'QUEEN', 'KING', 'PRINCE',
+                'STATE', 'GOVERNMENT', 'DIPLOMATIC', 'VIP'
+            ]
+            
+            # International military (Russian, Chinese, etc.)
+            international_military = [
+                'RFF', 'RF', 'ROSSIYA',  # Russian
+                'CCA', 'PLAAF', 'PLAN',  # Chinese
+                'JAF', 'JASDF',  # Japanese
+                'GAF', 'GAFTT', 'LUFTWAFFE',  # German
+                'COTAM', 'CTM', 'FAF',  # French
+                'RAF', 'RRR',  # UK
+                'RCAF', 'CFC',  # Canadian
+                'RAAF', 'ASY',  # Australian
+                'IAF', 'IDF',  # Israeli
+                'UAF', 'UKRAINE'  # Ukrainian
+            ]
+            
+            # Check high-value military patterns
+            all_high_value = fighter_patterns + refueling_patterns + medical_patterns + vtol_patterns + royal_vip_patterns + international_military
+            
+            for pattern in all_high_value:
+                if pattern in callsign or pattern in model or pattern in operator:
+                    return 'MILITARY'
+            
+            # Standard military callsigns
+            standard_military_callsigns = [
+                'RCH', 'REACH', 'SPAR', 'CNV', 'CONVOY', 'JANET',
+                'ARMY', 'NAVY', 'USAF', 'USCG', 'USMC'
+            ]
+            
+            for mil_callsign in standard_military_callsigns:
+                if callsign.startswith(mil_callsign) or mil_callsign in callsign:
+                    return 'MILITARY'
+            
+            # === STEP 2: AIRLINE CHECK (PREVENT FALSE MILITARY) ===
             # These are civilian airlines being misclassified as military
             civilian_airlines = [
                 'CSN', 'CES', 'CCA', 'CHH', 'CSC', 'CPA', 'CSS', 'CAO',  # Chinese airlines
@@ -911,9 +974,49 @@ class EnhancedMilitaryTracker:
                 if mil_callsign in callsign:
                     return 'MILITARY'
             
-            # Military aircraft models (only if not civilian airline)
-            if any(mil_type in model for mil_type in ['C-17', 'GLOBEMASTER', 'F-16', 'F-15', 'C-130', 'HERCULES']):
-                return 'MILITARY'
+            # === STEP 3: HIGH-VALUE MILITARY AIRCRAFT MODELS ===
+            # Fighter aircraft models
+            fighter_models = [
+                'F-16', 'F-15', 'F-22', 'F-35', 'F-18', 'F-14', 'F-4', 'F-5',
+                'FIGHTING FALCON', 'EAGLE', 'RAPTOR', 'LIGHTNING', 'HORNET', 'TOMCAT',
+                'PHANTOM', 'TIGER', 'VIPER', 'STRIKE EAGLE', 'SUPER HORNET'
+            ]
+            
+            # Refueling tanker models
+            tanker_models = [
+                'KC-135', 'KC-46', 'KC-10', 'KC-767', 'KC-30',
+                'STRATOTANKER', 'PEGASUS', 'EXTENDER', 'VOYAGER'
+            ]
+            
+            # Medical helicopter models
+            medical_helo_models = [
+                'MH-65', 'MH-60', 'UH-60', 'HH-60', 'UH-1', 'HH-1',
+                'DOLPHIN', 'JAYHAWK', 'BLACK HAWK', 'HUEY', 'PAVE HAWK'
+            ]
+            
+            # VTOL aircraft models
+            vtol_models = [
+                'V-22', 'OSPREY', 'AV-8', 'HARRIER', 'F-35B'
+            ]
+            
+            # Bomber aircraft models
+            bomber_models = [
+                'B-1', 'B-2', 'B-52', 'LANCER', 'SPIRIT', 'STRATOFORTRESS',
+                'BONE', 'BUFF', 'STEALTH BOMBER'
+            ]
+            
+            # Transport aircraft models
+            transport_models = [
+                'C-17', 'C-130', 'C-5', 'C-141', 'C-21', 'C-12', 'C-40',
+                'GLOBEMASTER', 'HERCULES', 'GALAXY', 'STARLIFTER', 'LEARJET'
+            ]
+            
+            # Check all high-value aircraft models
+            all_military_models = fighter_models + tanker_models + medical_helo_models + vtol_models + bomber_models + transport_models
+            
+            for mil_model in all_military_models:
+                if mil_model in model:
+                    return 'MILITARY'
             
             # === STEP 3: CORPORATE CHECK ===
             # Aircraft without callsigns or with weak military indicators are likely corporate
@@ -936,13 +1039,37 @@ class EnhancedMilitaryTracker:
                 if mil_op in operator:
                     return 'MILITARY'
             
-            # Check military ICAO ranges (EXCLUDING civilian airline ranges)
+            # Check military ICAO ranges (EXPANDED for international coverage)
             military_icao_ranges = [
+                # United States Military
                 'AE', 'ADF',  # US Military only (not commercial)
-                # REMOVED: C0-C7 ranges include Canadian civilian aircraft
-                # REMOVED: 78-79 ranges include Chinese civilian airlines
+                
+                # United Kingdom Military
                 '40', '41', '42', '43',  # UK Military
+                
+                # Germany Military  
                 '3C', '3D',  # German Military
+                
+                # France Military
+                '38', '39', '3A', '3B',  # French Military
+                
+                # Russia Military
+                '15', '16', '50', '51',  # Russian Military
+                
+                # China Military
+                '78', '79',  # Chinese Military (specific ranges)
+                
+                # Japan Military
+                '86', '87',  # Japanese Military
+                
+                # Israel Military
+                '73',  # Israeli Military
+                
+                # Australia Military
+                '7C',  # Australian Military
+                
+                # Canada Military (specific ranges)
+                'C0', 'C1',  # Canadian Military
             ]
             
             # Only use ICAO ranges for clearly military-only ranges
@@ -1572,11 +1699,55 @@ class EnhancedMilitaryTracker:
         
         # === CORPORATE AIRCRAFT IMAGES ===
         elif category == 'CORPORATE':
-            if 'GULFSTREAM' in manufacturer or 'GULFSTREAM' in model:
+            # Experimental/Homebuilt Aircraft (like Van's RV-10, C-GRPY)
+            if 'RV-10' in model or ('VAN' in manufacturer and 'RV' in model):
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/84/Vans_RV-10_N910RV_OshKosh_2009.jpg/1024px-Vans_RV-10_N910RV_OshKosh_2009.jpg'
+            elif 'RV-7' in model or 'RV-8' in model or 'RV-9' in model or 'RV-6' in model:
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Vans_RV-8_N208RV.jpg/1024px-Vans_RV-8_N208RV.jpg'
+            
+            # Cessna Single Engine Aircraft (NOT Citations)
+            elif 'CESSNA' in manufacturer and ('172' in model or '152' in model or '150' in model):
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Cessna_172_Skyhawk.jpg/1024px-Cessna_172_Skyhawk.jpg'
+            elif 'CESSNA' in manufacturer and ('182' in model or '180' in model or '185' in model):
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Cessna_182_Skylane.jpg/1024px-Cessna_182_Skylane.jpg'
+            elif 'CESSNA' in manufacturer and ('206' in model or '207' in model):
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Cessna_206_Stationair.jpg/1024px-Cessna_206_Stationair.jpg'
+            elif 'CESSNA' in manufacturer and ('210' in model or 'CENTURION' in model):
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d0/Cessna_210_Centurion.jpg/1024px-Cessna_210_Centurion.jpg'
+            
+            # Piper Aircraft
+            elif 'PIPER' in manufacturer and ('CHEROKEE' in model or 'PA-28' in model):
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Piper_Cherokee_PA-28.jpg/1024px-Piper_Cherokee_PA-28.jpg'
+            elif 'PIPER' in manufacturer and ('ARCHER' in model or 'WARRIOR' in model):
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Piper_Cherokee_PA-28.jpg/1024px-Piper_Cherokee_PA-28.jpg'
+            elif 'PIPER' in manufacturer and ('SARATOGA' in model or 'PA-32' in model):
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/p/p6/Piper_Saratoga_PA-32.jpg/1024px-Piper_Saratoga_PA-32.jpg'
+            
+            # Beechcraft Aircraft
+            elif 'BEECHCRAFT' in manufacturer and ('BONANZA' in model or 'V35' in model or 'A36' in model):
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1b/Beechcraft_Bonanza_V35.jpg/1024px-Beechcraft_Bonanza_V35.jpg'
+            elif 'BEECHCRAFT' in manufacturer and ('BARON' in model or 'BE55' in model):
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Beechcraft_Baron_BE55.jpg/1024px-Beechcraft_Baron_BE55.jpg'
+            
+            # Cirrus Aircraft
+            elif 'CIRRUS' in manufacturer and 'SR' in model:
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2a/Cirrus_SR22_N432CD.jpg/1024px-Cirrus_SR22_N432CD.jpg'
+            
+            # Diamond Aircraft (like DA-20, DA-40, etc.)
+            elif 'DIAMOND' in manufacturer and 'DA' in model:
+                if 'DA40' in model or 'DA-40' in model:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Diamond_DA40_Diamond_Star.jpg/1024px-Diamond_DA40_Diamond_Star.jpg'
+                elif 'DA20' in model or 'DA-20' in model:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Diamond_DA20_Katana.jpg/1024px-Diamond_DA20_Katana.jpg'
+                else:
+                    return 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d5/Diamond_DA40_Diamond_Star.jpg/1024px-Diamond_DA40_Diamond_Star.jpg'
+            
+            # Business Jets (only for actual jets)
+            elif 'GULFSTREAM' in manufacturer or 'GULFSTREAM' in model:
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Gulfstream_G650_business_jet.jpg/1024px-Gulfstream_G650_business_jet.jpg'
             elif 'BOMBARDIER' in manufacturer or 'CHALLENGER' in model or 'GLOBAL' in model:
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Bombardier_Global_Express_business_jet.jpg/1024px-Bombardier_Global_Express_business_jet.jpg'
-            elif 'CESSNA' in manufacturer or 'CITATION' in model:
+            elif 'CITATION' in model:  # Only for actual Citations, not all Cessnas
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Cessna_Citation_business_jet.jpg/1024px-Cessna_Citation_business_jet.jpg'
             elif 'LEARJET' in model or 'LEAR' in manufacturer:
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/l/l5/Learjet_45_business_jet.jpg/1024px-Learjet_45_business_jet.jpg'
@@ -1584,8 +1755,10 @@ class EnhancedMilitaryTracker:
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Dassault_Falcon_7X_business_jet.jpg/1024px-Dassault_Falcon_7X_business_jet.jpg'
             elif 'EMBRAER' in manufacturer and ('PHENOM' in model or 'LEGACY' in model):
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/Embraer_Phenom_300_business_jet.jpg/1024px-Embraer_Phenom_300_business_jet.jpg'
+            
+            # Default to generic single-engine aircraft instead of business jet
             else:
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Gulfstream_G650_business_jet.jpg/1024px-Gulfstream_G650_business_jet.jpg'
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Cessna_172_Skyhawk.jpg/1024px-Cessna_172_Skyhawk.jpg'
         
         # === MILITARY AIRCRAFT IMAGES ===
         # Use only trusted Wikipedia Commons images for authentic military aircraft
@@ -2211,12 +2384,23 @@ class EnhancedMilitaryTracker:
             
             callsign = aircraft_data.get('callsign', 'Unknown').strip()
             
+            # CRITICAL FILTER: Block all commercial airlines from notifications
+            if self.is_commercial_airline_blocked(callsign):
+                logger.info(f"❌ BLOCKING AIRLINE NOTIFICATION: {callsign}")
+                return  # Exit without sending notification
+            
             # Classify aircraft category
             aircraft_category = self.classify_aircraft_category(
                 callsign,
                 aircraft_info or {},
                 aircraft_data.get('icao24', '')
             )
+            
+            # Additional category-based filtering
+            if aircraft_category == 'AIRLINE':
+                logger.info(f"❌ CLASSIFIED AS AIRLINE: {callsign} - Not sending notification")
+                return  # Exit without sending notification
+            
             if not callsign:
                 callsign = 'Corporate Operations'
             
@@ -2243,9 +2427,16 @@ class EnhancedMilitaryTracker:
                 embed_color = 0xff0000  # Standard red
                 title_emoji = "🎯"
             
-            # Create comprehensive embed with aircraft category and enhanced styling
+            # Create comprehensive embed with proper category-based titles
+            if aircraft_category == 'MILITARY':
+                title = f"{title_emoji} MILITARY AIRCRAFT DETECTED"
+            elif aircraft_category == 'CORPORATE':
+                title = f"🛩️ CORPORATE AIRCRAFT DETECTED"
+            else:
+                title = f"✈️ AIRCRAFT DETECTED"
+            
             embed = discord.Embed(
-                title=f"{title_emoji} {aircraft_category} AIRCRAFT DETECTED",
+                title=title,
                 description=f"**{aircraft_id}**",
                 color=embed_color,
                 timestamp=datetime.now(timezone.utc)
@@ -2523,6 +2714,50 @@ class EnhancedMilitaryTracker:
             
         except Exception as e:
             logger.error(f"Error sending aircraft notification: {e}")
+    
+    def is_commercial_airline_blocked(self, callsign: str) -> bool:
+        """Master airline blocking filter to prevent false military classifications"""
+        if not callsign:
+            return False
+            
+        callsign = callsign.upper().strip()
+        
+        # CRITICAL: NEVER block military callsigns
+        military_prefixes = [
+            'RCH', 'REACH', 'SPAR', 'SAM', 'AF1', 'AF2', 'VENUS', 'JANET', 'CNV', 'CONVOY',
+            'ARMY', 'NAVY', 'USAF', 'USCG', 'USMC', 'GAF', 'RAF', 'COTAM', 'GAFTT'
+        ]
+        
+        for military_prefix in military_prefixes:
+            if callsign.startswith(military_prefix):
+                return False  # NEVER block military aircraft
+        
+        # Comprehensive airline codes that should NEVER appear as military notifications
+        blocked_airline_codes = [
+            # Chinese Airlines (Major False Positives) 
+            'CES', 'CSN', 'CCA', 'CHH', 'CSC', 'CPA', 'CSS', 'CAO', 'CSG', 'CKK', 'CBJ', 'CXA',
+            # European Airlines
+            'VIR', 'BAW', 'KLM', 'AFR', 'DLH', 'EWG', 'TUI', 'EXS', 'EZY', 'RYR', 'WZZ', 'SWR',
+            'IBE', 'SAS', 'FIN', 'AUA', 'TAP', 'MSR', 'THY',
+            # US Airlines
+            'AAL', 'UAL', 'DAL', 'SWA', 'JBU', 'ASA', 'SKW', 'FFT', 'NKS',
+            # Canadian Airlines  
+            'TSC', 'POE', 'WJA', 'ACA', 'JZA',
+            # Asian Airlines
+            'JAL', 'ANA', 'SIA', 'THA', 'QTR', 'UAE', 'ETD', 'MAS', 'GAR', 'HDA',
+            # Cargo Airlines
+            'FDX', 'UPS', 'DHL', 'GTI', 'ABX', 'ATN', 'CKS', 'CFG'
+        ]
+        
+        # Check if callsign matches airline pattern with flight number
+        for airline_code in blocked_airline_codes:
+            if callsign.startswith(airline_code) and len(callsign) > 3:
+                flight_number = callsign[len(airline_code):]
+                # Flight numbers are digits or short alphanumeric (VIR25B, CSN435, CPA812)
+                if flight_number.isdigit() or (len(flight_number) <= 4 and flight_number.isalnum()):
+                    return True
+        
+        return False
     
     async def run_monitoring_cycle(self) -> bool:
         """Run single monitoring cycle"""
