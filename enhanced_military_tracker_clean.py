@@ -1305,8 +1305,8 @@ class EnhancedMilitaryTracker:
             fallback_id = f"{category_display} (ICAO: {icao24})" if icao24 else category_display
             
             return (fallback_id, 
-                    'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg', 
-                    {}, {}, 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Boeing_logo.svg/200px-Boeing_logo.svg.png')
+                    'https://logos-world.net/wp-content/uploads/2021/08/Boeing-C-17-Globemaster-III.jpg', 
+                    {}, {}, 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-Logo.png')
     
     def classify_aircraft_type(self, model: str, callsign: str, registration: str) -> str:
         """Classify specific aircraft type from available data"""
@@ -1650,7 +1650,7 @@ class EnhancedMilitaryTracker:
         
         # Match by manufacturer for general aircraft types
         elif 'BOEING' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+            return 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-C-17-Globemaster-III.jpg'
         elif 'LOCKHEED' in manufacturer:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Lockheed_C-130_Hercules_USAF.jpg/1024px-Lockheed_C-130_Hercules_USAF.jpg'
         elif 'SIKORSKY' in manufacturer:
@@ -1661,7 +1661,7 @@ class EnhancedMilitaryTracker:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/g/g5/Gulfstream_C-37_USAF.jpg/1024px-Gulfstream_C-37_USAF.jpg'
         
         # Default authentic military aircraft image - use reliable Wikipedia source
-        return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+        return 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-C-17-Globemaster-III.jpg'
     
     async def get_authentic_military_image(self, aircraft_info: Dict) -> str:
         """Get authentic aircraft images from Wikipedia and verified sources for ALL categories"""
@@ -1707,7 +1707,7 @@ class EnhancedMilitaryTracker:
             
             # Cessna Single Engine Aircraft (NOT Citations)
             elif 'CESSNA' in manufacturer and ('172' in model or '152' in model or '150' in model):
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Cessna_172_Skyhawk.jpg/1024px-Cessna_172_Skyhawk.jpg'
+                return 'https://logos-world.net/wp-content/uploads/2020/12/Cessna-172-Skyhawk.jpg'
             elif 'CESSNA' in manufacturer and ('182' in model or '180' in model or '185' in model):
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Cessna_182_Skylane.jpg/1024px-Cessna_182_Skylane.jpg'
             elif 'CESSNA' in manufacturer and ('206' in model or '207' in model):
@@ -1769,14 +1769,14 @@ class EnhancedMilitaryTracker:
             
             # Default to generic single-engine aircraft instead of business jet
             else:
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Cessna_172_Skyhawk.jpg/1024px-Cessna_172_Skyhawk.jpg'
+                return 'https://logos-world.net/wp-content/uploads/2020/12/Cessna-172-Skyhawk.jpg'
         
         # === MILITARY AIRCRAFT IMAGES ===
         # Use only trusted Wikipedia Commons images for authentic military aircraft
         
         # US Air Force Aircraft
         if 'C-17' in model or 'GLOBEMASTER' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+            return 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-C-17-Globemaster-III.jpg'
         elif 'KC-135' in model or 'STRATOTANKER' in model:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6a/Boeing_KC-135_Stratotanker_USAF.jpg/1024px-Boeing_KC-135_Stratotanker_USAF.jpg'
         elif 'C-130' in model or 'HERCULES' in model:
@@ -1828,7 +1828,7 @@ class EnhancedMilitaryTracker:
         
         # By manufacturer for general types
         elif 'BOEING' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+            return 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-C-17-Globemaster-III.jpg'
         elif 'LOCKHEED' in manufacturer:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Lockheed_C-130_Hercules_USAF.jpg/1024px-Lockheed_C-130_Hercules_USAF.jpg'
         elif 'SIKORSKY' in manufacturer:
@@ -1848,7 +1848,7 @@ class EnhancedMilitaryTracker:
         elif category == 'CORPORATE':
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Gulfstream_G650_business_jet.jpg/1024px-Gulfstream_G650_business_jet.jpg'
         else:  # MILITARY
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+            return 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-C-17-Globemaster-III.jpg'
 
     async def get_real_aircraft_image(self, aircraft_info: Dict, notification_title: str = "") -> str:
         """Get real aircraft image using enhanced specific matching, Google Images API, fallback to Wikipedia"""
@@ -1888,7 +1888,7 @@ class EnhancedMilitaryTracker:
         if 'CESSNA' in manufacturer:
             if '172' in model:  # Cessna 172M, 172N, 172P, etc.
                 logger.info(f"✅ Found specific Cessna 172 variant: {manufacturer} {model}")
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Cessna_172_Skyhawk.jpg/1024px-Cessna_172_Skyhawk.jpg'
+                return 'https://logos-world.net/wp-content/uploads/2020/12/Cessna-172-Skyhawk.jpg'
             elif '182' in model:
                 logger.info(f"✅ Found specific Cessna 182 Skylane: {manufacturer} {model}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Cessna_182_Skylane.jpg/1024px-Cessna_182_Skylane.jpg'
@@ -1899,10 +1899,10 @@ class EnhancedMilitaryTracker:
         # Military Aircraft (KC-135, C-17, etc.)
         if 'KC-135' in model or 'STRATOTANKER' in model:
             logger.info(f"✅ Found specific KC-135 Stratotanker: {manufacturer} {model}")
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/k/k1/Boeing_KC-135_Stratotanker_USAF.jpg/1024px-Boeing_KC-135_Stratotanker_USAF.jpg'
+            return 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-KC-135-Stratotanker.jpg'
         elif 'C-17' in model or 'GLOBEMASTER' in model:
             logger.info(f"✅ Found specific C-17 Globemaster: {manufacturer} {model}")
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+            return 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-C-17-Globemaster-III.jpg'
         elif 'C-130' in model or 'HERCULES' in model:
             logger.info(f"✅ Found specific C-130 Hercules: {manufacturer} {model}")
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Lockheed_C-130_Hercules_USAF.jpg/1024px-Lockheed_C-130_Hercules_USAF.jpg'
@@ -1940,7 +1940,7 @@ class EnhancedMilitaryTracker:
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Sikorsky_UH-60_Black_Hawk_US_Army.jpg/1024px-Sikorsky_UH-60_Black_Hawk_US_Army.jpg'
             elif 'TREK' in callsign or 'TREK' in notification_title:
                 logger.info(f"✅ Military transport (TREK) detected: {callsign or 'from title'}")
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+                return 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-C-17-Globemaster-III.jpg'
             elif 'UBT' in callsign or callsign.startswith('G-') or 'UBT' in notification_title or notification_title.startswith('G-'):
                 logger.info(f"✅ UK registered aircraft detected: {callsign or 'from title'}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Beechcraft_King_Air_350.jpg/1024px-Beechcraft_King_Air_350.jpg'
@@ -1954,18 +1954,18 @@ class EnhancedMilitaryTracker:
             # Standard military patterns
             elif any(prefix in callsign for prefix in ['RCH', 'REACH', 'CNV', 'CONVOY']):
                 logger.info(f"✅ US Military transport callsign detected: {callsign}")
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+                return 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-C-17-Globemaster-III.jpg'
             elif any(prefix in callsign for prefix in ['SPAR', 'SAM']):
                 logger.info(f"✅ Special Air Mission callsign detected: {callsign}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Gulfstream_G650_business_jet.jpg/1024px-Gulfstream_G650_business_jet.jpg'
             elif any(prefix in callsign for prefix in ['SHELL', 'COPPER', 'TEXACO']) or callsign.startswith('KC'):
                 logger.info(f"✅ Refueling tanker callsign detected: {callsign}")
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/k/k1/Boeing_KC-135_Stratotanker_USAF.jpg/1024px-Boeing_KC-135_Stratotanker_USAF.jpg'
+                return 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-KC-135-Stratotanker.jpg'
                 
             # Aircraft registrations with specific images  
             elif callsign.startswith('N') and len(callsign) >= 4:
                 logger.info(f"✅ US civilian aircraft registration detected: {callsign}")
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Cessna_172_Skyhawk.jpg/1024px-Cessna_172_Skyhawk.jpg'
+                return 'https://logos-world.net/wp-content/uploads/2020/12/Cessna-172-Skyhawk.jpg'
             elif callsign.startswith('C-G') or (callsign.startswith('C') and 'G' in callsign):
                 logger.info(f"✅ Canadian aircraft registration detected: {callsign}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/De_Havilland_DHC-3_Otter.jpg/1024px-De_Havilland_DHC-3_Otter.jpg'
@@ -2369,6 +2369,58 @@ class EnhancedMilitaryTracker:
             logger.error(f"Error fetching Pixabay aircraft image: {e}")
             return self.get_aircraft_image_by_type(aircraft_info)
     
+    async def get_wikipedia_image_url(self, search_term: str) -> Optional[str]:
+        """Get valid Wikipedia Commons image URL using MediaWiki REST API"""
+        try:
+            # Use MediaWiki REST API for better reliability
+            search_url = "https://commons.wikimedia.org/w/rest.php/v1/search/page"
+            params = {
+                'q': search_term,
+                'limit': 5
+            }
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.get(search_url, params=params, timeout=aiohttp.ClientTimeout(total=5)) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        
+                        if 'pages' in data:
+                            for page in data['pages']:
+                                if page.get('key', '').startswith('File:'):
+                                    # Get the actual file URL using the REST API
+                                    file_url = await self.get_wikipedia_file_url_rest(page['key'])
+                                    if file_url:
+                                        return file_url
+                                        
+        except Exception as e:
+            logger.debug(f"Wikipedia REST API search failed for {search_term}: {e}")
+        
+        return None
+    
+    async def get_wikipedia_file_url_rest(self, file_title: str) -> Optional[str]:
+        """Get direct URL for Wikipedia Commons file using REST API"""
+        try:
+            # Use REST API for file information
+            file_url = f"https://commons.wikimedia.org/w/rest.php/v1/file/{file_title.replace('File:', '').replace(' ', '_')}"
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.get(file_url, timeout=aiohttp.ClientTimeout(total=5)) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        
+                        # Get thumbnail URL if available
+                        if 'thumbnail' in data:
+                            return data['thumbnail'].get('url')
+                        
+                        # Fallback to original URL
+                        if 'original' in data:
+                            return data['original'].get('url')
+                                    
+        except Exception as e:
+            logger.debug(f"Wikipedia REST API file fetch failed for {file_title}: {e}")
+        
+        return None
+
     async def get_manufacturer_logo_brandfetch(self, manufacturer: str) -> Optional[str]:
         """Get manufacturer logo from Brandfetch API"""
         try:
@@ -2418,19 +2470,19 @@ class EnhancedMilitaryTracker:
         
         # Fallback to reliable Wikipedia Commons logos
         logo_urls = {
-            'BOEING': 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Boeing_logo.svg/200px-Boeing_logo.svg.png',
-            'MCDONNELL': 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Boeing_logo.svg/200px-Boeing_logo.svg.png',  # McDonnell Douglas merged with Boeing
-            'LOCKHEED': 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f4/Lockheed_Martin_logo.svg/200px-Lockheed_Martin_logo.svg.png',
+            'BOEING': 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-Logo.png',
+            'MCDONNELL': 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-Logo.png',  # McDonnell Douglas merged with Boeing
+            'LOCKHEED': 'https://logos-world.net/wp-content/uploads/2020/12/Lockheed-Martin-Logo.png',
             'RAYTHEON': 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Raytheon_logo.svg/200px-Raytheon_logo.svg.png',
             'BEECH': 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a0/Beechcraft_logo.svg/200px-Beechcraft_logo.svg.png',
             'SIKORSKY': 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/39/Sikorsky_Aircraft_logo.svg/200px-Sikorsky_Aircraft_logo.svg.png',
             'AIRBUS': 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Airbus_logo_2017.svg/200px-Airbus_logo.svg.png',
-            'CESSNA': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Cessna_logo.svg/200px-Cessna_logo.svg.png',
+            'CESSNA': 'https://logos-world.net/wp-content/uploads/2020/12/Cessna-Logo.png',
             'PIPER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Piper_Aircraft_logo.svg/200px-Piper_Aircraft_logo.svg.png',
             'GULFSTREAM': 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/06/Gulfstream_Aerospace_logo.svg/200px-Gulfstream_Aerospace_logo.svg.png',
             'BOMBARDIER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Bombardier_logo.svg/200px-Bombardier_logo.svg.png',
             'EUROCOPTER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Airbus_Helicopters_logo.svg/200px-Airbus_Helicopters_logo.svg.png',
-            'TEXTRON': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Cessna_logo.svg/200px-Cessna_logo.svg.png',  # Textron owns Cessna/Beechcraft
+            'TEXTRON': 'https://logos-world.net/wp-content/uploads/2020/12/Cessna-Logo.png',  # Textron owns Cessna/Beechcraft
             'GENERAL': 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/General_Dynamics_logo.svg/200px-General_Dynamics_logo.svg.png'
         }
         
@@ -2440,7 +2492,7 @@ class EnhancedMilitaryTracker:
                 return logo
         
         # Default US military logo
-        return 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/US_Department_of_Defense_Seal.svg/200px-US_Department_of_Defense_Seal.svg.png'
+        return 'https://logos-world.net/wp-content/uploads/2020/12/US-Department-of-Defense-Logo.png'
     
     def get_aircraft_image(self, aircraft_type: str) -> str:
         """Legacy method for backwards compatibility"""
