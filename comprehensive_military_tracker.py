@@ -20,9 +20,9 @@ class AviationEdgeTracker:
 
     def __init__(self, bot):
         self.bot = bot
-        # Primary API keys - PAID accounts
-        self.aviation_edge_api_key = "afae2c-1c1119"  # Paid Aviation Edge
-        self.adsb_api_key = "77b9100810msh57e8495de7c40b4p1e1cd1jsn003e11a5caa3"  # Paid ADS-B Exchange
+        # Primary API keys - PAID accounts (from secrets)
+        self.aviation_edge_api_key = os.getenv('AVIATION_EDGE_API_KEY', "afae2c-1c1119")  # Paid Aviation Edge
+        self.adsb_api_key = os.getenv('RAPID_API_KEY', "77b9100810msh57e8495de7c40b4p1e1cd1jsn003e11a5caa3")  # Paid ADS-B Exchange
         self.base_url = "http://aviation-edge.com/v2/public"
         self.session = None
 
