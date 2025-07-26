@@ -2170,7 +2170,21 @@ class EnhancedMilitaryTracker:
                 if callsign.startswith(('N', 'G-', 'D-', 'F-', 'C-', 'VH-', 'JA', 'B-')):
                     registration = callsign
             
-            # Try Planespotters.net first (most comprehensive database)
+            # Try Scramble.nl first for military aircraft (most accurate military database)
+            if registration and self.classify_aircraft_category(callsign, aircraft_info, None) == 'MILITARY':
+                scramble_urls = [
+                    f"https://www.scramble.nl/images/mil/{registration.upper()}.jpg",
+                    f"https://www.scramble.nl/images/mil/{registration.lower()}.jpg",
+                    f"https://scramble.nl/images/aircraft/{registration.replace('-', '')}.jpg"
+                ]
+                
+                for url in scramble_urls:
+                    validated_url = await self.validate_image_url(url)
+                    if validated_url:
+                        logger.info(f"✅ Found Scramble.nl military image for {registration}: {url}")
+                        return validated_url
+            
+            # Try Planespotters.net for all aircraft (most comprehensive database)
             if registration:
                 planespotters_urls = [
                     f"https://cdn.planespotters.net/photo/250000/original/reg_{registration.replace('-', '')}_0001.jpg",
