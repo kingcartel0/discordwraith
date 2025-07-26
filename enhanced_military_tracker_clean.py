@@ -770,18 +770,134 @@ class EnhancedMilitaryTracker:
             logger.debug(f"Error validating military aircraft: {e}")
             return False
             
-            # Check for numeric military patterns (common in many countries)
-            if callsign and (callsign.startswith(('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')) or
-                           callsign.endswith(('01', '02', '03', '04', '05'))):
-                # Additional verification for numeric callsigns
-                if len(callsign) <= 6 and any(char.isdigit() for char in callsign):
-                    return True
-            
             return False
             
-        except Exception:
+        except Exception as e:
+            logger.debug(f"Error in military validation: {e}")
             return False
     
+    def classify_aircraft_category(self, callsign: str, aircraft_info: Dict, icao24: str) -> str:
+        """Classify aircraft into AIRLINE, MILITARY, or PRIVATE BUSINESS categories"""
+        try:
+            callsign = callsign.upper().strip() if callsign else ''
+            operator = aircraft_info.get('operator', '').upper()
+            model = aircraft_info.get('model', '').upper()
+            registration = aircraft_info.get('registration', '').upper()
+            
+            # === AIRLINE CLASSIFICATION ===
+            # Major commercial airline callsign prefixes
+            airline_callsigns = [
+                # US Airlines
+                'AAL', 'UAL', 'DAL', 'SWA', 'JBU', 'ASA', 'FFT', 'NKS', 'SKW',
+                # European Airlines
+                'BAW', 'KLM', 'AFR', 'DLH', 'AZA', 'IBE', 'SAS', 'FIN', 'AUA', 'TAP',
+                'EWG', 'TUI', 'RYR', 'EZY', 'WZZ', 'VLG', 'MSR', 'THY', 'SWR',
+                # Asian Airlines
+                'JAL', 'ANA', 'CES', 'CSN', 'CCA', 'CHH', 'CSC', 'CSZ', 'CUA', 'CDG',
+                'SIA', 'THA', 'MAS', 'GAR', 'CPA', 'HDA', 'AAR', 'QTR', 'UAE', 'EXY',
+                # Canadian Airlines
+                'WJA', 'ACA', 'POE', 'JZA', 'TSC', 'PAG', 'CJT',
+                # Cargo Airlines
+                'FDX', 'UPS', 'DHL', 'GTI', 'ABX', 'ATN', 'CKS', 'CFG',
+                # Other Major Airlines
+                'QFA', 'VRD', 'JTD', 'VOZ', 'VIR', 'LOG', 'BEL', 'LOT', 'CSA'
+            ]
+            
+            # Check airline patterns
+            for airline_code in airline_callsigns:
+                if callsign.startswith(airline_code):
+                    return 'AIRLINE'
+            
+            # Check airline operators
+            airline_operators = [
+                'AIRLINES', 'AIRWAYS', 'JETBLUE', 'SOUTHWEST', 'AMERICAN', 'UNITED', 'DELTA',
+                'LUFTHANSA', 'AIR FRANCE', 'BRITISH AIRWAYS', 'KLM', 'EMIRATES', 'SINGAPORE',
+                'QANTAS', 'VIRGIN', 'EASYJET', 'RYANAIR', 'WESTJET', 'AIR CANADA'
+            ]
+            
+            for airline_op in airline_operators:
+                if airline_op in operator:
+                    return 'AIRLINE'
+            
+            # === MILITARY CLASSIFICATION ===
+            # Military callsign patterns
+            military_callsigns = [
+                # US Military
+                'RCH', 'REACH', 'SPAR', 'SAM', 'AF1', 'AF2', 'CNV', 'CONVOY', 'JANET',
+                'KNIFE', 'TORCH', 'VENUS', 'DREAD', 'BLADE', 'GHOST', 'SHADOW', 'VIPER',
+                # International Military
+                'RAF', 'ASCOT', 'GAF', 'GAFTT', 'COTAM', 'AMF', 'IAM', 'FAB', 'JAF',
+                'RCAF', 'CFC', 'PLAAF', 'JASDF', 'ROKAF', 'RAAF', 'IAF', 'VVS', 'RFF'
+            ]
+            
+            for mil_callsign in military_callsigns:
+                if mil_callsign in callsign:
+                    return 'MILITARY'
+            
+            # Check military operators
+            military_operators = [
+                'US AIR FORCE', 'US NAVY', 'US ARMY', 'US MARINE', 'US COAST GUARD',
+                'ROYAL AIR FORCE', 'ROYAL NAVY', 'BRITISH ARMY', 'LUFTWAFFE', 'GERMAN AIR FORCE',
+                'FRENCH AIR FORCE', 'CANADIAN FORCES', 'AUSTRALIAN AIR FORCE', 'MILITARY',
+                'ARMED FORCES', 'DEFENSE', 'DEFENCE', 'COAST GUARD'
+            ]
+            
+            for mil_op in military_operators:
+                if mil_op in operator:
+                    return 'MILITARY'
+            
+            # Check military ICAO ranges
+            military_icao_ranges = [
+                'AE', 'ADF',  # US Military
+                'C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7',  # Canadian Military
+                '40', '41', '42', '43',  # UK Military
+                '3C', '3D',  # German Military
+                '78', '79'   # Chinese Military
+            ]
+            
+            for mil_range in military_icao_ranges:
+                if icao24.startswith(mil_range):
+                    return 'MILITARY'
+            
+            # === PRIVATE BUSINESS CLASSIFICATION ===
+            # Private business patterns (everything else that's not airline or military)
+            # Corporate aircraft typically have:
+            # - N-numbers (US private aircraft)
+            # - Private operator names
+            # - Business jet models
+            
+            # Business jet models
+            business_jet_models = [
+                'CITATION', 'LEARJET', 'CHALLENGER', 'GLOBAL', 'FALCON', 'HAWKER',
+                'GULFSTREAM', 'PHENOM', 'LEGACY', 'EMBRAER', 'BEECHJET', 'PREMIER'
+            ]
+            
+            for biz_model in business_jet_models:
+                if biz_model in model:
+                    return 'PRIVATE BUSINESS'
+            
+            # Private aircraft registrations (N-numbers for US)
+            if registration.startswith('N') and len(registration) >= 4:
+                return 'PRIVATE BUSINESS'
+            
+            # Corporate operators
+            corporate_operators = [
+                'CORP', 'CORPORATION', 'LLC', 'INC', 'HOLDINGS', 'GROUP', 'COMPANY',
+                'PRIVATE', 'EXECUTIVE', 'CHARTER', 'AVIATION', 'AIRCRAFT MANAGEMENT'
+            ]
+            
+            for corp_op in corporate_operators:
+                if corp_op in operator:
+                    return 'PRIVATE BUSINESS'
+            
+            # Default classification based on patterns
+            # If it's not clearly airline or military, assume private business
+            return 'PRIVATE BUSINESS'
+            
+        except Exception as e:
+            logger.debug(f"Error classifying aircraft category: {e}")
+            return 'UNKNOWN'
+
     def classify_operation_type(self, callsign: str, aircraft_info: Dict, icao24: str) -> Dict[str, str]:
         """Classify military operation type and security level"""
         callsign = callsign.upper().strip()
@@ -1807,6 +1923,13 @@ class EnhancedMilitaryTracker:
             aircraft_id, image_url, aircraft_info, operation_classification, manufacturer_logo = await self.get_aircraft_identification(aircraft_data)
             
             callsign = aircraft_data.get('callsign', 'Unknown').strip()
+            
+            # Classify aircraft category
+            aircraft_category = self.classify_aircraft_category(
+                callsign,
+                aircraft_info or {},
+                aircraft_data.get('icao24', '')
+            )
             if not callsign:
                 callsign = 'Classified Operations'
             
@@ -1833,9 +1956,9 @@ class EnhancedMilitaryTracker:
                 embed_color = 0xff0000  # Standard red
                 title_emoji = "🎯"
             
-            # Create comprehensive embed with aircraft image and manufacturer logo
+            # Create comprehensive embed with aircraft category and enhanced styling
             embed = discord.Embed(
-                title=f"{title_emoji} MILITARY AIRCRAFT DETECTED",
+                title=f"{title_emoji} {aircraft_category} AIRCRAFT DETECTED",
                 description=f"**{aircraft_id}**",
                 color=embed_color,
                 timestamp=datetime.now(timezone.utc)
@@ -1879,12 +2002,13 @@ class EnhancedMilitaryTracker:
                     inline=False
                 )
             
-            # Flight details with geographic info
+            # Flight details with geographic info and aircraft category
             embed.add_field(
                 name="✈️ Flight Information",
                 value=(
                     f"**Callsign:** {callsign}\n"
                     f"**ICAO24:** {aircraft_data.get('icao24', 'Unknown')}\n"
+                    f"**Category:** {aircraft_category}\n"
                     f"**Region:** {location_info['region']}\n"
                     f"**Country:** {location_info['country']}\n"
                     f"**Source:** {aircraft_data.get('source', 'OpenSky Network')}"
