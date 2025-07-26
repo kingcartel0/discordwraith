@@ -777,7 +777,7 @@ class EnhancedMilitaryTracker:
             return False
     
     def classify_aircraft_category(self, callsign: str, aircraft_info: Dict, icao24: str) -> str:
-        """Classify aircraft into AIRLINE, MILITARY, or PRIVATE BUSINESS categories"""
+        """Classify aircraft into AIRLINE, MILITARY, or CORPORATE categories"""
         try:
             callsign = callsign.upper().strip() if callsign else ''
             operator = aircraft_info.get('operator', '').upper()
@@ -865,8 +865,8 @@ class EnhancedMilitaryTracker:
                 if icao24.startswith(mil_range):
                     return 'MILITARY'
             
-            # === PRIVATE BUSINESS CLASSIFICATION ===
-            # Private business patterns (everything else that's not airline or military)
+            # === CORPORATE CLASSIFICATION ===
+            # Corporate aircraft patterns (everything else that's not airline or military)
             # Corporate aircraft typically have:
             # - N-numbers (US private aircraft)
             # - Private operator names
@@ -880,11 +880,11 @@ class EnhancedMilitaryTracker:
             
             for biz_model in business_jet_models:
                 if biz_model in model:
-                    return 'PRIVATE BUSINESS'
+                    return 'CORPORATE'
             
             # Private aircraft registrations (N-numbers for US)
             if registration.startswith('N') and len(registration) >= 4:
-                return 'PRIVATE BUSINESS'
+                return 'CORPORATE'
             
             # Corporate operators
             corporate_operators = [
@@ -894,11 +894,11 @@ class EnhancedMilitaryTracker:
             
             for corp_op in corporate_operators:
                 if corp_op in operator:
-                    return 'PRIVATE BUSINESS'
+                    return 'CORPORATE'
             
             # Default classification based on patterns
-            # If it's not clearly airline or military, assume private business
-            return 'PRIVATE BUSINESS'
+            # If it's not clearly airline or military, assume corporate
+            return 'CORPORATE'
             
         except Exception as e:
             logger.debug(f"Error classifying aircraft category: {e}")
