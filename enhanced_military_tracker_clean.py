@@ -776,6 +776,19 @@ class EnhancedMilitaryTracker:
             # Find nearby military base
             nearby_base = self.find_nearby_military_base(lat, lon) if lat and lon else None
             
+            # Add military base information if found
+            if nearby_base:
+                embed.add_field(
+                    name="🏛️ Nearby Military Base",
+                    value=(
+                        f"**Base:** {nearby_base['name']}\n"
+                        f"**Distance:** {nearby_base['distance_km']} km\n"
+                        f"**Type:** {nearby_base['type']}\n"
+                        f"**Country:** {nearby_base['country']}"
+                    ),
+                    inline=True
+                )
+            
             # Flight details with geographic info
             embed.add_field(
                 name="✈️ Flight Information",
