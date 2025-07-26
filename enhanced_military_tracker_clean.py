@@ -335,9 +335,9 @@ class EnhancedMilitaryTracker:
                     logger.debug(f"No valid timestamp found for {callsign} - excluding as potentially stale")
                     return False
             
-            # Exclude aircraft not seen in last 5 minutes (300 seconds) - prevents HIRE88/PETRO83 type stale data
+            # Exclude aircraft not seen in last 3 minutes (180 seconds) - prevents stale data like 16-6500/HIRE88/PETRO83
             time_since_seen = current_time - last_seen
-            if time_since_seen > 300:
+            if time_since_seen > 180:
                 logger.debug(f"Aircraft {callsign} last seen {time_since_seen:.0f} seconds ago - excluding as stale")
                 return False
             
@@ -350,8 +350,22 @@ class EnhancedMilitaryTracker:
                 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO', 'FOXTROT',
                 'GRZLY',  # Exclude GRZLY aircraft as they show stale data
                 'PETRO',  # Exclude PETRO aircraft (PETRO83 landed years ago)
-                'HIRE'    # Exclude HIRE aircraft (HIRE88 landed over 21 hours ago)
+                'HIRE',   # Exclude HIRE aircraft (HIRE88 landed over 21 hours ago)
+                '16-6500' # Exclude 16-6500 aircraft (landed over 3 months ago)
             ]
+            
+            # Additional stale aircraft patterns (aircraft that haven't flown recently)
+            stale_patterns = [
+                '16-6500',  # Specific tail number - landed over 3 months ago
+                'HIRE88',   # Specific callsign - landed over 21 hours ago
+                'PETRO83',  # Specific callsign - landed years ago
+            ]
+            
+            # Check for stale patterns
+            for stale_pattern in stale_patterns:
+                if stale_pattern in callsign or stale_pattern in aircraft_data.get('registration', ''):
+                    logger.debug(f"Excluding stale aircraft: {callsign} contains {stale_pattern}")
+                    return False
             
             for fake_pattern in fake_test_patterns:
                 if fake_pattern in callsign:
