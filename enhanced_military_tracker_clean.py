@@ -593,6 +593,215 @@ class EnhancedMilitaryTracker:
         except Exception as e:
             logger.debug(f"Error in military detection: {e}")
             return False
+    
+    async def run_monitoring_cycle(self) -> bool:
+        """Run one complete monitoring cycle and send notifications"""
+        try:
+            detected_aircraft = []
+            
+            # Get all aircraft data from multiple sources
+            all_aircraft = await self.get_all_aircraft_data()
+            
+            for aircraft in all_aircraft:
+                if self.is_military_aircraft(aircraft):
+                    # Get additional aircraft details
+                    manufacturer = aircraft.get('manufacturer', 'Unknown')
+                    model = aircraft.get('model', 'Unknown Aircraft')
+                    callsign = aircraft.get('callsign', 'UNKNOWN')
+                    
+                    # Create Discord notification
+                    await self.send_aircraft_notification(aircraft, manufacturer, model, callsign)
+                    detected_aircraft.append(aircraft)
+            
+            logger.info(f"Monitoring cycle complete - {len(detected_aircraft)} military aircraft detected")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error in monitoring cycle: {e}")
+            return False
+    
+    async def get_all_aircraft_data(self) -> List[Dict]:
+        """Get aircraft data from all sources"""
+        all_aircraft = []
+        
+        try:
+            # Use OpenSky Network as primary source
+            async with aiohttp.ClientSession() as session:
+                async with session.get(self.opensky_api_url) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        if data and 'states' in data and data['states']:
+                            for state in data['states']:
+                                if len(state) >= 17:
+                                    aircraft = {
+                                        'icao24': state[0],
+                                        'callsign': str(state[1]).strip() if state[1] else '',
+                                        'latitude': state[6],
+                                        'longitude': state[5],
+                                        'altitude': state[7],
+                                        'velocity': state[9],
+                                        'heading': state[10],
+                                        'vertical_rate': state[11],
+                                        'last_seen': state[4]
+                                    }
+                                    
+                                    # Add manufacturer and model from database lookup
+                                    aircraft.update(self.get_aircraft_details_from_db(aircraft['icao24']))
+                                    all_aircraft.append(aircraft)
+            
+        except Exception as e:
+            logger.error(f"Error getting aircraft data: {e}")
+        
+        return all_aircraft
+    
+    def get_aircraft_details_from_db(self, icao24: str) -> Dict:
+        """Get aircraft details from our 20k aircraft database"""
+        try:
+            import sqlite3
+            
+            with sqlite3.connect("worlds_largest_aircraft_database.db") as conn:
+                cursor = conn.cursor()
+                
+                cursor.execute("""
+                    SELECT manufacturer, model, category, registration 
+                    FROM aircraft_registry 
+                    WHERE UPPER(icao24) = ? OR UPPER(registration) = ?
+                    LIMIT 1
+                """, (icao24.upper(), icao24.upper()))
+                
+                result = cursor.fetchone()
+                if result:
+                    return {
+                        'manufacturer': result[0] or 'Unknown',
+                        'model': result[1] or 'Unknown Aircraft',
+                        'category': result[2] or 'Unknown',
+                        'registration': result[3] or icao24
+                    }
+        except Exception as e:
+            logger.debug(f"Database lookup error for {icao24}: {e}")
+        
+        return {
+            'manufacturer': 'Unknown',
+            'model': 'Unknown Aircraft', 
+            'category': 'Unknown',
+            'registration': icao24
+        }
+    
+    async def send_aircraft_notification(self, aircraft: Dict, manufacturer: str, model: str, callsign: str):
+        """Send Discord notification with database images"""
+        try:
+            # Get aircraft image from database or generate with Gemini
+            aircraft_image = self.get_database_aircraft_image(manufacturer, model, callsign)
+            manufacturer_logo = self.get_database_manufacturer_logo(manufacturer)
+            
+            # Create Discord embed
+            embed = discord.Embed(
+                title="🚁 MILITARY AIRCRAFT DETECTED",
+                description=f"**{manufacturer} {model}**",
+                color=0xff0000,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            # Add aircraft details
+            embed.add_field(
+                name="📡 Aircraft Information",
+                value=(
+                    f"**Callsign:** {callsign}\n"
+                    f"**Registration:** {aircraft.get('registration', 'Unknown')}\n"
+                    f"**Manufacturer:** {manufacturer}\n"
+                    f"**Model:** {model}\n"
+                    f"**Category:** {aircraft.get('category', 'Military')}"
+                ),
+                inline=False
+            )
+            
+            # Add flight data
+            lat = aircraft.get('latitude', 0)
+            lon = aircraft.get('longitude', 0)
+            alt = aircraft.get('altitude', 0)
+            
+            embed.add_field(
+                name="🗺️ Flight Data", 
+                value=(
+                    f"**Location:** {lat:.4f}, {lon:.4f}\n"
+                    f"**Altitude:** {alt:,} ft\n"
+                    f"**Speed:** {aircraft.get('velocity', 0):.0f} kts\n"
+                    f"**Heading:** {aircraft.get('heading', 0):.0f}°"
+                ),
+                inline=True
+            )
+            
+            # Set aircraft image
+            if aircraft_image:
+                if aircraft_image.startswith('http'):
+                    embed.set_image(url=aircraft_image)
+                else:
+                    # Handle local generated images
+                    embed.set_image(url=f"attachment://{aircraft_image.split('/')[-1]}")
+            
+            # Set manufacturer logo as thumbnail
+            if manufacturer_logo:
+                if manufacturer_logo.startswith('http'):
+                    embed.set_thumbnail(url=manufacturer_logo)
+                else:
+                    embed.set_thumbnail(url=f"attachment://{manufacturer_logo.split('/')[-1]}")
+            
+            # Send to Discord channel
+            guild = self.bot.get_guild(872042429472178208)
+            if guild:
+                channel = guild.get_channel(1398434597968019547)  # vessel-tracking
+                if channel:
+                    files = []
+                    
+                    # Attach local images if needed
+                    if aircraft_image and not aircraft_image.startswith('http'):
+                        try:
+                            files.append(discord.File(aircraft_image, filename=aircraft_image.split('/')[-1]))
+                        except:
+                            pass
+                    
+                    if manufacturer_logo and not manufacturer_logo.startswith('http'):
+                        try:
+                            files.append(discord.File(manufacturer_logo, filename=manufacturer_logo.split('/')[-1]))
+                        except:
+                            pass
+                    
+                    if files:
+                        await channel.send(embed=embed, files=files)
+                    else:
+                        await channel.send(embed=embed)
+                    
+                    logger.info(f"Sent notification for {manufacturer} {model} ({callsign})")
+        
+        except Exception as e:
+            logger.error(f"Error sending notification: {e}")
+
+    def get_database_manufacturer_logo(self, manufacturer: str) -> str:
+        """Get manufacturer logo from database or generate with Gemini"""
+        try:
+            import sqlite3
+            
+            # Try database first
+            with sqlite3.connect("worlds_largest_aircraft_database.db") as conn:
+                cursor = conn.cursor()
+                
+                cursor.execute("""
+                    SELECT image_url FROM aircraft_registry 
+                    WHERE UPPER(manufacturer) = ?
+                    AND image_url LIKE '%logo%' OR image_url LIKE '%emblem%'
+                    LIMIT 1
+                """, (manufacturer.upper(),))
+                
+                result = cursor.fetchone()
+                if result and result[0]:
+                    return result[0]
+            
+            # Generate with Gemini if not found
+            return self.generate_manufacturer_logo_with_gemini(manufacturer)
+            
+        except Exception as e:
+            logger.error(f"Logo lookup error: {e}")
+            return self.generate_manufacturer_logo_with_gemini(manufacturer)
 
     def get_database_aircraft_image(self, manufacturer: str, model: str, callsign: str = "") -> str:
         """Get aircraft image from 20k aircraft database or generate with Gemini"""
@@ -756,3 +965,84 @@ class EnhancedMilitaryTracker:
         except Exception as e:
             logger.error(f"Gemini logo generation error: {e}")
             return ""
+
+async def run_enhanced_tracker():
+    """Run the enhanced military tracker"""
+    logger.info("🚀 Starting Enhanced Military Flight Tracker with FAA Registry...")
+    
+    try:
+        # Set up Discord intents
+        intents = discord.Intents.default()
+        intents.message_content = True
+        intents.guilds = True
+        
+        bot = discord.Client(intents=intents)
+        
+        @bot.event
+        async def on_ready():
+            logger.info(f"✈️ Enhanced Military Tracker connected as {bot.user}")
+            
+            # Initialize tracker
+            tracker = EnhancedMilitaryTracker(bot)
+            
+            # Send startup notification
+            guild = bot.get_guild(872042429472178208)
+            if guild:
+                channel = guild.get_channel(1328948377810894858)  # council-decrees
+                if channel:
+                    embed = discord.Embed(
+                        title="✈️ Enhanced Military Tracker Online",
+                        description="Real-time monitoring with FAA Registry & Traffic Database integration",
+                        color=0x2f3136
+                    )
+                    embed.add_field(
+                        name="🎯 Enhanced Capabilities",
+                        value=(
+                            "• Authentic FAA aircraft registration data\n"
+                            "• Traffic library aircraft database\n"
+                            "• OpenSky Network integration\n"
+                            "• ADS-B Exchange premium access\n"
+                            "• Specific aircraft model identification\n"
+                            "• C-17, A-10, KC-135 detection"
+                        ),
+                        inline=False
+                    )
+                    embed.add_field(
+                        name="⏰ Monitoring Interval",
+                        value="Every 2 minutes",
+                        inline=True
+                    )
+                    await channel.send(embed=embed)
+            
+            # Main monitoring loop
+            rate_limit_count = 0
+            
+            while True:
+                try:
+                    success = await tracker.run_monitoring_cycle()
+                    
+                    if success:
+                        rate_limit_count = 0
+                        await asyncio.sleep(120)  # 2-minute interval
+                    else:
+                        rate_limit_count += 1
+                        delay = min(300, 60 * (2 ** min(rate_limit_count, 4)))
+                        logger.info(f"Rate limited, waiting {delay}s before retry")
+                        await asyncio.sleep(delay)
+                        
+                except Exception as e:
+                    logger.error(f"Error in monitoring loop: {e}")
+                    await asyncio.sleep(120)
+        
+        # Run bot
+        bot_token = os.getenv('DISCORD_BOT_TOKEN')
+        if bot_token:
+            await bot.start(bot_token)
+        else:
+            logger.error("DISCORD_BOT_TOKEN not found")
+        
+    except Exception as e:
+        logger.error(f"Error in enhanced military tracker: {e}")
+
+if __name__ == "__main__":
+    asyncio.run(run_enhanced_tracker())
