@@ -1339,7 +1339,7 @@ class EnhancedMilitaryTracker:
             # Classify operation type
             operation_classification = self.classify_operation_type(callsign, aircraft_info, icao24)
             
-            # Use simple, reliable image system
+            # FORCE USE OF SIMPLE IMAGE SYSTEM ONLY - NO RANDOM IMAGES
             if SIMPLE_IMAGES_AVAILABLE:
                 image_url = simple_images.get_aircraft_image(
                     manufacturer=aircraft_info.get('manufacturer', ''),
@@ -1348,11 +1348,12 @@ class EnhancedMilitaryTracker:
                     category='MILITARY'
                 )
                 manufacturer_logo = simple_images.get_manufacturer_logo(aircraft_info.get('manufacturer', ''))
-                logger.info(f"✅ Using simple image system: {image_url}")
+                logger.info(f"✅ FORCED simple image system: {image_url}")
             else:
-                # Fallback to old system
-                image_url = await self.get_real_aircraft_image(aircraft_info, identification)
-                manufacturer_logo = await self.get_manufacturer_logo(aircraft_info)
+                # Use static military defaults - NO SEARCH FUNCTIONS
+                image_url = 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg'
+                manufacturer_logo = 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4f/Boeing_logo.svg/200px-Boeing_logo.svg.png'
+                logger.info(f"✅ Using static fallback image: {image_url}")
             
             # Save to persistence system for future use
             if PERSISTENCE_AVAILABLE:
@@ -1939,6 +1940,8 @@ class EnhancedMilitaryTracker:
             return 'https://logos-world.net/wp-content/uploads/2021/08/Boeing-C-17-Globemaster-III.jpg'
 
     async def get_real_aircraft_image(self, aircraft_info: Dict, notification_title: str = "") -> str:
+        """DISABLED - Use simple image system only"""
+        return 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/14/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg'
         """Get real aircraft image using enhanced specific matching, Google Images API, fallback to Wikipedia"""
         manufacturer = aircraft_info.get('manufacturer', '').upper()
         model = aircraft_info.get('model', '').upper()
