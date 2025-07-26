@@ -703,9 +703,18 @@ class EnhancedMilitaryTracker:
         elif callsign.startswith(('RCH', 'CNV', 'KNIFE', 'SENTRY', 'BARON')):
             return ('Military Operations Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
         
-        # Government/military agency aircraft by registration prefix
-        elif aircraft_data and aircraft_data.get('icao24'):
-            icao24 = aircraft_data['icao24'].upper()
+        # If we have aircraft data, try to extract specific type from any available data
+        elif aircraft_data:
+            # Check if we have registration data that might contain aircraft type
+            for key in ['registration', 'reg', 'tail_number']:
+                if aircraft_data.get(key):
+                    reg_data = str(aircraft_data[key])
+                    # Look for military registration patterns with aircraft types
+                    if any(ac_type in reg_data.upper() for ac_type in ['C-17', 'C-130', 'F-16', 'F-15', 'UH-60', 'AH-64']):
+                        return (f"Military Aircraft ({reg_data})", 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
+            
+            # Government/military agency aircraft by registration prefix as fallback
+            icao24 = aircraft_data.get('icao24', '').upper()
             if icao24.startswith(('AE', 'ADF', 'AE0', 'AE1', 'AE2')):  # US Military ranges
                 return ('US Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg')
         
@@ -1391,6 +1400,7 @@ class EnhancedMilitaryTracker:
                                             'base_operation_type': base_operation
                                         })
                                     
+                                    # Use the specific aircraft type from ICAO identification instead of generic
                                     aircraft_data.update({
                                         'aircraft_type': aircraft_type,
                                         'aircraft_image': aircraft_image,
@@ -1481,6 +1491,97 @@ class EnhancedMilitaryTracker:
         
         return military_aircraft
     
+    async def check_aviation_edge(self) -> List[Dict]:
+        """Check Aviation Edge API for military flights"""
+        military_aircraft = []
+        
+        if not os.getenv('AVIATION_EDGE_API_KEY'):
+            logger.debug("Aviation Edge API key not configured")
+            return military_aircraft
+        
+        try:
+            session = await self.get_session()
+            
+            # Aviation Edge real-time flights endpoint
+            url = f"http://aviation-edge.com/v2/public/flights?key={os.getenv('AVIATION_EDGE_API_KEY')}&limit=1000"
+            
+            timeout = aiohttp.ClientTimeout(total=30)
+            async with session.get(url, timeout=timeout) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    for flight in data:
+                        flight_iata = flight.get('flight', {}).get('iataNumber', '')
+                        flight_icao = flight.get('flight', {}).get('icaoNumber', '')
+                        aircraft_icao24 = flight.get('aircraft', {}).get('icao24', '')
+                        
+                        # Check if this is a military flight by callsign or aircraft registration
+                        if (self.is_military_callsign(flight_iata) or 
+                            self.is_military_callsign(flight_icao) or
+                            (aircraft_icao24 and aircraft_icao24.upper().startswith(('AE', 'ADF')))):
+                            
+                            callsign = flight_icao if flight_icao else flight_iata
+                            if not callsign:
+                                continue
+                                
+                            # Get position data
+                            geography = flight.get('geography', {})
+                            if not geography.get('latitude') or not geography.get('longitude'):
+                                continue
+                                
+                            aircraft_data = {
+                                'icao24': aircraft_icao24,
+                                'callsign': callsign.strip(),
+                                'latitude': float(geography.get('latitude', 0)),
+                                'longitude': float(geography.get('longitude', 0)),
+                                'baro_altitude': geography.get('altitude'),
+                                'velocity': geography.get('speed'),
+                                'true_track': geography.get('direction'),
+                                'source': 'Aviation Edge',
+                                'departure_airport': flight.get('departure', {}).get('icaoCode'),
+                                'arrival_airport': flight.get('arrival', {}).get('icaoCode'),
+                                'aircraft_type_code': flight.get('aircraft', {}).get('iataCode'),
+                                'aircraft_registration': flight.get('aircraft', {}).get('regNumber'),
+                                'airline': flight.get('airline', {}).get('name', '')
+                            }
+                            
+                            # Enhanced aircraft identification using Aviation Edge data
+                            aircraft_type, aircraft_image = self.identify_aircraft_type(callsign, aircraft_data)
+                            
+                            # If Aviation Edge provides specific aircraft info, use it
+                            if flight.get('aircraft', {}).get('modelText'):
+                                aircraft_type = flight['aircraft']['modelText']
+                                if aircraft_data.get('airline'):
+                                    aircraft_type += f" ({aircraft_data['airline']})"
+                            
+                            aircraft_data.update({
+                                'aircraft_type': aircraft_type,
+                                'aircraft_image': aircraft_image,
+                                'flight_status': 'Military Operations',
+                                'geographical_area': self.get_geographical_area(
+                                    aircraft_data['latitude'], 
+                                    aircraft_data['longitude']
+                                )
+                            })
+                            
+                            military_aircraft.append(aircraft_data)
+                    
+                    logger.info(f"Aviation Edge: Found {len(military_aircraft)} military aircraft")
+                    
+                elif response.status == 429:
+                    logger.warning("Aviation Edge rate limited")
+                    return military_aircraft
+                elif response.status == 403:
+                    logger.warning("Aviation Edge API key invalid or expired")
+                    return military_aircraft
+                else:
+                    logger.warning(f"Aviation Edge API returned status {response.status}")
+                    
+        except Exception as e:
+            logger.error(f"Error checking Aviation Edge: {e}")
+        
+        return military_aircraft
+
     async def check_aviation_stack(self) -> List[Dict]:
         """Check Aviation Stack API for military flights"""
         military_aircraft = []
@@ -1935,8 +2036,13 @@ class EnhancedMilitaryTracker:
                     logger.info(f"FlightRadar24: {len(fr24_aircraft)} detections")
             
             elif api_cycle == 2:
-                # Placeholder for future expansion
-                pass
+                # Check Aviation Edge API if available
+                if os.getenv('AVIATION_EDGE_API_KEY'):
+                    aviation_edge_aircraft = await self.check_aviation_edge()
+                    if aviation_edge_aircraft is not None:
+                        successful_requests += 1
+                        all_detections.extend(aviation_edge_aircraft)
+                        logger.info(f"Aviation Edge: {len(aviation_edge_aircraft)} detections")
             
             elif api_cycle == 3:
                 # Placeholder for future expansion
