@@ -1892,17 +1892,19 @@ class EnhancedMilitaryTracker:
                 inline=True
             )
             
+            # DISABLED: Ownership information causing false billionaire attribution to military aircraft
             # Get comprehensive ownership information from our database
             ownership_info = {}
             cross_ref_validation = {}
             
-            if GLOBAL_DATABASE_AVAILABLE:
-                try:
-                    icao24 = aircraft_data.get('icao24', '')
-                    tail_number = aircraft_info.get('registration', '') if aircraft_info else ''
-                    ownership_info = get_aircraft_owner_info(callsign, icao24, tail_number)
-                except Exception as e:
-                    logger.warning(f"Error getting ownership info: {e}")
+            # DISABLED: This was causing military aircraft to show false ownership by Elon Musk and other billionaires
+            # if GLOBAL_DATABASE_AVAILABLE:
+            #     try:
+            #         icao24 = aircraft_data.get('icao24', '')
+            #         tail_number = aircraft_info.get('registration', '') if aircraft_info else ''
+            #         ownership_info = get_aircraft_owner_info(callsign, icao24, tail_number)
+            #     except Exception as e:
+            #         logger.warning(f"Error getting ownership info: {e}")
             
             # Perform cross-reference validation for high-priority aircraft
             if CROSS_REFERENCE_AVAILABLE:
