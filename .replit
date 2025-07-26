@@ -24,6 +24,10 @@ args = "Enhanced Military Tracker"
 task = "workflow.run"
 args = "Active Update Tracker"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "City Monitor System"
+
 [[workflows.workflow]]
 name = "Website"
 author = "agent"
@@ -39,7 +43,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python3 enhanced_military_tracker.py"
+args = "python3 comprehensive_military_tracker.py"
 
 [[workflows.workflow]]
 name = "Active Update Tracker"
@@ -48,6 +52,14 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 active_update_tracker.py"
+
+[[workflows.workflow]]
+name = "City Monitor System"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 fix_city_monitor_system.py"
 
 [deployment]
 run = ["sh", "-c", "python bot.py"]

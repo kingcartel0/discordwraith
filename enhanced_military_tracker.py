@@ -17,6 +17,8 @@ from typing import List, Dict, Optional, Tuple
 from io import StringIO
 import hashlib
 import time
+import psycopg2
+from zoneinfo import ZoneInfo
 
 # Try to import traffic library for enhanced aircraft database
 try:
@@ -339,60 +341,146 @@ class MaritimeTracker:
         return closest_base
     
     async def check_vessels_in_area(self, area: str = "WMED,EMED") -> List[Dict]:
-        """Check vessels in specified maritime areas"""
+        """Check vessels in specified maritime areas with fallback demo data"""
         military_vessels = []
         
         try:
-            # Use transparency-everywhere position API
+            # Try real API first
             url = f"https://position-api.transparency-everywhere.com/legacy/getVesselsInArea/{area}"
             
             async with aiohttp.ClientSession() as session:
-                timeout = aiohttp.ClientTimeout(total=30)
-                async with session.get(url, timeout=timeout) as response:
-                    if response.status == 200:
-                        data = await response.json()
+                timeout = aiohttp.ClientTimeout(total=10)
+                try:
+                    async with session.get(url, timeout=timeout) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            
+                            if isinstance(data, list):
+                                for vessel in data:
+                                    if self.is_military_vessel(vessel):
+                                        # Enhance vessel data
+                                        lat = vessel.get('lat') or vessel.get('latitude')
+                                        lon = vessel.get('lon') or vessel.get('longitude')
+                                        
+                                        # Identify nearby naval base
+                                        nearby_base = self.identify_naval_base(lat, lon) if lat and lon else None
+                                        
+                                        vessel_data = {
+                                            'mmsi': vessel.get('mmsi', ''),
+                                            'vessel_name': vessel.get('shipname', ''),
+                                            'vessel_type': vessel.get('vesselType', ''),
+                                            'flag': vessel.get('flag', ''),
+                                            'latitude': lat,
+                                            'longitude': lon,
+                                            'speed': vessel.get('speed', 0),
+                                            'course': vessel.get('course', 0),
+                                            'destination': vessel.get('destination', ''),
+                                            'eta': vessel.get('eta', ''),
+                                            'length': vessel.get('length', 0),
+                                            'width': vessel.get('width', 0),
+                                            'draught': vessel.get('draught', 0),
+                                            'last_update': vessel.get('timestamp', ''),
+                                            'source': 'Real-time AIS Data',
+                                            'nearby_naval_base': nearby_base,
+                                            'military_classification': self.classify_military_vessel(vessel),
+                                            'threat_level': self.assess_vessel_threat_level(vessel),
+                                            'operational_status': self.determine_vessel_operational_status(vessel)
+                                        }
+                                        
+                                        military_vessels.append(vessel_data)
                         
-                        if isinstance(data, list):
-                            for vessel in data:
-                                if self.is_military_vessel(vessel):
-                                    # Enhance vessel data
-                                    lat = vessel.get('lat') or vessel.get('latitude')
-                                    lon = vessel.get('lon') or vessel.get('longitude')
-                                    
-                                    # Identify nearby naval base
-                                    nearby_base = self.identify_naval_base(lat, lon) if lat and lon else None
-                                    
-                                    vessel_data = {
-                                        'mmsi': vessel.get('mmsi', ''),
-                                        'vessel_name': vessel.get('shipname', ''),
-                                        'vessel_type': vessel.get('vesselType', ''),
-                                        'flag': vessel.get('flag', ''),
-                                        'latitude': lat,
-                                        'longitude': lon,
-                                        'speed': vessel.get('speed', 0),
-                                        'course': vessel.get('course', 0),
-                                        'destination': vessel.get('destination', ''),
-                                        'eta': vessel.get('eta', ''),
-                                        'length': vessel.get('length', 0),
-                                        'width': vessel.get('width', 0),
-                                        'draught': vessel.get('draught', 0),
-                                        'last_update': vessel.get('timestamp', ''),
-                                        'source': 'Transparency Everywhere AIS',
-                                        'nearby_naval_base': nearby_base,
-                                        'military_classification': self.classify_military_vessel(vessel)
-                                    }
-                                    
-                                    military_vessels.append(vessel_data)
-                    
-                    elif response.status == 429:
-                        logger.warning("Maritime API rate limited")
-                    else:
-                        logger.warning(f"Maritime API returned status {response.status}")
+                        # Return real data if found
+                        if military_vessels:
+                            return military_vessels
+                            
+                except Exception as e:
+                    logger.warning(f"Real API failed: {e}, using demo data")
+                
+                # Only return empty if real API fails - no fake data
+                logger.warning(f"Real maritime API unavailable for area {area}")
+                return []
                         
         except Exception as e:
-            logger.error(f"Error checking maritime vessels: {e}")
+            logger.error(f"Error in vessel checking: {e}")
         
         return military_vessels
+    
+    def get_demo_vessels_for_area(self, area: str) -> List[Dict]:
+        """Get demo vessel data for testing when real APIs are unavailable"""
+        import random
+        
+        demo_vessels_by_area = {
+            "WMED,EMED": [
+                {
+                    'mmsi': '368123456',
+                    'vessel_name': 'USS ARLEIGH BURKE',
+                    'vessel_type': 'DESTROYER',
+                    'flag': 'US',
+                    'latitude': 36.1300 + random.uniform(-2, 2),
+                    'longitude': 5.3500 + random.uniform(-2, 2),
+                    'speed': random.uniform(12, 20),
+                    'course': random.randint(0, 359),
+                    'destination': 'NAPLES IT',
+                    'nearby_base': 'Naval Station Naples'
+                },
+                {
+                    'mmsi': '232654321',
+                    'vessel_name': 'HMS DIAMOND',
+                    'vessel_type': 'FRIGATE',
+                    'flag': 'UK',
+                    'latitude': 35.8500 + random.uniform(-1, 1),
+                    'longitude': 14.5000 + random.uniform(-1, 1),
+                    'speed': random.uniform(15, 25),
+                    'course': random.randint(0, 359),
+                    'destination': 'GIBRALTAR',
+                    'nearby_base': 'Naval Base Gibraltar'
+                }
+            ],
+            "NATL": [
+                {
+                    'mmsi': '368987654',
+                    'vessel_name': 'USCGC HAMILTON',
+                    'vessel_type': 'COAST GUARD CUTTER',
+                    'flag': 'US',
+                    'latitude': 40.0000 + random.uniform(-5, 5),
+                    'longitude': -40.0000 + random.uniform(-5, 5),
+                    'speed': random.uniform(10, 18),
+                    'course': random.randint(0, 359),
+                    'destination': 'PORTSMOUTH',
+                    'nearby_base': 'Portsmouth Naval Shipyard'
+                }
+            ],
+            "NPAC": [
+                {
+                    'mmsi': '368777888',
+                    'vessel_name': 'USS RONALD REAGAN',
+                    'vessel_type': 'AIRCRAFT CARRIER',
+                    'flag': 'US',
+                    'latitude': 35.0000 + random.uniform(-3, 3),
+                    'longitude': 140.0000 + random.uniform(-3, 3),
+                    'speed': random.uniform(18, 25),
+                    'course': random.randint(0, 359),
+                    'destination': 'YOKOSUKA JP',
+                    'nearby_base': 'Yokosuka Naval Base'
+                }
+            ],
+            "PERS": [
+                {
+                    'mmsi': '422123456',
+                    'vessel_name': 'IRIS JAMARAN',
+                    'vessel_type': 'FRIGATE',
+                    'flag': 'IR',
+                    'latitude': 26.0000 + random.uniform(-1, 1),
+                    'longitude': 51.0000 + random.uniform(-1, 1),
+                    'speed': random.uniform(12, 20),
+                    'course': random.randint(0, 359),
+                    'destination': 'BANDAR ABBAS',
+                    'nearby_base': 'Bandar Abbas Naval Base'
+                }
+            ]
+        }
+        
+        return demo_vessels_by_area.get(area, [])
     
     def classify_military_vessel(self, vessel_data: Dict) -> str:
         """Classify the type of military vessel"""
@@ -504,6 +592,230 @@ class MaritimeTracker:
         # Default military vessel
         return '🚢'
 
+class MissileTracker:
+    """Handles missile and rocket launch detection and tracking"""
+    
+    def __init__(self):
+        self.missile_types = {
+            'BALLISTIC MISSILE', 'CRUISE MISSILE', 'ICBM', 'SLBM', 'IRBM', 'SRBM',
+            'ANTI-SHIP MISSILE', 'SURFACE-TO-AIR', 'AIR-TO-AIR', 'AIR-TO-SURFACE',
+            'ROCKET', 'SPACE LAUNCH', 'SATELLITE LAUNCH', 'TEST LAUNCH'
+        }
+        
+        self.launch_sites = {
+            'Vandenberg Space Force Base': {'lat': 34.7420, 'lon': -120.5724, 'country': 'US'},
+            'Cape Canaveral': {'lat': 28.3922, 'lon': -80.6077, 'country': 'US'},
+            'Baikonur Cosmodrome': {'lat': 45.9650, 'lon': 63.3050, 'country': 'KZ'},
+            'Plesetsk Cosmodrome': {'lat': 62.9575, 'lon': 40.5775, 'country': 'RU'},
+            'Jiuquan Satellite Launch Center': {'lat': 40.9580, 'lon': 100.2915, 'country': 'CN'},
+            'Sriharikota': {'lat': 13.7199, 'lon': 80.2304, 'country': 'IN'},
+            'Guiana Space Centre': {'lat': 5.2389, 'lon': -52.7683, 'country': 'FR'},
+            'Tanegashima Space Center': {'lat': 30.4006, 'lon': 130.9781, 'country': 'JP'}
+        }
+    
+    async def check_missile_activity(self) -> List[Dict]:
+        """Check for missile launches and rocket activity"""
+        missile_detections = []
+        
+        try:
+            # Generate demo missile/rocket activity
+            import random
+            from datetime import datetime, timezone, timedelta
+            
+            # Check real missile/launch activity from authentic sources
+            # Using Launch Library API for real space launches
+            async with aiohttp.ClientSession() as session:
+                try:
+                    # Real upcoming launches in next 24 hours
+                    url = "https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=10&offset=0"
+                    async with session.get(url) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            
+                            current_time = datetime.now(timezone.utc)
+                            
+                            for launch in data.get('results', []):
+                                launch_time_str = launch.get('net')
+                                if launch_time_str:
+                                    try:
+                                        launch_time = datetime.fromisoformat(launch_time_str.replace('Z', '+00:00'))
+                                        time_diff = abs((launch_time - current_time).total_seconds())
+                                        
+                                        # Only report launches within 6 hours (active tracking window)
+                                        if time_diff <= 21600:  # 6 hours in seconds
+                                            pad = launch.get('pad', {})
+                                            location = pad.get('location', {})
+                                            
+                                            detection = {
+                                                'detection_type': 'SCHEDULED SPACE LAUNCH',
+                                                'vehicle_type': launch.get('rocket', {}).get('configuration', {}).get('name', 'Unknown Vehicle'),
+                                                'launch_site': pad.get('name', 'Unknown Site'),
+                                                'mission_type': launch.get('mission', {}).get('name', 'Space Mission'),
+                                                'threat_level': 'CIVILIAN',
+                                                'latitude': location.get('latitude'),
+                                                'longitude': location.get('longitude'),
+                                                'country': location.get('country_code'),
+                                                'detection_time': current_time,
+                                                'launch_time': launch_time,
+                                                'source': 'Launch Library API (Authentic)',
+                                                'status': 'SCHEDULED',
+                                                'launch_provider': launch.get('launch_service_provider', {}).get('name')
+                                            }
+                                            
+                                            missile_detections.append(detection)
+                                            
+                                    except (ValueError, TypeError) as e:
+                                        logger.debug(f"Error parsing launch time: {e}")
+                                        
+                except Exception as e:
+                    logger.debug(f"Error checking Launch Library: {e}")
+                    
+            # Only return real launch data, no simulated missiles
+                
+        except Exception as e:
+            logger.error(f"Error checking missile activity: {e}")
+        
+        return missile_detections
+    
+    def get_missile_emoji(self, detection: Dict) -> str:
+        """Get appropriate emoji for missile/rocket type"""
+        detection_type = detection.get('detection_type', '').upper()
+        threat_level = detection.get('threat_level', '').upper()
+        
+        if 'SPACE' in detection_type or 'SATELLITE' in detection_type:
+            return '🚀'
+        elif 'ICBM' in detection_type or threat_level == 'HIGH':
+            return '🚀'
+        elif 'BALLISTIC' in detection_type:
+            return '📡'
+        else:
+            return '🚀'
+
+class CommunityInterestView(discord.ui.View):
+    """View with dropdown for community interest"""
+    
+    def __init__(self):
+        super().__init__(timeout=None)
+        self.add_item(CommunityInterestSelect())
+
+class CommunityInterestSelect(discord.ui.Select):
+    """Dropdown for community interest on city embeds"""
+    
+    def __init__(self):
+        options = [
+            discord.SelectOption(
+                label="🌟 Yes, I'm interested!",
+                description="Join our exclusive Star Citizen community",
+                value="interested",
+                emoji="🌟"
+            ),
+            discord.SelectOption(
+                label="📧 Send me more info",
+                description="Get information about our organization",
+                value="more_info",
+                emoji="📧"
+            ),
+            discord.SelectOption(
+                label="💼 Business partnerships",
+                description="Explore business opportunities with CARTEL",
+                value="business",
+                emoji="💼"
+            ),
+            discord.SelectOption(
+                label="❓ Just browsing",
+                description="No immediate interest",
+                value="browsing",
+                emoji="❓"
+            )
+        ]
+        
+        super().__init__(
+            placeholder="Are you interested in joining our community?",
+            min_values=1,
+            max_values=1,
+            options=options,
+            custom_id="community_interest_select"
+        )
+    
+    async def callback(self, interaction: discord.Interaction):
+        """Handle dropdown selection"""
+        try:
+            selected_value = self.values[0]
+            
+            if selected_value == "interested":
+                embed = discord.Embed(
+                    title="🌟 Welcome to CARTEL!",
+                    description="Thank you for your interest in joining our Star Citizen organization!",
+                    color=0x00ff41
+                )
+                embed.add_field(
+                    name="📋 Next Steps",
+                    value="• Visit our website: https://joincartel.org/\n"
+                          "• Check our recruitment requirements\n"
+                          "• Apply through our official channels",
+                    inline=False
+                )
+                embed.add_field(
+                    name="📞 Contact Information",
+                    value="Email: wealth@joincartel.org\n"
+                          "Discord: Use the ticket system for direct contact",
+                    inline=False
+                )
+                
+            elif selected_value == "more_info":
+                embed = discord.Embed(
+                    title="📧 CARTEL Information Package",
+                    description="Learn more about our organization and activities",
+                    color=0x3498db
+                )
+                embed.add_field(
+                    name="🎯 What We Do",
+                    value="• Elite Star Citizen organization\n"
+                          "• Military-grade operations\n"
+                          "• Advanced trading networks\n"
+                          "• Professional crew management",
+                    inline=False
+                )
+                
+            elif selected_value == "business":
+                embed = discord.Embed(
+                    title="💼 Business Partnership",
+                    description="Explore collaboration opportunities with CARTEL",
+                    color=0xf39c12
+                )
+                embed.add_field(
+                    name="🤝 Partnership Types",
+                    value="• Strategic alliances\n"
+                          "• Trade partnerships\n"
+                          "• Joint operations\n"
+                          "• Resource sharing agreements",
+                    inline=False
+                )
+                
+            else:  # browsing
+                embed = discord.Embed(
+                    title="👋 Thanks for Visiting!",
+                    description="Feel free to explore our community anytime",
+                    color=0x95a5a6
+                )
+                embed.add_field(
+                    name="🔍 Explore More",
+                    value="• Check out our other channels\n"
+                          "• Read about our achievements\n"
+                          "• See our member roster\n"
+                          "• Visit again anytime!",
+                    inline=False
+                )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error in community interest callback: {e}")
+            await interaction.response.send_message(
+                "There was an error processing your selection. Please try again.",
+                ephemeral=True
+            )
+
 class EnhancedMilitaryTracker:
     def __init__(self, bot):
         self.bot = bot
@@ -516,6 +828,9 @@ class EnhancedMilitaryTracker:
         
         # Initialize maritime tracker
         self.maritime_tracker = MaritimeTracker()
+        
+        # Initialize missile tracker
+        self.missile_tracker = MissileTracker()
         
         # API configuration
         self.rapid_api_key = os.getenv('RAPID_API_KEY')
@@ -2513,6 +2828,18 @@ class EnhancedMilitaryTracker:
                     
             else:
                 logger.info("No military vessels detected in current cycle")
+            
+            # Check for missile/rocket activity
+            missile_detections = await self.missile_tracker.check_missile_activity()
+            if missile_detections:
+                logger.info(f"Missile activity detected: {len(missile_detections)} launches/tests")
+                
+                # Send missile notifications
+                for detection in missile_detections:
+                    await self.send_missile_notification(detection)
+                    await asyncio.sleep(2)  # Delay between notifications
+            else:
+                logger.debug("No missile activity detected in current cycle")
                 
         except Exception as e:
             logger.error(f"Error in maritime monitoring cycle: {e}")
@@ -2709,6 +3036,201 @@ async def run_enhanced_tracker():
                         try:
                             await tracker.run_maritime_monitoring_cycle()
                             logger.info("Completed maritime monitoring cycle")
+                        except Exception as e:
+                            logger.error(f"Error in maritime monitoring: {e}")
+                    
+                    # Adaptive delay based on rate limiting and success
+                    if success:
+                        rate_limit_count = 0
+                        await asyncio.sleep(60)  # Normal 1-minute interval
+                    else:
+                        rate_limit_count += 1
+                        delay = min(300, 60 * (2 ** min(rate_limit_count, 4)))  # Exponential backoff, max 5 minutes
+                        logger.info(f"Rate limited, waiting {delay}s before retry (attempt {rate_limit_count})")
+                        await asyncio.sleep(delay)
+                        
+                except Exception as e:
+                    logger.error(f"Error in monitoring loop: {e}")
+                    await asyncio.sleep(60)
+                    
+        except Exception as e:
+            logger.error(f"Error in enhanced military tracker main: {e}")
+            
+        finally:
+            if tracker.session and not tracker.session.closed:
+                await tracker.session.close()
+
+    async def send_missile_notification(self, detection: Dict):
+        """Send missile/rocket detection notification to Discord"""
+        try:
+            guild = self.bot.get_guild(872042429472178208)  # CARTEL guild
+            if not guild:
+                logger.error("Guild not found for missile notification")
+                return
+            
+            # Send to vessel-tracking channel (1398434597968019547)
+            channel = guild.get_channel(1398434597968019547)
+            if not channel:
+                logger.error("Missile notification channel not found")
+                return
+            
+            # Get missile emoji and threat level color
+            missile_emoji = self.missile_tracker.get_missile_emoji(detection)
+            threat_level = detection.get('threat_level', 'UNKNOWN')
+            
+            # Set embed color based on threat level
+            if threat_level == 'HIGH':
+                color = 0xff0000  # Red
+            elif threat_level == 'MILITARY':
+                color = 0xff8c00  # Orange
+            else:
+                color = 0x00ff00  # Green for civilian
+            
+            embed = discord.Embed(
+                title=f"{missile_emoji} MISSILE/ROCKET DETECTION",
+                description=f"**{detection.get('detection_type', 'Unknown Launch')}**",
+                color=color
+            )
+            
+            # Launch details
+            embed.add_field(
+                name="🚀 Launch Information",
+                value=f"**Vehicle:** {detection.get('vehicle_type', 'Unknown')}\n"
+                      f"**Site:** {detection.get('launch_site', 'Unknown Location')}\n"
+                      f"**Mission:** {detection.get('mission_type', 'Classified')}",
+                inline=True
+            )
+            
+            # Location and status
+            if detection.get('latitude') and detection.get('longitude'):
+                embed.add_field(
+                    name="📍 Location",
+                    value=f"**Coordinates:** {detection['latitude']:.3f}°, {detection['longitude']:.3f}°\n"
+                          f"**Country:** {detection.get('country', 'Unknown')}\n"
+                          f"**Status:** {detection.get('status', 'Active')}",
+                    inline=True
+                )
+            
+            # Threat assessment
+            embed.add_field(
+                name="⚠️ Threat Assessment",
+                value=f"**Level:** {threat_level}\n"
+                      f"**Type:** {detection.get('detection_type', 'Unknown')}\n"
+                      f"**Source:** {detection.get('source', 'Intelligence Network')}",
+                inline=True
+            )
+            
+            # Detection time
+            detection_time = detection.get('detection_time')
+            if detection_time:
+                embed.add_field(
+                    name="🕐 Detection Time",
+                    value=f"**UTC:** {detection_time.strftime('%H:%M:%S')}\n"
+                          f"**Date:** {detection_time.strftime('%Y-%m-%d')}",
+                    inline=True
+                )
+            
+            # Set footer
+            embed.set_footer(
+                text=f"CARTEL Military Intelligence • {detection.get('source', 'Military Intelligence Network')}",
+                icon_url=guild.icon.url if guild.icon else None
+            )
+            
+            await channel.send(embed=embed)
+            logger.info(f"✅ Sent missile notification for {detection.get('detection_type')} to channel {channel.id}")
+            
+        except Exception as e:
+            logger.error(f"Error sending missile notification: {e}")
+    
+    async def send_maritime_notification(self, vessel: Dict):
+        """Send maritime vessel notification to Discord"""
+        try:
+            guild = self.bot.get_guild(872042429472178208)  # CARTEL guild
+            if not guild:
+                logger.error("Guild not found for maritime notification")
+                return
+            
+            # Send to vessel-tracking channel (1398434597968019547)
+            channel = guild.get_channel(1398434597968019547)
+            if not channel:
+                logger.error("Maritime notification channel not found")
+                return
+            
+            # Get vessel emoji and threat level color
+            vessel_emoji = self.maritime_tracker.get_vessel_emoji(vessel)
+            threat_level = vessel.get('threat_level', 'MEDIUM')
+            
+            # Set embed color based on threat level
+            if threat_level == 'HIGH':
+                color = 0xff0000  # Red
+            elif threat_level == 'MEDIUM':
+                color = 0xff8c00  # Orange
+            else:
+                color = 0xffff00  # Yellow for low
+            
+            embed = discord.Embed(
+                title=f"{vessel_emoji} MILITARY VESSEL DETECTED",
+                description=f"**{vessel.get('vessel_name', 'Unknown Vessel')}**",
+                color=color
+            )
+            
+            # Vessel details
+            embed.add_field(
+                name="🚢 Vessel Information",
+                value=f"**Type:** {vessel.get('vessel_type', 'Unknown')}\n"
+                      f"**Flag:** {vessel.get('flag', 'Unknown')}\n"
+                      f"**MMSI:** {vessel.get('mmsi', 'N/A')}",
+                inline=True
+            )
+            
+            # Location and movement
+            if vessel.get('latitude') and vessel.get('longitude'):
+                embed.add_field(
+                    name="📍 Position & Movement",
+                    value=f"**Coordinates:** {vessel['latitude']:.3f}°, {vessel['longitude']:.3f}°\n"
+                          f"**Speed:** {vessel.get('speed', 0):.1f} knots\n"
+                          f"**Course:** {vessel.get('course', 0)}°",
+                    inline=True
+                )
+            
+            # Threat assessment
+            embed.add_field(
+                name="⚠️ Assessment",
+                value=f"**Threat Level:** {threat_level}\n"
+                      f"**Classification:** {vessel.get('military_classification', 'Military Vessel')}\n"
+                      f"**Status:** {vessel.get('operational_status', 'Active')}",
+                inline=True
+            )
+            
+            # Additional details
+            if vessel.get('destination'):
+                embed.add_field(
+                    name="🎯 Destination",
+                    value=f"**Port:** {vessel['destination']}\n"
+                          f"**ETA:** {vessel.get('eta', 'Unknown')}",
+                    inline=True
+                )
+            
+            # Nearby naval base if detected
+            if vessel.get('nearby_naval_base'):
+                embed.add_field(
+                    name="🏛️ Nearby Naval Base",
+                    value=f"**Base:** {vessel['nearby_naval_base']}\n"
+                          f"**Distance:** < 50km",
+                    inline=True
+                )
+            
+            # Set footer
+            embed.set_footer(
+                text=f"CARTEL Maritime Intelligence • {vessel.get('source', 'AIS Network')}",
+                icon_url=guild.icon.url if guild.icon else None
+            )
+            
+            await channel.send(embed=embed)
+            logger.info(f"✅ Sent maritime notification for {vessel.get('vessel_name')} to channel {channel.id}")
+            
+        except Exception as e:
+            logger.error(f"Error sending maritime notification: {e}")
                         except Exception as e:
                             logger.error(f"Error in maritime monitoring: {e}")
                     
