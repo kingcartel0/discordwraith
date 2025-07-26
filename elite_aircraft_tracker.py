@@ -15,6 +15,15 @@ from typing import Dict, List, Optional, Set, Tuple
 import os
 from datetime import datetime, timezone
 
+# Google Gemini imports
+try:
+    from google import genai
+    from google.genai import types
+    GEMINI_AVAILABLE = True
+except ImportError:
+    GEMINI_AVAILABLE = False
+    logging.warning("Google Gemini not available for image generation")
+
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
@@ -216,6 +225,174 @@ class EliteAircraftTracker:
         except Exception as e:
             logger.debug(f"Value tier classification error: {e}")
             return "STANDARD"
+    
+    async def run_monitoring_cycle(self) -> bool:
+        """Run one complete elite aircraft monitoring cycle"""
+        try:
+            detected_aircraft = []
+            
+            # Get elite aircraft data
+            all_aircraft = await self.get_elite_aircraft_data()
+            
+            for aircraft in all_aircraft:
+                if self.is_elite_aircraft(aircraft):
+                    # Get aircraft details from our elite database
+                    elite_info = self.get_elite_aircraft_info(aircraft.get('registration', ''))
+                    
+                    if elite_info:
+                        # Create Discord notification with images
+                        await self.send_elite_aircraft_notification(aircraft, elite_info)
+                        detected_aircraft.append(aircraft)
+            
+            logger.info(f"Elite monitoring cycle complete - {len(detected_aircraft)} elite aircraft detected")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error in elite monitoring cycle: {e}")
+            return False
+    
+    async def get_elite_aircraft_data(self) -> List[Dict]:
+        """Get aircraft data for elite aircraft monitoring"""
+        all_aircraft = []
+        
+        try:
+            # Use OpenSky Network for aircraft data
+            async with self.session.get("https://opensky-network.org/api/states/all") as response:
+                if response.status == 200:
+                    data = await response.json()
+                    if data and 'states' in data and data['states']:
+                        for state in data['states']:
+                            if len(state) >= 17:
+                                aircraft = {
+                                    'icao24': state[0],
+                                    'callsign': str(state[1]).strip() if state[1] else '',
+                                    'registration': state[0],  # Use ICAO as registration fallback
+                                    'latitude': state[6],
+                                    'longitude': state[5],
+                                    'altitude': state[7],
+                                    'velocity': state[9],
+                                    'heading': state[10],
+                                    'vertical_rate': state[11],
+                                    'last_seen': state[4]
+                                }
+                                all_aircraft.append(aircraft)
+        
+        except Exception as e:
+            logger.error(f"Error getting elite aircraft data: {e}")
+        
+        return all_aircraft
+    
+    def is_elite_aircraft(self, aircraft: Dict) -> bool:
+        """Check if aircraft belongs to elite owners"""
+        try:
+            registration = aircraft.get('registration', '').upper()
+            icao24 = aircraft.get('icao24', '').upper()
+            
+            # Check against our elite aircraft database
+            return registration in self.elite_aircraft or icao24 in self.elite_aircraft
+        
+        except Exception as e:
+            logger.debug(f"Error checking elite aircraft: {e}")
+            return False
+    
+    def get_elite_aircraft_info(self, registration: str) -> Optional[Dict]:
+        """Get elite aircraft information from our database"""
+        return self.elite_aircraft.get(registration.upper())
+    
+    async def send_elite_aircraft_notification(self, aircraft: Dict, elite_info: Dict):
+        """Send Discord notification for elite aircraft with images"""
+        try:
+            owner = elite_info.get('owner', 'Unknown Owner')
+            aircraft_type = elite_info.get('type', 'Unknown Aircraft')
+            company = elite_info.get('company', '')
+            value = elite_info.get('value', '')
+            category = elite_info.get('category', 'Elite Aircraft')
+            
+            # Parse manufacturer and model from type
+            manufacturer = aircraft_type.split()[0] if aircraft_type else 'Unknown'
+            model = ' '.join(aircraft_type.split()[1:]) if len(aircraft_type.split()) > 1 else aircraft_type
+            
+            # Get aircraft image from database with Gemini fallback
+            aircraft_image = self.get_database_aircraft_image(manufacturer, model)
+            
+            # Create Discord embed
+            embed = discord.Embed(
+                title="🛩️ ELITE AIRCRAFT DETECTED",
+                description=f"**{aircraft_type}**",
+                color=0x00ff00,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            # Add owner information
+            embed.add_field(
+                name="👤 Owner Information",
+                value=(
+                    f"**Owner:** {owner}\n"
+                    f"**Company:** {company}\n"
+                    f"**Category:** {category}\n"
+                    f"**Aircraft Value:** {value}"
+                ),
+                inline=False
+            )
+            
+            # Add aircraft details
+            embed.add_field(
+                name="✈️ Aircraft Details",
+                value=(
+                    f"**Registration:** {aircraft.get('registration', 'Unknown')}\n"
+                    f"**Type:** {aircraft_type}\n"
+                    f"**Value Tier:** {self.get_aircraft_value_tier(value)}"
+                ),
+                inline=True
+            )
+            
+            # Add flight data
+            lat = aircraft.get('latitude', 0)
+            lon = aircraft.get('longitude', 0)
+            alt = aircraft.get('altitude', 0)
+            
+            embed.add_field(
+                name="🗺️ Flight Data",
+                value=(
+                    f"**Location:** {lat:.4f}, {lon:.4f}\n"
+                    f"**Altitude:** {alt:,} ft\n"
+                    f"**Speed:** {aircraft.get('velocity', 0):.0f} kts\n"
+                    f"**Heading:** {aircraft.get('heading', 0):.0f}°"
+                ),
+                inline=True
+            )
+            
+            # Set aircraft image from database or Gemini
+            if aircraft_image:
+                if aircraft_image.startswith('http'):
+                    embed.set_image(url=aircraft_image)
+                else:
+                    embed.set_image(url=f"attachment://{aircraft_image.split('/')[-1]}")
+            
+            # Send to Discord
+            if hasattr(self, 'bot') and self.bot:
+                guild = self.bot.get_guild(872042429472178208)
+                if guild:
+                    channel = guild.get_channel(1398434597968019547)  # vessel-tracking
+                    if channel:
+                        files = []
+                        
+                        # Attach local images if needed
+                        if aircraft_image and not aircraft_image.startswith('http'):
+                            try:
+                                files.append(discord.File(aircraft_image, filename=aircraft_image.split('/')[-1]))
+                            except:
+                                pass
+                        
+                        if files:
+                            await channel.send(embed=embed, files=files)
+                        else:
+                            await channel.send(embed=embed)
+                        
+                        logger.info(f"Sent elite notification for {owner}'s {aircraft_type}")
+        
+        except Exception as e:
+            logger.error(f"Error sending elite notification: {e}")
 
     def get_database_aircraft_image(self, manufacturer: str, model: str, callsign: str = "") -> str:
         """Get aircraft image from 20k aircraft database or generate with Gemini"""
@@ -379,3 +556,75 @@ class EliteAircraftTracker:
         except Exception as e:
             logger.error(f"Gemini logo generation error: {e}")
             return ""
+
+async def run_elite_tracker():
+    """Run the elite aircraft tracker"""
+    logger.info("🚀 Starting Elite Aircraft Tracker...")
+    
+    try:
+        # Set up Discord intents
+        intents = discord.Intents.default()
+        intents.message_content = True
+        intents.guilds = True
+        
+        bot = discord.Client(intents=intents)
+        
+        @bot.event
+        async def on_ready():
+            logger.info(f"🛩️ Elite Aircraft Tracker connected as {bot.user}")
+            
+            # Initialize tracker
+            tracker = EliteAircraftTracker()
+            tracker.bot = bot  # Add bot reference
+            await tracker.create_session()
+            
+            # Send startup notification
+            guild = bot.get_guild(872042429472178208)
+            if guild:
+                channel = guild.get_channel(1328948377810894858)  # council-decrees
+                if channel:
+                    embed = discord.Embed(
+                        title="🛩️ Elite Aircraft Tracker Online",
+                        description="Monitoring billionaire and VIP aircraft worldwide",
+                        color=0x00ff00
+                    )
+                    embed.add_field(
+                        name="🎯 Tracking Capabilities",
+                        value=(
+                            "• Elon Musk's fleet (N628TS Gulfstream)\n"
+                            "• Jeff Bezos aircraft\n"
+                            "• Bill Gates private jets\n"
+                            "• Celebrity & CEO aircraft\n"
+                            "• Royal family aircraft\n"
+                            "• 20,000+ aircraft database integration"
+                        ),
+                        inline=False
+                    )
+                    await channel.send(embed=embed)
+            
+            # Main monitoring loop  
+            while True:
+                try:
+                    success = await tracker.run_monitoring_cycle()
+                    
+                    if success:
+                        await asyncio.sleep(300)  # 5-minute interval for elite aircraft
+                    else:
+                        await asyncio.sleep(600)  # 10-minute interval on failure
+                        
+                except Exception as e:
+                    logger.error(f"Error in elite monitoring loop: {e}")
+                    await asyncio.sleep(300)
+        
+        # Run bot
+        bot_token = os.getenv('DISCORD_BOT_TOKEN')
+        if bot_token:
+            await bot.start(bot_token)
+        else:
+            logger.error("DISCORD_BOT_TOKEN not found")
+        
+    except Exception as e:
+        logger.error(f"Error in elite aircraft tracker: {e}")
+
+if __name__ == "__main__":
+    asyncio.run(run_elite_tracker())
