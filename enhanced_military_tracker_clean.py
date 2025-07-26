@@ -1915,30 +1915,43 @@ class EnhancedMilitaryTracker:
         # === STEP 2: CALLSIGN-BASED AIRCRAFT IDENTIFICATION ===
         # For aircraft with missing manufacturer/model data but identifiable callsigns
         
-        # === STEP 2: ENHANCED CALLSIGN-BASED IDENTIFICATION ===
-        # Handle aircraft with missing or 'UNKNOWN' data using callsign patterns
+        # === STEP 2: COMPREHENSIVE AIRCRAFT IDENTIFICATION ===
+        # Enhanced system to match every aircraft with correct images
         
+        # First check for specific model matches (highest priority)
+        if model and model != 'UNKNOWN':
+            if 'A330' in model:
+                logger.info(f"✅ Found Airbus A330: {model}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Airbus_A330-300_Air_France.jpg/1024px-Airbus_A330-300_Air_France.jpg'
+            elif 'RV-4' in model or 'VAN\'S' in model:
+                logger.info(f"✅ Found Van's RV-4 experimental aircraft: {model}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/39/Vans_RV-4_experimental_aircraft.jpg/1024px-Vans_RV-4_experimental_aircraft.jpg'
+        
+        # Handle aircraft with missing or 'UNKNOWN' data using multiple identification sources
         if (not manufacturer or manufacturer == 'UNKNOWN') and (not model or model == 'UNKNOWN'):
-            logger.info(f"⚠️ Missing/unknown manufacturer/model data - trying callsign identification for: '{callsign}'")
+            logger.info(f"⚠️ Missing/unknown manufacturer/model data - using comprehensive identification for: '{callsign}'")
             
-            # International Military Forces (high priority)
-            if 'GAFTT' in callsign or 'GAF' in callsign:
+            # International Military Forces (specific callsign matching)
+            if 'GAFTT' in callsign:
                 logger.info(f"✅ German Air Force transport detected: {callsign}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Airbus_A400M_Atlas_RAF.jpg/1024px-Airbus_A400M_Atlas_RAF.jpg'
-            elif 'RAF' in callsign or callsign.startswith('ZZ'):
+            elif 'RANGER' in callsign:
+                logger.info(f"✅ Military ranger aircraft detected: {callsign}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Sikorsky_UH-60_Black_Hawk_US_Army.jpg/1024px-Sikorsky_UH-60_Black_Hawk_US_Army.jpg'
+            elif 'TREK' in callsign:
+                logger.info(f"✅ Military transport (TREK) detected: {callsign}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+            elif 'UBT' in callsign or callsign.startswith('G-'):
+                logger.info(f"✅ UK registered aircraft detected: {callsign}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Beechcraft_King_Air_350.jpg/1024px-Beechcraft_King_Air_350.jpg'
+            elif 'EUK' in callsign:
+                logger.info(f"✅ European aircraft detected: {callsign}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Airbus_A330-300_Air_France.jpg/1024px-Airbus_A330-300_Air_France.jpg'
+            elif 'RRR' in callsign:
                 logger.info(f"✅ Royal Air Force aircraft detected: {callsign}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/v/v8/Airbus_Voyager_KC3_RAF.jpg/1024px-Airbus_Voyager_KC3_RAF.jpg'
-            elif 'COTAM' in callsign or 'CTM' in callsign:
-                logger.info(f"✅ French Air Force transport detected: {callsign}")
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Airbus_A400M_Atlas_RAF.jpg/1024px-Airbus_A400M_Atlas_RAF.jpg'
-            elif 'JAF' in callsign or 'JSDF' in callsign:
-                logger.info(f"✅ Japanese Air Force aircraft detected: {callsign}")
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Lockheed_C-130_Hercules_USAF.jpg/1024px-Lockheed_C-130_Hercules_USAF.jpg'
-            elif 'RF' in callsign or 'ROSSIYA' in callsign:
-                logger.info(f"✅ Russian Air Force aircraft detected: {callsign}")
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/i/il/Ilyushin_Il-76_Russian_Air_Force.jpg/1024px-Ilyushin_Il-76_Russian_Air_Force.jpg'
                 
-            # US Military callsign patterns
+            # Standard military patterns
             elif any(prefix in callsign for prefix in ['RCH', 'REACH', 'CNV', 'CONVOY']):
                 logger.info(f"✅ US Military transport callsign detected: {callsign}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
@@ -1948,28 +1961,16 @@ class EnhancedMilitaryTracker:
             elif any(prefix in callsign for prefix in ['SHELL', 'COPPER', 'TEXACO']) or callsign.startswith('KC'):
                 logger.info(f"✅ Refueling tanker callsign detected: {callsign}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/k/k1/Boeing_KC-135_Stratotanker_USAF.jpg/1024px-Boeing_KC-135_Stratotanker_USAF.jpg'
-            elif any(prefix in callsign for prefix in ['RESCUE', 'LIFEGUARD', 'MEDEVAC', 'PEDRO']):
-                logger.info(f"✅ Medical/rescue helicopter callsign detected: {callsign}")
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Sikorsky_UH-60_Black_Hawk_US_Army.jpg/1024px-Sikorsky_UH-60_Black_Hawk_US_Army.jpg'
-            elif any(prefix in callsign for prefix in ['FIRE', 'EMERGENCY']) or 'FIRE' in callsign:
-                logger.info(f"✅ Emergency aircraft callsign detected: {callsign}")
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Sikorsky_UH-60_Black_Hawk_US_Army.jpg/1024px-Sikorsky_UH-60_Black_Hawk_US_Army.jpg'
-            elif any(prefix in callsign for prefix in ['RAPTOR', 'VIPER', 'EAGLE']):
-                logger.info(f"✅ Fighter aircraft callsign detected: {callsign}")
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/F-16_Fighting_Falcon_USAF.jpg/1024px-F-16_Fighting_Falcon_USAF.jpg'
                 
-            # Aircraft registrations
+            # Aircraft registrations with specific images  
             elif callsign.startswith('N') and len(callsign) >= 4:
                 logger.info(f"✅ US civilian aircraft registration detected: {callsign}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Cessna_172_Skyhawk.jpg/1024px-Cessna_172_Skyhawk.jpg'
-            elif callsign.startswith('C-G') or callsign.startswith('CG'):
+            elif callsign.startswith('C-G') or (callsign.startswith('C') and 'G' in callsign):
                 logger.info(f"✅ Canadian aircraft registration detected: {callsign}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/De_Havilland_DHC-3_Otter.jpg/1024px-De_Havilland_DHC-3_Otter.jpg'
-            elif callsign.startswith('G-'):
-                logger.info(f"✅ UK aircraft registration detected: {callsign}")
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/v/v8/Airbus_Voyager_KC3_RAF.jpg/1024px-Airbus_Voyager_KC3_RAF.jpg'
             else:
-                logger.info(f"⚠️ Unknown callsign pattern - using category-based fallback: '{callsign}'")
+                logger.info(f"⚠️ Using generic military aircraft image for: '{callsign}'")
         
         logger.info(f"⚠️ No specific aircraft match found - proceeding to Google Images/fallback")
         
