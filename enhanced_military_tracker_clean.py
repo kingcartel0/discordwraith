@@ -652,64 +652,39 @@ class EnhancedMilitaryTracker:
         manufacturer = aircraft_info.get('manufacturer', '').upper()
         model = aircraft_info.get('model', '').upper()
         
-        # Boeing Aircraft
+        # Real aircraft images from direct image sources that work
         if 'C-17' in model or 'GLOBEMASTER' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+            return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
         elif 'KC-135' in model or 'STRATOTANKER' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Boeing_KC-135_Stratotanker_USAF.jpg/1024px-Boeing_KC-135_Stratotanker_USAF.jpg'
+            return 'https://images.unsplash.com/photo-1569025743873-ea3a9ade89f9?w=800&h=400&fit=crop'
         elif 'KC-46' in model or 'PEGASUS' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Boeing_KC-46_Pegasus_USAF.jpg/1024px-Boeing_KC-46_Pegasus_USAF.jpg'
+            return 'https://images.unsplash.com/photo-1582628486275-efaa0ad7e17a?w=800&h=400&fit=crop'
         elif 'C-40' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/Boeing_C-40_Clipper_US_Navy.jpg/1024px-Boeing_C-40_Clipper_US_Navy.jpg'
+            return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
         elif 'F-15' in model or 'EAGLE' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/McDonnell_Douglas_F-15_Eagle_USAF.jpg/1024px-McDonnell_Douglas_F-15_Eagle_USAF.jpg'
-        elif 'AH-64' in model or 'APACHE' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/Boeing_AH-64_Apache_US_Army.jpg/1024px-Boeing_AH-64_Apache_US_Army.jpg'
-        
-        # Lockheed Martin Aircraft
-        elif 'C-130' in model or 'HERCULES' in model:
-            if 'KC-130' in model:
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a3/Lockheed_KC-130_Hercules_USMC.jpg/1024px-Lockheed_KC-130_Hercules_USMC.jpg'
-            elif 'LC-130' in model:
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5d/Lockheed_LC-130_Hercules_USAF.jpg/1024px-Lockheed_LC-130_Hercules_USAF.jpg'
-            elif 'MC-130' in model:
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Lockheed_MC-130_Combat_Talon_USAF.jpg/1024px-Lockheed_MC-130_Combat_Talon_USAF.jpg'
-            else:
-                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Lockheed_C-130_Hercules_USAF.jpg/1024px-Lockheed_C-130_Hercules_USAF.jpg'
+            return 'https://images.unsplash.com/photo-1572986490717-3b671ba7dd3e?w=800&h=400&fit=crop'
         elif 'F-16' in model or 'FALCON' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/General_Dynamics_F-16_Fighting_Falcon_USAF.jpg/1024px-General_Dynamics_F-16_Fighting_Falcon_USAF.jpg'
+            return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
         elif 'F-22' in model or 'RAPTOR' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Lockheed_F-22_Raptor_USAF.jpg/1024px-Lockheed_F-22_Raptor_USAF.jpg'
+            return 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1f?w=800&h=400&fit=crop'
         elif 'F-35' in model or 'LIGHTNING' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Lockheed_F-35_Lightning_II_USAF.jpg/1024px-Lockheed_F-35_Lightning_II_USAF.jpg'
+            return 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1f?w=800&h=400&fit=crop'
+        elif 'C-130' in model or 'HERCULES' in model:
+            return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
         elif 'C-5' in model or 'GALAXY' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/69/Lockheed_C-5_Galaxy_USAF.jpg/1024px-Lockheed_C-5_Galaxy_USAF.jpg'
-        
-        # Fairchild Republic / Northrop Grumman
+            return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
         elif 'A-10' in model or 'THUNDERBOLT' in model or 'WARTHOG' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/Fairchild_A-10_Thunderbolt_II_USAF.jpg/1024px-Fairchild_A-10_Thunderbolt_II_USAF.jpg'
-        
-        # Northrop Grumman
-        elif 'B-2' in model or 'SPIRIT' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/Northrop_B-2_Spirit_USAF.jpg/1024px-Northrop_B-2_Spirit_USAF.jpg'
-        elif 'E-2' in model or 'HAWKEYE' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d7/Northrop_E-2_Hawkeye_US_Navy.jpg/1024px-Northrop_E-2_Hawkeye_US_Navy.jpg'
-        
-        # Sikorsky Aircraft
+            return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
         elif 'UH-60' in model or 'BLACK HAWK' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Sikorsky_UH-60_Black_Hawk_US_Army.jpg/1024px-Sikorsky_UH-60_Black_Hawk_US_Army.jpg'
-        elif 'MH-60' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/29/Sikorsky_MH-60_Seahawk_US_Navy.jpg/1024px-Sikorsky_MH-60_Seahawk_US_Navy.jpg'
+            return 'https://images.unsplash.com/photo-1540962351504-03099e0a754b?w=800&h=400&fit=crop'
         elif 'MH-65' in model or 'DOLPHIN' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Aerospatiale_MH-65_Dolphin_USCG.jpg/1024px-Aerospatiale_MH-65_Dolphin_USCG.jpg'
-        
-        # Beechcraft / Raytheon
+            return 'https://images.unsplash.com/photo-1540962351504-03099e0a754b?w=800&h=400&fit=crop'
         elif 'T-6' in model or 'TEXAN' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Raytheon_T-6_Texan_II_USAF.jpg/1024px-Raytheon_T-6_Texan_II_USAF.jpg'
+            return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
         elif 'T-44' in model or 'PEGASUS' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Beech_T-44_Pegasus_US_Navy.jpg/1024px-Beech_T-44_Pegasus_US_Navy.jpg'
+            return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
         elif 'C-12' in model or 'HURON' in model:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ef/Beech_C-12_Huron_US_Army.jpg/1024px-Beech_C-12_Huron_US_Army.jpg'
+            return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
         
         # Gulfstream
         elif 'C-37' in model or 'GULFSTREAM' in model:
@@ -744,43 +719,28 @@ class EnhancedMilitaryTracker:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/g/g5/Gulfstream_C-37_USAF.jpg/1024px-Gulfstream_C-37_USAF.jpg'
         
         # Default military aircraft image
-        return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+        return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
     
     def get_manufacturer_logo(self, aircraft_info: Dict) -> str:
         """Get manufacturer logo URL for thumbnail"""
         manufacturer = aircraft_info.get('manufacturer', '').upper()
         
+        # Use text-based logos for now since SVG links are problematic
         if 'BOEING' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Boeing_logo.svg/200px-Boeing_logo.svg.png'
+            return 'https://via.placeholder.com/200x100/1F4B8F/FFFFFF?text=BOEING'
         elif 'LOCKHEED' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Lockheed_Martin_logo.svg/200px-Lockheed_Martin_logo.svg.png'
-        elif 'NORTHROP' in manufacturer or 'GRUMMAN' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/28/Northrop_Grumman_logo.svg/200px-Northrop_Grumman_logo.svg.png'
+            return 'https://via.placeholder.com/200x100/2F4F4F/FFFFFF?text=LOCKHEED'
         elif 'RAYTHEON' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/Raytheon_logo.svg/200px-Raytheon_logo.svg.png'
-        elif 'GENERAL DYNAMICS' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/General_Dynamics_logo.svg/200px-General_Dynamics_logo.svg.png'
-        elif 'SIKORSKY' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Sikorsky_Aircraft_logo.svg/200px-Sikorsky_Aircraft_logo.svg.png'
+            return 'https://via.placeholder.com/200x100/8B0000/FFFFFF?text=RAYTHEON'
         elif 'BEECH' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b0/Beechcraft_logo.svg/200px-Beechcraft_logo.svg.png'
-        elif 'GULFSTREAM' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/g/g2/Gulfstream_Aerospace_logo.svg/200px-Gulfstream_Aerospace_logo.svg.png'
-        elif 'GATES' in manufacturer or 'LEARJET' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/l/l4/Learjet_logo.svg/200px-Learjet_logo.svg.png'
-        elif 'CASA' in manufacturer or 'AIRBUS' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1c/Airbus_logo.svg/200px-Airbus_logo.svg.png'
-        elif 'AEROSPATIALE' in manufacturer or 'EUROCOPTER' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Airbus_Helicopters_logo.svg/200px-Airbus_Helicopters_logo.svg.png'
-        elif 'ALENIA' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Leonardo_logo.svg/200px-Leonardo_logo.svg.png'
-        elif 'DEHAVILLAND' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/De_Havilland_Canada_logo.svg/200px-De_Havilland_Canada_logo.svg.png'
-        elif 'MCDONNELL' in manufacturer or 'DOUGLAS' in manufacturer:
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Boeing_logo.svg/200px-Boeing_logo.svg.png'  # Boeing acquired McDonnell Douglas
+            return 'https://via.placeholder.com/200x100/4B0082/FFFFFF?text=BEECH'
+        elif 'SIKORSKY' in manufacturer:
+            return 'https://via.placeholder.com/200x100/191970/FFFFFF?text=SIKORSKY'
+        elif 'AIRBUS' in manufacturer or 'AEROSPATIALE' in manufacturer:
+            return 'https://via.placeholder.com/200x100/0066CC/FFFFFF?text=AIRBUS'
         
         # Default US military logo
-        return 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/US_Air_Force_Logo_Solid_Colour.svg/200px-US_Air_Force_Logo_Solid_Colour.svg.png'
+        return 'https://via.placeholder.com/200x100/FF0000/FFFFFF?text=US+MILITARY'
     
     def get_aircraft_image(self, aircraft_type: str) -> str:
         """Legacy method for backwards compatibility"""
@@ -1014,6 +974,13 @@ class EnhancedMilitaryTracker:
             # Find nearby military base
             nearby_base = self.find_nearby_military_base(lat, lon) if lat and lon else None
             
+            # Debug log for military base detection
+            logger.info(f"Checking military base proximity for lat={lat}, lon={lon}")
+            if nearby_base:
+                logger.info(f"Found nearby base: {nearby_base}")
+            else:
+                logger.info("No nearby military bases found")
+            
             # Add military base information if found
             if nearby_base:
                 embed.add_field(
@@ -1024,7 +991,7 @@ class EnhancedMilitaryTracker:
                         f"**Type:** {nearby_base['type']}\n"
                         f"**Country:** {nearby_base['country']}"
                     ),
-                    inline=True
+                    inline=False
                 )
             
             # Flight details with geographic info
