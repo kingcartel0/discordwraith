@@ -433,7 +433,7 @@ class EnhancedMilitaryTracker:
         
         return classification
 
-    async def get_aircraft_identification(self, aircraft_data: Dict) -> Tuple[str, str, Dict, Dict]:
+    async def get_aircraft_identification(self, aircraft_data: Dict) -> Tuple[str, str, Dict, Dict, str]:
         """Get specific aircraft identification using authentic FAA/registry data"""
         try:
             icao24 = aircraft_data.get('icao24', '')
@@ -996,6 +996,10 @@ class EnhancedMilitaryTracker:
                 timestamp=datetime.now(timezone.utc)
             )
             
+            # Debug log the image URLs
+            logger.info(f"Setting aircraft image: {image_url}")
+            logger.info(f"Setting manufacturer logo: {manufacturer_logo}")
+            
             # Set large aircraft image
             embed.set_image(url=image_url)
             
@@ -1107,27 +1111,19 @@ class EnhancedMilitaryTracker:
                 inline=True
             )
             
-            # Military base proximity if nearby
-            if nearby_base:
-                embed.add_field(
-                    name="🏛️ Military Base Proximity",
-                    value=(
-                        f"**Base:** {nearby_base['name']}\n"
-                        f"**Distance:** {nearby_base['distance_km']} km\n"
-                        f"**Type:** {nearby_base['type']}\n"
-                        f"**Country:** {nearby_base['country']}"
-                    ),
-                    inline=False
-                )
+
             
-            # Add aircraft image
-            embed.set_thumbnail(url=image_url)
+            # Footer with timestamp and monitoring info
+            embed.set_footer(text="Enhanced Military Flight Tracker | Real-time Military Aircraft Detection")
             
             # Timestamp
             embed.set_footer(text="CARTEL Military Intelligence • Authentic FAA Registry Data")
             
-            await channel.send(embed=embed)
-            logger.info(f"Sent notification: {aircraft_id} ({callsign})")
+            # Send the embed with images
+            message = await channel.send(embed=embed)
+            logger.info(f"Sent notification: {aircraft_id} ({callsign}) - Message ID: {message.id}")
+            logger.info(f"Aircraft image: {image_url}")
+            logger.info(f"Manufacturer logo: {manufacturer_logo}")
             
         except Exception as e:
             logger.error(f"Error sending aircraft notification: {e}")
