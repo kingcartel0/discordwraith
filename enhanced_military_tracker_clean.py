@@ -1288,7 +1288,7 @@ class EnhancedMilitaryTracker:
             
             # Select appropriate image and manufacturer logo with Pixabay integration
             image_url = await self.get_real_aircraft_image(aircraft_info, identification)
-            manufacturer_logo = self.get_manufacturer_logo(aircraft_info)
+            manufacturer_logo = await self.get_manufacturer_logo(aircraft_info)
             
             return identification, image_url, aircraft_info, operation_classification, manufacturer_logo
             
@@ -2369,11 +2369,54 @@ class EnhancedMilitaryTracker:
             logger.error(f"Error fetching Pixabay aircraft image: {e}")
             return self.get_aircraft_image_by_type(aircraft_info)
     
-    def get_manufacturer_logo(self, aircraft_info: Dict) -> str:
+    async def get_manufacturer_logo_brandfetch(self, manufacturer: str) -> Optional[str]:
+        """Get manufacturer logo from Brandfetch API"""
+        try:
+            # Clean manufacturer name for API query
+            clean_name = manufacturer.replace(' AIRCRAFT COMPANY', '').replace(' CORP', '').replace(' INC', '').strip()
+            
+            # Brandfetch API endpoint (free tier)
+            url = f"https://api.brandfetch.io/v2/brands/{clean_name.lower()}.com"
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, timeout=aiohttp.ClientTimeout(total=3)) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        
+                        # Extract logo URL from response
+                        if 'logos' in data and data['logos']:
+                            for logo in data['logos']:
+                                if logo.get('type') == 'logo' and 'formats' in logo:
+                                    for format_data in logo['formats']:
+                                        if format_data.get('format') in ['png', 'svg']:
+                                            logo_url = format_data.get('src')
+                                            if logo_url:
+                                                logger.info(f"✅ Found Brandfetch logo for {manufacturer}: {logo_url}")
+                                                return logo_url
+                        
+                        # Fallback to icon if no logo found
+                        if 'icon' in data and data['icon']:
+                            icon_url = data['icon'].get('image')
+                            if icon_url:
+                                logger.info(f"✅ Found Brandfetch icon for {manufacturer}: {icon_url}")
+                                return icon_url
+                                
+        except Exception as e:
+            logger.debug(f"Brandfetch API failed for {manufacturer}: {e}")
+        
+        return None
+
+    async def get_manufacturer_logo(self, aircraft_info: Dict) -> str:
         """Get manufacturer logo URL for thumbnail"""
         manufacturer = aircraft_info.get('manufacturer', '').upper()
         
-        # Use reliable Wikipedia Commons logos
+        # Try Brandfetch API first for authentic logos
+        if manufacturer and len(manufacturer) > 3:
+            brandfetch_logo = await self.get_manufacturer_logo_brandfetch(manufacturer)
+            if brandfetch_logo:
+                return brandfetch_logo
+        
+        # Fallback to reliable Wikipedia Commons logos
         logo_urls = {
             'BOEING': 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Boeing_logo.svg/200px-Boeing_logo.svg.png',
             'MCDONNELL': 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Boeing_logo.svg/200px-Boeing_logo.svg.png',  # McDonnell Douglas merged with Boeing
@@ -2381,7 +2424,7 @@ class EnhancedMilitaryTracker:
             'RAYTHEON': 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Raytheon_logo.svg/200px-Raytheon_logo.svg.png',
             'BEECH': 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a0/Beechcraft_logo.svg/200px-Beechcraft_logo.svg.png',
             'SIKORSKY': 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/39/Sikorsky_Aircraft_logo.svg/200px-Sikorsky_Aircraft_logo.svg.png',
-            'AIRBUS': 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Airbus_logo_2017.svg/200px-Airbus_logo_2017.svg.png',
+            'AIRBUS': 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Airbus_logo_2017.svg/200px-Airbus_logo.svg.png',
             'CESSNA': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Cessna_logo.svg/200px-Cessna_logo.svg.png',
             'PIPER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Piper_Aircraft_logo.svg/200px-Piper_Aircraft_logo.svg.png',
             'GULFSTREAM': 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/06/Gulfstream_Aerospace_logo.svg/200px-Gulfstream_Aerospace_logo.svg.png',
