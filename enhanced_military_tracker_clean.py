@@ -1859,25 +1859,80 @@ class EnhancedMilitaryTracker:
         # === STEP 1: ULTRA-SPECIFIC AIRCRAFT MATCHING FIRST ===
         # This ensures specific aircraft like DHC-3, Cessna 172M get correct images
         
+        logger.info(f"Checking specific aircraft matching - Manufacturer: '{manufacturer}', Model: '{model}', Callsign: '{callsign}'")
+        
         # De Havilland Aircraft (DHC-3 Otter specifically)
         if 'DE HAVILLAND' in manufacturer or 'DEHAVILLAND' in manufacturer or 'DHC' in model:
             if 'DHC-3' in model or 'OTTER' in model:
-                logger.info(f"Found specific DHC-3 Otter aircraft")
+                logger.info(f"✅ Found specific DHC-3 Otter aircraft - {manufacturer} {model}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/De_Havilland_DHC-3_Otter.jpg/1024px-De_Havilland_DHC-3_Otter.jpg'
             elif 'DHC-2' in model or 'BEAVER' in model:
+                logger.info(f"✅ Found specific DHC-2 Beaver aircraft - {manufacturer} {model}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/De_Havilland_DHC-2_Beaver.jpg/1024px-De_Havilland_DHC-2_Beaver.jpg'
             elif 'DHC-6' in model or 'TWIN OTTER' in model:
+                logger.info(f"✅ Found specific DHC-6 Twin Otter aircraft - {manufacturer} {model}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/t/tc/De_Havilland_DHC-6_Twin_Otter.jpg/1024px-De_Havilland_DHC-6_Twin_Otter.jpg'
         
         # Cessna Aircraft (specific model matching)
         if 'CESSNA' in manufacturer:
             if '172' in model:  # Cessna 172M, 172N, 172P, etc.
-                logger.info(f"Found specific Cessna 172 variant: {model}")
+                logger.info(f"✅ Found specific Cessna 172 variant: {manufacturer} {model}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Cessna_172_Skyhawk.jpg/1024px-Cessna_172_Skyhawk.jpg'
             elif '182' in model:
+                logger.info(f"✅ Found specific Cessna 182 Skylane: {manufacturer} {model}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Cessna_182_Skylane.jpg/1024px-Cessna_182_Skylane.jpg'
             elif '206' in model:
+                logger.info(f"✅ Found specific Cessna 206 Stationair: {manufacturer} {model}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Cessna_206_Stationair.jpg/1024px-Cessna_206_Stationair.jpg'
+        
+        # Military Aircraft (KC-135, C-17, etc.)
+        if 'KC-135' in model or 'STRATOTANKER' in model:
+            logger.info(f"✅ Found specific KC-135 Stratotanker: {manufacturer} {model}")
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/k/k1/Boeing_KC-135_Stratotanker_USAF.jpg/1024px-Boeing_KC-135_Stratotanker_USAF.jpg'
+        elif 'C-17' in model or 'GLOBEMASTER' in model:
+            logger.info(f"✅ Found specific C-17 Globemaster: {manufacturer} {model}")
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+        elif 'C-130' in model or 'HERCULES' in model:
+            logger.info(f"✅ Found specific C-130 Hercules: {manufacturer} {model}")
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/Lockheed_C-130_Hercules_USAF.jpg/1024px-Lockheed_C-130_Hercules_USAF.jpg'
+        
+        # Business Jets
+        if 'GULFSTREAM' in manufacturer or 'GULFSTREAM' in model:
+            logger.info(f"✅ Found specific Gulfstream business jet: {manufacturer} {model}")
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Gulfstream_G650_business_jet.jpg/1024px-Gulfstream_G650_business_jet.jpg'
+        
+        # === STEP 2: CALLSIGN-BASED AIRCRAFT IDENTIFICATION ===
+        # For aircraft with missing manufacturer/model data but identifiable callsigns
+        
+        if not manufacturer and not model:
+            logger.info(f"⚠️ Missing manufacturer/model data - trying callsign identification for: {callsign}")
+            
+            # Military callsign patterns
+            if any(prefix in callsign for prefix in ['RCH', 'REACH', 'CNV', 'CONVOY']):
+                logger.info(f"✅ Military transport callsign detected: {callsign}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+            elif any(prefix in callsign for prefix in ['SPAR', 'SAM']):
+                logger.info(f"✅ Special Air Mission callsign detected: {callsign}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Gulfstream_G650_business_jet.jpg/1024px-Gulfstream_G650_business_jet.jpg'
+            elif any(prefix in callsign for prefix in ['KC', 'SHELL', 'COPPER', 'TEXACO']):
+                logger.info(f"✅ Refueling tanker callsign detected: {callsign}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/k/k1/Boeing_KC-135_Stratotanker_USAF.jpg/1024px-Boeing_KC-135_Stratotanker_USAF.jpg'
+            elif any(prefix in callsign for prefix in ['RESCUE', 'LIFEGUARD', 'MEDEVAC']):
+                logger.info(f"✅ Medical helicopter callsign detected: {callsign}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Sikorsky_UH-60_Black_Hawk_US_Army.jpg/1024px-Sikorsky_UH-60_Black_Hawk_US_Army.jpg'
+            elif any(prefix in callsign for prefix in ['FIRE', 'EMERGENCY']):
+                logger.info(f"✅ Emergency aircraft callsign detected: {callsign}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Sikorsky_UH-60_Black_Hawk_US_Army.jpg/1024px-Sikorsky_UH-60_Black_Hawk_US_Army.jpg'
+            elif callsign.startswith('N') and len(callsign) >= 4:
+                logger.info(f"✅ US civilian aircraft registration detected: {callsign}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f1/Cessna_172_Skyhawk.jpg/1024px-Cessna_172_Skyhawk.jpg'
+            elif callsign.startswith('C-G') or callsign.startswith('CG'):
+                logger.info(f"✅ Canadian aircraft registration detected: {callsign}")
+                return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/De_Havilland_DHC-3_Otter.jpg/1024px-De_Havilland_DHC-3_Otter.jpg'
+            else:
+                logger.info(f"⚠️ Unknown callsign pattern - using category-based fallback: {callsign}")
+        
+        logger.info(f"⚠️ No specific aircraft match found - proceeding to Google Images/fallback")
         
         # Try Google Images for additional enhancement
         if GOOGLE_API_KEY != "GOOGLE_API_KEY" and GOOGLE_SEARCH_ENGINE_ID != "GOOGLE_SEARCH_ENGINE_ID":
