@@ -2,6 +2,7 @@
 """
 Enhanced Military Flight Tracker - Restored Original Working Version
 Real-time monitoring with FAA registration data and Traffic library
+Enhanced with AI-powered validation system
 """
 
 import discord
@@ -15,6 +16,14 @@ from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Optional, Tuple
 import hashlib
 import time
+
+# AI validation system
+try:
+    from ai_aircraft_validator import ai_validator
+    AI_VALIDATION_AVAILABLE = True
+except ImportError:
+    AI_VALIDATION_AVAILABLE = False
+    logging.warning("AI validation system not available")
 
 # FlightRadar24 integration for cross-referencing
 try:
@@ -326,9 +335,9 @@ class EnhancedMilitaryTracker:
                     logger.debug(f"No valid timestamp found for {callsign} - excluding as potentially stale")
                     return False
             
-            # Exclude aircraft not seen in last 10 minutes (600 seconds) - prevents PETRO83 type stale data
+            # Exclude aircraft not seen in last 5 minutes (300 seconds) - prevents HIRE88/PETRO83 type stale data
             time_since_seen = current_time - last_seen
-            if time_since_seen > 600:
+            if time_since_seen > 300:
                 logger.debug(f"Aircraft {callsign} last seen {time_since_seen:.0f} seconds ago - excluding as stale")
                 return False
             
@@ -340,7 +349,8 @@ class EnhancedMilitaryTracker:
                 'EAGLE', 'HAWK', 'FALCON', 'THUNDER', 'LIGHTNING', 'STORM',
                 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO', 'FOXTROT',
                 'GRZLY',  # Exclude GRZLY aircraft as they show stale data
-                'PETRO'   # Exclude PETRO aircraft (PETRO83 landed years ago)
+                'PETRO',  # Exclude PETRO aircraft (PETRO83 landed years ago)
+                'HIRE'    # Exclude HIRE aircraft (HIRE88 landed over 21 hours ago)
             ]
             
             for fake_pattern in fake_test_patterns:
@@ -1419,8 +1429,35 @@ class EnhancedMilitaryTracker:
         return military_aircraft
     
     async def send_aircraft_notification(self, aircraft_data: Dict):
-        """Send enhanced aircraft notification with FAA registry data"""
+        """Send enhanced aircraft notification with FAA registry data and AI validation"""
         try:
+            # AI-Enhanced Validation (if available)
+            if AI_VALIDATION_AVAILABLE:
+                try:
+                    # Run AI validation on high-priority aircraft
+                    callsign = str(aircraft_data.get('callsign', '')).upper().strip()
+                    priority_patterns = ['RCH', 'SPAR', 'SAM', 'AF1', 'AF2', 'JANET', 'CNV']
+                    
+                    if any(pattern in callsign for pattern in priority_patterns):
+                        logger.info(f"🤖 Running AI validation for priority aircraft: {callsign}")
+                        ai_validation = await ai_validator.validate_aircraft_with_ai(aircraft_data, 'Enhanced Military Tracker')
+                        
+                        # Log AI analysis summary
+                        if ai_validation.get('ai_validation_complete'):
+                            providers = ai_validation.get('providers_used', 0)
+                            consensus = ai_validation.get('ai_consensus', 'unknown')
+                            confidence = ai_validation.get('average_confidence', 0)
+                            recommendation = ai_validation.get('recommendation', 'REVIEW')
+                            
+                            logger.info(f"✅ AI Validation Complete - {callsign}: {providers} AI providers, "
+                                       f"Consensus: {consensus}, Confidence: {confidence:.1f}/10, "
+                                       f"Recommendation: {recommendation}")
+                            
+                            # Store AI validation in aircraft data for notification
+                            aircraft_data['ai_validation'] = ai_validation
+                except Exception as e:
+                    logger.warning(f"AI validation failed for {aircraft_data.get('callsign', 'UNKNOWN')}: {e}")
+            
             guild = self.bot.get_guild(872042429472178208)  # CARTEL guild
             if not guild:
                 return
@@ -1544,6 +1581,27 @@ class EnhancedMilitaryTracker:
                 f"**Mission Type:** {operation_classification.get('mission_category', 'Unknown')}\n"
                 f"**VIP Status:** {operation_classification.get('vip_status', 'Unknown')}"
             )
+            
+            # Add AI validation field if available
+            if aircraft_data.get('ai_validation'):
+                ai_val = aircraft_data['ai_validation']
+                providers = ai_val.get('providers_used', 0)
+                consensus = ai_val.get('ai_consensus', 'unknown')
+                confidence = ai_val.get('average_confidence', 0)
+                recommendation = ai_val.get('recommendation', 'REVIEW')
+                
+                ai_text = (
+                    f"**AI Providers:** {providers} systems analyzed\n"
+                    f"**Consensus:** {consensus.title()}\n"
+                    f"**Confidence:** {confidence:.1f}/10\n"
+                    f"**Recommendation:** {recommendation}"
+                )
+                
+                embed.add_field(
+                    name="🤖 AI Validation",
+                    value=ai_text,
+                    inline=True
+                )
             
             embed.add_field(
                 name="🔍 Mission Classification",
