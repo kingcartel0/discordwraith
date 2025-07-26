@@ -2334,6 +2334,7 @@ class EnhancedMilitaryTracker:
         # Use reliable Wikipedia Commons logos
         logo_urls = {
             'BOEING': 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Boeing_logo.svg/200px-Boeing_logo.svg.png',
+            'MCDONNELL': 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Boeing_logo.svg/200px-Boeing_logo.svg.png',  # McDonnell Douglas merged with Boeing
             'LOCKHEED': 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f4/Lockheed_Martin_logo.svg/200px-Lockheed_Martin_logo.svg.png',
             'RAYTHEON': 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Raytheon_logo.svg/200px-Raytheon_logo.svg.png',
             'BEECH': 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a0/Beechcraft_logo.svg/200px-Beechcraft_logo.svg.png',
@@ -2343,7 +2344,9 @@ class EnhancedMilitaryTracker:
             'PIPER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Piper_Aircraft_logo.svg/200px-Piper_Aircraft_logo.svg.png',
             'GULFSTREAM': 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/06/Gulfstream_Aerospace_logo.svg/200px-Gulfstream_Aerospace_logo.svg.png',
             'BOMBARDIER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Bombardier_logo.svg/200px-Bombardier_logo.svg.png',
-            'EUROCOPTER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Airbus_Helicopters_logo.svg/200px-Airbus_Helicopters_logo.svg.png'
+            'EUROCOPTER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Airbus_Helicopters_logo.svg/200px-Airbus_Helicopters_logo.svg.png',
+            'TEXTRON': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Cessna_logo.svg/200px-Cessna_logo.svg.png',  # Textron owns Cessna/Beechcraft
+            'GENERAL': 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c4/General_Dynamics_logo.svg/200px-General_Dynamics_logo.svg.png'
         }
         
         # Check for manufacturer match
