@@ -759,32 +759,188 @@ class EnhancedMilitaryTracker:
         return 'Active Flight'
     
     def get_geographical_area(self, lat, lon) -> str:
-        """Determine geographical area from coordinates"""
+        """Get detailed geographical area including country, state/province from coordinates"""
         if not lat or not lon:
-            return 'Unknown Region'
+            return 'Unknown Location'
         
-        # Continental US regions
-        if 24 <= lat <= 49 and -125 <= lon <= -66:
-            if lat > 40:
-                return 'Northern US Airspace'
-            elif lat < 33:
-                return 'Southern US Airspace'
+        try:
+            # Convert to float if needed
+            if isinstance(lat, str):
+                lat = float(lat)
+            if isinstance(lon, str):
+                lon = float(lon)
+                
+            # United States - State-level identification
+            if 24.0 <= lat <= 49.0 and -125.0 <= lon <= -66.0:
+                if 32.0 <= lat <= 37.0 and -109.0 <= lon <= -103.0:
+                    return "New Mexico, USA"
+                elif 31.0 <= lat <= 37.0 and -106.0 <= lon <= -94.0:
+                    return "Texas, USA"
+                elif 25.0 <= lat <= 31.0 and -97.0 <= lon <= -80.0:
+                    return "Florida, USA"
+                elif 39.0 <= lat <= 49.0 and -125.0 <= lon <= -117.0:
+                    return "Washington State, USA"
+                elif 32.0 <= lat <= 42.0 and -125.0 <= lon <= -114.0:
+                    return "California, USA"
+                elif 37.0 <= lat <= 42.0 and -109.0 <= lon <= -102.0:
+                    return "Colorado, USA"
+                elif 41.0 <= lat <= 49.0 and -104.0 <= lon <= -90.0:
+                    return "North Dakota/Minnesota, USA"
+                elif 36.0 <= lat <= 40.0 and -90.0 <= lon <= -75.0:
+                    return "Virginia/Maryland/DC Area, USA"
+                elif 38.0 <= lat <= 43.0 and -88.0 <= lon <= -75.0:
+                    return "Great Lakes Region, USA"
+                elif 33.0 <= lat <= 37.0 and -88.0 <= lon <= -75.0:
+                    return "Southeastern USA"
+                elif 40.0 <= lat <= 45.0 and -80.0 <= lon <= -70.0:
+                    return "Northeastern USA"
+                else:
+                    return "Continental United States"
+            
+            # Alaska and Pacific Territories
+            elif 54.0 <= lat <= 72.0 and -180.0 <= lon <= -129.0:
+                return "Alaska, USA"
+            elif 18.0 <= lat <= 22.0 and -161.0 <= lon <= -154.0:
+                return "Hawaii, USA"
+            elif 13.0 <= lat <= 18.5 and -65.0 <= lon <= -64.0:
+                return "US Virgin Islands"
+            elif 17.0 <= lat <= 19.0 and -67.5 <= lon <= -65.0:
+                return "Puerto Rico, USA"
+            
+            # Canada - Provincial identification
+            elif 49.0 <= lat <= 83.0 and -141.0 <= lon <= -52.0:
+                if 49.0 <= lat <= 60.0 and -139.0 <= lon <= -114.0:
+                    return "British Columbia, Canada"
+                elif 49.0 <= lat <= 60.0 and -120.0 <= lon <= -100.0:
+                    return "Alberta/Saskatchewan, Canada"
+                elif 49.0 <= lat <= 60.0 and -102.0 <= lon <= -89.0:
+                    return "Manitoba, Canada"
+                elif 42.0 <= lat <= 57.0 and -95.0 <= lon <= -74.0:
+                    return "Ontario, Canada"
+                elif 45.0 <= lat <= 63.0 and -79.0 <= lon <= -57.0:
+                    return "Quebec, Canada"
+                elif 43.0 <= lat <= 47.0 and -67.0 <= lon <= -53.0:
+                    return "Maritime Provinces, Canada"
+                else:
+                    return "Northern Canada"
+            
+            # United Kingdom - Regional identification
+            elif 49.5 <= lat <= 61.0 and -8.5 <= lon <= 2.0:
+                if 50.0 <= lat <= 55.5 and -5.5 <= lon <= 2.0:
+                    return "England, UK"
+                elif 55.0 <= lat <= 61.0 and -8.0 <= lon <= -1.5:
+                    return "Scotland, UK"
+                elif 51.0 <= lat <= 53.5 and -5.5 <= lon <= -2.5:
+                    return "Wales, UK"
+                elif 54.0 <= lat <= 55.5 and -8.0 <= lon <= -5.0:
+                    return "Northern Ireland, UK"
+                else:
+                    return "United Kingdom"
+            
+            # Europe - Country identification
+            elif 35.0 <= lat <= 71.0 and -10.0 <= lon <= 40.0:
+                if 47.0 <= lat <= 55.5 and 5.5 <= lon <= 15.5:
+                    return "Germany"
+                elif 42.0 <= lat <= 51.5 and -5.0 <= lon <= 9.5:
+                    return "France"
+                elif 36.0 <= lat <= 47.0 and 6.0 <= lon <= 19.0:
+                    return "Italy"
+                elif 36.0 <= lat <= 44.0 and -9.5 <= lon <= 4.5:
+                    return "Spain"
+                elif 47.0 <= lat <= 54.5 and 9.0 <= lon <= 17.0:
+                    return "Austria/Czech Republic"
+                elif 54.0 <= lat <= 70.0 and 4.0 <= lon <= 31.0:
+                    return "Scandinavia"
+                elif 49.0 <= lat <= 55.0 and 14.0 <= lon <= 24.0:
+                    return "Poland"
+                elif 41.0 <= lat <= 48.5 and 19.0 <= lon <= 30.0:
+                    return "Eastern Europe"
+                elif 55.0 <= lat <= 82.0 and 19.0 <= lon <= 180.0:
+                    return "Russia"
+                else:
+                    return "Europe"
+            
+            # Australia - State identification
+            elif -44.0 <= lat <= -10.0 and 113.0 <= lon <= 154.0:
+                if -39.0 <= lat <= -28.0 and 140.0 <= lon <= 154.0:
+                    return "New South Wales, Australia"
+                elif -39.0 <= lat <= -34.0 and 140.0 <= lon <= 150.0:
+                    return "Victoria, Australia"
+                elif -29.0 <= lat <= -10.0 and 138.0 <= lon <= 154.0:
+                    return "Queensland, Australia"
+                elif -35.0 <= lat <= -26.0 and 113.0 <= lon <= 129.0:
+                    return "Western Australia"
+                elif -36.0 <= lat <= -26.0 and 129.0 <= lon <= 141.0:
+                    return "South Australia"
+                elif -43.0 <= lat <= -40.0 and 144.0 <= lon <= 149.0:
+                    return "Tasmania, Australia"
+                else:
+                    return "Australia"
+            
+            # Asia - Country identification
+            elif 20.0 <= lat <= 54.0 and 100.0 <= lon <= 145.0:
+                if 30.0 <= lat <= 46.0 and 100.0 <= lon <= 135.0:
+                    return "China"
+                elif 31.0 <= lat <= 46.0 and 129.0 <= lon <= 146.0:
+                    return "Japan"
+                elif 33.0 <= lat <= 43.0 and 124.0 <= lon <= 132.0:
+                    return "South Korea"
+                elif 20.0 <= lat <= 26.0 and 120.0 <= lon <= 122.0:
+                    return "Taiwan"
+                else:
+                    return "East Asia"
+            
+            # Middle East
+            elif 12.0 <= lat <= 42.0 and 34.0 <= lon <= 75.0:
+                if 29.0 <= lat <= 37.0 and 44.0 <= lon <= 63.0:
+                    return "Iraq/Iran"
+                elif 24.0 <= lat <= 32.0 and 34.0 <= lon <= 48.0:
+                    return "Saudi Arabia/Gulf States"
+                elif 31.0 <= lat <= 37.0 and 34.0 <= lon <= 42.0:
+                    return "Israel/Palestine/Syria/Lebanon"
+                elif 36.0 <= lat <= 42.0 and 26.0 <= lon <= 45.0:
+                    return "Turkey"
+                else:
+                    return "Middle East"
+            
+            # Africa
+            elif -35.0 <= lat <= 37.0 and -20.0 <= lon <= 51.0:
+                if 22.0 <= lat <= 32.0 and 24.0 <= lon <= 37.0:
+                    return "Egypt"
+                elif -35.0 <= lat <= -22.0 and 16.0 <= lon <= 33.0:
+                    return "South Africa"
+                elif 9.0 <= lat <= 14.0 and 2.0 <= lon <= 15.0:
+                    return "Nigeria/West Africa"
+                elif -15.0 <= lat <= 5.0 and 29.0 <= lon <= 42.0:
+                    return "East Africa"
+                else:
+                    return "Africa"
+            
+            # South America
+            elif -56.0 <= lat <= 13.0 and -82.0 <= lon <= -34.0:
+                if -5.0 <= lat <= 6.0 and -74.0 <= lon <= -50.0:
+                    return "Brazil"
+                elif -55.0 <= lat <= -21.0 and -74.0 <= lon <= -53.0:
+                    return "Argentina"
+                elif -18.0 <= lat <= -10.0 and -70.0 <= lon <= -57.0:
+                    return "Bolivia"
+                elif -56.0 <= lat <= -17.0 and -76.0 <= lon <= -66.0:
+                    return "Chile"
+                elif -4.0 <= lat <= 13.0 and -82.0 <= lon <= -66.0:
+                    return "Colombia/Venezuela"
+                else:
+                    return "South America"
+            
+            # Other regions
+            elif lat > 66.5:
+                return "Arctic Region"
+            elif lat < -66.5:
+                return "Antarctic Region"
             else:
-                return 'Central US Airspace'
-        
-        # International regions
-        elif 45 <= lat <= 70 and -10 <= lon <= 40:
-            return 'European Airspace'
-        elif 10 <= lat <= 50 and 90 <= lon <= 160:
-            return 'Asia-Pacific Region'
-        elif -35 <= lat <= 35 and -20 <= lon <= 50:
-            return 'African Airspace'
-        elif lat > 60:
-            return 'Arctic Region'
-        elif lat < -50:
-            return 'Antarctic Region'
-        
-        return 'International Airspace'
+                return f"International Waters ({lat:.1f}°, {lon:.1f}°)"
+                
+        except (ValueError, TypeError) as e:
+            return "Unknown Location"
     
     async def check_opensky_military(self) -> List[Dict]:
         """Check OpenSky Network for military aircraft"""
@@ -1256,10 +1412,10 @@ class EnhancedMilitaryTracker:
                     inline=True
                 )
             
-            # Geographical area
+            # Enhanced geographical area with specific location
             if aircraft.get('geographical_area'):
                 embed.add_field(
-                    name="🌍 Region",
+                    name="🌍 Location",
                     value=aircraft['geographical_area'],
                     inline=True
                 )
