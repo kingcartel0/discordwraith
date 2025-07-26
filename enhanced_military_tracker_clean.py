@@ -1858,9 +1858,9 @@ class EnhancedMilitaryTracker:
         
         # Extract callsign from notification title if callsign field is empty
         if not callsign and notification_title:
-            # Look for callsigns in parentheses like (GAFTT19), (RCH829), etc.
+            # Look for callsigns/registrations in parentheses like (GAFTT19), (RCH829), (N628TS), etc.
             import re
-            title_callsign_match = re.search(r'\(([A-Z0-9]+)\)(?!.*\()', notification_title)
+            title_callsign_match = re.search(r'\(([A-Z0-9-]+)\)(?!.*\()', notification_title)
             if title_callsign_match:
                 extracted_callsign = title_callsign_match.group(1).upper()
                 if len(extracted_callsign) >= 3:  # Valid callsign minimum length
@@ -1932,23 +1932,23 @@ class EnhancedMilitaryTracker:
             logger.info(f"⚠️ Missing/unknown manufacturer/model data - using comprehensive identification for: '{callsign}'")
             
             # International Military Forces (specific callsign matching)
-            if 'GAFTT' in callsign:
-                logger.info(f"✅ German Air Force transport detected: {callsign}")
+            if 'GAFTT' in callsign or 'GAFTT' in notification_title:
+                logger.info(f"✅ German Air Force transport detected: {callsign or 'from title'}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Airbus_A400M_Atlas_RAF.jpg/1024px-Airbus_A400M_Atlas_RAF.jpg'
-            elif 'RANGER' in callsign:
-                logger.info(f"✅ Military ranger aircraft detected: {callsign}")
+            elif 'RANGER' in callsign or 'RANGER' in notification_title:
+                logger.info(f"✅ Military ranger aircraft detected: {callsign or 'from title'}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Sikorsky_UH-60_Black_Hawk_US_Army.jpg/1024px-Sikorsky_UH-60_Black_Hawk_US_Army.jpg'
-            elif 'TREK' in callsign:
-                logger.info(f"✅ Military transport (TREK) detected: {callsign}")
+            elif 'TREK' in callsign or 'TREK' in notification_title:
+                logger.info(f"✅ Military transport (TREK) detected: {callsign or 'from title'}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
-            elif 'UBT' in callsign or callsign.startswith('G-'):
-                logger.info(f"✅ UK registered aircraft detected: {callsign}")
+            elif 'UBT' in callsign or callsign.startswith('G-') or 'UBT' in notification_title or notification_title.startswith('G-'):
+                logger.info(f"✅ UK registered aircraft detected: {callsign or 'from title'}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Beechcraft_King_Air_350.jpg/1024px-Beechcraft_King_Air_350.jpg'
-            elif 'EUK' in callsign:
-                logger.info(f"✅ European aircraft detected: {callsign}")
+            elif 'EUK' in callsign or 'EUK' in notification_title:
+                logger.info(f"✅ European aircraft detected: {callsign or 'from title'}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/Airbus_A330-300_Air_France.jpg/1024px-Airbus_A330-300_Air_France.jpg'
-            elif 'RRR' in callsign:
-                logger.info(f"✅ Royal Air Force aircraft detected: {callsign}")
+            elif 'RRR' in callsign or 'RRR' in notification_title:
+                logger.info(f"✅ Royal Air Force aircraft detected: {callsign or 'from title'}")
                 return 'https://upload.wikimedia.org/wikipedia/commons/thumb/v/v8/Airbus_Voyager_KC3_RAF.jpg/1024px-Airbus_Voyager_KC3_RAF.jpg'
                 
             # Standard military patterns
@@ -2137,6 +2137,36 @@ class EnhancedMilitaryTracker:
         except Exception as e:
             logger.error(f"Error fetching Google aircraft image: {e}")
             return None
+    
+    async def validate_image_url(self, image_url: str) -> str:
+        """Validate that an image URL is accessible and returns a valid image"""
+        if not image_url:
+            return None
+            
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=5)) as session:
+                async with session.head(image_url) as response:
+                    # Check if URL is accessible and returns an image
+                    if response.status == 200:
+                        content_type = response.headers.get('content-type', '').lower()
+                        if any(img_type in content_type for img_type in ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']):
+                            return image_url
+            return None
+        except Exception as e:
+            logger.warning(f"Image validation failed for {image_url}: {e}")
+            return None
+    
+    async def get_category_based_fallback_image(self, category: str) -> str:
+        """Get reliable fallback image based on aircraft category"""
+        if category == 'AIRLINE':
+            # Commercial airline aircraft
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Airbus_A320-214_Air_France_F-GKXN.jpg/1024px-Airbus_A320-214_Air_France_F-GKXN.jpg'
+        elif category == 'CORPORATE':  
+            # Business/private aircraft
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Gulfstream_G650_business_jet.jpg/1024px-Gulfstream_G650_business_jet.jpg'
+        else:  # MILITARY
+            # Military aircraft
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
     
     async def get_pixabay_aircraft_image(self, aircraft_info: Dict) -> str:
         """Get real aircraft image using Pixabay API based on specific aircraft model"""
@@ -2579,11 +2609,21 @@ class EnhancedMilitaryTracker:
             logger.info(f"Setting aircraft image: {image_url}")
             logger.info(f"Setting manufacturer logo: {manufacturer_logo}")
             
-            # Set large aircraft image
-            embed.set_image(url=image_url)
+            # Validate image URLs before setting
+            validated_image_url = await self.validate_image_url(image_url)
+            validated_logo_url = await self.validate_image_url(manufacturer_logo)
             
-            # Set manufacturer logo as thumbnail
-            embed.set_thumbnail(url=manufacturer_logo)
+            # Set large aircraft image with validation
+            if validated_image_url:
+                embed.set_image(url=validated_image_url)
+            else:
+                # Use category-based fallback if validation fails
+                fallback_image = await self.get_category_based_fallback_image(aircraft_category)
+                embed.set_image(url=fallback_image)
+            
+            # Set manufacturer logo as thumbnail with validation
+            if validated_logo_url:
+                embed.set_thumbnail(url=validated_logo_url)
             
             # Get geographic location
             lat = aircraft_data.get('latitude')
