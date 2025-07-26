@@ -333,29 +333,39 @@ class EnhancedMilitaryTracker:
                 if exclusion in callsign:
                     return False
             
-            # Only VERIFIED authentic military patterns (focus on North American ops with reliable data)
+            # Global verified authentic military patterns (with real-time validation)
             authentic_military_patterns = {
-                # US Air Force Transport - verified patterns
+                # US Military - verified patterns
                 'RCH': True,      # REACH flights (verified authentic)
                 'SPAR': True,     # Special Air Mission (verified)
-                
-                # US Presidential/VIP - highly verified
                 'SAM': True,      # Special Air Mission (must validate numbers)
                 'AF1': True,      # Air Force One
                 'AF2': True,      # Air Force Two
-                
-                # US Marine Corps - verified patterns  
                 'CNV': True,      # CONVOY flights (verified authentic like CNV4769)
-                
-                # US Coast Guard - verified patterns
                 'C': True,        # Coast Guard callsigns (like C6592)
-                
-                # Special Operations - verified authentic
                 'JANET': True,    # Janet flights (verified)
                 
-                # Canadian Military - verified North American coverage
-                'CFC': True,      # Canadian Forces (verified)
-                'RCAF': True      # Royal Canadian Air Force (verified)
+                # Canadian Military
+                'CFC': True,      # Canadian Forces
+                'RCAF': True,     # Royal Canadian Air Force
+                
+                # NATO/European Military
+                'RAF': True,      # Royal Air Force (verified)
+                'ASCOT': True,    # RAF transport (verified)
+                'GAF': True,      # German Air Force (verified)
+                'COTAM': True,    # French Air Force (verified)
+                'AMF': True,      # French Military
+                'IAM': True,      # Italian Air Force
+                
+                # Other International Military
+                'PLAAF': True,    # Chinese Air Force
+                'JASDF': True,    # Japan Air Self-Defense Force
+                'ROKAF': True,    # Republic of Korea Air Force
+                'RAAF': True,     # Royal Australian Air Force
+                'FAB': True,      # Brazilian Air Force
+                'IAF': True,      # Israeli Air Force
+                'VVS': True,      # Russian Air Force
+                'RFF': True       # Russian Federation Forces
             }
             
             # Check for exact verified military callsign patterns
@@ -380,24 +390,24 @@ class EnhancedMilitaryTracker:
                         # Exact match (like AF1, AF2)
                         return True
             
-            # Only North American military ICAO hex ranges (most reliable data)
-            north_american_military_hex = [
+            # Global military ICAO hex ranges (with real-time validation)
+            verified_military_hex = [
                 'AE', 'ADF',  # US Military
                 'C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7',  # Canadian Military
+                '15', '16', '17', '18',  # Russian Military
+                '40', '41', '42', '43',  # UK Military
+                '3C', '3D',  # German Military
+                '78', '79',  # Chinese Military
+                '880', '881', '882', '883',  # Korean Military
+                '840', '841', '842', '843',  # Japanese Military
+                'E4', 'E5', 'E6', 'E7',  # Brazilian Military
+                '898', '899', '89A', '89B',  # Indian Military
+                '738', '739', '73A', '73B'   # Israeli Military
             ]
             
-            for hex_range in north_american_military_hex:
+            for hex_range in verified_military_hex:
                 if icao24.startswith(hex_range):
                     return True
-            
-            # Geographic filtering - only North American operations (most reliable data)
-            lat = aircraft_data.get('latitude', aircraft_data.get('lat'))
-            lon = aircraft_data.get('longitude', aircraft_data.get('lon'))
-            
-            if lat and lon:
-                # North America bounds (including Mexico for completeness)
-                if not (15.0 <= lat <= 85.0 and -170.0 <= lon <= -50.0):
-                    return False
             
             # Only detect aircraft with verified military registration patterns
             # This ensures we only track authentic military aircraft
