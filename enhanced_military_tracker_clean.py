@@ -966,16 +966,102 @@ class EnhancedMilitaryTracker:
         return 'Military Aircraft'
     
     def get_geographic_location(self, lat: float, lon: float) -> Dict[str, str]:
-        """Determine geographic region and country from coordinates"""
+        """Determine geographic region and country from coordinates with US state-level detail"""
         if lat is None or lon is None:
             return {'region': 'Unknown', 'country': 'Unknown', 'area': 'Unknown'}
         
-        # North America
-        if 25 <= lat <= 72 and -170 <= lon <= -50:
-            if 25 <= lat <= 49 and -125 <= lon <= -66:
-                return {'region': 'North America', 'country': 'United States', 'area': 'Continental US'}
+        # United States - State-level identification
+        if 20 <= lat <= 70 and -180 <= lon <= -50:
+            # Alaska
+            if 54 <= lat <= 72 and -180 <= lon <= -130:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Alaska, USA'}
+            # Hawaii
+            elif 18 <= lat <= 23 and -162 <= lon <= -154:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Hawaii, USA'}
+            # California
+            elif 32 <= lat <= 42 and -125 <= lon <= -114:
+                return {'region': 'North America', 'country': 'United States', 'area': 'California, USA'}
+            # Colorado
+            elif 37 <= lat <= 41 and -109 <= lon <= -102:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Colorado, USA'}
+            # Florida
+            elif 24 <= lat <= 31 and -88 <= lon <= -80:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Florida, USA'}
+            # Texas
+            elif 25.8 <= lat <= 36.5 and -106.6 <= lon <= -93.5:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Texas, USA'}
+            # Washington State
+            elif 45.5 <= lat <= 49 and -125 <= lon <= -117:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Washington, USA'}
+            # Nevada
+            elif 35 <= lat <= 42 and -120 <= lon <= -114:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Nevada, USA'}
+            # New Mexico
+            elif 31.3 <= lat <= 37 and -109 <= lon <= -103:
+                return {'region': 'North America', 'country': 'United States', 'area': 'New Mexico, USA'}
+            # North Dakota
+            elif 45.9 <= lat <= 49 and -104 <= lon <= -96.5:
+                return {'region': 'North America', 'country': 'United States', 'area': 'North Dakota, USA'}
+            # South Dakota
+            elif 42.5 <= lat <= 45.9 and -104.1 <= lon <= -96.4:
+                return {'region': 'North America', 'country': 'United States', 'area': 'South Dakota, USA'}
+            # Nebraska
+            elif 40 <= lat <= 43 and -104 <= lon <= -95.3:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Nebraska, USA'}
+            # Delaware
+            elif 38.4 <= lat <= 39.8 and -75.8 <= lon <= -75.0:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Delaware, USA'}
+            # Maryland
+            elif 37.9 <= lat <= 39.7 and -79.5 <= lon <= -75.0:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Maryland, USA'}
+            # Virginia
+            elif 36.5 <= lat <= 39.5 and -83.7 <= lon <= -75.2:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Virginia, USA'}
+            # Louisiana
+            elif 28.9 <= lat <= 33 and -94 <= lon <= -88.8:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Louisiana, USA'}
+            # Missouri
+            elif 36 <= lat <= 40.6 and -95.8 <= lon <= -89.1:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Missouri, USA'}
+            # Ohio
+            elif 38.4 <= lat <= 42 and -84.8 <= lon <= -80.5:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Ohio, USA'}
+            # Georgia
+            elif 30.4 <= lat <= 35 and -85.6 <= lon <= -80.8:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Georgia, USA'}
+            # Arizona
+            elif 31.3 <= lat <= 37 and -114.8 <= lon <= -109:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Arizona, USA'}
+            # Utah
+            elif 37 <= lat <= 42 and -114 <= lon <= -109:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Utah, USA'}
+            # Montana
+            elif 44.4 <= lat <= 49 and -116 <= lon <= -104:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Montana, USA'}
+            # Wyoming
+            elif 41 <= lat <= 45 and -111 <= lon <= -104:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Wyoming, USA'}
+            # Idaho
+            elif 42 <= lat <= 49 and -117 <= lon <= -111:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Idaho, USA'}
+            # Oregon
+            elif 42 <= lat <= 46.3 and -124.5 <= lon <= -117:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Oregon, USA'}
+            # Other US states - regional groupings
+            elif 40 <= lat <= 47 and -80 <= lon <= -66:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Northeast USA'}
+            elif 25 <= lat <= 37 and -88 <= lon <= -75:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Southeast USA'}
+            elif 37 <= lat <= 49 and -104 <= lon <= -80:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Midwest USA'}
+            elif 31 <= lat <= 49 and -125 <= lon <= -102:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Western USA'}
+            elif 25 <= lat <= 49 and -125 <= lon <= -66:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Continental USA'}
+            # Canada
             elif 49 <= lat <= 72 and -141 <= lon <= -52:
                 return {'region': 'North America', 'country': 'Canada', 'area': 'Canadian Airspace'}
+            # Mexico
             elif 19 <= lat <= 28 and -98 <= lon <= -80:
                 return {'region': 'North America', 'country': 'Mexico', 'area': 'Mexican Airspace'}
             else:
@@ -2045,9 +2131,13 @@ class EnhancedMilitaryTracker:
             logger.info(f"Data Sources: {sources_summary}")
             logger.info(f"Geographic Distribution: {geographic_summary}")
             
-            # Send notifications for new detections with highest priority filtering
+            # Send notifications for new detections with expanded coverage and diversity
             notification_count = 0
-            max_notifications_per_cycle = 5  # Drastically reduced to only highest priority military aircraft
+            max_notifications_per_cycle = 25  # Increased to show aircraft diversity from all states
+            
+            # Randomize order to ensure diversity across different geographic regions
+            import random
+            random.shuffle(unique_aircraft)
             
             for aircraft in unique_aircraft:
                 # Skip obvious test callsigns
@@ -2070,17 +2160,17 @@ class EnhancedMilitaryTracker:
                     if location_info['region'] not in ['North America']:
                         logger.info(f"International aircraft detected: {callsign} in {location_info['region']}, {location_info['country']} at {lat:.2f},{lon:.2f}")
                 
-                # Create more permissive hash for better detection rates
+                # Create shorter hash for maximum diversity
                 if lat and lon:
                     position_hash = f"{lat:.1f},{lon:.1f}"
                     aircraft_hash = hashlib.md5(
-                        f"{icao24}{callsign}{position_hash}{int(time.time() // 900)}"  # 15-minute blocks for faster refresh
+                        f"{icao24}{callsign}{position_hash}{int(time.time() // 300)}"  # 5-minute blocks for maximum diversity
                         .encode()
                     ).hexdigest()
                 else:
                     # For aircraft without position data, use shorter time blocks for more detections
                     aircraft_hash = hashlib.md5(
-                        f"{icao24}{callsign}{int(time.time() // 1800)}"  # 30-minute blocks
+                        f"{icao24}{callsign}{int(time.time() // 600)}"  # 10-minute blocks
                         .encode()
                     ).hexdigest()
                 
