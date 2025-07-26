@@ -20,8 +20,9 @@ class AviationEdgeTracker:
     
     def __init__(self, bot):
         self.bot = bot
-        self.api_key = os.getenv('AVIATION_EDGE_API_KEY')
+        self.api_key = "afae2c-1c1119"  # Your paid Aviation Edge API key
         self.base_url = "http://aviation-edge.com/v2/public"
+        self.adsb_api_key = "77b9100810msh57e8495de7c40b4p1e1cd1jsn003e11a5caa3"  # Your paid ADSB API key
         self.session = None
         
         # Military aircraft identification
@@ -61,15 +62,31 @@ class AviationEdgeTracker:
             self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30))
     
     async def get_real_flights(self, area_name: str, area_config: Dict) -> List[Dict]:
-        """Get real flight data from Aviation Edge API"""
+        """Get real flight data from both Aviation Edge and ADSB APIs"""
+        flights = []
+        
+        try:
+            await self.create_session()
+            
+            # Try Aviation Edge API first
+            flights.extend(await self.get_aviation_edge_flights(area_name, area_config))
+            
+            # Try ADSB API for additional coverage
+            flights.extend(await self.get_adsb_flights(area_name, area_config))
+            
+        except Exception as e:
+            logger.error(f"Error fetching flight data for {area_name}: {e}")
+            
+        return flights
+    
+    async def get_aviation_edge_flights(self, area_name: str, area_config: Dict) -> List[Dict]:
+        """Get flights from Aviation Edge API"""
         flights = []
         
         try:
             if not self.api_key:
                 logger.error("Aviation Edge API key not available")
                 return flights
-            
-            await self.create_session()
             
             # Get flights in the specified area
             url = f"{self.base_url}/flights"
@@ -82,6 +99,7 @@ class AviationEdgeTracker:
             async with self.session.get(url, params=params) as response:
                 if response.status == 200:
                     data = await response.json()
+                    logger.info(f"Aviation Edge API response: {len(data) if isinstance(data, list) else 'No data'}")
                     
                     if isinstance(data, list):
                         for flight in data:
@@ -109,7 +127,7 @@ class AviationEdgeTracker:
                                         'area': area_name,
                                         'threat_level': self.assess_aircraft_threat(flight),
                                         'military_type': self.classify_military_aircraft(flight),
-                                        'source': 'Aviation Edge API (Real Data)'
+                                        'source': 'Aviation Edge API'
                                     }
                                     flights.append(flight_data)
                 else:
@@ -118,6 +136,130 @@ class AviationEdgeTracker:
         except Exception as e:
             logger.error(f"Error fetching Aviation Edge data for {area_name}: {e}")
             
+        return flights
+    
+    async def get_adsb_flights(self, area_name: str, area_config: Dict) -> List[Dict]:
+        """Get flights from ADSB Exchange API via RapidAPI"""
+        flights = []
+        
+        try:
+            # ADSB Exchange API via RapidAPI
+            headers = {
+                'X-RapidAPI-Key': self.adsb_api_key,
+                'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com'
+            }
+            
+            # Get aircraft in bounding box around the area
+            lat_min = area_config['lat'] - (area_config['radius'] / 111.0)  # Rough conversion km to degrees
+            lat_max = area_config['lat'] + (area_config['radius'] / 111.0)
+            lon_min = area_config['lon'] - (area_config['radius'] / 111.0)
+            lon_max = area_config['lon'] + (area_config['radius'] / 111.0)
+            
+            url = "https://adsbexchange-com1.p.rapidapi.com/v2/lat/{}/{}/lon/{}/{}/dist/{}".format(
+                lat_min, lat_max, lon_min, lon_max, area_config['radius']
+            )
+            
+            async with self.session.get(url, headers=headers) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    logger.info(f"ADSB API response for {area_name}: {len(data.get('ac', [])) if data else 'No data'}")
+                    
+                    if data and 'ac' in data:
+                        for aircraft in data['ac']:
+                            # Check if it's a military aircraft
+                            if self.is_military_aircraft_adsb(aircraft):
+                                flight_data = {
+                                    'flight_iata': '',
+                                    'flight_icao': aircraft.get('flight', '').strip(),
+                                    'callsign': aircraft.get('flight', '').strip(),
+                                    'aircraft_type': aircraft.get('t', ''),
+                                    'aircraft_icao': aircraft.get('hex', ''),
+                                    'registration': aircraft.get('r', ''),
+                                    'airline': '',
+                                    'departure': '',
+                                    'arrival': '',
+                                    'latitude': aircraft.get('lat', 0),
+                                    'longitude': aircraft.get('lon', 0),
+                                    'altitude': aircraft.get('alt_baro', 0),
+                                    'direction': aircraft.get('track', 0),
+                                    'speed': aircraft.get('gs', 0),
+                                    'vertical_speed': aircraft.get('baro_rate', 0),
+                                    'status': 'Active',
+                                    'area': area_name,
+                                    'threat_level': self.assess_aircraft_threat_adsb(aircraft),
+                                    'military_type': self.classify_military_aircraft_adsb(aircraft),
+                                    'source': 'ADSB Exchange API'
+                                }
+                                flights.append(flight_data)
+                else:
+                    logger.warning(f"ADSB API returned status {response.status} for {area_name}")
+                    
+        except Exception as e:
+            logger.error(f"Error fetching ADSB data for {area_name}: {e}")
+            
+
+
+    def is_military_aircraft_adsb(self, aircraft: Dict) -> bool:
+        """Determine if ADSB aircraft is military"""
+        callsign = aircraft.get('flight', '').upper().strip()
+        aircraft_type = aircraft.get('t', '').upper()
+        icao_hex = aircraft.get('hex', '').upper()
+        
+        # Check callsign patterns
+        for military_call in self.military_callsigns:
+            if military_call in callsign:
+                return True
+        
+        # Check aircraft type
+        for military_type in self.military_aircraft_types:
+            if military_type in aircraft_type:
+                return True
+        
+        # Check ICAO hex codes for military ranges
+        if icao_hex:
+            # US military hex codes
+            if icao_hex.startswith(('AE', 'AF')):  # US military ranges
+                return True
+            # UK military
+            if icao_hex.startswith('43'):  # UK military
+                return True
+        
+        return False
+    
+    def classify_military_aircraft_adsb(self, aircraft: Dict) -> str:
+        """Classify ADSB military aircraft type"""
+        aircraft_type = aircraft.get('t', '').upper()
+        callsign = aircraft.get('flight', '').upper().strip()
+        
+        if any(x in aircraft_type for x in ['F16', 'F18', 'F22', 'F35', 'F15']):
+            return 'Fighter Aircraft'
+        elif any(x in aircraft_type for x in ['B52', 'B1', 'B2']):
+            return 'Strategic Bomber'
+        elif any(x in aircraft_type for x in ['KC135', 'KC10']):
+            return 'Tanker Aircraft'
+        elif any(x in aircraft_type for x in ['C130', 'C17', 'C5']):
+            return 'Transport Aircraft'
+        elif any(x in aircraft_type for x in ['E3', 'E4', 'RC135']):
+            return 'Surveillance Aircraft'
+        elif 'RCH' in callsign or 'REACH' in callsign:
+            return 'Military Transport'
+        else:
+            return 'Military Aircraft'
+    
+    def assess_aircraft_threat_adsb(self, aircraft: Dict) -> str:
+        """Assess threat level of ADSB aircraft"""
+        aircraft_type = aircraft.get('t', '').upper()
+        
+        # High threat: Combat aircraft
+        if any(x in aircraft_type for x in ['F16', 'F18', 'F22', 'F35', 'B52', 'B1', 'B2']):
+            return 'HIGH'
+        # Medium threat: Support aircraft
+        elif any(x in aircraft_type for x in ['KC135', 'E3', 'RC135']):
+            return 'MEDIUM'
+        else:
+            return 'LOW'
+
+
         return flights
     
     def is_in_area(self, flight: Dict, area_config: Dict) -> bool:
@@ -316,17 +458,17 @@ class AviationEdgeTracker:
             logger.error(f"Error sending aircraft notification: {e}")
 
 class MarineTrafficAPI:
-    """Alternative maritime tracking using MarineTraffic-like APIs"""
+    """Maritime tracking using real APIs"""
     
     def __init__(self, bot):
         self.bot = bot
         self.session = None
+        self.rapid_api_key = "77b9100810msh57e8495de7c40b4p1e1cd1jsn003e11a5caa3"
         
-        # Alternative maritime APIs to try
+        # Real maritime APIs
         self.maritime_apis = [
-            "https://www.vesselfinder.com/api/v1/vessels",
-            "https://services.marinetraffic.com/api/exportvessels",
-            "https://api.myshiptracking.com/vessels"
+            "https://marinetraffic8.p.rapidapi.com/vessels-by-area",
+            "https://vessel-tracking.p.rapidapi.com/vessels"
         ]
         
         # Military vessel patterns
@@ -352,14 +494,118 @@ class MarineTrafficAPI:
             self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30))
     
     async def get_vessels_alternative_api(self, area_name: str, area_config: Dict) -> List[Dict]:
-        """Try alternative maritime APIs"""
+        """Get vessels from real maritime APIs"""
         vessels = []
         
-        # For now, return empty list as we focus on aviation data
-        # Real implementation would try multiple maritime APIs
-        logger.info(f"Maritime API check for {area_name} - focusing on aviation data")
-        
+        try:
+            await self.create_session()
+            
+            # Try MarineTraffic API via RapidAPI
+            headers = {
+                'X-RapidAPI-Key': self.rapid_api_key,
+                'X-RapidAPI-Host': 'marinetraffic8.p.rapidapi.com'
+            }
+            
+            # Define bounding box
+            minlat = area_config['lat'] - (area_config['radius'] / 111.0)
+            maxlat = area_config['lat'] + (area_config['radius'] / 111.0)
+            minlon = area_config['lon'] - (area_config['radius'] / 111.0)
+            maxlon = area_config['lon'] + (area_config['radius'] / 111.0)
+            
+            url = "https://marinetraffic8.p.rapidapi.com/vessels-by-area"
+            params = {
+                'minlat': minlat,
+                'maxlat': maxlat,
+                'minlon': minlon,
+                'maxlon': maxlon,
+                'shiptype': '35,36,37,38'  # Military vessel types
+            }
+            
+            async with self.session.get(url, headers=headers, params=params) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    logger.info(f"MarineTraffic API response for {area_name}: {len(data) if isinstance(data, list) else 'No data'}")
+                    
+                    if isinstance(data, list):
+                        for vessel in data:
+                            if self.is_military_vessel_marine_traffic(vessel):
+                                vessel_data = {
+                                    'mmsi': vessel.get('MMSI', 'Unknown'),
+                                    'vessel_name': vessel.get('SHIPNAME', 'Unknown'),
+                                    'vessel_type': vessel.get('TYPE_NAME', 'Unknown'),
+                                    'flag': vessel.get('FLAG', 'Unknown'),
+                                    'latitude': vessel.get('LAT', 0),
+                                    'longitude': vessel.get('LON', 0),
+                                    'speed': vessel.get('SPEED', 0),
+                                    'course': vessel.get('COURSE', 0),
+                                    'destination': vessel.get('DESTINATION', ''),
+                                    'length': vessel.get('LENGTH', 0),
+                                    'width': vessel.get('WIDTH', 0),
+                                    'area': area_name,
+                                    'threat_level': self.assess_vessel_threat(vessel),
+                                    'military_type': self.classify_vessel_type_marine_traffic(vessel),
+                                    'source': 'MarineTraffic API'
+                                }
+                                vessels.append(vessel_data)
+                else:
+                    logger.warning(f"MarineTraffic API returned status {response.status}")
+                    
+        except Exception as e:
+            logger.error(f"Error fetching vessel data for {area_name}: {e}")
+            
         return vessels
+    
+    def is_military_vessel_marine_traffic(self, vessel: Dict) -> bool:
+        """Check if vessel is military using MarineTraffic data"""
+        vessel_type = vessel.get('TYPE_NAME', '').upper()
+        vessel_name = vessel.get('SHIPNAME', '').upper()
+        
+        # Check vessel type
+        if any(mil_type in vessel_type for mil_type in self.military_patterns):
+            return True
+        
+        # Check vessel name
+        if any(mil_type in vessel_name for mil_type in self.military_patterns):
+            return True
+        
+        # Check military prefixes
+        military_prefixes = ['HMS', 'USS', 'USCGC', 'FGS', 'ITS', 'ESPS', 'HNLMS', 'HMCS', 'HMAS', 'JS', 'ROKS', 'INS', 'TCG']
+        if any(vessel_name.startswith(prefix) for prefix in military_prefixes):
+            return True
+        
+        return False
+    
+    def classify_vessel_type_marine_traffic(self, vessel: Dict) -> str:
+        """Classify military vessel type from MarineTraffic data"""
+        vessel_name = vessel.get('SHIPNAME', '').upper()
+        vessel_type = vessel.get('TYPE_NAME', '').upper()
+        
+        if any(term in vessel_name or term in vessel_type for term in ['CARRIER', 'CVN']):
+            return 'Aircraft Carrier'
+        elif any(term in vessel_name or term in vessel_type for term in ['DESTROYER', 'DDG']):
+            return 'Destroyer'
+        elif any(term in vessel_name or term in vessel_type for term in ['FRIGATE', 'FFG']):
+            return 'Frigate'
+        elif any(term in vessel_name or term in vessel_type for term in ['CRUISER', 'CG']):
+            return 'Cruiser'
+        elif any(term in vessel_name or term in vessel_type for term in ['SUBMARINE', 'SSN', 'SSBN']):
+            return 'Submarine'
+        elif any(term in vessel_name or term in vessel_type for term in ['COAST GUARD', 'USCGC']):
+            return 'Coast Guard Vessel'
+        else:
+            return 'Military Vessel'
+    
+    def assess_vessel_threat(self, vessel: Dict) -> str:
+        """Assess vessel threat level"""
+        vessel_type = vessel.get('TYPE_NAME', '').upper()
+        vessel_name = vessel.get('SHIPNAME', '').upper()
+        
+        if any(term in vessel_name or term in vessel_type for term in ['DESTROYER', 'CRUISER', 'CARRIER', 'SUBMARINE']):
+            return 'HIGH'
+        elif any(term in vessel_name or term in vessel_type for term in ['FRIGATE', 'PATROL']):
+            return 'MEDIUM'
+        else:
+            return 'LOW'
 
 class ComprehensiveMilitaryTracker:
     """Comprehensive military tracker with Aviation Edge and alternative maritime sources"""
@@ -390,14 +636,82 @@ class ComprehensiveMilitaryTracker:
             logger.error(f"Error in aviation monitoring: {e}")
     
     async def run_maritime_monitoring(self):
-        """Run maritime monitoring with alternative APIs"""
+        """Run maritime monitoring with real APIs"""
         try:
             logger.info("Starting maritime monitoring...")
-            # For now, focus on aviation data since that's our verified API
-            logger.info("Maritime monitoring - focusing on aviation intelligence")
+            
+            all_vessels = []
+            for area_name, area_config in self.maritime_tracker.maritime_areas.items():
+                vessels = await self.maritime_tracker.get_vessels_alternative_api(area_name, area_config)
+                all_vessels.extend(vessels)
+                
+                # Send notifications for detected vessels
+                for vessel in vessels:
+                    await self.send_vessel_notification(vessel)
+                    await asyncio.sleep(2)
+                
+                await asyncio.sleep(3)  # Rate limiting between areas
+            
+            logger.info(f"Maritime monitoring complete. Processed {len(all_vessels)} vessels")
             
         except Exception as e:
             logger.error(f"Error in maritime monitoring: {e}")
+    
+    async def send_vessel_notification(self, vessel: Dict):
+        """Send vessel notification"""
+        try:
+            guild = self.bot.get_guild(self.guild_id)
+            if not guild:
+                return
+            
+            channel = guild.get_channel(self.aviation_tracker.channel_id)
+            if not channel:
+                return
+            
+            threat_level = vessel.get('threat_level', 'MEDIUM')
+            color_map = {'HIGH': 0xff0000, 'MEDIUM': 0xff8c00, 'LOW': 0xffff00}
+            color = color_map.get(threat_level, 0xff8c00)
+            
+            embed = discord.Embed(
+                title="🚢 MILITARY VESSEL DETECTED",
+                description=f"**{vessel.get('vessel_name', 'Unknown Vessel')}**",
+                color=color
+            )
+            
+            # Vessel details
+            embed.add_field(
+                name="🚢 Vessel Information",
+                value=f"**Type:** {vessel.get('military_type', 'Unknown')}\n"
+                      f"**MMSI:** {vessel.get('mmsi', 'Unknown')}\n"
+                      f"**Flag:** {vessel.get('flag', 'Unknown')}",
+                inline=True
+            )
+            
+            # Position and movement
+            embed.add_field(
+                name="📍 Position & Movement",
+                value=f"**Coordinates:** {vessel.get('latitude', 0):.3f}°, {vessel.get('longitude', 0):.3f}°\n"
+                      f"**Speed:** {vessel.get('speed', 0)} knots\n"
+                      f"**Course:** {vessel.get('course', 0)}°",
+                inline=True
+            )
+            
+            # Threat assessment
+            embed.add_field(
+                name="⚠️ Assessment",
+                value=f"**Threat Level:** {threat_level}\n"
+                      f"**Area:** {vessel.get('area', 'Unknown').replace('_', ' ').title()}\n"
+                      f"**Source:** {vessel.get('source', 'Unknown')}",
+                inline=True
+            )
+            
+            embed.set_footer(text="CARTEL Maritime Intelligence • Real-time Vessel Tracking")
+            
+            await channel.send(embed=embed)
+            logger.info(f"Sent vessel notification for {vessel.get('vessel_name')}")
+            
+        except Exception as e:
+            logger.error(f"Error sending vessel notification: {e}")
     
     async def run_launch_monitoring(self):
         """Run launch monitoring with Launch Library API"""
