@@ -1315,7 +1315,8 @@ class EnhancedMilitaryTracker:
                     logger.info(f"Aviation Stack: Found {len(military_aircraft)} military flights")
                     
                 elif response.status == 429:
-                    logger.warning("Aviation Stack rate limited")
+                    logger.warning("Aviation Stack rate limited - skipping until next cycle")
+                    self.stats['Aviation Stack']['rate_limited'] += 1
                     return military_aircraft
                     
         except Exception as e:
@@ -1609,11 +1610,22 @@ class EnhancedMilitaryTracker:
                     source_type = "fallback" if self.adsb_exchange_key else "primary"
                     logger.info(f"OpenSky ({source_type}): {len(military_aircraft)} detections")
             
+            # Check Aviation Stack every 2nd cycle to avoid rate limiting while getting route data  
+            if api_cycle % 2 == 0:  # Call every other cycle (0, 2)
+                avstack_aircraft = await self.check_aviation_stack()
+                if avstack_aircraft is not None:
+                    successful_requests += 1
+                    all_detections.extend(avstack_aircraft)
+                    logger.info(f"Aviation Stack: {len(avstack_aircraft)} detections")
+            
             # Rotate through other additional APIs
             if api_cycle == 0:
-            
-                # Placeholder for future expansion
-                pass
+                # Check base activity
+                base_activity = await self.check_base_activity()
+                if base_activity is not None:
+                    successful_requests += 1
+                    all_detections.extend(base_activity)
+                    logger.info(f"Base Activity: {len(base_activity)} detections")
             elif api_cycle == 1:
                 # Check FlightRadar24
                 fr24_aircraft = await self.check_flightradar24()
@@ -1623,20 +1635,12 @@ class EnhancedMilitaryTracker:
                     logger.info(f"FlightRadar24: {len(fr24_aircraft)} detections")
             
             elif api_cycle == 2:
-                # Check Aviation Stack
-                avstack_aircraft = await self.check_aviation_stack()
-                if avstack_aircraft is not None:
-                    successful_requests += 1
-                    all_detections.extend(avstack_aircraft)
-                    logger.info(f"Aviation Stack: {len(avstack_aircraft)} detections")
+                # Placeholder for future expansion
+                pass
             
             elif api_cycle == 3:
-                # Check base activity
-                base_activity = await self.check_base_activity()
-                if base_activity is not None:
-                    successful_requests += 1
-                    all_detections.extend(base_activity)
-                    logger.info(f"Base Activity: {len(base_activity)} detections")
+                # Placeholder for future expansion
+                pass
             
             # Process all detections and send notifications with spam prevention
             sent_notifications = 0
