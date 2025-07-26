@@ -324,7 +324,7 @@ class EnhancedMilitaryTracker:
                 if exclusion in callsign:
                     return False
             
-            # Only VERIFIED authentic military patterns with strict validation
+            # Only VERIFIED authentic military patterns (focus on North American ops with reliable data)
             authentic_military_patterns = {
                 # US Air Force Transport - verified patterns
                 'RCH': True,      # REACH flights (verified authentic)
@@ -344,10 +344,9 @@ class EnhancedMilitaryTracker:
                 # Special Operations - verified authentic
                 'JANET': True,    # Janet flights (verified)
                 
-                # NATO Military - only most verified
-                'RAF': True,      # Royal Air Force (verified)
-                'GAF': True,      # German Air Force (verified)
-                'COTAM': True     # French Air Force (verified)
+                # Canadian Military - verified North American coverage
+                'CFC': True,      # Canadian Forces (verified)
+                'RCAF': True      # Royal Canadian Air Force (verified)
             }
             
             # Check for exact verified military callsign patterns
