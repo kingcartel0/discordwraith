@@ -1379,37 +1379,44 @@ class EnhancedMilitaryTracker:
             
             logger.info(f"Total unique military aircraft detected: {len(unique_aircraft)}")
             
-            # Send notifications for new detections with enhanced filtering
+            # Send notifications for new detections with balanced filtering
             notification_count = 0
-            max_notifications_per_cycle = 15  # Prevent spam
+            max_notifications_per_cycle = 25  # Increased for better detection rates
             
             for aircraft in unique_aircraft:
-                # Skip aircraft with missing essential data
-                if not aircraft.get('latitude') or not aircraft.get('longitude'):
-                    continue
-                
-                # Skip test callsigns and obvious test data
+                # Skip obvious test callsigns
                 callsign = str(aircraft.get('callsign', '')).upper().strip()
-                if any(test in callsign for test in ['TEST', 'DEMO', 'FAKE', 'EXAMPLE']):
+                if callsign and any(test in callsign for test in ['TEST1234', 'DEMO', 'FAKE', 'EXAMPLE']):
                     continue
                 
-                # Skip aircraft without proper ICAO24 codes
+                # Require valid ICAO24 code for identification
                 icao24 = aircraft.get('icao24', '')
                 if not icao24 or len(icao24) < 6:
                     continue
                 
-                # Create enhanced hash for better deduplication (include position)
-                position_hash = f"{aircraft.get('latitude', 0):.2f},{aircraft.get('longitude', 0):.2f}"
-                aircraft_hash = hashlib.md5(
-                    f"{icao24}{callsign}{position_hash}{int(time.time() // 1800)}"  # 30-minute blocks
-                    .encode()
-                ).hexdigest()
+                # Create hash for deduplication - more flexible approach
+                lat = aircraft.get('latitude', 0)
+                lon = aircraft.get('longitude', 0)
+                
+                # Create more permissive hash for better detection rates
+                if lat and lon:
+                    position_hash = f"{lat:.1f},{lon:.1f}"
+                    aircraft_hash = hashlib.md5(
+                        f"{icao24}{callsign}{position_hash}{int(time.time() // 900)}"  # 15-minute blocks for faster refresh
+                        .encode()
+                    ).hexdigest()
+                else:
+                    # For aircraft without position data, use shorter time blocks for more detections
+                    aircraft_hash = hashlib.md5(
+                        f"{icao24}{callsign}{int(time.time() // 1800)}"  # 30-minute blocks
+                        .encode()
+                    ).hexdigest()
                 
                 if aircraft_hash not in self.detected_hashes and notification_count < max_notifications_per_cycle:
                     self.detected_hashes.add(aircraft_hash)
                     await self.send_aircraft_notification(aircraft)
                     notification_count += 1
-                    await asyncio.sleep(4)  # Increased rate limiting
+                    await asyncio.sleep(4)  # Rate limiting between notifications
             
             # Clean old hashes (keep last 24 hours)
             if len(self.detected_hashes) > 1000:
