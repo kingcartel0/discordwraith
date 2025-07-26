@@ -800,13 +800,19 @@ class EnhancedMilitaryTracker:
                 # Cargo Airlines
                 'FDX', 'UPS', 'DHL', 'GTI', 'ABX', 'ATN', 'CKS', 'CFG',
                 # Other Major Airlines
-                'QFA', 'VRD', 'JTD', 'VOZ', 'VIR', 'LOG', 'BEL', 'LOT', 'CSA'
+                'QFA', 'VRD', 'JTD', 'VOZ', 'VIR', 'LOG', 'BEL', 'LOT', 'CSA',
+                # Virgin Airlines Family
+                'VIR', 'VIRGIN', 'VJT', 'VEX', 'VIN'
             ]
             
-            # Check airline patterns
+            # Check airline patterns (Virgin Atlantic VIR300 type callsigns)
             for airline_code in airline_callsigns:
                 if callsign.startswith(airline_code):
                     return 'AIRLINE'
+            
+            # Special case for Virgin Atlantic (VIR followed by numbers)
+            if callsign.startswith('VIR') and len(callsign) > 3 and callsign[3:].isdigit():
+                return 'AIRLINE'
             
             # Check airline operators
             airline_operators = [
