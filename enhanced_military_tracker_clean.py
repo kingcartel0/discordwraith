@@ -295,37 +295,82 @@ class EnhancedMilitaryTracker:
             callsign = str(aircraft_data.get('callsign', '')).upper().strip()
             icao24 = str(aircraft_data.get('icao24', '')).upper()
             
-            # Exclude obvious civilian airlines first (expanded list)
+            # FIRST: Exclude ALL test, training, fake, and demo callsigns
+            fake_test_patterns = [
+                'TEST', 'DEMO', 'FAKE', 'DECOY', 'TRAINING', 'EXERCISE',
+                'SIMULATION', 'SIM', 'MOCK', 'DRILL', 'PRACTICE',
+                'BLADE', 'COBRA', 'GHOST', 'SHADOW', 'PHANTOM', 'VIPER',
+                'EAGLE', 'HAWK', 'FALCON', 'THUNDER', 'LIGHTNING', 'STORM',
+                'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO', 'FOXTROT'
+            ]
+            
+            for fake_pattern in fake_test_patterns:
+                if fake_pattern in callsign:
+                    return False
+            
+            # Exclude obvious civilian airlines (expanded list)
             civilian_patterns = [
                 'AFR', 'AIR FRANCE', 'DLH', 'LUFTHANSA', 'BAW', 'BRITISH',
                 'UAL', 'UNITED', 'AAL', 'AMERICAN', 'DAL', 'DELTA',
                 'KLM', 'SWR', 'SWISS', 'ANA', 'JAL', 'CCA', 'CHINA',
                 'SIA', 'SINGAPORE', 'THY', 'TURKISH', 'AFL', 'AEROFLOT',
-                'EZY', 'EASYJET', 'RYR', 'RYANAIR', 'SAS', 'SCANDINAVIAN'
+                'EZY', 'EASYJET', 'RYR', 'RYANAIR', 'SAS', 'SCANDINAVIAN',
+                'CES', 'CSN', 'CPA', 'CUA', 'CSS', 'CXA', 'CQH', 'GCR',
+                'EPA', 'CKK', 'CAO', 'PBD', 'NWS', 'SBI', 'UTA', 'SDM',
+                'KNE', 'VIR'
             ]
             
             for exclusion in civilian_patterns:
                 if exclusion in callsign:
                     return False
             
-            # High-confidence military patterns only
-            verified_military_patterns = [
-                # US Military - verified patterns
-                'RCH', 'REACH', 'SPAR', 'SAM', 'AF1', 'AF2', 'JANET',
-                'CONVOY', 'EVAL', 'LION', 'KING', 'DUKE', 'ARMY', 'NAVY',
-                'USAF', 'USCG', 'USMC', 'MARINE', 'COAST', 'RESCUE', 'MEDEVAC',
+            # Only VERIFIED authentic military patterns with strict validation
+            authentic_military_patterns = {
+                # US Air Force Transport - verified patterns
+                'RCH': True,      # REACH flights (verified authentic)
+                'SPAR': True,     # Special Air Mission (verified)
                 
-                # NATO/European Military - verified
-                'RAF', 'ROYAL', 'ASCOT', 'GAF', 'GERMAN', 'LUFTWAFFE',
-                'COTAM', 'FRANCE', 'ITALIAN', 'AERONAUTICA', 'RAMSTEIN',
+                # US Presidential/VIP - highly verified
+                'SAM': True,      # Special Air Mission (must validate numbers)
+                'AF1': True,      # Air Force One
+                'AF2': True,      # Air Force Two
                 
-                # Other verified military
-                'PLAAF', 'JASDF', 'ROKAF', 'RCAF', 'RAAF', 'FAB'
-            ]
+                # US Marine Corps - verified patterns  
+                'CNV': True,      # CONVOY flights (verified authentic like CNV4769)
+                
+                # US Coast Guard - verified patterns
+                'C': True,        # Coast Guard callsigns (like C6592)
+                
+                # Special Operations - verified authentic
+                'JANET': True,    # Janet flights (verified)
+                
+                # NATO Military - only most verified
+                'RAF': True,      # Royal Air Force (verified)
+                'GAF': True,      # German Air Force (verified)
+                'COTAM': True     # French Air Force (verified)
+            }
             
-            for pattern in verified_military_patterns:
-                if pattern in callsign:
-                    return True
+            # Check for exact verified military callsign patterns
+            for pattern, is_verified in authentic_military_patterns.items():
+                if callsign.startswith(pattern):
+                    if pattern == 'SAM':
+                        # Special validation for SAM - must be SAM + 2-3 digits (not SAMU medical)
+                        remaining = callsign[3:]
+                        if remaining.isdigit() and 2 <= len(remaining) <= 3:
+                            return True
+                    elif pattern == 'C':
+                        # Coast Guard validation - C + 4 digits
+                        remaining = callsign[1:]
+                        if remaining.isdigit() and len(remaining) == 4:
+                            return True
+                    elif len(callsign) > len(pattern):
+                        # Standard validation - pattern + numbers/alphanumeric
+                        remaining = callsign[len(pattern):]
+                        if remaining.isdigit() or (len(remaining) <= 4 and remaining.isalnum()):
+                            return True
+                    elif callsign == pattern:
+                        # Exact match (like AF1, AF2)
+                        return True
             
             # Verified military ICAO hex ranges (most reliable)
             verified_military_hex = [
@@ -1517,9 +1562,9 @@ class EnhancedMilitaryTracker:
             logger.info(f"Data Sources: {sources_summary}")
             logger.info(f"Geographic Distribution: {geographic_summary}")
             
-            # Send notifications for new detections with balanced filtering
+            # Send notifications for new detections with highest priority filtering
             notification_count = 0
-            max_notifications_per_cycle = 15  # Reduced to focus on highest quality detections
+            max_notifications_per_cycle = 5  # Drastically reduced to only highest priority military aircraft
             
             for aircraft in unique_aircraft:
                 # Skip obvious test callsigns
