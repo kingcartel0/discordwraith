@@ -748,6 +748,98 @@ class EnhancedMilitaryTracker:
         
         return c * r
     
+    def classify_operation_type(self, aircraft: Dict, callsign: str, manufacturer: str, model: str) -> str:
+        """Classify military operation type based on aircraft and callsign data"""
+        try:
+            callsign_upper = callsign.upper()
+            model_upper = model.upper()
+            
+            # Presidential/VIP Operations
+            if any(pattern in callsign_upper for pattern in ['AF1', 'AF2', 'SAM']):
+                return "Presidential Transport"
+            
+            # Special Air Mission
+            if callsign_upper.startswith('SAM') and callsign_upper[3:].isdigit():
+                return "Special Air Mission"
+            
+            # Strategic Transport
+            if any(pattern in callsign_upper for pattern in ['RCH', 'REACH', 'CNV', 'CONVOY']):
+                return "Strategic Transport"
+            
+            # Refueling Operations
+            if any(pattern in model_upper for pattern in ['KC-135', 'KC-46', 'KC-10']) or \
+               any(pattern in callsign_upper for pattern in ['SHELL', 'COPPER', 'TEXACO']):
+                return "Refueling Operations"
+            
+            # Combat Operations
+            if any(pattern in model_upper for pattern in ['F-', 'A-10', 'B-', 'AH-', 'UH-60']):
+                return "Combat Operations"
+            
+            # Medical/Rescue
+            if any(pattern in callsign_upper for pattern in ['LIFEGUARD', 'MEDEVAC', 'RESCUE']):
+                return "Medical/Rescue Operations"
+            
+            # Training
+            if any(pattern in callsign_upper for pattern in ['TRAIN', 'STUDENT', 'PRACTICE']):
+                return "Training Operations"
+            
+            # Intelligence/Reconnaissance
+            if any(pattern in model_upper for pattern in ['RC-', 'RQ-', 'MQ-', 'E-3', 'E-8']):
+                return "Intelligence/Reconnaissance"
+            
+            # Classified Operations (no callsign or generic identifiers)
+            if not callsign or callsign_upper.startswith('UNKNOWN'):
+                return "Classified Operations"
+            
+            return "Military Operations"
+            
+        except Exception:
+            return "Military Operations"
+    
+    def get_geographic_location(self, latitude: float, longitude: float) -> str:
+        """Get detailed geographic location information"""
+        try:
+            if not latitude or not longitude:
+                return "Location Unknown"
+            
+            # US Geographic Regions
+            if 24.0 <= latitude <= 49.0 and -125.0 <= longitude <= -66.0:
+                # Determine US state/region
+                if 32.0 <= latitude <= 49.0 and -125.0 <= longitude <= -95.0:
+                    if longitude < -120:
+                        return "Western United States"
+                    elif longitude < -105:
+                        return "Mountain West, USA"
+                    else:
+                        return "Central United States"
+                elif 24.0 <= latitude <= 36.0 and -100.0 <= longitude <= -66.0:
+                    return "Southern United States"
+                elif 36.0 <= latitude <= 49.0 and -95.0 <= longitude <= -66.0:
+                    return "Eastern United States"
+                else:
+                    return "Continental United States"
+            
+            # International regions
+            elif 50.0 <= latitude <= 70.0 and -180.0 <= longitude <= -50.0:
+                return "Northern Canada/Alaska"
+            elif 35.0 <= latitude <= 70.0 and -15.0 <= longitude <= 40.0:
+                return "European Airspace"
+            elif 10.0 <= latitude <= 55.0 and 60.0 <= longitude <= 150.0:
+                return "Asian Pacific Region"
+            elif -40.0 <= latitude <= 10.0 and 60.0 <= longitude <= 180.0:
+                return "Southeast Asia/Oceania"
+            elif 15.0 <= latitude <= 35.0 and 25.0 <= longitude <= 65.0:
+                return "Middle East Region"
+            elif -35.0 <= latitude <= 40.0 and -20.0 <= longitude <= 55.0:
+                return "African Continent"
+            elif -60.0 <= latitude <= 15.0 and -85.0 <= longitude <= -30.0:
+                return "South American Region"
+            else:
+                return f"International Airspace ({latitude:.2f}, {longitude:.2f})"
+                
+        except Exception:
+            return "Location Unknown"
+    
     async def send_aircraft_notification(self, aircraft: Dict, manufacturer: str, model: str, callsign: str):
         """Send Discord notification with database images"""
         try:
@@ -763,17 +855,27 @@ class EnhancedMilitaryTracker:
                 timestamp=datetime.now(timezone.utc)
             )
             
-            # Add aircraft details
+            # Add comprehensive aircraft details
+            operation_type = self.classify_operation_type(aircraft, callsign, manufacturer, model)
+            geographic_location = self.get_geographic_location(aircraft.get('latitude', 0), aircraft.get('longitude', 0))
+            
             embed.add_field(
                 name="📡 Aircraft Information",
                 value=(
                     f"**Callsign:** {callsign}\n"
-                    f"**Registration:** {aircraft.get('registration', 'Unknown')}\n"
+                    f"**Registration:** {aircraft.get('registration', aircraft.get('icao24', 'Unknown'))}\n"
                     f"**Manufacturer:** {manufacturer}\n"
                     f"**Model:** {model}\n"
-                    f"**Category:** {aircraft.get('category', 'Military')}"
+                    f"**Category:** {aircraft.get('category', 'Military')}\n"
+                    f"**Operation:** {operation_type}"
                 ),
                 inline=False
+            )
+            
+            embed.add_field(
+                name="🌍 Geographic Location",
+                value=geographic_location,
+                inline=True
             )
             
             # Add flight data and nearby bases
@@ -834,22 +936,32 @@ class EnhancedMilitaryTracker:
                     # Attach local images if needed
                     if aircraft_image and not aircraft_image.startswith('http'):
                         try:
-                            files.append(discord.File(aircraft_image, filename=aircraft_image.split('/')[-1]))
-                        except:
-                            pass
+                            import os
+                            if os.path.exists(aircraft_image):
+                                files.append(discord.File(aircraft_image, filename=aircraft_image.split('/')[-1]))
+                                logger.info(f"Attached aircraft image: {aircraft_image}")
+                            else:
+                                logger.warning(f"Aircraft image not found: {aircraft_image}")
+                        except Exception as e:
+                            logger.error(f"Error attaching aircraft image: {e}")
                     
                     if manufacturer_logo and not manufacturer_logo.startswith('http'):
                         try:
-                            files.append(discord.File(manufacturer_logo, filename=manufacturer_logo.split('/')[-1]))
-                        except:
-                            pass
+                            import os
+                            if os.path.exists(manufacturer_logo):
+                                files.append(discord.File(manufacturer_logo, filename=manufacturer_logo.split('/')[-1]))
+                                logger.info(f"Attached manufacturer logo: {manufacturer_logo}")
+                            else:
+                                logger.warning(f"Manufacturer logo not found: {manufacturer_logo}")
+                        except Exception as e:
+                            logger.error(f"Error attaching manufacturer logo: {e}")
                     
                     if files:
                         await channel.send(embed=embed, files=files)
+                        logger.info(f"Sent notification with {len(files)} attachments for {manufacturer} {model} ({callsign})")
                     else:
                         await channel.send(embed=embed)
-                    
-                    logger.info(f"Sent notification for {manufacturer} {model} ({callsign})")
+                        logger.info(f"Sent notification (no images) for {manufacturer} {model} ({callsign})")
         
         except Exception as e:
             logger.error(f"Error sending notification: {e}")
@@ -989,8 +1101,8 @@ class EnhancedMilitaryTracker:
                         with open(image_path, 'wb') as f:
                             f.write(part.inline_data.data)
                         
-                        # Return relative path for Discord embed
-                        return f"attachment://{image_filename}"
+                        # Return full path for attachment handling
+                        return image_path
             
             # Fallback to simple colored rectangle if generation fails
             return ""
@@ -1036,7 +1148,7 @@ class EnhancedMilitaryTracker:
                         with open(logo_path, 'wb') as f:
                             f.write(part.inline_data.data)
                         
-                        return f"attachment://{logo_filename}"
+                        return logo_path
             
             return ""
             
