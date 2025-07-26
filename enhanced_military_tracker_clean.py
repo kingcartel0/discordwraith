@@ -16,6 +16,14 @@ from typing import List, Dict, Optional, Tuple
 import hashlib
 import time
 
+# FlightRadar24 integration for cross-referencing
+try:
+    from FlightRadar24 import FlightRadar24API
+    FR24_AVAILABLE = True
+except ImportError:
+    FR24_AVAILABLE = False
+    logging.warning("FlightRadar24 API not available - using single source validation")
+
 # Image API configuration for real aircraft images
 PIXABAY_API_KEY = "51493979-2c0628980643d3b346dac1dca"
 PIXABAY_BASE_URL = "https://pixabay.com/api/"
