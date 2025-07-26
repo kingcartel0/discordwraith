@@ -91,11 +91,11 @@ async def send_test_elite_notification():
                 await client.close()
                 return
             
-            # Create elite aircraft embed
+            # Create aircraft embed
             embed = discord.Embed(
-                title="🛩️ ELITE AIRCRAFT DETECTED",
+                title="🛩️ AIRCRAFT DETECTED",
                 description=f"**{test_aircraft['owner']}** aircraft detected in flight",
-                color=0xFFD700,  # Gold color for elite
+                color=0xFFD700,  # Gold color
                 timestamp=datetime.utcnow()
             )
             
@@ -142,7 +142,7 @@ async def send_test_elite_notification():
             
             # Footer with detection info
             embed.set_footer(
-                text="Elite Aircraft Tracker • Test Detection • Multi-Source Validation",
+                text="Aircraft Tracker • Test Detection • Multi-Source Validation",
                 icon_url="https://cdn.discordapp.com/emojis/✈️.png"
             )
             
