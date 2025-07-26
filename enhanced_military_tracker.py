@@ -1526,6 +1526,23 @@ class EnhancedMilitaryTracker:
                     inline=True
                 )
             
+            # Flight route information (departure/arrival airports)
+            route_info = []
+            departure = aircraft.get('departure')
+            arrival = aircraft.get('arrival')
+            
+            if departure and departure != 'Unknown':
+                route_info.append(f"🛫 Departure: {departure}")
+            if arrival and arrival != 'Unknown':
+                route_info.append(f"🛬 Arrival: {arrival}")
+            
+            if route_info:
+                embed.add_field(
+                    name="🗺️ Flight Route",
+                    value="\n".join(route_info),
+                    inline=False
+                )
+            
             # Data freshness
             if aircraft.get('last_contact'):
                 last_contact = datetime.fromtimestamp(aircraft['last_contact'])

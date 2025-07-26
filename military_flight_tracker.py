@@ -539,6 +539,23 @@ class MilitaryFlightTracker:
                 if track:
                     embed.add_field(name="🧭 Heading", value=f"{track}°", inline=True)
                 
+                # Add departure/arrival information if available
+                route_info = []
+                departure = aircraft.get('departure')
+                arrival = aircraft.get('arrival')
+                
+                if departure and departure != 'Unknown':
+                    route_info.append(f"🛫 From: {departure}")
+                if arrival and arrival != 'Unknown':
+                    route_info.append(f"🛬 To: {arrival}")
+                
+                if route_info:
+                    embed.add_field(
+                        name="🗺️ Route",
+                        value="\n".join(route_info),
+                        inline=False
+                    )
+                
                 embed.set_footer(text="🎯 Premium Military Flight Tracker • ADS-B Exchange")
                 
                 # Send to both channels
@@ -596,8 +613,25 @@ class MilitaryFlightTracker:
                         value=f"{velocity:.0f} kt" if isinstance(velocity, (int, float)) else str(velocity),
                         inline=True
                     )
+            
+            # Add departure/arrival information if available
+            route_info = []
+            departure = aircraft.get('departure')
+            arrival = aircraft.get('arrival')
+            
+            if departure and departure != 'Unknown':
+                route_info.append(f"🛫 From: {departure}")
+            if arrival and arrival != 'Unknown':
+                route_info.append(f"🛬 To: {arrival}")
+            
+            if route_info:
+                embed.add_field(
+                    name="🗺️ Route",
+                    value="\n".join(route_info),
+                    inline=False
+                )
                 
-                embed.set_footer(text="📡 Military Flight Tracker")
+            embed.set_footer(text="📡 Military Flight Tracker")
             
             # Send to both channels
             for channel in channels:
@@ -653,6 +687,23 @@ class MilitaryFlightTracker:
                 value=f"<t:{int(datetime.now().timestamp())}:R>",
                 inline=True
             )
+            
+            # Add departure/arrival information if available
+            route_info = []
+            departure = aircraft.get('departure')
+            arrival = aircraft.get('arrival')
+            
+            if departure and departure != 'Unknown':
+                route_info.append(f"🛫 From: {departure}")
+            if arrival and arrival != 'Unknown':
+                route_info.append(f"🛬 To: {arrival}")
+            
+            if route_info:
+                embed.add_field(
+                    name="🗺️ Route",
+                    value="\n".join(route_info),
+                    inline=False
+                )
             
             embed.set_footer(text="🎯 Military Base Monitor")
             
