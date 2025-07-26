@@ -327,7 +327,113 @@ class EnhancedMilitaryTracker:
         except Exception:
             return False
     
-    async def get_aircraft_identification(self, aircraft_data: Dict) -> Tuple[str, str, Dict]:
+    def classify_operation_type(self, callsign: str, aircraft_info: Dict, icao24: str) -> Dict[str, str]:
+        """Classify military operation type and security level"""
+        callsign = callsign.upper().strip()
+        model = aircraft_info.get('model', '').upper()
+        registration = aircraft_info.get('registration', '').upper()
+        
+        classification = {
+            'operation_type': 'Standard Military',
+            'security_level': 'Routine',
+            'mission_category': 'Transport/Patrol',
+            'vip_status': 'No'
+        }
+        
+        # Presidential/VIP Aircraft
+        if callsign in ['AF1', 'AF2'] or 'AIR FORCE ONE' in callsign or 'AIR FORCE TWO' in callsign:
+            classification.update({
+                'operation_type': 'Presidential Transport',
+                'security_level': 'Top Secret',
+                'mission_category': 'VIP Transport',
+                'vip_status': 'Presidential'
+            })
+        elif callsign.startswith('SAM') and len(callsign) <= 6:
+            classification.update({
+                'operation_type': 'Special Air Mission',
+                'security_level': 'Secret',
+                'mission_category': 'VIP Transport',
+                'vip_status': 'Government VIP'
+            })
+        elif 'ROYAL' in callsign or callsign.startswith('ASCOT'):
+            classification.update({
+                'operation_type': 'Royal/Government VIP',
+                'security_level': 'Secret',
+                'mission_category': 'VIP Transport',
+                'vip_status': 'Royal/Government'
+            })
+        
+        # Classified Operations
+        elif callsign in ['JANET', 'COPPER'] or 'CLASSIFIED' in callsign or callsign == 'Classified Operations':
+            classification.update({
+                'operation_type': 'Classified Operations',
+                'security_level': 'Top Secret',
+                'mission_category': 'Special Operations',
+                'vip_status': 'Classified'
+            })
+        elif not callsign or callsign in ['', '000000', 'UNKNOWN'] or callsign.startswith('UNKNOWN_'):
+            classification.update({
+                'operation_type': 'Covert Operations',
+                'security_level': 'Classified',
+                'mission_category': 'Special Operations',
+                'vip_status': 'Classified'
+            })
+        
+        # Combat Operations
+        elif any(x in callsign for x in ['STRIKE', 'BOMBER', 'FIGHTER', 'ATTACK', 'COMBAT', 'WAR']):
+            classification.update({
+                'operation_type': 'Combat Operations',
+                'security_level': 'Secret',
+                'mission_category': 'Combat Mission',
+                'vip_status': 'No'
+            })
+        elif any(x in model for x in ['F-16', 'F-15', 'F-22', 'F-35', 'A-10', 'B-1', 'B-2', 'B-52']):
+            classification.update({
+                'operation_type': 'Combat Aircraft',
+                'security_level': 'Secret',
+                'mission_category': 'Combat Ready',
+                'vip_status': 'No'
+            })
+        
+        # Reconnaissance/Intelligence
+        elif any(x in callsign for x in ['RECON', 'SPY', 'INTEL', 'SURV', 'HAWK', 'EAGLE']):
+            classification.update({
+                'operation_type': 'Intelligence/Reconnaissance',
+                'security_level': 'Secret',
+                'mission_category': 'Intelligence Gathering',
+                'vip_status': 'No'
+            })
+        
+        # Medical/Rescue Operations
+        elif any(x in callsign for x in ['RESCUE', 'MEDEVAC', 'ANGEL', 'MERCY']):
+            classification.update({
+                'operation_type': 'Medical/Rescue',
+                'security_level': 'Routine',
+                'mission_category': 'Humanitarian',
+                'vip_status': 'No'
+            })
+        
+        # Training Operations
+        elif any(x in callsign for x in ['TRAIN', 'STUDENT', 'CADET', 'SCHOOL']) or 'T-6' in model or 'T-44' in model:
+            classification.update({
+                'operation_type': 'Training Mission',
+                'security_level': 'Routine',
+                'mission_category': 'Training/Education',
+                'vip_status': 'No'
+            })
+        
+        # Cargo/Logistics
+        elif 'REACH' in callsign or 'CONVOY' in callsign or any(x in model for x in ['C-17', 'C-130', 'KC-135', 'KC-46']):
+            classification.update({
+                'operation_type': 'Logistics/Transport',
+                'security_level': 'Routine',
+                'mission_category': 'Cargo/Refuel',
+                'vip_status': 'No'
+            })
+        
+        return classification
+
+    async def get_aircraft_identification(self, aircraft_data: Dict) -> Tuple[str, str, Dict, Dict]:
         """Get specific aircraft identification using authentic FAA/registry data"""
         try:
             icao24 = aircraft_data.get('icao24', '')
@@ -373,14 +479,17 @@ class EnhancedMilitaryTracker:
                 else:
                     identification = f"Military Aircraft ({callsign})" if callsign else "Military Aircraft (Unidentified)"
             
+            # Classify operation type
+            operation_classification = self.classify_operation_type(callsign, aircraft_info, icao24)
+            
             # Select appropriate image based on manufacturer/model
             image_url = self.get_aircraft_image_by_type(aircraft_info)
             
-            return identification, image_url, aircraft_info
+            return identification, image_url, aircraft_info, operation_classification
             
         except Exception as e:
             logger.debug(f"Error getting aircraft identification: {e}")
-            return f"Military Aircraft (ICAO: {icao24})" if icao24 else "Military Aircraft", 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg', {}
+            return f"Military Aircraft (ICAO: {icao24})" if icao24 else "Military Aircraft", 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg', {}, {}
     
     def classify_aircraft_type(self, model: str, callsign: str, registration: str) -> str:
         """Classify specific aircraft type from available data"""
@@ -753,18 +862,41 @@ class EnhancedMilitaryTracker:
             if not channel:
                 return
             
-            # Get detailed aircraft identification with authentic data
-            aircraft_id, image_url, aircraft_info = await self.get_aircraft_identification(aircraft_data)
+            # Get detailed aircraft identification with authentic data and operation classification
+            aircraft_id, image_url, aircraft_info, operation_classification = await self.get_aircraft_identification(aircraft_data)
             
             callsign = aircraft_data.get('callsign', 'Unknown').strip()
             if not callsign:
                 callsign = 'Classified Operations'
             
+            # Determine embed color and title based on operation type
+            operation_type = operation_classification.get('operation_type', 'Standard Military')
+            security_level = operation_classification.get('security_level', 'Routine')
+            
+            if 'Presidential' in operation_type:
+                embed_color = 0x8B0000  # Dark red for presidential
+                title_emoji = "🇺🇸"
+            elif 'Classified' in operation_type or 'Covert' in operation_type:
+                embed_color = 0x2F4F4F  # Dark slate gray for classified
+                title_emoji = "🔒"
+            elif 'Combat' in operation_type:
+                embed_color = 0xFF4500  # Orange red for combat
+                title_emoji = "⚔️"
+            elif 'VIP' in operation_type or 'Royal' in operation_type:
+                embed_color = 0x4B0082  # Indigo for VIP
+                title_emoji = "👑"
+            elif 'Intelligence' in operation_type:
+                embed_color = 0x191970  # Midnight blue for intelligence
+                title_emoji = "🕵️"
+            else:
+                embed_color = 0xff0000  # Standard red
+                title_emoji = "🎯"
+            
             # Create comprehensive embed
             embed = discord.Embed(
-                title="🎯 MILITARY AIRCRAFT DETECTED",
+                title=f"{title_emoji} MILITARY AIRCRAFT DETECTED",
                 description=f"**{aircraft_id}**",
-                color=0xff0000,
+                color=embed_color,
                 timestamp=datetime.now(timezone.utc)
             )
             
@@ -820,6 +952,20 @@ class EnhancedMilitaryTracker:
                         value=details_text.strip(),
                         inline=True
                     )
+            
+            # Operation Classification
+            classification_text = (
+                f"**Operation:** {operation_classification.get('operation_type', 'Unknown')}\n"
+                f"**Security Level:** {operation_classification.get('security_level', 'Unknown')}\n"
+                f"**Mission Type:** {operation_classification.get('mission_category', 'Unknown')}\n"
+                f"**VIP Status:** {operation_classification.get('vip_status', 'Unknown')}"
+            )
+            
+            embed.add_field(
+                name="🔍 Mission Classification",
+                value=classification_text,
+                inline=True
+            )
             
             # Position and status
             alt = aircraft_data.get('altitude')
