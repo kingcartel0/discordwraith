@@ -122,10 +122,51 @@ class EnhancedMilitaryTracker:
         self.check_count = 0
         self.detected_hashes = set()
         
-        # API Configuration
-        self.opensky_api_url = "https://opensky-network.org/api/states/all"
+        # Military bases worldwide for proximity detection
+        self.military_bases = {
+            # United States
+            'Andrews AFB': {'lat': 38.8108, 'lon': -76.8669, 'country': 'United States', 'region': 'North America', 'type': 'Air Force Base'},
+            'Nellis AFB': {'lat': 36.2361, 'lon': -115.0347, 'country': 'United States', 'region': 'North America', 'type': 'Air Force Base'},
+            'Edwards AFB': {'lat': 34.9054, 'lon': -117.8839, 'country': 'United States', 'region': 'North America', 'type': 'Air Force Base'},
+            'Dover AFB': {'lat': 39.1295, 'lon': -75.4664, 'country': 'United States', 'region': 'North America', 'type': 'Air Force Base'},
+            'McChord AFB': {'lat': 47.1378, 'lon': -122.4764, 'country': 'United States', 'region': 'North America', 'type': 'Air Force Base'},
+            'Ramstein AB': {'lat': 49.4369, 'lon': 7.6003, 'country': 'Germany', 'region': 'Europe', 'type': 'US Air Base'},
+            'Incirlik AB': {'lat': 37.0021, 'lon': 35.4259, 'country': 'Turkey', 'region': 'Middle East', 'type': 'US Air Base'},
+            
+            # NATO/Allied Bases
+            'RAF Mildenhall': {'lat': 52.3617, 'lon': 0.4864, 'country': 'United Kingdom', 'region': 'Europe', 'type': 'RAF Base'},
+            'RAF Lakenheath': {'lat': 52.4093, 'lon': 0.5606, 'country': 'United Kingdom', 'region': 'Europe', 'type': 'RAF Base'},
+            'Kadena AB': {'lat': 26.3556, 'lon': 127.7681, 'country': 'Japan', 'region': 'Asia Pacific', 'type': 'US Air Base'},
+            'Yokota AB': {'lat': 35.7486, 'lon': 139.3481, 'country': 'Japan', 'region': 'Asia Pacific', 'type': 'US Air Base'},
+            'Osan AB': {'lat': 37.0908, 'lon': 127.0297, 'country': 'South Korea', 'region': 'Asia Pacific', 'type': 'US Air Base'},
+            'Kunsan AB': {'lat': 35.9036, 'lon': 126.6156, 'country': 'South Korea', 'region': 'Asia Pacific', 'type': 'US Air Base'},
+            
+            # Strategic Locations
+            'Al Udeid AB': {'lat': 25.1175, 'lon': 51.315, 'country': 'Qatar', 'region': 'Middle East', 'type': 'US Air Base'},
+            'Ali Al Salem AB': {'lat': 29.3469, 'lon': 47.8189, 'country': 'Kuwait', 'region': 'Middle East', 'type': 'US Air Base'},
+            'Aviano AB': {'lat': 46.0319, 'lon': 12.5964, 'country': 'Italy', 'region': 'Europe', 'type': 'US Air Base'},
+            'Spangdahlem AB': {'lat': 49.9728, 'lon': 6.6925, 'country': 'Germany', 'region': 'Europe', 'type': 'US Air Base'},
+            
+            # Naval Bases
+            'Norfolk Naval Base': {'lat': 36.9467, 'lon': -76.3287, 'country': 'United States', 'region': 'North America', 'type': 'Naval Base'},
+            'Naval Base San Diego': {'lat': 32.6783, 'lon': -117.2308, 'country': 'United States', 'region': 'North America', 'type': 'Naval Base'},
+            'Pearl Harbor': {'lat': 21.3389, 'lon': -157.9647, 'country': 'United States', 'region': 'Pacific', 'type': 'Naval Base'},
+            'Guantanamo Bay': {'lat': 19.9057, 'lon': -75.0677, 'country': 'Cuba (US Base)', 'region': 'Caribbean', 'type': 'Naval Base'},
+            
+            # Russian Bases
+            'Khmeimim AB': {'lat': 35.4011, 'lon': 35.9478, 'country': 'Syria (Russian Base)', 'region': 'Middle East', 'type': 'Russian Air Base'},
+            'Kaliningrad': {'lat': 54.7104, 'lon': 20.4522, 'country': 'Russia', 'region': 'Europe', 'type': 'Military District'},
+            
+            # Chinese Bases
+            'Djibouti Base': {'lat': 11.5721, 'lon': 43.1456, 'country': 'Djibouti (Chinese Base)', 'region': 'Africa', 'type': 'Chinese Naval Base'}
+        }
+        
+        # API Configuration - Premium sources prioritized
         self.adsb_api_url = "https://adsbexchange-com1.p.rapidapi.com/v2/mil/"
         self.adsb_api_key = os.getenv('ADSB_EXCHANGE_API_KEY')
+        self.aviation_edge_api_url = "https://aviation-edge.com/v2/public/flights"
+        self.aviation_edge_api_key = os.getenv('AVIATION_EDGE_API_KEY')
+        self.opensky_api_url = "https://opensky-network.org/api/states/all"  # Fallback only
         
         # Military identifiers - restored original working patterns
         self.military_identifiers = {
@@ -190,43 +231,60 @@ class EnhancedMilitaryTracker:
         except Exception:
             return False
     
-    async def get_aircraft_identification(self, aircraft_data: Dict) -> Tuple[str, str]:
-        """Get specific aircraft identification using FAA/registry data"""
+    async def get_aircraft_identification(self, aircraft_data: Dict) -> Tuple[str, str, Dict]:
+        """Get specific aircraft identification using authentic FAA/registry data"""
         try:
             icao24 = aircraft_data.get('icao24', '')
             callsign = str(aircraft_data.get('callsign', '')).upper().strip()
             
-            # Get detailed aircraft info from databases
+            # Get detailed aircraft info from authentic databases
             details = await self.aircraft_db.get_aircraft_details(icao24)
             
+            aircraft_info = {
+                'manufacturer': 'Unknown',
+                'model': 'Unknown',
+                'registration': 'Unknown',
+                'operator': 'Unknown',
+                'source': 'Unknown'
+            }
+            
             if details:
-                model = details.get('model', '')
-                registration = details.get('registration', '')
-                operator = details.get('operator', '')
+                aircraft_info.update({
+                    'manufacturer': details.get('manufacturerName', 'Unknown'),
+                    'model': details.get('model', 'Unknown'), 
+                    'registration': details.get('registration', 'Unknown'),
+                    'operator': details.get('operator', 'Unknown'),
+                    'source': details.get('source', 'Database')
+                })
                 
-                # Determine specific aircraft type
-                aircraft_type = self.classify_aircraft_type(model, callsign, registration)
-                
-                # Create identification string
-                if registration and model:
-                    identification = f"{aircraft_type} ({registration})"
+                # Create authentic identification string
+                if aircraft_info['registration'] != 'Unknown' and aircraft_info['model'] != 'Unknown':
+                    if aircraft_info['manufacturer'] != 'Unknown':
+                        identification = f"{aircraft_info['manufacturer']} {aircraft_info['model']} ({aircraft_info['registration']})"
+                    else:
+                        identification = f"{aircraft_info['model']} ({aircraft_info['registration']})"
+                elif aircraft_info['registration'] != 'Unknown':
+                    identification = f"Military Aircraft ({aircraft_info['registration']})"
+                elif aircraft_info['model'] != 'Unknown':
+                    identification = f"{aircraft_info['manufacturer']} {aircraft_info['model']}" if aircraft_info['manufacturer'] != 'Unknown' else aircraft_info['model']
                 else:
-                    identification = aircraft_type
-                
-                # Select appropriate image
-                image_url = self.get_aircraft_image(aircraft_type)
-                
-                return identification, image_url
+                    # Only use callsign-based classification if no authentic data available
+                    identification = self.classify_aircraft_type('', callsign, '')
+            else:
+                # No authentic data found - use ICAO24 for tracking if available
+                if icao24:
+                    identification = f"Military Aircraft (ICAO: {icao24})"
+                else:
+                    identification = f"Military Aircraft ({callsign})" if callsign else "Military Aircraft (Unidentified)"
             
-            # Fallback identification
-            fallback_type = self.classify_aircraft_type('', callsign, '')
-            fallback_image = self.get_aircraft_image(fallback_type)
+            # Select appropriate image based on manufacturer/model
+            image_url = self.get_aircraft_image_by_type(aircraft_info)
             
-            return fallback_type, fallback_image
+            return identification, image_url, aircraft_info
             
         except Exception as e:
             logger.debug(f"Error getting aircraft identification: {e}")
-            return 'Military Aircraft', 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg'
+            return f"Military Aircraft (ICAO: {icao24})" if icao24 else "Military Aircraft", 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg', {}
     
     def classify_aircraft_type(self, model: str, callsign: str, registration: str) -> str:
         """Classify specific aircraft type from available data"""
@@ -263,28 +321,169 @@ class EnhancedMilitaryTracker:
         # Generic military aircraft
         return 'Military Aircraft'
     
-    def get_aircraft_image(self, aircraft_type: str) -> str:
-        """Get appropriate image URL for aircraft type"""
-        type_upper = aircraft_type.upper()
+    def get_geographic_location(self, lat: float, lon: float) -> Dict[str, str]:
+        """Determine geographic region and country from coordinates"""
+        if lat is None or lon is None:
+            return {'region': 'Unknown', 'country': 'Unknown', 'area': 'Unknown'}
         
-        if 'C-17' in type_upper or 'GLOBEMASTER' in type_upper:
+        # North America
+        if 25 <= lat <= 72 and -170 <= lon <= -50:
+            if 25 <= lat <= 49 and -125 <= lon <= -66:
+                return {'region': 'North America', 'country': 'United States', 'area': 'Continental US'}
+            elif 49 <= lat <= 72 and -141 <= lon <= -52:
+                return {'region': 'North America', 'country': 'Canada', 'area': 'Canadian Airspace'}
+            elif 19 <= lat <= 28 and -98 <= lon <= -80:
+                return {'region': 'North America', 'country': 'Mexico', 'area': 'Mexican Airspace'}
+            else:
+                return {'region': 'North America', 'country': 'North America', 'area': 'North American Region'}
+        
+        # Europe
+        elif 35 <= lat <= 71 and -10 <= lon <= 50:
+            if 54 <= lat <= 71 and 20 <= lon <= 180:
+                return {'region': 'Europe', 'country': 'Russia', 'area': 'Western Russia'}
+            elif 47 <= lat <= 55 and 2 <= lon <= 15:
+                return {'region': 'Europe', 'country': 'Germany', 'area': 'Central Europe'}
+            elif 50 <= lat <= 59 and -8 <= lon <= 2:
+                return {'region': 'Europe', 'country': 'United Kingdom', 'area': 'British Isles'}
+            elif 41 <= lat <= 51 and -5 <= lon <= 9:
+                return {'region': 'Europe', 'country': 'France', 'area': 'Western Europe'}
+            else:
+                return {'region': 'Europe', 'country': 'Europe', 'area': 'European Region'}
+        
+        # Asia Pacific
+        elif 10 <= lat <= 50 and 70 <= lon <= 180:
+            if 18 <= lat <= 46 and 100 <= lon <= 135:
+                return {'region': 'Asia Pacific', 'country': 'China', 'area': 'Chinese Airspace'}
+            elif 24 <= lat <= 46 and 123 <= lon <= 146:
+                return {'region': 'Asia Pacific', 'country': 'Japan', 'area': 'Japanese Airspace'}
+            elif 33 <= lat <= 43 and 124 <= lon <= 132:
+                return {'region': 'Asia Pacific', 'country': 'South Korea', 'area': 'Korean Peninsula'}
+            elif 20 <= lat <= 40 and 70 <= lon <= 100:
+                return {'region': 'Asia Pacific', 'country': 'India', 'area': 'Indian Subcontinent'}
+            else:
+                return {'region': 'Asia Pacific', 'country': 'Asia Pacific', 'area': 'Asia Pacific Region'}
+        
+        # Middle East
+        elif 10 <= lat <= 45 and 25 <= lon <= 70:
+            if 29 <= lat <= 42 and 26 <= lon <= 45:
+                return {'region': 'Middle East', 'country': 'Turkey', 'area': 'Turkish Airspace'}
+            elif 24 <= lat <= 32 and 34 <= lon <= 48:
+                return {'region': 'Middle East', 'country': 'Saudi Arabia', 'area': 'Arabian Peninsula'}
+            elif 32 <= lat <= 40 and 44 <= lon <= 64:
+                return {'region': 'Middle East', 'country': 'Iran', 'area': 'Persian Gulf Region'}
+            else:
+                return {'region': 'Middle East', 'country': 'Middle East', 'area': 'Middle Eastern Region'}
+        
+        # Africa
+        elif -35 <= lat <= 37 and -20 <= lon <= 55:
+            return {'region': 'Africa', 'country': 'Africa', 'area': 'African Continent'}
+        
+        # South America
+        elif -60 <= lat <= 15 and -85 <= lon <= -30:
+            return {'region': 'South America', 'country': 'South America', 'area': 'South American Continent'}
+        
+        # Australia/Oceania
+        elif -50 <= lat <= -10 and 110 <= lon <= 180:
+            return {'region': 'Oceania', 'country': 'Australia', 'area': 'Australian Region'}
+        
+        # Arctic
+        elif lat > 66:
+            return {'region': 'Arctic', 'country': 'Arctic Region', 'area': 'Arctic Circle'}
+        
+        # Antarctic
+        elif lat < -60:
+            return {'region': 'Antarctic', 'country': 'Antarctic Region', 'area': 'Antarctic Circle'}
+        
+        return {'region': 'Unknown', 'country': 'Unknown', 'area': 'International Waters/Airspace'}
+    
+    def find_nearby_military_base(self, lat: float, lon: float, max_distance_km: int = 200) -> Optional[Dict]:
+        """Find nearby military base within specified distance"""
+        if lat is None or lon is None:
+            return None
+        
+        import math
+        
+        def haversine_distance(lat1, lon1, lat2, lon2):
+            """Calculate distance between two coordinates in kilometers"""
+            R = 6371  # Earth's radius in km
+            
+            lat1_rad = math.radians(lat1)
+            lon1_rad = math.radians(lon1)
+            lat2_rad = math.radians(lat2)
+            lon2_rad = math.radians(lon2)
+            
+            dlat = lat2_rad - lat1_rad
+            dlon = lon2_rad - lon1_rad
+            
+            a = (math.sin(dlat/2)**2 + 
+                 math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(dlon/2)**2)
+            c = 2 * math.asin(math.sqrt(a))
+            
+            return R * c
+        
+        closest_base = None
+        min_distance = float('inf')
+        
+        for base_name, base_info in self.military_bases.items():
+            distance = haversine_distance(lat, lon, base_info['lat'], base_info['lon'])
+            
+            if distance <= max_distance_km and distance < min_distance:
+                min_distance = distance
+                closest_base = {
+                    'name': base_name,
+                    'distance_km': round(distance, 1),
+                    'country': base_info['country'],
+                    'region': base_info['region'],
+                    'type': base_info['type']
+                }
+        
+        return closest_base
+    
+    def get_aircraft_image_by_type(self, aircraft_info: Dict) -> str:
+        """Get appropriate image URL based on authentic aircraft data"""
+        manufacturer = aircraft_info.get('manufacturer', '').upper()
+        model = aircraft_info.get('model', '').upper()
+        
+        # Match by specific model first
+        if 'C-17' in model or 'GLOBEMASTER' in model:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg'
-        elif 'C-130' in type_upper or 'HERCULES' in type_upper:
+        elif 'C-130' in model or 'HERCULES' in model:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/C-130_Hercules.jpg/800px-C-130_Hercules.jpg'
-        elif 'KC-135' in type_upper or 'STRATOTANKER' in type_upper:
+        elif 'KC-135' in model or 'STRATOTANKER' in model:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/KC-135_Stratotanker.jpg/800px-KC-135_Stratotanker.jpg'
-        elif 'A-10' in type_upper or 'THUNDERBOLT' in type_upper:
+        elif 'A-10' in model or 'THUNDERBOLT' in model:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/A-10_Thunderbolt_II.jpg/800px-A-10_Thunderbolt_II.jpg'
-        elif 'F-16' in type_upper or 'FALCON' in type_upper:
+        elif 'F-16' in model or 'FALCON' in model:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c9/F-16_Fighting_Falcon.jpg/800px-F-16_Fighting_Falcon.jpg'
-        elif 'F-15' in type_upper or 'EAGLE' in type_upper:
+        elif 'F-15' in model or 'EAGLE' in model:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/F-15_Eagle.jpg/800px-F-15_Eagle.jpg'
-        elif 'F-22' in type_upper or 'RAPTOR' in type_upper:
+        elif 'F-22' in model or 'RAPTOR' in model:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/F-22_Raptor.jpg/800px-F-22_Raptor.jpg'
-        elif 'F-35' in type_upper or 'LIGHTNING' in type_upper:
+        elif 'F-35' in model or 'LIGHTNING' in model:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/F-35_Lightning_II.jpg/800px-F-35_Lightning_II.jpg'
-        else:
+        elif 'KC-46' in model or 'PEGASUS' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/KC-46_Pegasus.jpg/800px-KC-46_Pegasus.jpg'
+        elif 'UH-60' in model or 'BLACK HAWK' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/UH-60_Black_Hawk.jpg/800px-UH-60_Black_Hawk.jpg'
+        elif 'AH-64' in model or 'APACHE' in model:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/AH-64_Apache.jpg/800px-AH-64_Apache.jpg'
+        
+        # Match by manufacturer for general aircraft types
+        elif 'BOEING' in manufacturer:
             return 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg'
+        elif 'LOCKHEED' in manufacturer:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/C-130_Hercules.jpg/800px-C-130_Hercules.jpg'
+        elif 'GENERAL DYNAMICS' in manufacturer or 'FAIRCHILD' in manufacturer:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f8/A-10_Thunderbolt_II.jpg/800px-A-10_Thunderbolt_II.jpg'
+        elif 'SIKORSKY' in manufacturer:
+            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/UH-60_Black_Hawk.jpg/800px-UH-60_Black_Hawk.jpg'
+        
+        # Default military aircraft image
+        return 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/71/C-17_Globemaster_III.jpg/800px-C-17_Globemaster_III.jpg'
+    
+    def get_aircraft_image(self, aircraft_type: str) -> str:
+        """Legacy method for backwards compatibility"""
+        return self.get_aircraft_image_by_type({'model': aircraft_type, 'manufacturer': ''})
     
     async def get_opensky_aircraft(self) -> List[Dict]:
         """Get aircraft from OpenSky Network"""
@@ -324,7 +523,7 @@ class EnhancedMilitaryTracker:
         return military_aircraft
     
     async def get_adsb_aircraft(self) -> List[Dict]:
-        """Get aircraft from ADS-B Exchange premium API"""
+        """Get aircraft from ADS-B Exchange premium API (PRIMARY SOURCE)"""
         military_aircraft = []
         
         if not self.adsb_api_key:
@@ -360,10 +559,70 @@ class EnhancedMilitaryTracker:
                             # All aircraft from military endpoint are considered military
                             military_aircraft.append(aircraft_data)
                 
-                logger.info(f"ADS-B Exchange API: Found {len(military_aircraft)} military aircraft")
+                logger.info(f"ADS-B Exchange Premium API: Found {len(military_aircraft)} military aircraft")
                 
         except Exception as e:
             logger.error(f"Error fetching ADS-B Exchange data: {e}")
+        
+        return military_aircraft
+    
+    async def get_aviation_edge_aircraft(self) -> List[Dict]:
+        """Get aircraft from Aviation Edge premium API (SECONDARY SOURCE)"""
+        military_aircraft = []
+        
+        if not self.aviation_edge_api_key:
+            logger.warning("Aviation Edge API key not available")
+            return military_aircraft
+        
+        try:
+            await self.create_session()
+            
+            # Query multiple strategic regions for comprehensive coverage
+            regions = [
+                {"lat": 38.9072, "lng": -77.0369, "distance": 500},  # Washington DC
+                {"lat": 49.4369, "lng": 7.6003, "distance": 500},   # Ramstein AB, Germany
+                {"lat": 26.3556, "lng": 127.7681, "distance": 500}, # Kadena AB, Japan
+                {"lat": 25.1175, "lng": 51.315, "distance": 500},   # Al Udeid AB, Qatar
+                {"lat": 37.0908, "lng": 127.0297, "distance": 500}, # Osan AB, South Korea
+            ]
+            
+            for region in regions:
+                params = {
+                    'key': self.aviation_edge_api_key,
+                    'lat': region['lat'],
+                    'lng': region['lng'],
+                    'distance': region['distance'],
+                    'limit': 100
+                }
+                
+                async with self.session.get(self.aviation_edge_api_url, params=params) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        
+                        if isinstance(data, list):
+                            for flight in data:
+                                aircraft_data = {
+                                    'icao24': flight.get('hex', ''),
+                                    'callsign': flight.get('flight', {}).get('iata', ''),
+                                    'latitude': float(flight.get('geography', {}).get('latitude', 0)) if flight.get('geography', {}).get('latitude') else None,
+                                    'longitude': float(flight.get('geography', {}).get('longitude', 0)) if flight.get('geography', {}).get('longitude') else None,
+                                    'altitude': flight.get('geography', {}).get('altitude'),
+                                    'velocity': flight.get('speed', {}).get('horizontal'),
+                                    'heading': flight.get('geography', {}).get('direction'),
+                                    'source': 'Aviation Edge Premium'
+                                }
+                                
+                                # Filter for military aircraft
+                                if self.is_military_aircraft(aircraft_data):
+                                    military_aircraft.append(aircraft_data)
+                
+                # Rate limiting between regions
+                await asyncio.sleep(0.5)
+            
+            logger.info(f"Aviation Edge Premium API: Found {len(military_aircraft)} military aircraft")
+                
+        except Exception as e:
+            logger.error(f"Error fetching Aviation Edge data: {e}")
         
         return military_aircraft
     
@@ -378,8 +637,8 @@ class EnhancedMilitaryTracker:
             if not channel:
                 return
             
-            # Get detailed aircraft identification
-            aircraft_id, image_url = await self.get_aircraft_identification(aircraft_data)
+            # Get detailed aircraft identification with authentic data
+            aircraft_id, image_url, aircraft_info = await self.get_aircraft_identification(aircraft_data)
             
             callsign = aircraft_data.get('callsign', 'Unknown').strip()
             if not callsign:
@@ -393,28 +652,55 @@ class EnhancedMilitaryTracker:
                 timestamp=datetime.now(timezone.utc)
             )
             
-            # Flight details
+            # Get geographic location
+            lat = aircraft_data.get('latitude')
+            lon = aircraft_data.get('longitude')
+            location_info = self.get_geographic_location(lat, lon) if lat and lon else {'region': 'Unknown', 'country': 'Unknown', 'area': 'Unknown'}
+            
+            # Find nearby military base
+            nearby_base = self.find_nearby_military_base(lat, lon) if lat and lon else None
+            
+            # Flight details with geographic info
             embed.add_field(
                 name="✈️ Flight Information",
                 value=(
                     f"**Callsign:** {callsign}\n"
                     f"**ICAO24:** {aircraft_data.get('icao24', 'Unknown')}\n"
+                    f"**Region:** {location_info['region']}\n"
+                    f"**Country:** {location_info['country']}\n"
                     f"**Source:** {aircraft_data.get('source', 'OpenSky Network')}"
                 ),
                 inline=True
             )
             
+            # Authentic aircraft details
+            if aircraft_info and any(v != 'Unknown' for v in aircraft_info.values()):
+                details_text = ""
+                if aircraft_info.get('manufacturer') != 'Unknown':
+                    details_text += f"**Manufacturer:** {aircraft_info['manufacturer']}\n"
+                if aircraft_info.get('model') != 'Unknown':
+                    details_text += f"**Model:** {aircraft_info['model']}\n"
+                if aircraft_info.get('registration') != 'Unknown':
+                    details_text += f"**Registration:** {aircraft_info['registration']}\n"
+                if aircraft_info.get('operator') != 'Unknown':
+                    details_text += f"**Operator:** {aircraft_info['operator']}\n"
+                
+                if details_text:
+                    embed.add_field(
+                        name="🏭 Aircraft Details",
+                        value=details_text.strip(),
+                        inline=True
+                    )
+            
             # Position and status
-            lat = aircraft_data.get('latitude')
-            lon = aircraft_data.get('longitude')
             alt = aircraft_data.get('altitude')
             speed = aircraft_data.get('velocity')
             
             position_text = "Unknown"
             if lat and lon:
-                position_text = f"{lat:.4f}, {lon:.4f}"
+                position_text = f"{lat:.4f}, {lon:.4f}\n**Area:** {location_info['area']}"
             
-            altitude_text = f"**Altitude:** {alt:,} ft" if alt else "**Altitude:** Unknown"
+            altitude_text = f"**Altitude:** {int(alt):,} ft" if alt and alt != 0 else "**Altitude:** Unknown"
             speed_text = f"**Speed:** {speed} kts" if speed else "**Speed:** Unknown"
             
             embed.add_field(
@@ -426,6 +712,19 @@ class EnhancedMilitaryTracker:
                 ),
                 inline=True
             )
+            
+            # Military base proximity if nearby
+            if nearby_base:
+                embed.add_field(
+                    name="🏛️ Military Base Proximity",
+                    value=(
+                        f"**Base:** {nearby_base['name']}\n"
+                        f"**Distance:** {nearby_base['distance_km']} km\n"
+                        f"**Type:** {nearby_base['type']}\n"
+                        f"**Country:** {nearby_base['country']}"
+                    ),
+                    inline=False
+                )
             
             # Add aircraft image
             embed.set_thumbnail(url=image_url)
@@ -445,12 +744,13 @@ class EnhancedMilitaryTracker:
             self.check_count += 1
             logger.info(f"Starting monitoring cycle #{self.check_count}")
             
-            # Get aircraft from both sources
-            opensky_aircraft = await self.get_opensky_aircraft()
-            adsb_aircraft = await self.get_adsb_aircraft()
+            # Get aircraft from premium sources first, OpenSky as fallback
+            adsb_aircraft = await self.get_adsb_aircraft()  # PRIMARY: Premium ADS-B Exchange
+            aviation_edge_aircraft = await self.get_aviation_edge_aircraft()  # SECONDARY: Premium Aviation Edge
+            opensky_aircraft = await self.get_opensky_aircraft() if not adsb_aircraft and not aviation_edge_aircraft else []  # FALLBACK ONLY
             
-            # Combine and deduplicate
-            all_aircraft = opensky_aircraft + adsb_aircraft
+            # Combine and deduplicate (prioritize premium sources)
+            all_aircraft = adsb_aircraft + aviation_edge_aircraft + opensky_aircraft
             seen_icao = set()
             unique_aircraft = []
             
