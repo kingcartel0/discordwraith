@@ -777,12 +777,28 @@ class EnhancedMilitaryTracker:
             return False
     
     def classify_aircraft_category(self, callsign: str, aircraft_info: Dict, icao24: str) -> str:
-        """Classify aircraft into AIRLINE, MILITARY, or CORPORATE categories"""
+        """Classify aircraft into AIRLINE, MILITARY, or CORPORATE categories
+        CRITICAL: Airlines checked FIRST to prevent false military classifications
+        """
         try:
             callsign = callsign.upper().strip() if callsign else ''
             operator = aircraft_info.get('operator', '').upper()
             model = aircraft_info.get('model', '').upper()
             registration = aircraft_info.get('registration', '').upper()
+            
+            # === STEP 1: AIRLINE CHECK (PREVENT FALSE MILITARY) ===
+            # These are civilian airlines being misclassified as military
+            civilian_airlines = [
+                'CSN', 'CES', 'CCA', 'CHH', 'CSC', 'CPA', 'CSS', 'CAO',  # Chinese airlines
+                'VIR', 'BAW', 'KLM', 'AFR', 'DLH', 'EWG', 'TUI', 'EXS',  # European airlines
+                'AAL', 'UAL', 'DAL', 'SWA', 'JBU', 'ASA'  # US airlines
+            ]
+            
+            # If callsign matches airline + has numbers = AIRLINE
+            for airline in civilian_airlines:
+                if callsign.startswith(airline) and len(callsign) > 3:
+                    if any(c.isdigit() for c in callsign[3:]):
+                        return 'AIRLINE'
             
             # === AIRLINE CLASSIFICATION ===
             # Major commercial airline callsign prefixes
@@ -814,16 +830,23 @@ class EnhancedMilitaryTracker:
             if callsign.startswith('VIR') and len(callsign) > 3 and callsign[3:].isdigit():
                 return 'AIRLINE'
             
-            # Additional airline patterns that are being misclassified
-            additional_airline_patterns = [
-                'CES', 'CSN', 'CCA', 'CHH', 'CSC', 'CSZ', 'CUA', 'CDG',  # Chinese airlines
-                'CPA', 'CKK', 'CBJ', 'CXA', 'CSS', 'CAO', 'CSG',  # More Chinese airlines
-                'VIR',  # Virgin Group airlines
+            # CRITICAL: Check civilian airlines FIRST before military classification
+            civilian_airline_codes = [
+                # Chinese Airlines (Major False Positives)
+                'CES', 'CSN', 'CCA', 'CHH', 'CSC', 'CSZ', 'CUA', 'CDG', 'CSS', 'CAO', 'CSG',
+                'CPA', 'CKK', 'CBJ', 'CXA', 'CQH', 'CQN', 'CSC', 'CSH', 'CSQ', 'CSX',
+                # Virgin Airlines
+                'VIR', 'VOZ', 'VJT', 'VEX',
+                # European Airlines
+                'EWG', 'TUI', 'OCN', 'LHX', 'EXS', 'EZE', 'EZY',
+                # Major World Airlines
+                'AAL', 'UAL', 'DAL', 'BAW', 'KLM', 'AFR', 'DLH', 'SWA', 'JBU', 'ASA'
             ]
             
-            for pattern in additional_airline_patterns:
-                if callsign.startswith(pattern) and len(callsign) > 3:
-                    # Check if it has numbers after the code (airline flight number pattern)
+            # IMMEDIATE CHECK: If it matches airline pattern, return AIRLINE
+            for airline_code in civilian_airline_codes:
+                if callsign.startswith(airline_code) and len(callsign) > 3:
+                    # Must have flight number pattern (letters + numbers)
                     if any(c.isdigit() for c in callsign[3:]):
                         return 'AIRLINE'
             
@@ -838,35 +861,20 @@ class EnhancedMilitaryTracker:
                 if airline_op in operator:
                     return 'AIRLINE'
             
-            # === MILITARY CLASSIFICATION (HIGHEST PRIORITY) ===
-            # Military callsign patterns - CHECK FIRST before anything else
+            # === STEP 2: MILITARY CHECK (ONLY AFTER AIRLINE CHECK) ===
+            # Military callsigns that are NOT civilian airlines
             military_callsigns = [
-                # US Military (exact matches and patterns)
                 'RCH', 'REACH', 'SPAR', 'SAM', 'AF1', 'AF2', 'CNV', 'CONVOY', 'JANET',
-                'KNIFE', 'TORCH', 'VENUS', 'DREAD', 'BLADE', 'GHOST', 'SHADOW', 'VIPER',
-                'USAF', 'USN', 'USMC', 'USCG', 'ARMY',
-                # International Military
-                'RAF', 'ASCOT', 'GAF', 'GAFTT', 'COTAM', 'AMF', 'IAM', 'FAB', 'JAF',
-                'RCAF', 'CFC', 'PLAAF', 'JASDF', 'ROKAF', 'RAAF', 'IAF', 'VVS', 'RFF',
-                'UAF'  # Ukrainian Air Force
+                'RAF', 'GAF', 'GAFTT', 'COTAM', 'AMF', 'FAB', 'JAF', 'UAF'
             ]
             
-            # PRIORITY CHECK: Military callsigns override everything else
             for mil_callsign in military_callsigns:
                 if mil_callsign in callsign:
                     return 'MILITARY'
             
-            # Specific military aircraft models (C-17, F-16, etc.) are always military
-            military_aircraft_models = [
-                'C-17', 'GLOBEMASTER', 'F-16', 'F-15', 'F-22', 'F-35', 'A-10', 'THUNDERBOLT',
-                'C-130', 'HERCULES', 'KC-135', 'KC-46', 'STRATOTANKER', 'B-1', 'B-2', 'B-52',
-                'UH-60', 'BLACK HAWK', 'AH-64', 'APACHE', 'CH-47', 'CHINOOK', 'MH-65', 'DOLPHIN',
-                'T-6', 'TEXAN', 'T-44', 'PEGASUS', 'RAPTOR', 'EAGLE', 'FALCON FIGHTER'
-            ]
-            
-            for mil_model in military_aircraft_models:
-                if mil_model in model:
-                    return 'MILITARY'
+            # Military aircraft models
+            if any(mil_type in model for mil_type in ['C-17', 'GLOBEMASTER', 'F-16', 'F-15', 'C-130', 'HERCULES']):
+                return 'MILITARY'
             
             # Check military operators
             military_operators = [
