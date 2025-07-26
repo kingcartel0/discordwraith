@@ -58,7 +58,8 @@ try:
         get_elite_aircraft_info,
         get_aircraft_owner_info,
         is_known_military_aircraft,
-        is_known_elite_aircraft
+        is_known_elite_aircraft,
+        is_defense_contractor_aircraft
     )
     GLOBAL_DATABASE_AVAILABLE = True
     logger = logging.getLogger(__name__)

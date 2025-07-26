@@ -903,3 +903,102 @@ def is_known_elite_aircraft(callsign: str, icao24: str, tail_number: str = "") -
     elite_data = get_elite_aircraft_info(callsign, icao24, tail_number)
     return elite_data is not None
 
+def is_defense_contractor_aircraft(callsign: str, tail_number: str = "", operator: str = "") -> Dict:
+    """Check if aircraft belongs to defense contractors"""
+    defense_contractors = {
+        'lockheed_martin': {
+            'name': 'Lockheed Martin',
+            'callsigns': ['LMT', 'LOCKHEED', 'SKUNK', 'STAR'],
+            'tail_patterns': [r'N\d{3}LM', r'N\d{2}LM'],
+            'operators': ['lockheed martin', 'skunk works'],
+            'aircraft_types': ['F-35', 'F-22', 'C-130', 'P-3', 'C-5', 'U-2'],
+            'category': 'Aerospace & Defense'
+        },
+        'boeing_defense': {
+            'name': 'Boeing Defense',
+            'callsigns': ['BOE', 'BOEING', 'PHANTOM', 'GREY'],
+            'tail_patterns': [r'N\d{3}BA', r'N\d{2}BA'],
+            'operators': ['boeing', 'boeing defense'],
+            'aircraft_types': ['F/A-18', 'KC-46', 'P-8', 'C-17', 'AH-64', 'CH-47'],
+            'category': 'Aerospace & Defense'
+        },
+        'northrop_grumman': {
+            'name': 'Northrop Grumman',
+            'callsigns': ['NGC', 'NORTHROP', 'SPIRIT', 'HAWK'],
+            'tail_patterns': [r'N\d{3}NG', r'N\d{2}NG'],
+            'operators': ['northrop grumman', 'northrop'],
+            'aircraft_types': ['B-2', 'B-21', 'E-2', 'MQ-4', 'X-47'],
+            'category': 'Aerospace & Defense'
+        },
+        'general_dynamics': {
+            'name': 'General Dynamics',
+            'callsigns': ['GD', 'DYNAMICS', 'ATLAS'],
+            'tail_patterns': [r'N\d{3}GD', r'N\d{2}GD'],
+            'operators': ['general dynamics'],
+            'aircraft_types': ['F-16', 'F-111'],
+            'category': 'Aerospace & Defense'
+        },
+        'raytheon': {
+            'name': 'Raytheon Technologies',
+            'callsigns': ['RTN', 'RAYTHEON', 'PATRIOT'],
+            'tail_patterns': [r'N\d{3}RT', r'N\d{2}RT'],
+            'operators': ['raytheon', 'raytheon technologies'],
+            'aircraft_types': ['Beechcraft', 'Hawker', 'Premier'],
+            'category': 'Aerospace & Defense'
+        },
+        'bae_systems': {
+            'name': 'BAE Systems',
+            'callsigns': ['BAE', 'SYSTEMS', 'HAWK'],
+            'tail_patterns': [r'G-[A-Z]{4}', r'ZZ\d{3}'],
+            'operators': ['bae systems', 'bae'],
+            'aircraft_types': ['Hawk', 'Harrier', 'Tornado'],
+            'category': 'Aerospace & Defense'
+        }
+    }
+    
+    import re
+    
+    for contractor_id, data in defense_contractors.items():
+        # Check callsign patterns
+        for pattern in data['callsigns']:
+            if pattern.upper() in callsign.upper():
+                return {
+                    'is_defense_contractor': True,
+                    'contractor': data['name'],
+                    'contractor_id': contractor_id,
+                    'category': data['category'],
+                    'match_type': 'callsign',
+                    'confidence': 0.9,
+                    'aircraft_types': data['aircraft_types']
+                }
+        
+        # Check tail number patterns
+        if tail_number:
+            for pattern in data['tail_patterns']:
+                if re.match(pattern, tail_number.upper()):
+                    return {
+                        'is_defense_contractor': True,
+                        'contractor': data['name'],
+                        'contractor_id': contractor_id,
+                        'category': data['category'],
+                        'match_type': 'tail_number',
+                        'confidence': 0.8,
+                        'aircraft_types': data['aircraft_types']
+                    }
+        
+        # Check operator patterns
+        if operator:
+            for op_pattern in data['operators']:
+                if op_pattern.lower() in operator.lower():
+                    return {
+                        'is_defense_contractor': True,
+                        'contractor': data['name'],
+                        'contractor_id': contractor_id,
+                        'category': data['category'],
+                        'match_type': 'operator',
+                        'confidence': 0.7,
+                        'aircraft_types': data['aircraft_types']
+                    }
+    
+    return {'is_defense_contractor': False}
+
