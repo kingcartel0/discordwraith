@@ -1379,18 +1379,37 @@ class EnhancedMilitaryTracker:
             
             logger.info(f"Total unique military aircraft detected: {len(unique_aircraft)}")
             
-            # Send notifications for new detections
+            # Send notifications for new detections with enhanced filtering
+            notification_count = 0
+            max_notifications_per_cycle = 15  # Prevent spam
+            
             for aircraft in unique_aircraft:
-                # Create hash for deduplication
+                # Skip aircraft with missing essential data
+                if not aircraft.get('latitude') or not aircraft.get('longitude'):
+                    continue
+                
+                # Skip test callsigns and obvious test data
+                callsign = str(aircraft.get('callsign', '')).upper().strip()
+                if any(test in callsign for test in ['TEST', 'DEMO', 'FAKE', 'EXAMPLE']):
+                    continue
+                
+                # Skip aircraft without proper ICAO24 codes
+                icao24 = aircraft.get('icao24', '')
+                if not icao24 or len(icao24) < 6:
+                    continue
+                
+                # Create enhanced hash for better deduplication (include position)
+                position_hash = f"{aircraft.get('latitude', 0):.2f},{aircraft.get('longitude', 0):.2f}"
                 aircraft_hash = hashlib.md5(
-                    f"{aircraft.get('icao24', '')}{aircraft.get('callsign', '')}{int(time.time() // 3600)}"
+                    f"{icao24}{callsign}{position_hash}{int(time.time() // 1800)}"  # 30-minute blocks
                     .encode()
                 ).hexdigest()
                 
-                if aircraft_hash not in self.detected_hashes:
+                if aircraft_hash not in self.detected_hashes and notification_count < max_notifications_per_cycle:
                     self.detected_hashes.add(aircraft_hash)
                     await self.send_aircraft_notification(aircraft)
-                    await asyncio.sleep(2)  # Rate limiting
+                    notification_count += 1
+                    await asyncio.sleep(4)  # Increased rate limiting
             
             # Clean old hashes (keep last 24 hours)
             if len(self.detected_hashes) > 1000:
