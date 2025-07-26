@@ -3560,12 +3560,44 @@ const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Local access: http://localhost:${PORT}`);
   console.log(`Server bound to: 0.0.0.0:${PORT}`);
   console.log(`External connectivity: ${process.env.REPLIT_DEV_DOMAIN ? 'enabled' : 'localhost only'}`);
+  
   // Initialize lootbox database tables
   const { initializeLootboxDatabase } = require('./utils/lootbox_database_setup');
   initializeLootboxDatabase();
   
   console.log('🎰 STAKE.COM STYLE LOOTBOX SYSTEM INITIALIZED 🎰');
   console.log('🚀 CARTEL ELITE CASES READY FOR PREMIUM GAMBLING 🚀');
+  
+  // Start Discord bots and services for deployment
+  if (process.env.NODE_ENV === 'production') {
+    console.log('🚀 Starting Discord bots and services for deployment...');
+    
+    // Start the modular bot system
+    const modularbBot = spawn('python3', ['modular_system_manager.py'], {
+      detached: true,
+      stdio: 'inherit'
+    });
+    modularbBot.unref();
+    console.log('✅ Started Modular Bot System');
+    
+    // Start the enhanced military tracker
+    const militaryTracker = spawn('python3', ['enhanced_military_tracker.py'], {
+      detached: true,
+      stdio: 'inherit'
+    });
+    militaryTracker.unref();
+    console.log('✅ Started Enhanced Military Tracker');
+    
+    // Start the active update tracker
+    const updateTracker = spawn('python3', ['active_update_tracker.py'], {
+      detached: true,
+      stdio: 'inherit'
+    });
+    updateTracker.unref();
+    console.log('✅ Started Active Update Tracker');
+    
+    console.log('🎯 All Discord services started successfully');
+  }
   
   // Force port binding confirmation
   const address = server.address();
