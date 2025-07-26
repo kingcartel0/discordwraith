@@ -17,7 +17,7 @@ from typing import List, Dict, Optional, Tuple
 import hashlib
 import time
 
-# Import aircraft persistence system
+# Import aircraft persistence system and simple images
 try:
     from aircraft_persistence_system import aircraft_persistence
     PERSISTENCE_AVAILABLE = True
@@ -25,6 +25,14 @@ try:
 except ImportError:
     PERSISTENCE_AVAILABLE = False
     logging.warning("⚠️ Aircraft persistence system not available")
+
+try:
+    from simple_aircraft_images import simple_images
+    SIMPLE_IMAGES_AVAILABLE = True
+    logging.info("✅ Simple aircraft images system loaded")
+except ImportError:
+    SIMPLE_IMAGES_AVAILABLE = False
+    logging.warning("⚠️ Simple aircraft images system not available")
 
 # AI validation system
 try:
@@ -1169,7 +1177,7 @@ class EnhancedMilitaryTracker:
             })
         
         # Classified Operations
-        elif callsign in ['JANET', 'COPPER'] or 'CLASSIFIED' in callsign or callsign == 'Corporate Operations':
+        elif callsign in ['JANET', 'COPPER'] or 'CLASSIFIED' in callsign:
             classification.update({
                 'operation_type': 'Classified Operations',
                 'security_level': 'Top Secret',
@@ -1331,9 +1339,20 @@ class EnhancedMilitaryTracker:
             # Classify operation type
             operation_classification = self.classify_operation_type(callsign, aircraft_info, icao24)
             
-            # Select appropriate image and manufacturer logo with Pixabay integration
-            image_url = await self.get_real_aircraft_image(aircraft_info, identification)
-            manufacturer_logo = await self.get_manufacturer_logo(aircraft_info)
+            # Use simple, reliable image system
+            if SIMPLE_IMAGES_AVAILABLE:
+                image_url = simple_images.get_aircraft_image(
+                    manufacturer=aircraft_info.get('manufacturer', ''),
+                    model=aircraft_info.get('model', ''),
+                    callsign=callsign,
+                    category='MILITARY'
+                )
+                manufacturer_logo = simple_images.get_manufacturer_logo(aircraft_info.get('manufacturer', ''))
+                logger.info(f"✅ Using simple image system: {image_url}")
+            else:
+                # Fallback to old system
+                image_url = await self.get_real_aircraft_image(aircraft_info, identification)
+                manufacturer_logo = await self.get_manufacturer_logo(aircraft_info)
             
             # Save to persistence system for future use
             if PERSISTENCE_AVAILABLE:
