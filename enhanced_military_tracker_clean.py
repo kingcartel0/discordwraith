@@ -16,6 +16,10 @@ from typing import List, Dict, Optional, Tuple
 import hashlib
 import time
 
+# Pixabay API configuration for real aircraft images
+PIXABAY_API_KEY = "51493979-2c0628980643d3b346dac1dca"
+PIXABAY_BASE_URL = "https://pixabay.com/api/"
+
 # Try to import traffic library for enhanced aircraft database
 try:
     from traffic.data import aircraft
@@ -647,6 +651,48 @@ class EnhancedMilitaryTracker:
         
         return closest_base
     
+    async def get_pixabay_aircraft_image(self, aircraft_type: str) -> str:
+        """Get real aircraft image from Pixabay API"""
+        try:
+            # Search for specific aircraft model
+            search_terms = [
+                f"{aircraft_type} military aircraft",
+                f"{aircraft_type} fighter jet",
+                f"{aircraft_type} military plane",
+                "military aircraft",
+                "fighter jet"
+            ]
+            
+            for term in search_terms:
+                params = {
+                    'key': PIXABAY_API_KEY,
+                    'q': term.replace(' ', '+'),
+                    'image_type': 'photo',
+                    'orientation': 'horizontal',
+                    'category': 'transportation',
+                    'min_width': 800,
+                    'min_height': 400,
+                    'per_page': 5,
+                    'safesearch': 'true'
+                }
+                
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(PIXABAY_BASE_URL, params=params) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            if data.get('hits'):
+                                # Return the first high-quality image
+                                image = data['hits'][0]
+                                logger.info(f"Found Pixabay image for {aircraft_type}: {image.get('webformatURL', 'No URL')}")
+                                return image.get('webformatURL', image.get('largeImageURL', ''))
+                
+            # Fallback to generic military aircraft
+            return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
+            
+        except Exception as e:
+            logger.error(f"Error fetching Pixabay image: {e}")
+            return 'https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=800&h=400&fit=crop'
+
     def get_aircraft_image_by_type(self, aircraft_info: Dict) -> str:
         """Get high-quality aircraft image URL based on authentic aircraft data"""
         manufacturer = aircraft_info.get('manufacturer', '').upper()
