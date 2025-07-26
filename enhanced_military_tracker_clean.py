@@ -484,8 +484,48 @@ class EnhancedMilitaryTracker:
         
         # Civilian exclusions to prevent false positives
         self.civilian_exclusions = [
+            # Major Commercial Airlines
             'AFR', 'AIR FRANCE', 'DLH', 'LUFTHANSA', 'BAW', 'BRITISH',
-            'UAL', 'UNITED', 'AAL', 'AMERICAN', 'DAL', 'DELTA'
+            'UAL', 'UNITED', 'AAL', 'AMERICAN', 'DAL', 'DELTA',
+            'SWA', 'SOUTHWEST', 'JBU', 'JETBLUE', 'VRD', 'VIRGIN',
+            'KLM', 'SWR', 'SWISS', 'ANA', 'JAL', 'CCA', 'CHINA',
+            'SIA', 'SINGAPORE', 'THY', 'TURKISH', 'AFL', 'AEROFLOT',
+            'EZY', 'EASYJET', 'RYR', 'RYANAIR', 'SAS', 'SCANDINAVIAN',
+            'QTR', 'QATAR', 'ETD', 'ETIHAD', 'UAE', 'EMIRATES',
+            'EVA', 'CAL', 'CHINA AIR', 'TLM', 'AIQ', 'ACA', 'BOX',
+            
+            # European Airlines
+            'EWG', 'EUROWINGS', 'LGW', 'GERMANWINGS', 'TUI', 'TUIFLY',
+            'WZZ', 'WIZZ', 'BCS', 'EUROPEAN', 'OCN', 'OCEAN', 'WUK',
+            'RUK', 'TOM', 'THOMSON', 'EFW', 'CONDOR', 'LHX', 'LUXAIR',
+            'ECA', 'EUROCYPRIA', 'DWW', 'DISCOVER', 'EDL', 'EDELWEISS',
+            
+            # Canadian Airlines  
+            'WJA', 'WESTJET', 'ACA', 'AIR CANADA', 'POE', 'PORTER',
+            'JZA', 'JAZZ', 'ANT', 'AIR NORTH', 'FLE', 'FLAIR',
+            'WEN', 'WEST WIND', 'STF', 'SUNWING', 'WLD', 'WORLD',
+            'TOW', 'TOWAIR', 'ASP', 'AIR SPRINT', 'ADS', 'AIR DISPATCH',
+            
+            # Brazilian Airlines & Aircraft
+            'GLO', 'GOL', 'AZU', 'AZUL', 'TAM', 'JTA', 'ONE',
+            'PTOGL', 'PSEAK', 'PRDLR', 'PSTAB', 'PRWDA', 'PSLSS',
+            'PREMK', 'PSCHO', 'PRTFM', 'PSLOO', 'PSGTW', 'PPAAD',
+            'PSHVD', 'PTOJM', 'PSSFI', 'PRCAN', 'PSGLZ',
+            
+            # Asian Airlines
+            'CSH', 'CHINA SOUTHERN', 'CHH', 'CHINA HELICOPTER',
+            'CSC', 'SICHUAN', 'DKH', 'JUNEYAO', 'GEC', 'GALAXY',
+            
+            # General Aviation & Cargo
+            'FDX', 'FEDEX', 'UPS', 'BROWN', 'DHL', 'CARGO',
+            'ACN', 'CFG', 'SAFE', 'ATLAS', 'POLAR', 'SOUTHERN',
+            
+            # NOTE: Keep medical helicopters - user confirmed these are okay to include
+            # 'CHX', 'RTH', 'CHRISTOPH', 'ADAC', 'DRF', 'LUFTRETTUNG',
+            # 'HEMS', 'MEDIC', 'RESCUE', 'EMERGENCY', 'AMBULANCE',
+            
+            # Police Helicopters (Civilian)
+            'POLICE', 'POLIZEI', 'SHERIFF', 'STATE', 'TROOPER'
         ]
     
     async def create_session(self):
@@ -558,31 +598,10 @@ class EnhancedMilitaryTracker:
                 if fake_pattern in callsign:
                     return False
             
-            # Exclude obvious civilian airlines (comprehensive list)
-            civilian_patterns = [
-                'AFR', 'AIR FRANCE', 'DLH', 'LUFTHANSA', 'BAW', 'BRITISH',
-                'UAL', 'UNITED', 'AAL', 'AMERICAN', 'DAL', 'DELTA',
-                'KLM', 'SWR', 'SWISS', 'ANA', 'JAL', 'CCA', 'CHINA',
-                'SIA', 'SINGAPORE', 'THY', 'TURKISH', 'AFL', 'AEROFLOT',
-                'EZY', 'EASYJET', 'RYR', 'RYANAIR', 'SAS', 'SCANDINAVIAN',
-                'CES', 'CSN', 'CPA', 'CUA', 'CSS', 'CXA', 'CQH', 'GCR',
-                'EPA', 'CKK', 'CAO', 'PBD', 'NWS', 'SBI', 'UTA', 'SDM',
-                'KNE', 'VIR',
-                # Brazilian Airlines & Aircraft
-                'GLO', 'GOL', 'AZU', 'AZUL', 'TAM', 'JTA', 'ONE',
-                'PTOGL', 'PSEAK', 'PRDLR', 'PSTAB', 'PRWDA', 'PSLSS',
-                'PREMK', 'PSCHO', 'PRTFM', 'PSLOO', 'PSGTW', 'PPAAD',
-                'PSHVD', 'PTOJM', 'PSSFI', 'PRCAN', 'PSGLZ',
-                # Asian Airlines  
-                'EVA', 'CAL', 'CHINA AIR', 'TLM', 'AIQ', 'ACA', 'BOX',
-                # Additional International
-                'QTR', 'QATAR', 'ETD', 'ETIHAD', 'UAE', 'EMIRATES',
-                # South American General Aviation
-                'ACN', 'CFG', 'SAFE'  # Common South American civilian callsigns
-            ]
-            
-            for exclusion in civilian_patterns:
+            # Use comprehensive civilian exclusions list
+            for exclusion in self.civilian_exclusions:
                 if exclusion in callsign:
+                    logger.debug(f"Excluding civilian aircraft: {callsign} contains {exclusion}")
                     return False
             
             # STRICT verified authentic military patterns ONLY
