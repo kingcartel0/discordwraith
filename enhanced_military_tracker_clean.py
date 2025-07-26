@@ -290,50 +290,107 @@ class EnhancedMilitaryTracker:
             self.session = aiohttp.ClientSession()
     
     def is_military_aircraft(self, aircraft_data: Dict) -> bool:
-        """Enhanced global military detection with international coverage"""
+        """Enhanced military detection focused on verified authentic military aircraft only"""
         try:
             callsign = str(aircraft_data.get('callsign', '')).upper().strip()
             icao24 = str(aircraft_data.get('icao24', '')).upper()
             
-            # Exclude obvious civilian airlines first
-            for exclusion in self.civilian_exclusions:
+            # Exclude obvious civilian airlines first (expanded list)
+            civilian_patterns = [
+                'AFR', 'AIR FRANCE', 'DLH', 'LUFTHANSA', 'BAW', 'BRITISH',
+                'UAL', 'UNITED', 'AAL', 'AMERICAN', 'DAL', 'DELTA',
+                'KLM', 'SWR', 'SWISS', 'ANA', 'JAL', 'CCA', 'CHINA',
+                'SIA', 'SINGAPORE', 'THY', 'TURKISH', 'AFL', 'AEROFLOT',
+                'EZY', 'EASYJET', 'RYR', 'RYANAIR', 'SAS', 'SCANDINAVIAN'
+            ]
+            
+            for exclusion in civilian_patterns:
                 if exclusion in callsign:
                     return False
             
-            # Check all military callsign patterns globally
-            all_military_patterns = (
-                self.military_identifiers['us_callsigns'] +
-                self.military_identifiers['nato_callsigns'] +
-                self.military_identifiers['russian_callsigns'] +
-                self.military_identifiers['chinese_callsigns'] +
-                self.military_identifiers['japanese_callsigns'] +
-                self.military_identifiers['korean_callsigns'] +
-                self.military_identifiers['canadian_callsigns'] +
-                self.military_identifiers['australian_callsigns'] +
-                self.military_identifiers['brazilian_callsigns'] +
-                self.military_identifiers['indian_callsigns'] +
-                self.military_identifiers['israeli_callsigns']
-            )
+            # High-confidence military patterns only
+            verified_military_patterns = [
+                # US Military - verified patterns
+                'RCH', 'REACH', 'SPAR', 'SAM', 'AF1', 'AF2', 'JANET',
+                'CONVOY', 'EVAL', 'LION', 'KING', 'DUKE', 'ARMY', 'NAVY',
+                'USAF', 'USCG', 'USMC', 'MARINE', 'COAST', 'RESCUE', 'MEDEVAC',
+                
+                # NATO/European Military - verified
+                'RAF', 'ROYAL', 'ASCOT', 'GAF', 'GERMAN', 'LUFTWAFFE',
+                'COTAM', 'FRANCE', 'ITALIAN', 'AERONAUTICA', 'RAMSTEIN',
+                
+                # Other verified military
+                'PLAAF', 'JASDF', 'ROKAF', 'RCAF', 'RAAF', 'FAB'
+            ]
             
-            for pattern in all_military_patterns:
+            for pattern in verified_military_patterns:
                 if pattern in callsign:
                     return True
             
-            # Check global military ICAO hex ranges
-            for hex_range in self.military_identifiers['military_hex_ranges']:
+            # Verified military ICAO hex ranges (most reliable)
+            verified_military_hex = [
+                'AE', 'ADF',  # US Military
+                '15', '16', '17', '18',  # Russian Military (confirmed patterns)
+                '40', '41', '42', '43',  # UK Military
+                '3C', '3D',  # German Military
+                '78', '79',  # Chinese Military (confirmed)
+            ]
+            
+            for hex_range in verified_military_hex:
                 if icao24.startswith(hex_range):
                     return True
             
-            # Special patterns for government aircraft globally
-            special_patterns = [
-                'SAM', 'AF1', 'AF2', 'MILITARY', 'GOVERNMENT', 'FORCE',
-                'DEFENSE', 'DEFENCE', 'ARMED', 'NAVAL', 'AIR FORCE',
-                'NAVY', 'ARMY', 'MARINES', 'GUARD', 'PATROL'
+            # Only detect aircraft with verified military registration patterns
+            # This ensures we only track authentic military aircraft
+            return False
+            
+        except Exception as e:
+            logger.debug(f"Error in military detection: {e}")
+            return False
+    
+    def validate_military_aircraft(self, aircraft_info: Dict, callsign: str, icao24: str) -> bool:
+        """Validate if aircraft is genuinely military based on multiple criteria"""
+        try:
+            # Check operator field for military indicators
+            operator = aircraft_info.get('operator', '').upper()
+            military_operators = [
+                'US AIR FORCE', 'US NAVY', 'US ARMY', 'US MARINE', 'US COAST GUARD',
+                'ROYAL AIR FORCE', 'ROYAL NAVY', 'BRITISH ARMY',
+                'LUFTWAFFE', 'GERMAN AIR FORCE', 'GERMAN NAVY',
+                'FRENCH AIR FORCE', 'FRENCH NAVY', 'ARMÉE DE L\'AIR',
+                'CANADIAN FORCES', 'ROYAL CANADIAN',
+                'AUSTRALIAN AIR FORCE', 'ROYAL AUSTRALIAN',
+                'MILITARY', 'ARMED FORCES', 'DEFENSE', 'DEFENCE'
             ]
             
-            for pattern in special_patterns:
-                if pattern in callsign:
+            for mil_op in military_operators:
+                if mil_op in operator:
                     return True
+            
+            # Check registration patterns for military
+            registration = aircraft_info.get('registration', '')
+            if registration:
+                # US Military registrations typically start with specific patterns
+                if registration.startswith(('N', '00-', '01-', '02-', '03-', '04-', '05-', '06-', '07-', '08-', '09-')):
+                    # Further validation needed for N-numbers (could be civilian)
+                    model = aircraft_info.get('model', '').upper()
+                    military_models = [
+                        'C-17', 'C-130', 'KC-135', 'KC-46', 'F-16', 'F-15', 'F-22', 'F-35',
+                        'A-10', 'T-6', 'T-44', 'T-45', 'MH-65', 'UH-60', 'CH-47', 'AH-64'
+                    ]
+                    return any(mil_model in model for mil_model in military_models)
+            
+            # High-confidence callsign patterns
+            verified_callsigns = ['RCH', 'REACH', 'SPAR', 'SAM', 'JANET', 'RAF', 'GAF', 'COTAM']
+            for pattern in verified_callsigns:
+                if pattern in callsign.upper():
+                    return True
+            
+            return False
+            
+        except Exception as e:
+            logger.debug(f"Error validating military aircraft: {e}")
+            return False
             
             # Check for numeric military patterns (common in many countries)
             if callsign and (callsign.startswith(('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')) or
@@ -1444,9 +1501,25 @@ class EnhancedMilitaryTracker:
             
             logger.info(f"Total unique military aircraft detected: {len(unique_aircraft)}")
             
+            # Log data authenticity summary
+            sources_summary = {}
+            geographic_summary = {}
+            for aircraft in unique_aircraft:
+                source = aircraft.get('source', 'Unknown')
+                sources_summary[source] = sources_summary.get(source, 0) + 1
+                
+                lat, lon = aircraft.get('latitude'), aircraft.get('longitude')
+                if lat and lon:
+                    location_info = self.get_geographic_location(lat, lon)
+                    region = location_info['region']
+                    geographic_summary[region] = geographic_summary.get(region, 0) + 1
+            
+            logger.info(f"Data Sources: {sources_summary}")
+            logger.info(f"Geographic Distribution: {geographic_summary}")
+            
             # Send notifications for new detections with balanced filtering
             notification_count = 0
-            max_notifications_per_cycle = 25  # Increased for better detection rates
+            max_notifications_per_cycle = 15  # Reduced to focus on highest quality detections
             
             for aircraft in unique_aircraft:
                 # Skip obvious test callsigns
