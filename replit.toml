@@ -1,5 +1,5 @@
 [deployment]
-run = ["bash", "start_deployment.sh"]
+run = ["node", "server.js"]
 deploymentTarget = "gce"
 productionReplitDbUrl = true
 ignorePorts = false
