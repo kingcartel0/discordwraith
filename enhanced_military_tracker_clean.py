@@ -2156,17 +2156,92 @@ class EnhancedMilitaryTracker:
             logger.warning(f"Image validation failed for {image_url}: {e}")
             return None
     
+    async def get_aircraft_image_from_database(self, aircraft_info: Dict) -> str:
+        """Get aircraft image from real aviation photography databases"""
+        try:
+            registration = aircraft_info.get('registration', '').strip()
+            callsign = aircraft_info.get('callsign', '').strip()
+            manufacturer = aircraft_info.get('manufacturer', '').upper()
+            model = aircraft_info.get('model', '').upper()
+            
+            # Extract registration from callsign if needed (e.g., N628TS, G-ABCD, etc.)
+            if not registration and callsign:
+                # Common registration patterns
+                if callsign.startswith(('N', 'G-', 'D-', 'F-', 'C-', 'VH-', 'JA', 'B-')):
+                    registration = callsign
+            
+            # Try Planespotters.net first (most comprehensive database)
+            if registration:
+                planespotters_urls = [
+                    f"https://cdn.planespotters.net/photo/250000/original/reg_{registration.replace('-', '')}_0001.jpg",
+                    f"https://cdn.planespotters.net/photo/250000/original/reg_{registration}_0001.jpg",
+                    f"https://images.planespotters.net/{registration.lower()}/1_400.jpg"
+                ]
+                
+                for url in planespotters_urls:
+                    validated_url = await self.validate_image_url(url)
+                    if validated_url:
+                        logger.info(f"✅ Found Planespotters image for {registration}: {url}")
+                        return validated_url
+            
+            # Try JetPhotos.com as fallback
+            if registration:
+                jetphotos_urls = [
+                    f"https://cdn.jetphotos.com/400/6/{registration.upper()}.jpg",
+                    f"https://cdn.jetphotos.com/400/6/{registration.lower()}.jpg"
+                ]
+                
+                for url in jetphotos_urls:
+                    validated_url = await self.validate_image_url(url)
+                    if validated_url:
+                        logger.info(f"✅ Found JetPhotos image for {registration}: {url}")
+                        return validated_url
+            
+            # Try aircraft type-specific images from manufacturers
+            type_specific_images = {
+                # Boeing Military
+                'C-17': 'https://www.boeing.com/resources/boeingdotcom/company/about_bca/startup/pdf/milc17a/c17a_photo_01.jpg',
+                'KC-135': 'https://www.boeing.com/resources/boeingdotcom/defense/kc-135/images/kc135_hero.jpg',
+                'KC-46': 'https://www.boeing.com/resources/boeingdotcom/defense/kc-46-tanker/images/kc46_hero.jpg',
+                'F-15': 'https://www.boeing.com/resources/boeingdotcom/defense/f-15/images/f15_hero.jpg',
+                'F-18': 'https://www.boeing.com/resources/boeingdotcom/defense/f-18-super-hornet/images/f18_hero.jpg',
+                
+                # Lockheed Martin Military
+                'C-130': 'https://www.lockheedmartin.com/content/dam/lockheed-martin/aero/photo/c130/C-130J_0065.jpg',
+                'C-5': 'https://www.lockheedmartin.com/content/dam/lockheed-martin/aero/photo/c5/C-5M_0013.jpg',
+                'F-16': 'https://www.lockheedmartin.com/content/dam/lockheed-martin/aero/photo/f16/F-16_0025.jpg',
+                'F-22': 'https://www.lockheedmartin.com/content/dam/lockheed-martin/aero/photo/f22/F-22_0098.jpg',
+                'F-35': 'https://www.lockheedmartin.com/content/dam/lockheed-martin/aero/photo/f35/F-35_0154.jpg',
+                
+                # General Aviation
+                'CESSNA 172': 'https://txtav.com/-/media/textron-aviation/cessna/piston/cessna-172/gallery/cessna-172-skyhawk-ext-01.ashx',
+                'CESSNA 182': 'https://txtav.com/-/media/textron-aviation/cessna/piston/cessna-182/gallery/cessna-182-skylane-ext-01.ashx',
+                'PIPER': 'https://www.piper.com/wp-content/uploads/2021/03/archer-tx-hero.jpg',
+                'BEECHCRAFT': 'https://txtav.com/-/media/textron-aviation/beechcraft/turboprop/king-air-360/gallery/beechcraft-king-air-360-ext-01.ashx'
+            }
+            
+            # Check for aircraft type matches
+            for aircraft_type, image_url in type_specific_images.items():
+                if aircraft_type in model or aircraft_type in manufacturer:
+                    validated_url = await self.validate_image_url(image_url)
+                    if validated_url:
+                        logger.info(f"✅ Found manufacturer image for {aircraft_type}: {image_url}")
+                        return validated_url
+            
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error fetching aircraft database image: {e}")
+            return None
+
     async def get_category_based_fallback_image(self, category: str) -> str:
-        """Get reliable fallback image based on aircraft category"""
-        if category == 'AIRLINE':
-            # Commercial airline aircraft
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2d/Airbus_A320-214_Air_France_F-GKXN.jpg/1024px-Airbus_A320-214_Air_France_F-GKXN.jpg'
-        elif category == 'CORPORATE':  
-            # Business/private aircraft
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/67/Gulfstream_G650_business_jet.jpg/1024px-Gulfstream_G650_business_jet.jpg'
-        else:  # MILITARY
-            # Military aircraft
-            return 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f0/Boeing_C-17_Globemaster_III_USAF.jpg/1024px-Boeing_C-17_Globemaster_III_USAF.jpg'
+        """Get reliable fallback image based on aircraft category using Commons"""
+        fallback_images = {
+            'AIRLINE': 'https://commons.wikimedia.org/wiki/Special:FilePath/Airbus_A320-214_Air_France_F-GKXN.jpg',
+            'CORPORATE': 'https://commons.wikimedia.org/wiki/Special:FilePath/Gulfstream_G650_business_jet.jpg',
+            'MILITARY': 'https://commons.wikimedia.org/wiki/Special:FilePath/Boeing_C-17_Globemaster_III_USAF.jpg'
+        }
+        return fallback_images.get(category, fallback_images['MILITARY'])
     
     async def get_pixabay_aircraft_image(self, aircraft_info: Dict) -> str:
         """Get real aircraft image using Pixabay API based on specific aircraft model"""
@@ -2256,22 +2331,28 @@ class EnhancedMilitaryTracker:
         """Get manufacturer logo URL for thumbnail"""
         manufacturer = aircraft_info.get('manufacturer', '').upper()
         
-        # Use text-based logos for now since SVG links are problematic
-        if 'BOEING' in manufacturer:
-            return 'https://via.placeholder.com/200x100/1F4B8F/FFFFFF?text=BOEING'
-        elif 'LOCKHEED' in manufacturer:
-            return 'https://via.placeholder.com/200x100/2F4F4F/FFFFFF?text=LOCKHEED'
-        elif 'RAYTHEON' in manufacturer:
-            return 'https://via.placeholder.com/200x100/8B0000/FFFFFF?text=RAYTHEON'
-        elif 'BEECH' in manufacturer:
-            return 'https://via.placeholder.com/200x100/4B0082/FFFFFF?text=BEECH'
-        elif 'SIKORSKY' in manufacturer:
-            return 'https://via.placeholder.com/200x100/191970/FFFFFF?text=SIKORSKY'
-        elif 'AIRBUS' in manufacturer or 'AEROSPATIALE' in manufacturer:
-            return 'https://via.placeholder.com/200x100/0066CC/FFFFFF?text=AIRBUS'
+        # Use reliable Wikipedia Commons logos
+        logo_urls = {
+            'BOEING': 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Boeing_logo.svg/200px-Boeing_logo.svg.png',
+            'LOCKHEED': 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f4/Lockheed_Martin_logo.svg/200px-Lockheed_Martin_logo.svg.png',
+            'RAYTHEON': 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/Raytheon_logo.svg/200px-Raytheon_logo.svg.png',
+            'BEECH': 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a0/Beechcraft_logo.svg/200px-Beechcraft_logo.svg.png',
+            'SIKORSKY': 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/39/Sikorsky_Aircraft_logo.svg/200px-Sikorsky_Aircraft_logo.svg.png',
+            'AIRBUS': 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Airbus_logo_2017.svg/200px-Airbus_logo_2017.svg.png',
+            'CESSNA': 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4a/Cessna_logo.svg/200px-Cessna_logo.svg.png',
+            'PIPER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Piper_Aircraft_logo.svg/200px-Piper_Aircraft_logo.svg.png',
+            'GULFSTREAM': 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/06/Gulfstream_Aerospace_logo.svg/200px-Gulfstream_Aerospace_logo.svg.png',
+            'BOMBARDIER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Bombardier_logo.svg/200px-Bombardier_logo.svg.png',
+            'EUROCOPTER': 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Airbus_Helicopters_logo.svg/200px-Airbus_Helicopters_logo.svg.png'
+        }
+        
+        # Check for manufacturer match
+        for mfg, logo in logo_urls.items():
+            if mfg in manufacturer:
+                return logo
         
         # Default US military logo
-        return 'https://via.placeholder.com/200x100/FF0000/FFFFFF?text=US+MILITARY'
+        return 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/US_Department_of_Defense_Seal.svg/200px-US_Department_of_Defense_Seal.svg.png'
     
     def get_aircraft_image(self, aircraft_type: str) -> str:
         """Legacy method for backwards compatibility"""
