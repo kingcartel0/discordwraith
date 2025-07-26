@@ -168,24 +168,93 @@ class EnhancedMilitaryTracker:
         self.aviation_edge_api_key = os.getenv('AVIATION_EDGE_API_KEY')
         self.opensky_api_url = "https://opensky-network.org/api/states/all"  # Fallback only
         
-        # Military identifiers - restored original working patterns
+        # Global military identifiers - comprehensive international coverage
         self.military_identifiers = {
-            'callsigns': [
+            # US Military
+            'us_callsigns': [
                 'RCH', 'REACH', 'CONVOY', 'SPAR', 'EVAL', 'LION', 'KING', 'DUKE',
                 'ARMY', 'NAVY', 'USAF', 'USCG', 'USMC', 'MARINE', 'COAST',
                 'JANET', 'COPPER', 'MAGIC', 'STEEL', 'VIPER', 'HAWK', 'EAGLE',
-                'RESCUE', 'MEDEVAC', 'ANGEL'
+                'RESCUE', 'MEDEVAC', 'ANGEL', 'SAM', 'AF1', 'AF2'
             ],
-            'hex_codes': ['AE', 'ADF', 'AE0', 'AE1', 'AE2'],  # US Military ICAO ranges
-            'aircraft_types': [
-                'C17', 'C-17', 'GLOBEMASTER',
-                'C130', 'C-130', 'HERCULES', 
-                'KC135', 'KC-135', 'STRATOTANKER',
-                'A10', 'A-10', 'THUNDERBOLT', 'WARTHOG',
-                'F16', 'F-16', 'FALCON', 'VIPER',
-                'F15', 'F-15', 'EAGLE',
-                'F22', 'F-22', 'RAPTOR',
-                'F35', 'F-35', 'LIGHTNING'
+            # NATO/European Military
+            'nato_callsigns': [
+                'RAF', 'ROYAL', 'ASCOT', 'TYPHOON', 'TORNADO', 'EUROFIGHTER',
+                'GAF', 'GERMAN', 'LUFTWAFFE', 'RAMSTEIN',
+                'FRENCH', 'ARMÉE', 'COTAM', 'FRANCE',
+                'DUTCH', 'NETHERLANDS', 'HOLLAND',
+                'ITALIAN', 'ITALY', 'AERONAUTICA',
+                'SPANISH', 'SPAIN', 'EJERCITO',
+                'BELGIAN', 'BELGIUM', 'BELGE',
+                'NORWEGIAN', 'NORWAY', 'NORSK',
+                'DANISH', 'DENMARK', 'DANSKE',
+                'SWEDISH', 'SWEDEN', 'SVENSK',
+                'FINNISH', 'FINLAND', 'SUOMI'
+            ],
+            # Russian/CIS Military
+            'russian_callsigns': [
+                'RF', 'RUSSIA', 'ROSSIYA', 'VVS', 'FSB', 'SVR',
+                'KREMLIN', 'MOSCOW', 'PUTIN', 'PREMIER'
+            ],
+            # Chinese Military
+            'chinese_callsigns': [
+                'CHINA', 'CHINESE', 'PLAAF', 'PLAN', 'DRAGON',
+                'BEIJING', 'SHANGHAI', 'GUANGZHOU'
+            ],
+            # Japanese Military (JSDF)
+            'japanese_callsigns': [
+                'JASDF', 'JMSDF', 'JGSDF', 'JAPAN', 'JAPANESE',
+                'TOKYO', 'NIPPON', 'KOKU'
+            ],
+            # South Korean Military
+            'korean_callsigns': [
+                'ROKAF', 'ROKN', 'ROKA', 'KOREA', 'KOREAN',
+                'SEOUL', 'SOUTH'
+            ],
+            # Canadian Military
+            'canadian_callsigns': [
+                'CANFORCE', 'RCAF', 'RCN', 'CANADIAN', 'CANADA',
+                'OTTAWA', 'MAPLE'
+            ],
+            # Australian Military
+            'australian_callsigns': [
+                'RAAF', 'RAN', 'AUSTRALIAN', 'AUSTRALIA',
+                'CANBERRA', 'AUSSIE'
+            ],
+            # Brazilian Military
+            'brazilian_callsigns': [
+                'FAB', 'BRAZILIAN', 'BRAZIL', 'BRASILIA'
+            ],
+            # Indian Military
+            'indian_callsigns': [
+                'IAF', 'INDIAN', 'INDIA', 'DELHI', 'MUMBAI'
+            ],
+            # Israeli Military
+            'israeli_callsigns': [
+                'IAF', 'ISRAELI', 'ISRAEL', 'JERUSALEM', 'TEL'
+            ],
+            # Global ICAO ranges for military aircraft
+            'military_hex_ranges': [
+                # US Military
+                'AE', 'ADF', 'AE0', 'AE1', 'AE2', 'AE3', 'AE4', 'AE5',
+                # Russian Military
+                '15', '16', '17', '18', '19', '1A', '1B', '1C',
+                # Chinese Military
+                '78', '79', '7A', '7B', '7C', '7D', '7E', '7F',
+                # UK Military
+                '40', '41', '42', '43', '44', '45', '46', '47',
+                # German Military
+                '3C', '3D', '3E', '3F',
+                # French Military
+                '38', '39', '3A', '3B',
+                # Japanese Military
+                '86', '87', '88', '89', '8A', '8B', '8C', '8D',
+                # South Korean Military
+                '71', '72', '73', '74', '75', '76', '77',
+                # Canadian Military
+                'C0', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7',
+                # Australian Military
+                '7C', '7D', '7E', '7F'
             ]
         }
         
@@ -201,7 +270,7 @@ class EnhancedMilitaryTracker:
             self.session = aiohttp.ClientSession()
     
     def is_military_aircraft(self, aircraft_data: Dict) -> bool:
-        """Enhanced military detection with authentic data sources"""
+        """Enhanced global military detection with international coverage"""
         try:
             callsign = str(aircraft_data.get('callsign', '')).upper().strip()
             icao24 = str(aircraft_data.get('icao24', '')).upper()
@@ -211,20 +280,47 @@ class EnhancedMilitaryTracker:
                 if exclusion in callsign:
                     return False
             
-            # Check military callsign patterns
-            for pattern in self.military_identifiers['callsigns']:
+            # Check all military callsign patterns globally
+            all_military_patterns = (
+                self.military_identifiers['us_callsigns'] +
+                self.military_identifiers['nato_callsigns'] +
+                self.military_identifiers['russian_callsigns'] +
+                self.military_identifiers['chinese_callsigns'] +
+                self.military_identifiers['japanese_callsigns'] +
+                self.military_identifiers['korean_callsigns'] +
+                self.military_identifiers['canadian_callsigns'] +
+                self.military_identifiers['australian_callsigns'] +
+                self.military_identifiers['brazilian_callsigns'] +
+                self.military_identifiers['indian_callsigns'] +
+                self.military_identifiers['israeli_callsigns']
+            )
+            
+            for pattern in all_military_patterns:
                 if pattern in callsign:
                     return True
             
-            # Check ICAO hex codes for US military ranges
-            if icao24.startswith(tuple(self.military_identifiers['hex_codes'])):
-                return True
+            # Check global military ICAO hex ranges
+            for hex_range in self.military_identifiers['military_hex_ranges']:
+                if icao24.startswith(hex_range):
+                    return True
             
-            # Special patterns for government aircraft
-            if (callsign.startswith(('SAM', 'AF1', 'AF2')) or
-                'MILITARY' in callsign or
-                'GOVERNMENT' in callsign):
-                return True
+            # Special patterns for government aircraft globally
+            special_patterns = [
+                'SAM', 'AF1', 'AF2', 'MILITARY', 'GOVERNMENT', 'FORCE',
+                'DEFENSE', 'DEFENCE', 'ARMED', 'NAVAL', 'AIR FORCE',
+                'NAVY', 'ARMY', 'MARINES', 'GUARD', 'PATROL'
+            ]
+            
+            for pattern in special_patterns:
+                if pattern in callsign:
+                    return True
+            
+            # Check for numeric military patterns (common in many countries)
+            if callsign and (callsign.startswith(('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')) or
+                           callsign.endswith(('01', '02', '03', '04', '05'))):
+                # Additional verification for numeric callsigns
+                if len(callsign) <= 6 and any(char.isdigit() for char in callsign):
+                    return True
             
             return False
             
@@ -577,13 +673,33 @@ class EnhancedMilitaryTracker:
         try:
             await self.create_session()
             
-            # Query multiple strategic regions for comprehensive coverage
+            # Query multiple strategic regions for global military coverage
             regions = [
-                {"lat": 38.9072, "lng": -77.0369, "distance": 500},  # Washington DC
+                # North America
+                {"lat": 38.9072, "lng": -77.0369, "distance": 500},  # Washington DC, USA
+                {"lat": 45.4215, "lng": -75.6972, "distance": 500},  # Ottawa, Canada
+                
+                # Europe
                 {"lat": 49.4369, "lng": 7.6003, "distance": 500},   # Ramstein AB, Germany
-                {"lat": 26.3556, "lng": 127.7681, "distance": 500}, # Kadena AB, Japan
+                {"lat": 51.5074, "lng": -0.1278, "distance": 500},  # London, UK
+                {"lat": 48.8566, "lng": 2.3522, "distance": 500},   # Paris, France
+                {"lat": 55.7558, "lng": 37.6173, "distance": 500},  # Moscow, Russia
+                
+                # Asia Pacific
+                {"lat": 39.9042, "lng": 116.4074, "distance": 500}, # Beijing, China
+                {"lat": 35.6762, "lng": 139.6503, "distance": 500}, # Tokyo, Japan
+                {"lat": 37.5665, "lng": 126.9780, "distance": 500}, # Seoul, South Korea
+                {"lat": 28.7041, "lng": 77.1025, "distance": 500},  # New Delhi, India
+                
+                # Middle East
                 {"lat": 25.1175, "lng": 51.315, "distance": 500},   # Al Udeid AB, Qatar
-                {"lat": 37.0908, "lng": 127.0297, "distance": 500}, # Osan AB, South Korea
+                {"lat": 31.2001, "lng": 29.9187, "distance": 500},  # Alexandria, Egypt
+                
+                # South America  
+                {"lat": -15.8267, "lng": -47.9218, "distance": 500}, # Brasilia, Brazil
+                
+                # Australia/Oceania
+                {"lat": -35.2809, "lng": 149.1300, "distance": 500}, # Canberra, Australia
             ]
             
             for region in regions:
@@ -700,7 +816,24 @@ class EnhancedMilitaryTracker:
             if lat and lon:
                 position_text = f"{lat:.4f}, {lon:.4f}\n**Area:** {location_info['area']}"
             
-            altitude_text = f"**Altitude:** {int(alt):,} ft" if alt and alt != 0 else "**Altitude:** Unknown"
+            # Handle altitude safely
+            altitude_text = "**Altitude:** Unknown"
+            if alt:
+                if isinstance(alt, str):
+                    if alt.lower() == 'ground':
+                        altitude_text = "**Altitude:** Ground Level"
+                    else:
+                        try:
+                            alt_num = int(float(alt))
+                            altitude_text = f"**Altitude:** {alt_num:,} ft"
+                        except:
+                            altitude_text = f"**Altitude:** {alt}"
+                else:
+                    try:
+                        alt_num = int(alt)
+                        altitude_text = f"**Altitude:** {alt_num:,} ft"
+                    except:
+                        altitude_text = f"**Altitude:** {alt}"
             speed_text = f"**Speed:** {speed} kts" if speed else "**Speed:** Unknown"
             
             embed.add_field(
