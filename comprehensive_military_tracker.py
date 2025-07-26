@@ -155,21 +155,14 @@ class AviationEdgeTracker:
         flights = []
 
         try:
-            # ADSB Exchange API via RapidAPI
+            # ADSB Exchange API via RapidAPI - correct endpoint
             headers = {
                 'X-RapidAPI-Key': self.adsb_api_key,
                 'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com'
             }
 
-            # Get aircraft in bounding box around the area
-            lat_min = area_config['lat'] - (area_config['radius'] / 111.0)  # Rough conversion km to degrees
-            lat_max = area_config['lat'] + (area_config['radius'] / 111.0)
-            lon_min = area_config['lon'] - (area_config['radius'] / 111.0)
-            lon_max = area_config['lon'] + (area_config['radius'] / 111.0)
-
-            url = "https://adsbexchange-com1.p.rapidapi.com/v2/lat/{}/{}/lon/{}/{}/dist/{}".format(
-                lat_min, lat_max, lon_min, lon_max, area_config['radius']
-            )
+            # Use the correct military aircraft endpoint
+            url = "https://adsbexchange-com1.p.rapidapi.com/v2/mil/"
 
             async with self.session.get(url, headers=headers) as response:
                 if response.status == 200:
@@ -829,19 +822,187 @@ class ComprehensiveMilitaryTracker:
             # Run aviation monitoring every cycle (primary focus)
             await self.run_aviation_monitoring()
 
-            # Run launch monitoring every 3 cycles
-            if self.check_count % 3 == 0:
+            # Run launch monitoring every 2 cycles for better threat detection
+            if self.check_count % 2 == 0:
                 await self.run_launch_monitoring()
 
-            # Run maritime monitoring every 5 cycles (lower priority)
-            if self.check_count % 5 == 0:
+            # Run maritime monitoring every 3 cycles
+            if self.check_count % 3 == 0:
                 await self.run_maritime_monitoring()
+
+            # Run enhanced threat detection every 4 cycles
+            if self.check_count % 4 == 0:
+                await self.run_threat_detection()
 
             return True
 
         except Exception as e:
             logger.error(f"Error in monitoring cycle: {e}")
             return False
+
+    async def run_threat_detection(self):
+        """Enhanced threat detection for missiles and unusual military activity"""
+        try:
+            logger.info("Running enhanced threat detection...")
+            
+            # Monitor for ballistic missile activity patterns
+            await self.monitor_ballistic_missile_regions()
+            
+            # Check for unusual aircraft formations
+            await self.check_formation_flights()
+            
+            # Monitor strategic facility airspace
+            await self.monitor_strategic_facilities()
+            
+        except Exception as e:
+            logger.error(f"Error in threat detection: {e}")
+
+    async def monitor_ballistic_missile_regions(self):
+        """Monitor regions known for ballistic missile activity"""
+        missile_regions = {
+            'north_korea_test': {'lat': 39.7, 'lon': 125.7, 'name': 'North Korea Test Site'},
+            'iran_missile_sites': {'lat': 32.0, 'lon': 53.0, 'name': 'Iran Missile Facilities'},
+            'russia_strategic': {'lat': 55.0, 'lon': 37.0, 'name': 'Russia Strategic Sites'},
+            'china_rocket_force': {'lat': 39.9, 'lon': 116.4, 'name': 'China Rocket Force Area'}
+        }
+        
+        for region_id, region_data in missile_regions.items():
+            try:
+                # Look for unusual aircraft activity that might indicate missile preparation
+                aircraft = await self.get_aircraft_in_region(
+                    region_data['lat'], 
+                    region_data['lon'], 
+                    150  # 150km radius
+                )
+                
+                if aircraft and len(aircraft) > 3:  # Unusual activity threshold
+                    await self.send_threat_alert(region_id, region_data['name'], 'Increased Aircraft Activity')
+                    
+            except Exception as e:
+                logger.error(f"Error monitoring {region_id}: {e}")
+
+    async def check_formation_flights(self):
+        """Check for unusual military formation flights"""
+        try:
+            # This would analyze flight patterns for coordinated military movements
+            # Implementation would involve checking multiple aircraft in proximity
+            logger.info("Checking for formation flights...")
+            
+        except Exception as e:
+            logger.error(f"Error checking formation flights: {e}")
+
+    async def monitor_strategic_facilities(self):
+        """Monitor airspace around strategic facilities"""
+        strategic_sites = {
+            'nato_hq': {'lat': 50.8, 'lon': 4.4, 'name': 'NATO Headquarters'},
+            'pentagon': {'lat': 38.9, 'lon': -77.1, 'name': 'Pentagon'},
+            'kremlin': {'lat': 55.8, 'lon': 37.6, 'name': 'Kremlin'},
+            'beijing_command': {'lat': 39.9, 'lon': 116.4, 'name': 'Beijing Military Command'}
+        }
+        
+        for site_id, site_data in strategic_sites.items():
+            try:
+                aircraft = await self.get_aircraft_in_region(
+                    site_data['lat'], 
+                    site_data['lon'], 
+                    50  # 50km radius around strategic sites
+                )
+                
+                if aircraft:
+                    military_count = sum(1 for ac in aircraft if self.is_military_aircraft_adsb(ac))
+                    if military_count > 2:  # Elevated activity
+                        await self.send_strategic_alert(site_id, site_data['name'], military_count)
+                        
+            except Exception as e:
+                logger.error(f"Error monitoring {site_id}: {e}")
+
+    async def send_threat_alert(self, region_id, region_name, alert_type):
+        """Send threat detection alert"""
+        try:
+            guild = self.bot.get_guild(self.guild_id)
+            if not guild:
+                return
+
+            channel = guild.get_channel(self.aviation_tracker.channel_id)
+            if not channel:
+                return
+
+            embed = discord.Embed(
+                title="⚠️ THREAT DETECTION ALERT",
+                description=f"**{alert_type}** detected in {region_name}",
+                color=0xff0000,
+                timestamp=datetime.now(timezone.utc)
+            )
+
+            embed.add_field(
+                name="🎯 Location",
+                value=region_name,
+                inline=True
+            )
+
+            embed.add_field(
+                name="⚠️ Alert Type",
+                value=alert_type,
+                inline=True
+            )
+
+            embed.add_field(
+                name="🔍 Status",
+                value="Monitoring Elevated Activity",
+                inline=True
+            )
+
+            embed.set_footer(text="CARTEL Threat Intelligence • Automated Detection")
+
+            await channel.send(embed=embed)
+            logger.info(f"Sent threat alert for {region_name}")
+
+        except Exception as e:
+            logger.error(f"Error sending threat alert: {e}")
+
+    async def send_strategic_alert(self, site_id, site_name, aircraft_count):
+        """Send strategic facility monitoring alert"""
+        try:
+            guild = self.bot.get_guild(self.guild_id)
+            if not guild:
+                return
+
+            channel = guild.get_channel(self.aviation_tracker.channel_id)
+            if not channel:
+                return
+
+            embed = discord.Embed(
+                title="🏛️ STRATEGIC FACILITY MONITORING",
+                description=f"Elevated military activity near {site_name}",
+                color=0xff8c00,
+                timestamp=datetime.now(timezone.utc)
+            )
+
+            embed.add_field(
+                name="🎯 Facility",
+                value=site_name,
+                inline=True
+            )
+
+            embed.add_field(
+                name="✈️ Aircraft Count",
+                value=f"{aircraft_count} military aircraft",
+                inline=True
+            )
+
+            embed.add_field(
+                name="📊 Assessment",
+                value="Above Normal Activity Levels",
+                inline=True
+            )
+
+            embed.set_footer(text="CARTEL Strategic Intelligence")
+
+            await channel.send(embed=embed)
+            logger.info(f"Sent strategic alert for {site_name}")
+
+        except Exception as e:
+            logger.error(f"Error sending strategic alert: {e}")
 
     async def start_monitoring(self):
         """Start comprehensive monitoring"""
@@ -1210,21 +1371,16 @@ class ComprehensiveMilitaryTracker:
 
             for region_name, region_data in vessel_regions.items():
                 try:
-                    vessels = await self.get_vessels_in_region(
-                        region_data['lat'],
-                        region_data['lon'],
-                        region_data['radius']
-                    )
+                    # Use MarineTraffic API for this region
+                    vessels = await self.maritime_tracker.get_vessels_alternative_api(region_name, region_data)
 
-                    military_vessels = []
-                    for vessel in vessels:
-                        if self.is_military_vessel(vessel):
-                            military_vessels.append(vessel)
+                    if vessels:
+                        for vessel in vessels:
+                            await self.send_vessel_notification(vessel)
+                            total_vessels += 1
+                        logger.info(f"Detected {len(vessels)} military vessels in {region_name}")
 
-                    if military_vessels:
-                        await self.send_vessel_notifications(region_name, military_vessels)
-                        total_vessels += len(military_vessels)
-                        logger.info(f"Detected {len(military_vessels)} military vessels in {region_name}")
+                    await asyncio.sleep(2)  # Rate limiting between regions
 
                 except Exception as e:
                     logger.error(f"Error checking vessels in {region_name}: {e}")
