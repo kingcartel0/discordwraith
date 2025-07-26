@@ -1938,8 +1938,9 @@ class EnhancedMilitaryTracker:
                     details_text += f"**Operator:** {aircraft_info['operator']}\n"
                 
                 # Add age/year information if available from ownership database
-                if ownership_info.get('first_flight') != 'Unknown':
-                    details_text += f"**First Flight:** {ownership_info['first_flight']}\n"
+                # DISABLED: ownership_info disabled to prevent false data
+                # if ownership_info.get('first_flight') != 'Unknown':
+                #     details_text += f"**First Flight:** {ownership_info['first_flight']}\n"
                 
                 if details_text:
                     embed.add_field(
@@ -2156,11 +2157,69 @@ class EnhancedMilitaryTracker:
             notification_count = 0
             max_notifications_per_cycle = 25  # Increased to show aircraft diversity from all states
             
-            # Randomize order to ensure diversity across different geographic regions
+            # PRIORITY-BASED AIRCRAFT SELECTION: Prioritize high-value military aircraft
             import random
-            random.shuffle(unique_aircraft)
+            
+            # Define priority categories for interesting military aircraft
+            priority_aircraft = []
+            standard_aircraft = []
             
             for aircraft in unique_aircraft:
+                callsign = str(aircraft.get('callsign', '')).upper().strip()
+                icao24 = aircraft.get('icao24', '')
+                
+                # HIGH PRIORITY: Fighter jets, strategic aircraft, VIP transports, special operations
+                is_high_priority = any([
+                    # Presidential and VIP aircraft (HIGHEST PRIORITY)
+                    any(vip in callsign for vip in ['AF1', 'AF2', 'SAM', 'VENUS', 'EXEC', 'POTUS', 'VPOTUS']),
+                    # REACH flights (strategic military transport)
+                    'RCH' in callsign or 'REACH' in callsign,
+                    # Special Air Mission flights
+                    'SPAR' in callsign,
+                    # CONVOY military transport
+                    'CNV' in callsign or 'CONVOY' in callsign,
+                    # Fighter squadron callsigns
+                    any(fighter in callsign for fighter in ['KNIFE', 'RAPTOR', 'VIPER', 'EAGLE', 'FALCON', 'VENOM', 'SPEAR', 'BLADE', 'SABER']),
+                    # Bomber and strategic aircraft
+                    any(bomber in callsign for bomber in ['BONE', 'SPIRIT', 'BUFF', 'THUNDER', 'LIGHTNING']),
+                    # Refueling/Tanker aircraft (KC-135, KC-46)
+                    any(tanker in callsign for tanker in ['SHELL', 'COPPER', 'TEXACO', 'EXXON', 'MOBIL', 'ARCO', 'BP']),
+                    # Special Operations callsigns
+                    any(spec_ops in callsign for spec_ops in ['GHOST', 'SHADOW', 'SPECTRE', 'TALON', 'NIGHT', 'DARK']),
+                    # International military (NATO allies, etc.)
+                    any(intl in callsign for intl in ['GAFTT', 'JAF', 'RAF', 'RCAF', 'FAB', 'LUFTWAFFE', 'ROYALTY']),
+                    # Coast Guard rescue operations
+                    any(cg in callsign for cg in ['USCG', 'RESCUE', 'LIFEGUARD', 'COASTGUARD']),
+                    # Classified/Covert operations (no callsign or generic patterns)
+                    not callsign or callsign == 'CLASSIFIED OPERATIONS',
+                    # Military training wings and squadrons
+                    any(training in callsign for training in ['PILOT', 'STUDENT', 'TRAINER', 'WING', 'SQUAD']),
+                    # Medical evacuation
+                    any(medevac in callsign for medevac in ['MEDEVAC', 'DUSTOFF', 'ANGEL', 'MERCY']),
+                    # Strategic reconnaissance
+                    any(recon in callsign for recon in ['GLOBAL', 'HAWK', 'SENTINEL', 'RIVET', 'COBRA']),
+                    # US Military ICAO ranges (authentic military aircraft)
+                    icao24.startswith('AE') and len(icao24) == 6  # Primary US Military
+                ])
+                
+                if is_high_priority:
+                    priority_aircraft.append(aircraft)
+                else:
+                    standard_aircraft.append(aircraft)
+            
+            # Sort priority aircraft first, then randomize within each group
+            random.shuffle(priority_aircraft)
+            random.shuffle(standard_aircraft)
+            
+            # Combine with priority aircraft first (75% priority, 25% standard)
+            priority_count = min(19, len(priority_aircraft))  # Up to 19 priority aircraft
+            standard_count = min(6, len(standard_aircraft))   # Up to 6 standard aircraft
+            
+            selected_aircraft = priority_aircraft[:priority_count] + standard_aircraft[:standard_count]
+            
+            logger.info(f"Aircraft selection: {len(priority_aircraft)} priority, {len(standard_aircraft)} standard - showing {priority_count} priority + {standard_count} standard")
+            
+            for aircraft in selected_aircraft:
                 # Skip obvious test callsigns
                 callsign = str(aircraft.get('callsign', '')).upper().strip()
                 if callsign and any(test in callsign for test in ['TEST1234', 'DEMO', 'FAKE', 'EXAMPLE']):
