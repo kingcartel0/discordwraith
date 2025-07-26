@@ -412,7 +412,7 @@ class EliteAircraftTracker:
         
         # Create embed
         embed = discord.Embed(
-            title=f"🛩️ ELITE AIRCRAFT DETECTED",
+            title=f"🛩️ AIRCRAFT DETECTED",
             description=f"**{owner_info['owner']}** • {owner_info['company']}",
             color=color,
             timestamp=datetime.now(timezone.utc)
@@ -457,7 +457,7 @@ class EliteAircraftTracker:
         )
         
         # Footer with tracking info
-        embed.set_footer(text=f"Elite Aircraft Tracker • Cycle #{self.cycle_count}")
+        embed.set_footer(text=f"Aircraft Tracker • Cycle #{self.cycle_count}")
         
         return embed
     
@@ -659,7 +659,7 @@ class EliteAircraftTracker:
         for aircraft_data, owner_info, callsign in pattern_aircraft[:2]:
             try:
                 embed = await self.create_elite_aircraft_embed(aircraft_data, owner_info)
-                embed.set_footer(text=f"Elite Aircraft Tracker • Pattern Detection • Cycle #{self.cycle_count}")
+                embed.set_footer(text=f"Aircraft Tracker • Pattern Detection • Cycle #{self.cycle_count}")
                 message = await channel.send(embed=embed)
                 logger.info(f"Sent pattern aircraft notification for {callsign} - Message ID: {message.id}")
                 await asyncio.sleep(3)
@@ -673,7 +673,7 @@ class EliteAircraftTracker:
     
     async def on_ready(self):
         """Bot ready event"""
-        logger.info(f"✈️ Elite Aircraft Tracker connected as {self.bot.user}")
+        logger.info(f"✈️ Aircraft Tracker connected as {self.bot.user}")
         logger.info(f"Monitoring {len(self.elite_aircraft_db)} elite aircraft registrations")
         await self.create_session()
         self.monitoring_loop.start()
