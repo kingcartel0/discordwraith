@@ -111,12 +111,12 @@ class ZyteProxyClient:
                     result = await response.json()
                     
                     if 'httpResponseBody' in result:
-                        adsb_data = json.loads(result['httpResponseBody'])
-                        logger.info(f"✅ Zyte ADS-B proxy successful - received {len(adsb_data.get('ac', []))} aircraft")
-                        return adsb_data
-                    
-                except json.JSONDecodeError:
-                    logger.warning("Invalid JSON in ADS-B response")
+                        try:
+                            adsb_data = json.loads(result['httpResponseBody'])
+                            logger.info(f"✅ Zyte ADS-B proxy successful - received {len(adsb_data.get('ac', []))} aircraft")
+                            return adsb_data
+                        except json.JSONDecodeError:
+                            logger.warning("Invalid JSON in ADS-B response")
                     
         except Exception as e:
             logger.error(f"Zyte ADS-B proxy error: {e}")
