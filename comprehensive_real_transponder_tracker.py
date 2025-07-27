@@ -24,7 +24,7 @@ class ComprehensiveTransponderTracker:
         self.session = None
         self.db_conn = None
         self.detected_aircraft = set()
-        self.flight_channel_id = 1398434597968019547
+        self.flight_channel_id = None  # Disabled per user request - no aircraft notifications
         
         # Multiple authentic data sources
         self.data_sources = {
@@ -385,6 +385,10 @@ class ComprehensiveTransponderTracker:
     async def send_authentic_notification(self, aircraft: Dict, client):
         """Send authentic transponder data notification"""
         try:
+            # NOTIFICATIONS DISABLED - Per user request
+            if self.flight_channel_id is None:
+                return False  # Exit early - no notifications
+                
             channel = client.get_channel(self.flight_channel_id)
             if not channel:
                 return False

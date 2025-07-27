@@ -22,7 +22,7 @@ class RobustMilitaryTracker:
     def __init__(self):
         self.db_conn = None
         self.detected_aircraft = {}
-        self.flight_channel_id = 1398434597968019547
+        self.flight_channel_id = None  # Disabled per user request - no aircraft notifications
         self.last_successful_fetch = 0
         self.circuit_breakers = {
             'opensky_direct': {'failures': 0, 'state': 'closed', 'last_failure': 0},
@@ -205,6 +205,10 @@ class RobustMilitaryTracker:
     async def send_robust_notification(self, aircraft: Dict, client):
         """Send deployment-stable notification"""
         try:
+            # NOTIFICATIONS DISABLED - Per user request
+            if self.flight_channel_id is None:
+                return False  # Exit early - no notifications
+                
             channel = client.get_channel(self.flight_channel_id)
             if not channel:
                 logger.warning("Flight channel not found")

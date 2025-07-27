@@ -19,8 +19,9 @@ from typing import Dict, List, Any, Optional
 logging.basicConfig(level=logging.INFO, format='%(levelname)s:%(name)s:%(message)s')
 logger = logging.getLogger(__name__)
 
-# Discord webhook for notifications (vessel-tracking channel)
-DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1398434597968019547/I7p3SQ_fYV0EYHhULUaKo8Kk6htkPNj5KqJjjcFXOD2dOGKxBhYh6k3QLxMhOtj3xXd1"
+# AIRCRAFT DETECTIONS DISABLED - Per user request, no longer sending to flight channel
+# Discord webhook for notifications (vessel-tracking channel) - DISABLED
+DISCORD_WEBHOOK_URL = ""  # Disabled per user request
 
 # API configurations
 OPENSKY_BASE_URL = "https://opensky-network.org/api/states/all"
@@ -540,8 +541,8 @@ class EnhancedMilitaryTracker:
         try:
             military_info = aircraft["military_info"]
             
-            # Use Discord bot approach like other trackers
-            channel_id = 1398434597968019547  # vessel-tracking channel
+            # NOTIFICATIONS DISABLED - Per user request
+            return  # Exit early - no notifications to be sent
             
             embed_dict = {
                 "title": "🚁 ENHANCED MILITARY AIRCRAFT DETECTED",
