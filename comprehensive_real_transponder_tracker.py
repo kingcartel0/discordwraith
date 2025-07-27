@@ -36,10 +36,10 @@ class ComprehensiveTransponderTracker:
             'adsb_exchange': {
                 'url': 'https://adsbexchange-com1.p.rapidapi.com/v2/mil/',
                 'headers': {
-                    'X-RapidAPI-Key': os.getenv('AVIATION_STACK_API_KEY_1', ''),
+                    'X-RapidAPI-Key': os.getenv('ADSB_EXCHANGE_API_KEY', ''),
                     'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com'
                 },
-                'active': bool(os.getenv('AVIATION_STACK_API_KEY_1'))
+                'active': bool(os.getenv('ADSB_EXCHANGE_API_KEY'))
             },
             'zyte_proxy': {
                 'url': 'https://api.zyte.com/v1/extract',

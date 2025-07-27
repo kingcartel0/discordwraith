@@ -603,7 +603,7 @@ class EnhancedMilitaryTracker:
             await self.create_session()
             
             headers = {
-                'X-RapidAPI-Key': os.getenv('ADSB_API_KEY'),
+                'X-RapidAPI-Key': os.getenv('ADSB_EXCHANGE_API_KEY'),
                 'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com'
             }
             
