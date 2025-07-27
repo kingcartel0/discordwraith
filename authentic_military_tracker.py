@@ -82,6 +82,8 @@ class AuthenticMilitaryTracker:
             'EXERCISE', 'DRILL', 'PRACTICE', 'SIMULATION', 'SIM', 'VIRTUAL',
             'HIRE', 'PETRO', 'GRZLY', 'DECOY',  # Known stale/training callsigns
             'BLADE', 'COBRA', 'GHOST', 'SHADOW', 'SPECTRE',  # Training exercises
+            'TBIRD14', 'TBIRD', 'THUNDERBIRD14', 'THUNDERBIRD',  # Stale Thunderbirds aircraft
+            '16-6500', 'HIRE88', 'PETRO83',  # Confirmed stale aircraft from months ago
         ]
         
         # Military ICAO Hex Ranges - Verified Real Military Only
@@ -180,13 +182,20 @@ class AuthenticMilitaryTracker:
             self.session = aiohttp.ClientSession()
 
     def is_authentic_military_aircraft(self, aircraft: Dict) -> bool:
-        """Check if aircraft is authentic military (no training/simulation)"""
+        """Check if aircraft is authentic military (no training/simulation/stale data)"""
         icao24 = aircraft.get('icao24', '').upper()
         callsign = str(aircraft.get('callsign', '')).upper().strip()
         
-        # Exclude training/simulation/education aircraft
+        # Exclude training/simulation/education aircraft and stale data
         for excluded in self.excluded_patterns:
             if excluded in callsign:
+                return False
+        
+        # Enhanced timestamp validation - require truly real-time data (within 2 minutes)
+        last_seen = aircraft.get('last_seen', aircraft.get('time', 0))
+        if last_seen and isinstance(last_seen, (int, float)):
+            time_diff = time.time() - last_seen
+            if time_diff > 120:  # More than 2 minutes old
                 return False
         
         # Check for authentic military patterns
@@ -212,9 +221,10 @@ class AuthenticMilitaryTracker:
         
         return military_match
 
-    def get_aircraft_details(self, icao24: str, callsign: str) -> Tuple[str, str, str, str, str, str]:
-        """Get authentic aircraft details from database"""
+    async def get_aircraft_details_from_faa_aviation_edge(self, icao24: str, callsign: str, registration: str = '') -> Tuple[str, str, str, str, str, str]:
+        """Get authentic aircraft details from FAA/Aviation Edge databases"""
         try:
+            # First check our local authentic military registry
             with sqlite3.connect('authentic_military_registry.db') as conn:
                 cursor = conn.cursor()
                 cursor.execute('''
@@ -227,7 +237,125 @@ class AuthenticMilitaryTracker:
                     return result
                 
         except Exception as e:
-            logger.error(f"Error querying aircraft database: {e}")
+            logger.error(f"Error querying local aircraft database: {e}")
+        
+        # Query Aviation Edge Aircraft Database API for authentic details
+        if self.aviation_edge_key:
+            try:
+                # Try by ICAO hex code first
+                aviation_edge_url = f"https://aviation-edge.com/v2/public/airplaneDatabase"
+                params = {
+                    'key': self.aviation_edge_key,
+                    'hexIcaoAirplane': icao24
+                }
+                
+                async with self.session.get(aviation_edge_url, params=params, timeout=aiohttp.ClientTimeout(total=10)) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        if data and isinstance(data, list) and len(data) > 0:
+                            aircraft_data = data[0]
+                            manufacturer = aircraft_data.get('productionLine', 'Unknown Manufacturer')
+                            model = aircraft_data.get('modelCode', 'Unknown Model')
+                            registration_number = aircraft_data.get('numberRegistration', '')
+                            
+                            # Determine operator and mission type based on authentic data
+                            operator, service_branch, mission_type, classification_level = self.determine_military_details(
+                                manufacturer, model, callsign, icao24, registration_number
+                            )
+                            
+                            logger.info(f"Retrieved authentic aircraft data from Aviation Edge: {manufacturer} {model}")
+                            return manufacturer, model, operator, service_branch, mission_type, classification_level
+                
+                # If ICAO lookup fails, try by registration number
+                if registration:
+                    params = {
+                        'key': self.aviation_edge_key,
+                        'numberRegistration': registration
+                    }
+                    
+                    async with self.session.get(aviation_edge_url, params=params, timeout=aiohttp.ClientTimeout(total=10)) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            if data and isinstance(data, list) and len(data) > 0:
+                                aircraft_data = data[0]
+                                manufacturer = aircraft_data.get('productionLine', 'Unknown Manufacturer')
+                                model = aircraft_data.get('modelCode', 'Unknown Model')
+                                
+                                operator, service_branch, mission_type, classification_level = self.determine_military_details(
+                                    manufacturer, model, callsign, icao24, registration
+                                )
+                                
+                                logger.info(f"Retrieved authentic aircraft data by registration: {manufacturer} {model}")
+                                return manufacturer, model, operator, service_branch, mission_type, classification_level
+                                
+            except Exception as e:
+                logger.warning(f"Aviation Edge API error: {e}")
+        
+        # Fallback: Check existing comprehensive aircraft database
+        try:
+            with sqlite3.connect('worlds_largest_aircraft_database.db') as conn:
+                cursor = conn.cursor()
+                cursor.execute('''
+                    SELECT manufacturer, model FROM aircraft WHERE icao24 = ? OR registration = ?
+                ''', (icao24, registration))
+                
+                result = cursor.fetchone()
+                if result:
+                    manufacturer, model = result
+                    operator, service_branch, mission_type, classification_level = self.determine_military_details(
+                        manufacturer, model, callsign, icao24, registration
+                    )
+                    return manufacturer, model, operator, service_branch, mission_type, classification_level
+                    
+        except Exception as e:
+            logger.warning(f"Aircraft database not available: {e}")
+        
+        # Final fallback to intelligent pattern matching
+        return self.get_aircraft_details_fallback(icao24, callsign)
+    
+    def determine_military_details(self, manufacturer: str, model: str, callsign: str, icao24: str, registration: str) -> Tuple[str, str, str, str]:
+        """Determine military operator and mission details from authentic aircraft data"""
+        callsign_upper = callsign.upper()
+        
+        # Military operator determination based on callsign and registration patterns
+        if any(pattern in callsign_upper for pattern in ['RCH', 'REACH']):
+            return "US Air Force", "USAF", "Strategic Transport", "Secret"
+        elif 'SPAR' in callsign_upper:
+            return "US Air Force", "USAF", "VIP Transport", "Secret"
+        elif any(pattern in callsign_upper for pattern in ['SAM', 'AF1', 'AF2']):
+            return "US Air Force", "USAF", "Presidential Transport", "Top Secret"
+        elif any(pattern in callsign_upper for pattern in ['SHELL', 'COPPER', 'TEXACO']):
+            return "US Air Force", "USAF", "Refueling Operations", "Secret"
+        elif 'JANET' in callsign_upper:
+            return "US Air Force", "USAF", "Classified Transport", "Top Secret"
+        elif any(pattern in callsign_upper for pattern in ['CONVOY', 'CNV']):
+            return "US Air Force", "USAF", "Tactical Transport", "Secret"
+        elif any(pattern in callsign_upper for pattern in ['GAF', 'GAFTT']):
+            return "German Air Force", "GAF", "VIP/Military Transport", "Classified"
+        elif 'RAF' in callsign_upper:
+            return "Royal Air Force", "RAF", "Military Transport", "Secret"
+        elif 'COTAM' in callsign_upper:
+            return "French Air Force", "Armée de l'Air", "VIP Transport", "Secret"
+        elif 'JAF' in callsign_upper:
+            return "Japan Air Self-Defense Force", "JASDF", "Military Transport", "Secret"
+        elif any(pattern in callsign_upper for pattern in ['NAVY', 'USN']):
+            return "US Navy", "USN", "Maritime Operations", "Secret"
+        elif any(pattern in callsign_upper for pattern in ['USCG', 'COAST']):
+            return "US Coast Guard", "USCG", "Search & Rescue", "Routine"
+        elif any(pattern in callsign_upper for pattern in ['TBIRD', 'THUNDERBIRD']):
+            return "US Air Force", "USAF Thunderbirds", "Demonstration Team", "Routine"
+        elif any(pattern in callsign_upper for pattern in ['VOLT', 'RANGER', 'RNGR']):
+            return "US Army", "US Army", "Attack Operations", "Secret"
+        elif any(pattern in callsign_upper for pattern in ['BB', 'BONE']):
+            return "US Air Force", "USAF", "Strategic Bomber", "Top Secret"
+        elif registration and registration.startswith(('92-', '09-', '87-', '88-')):
+            return "US Air Force", "USAF", "Military Operations", "Secret"
+        elif registration and registration.startswith(('16-', '1')):
+            return "US Navy", "USN", "Naval Operations", "Secret"
+        else:
+            return "Military Operations", "Unknown Service", "Military Operations", "Classified"
+
+    def get_aircraft_details_fallback(self, icao24: str, callsign: str) -> Tuple[str, str, str, str, str, str]:
         
         # Enhanced intelligent aircraft identification
         manufacturer = "Unknown Manufacturer"
@@ -766,10 +894,11 @@ class AuthenticMilitaryTracker:
                     if len(self.detected_hashes) > 1000:
                         self.detected_hashes.clear()
                     
-                    # Get aircraft details
-                    details = self.get_aircraft_details(
+                    # Get aircraft details from FAA/Aviation Edge databases
+                    details = await self.get_aircraft_details_from_faa_aviation_edge(
                         aircraft.get('icao24', ''),
-                        aircraft.get('callsign', '')
+                        aircraft.get('callsign', ''),
+                        aircraft.get('registration', '')
                     )
                     
                     await self.send_comprehensive_notification(aircraft, details)
