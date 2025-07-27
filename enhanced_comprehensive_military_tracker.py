@@ -152,6 +152,62 @@ MILITARY_CALLSIGNS = {
     "DOD": "Department of Defense",
     "CIA": "Central Intelligence Agency",
     "NSA": "National Security Agency",
+    
+    # Fighter Aircraft Patterns
+    "F35": "F-35 Lightning II",
+    "F-35": "F-35 Lightning II",
+    "F22": "F-22 Raptor",
+    "F-22": "F-22 Raptor",
+    "F15": "F-15 Eagle",
+    "F-15": "F-15 Eagle",
+    "F16": "F-16 Fighting Falcon",
+    "F-16": "F-16 Fighting Falcon",
+    "F18": "F/A-18 Hornet",
+    "F-18": "F/A-18 Hornet",
+    "FA18": "F/A-18 Hornet",
+    "F/A-18": "F/A-18 Hornet",
+    "A10": "A-10 Thunderbolt II",
+    "A-10": "A-10 Thunderbolt II",
+    "WARTHOG": "A-10 Thunderbolt II",
+    "HOG": "A-10 Thunderbolt II",
+    
+    # Transport Aircraft Patterns
+    "C5": "C-5 Galaxy",
+    "C-5": "C-5 Galaxy",
+    "C17": "C-17 Globemaster III",
+    "C-17": "C-17 Globemaster III",
+    "C130": "C-130 Hercules",
+    "C-130": "C-130 Hercules",
+    "KC135": "KC-135 Stratotanker",
+    "KC-135": "KC-135 Stratotanker",
+    "KC46": "KC-46 Pegasus",
+    "KC-46": "KC-46 Pegasus",
+    "C32": "C-32 VIP Transport",
+    "C-32": "C-32 VIP Transport",
+    "C37": "C-37 Gulfstream",
+    "C-37": "C-37 Gulfstream",
+    "C40": "C-40 Clipper",
+    "C-40": "C-40 Clipper",
+    
+    # Helicopter Patterns
+    "UH60": "UH-60 Black Hawk",
+    "UH-60": "UH-60 Black Hawk",
+    "BLACKHAWK": "UH-60 Black Hawk",
+    "AH64": "AH-64 Apache",
+    "AH-64": "AH-64 Apache",
+    "APACHE": "AH-64 Apache",
+    "CH47": "CH-47 Chinook",
+    "CH-47": "CH-47 Chinook",
+    "CHINOOK": "CH-47 Chinook",
+    "MH60": "MH-60 Seahawk",
+    "MH-60": "MH-60 Seahawk",
+    "SEAHAWK": "MH-60 Seahawk",
+    "MH65": "MH-65 Dolphin",
+    "MH-65": "MH-65 Dolphin",
+    "DOLPHIN": "MH-65 Dolphin",
+    
+    # Additional International Patterns
+    "RAAF": "Royal Australian Air Force",
 }
 
 # ICAO hex ranges for military aircraft
@@ -275,32 +331,68 @@ class EnhancedMilitaryTracker:
         if self.is_civilian_airline(callsign):
             return None
         
-        # STRICT military verification - only confirmed authentic patterns
-        verified_patterns = ["REACH", "RCH", "CONVOY", "CNV", "SPAR", "SAM", "AF1", "AF2", 
-                            "RAPTOR", "VIPER", "EAGLE", "LIGHTNING", "BONE", "SPIRIT", "BUFF",
-                            "SHELL", "COPPER", "TEXACO", "JANET", "DOD", "USAF", "NAVY", "USMC", "USCG"]
+        # COMPREHENSIVE military verification - all authentic patterns
+        # Core US military patterns
+        core_patterns = ["REACH", "RCH", "CONVOY", "CNV", "SPAR", "SAM", "AF1", "AF2", 
+                        "RAPTOR", "VIPER", "EAGLE", "LIGHTNING", "BONE", "SPIRIT", "BUFF",
+                        "SHELL", "COPPER", "TEXACO", "JANET", "DOD", "USAF", "NAVY", "USMC", "USCG"]
         
-        for pattern in verified_patterns:
+        # Fighter aircraft patterns
+        fighter_patterns = ["F35", "F-35", "F22", "F-22", "F15", "F-15", "F16", "F-16", 
+                           "F18", "F-18", "FA18", "F/A-18", "A10", "A-10", "WARTHOG", "HOG"]
+        
+        # Transport and tanker patterns  
+        transport_patterns = ["C5", "C-5", "C17", "C-17", "C130", "C-130", "KC135", "KC-135",
+                             "KC46", "KC-46", "C32", "C-32", "C37", "C-37", "C40", "C-40"]
+        
+        # Helicopter patterns
+        helo_patterns = ["UH60", "UH-60", "BLACKHAWK", "AH64", "AH-64", "APACHE", "CH47", "CH-47",
+                        "CHINOOK", "MH60", "MH-60", "SEAHAWK", "MH65", "MH-65", "DOLPHIN"]
+        
+        # International military patterns
+        intl_patterns = ["RAF", "GAF", "GAFTT", "COTAM", "PLAAF", "JAF", "RCAF", "RAAF"]
+        
+        # Combine all patterns
+        all_patterns = core_patterns + fighter_patterns + transport_patterns + helo_patterns + intl_patterns
+        
+        for pattern in all_patterns:
             if pattern in MILITARY_CALLSIGNS and (callsign_upper.startswith(pattern) or 
-                                                 (len(pattern) >= 3 and pattern in callsign_upper)):
+                                                 pattern in callsign_upper):
                 return {
-                    "type": MILITARY_CALLSIGNS[pattern],
+                    "type": MILITARY_CALLSIGNS.get(pattern, "Military Aircraft"),
                     "branch": self.get_military_branch(callsign_upper),
                     "classification": "Military Operations",
                     "confidence": "High"
                 }
         
-        # STRICT ICAO verification - only confirmed US military ranges
+        # COMPREHENSIVE ICAO verification - expanded military ranges
         if icao24 and len(icao24) >= 6:
             icao_upper = icao24.upper()
-            # Only US military ranges for strict verification
-            if icao_upper.startswith("AE"):  # US Military confirmed range
+            
+            # US Military ranges (comprehensive)
+            if (icao_upper.startswith("AE") or icao_upper.startswith("AD") or 
+                icao_upper.startswith("A0") or icao_upper.startswith("A1") or
+                icao_upper.startswith("A2") or icao_upper.startswith("A3") or
+                icao_upper.startswith("A4") or icao_upper.startswith("A5") or
+                icao_upper.startswith("A6") or icao_upper.startswith("A7")):
                 return {
                     "type": "US Military Aircraft",
                     "branch": "US Armed Forces",
-                    "classification": "Military Operations", 
+                    "classification": "Military Operations",
                     "confidence": "Medium"
                 }
+            
+            # International military ranges
+            elif icao_upper.startswith("40") or icao_upper.startswith("41") or icao_upper.startswith("42"):  # UK
+                return {"type": "Royal Air Force Aircraft", "branch": "Royal Air Force", "classification": "Military Operations", "confidence": "Medium"}
+            elif icao_upper.startswith("3C") or icao_upper.startswith("3D"):  # Germany
+                return {"type": "German Air Force Aircraft", "branch": "German Air Force", "classification": "Military Operations", "confidence": "Medium"}
+            elif icao_upper.startswith("C0") or icao_upper.startswith("C1"):  # Canada
+                return {"type": "Royal Canadian Air Force", "branch": "RCAF", "classification": "Military Operations", "confidence": "Medium"}
+            elif icao_upper.startswith("86") or icao_upper.startswith("87"):  # Japan
+                return {"type": "Japan Air Self-Defense Force", "branch": "JASDF", "classification": "Military Operations", "confidence": "Medium"}
+            elif icao_upper.startswith("7C"):  # Australia
+                return {"type": "Royal Australian Air Force", "branch": "RAAF", "classification": "Military Operations", "confidence": "Medium"}
         
         # Removed broad aircraft type patterns - too many false positives
         
@@ -515,9 +607,9 @@ class EnhancedMilitaryTracker:
         detected_aircraft = list(unique_aircraft.values())
         logger.info(f"🎯 Enhanced detection found {len(detected_aircraft)} unique military aircraft")
         
-        # Send notifications for new aircraft (conservative approach)
+        # Send notifications for new aircraft (comprehensive approach)
         notification_count = 0
-        max_notifications = 5  # Reduced for strict authentic-only detection
+        max_notifications = 15  # Increased for comprehensive coverage
         
         for aircraft in detected_aircraft:
             if notification_count >= max_notifications:
@@ -545,9 +637,9 @@ async def main():
             async with EnhancedMilitaryTracker() as tracker:
                 await tracker.run_detection_cycle()
             
-            # Wait 5 minutes between cycles for conservative monitoring
-            logger.info("⏳ Waiting 5 minutes for next enhanced detection cycle...")
-            await asyncio.sleep(300)
+            # Wait 3 minutes between cycles for comprehensive monitoring
+            logger.info("⏳ Waiting 3 minutes for next enhanced detection cycle...")
+            await asyncio.sleep(180)
             
         except Exception as e:
             logger.error(f"Enhanced tracker error: {e}")
