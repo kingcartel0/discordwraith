@@ -26,15 +26,15 @@ args = "City Monitor System"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Enhanced Military Tracker"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "Elite Aircraft Tracker"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
 args = "Naval Vessel Tracker"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Enhanced Military Tracker"
 
 [[workflows.workflow]]
 name = "Website"
@@ -62,14 +62,6 @@ task = "shell.exec"
 args = "python3 fix_city_monitor_system.py"
 
 [[workflows.workflow]]
-name = "Enhanced Military Tracker"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 enhanced_military_tracker_clean.py"
-
-[[workflows.workflow]]
 name = "Elite Aircraft Tracker"
 author = "agent"
 
@@ -84,6 +76,14 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 enhanced_naval_tracker.py"
+
+[[workflows.workflow]]
+name = "Enhanced Military Tracker"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 enhanced_military_tracker_restored.py"
 
 [deployment]
 run = ["sh", "-c", "python bot.py"]

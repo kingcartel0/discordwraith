@@ -169,20 +169,25 @@ class AircraftDatabase:
             try:
                 from traffic.data import aircraft as traffic_aircraft
                 result = traffic_aircraft.query(f"icao24 == '{icao24}'")
-                if result is not None and hasattr(result, 'empty') and not result.empty and hasattr(result, 'iloc'):
-                    ac_data = result.iloc[0]
-                else:
-                    return None
+                if result is not None and len(result) > 0:
+                    # Handle dataframe-like result
+                    try:
+                        if hasattr(result, 'iloc') and len(result) > 0:
+                            ac_data = result.iloc[0]
+                            return {
+                                'registration': str(ac_data.get('registration', '') if hasattr(ac_data, 'get') else getattr(ac_data, 'registration', '')),
+                                'manufacturerName': str(ac_data.get('manufacturer', '') if hasattr(ac_data, 'get') else getattr(ac_data, 'manufacturer', '')),
+                                'model': str(ac_data.get('type', '') if hasattr(ac_data, 'get') else getattr(ac_data, 'type', '')),
+                                'operator': str(ac_data.get('operator', '') if hasattr(ac_data, 'get') else getattr(ac_data, 'operator', '')),
+                                'source': 'Traffic Database'
+                            }
+                    except (IndexError, AttributeError):
+                        pass
+                return None
             except Exception:
                 return None
             
-            return {
-                'registration': ac_data.get('registration', ''),
-                'manufacturerName': ac_data.get('manufacturer', ''),
-                'model': ac_data.get('type', ''),
-                'operator': ac_data.get('operator', ''),
-                'source': 'Traffic Database'
-            }
+            return None
         except Exception as e:
             logger.debug(f"Traffic lookup failed for {icao24}: {e}")
         
@@ -670,7 +675,7 @@ class EnhancedMilitaryTracker:
                         
                         if any(secondary_military_indicators):
                             # Cross-reference with database for more info
-                            aircraft_info = await self.aircraft_db.lookup_aircraft(icao24)
+                            aircraft_info = await self.aircraft_db.lookup_opensky_aircraft(icao24)
                             if aircraft_info:
                                 aircraft.update(aircraft_info)
                             
@@ -699,11 +704,12 @@ class EnhancedMilitaryTracker:
         
         try:
             # Create session if needed
-            await self.create_session()
+            if self.session is None:
+                await self.create_session()
             
             # Try OpenSky Network with error handling
             try:
-                async with self.session.get(self.opensky_api_url, timeout=30) as response:
+                async with self.session.get(self.opensky_api_url, timeout=aiohttp.ClientTimeout(total=30)) as response:
                     if response.status == 200:
                         data = await response.json()
                         if data and 'states' in data and data['states']:
@@ -1268,8 +1274,8 @@ class EnhancedMilitaryTracker:
         try:
             import sqlite3
             import os
-            from google import genai
-            from google.genai import types
+            import google.generativeai as genai
+            from google.generativeai import types
             
             # Search database first
             with sqlite3.connect("worlds_largest_aircraft_database.db") as conn:
@@ -1311,7 +1317,7 @@ class EnhancedMilitaryTracker:
         try:
             import sqlite3
             import os
-            from google import genai
+            import google.generativeai as genai
             
             # Search database for manufacturer logo
             with sqlite3.connect("worlds_largest_aircraft_database.db") as conn:
@@ -1338,8 +1344,8 @@ class EnhancedMilitaryTracker:
     def generate_aircraft_image_with_gemini(self, manufacturer: str, model: str, callsign: str = "") -> str:
         """Generate aircraft image using Gemini API"""
         try:
-            from google import genai
-            from google.genai import types
+            import google.generativeai as genai
+            from google.generativeai import types
             import os
             
             client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
@@ -1384,8 +1390,8 @@ class EnhancedMilitaryTracker:
     def generate_manufacturer_logo_with_gemini(self, manufacturer: str) -> str:
         """Generate manufacturer logo using Gemini API"""
         try:
-            from google import genai
-            from google.genai import types
+            import google.generativeai as genai
+            from google.generativeai import types
             import os
             
             client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
@@ -1472,7 +1478,8 @@ async def run_enhanced_tracker():
                         value="Every 2 minutes",
                         inline=True
                     )
-                    await channel.send(embed=embed)
+                    if hasattr(channel, 'send') and callable(getattr(channel, 'send', None)):
+                        await channel.send(embed=embed)
             
             # Main monitoring loop
             rate_limit_count = 0
