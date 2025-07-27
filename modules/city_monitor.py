@@ -53,7 +53,7 @@ class CityMonitorModule:
         ]
         
         self.guild_id = 872042429472178208  # CARTEL guild
-        self.channel_id = 1373451738379583529  # visitor-notice channel
+        self.channel_id = 1373451738379583529  # flight channel - per user request
         
     async def initialize(self):
         """Initialize the city monitor module"""

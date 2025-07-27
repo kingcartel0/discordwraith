@@ -54,7 +54,7 @@ class CityMonitorSystem:
         ]
         
         self.guild_id = 872042429472178208  # CARTEL guild
-        self.channel_id = 1373451738379583529  # visitor-notice channel
+        self.channel_id = 1373451738379583529  # flight channel - per user request
     
     async def create_session(self):
         """Create HTTP session"""
