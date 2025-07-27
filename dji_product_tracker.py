@@ -239,15 +239,15 @@ class DJIProductTracker:
                 
             elif update['type'] == 'Product Update':
                 embed = discord.Embed(
-                    title=f"🚁 {update['title']}",
-                    description=update.get('content', 'New product update detected'),
+                    title=f"🚁 DJI {update.get('category', 'Product').title()} Update",
+                    description=update.get('content', 'New product update detected')[:1000],
                     color=0xff9800,
                     timestamp=update['timestamp']
                 )
-                embed.add_field(name="Category", value=update.get('category', 'General').title(), inline=True)
-                embed.add_field(name="Source", value=update['source'], inline=True)
+                embed.add_field(name="📦 Category", value=update.get('category', 'General').title(), inline=True)
+                embed.add_field(name="📡 Source", value=update['source'], inline=True)
                 if update.get('url'):
-                    embed.add_field(name="Link", value=f"[View Details]({update['url']})", inline=True)
+                    embed.add_field(name="🔗 Details", value=f"[View More]({update['url']})", inline=True)
             
             embed.set_footer(
                 text="DJI Product Tracker • Real-time Updates",
@@ -280,10 +280,17 @@ class DJIProductTracker:
                 product_updates = await self.get_dji_product_releases()
                 all_updates.extend(product_updates)
                 
-                # Send notifications for new updates
-                for update in all_updates:
-                    await self.send_dji_notification(update)
-                    await asyncio.sleep(2)  # Rate limiting
+                # Send notifications for new updates (improved error handling)
+                if all_updates:
+                    logger.info(f"Found {len(all_updates)} DJI updates to send")
+                    for update in all_updates:
+                        try:
+                            await self.send_dji_notification(update)
+                            await asyncio.sleep(2)  # Rate limiting
+                        except Exception as e:
+                            logger.error(f"Failed to send DJI notification: {e}")
+                else:
+                    logger.info("No new DJI updates detected")
                 
                 if all_updates:
                     logger.info(f"Sent {len(all_updates)} DJI update notifications")
