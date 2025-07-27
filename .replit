@@ -34,11 +34,11 @@ args = "DJI Product Tracker"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Clean Military Tracker"
+args = "Comprehensive Update Tracker"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Comprehensive Update Tracker"
+args = "Clean Military Tracker"
 
 [[workflows.workflow]]
 name = "Website"
@@ -82,20 +82,20 @@ task = "shell.exec"
 args = "python3 clean_dji_tracker.py"
 
 [[workflows.workflow]]
-name = "Clean Military Tracker"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 clean_military_tracker.py"
-
-[[workflows.workflow]]
 name = "Comprehensive Update Tracker"
 author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 comprehensive_update_tracker.py"
+
+[[workflows.workflow]]
+name = "Clean Military Tracker"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 clean_military_tracker.py"
 
 [deployment]
 run = ["sh", "-c", "python bot.py"]
