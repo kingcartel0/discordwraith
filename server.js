@@ -5,6 +5,62 @@ const path = require('path');
 const { sessionConfig, passport, requireAuth, requireManageServer, fetchUserGuilds, DISCORD_CLIENT_ID, DISCORD_REDIRECT_URI, getRedirectURI } = require('./auth');
 const { spawn } = require('child_process');
 
+// Deployment service management
+const deploymentServices = new Map();
+const SERVICE_CONFIG = [
+  { name: 'city_monitor', script: 'fix_city_monitor_system.py', critical: true },
+  { name: 'military_tracker', script: 'clean_military_tracker.py', critical: true },
+  { name: 'transponder_tracker', script: 'comprehensive_real_transponder_tracker.py', critical: true },
+  { name: 'deployment_tracker', script: 'robust_deployment_tracker.py', critical: true },
+  { name: 'description_rotator', script: 'server_description_rotator.py', critical: true },
+  { name: 'discovery_manager', script: 'discord_discovery_manager.py', critical: false },
+  { name: 'elite_tracker', script: 'elite_aircraft_tracker.py', critical: false },
+  { name: 'updates_tracker', script: 'comprehensive_update_tracker.py', critical: false }
+];
+
+function startDeploymentService(serviceConfig) {
+  console.log(`🚀 Starting deployment service: ${serviceConfig.name}`);
+  
+  const process = spawn('python3', [serviceConfig.script], {
+    detached: true,
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  
+  process.stdout.on('data', (data) => {
+    console.log(`[${serviceConfig.name}] ${data.toString().trim()}`);
+  });
+  
+  process.stderr.on('data', (data) => {
+    console.error(`[${serviceConfig.name}] ERROR: ${data.toString().trim()}`);
+  });
+  
+  process.on('exit', (code) => {
+    console.log(`[${serviceConfig.name}] Process exited with code ${code}`);
+    deploymentServices.delete(serviceConfig.name);
+    
+    // Restart critical services after delay
+    if (serviceConfig.critical && code !== 0) {
+      console.log(`🔄 Restarting critical service ${serviceConfig.name} in 30 seconds...`);
+      setTimeout(() => {
+        if (!deploymentServices.has(serviceConfig.name)) {
+          startDeploymentService(serviceConfig);
+        }
+      }, 30000);
+    }
+  });
+  
+  deploymentServices.set(serviceConfig.name, process);
+  console.log(`✅ Service ${serviceConfig.name} started with PID ${process.pid}`);
+}
+
+// Initialize deployment services if in production
+if (process.env.NODE_ENV === 'production') {
+  console.log('🎯 Production mode detected - starting Discord bot services...');
+  setTimeout(() => {
+    SERVICE_CONFIG.forEach(startDeploymentService);
+  }, 5000); // Wait 5 seconds for web server to stabilize
+}
+
 // Global error handling
 process.on('uncaughtException', (error) => {
   console.error('Uncaught Exception:', error);
