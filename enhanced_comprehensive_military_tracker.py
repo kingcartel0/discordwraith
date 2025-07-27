@@ -528,12 +528,12 @@ class EnhancedMilitaryTracker:
         return hashlib.sha256(key_data.encode()).hexdigest()[:16]
     
     def cleanup_old_hashes(self):
-        """Clean up old notification hashes (every 15 minutes)"""
+        """Clean up old notification hashes (every 10 minutes for more detections)"""
         current_time = time.time()
-        if current_time - self.last_cleanup > 900:  # 15 minutes
+        if current_time - self.last_cleanup > 600:  # 10 minutes
             self.notification_hashes.clear()
             self.last_cleanup = current_time
-            logger.info("Cleaned up notification hashes")
+            logger.info("Cleaned up notification hashes for fresh detections")
     
     async def send_discord_notification(self, aircraft: Dict):
         """Send enhanced Discord notification using Discord bot"""
@@ -615,6 +615,10 @@ class EnhancedMilitaryTracker:
             if notification_count >= max_notifications:
                 break
                 
+            # Skip aircraft with missing essential data
+            if not aircraft.get('icao24') or (not aircraft.get('callsign') and not aircraft.get('latitude')):
+                continue
+            
             notification_hash = self.generate_notification_hash(aircraft)
             if notification_hash not in self.notification_hashes:
                 await self.send_discord_notification(aircraft)
