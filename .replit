@@ -30,15 +30,15 @@ args = "Naval Vessel Tracker"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Active Update Tracker"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "DJI Product Tracker"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
 args = "Clean Military Tracker"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Comprehensive Update Tracker"
 
 [[workflows.workflow]]
 name = "Website"
@@ -74,14 +74,6 @@ task = "shell.exec"
 args = "python3 enhanced_naval_tracker.py"
 
 [[workflows.workflow]]
-name = "Active Update Tracker"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 fix_active_update_tracker.py"
-
-[[workflows.workflow]]
 name = "DJI Product Tracker"
 author = "agent"
 
@@ -96,6 +88,14 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 clean_military_tracker.py"
+
+[[workflows.workflow]]
+name = "Comprehensive Update Tracker"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 comprehensive_update_tracker.py"
 
 [deployment]
 run = ["sh", "-c", "python bot.py"]
