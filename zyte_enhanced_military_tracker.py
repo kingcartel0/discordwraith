@@ -404,8 +404,11 @@ class ZyteEnhancedBot(discord.Client):
         
     async def on_ready(self):
         logger.info(f"✅ Zyte-Enhanced Bot connected as {self.user}")
-        # Start monitoring in background
-        self.loop.create_task(self.tracker.monitor_with_zyte(self))
+        # Start monitoring in background with error handling
+        try:
+            self.loop.create_task(self.tracker.monitor_with_zyte(self))
+        except Exception as e:
+            logger.error(f"Failed to start Zyte monitoring: {e}")
         
     async def close(self):
         await self.tracker.close()
