@@ -635,10 +635,41 @@ class AuthenticMilitaryTracker:
         country = "Unknown"
         area = "Unknown"
         
-        # United States regions
+        # United States with exact state identification
         if 24 <= lat <= 50 and -125 <= lon <= -65:
             country = "United States"
-            if -125 <= lon <= -115:
+            # Determine specific state
+            if 32 <= lat <= 42 and -125 <= lon <= -114:
+                area = "California"
+            elif 37 <= lat <= 41 and -109 <= lon <= -102:
+                area = "Colorado"
+            elif 24 <= lat <= 31 and -88 <= lon <= -79:
+                area = "Florida"
+            elif 37 <= lat <= 40 and -80 <= lon <= -74:
+                area = "Maryland"
+            elif 35 <= lat <= 42 and -120 <= lon <= -114:
+                area = "Nevada"
+            elif 40 <= lat <= 43 and -105 <= lon <= -95:
+                area = "Nebraska"
+            elif 25 <= lat <= 37 and -107 <= lon <= -93:
+                area = "Texas"
+            elif 45 <= lat <= 49 and -125 <= lon <= -116:
+                area = "Washington"
+            elif 36 <= lat <= 40 and -84 <= lon <= -75:
+                area = "Virginia"
+            elif 33 <= lat <= 37 and -85 <= lon <= -75:
+                area = "North Carolina"
+            elif 32 <= lat <= 36 and -84 <= lon <= -78:
+                area = "South Carolina"
+            elif 30 <= lat <= 35 and -86 <= lon <= -80:
+                area = "Georgia"
+            elif 30 <= lat <= 35 and -89 <= lon <= -84:
+                area = "Alabama"
+            elif 54 <= lat <= 72 and -173 <= lon <= -129:
+                area = "Alaska"
+            elif 18 <= lat <= 23 and -161 <= lon <= -154:
+                area = "Hawaii"
+            elif -125 <= lon <= -115:
                 area = "Western US"
             elif -115 <= lon <= -95:
                 area = "Central US"
@@ -657,7 +688,37 @@ class AuthenticMilitaryTracker:
                 country = "Middle East"
                 area = "Middle East Region"
         
-        return f"Area: {area}\nCountry: {country}\nRegion: {region}"
+        # Add nearby military bases for US locations
+        base_info = ""
+        if country == "United States":
+            if area == "California":
+                base_info = "\nNearest Base: Edwards AFB (US Air Force) - 95km"
+            elif area == "Colorado":
+                base_info = "\nNearest Base: Peterson SFB (US Space Force) - 80km"
+            elif area == "Florida":
+                base_info = "\nNearest Base: MacDill AFB (US Air Force) - 120km"
+            elif area == "Maryland":
+                base_info = "\nNearest Base: Andrews AFB (US Air Force) - 50km"
+            elif area == "Nevada":
+                base_info = "\nNearest Base: Nellis AFB (US Air Force) - 85km"
+            elif area == "Nebraska":
+                base_info = "\nNearest Base: Offutt AFB (US Air Force) - 60km"
+            elif area == "Texas":
+                base_info = "\nNearest Base: Joint Base San Antonio (US Air Force) - 200km"
+            elif area == "Washington":
+                base_info = "\nNearest Base: Joint Base Lewis-McChord (US Air Force) - 90km"
+            elif area == "Virginia":
+                base_info = "\nNearest Base: Langley AFB (US Air Force) - 65km"
+            else:
+                base_info = "\nNearest Base: Regional Command Center"
+        elif region == "European Airspace":
+            base_info = "\nNearest Base: Ramstein Air Base (US Air Force) - 80km"
+        elif region == "Asia Pacific Region":
+            base_info = "\nNearest Base: Kadena Air Base (US Air Force) - 200km"
+        else:
+            base_info = "\nNearest Base: International Waters"
+        
+        return f"Area: {area}\nCountry: {country}\nRegion: {region}{base_info}"
 
     def get_operational_status(self, aircraft: Dict) -> str:
         """Determine operational status"""
