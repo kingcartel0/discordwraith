@@ -31,84 +31,84 @@ class ServerDescriptionRotator:
         self.current_language_index = 0
         
         # Base message to translate
-        self.base_message = "Elite global intelligence network for advanced military aircraft tracking and geospatial analysis. Real-time transponder monitoring across all airspace regions."
+        self.base_message = "Exclusive Community"
         
         # Translated messages in different languages
         self.translated_messages = [
             {
                 "language": "English",
                 "code": "EN",
-                "message": "Elite global intelligence network for advanced military aircraft tracking and geospatial analysis. Real-time transponder monitoring across all airspace regions."
+                "message": "Exclusive Community"
             },
             {
                 "language": "Spanish",
                 "code": "ES", 
-                "message": "Red de inteligencia global élite para seguimiento avanzado de aeronaves militares y análisis geoespacial. Monitoreo de transpondedores en tiempo real en todas las regiones del espacio aéreo."
+                "message": "Comunidad Exclusiva"
             },
             {
                 "language": "French",
                 "code": "FR",
-                "message": "Réseau de renseignement mondial d'élite pour le suivi avancé d'aéronefs militaires et l'analyse géospatiale. Surveillance en temps réel des transpondeurs dans toutes les régions de l'espace aérien."
+                "message": "Communauté Exclusive"
             },
             {
                 "language": "German", 
                 "code": "DE",
-                "message": "Elite globales Geheimdienstnetzwerk für fortgeschrittene Militärluftfahrzeugverfolgung und Geodatenanalyse. Echtzeit-Transponder-Überwachung in allen Luftraumregionen."
+                "message": "Exklusive Gemeinschaft"
             },
             {
                 "language": "Italian",
                 "code": "IT",
-                "message": "Rete di intelligence globale d'élite per il tracciamento avanzato di aeromobili militari e analisi geospaziale. Monitoraggio transponder in tempo reale in tutte le regioni dello spazio aereo."
+                "message": "Comunità Esclusiva"
             },
             {
                 "language": "Portuguese",
                 "code": "PT",
-                "message": "Rede de inteligência global de elite para rastreamento avançado de aeronaves militares e análise geoespacial. Monitoramento de transponder em tempo real em todas as regiões do espaço aéreo."
+                "message": "Comunidade Exclusiva"
             },
             {
                 "language": "Russian",
                 "code": "RU", 
-                "message": "Элитная глобальная разведывательная сеть для продвинутого отслеживания военных самолетов и геопространственного анализа. Мониторинг транспондеров в реальном времени во всех регионах воздушного пространства."
+                "message": "Эксклюзивное Сообщество"
             },
             {
                 "language": "Chinese",
                 "code": "ZH",
-                "message": "精英全球情报网络，用于先进军用飞机跟踪和地理空间分析。实时转发器监控覆盖所有空域区域。"
+                "message": "专属社区"
             },
             {
                 "language": "Japanese",
                 "code": "JP",
-                "message": "高度な軍用航空機追跡と地理空間分析のためのエリートグローバルインテリジェンスネットワーク。すべての空域地域でのリアルタイムトランスポンダー監視。"
+                "message": "エクスクルーシブコミュニティ"
             },
             {
                 "language": "Korean",
                 "code": "KR",
-                "message": "고급 군용 항공기 추적 및 지리공간 분석을 위한 엘리트 글로벌 인텔리전스 네트워크. 모든 공역 지역에서 실시간 트랜스폰더 모니터링."
+                "message": "독점 커뮤니티"
             },
             {
                 "language": "Arabic",
                 "code": "AR",
-                "message": "شبكة استخبارات عالمية نخبوية لتتبع الطائرات العسكرية المتقدم والتحليل الجغرافي المكاني. مراقبة أجهزة الإرسال والاستقبال في الوقت الفعلي عبر جميع مناطق المجال الجوي."
+                "message": "مجتمع حصري"
             },
             {
                 "language": "Dutch",
                 "code": "NL",
-                "message": "Elite wereldwijd inlichtingennetwerk voor geavanceerde militaire luchtvaartuigvolging en geospatiale analyse. Real-time transpondermonitoring in alle luchtruimgebieden."
+                "message": "Exclusieve Gemeenschap"
             },
             {
                 "language": "Swedish",
                 "code": "SE",
-                "message": "Elit globalt underrättelsenätverk för avancerad militär flygplansspårning och geospatial analys. Realtidstransponderövervakning över alla luftrumsregioner."
+                "message": "Exklusiv Gemenskap"
             },
             {
                 "language": "Norwegian",
                 "code": "NO",
-                "message": "Elite globalt etterretningsnettverk for avansert militær flysporing og geospatial analyse. Sanntids transponderovervåking på tvers av alle luftromsregioner."
+                "message": "Eksklusivt Fellesskap"
             },
             {
                 "language": "Turkish",
                 "code": "TR",
-                "message": "Gelişmiş askeri uçak takibi ve coğrafi mekansal analiz için elit küresel istihbarat ağı. Tüm hava sahası bölgelerinde gerçek zamanlı transponder izleme."
+                "message": "Özel Topluluk"
             }
         ]
         
