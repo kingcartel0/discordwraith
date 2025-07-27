@@ -41,15 +41,19 @@ class AuthenticMilitaryTracker:
         self.check_count = 0
         self.detected_hashes = set()
         
-        # Premium API Configuration
-        self.aviation_edge_key = os.getenv('AVIATION_EDGE_API_KEY')
-        self.adsb_exchange_key = os.getenv('ADSB_EXCHANGE_API_KEY')
-        self.opensky_user = os.getenv('OPENSKY_USERNAME')
-        self.opensky_pass = os.getenv('OPENSKY_PASSWORD')
+        # Premium API Configuration (Priority Order)
+        self.adsb_api_key = os.getenv('ADSB_API_KEY')  # Primary: Paid ADS-B API
+        self.aviation_edge_key = os.getenv('AVIATION_EDGE_API_KEY')  # Secondary: Aviation Edge
+        self.aviation_stack_key1 = os.getenv('AVIATION_STACK_API_KEY_1')  # Tertiary: Aviation Stack 1
+        self.aviation_stack_key2 = os.getenv('AVIATION_STACK_API_KEY_2')  # Tertiary: Aviation Stack 2  
+        self.aviation_stack_key3 = os.getenv('AVIATION_STACK_API_KEY_3')  # Tertiary: Aviation Stack 3
+        self.opensky_user = os.getenv('OPENSKY_USERNAME')  # Fallback: OpenSky
+        self.opensky_pass = os.getenv('OPENSKY_PASSWORD')  # Fallback: OpenSky
         
-        # API Endpoints
+        # API Endpoints (Corrected for your premium subscriptions)
+        self.adsb_api_url = "https://adsbexchange-com1.p.rapidapi.com/v2/mil/"  # Your paid ADS-B Exchange
         self.aviation_edge_url = "https://aviation-edge.com/v2/public/flights"
-        self.adsb_exchange_url = "https://adsbexchange-com1.p.rapidapi.com/v2/mil/"
+        self.aviation_stack_url = "http://api.aviationstack.com/v1/flights"
         self.opensky_url = "https://opensky-network.org/api/states/all"
         
         # Authentic Military Callsign Patterns (NO TRAINING/EDUCATION/SIMULATION)
@@ -426,22 +430,22 @@ class AuthenticMilitaryTracker:
             logger.error(f"Error sending notification: {e}")
 
     async def get_authentic_aircraft_data(self) -> List[Dict]:
-        """Get authentic aircraft data from multiple premium sources"""
+        """Get authentic aircraft data from paid premium sources in priority order"""
         all_aircraft = []
         
         try:
             if self.session is None:
                 await self.create_session()
             
-            # Primary: ADS-B Exchange Premium (Unfiltered military data)
-            if self.adsb_exchange_key:
+            # PRIMARY: Paid ADS-B Exchange Premium (Your subscription)
+            if self.adsb_api_key:
                 try:
                     headers = {
-                        'X-RapidAPI-Key': self.adsb_exchange_key,
+                        'X-RapidAPI-Key': self.adsb_api_key,
                         'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com'
                     }
                     
-                    async with self.session.get(self.adsb_exchange_url, headers=headers, timeout=aiohttp.ClientTimeout(total=30)) as response:
+                    async with self.session.get(self.adsb_api_url, headers=headers, timeout=aiohttp.ClientTimeout(total=30)) as response:
                         if response.status == 200:
                             data = await response.json()
                             if data and 'ac' in data:
@@ -461,10 +465,82 @@ class AuthenticMilitaryTracker:
                                     all_aircraft.append(aircraft)
                                 
                                 logger.info(f"Retrieved {len(data['ac'])} aircraft from ADS-B Exchange Premium")
+                        else:
+                            logger.warning(f"ADS-B Exchange Premium returned status {response.status}")
                 except Exception as e:
-                    logger.warning(f"ADS-B Exchange error: {e}")
+                    logger.warning(f"ADS-B Exchange Premium error: {e}")
             
-            # Secondary: OpenSky Network
+            # SECONDARY: Aviation Edge API  
+            if self.aviation_edge_key:
+                try:
+                    params = {
+                        'access_key': self.aviation_edge_key,
+                        'limit': 1000
+                    }
+                    
+                    async with self.session.get(self.aviation_edge_url, params=params, timeout=aiohttp.ClientTimeout(total=30)) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            if data and isinstance(data, list):
+                                for flight in data:
+                                    live = flight.get('live', {})
+                                    aircraft = {
+                                        'icao24': str(flight.get('aircraft', {}).get('icao24', '')).upper(),
+                                        'callsign': str(flight.get('flight', {}).get('iata', '')).strip(),
+                                        'latitude': live.get('latitude'),
+                                        'longitude': live.get('longitude'),
+                                        'altitude': live.get('altitude'),
+                                        'velocity': live.get('speed_horizontal'),
+                                        'heading': live.get('direction'),
+                                        'vertical_rate': live.get('speed_vertical'),
+                                        'registration': flight.get('aircraft', {}).get('registration', ''),
+                                        'source': 'Aviation Edge API'
+                                    }
+                                    all_aircraft.append(aircraft)
+                                
+                                logger.info(f"Retrieved {len(data)} aircraft from Aviation Edge API")
+                        else:
+                            logger.warning(f"Aviation Edge API returned status {response.status}")
+                except Exception as e:
+                    logger.warning(f"Aviation Edge API error: {e}")
+            
+            # TERTIARY: Aviation Stack APIs (3 keys for redundancy)
+            for i, api_key in enumerate([self.aviation_stack_key1, self.aviation_stack_key2, self.aviation_stack_key3], 1):
+                if api_key:
+                    try:
+                        params = {
+                            'access_key': api_key,
+                            'limit': 500
+                        }
+                        
+                        async with self.session.get(self.aviation_stack_url, params=params, timeout=aiohttp.ClientTimeout(total=30)) as response:
+                            if response.status == 200:
+                                data = await response.json()
+                                if data and 'data' in data and isinstance(data['data'], list):
+                                    for flight in data['data']:
+                                        live = flight.get('live', {}) or {}
+                                        aircraft = {
+                                            'icao24': str(flight.get('aircraft', {}).get('icao24', '')).upper(),
+                                            'callsign': str(flight.get('flight', {}).get('iata', '')).strip(),
+                                            'latitude': live.get('latitude'),
+                                            'longitude': live.get('longitude'),
+                                            'altitude': live.get('altitude'),
+                                            'velocity': live.get('speed_horizontal'),
+                                            'heading': live.get('direction'),
+                                            'vertical_rate': live.get('speed_vertical'),
+                                            'registration': flight.get('aircraft', {}).get('registration', ''),
+                                            'source': f'Aviation Stack API {i}'
+                                        }
+                                        all_aircraft.append(aircraft)
+                                    
+                                    logger.info(f"Retrieved {len(data['data'])} aircraft from Aviation Stack API {i}")
+                                    break  # Use first successful Aviation Stack API
+                            else:
+                                logger.warning(f"Aviation Stack API {i} returned status {response.status}")
+                    except Exception as e:
+                        logger.warning(f"Aviation Stack API {i} error: {e}")
+            
+            # FALLBACK: OpenSky Network (Free)
             try:
                 auth = aiohttp.BasicAuth(self.opensky_user, self.opensky_pass) if self.opensky_user else None
                 async with self.session.get(self.opensky_url, auth=auth, timeout=aiohttp.ClientTimeout(total=30)) as response:
@@ -482,14 +558,15 @@ class AuthenticMilitaryTracker:
                                         'velocity': state[9],
                                         'heading': state[10],
                                         'vertical_rate': state[11],
-                                        'source': 'OpenSky Network'
+                                        'source': 'OpenSky Network (Fallback)'
                                     }
                                     all_aircraft.append(aircraft)
                             
-                            logger.info(f"Retrieved {len(data['states'])} aircraft from OpenSky Network")
+                            logger.info(f"Retrieved {len(data['states'])} aircraft from OpenSky Network (Fallback)")
             except Exception as e:
-                logger.warning(f"OpenSky Network error: {e}")
+                logger.warning(f"OpenSky Network fallback error: {e}")
             
+            logger.info(f"Total aircraft retrieved from all sources: {len(all_aircraft)}")
             return all_aircraft
             
         except Exception as e:
