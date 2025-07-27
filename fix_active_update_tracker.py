@@ -81,10 +81,10 @@ class FixedActiveUpdateTracker:
                 cur = conn.cursor()
                 try:
                     cur.execute("""
-                        INSERT INTO update_hashes (hash_value, service_name, content_hash, created_at)
-                        VALUES (%s, %s, %s, NOW())
+                        INSERT INTO update_hashes (hash_value, created_at)
+                        VALUES (%s, NOW())
                         ON CONFLICT (hash_value) DO NOTHING
-                    """, (update_hash, source, update_hash))
+                    """, (update_hash,))
                     conn.commit()
                 except Exception as e:
                     logger.warning(f"Error storing hash: {e}")
