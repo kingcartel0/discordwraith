@@ -811,8 +811,11 @@ class AuthenticMilitaryTracker:
             if not guild:
                 return
                 
-            channel = guild.get_channel(1373451738379583529)  # Updated channel
-            if not channel:
+            # Send to both flight and visitor notice channels
+            flight_channel = guild.get_channel(1373451738379583529)  # Flight channel
+            visitor_channel = guild.get_channel(1398434597968019547)  # Visitor notice channel
+            
+            if not flight_channel and not visitor_channel:
                 return
 
             # Extract aircraft data
@@ -900,8 +903,27 @@ class AuthenticMilitaryTracker:
                 icon_url="https://cdn.discordapp.com/attachments/872042429472178211/1328948377810894858/military_icon.png"
             )
             
-            await channel.send(embed=embed)
-            logger.info(f"Sent authentic notification for {manufacturer} {model} ({callsign}) - {mission_type}")
+            # Send to both channels
+            sent_to_channels = []
+            if flight_channel:
+                try:
+                    await flight_channel.send(embed=embed)
+                    sent_to_channels.append("flight")
+                except Exception as e:
+                    logger.warning(f"Error sending to flight channel: {e}")
+            
+            if visitor_channel:
+                try:
+                    await visitor_channel.send(embed=embed)
+                    sent_to_channels.append("visitor notice")
+                except Exception as e:
+                    logger.warning(f"Error sending to visitor notice channel: {e}")
+            
+            if sent_to_channels:
+                channels_text = " and ".join(sent_to_channels)
+                logger.info(f"Sent authentic notification for {manufacturer} {model} ({callsign}) - {mission_type} to {channels_text}")
+            else:
+                logger.warning(f"Failed to send notification for {manufacturer} {model} ({callsign}) to any channel")
             
         except Exception as e:
             logger.error(f"Error sending notification: {e}")
