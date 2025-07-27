@@ -274,11 +274,23 @@ class DJIProductTracker:
                 news_updates = await self.get_dji_news_updates()
                 all_updates.extend(news_updates)
                 
-                firmware_updates = await self.get_dji_firmware_updates()
-                all_updates.extend(firmware_updates)
+                try:
+                    firmware_updates = await self.get_dji_firmware_updates()
+                    if firmware_updates and isinstance(firmware_updates, list):
+                        valid_updates = [u for u in firmware_updates if u and isinstance(u, dict) and u.get('title')]
+                        all_updates.extend(valid_updates)
+                        logger.info(f"Added {len(valid_updates)} valid firmware updates")
+                except Exception as e:
+                    logger.warning(f"Error getting firmware updates: {e}")
                 
-                product_updates = await self.get_dji_product_releases()
-                all_updates.extend(product_updates)
+                try:
+                    product_updates = await self.get_dji_product_releases()
+                    if product_updates and isinstance(product_updates, list):
+                        valid_updates = [u for u in product_updates if u and isinstance(u, dict) and u.get('title')]
+                        all_updates.extend(valid_updates)
+                        logger.info(f"Added {len(valid_updates)} valid product updates")
+                except Exception as e:
+                    logger.warning(f"Error getting product updates: {e}")
                 
                 # Send notifications for new updates (improved error handling)
                 if all_updates:
