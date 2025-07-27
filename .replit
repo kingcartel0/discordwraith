@@ -40,6 +40,10 @@ args = "DJI Product Tracker"
 task = "workflow.run"
 args = "Active Update Tracker"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Enhanced Premium API Tracker"
+
 [[workflows.workflow]]
 name = "Website"
 author = "agent"
@@ -96,6 +100,14 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 fix_active_update_tracker.py"
+
+[[workflows.workflow]]
+name = "Enhanced Premium API Tracker"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 enhanced_premium_api_tracker.py"
 
 [deployment]
 run = ["sh", "-c", "python bot.py"]

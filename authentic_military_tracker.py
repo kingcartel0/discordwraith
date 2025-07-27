@@ -52,8 +52,9 @@ class AuthenticMilitaryTracker:
         self.opensky_user = os.getenv('OPENSKY_USERNAME')  # Fallback: OpenSky
         self.opensky_pass = os.getenv('OPENSKY_PASSWORD')  # Fallback: OpenSky
         
-        # API Endpoints (Corrected for your premium subscriptions)
+        # API Endpoints (Enhanced for maximum military coverage)
         self.adsb_api_url = "https://adsbexchange-com1.p.rapidapi.com/v2/mil/"  # Your paid ADS-B Exchange
+        self.adsb_regional_url = "https://adsbexchange-com1.p.rapidapi.com/v2/lat/"  # Regional queries
         self.aviation_edge_url = "https://aviation-edge.com/v2/public/flights"
         self.aviation_stack_url = "http://api.aviationstack.com/v1/flights"
         self.opensky_url = "https://opensky-network.org/api/states/all"
