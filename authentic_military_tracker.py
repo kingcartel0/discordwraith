@@ -883,8 +883,8 @@ class AuthenticMilitaryTracker:
             
             # Position & Status (bottom section)
             area_text = location_info.split('Area: ')[1].split('\n')[0] if 'Area: ' in location_info else 'Unknown'
-            altitude_text = 'Ground Level' if altitude == 0 else f'{altitude:,} ft' if altitude else 'Unknown'
-            speed_text = f"{velocity:.0f} kts" if velocity else "Unknown"
+            altitude_text = 'Ground Level' if altitude == 0 else f'{int(altitude):,} ft' if altitude and str(altitude).replace('.', '').replace('-', '').isdigit() else 'Unknown'
+            speed_text = f"{int(velocity):.0f} kts" if velocity and str(velocity).replace('.', '').replace('-', '').isdigit() else "Unknown"
             
             embed.add_field(
                 name="📍 Position & Status",
@@ -1095,7 +1095,7 @@ class AuthenticMilitaryTracker:
             
             # Send notifications for detected aircraft (limit to prevent spam)
             notification_count = 0
-            for aircraft in authentic_military[:25]:  # Up to 25 per cycle
+            for aircraft in authentic_military[:75]:  # Increased to 75 per cycle for more detections
                 # Create unique hash for deduplication
                 aircraft_hash = hashlib.md5(
                     f"{aircraft.get('icao24', '')}{aircraft.get('callsign', '')}{int(time.time() // 180)}".encode()
@@ -1117,9 +1117,9 @@ class AuthenticMilitaryTracker:
                     
                     await self.send_comprehensive_notification(aircraft, details)
                     notification_count += 1
-                    await asyncio.sleep(3)  # Prevent rate limiting
+                    await asyncio.sleep(1.5)  # Reduced delay for faster notifications
             
-            logger.info(f"Sent {notification_count} authentic military notifications")
+            logger.info(f"Sent {notification_count} authentic military notifications to both flight and visitor channels")
             return True
             
         except Exception as e:
@@ -1143,7 +1143,7 @@ async def main():
         while True:
             try:
                 await tracker.run_authentic_monitoring()
-                await asyncio.sleep(120)  # 2-minute intervals
+                await asyncio.sleep(90)  # 1.5-minute intervals for more frequent checks
             except Exception as e:
                 logger.error(f"Error in main loop: {e}")
                 await asyncio.sleep(60)
