@@ -89,13 +89,25 @@ class CleanMilitaryTracker:
         callsign = aircraft.get('callsign', '').strip().upper()
         icao24 = aircraft.get('icao24', '').upper()
         
-        # Check callsign patterns
+        # Exclude civilian airlines first
+        civilian_patterns = [
+            'DLH', 'BAW', 'AFR', 'UAL', 'DAL', 'AAL', 'SWA', 'JBU', 'VRD', 'FDX', 'UPS',
+            'EZY', 'RYR', 'WZZ', 'VJH', 'CSN', 'CES', 'CSC', 'SBI', 'LOG', 'ASP', 'CFG',
+            'CFM', 'PBD', 'BZE', 'DFPTF', 'DFIRE', 'CGBFJ', 'CGHXU', 'CFMUS', 'EXS'
+        ]
+        
+        if callsign:
+            for pattern in civilian_patterns:
+                if callsign.startswith(pattern):
+                    return False
+        
+        # Check military callsign patterns
         if callsign:
             for pattern in self.military_callsigns:
-                if pattern in callsign:
+                if callsign.startswith(pattern) or pattern in callsign:
                     return True
         
-        # Check ICAO hex ranges
+        # Check ICAO hex ranges for military
         if icao24 and len(icao24) >= 2:
             for prefix, _ in self.military_icao_ranges:
                 if icao24.startswith(prefix):
