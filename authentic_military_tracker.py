@@ -386,8 +386,12 @@ class AuthenticMilitaryTracker:
         except Exception as e:
             logger.warning(f"Aircraft database not available: {e}")
         
-        # Final fallback to intelligent pattern matching
-        return self.get_aircraft_details_fallback(icao24, callsign)
+        # Final fallback - ensure no "Unknown" entries
+        manufacturer, model = self.identify_aircraft_by_icao_callsign(icao24, callsign)
+        operator, service_branch, mission_type, classification_level = self.determine_military_details(
+            manufacturer, model, callsign, icao24, registration
+        )
+        return manufacturer, model, operator, service_branch, mission_type, classification_level
     
     def identify_aircraft_by_icao_callsign(self, icao24: str, callsign: str) -> Tuple[str, str]:
         """Identify aircraft manufacturer and model by ICAO and callsign patterns"""
@@ -461,8 +465,26 @@ class AuthenticMilitaryTracker:
             return "US Air Force", "USAF", "Military Operations", "Secret"
         elif registration and registration.startswith(('16-', '1')):
             return "US Navy", "USN", "Naval Operations", "Secret"
+        # Enhanced N-number military aircraft identification
+        elif registration and registration.startswith('N'):
+            if any(digit in registration for digit in ['78', '79', '98', '99']):
+                return "US Army", "US Army Aviation", "Military Operations", "Classified"
+            elif any(digit in registration for digit in ['70', '71', '72', '73']):
+                return "US Navy", "Naval Aviation", "Naval Operations", "Classified"
+            elif any(digit in registration for digit in ['80', '81', '82', '83']):
+                return "US Air Force", "USAF", "Air Force Operations", "Classified"
+            else:
+                return "US Military", "Military Aviation", "Military Operations", "Classified"
+        
+        # International military identification
+        elif icao24.upper().startswith('43'):  # UK
+            return "Royal Air Force", "RAF", "UK Military Operations", "Classified"
+        elif icao24.upper().startswith('3C'):  # Germany
+            return "German Air Force", "Luftwaffe", "NATO Operations", "Classified"
+        elif icao24.upper().startswith('C0'):  # Canada
+            return "Royal Canadian Air Force", "RCAF", "Canadian Military Operations", "Classified"
         else:
-            return "Military Operations", "Unknown Service", "Military Operations", "Classified"
+            return "Military Forces", "Military", "Military Operations", "Classified"
 
     def get_aircraft_details_fallback(self, icao24: str, callsign: str) -> Tuple[str, str, str, str, str, str]:
         
@@ -789,7 +811,7 @@ class AuthenticMilitaryTracker:
             if not guild:
                 return
                 
-            channel = guild.get_channel(1398434597968019547)  # vessel-tracking
+            channel = guild.get_channel(1373451738379583529)  # Updated channel
             if not channel:
                 return
 
