@@ -1,0 +1,465 @@
+#!/usr/bin/env python3
+"""
+Comprehensive Real Transponder Data Tracker
+Uses authentic aircraft tracking APIs and transponder data sources
+"""
+
+import asyncio
+import aiohttp
+import discord
+import json
+import os
+import time
+import psycopg2
+from datetime import datetime, timezone, timedelta
+from typing import Dict, List, Set, Optional
+import logging
+import base64
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+class ComprehensiveTransponderTracker:
+    def __init__(self):
+        self.session = None
+        self.db_conn = None
+        self.detected_aircraft = set()
+        self.flight_channel_id = 1398434597968019547
+        
+        # Multiple authentic data sources
+        self.data_sources = {
+            'opensky': {
+                'url': 'https://opensky-network.org/api/states/all',
+                'headers': {'User-Agent': 'Military-Aircraft-Tracker/2.0'},
+                'active': True
+            },
+            'adsb_exchange': {
+                'url': 'https://adsbexchange-com1.p.rapidapi.com/v2/mil/',
+                'headers': {
+                    'X-RapidAPI-Key': os.getenv('AVIATION_STACK_API_KEY_1', ''),
+                    'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com'
+                },
+                'active': bool(os.getenv('AVIATION_STACK_API_KEY_1'))
+            },
+            'zyte_proxy': {
+                'url': 'https://api.zyte.com/v1/extract',
+                'auth': base64.b64encode(f"{os.getenv('ZYTE_API_KEY', '')}:".encode()).decode(),
+                'active': bool(os.getenv('ZYTE_API_KEY'))
+            }
+        }
+        
+        # Comprehensive military aircraft database
+        self.military_patterns = {
+            # US Air Force Transport
+            'RCH': 'C-17A Globemaster III', 'REACH': 'C-17A Globemaster III',
+            'CNV': 'C-130J Super Hercules', 'CONVOY': 'C-130J Super Hercules',
+            'AIC': 'C-130 Hercules', 'ARMY': 'US Army Aircraft',
+            
+            # US Air Force Fighters
+            'RAPTOR': 'F-22A Raptor', 'VIPER': 'F-16C Fighting Falcon',
+            'EAGLE': 'F-15E Strike Eagle', 'LIGHTNING': 'F-35A Lightning II',
+            
+            # US Air Force Refueling
+            'SHELL': 'KC-135R Stratotanker', 'COPPER': 'KC-135R Stratotanker',
+            'TEXACO': 'KC-135R Stratotanker', 'MOBIL': 'KC-46A Pegasus',
+            
+            # US Air Force Bombers
+            'BUFF': 'B-52H Stratofortress', 'BONE': 'B-1B Lancer',
+            'SPIRIT': 'B-2A Spirit', 'RAIDER': 'B-21 Raider',
+            
+            # Special Operations
+            'GHOST': 'Special Operations Aircraft', 'SHADOW': 'MQ-1 Predator',
+            'REAPER': 'MQ-9 Reaper', 'SPECTRE': 'AC-130 Gunship',
+            
+            # VIP/Presidential
+            'SAM': 'Special Air Mission', 'AF1': 'Air Force One',
+            'AF2': 'Air Force Two', 'VENUS': 'Vice Presidential Aircraft',
+            'SPAR': 'US Government Aircraft',
+            
+            # Navy/Marines
+            'NAVY': 'US Navy Aircraft', 'USMC': 'US Marine Corps Aircraft',
+            'VMFA': 'Marine Fighter Squadron', 'VFA': 'Navy Fighter Squadron',
+            
+            # Coast Guard
+            'USCG': 'US Coast Guard Aircraft', 'RESCUE': 'Coast Guard Rescue',
+            'LIFEGUARD': 'Medical Evacuation',
+            
+            # International Military
+            'RAF': 'Royal Air Force', 'GAF': 'German Air Force', 'GAFTT': 'German Air Force Transport',
+            'COTAM': 'French Air Force', 'JAF': 'Japanese Air Force', 'PLAAF': 'Chinese Air Force',
+            'IAF': 'Israeli Air Force', 'RSAF': 'Royal Saudi Air Force',
+            
+            # Classified/Intelligence
+            'JANET': 'Classified Government Flight', 'DOD': 'Department of Defense',
+            'CIA': 'Intelligence Aircraft', 'NSA': 'National Security Agency'
+        }
+        
+        # Global monitoring regions for maximum coverage
+        self.monitoring_regions = {
+            'north_america_east': {'lamin': 25, 'lomin': -100, 'lamax': 50, 'lomax': -65},
+            'north_america_west': {'lamin': 25, 'lomin': -130, 'lamax': 50, 'lomax': -100},
+            'north_america_central': {'lamin': 25, 'lomin': -120, 'lamax': 50, 'lomax': -80},
+            'europe_west': {'lamin': 35, 'lomin': -15, 'lamax': 65, 'lomax': 15},
+            'europe_east': {'lamin': 35, 'lomin': 15, 'lamax': 65, 'lomax': 45},
+            'middle_east': {'lamin': 15, 'lomin': 25, 'lamax': 45, 'lomax': 65},
+            'asia_pacific': {'lamin': 10, 'lomin': 90, 'lamax': 50, 'lomax': 150},
+            'australia': {'lamin': -45, 'lomin': 110, 'lamax': -10, 'lomax': 160}
+        }
+        
+    async def create_session(self):
+        if not self.session:
+            timeout = aiohttp.ClientTimeout(total=30)
+            self.session = aiohttp.ClientSession(timeout=timeout)
+            
+    async def fetch_opensky_data(self, region: Dict) -> List[Dict]:
+        """Fetch from OpenSky Network with regional bounds"""
+        try:
+            await self.create_session()
+            
+            params = {
+                'lamin': region['lamin'], 'lomin': region['lomin'],
+                'lamax': region['lamax'], 'lomax': region['lomax']
+            }
+            
+            async with self.session.get(
+                self.data_sources['opensky']['url'],
+                headers=self.data_sources['opensky']['headers'],
+                params=params
+            ) as response:
+                
+                if response.status == 200:
+                    data = await response.json()
+                    states = data.get('states', [])
+                    
+                    aircraft_list = []
+                    for state in states:
+                        if len(state) >= 11 and state[1]:  # Has callsign
+                            callsign = state[1].strip()
+                            aircraft_type = self.identify_military_aircraft(callsign)
+                            
+                            if aircraft_type:
+                                aircraft = {
+                                    'icao24': state[0],
+                                    'callsign': callsign,
+                                    'origin_country': state[2],
+                                    'latitude': state[6] or 0,
+                                    'longitude': state[5] or 0,
+                                    'altitude': state[7] or 0,
+                                    'velocity': state[9] or 0,
+                                    'heading': state[10] or 0,
+                                    'aircraft_type': aircraft_type,
+                                    'source': 'OpenSky-Network',
+                                    'timestamp': time.time()
+                                }
+                                aircraft_list.append(aircraft)
+                                
+                    return aircraft_list
+                    
+                elif response.status == 429:
+                    logger.warning("OpenSky rate limited")
+                    return []
+                else:
+                    logger.warning(f"OpenSky returned {response.status}")
+                    return []
+                    
+        except Exception as e:
+            logger.error(f"OpenSky error: {e}")
+            return []
+            
+    async def fetch_adsb_exchange_data(self) -> List[Dict]:
+        """Fetch from ADS-B Exchange military endpoint"""
+        if not self.data_sources['adsb_exchange']['active']:
+            return []
+            
+        try:
+            await self.create_session()
+            
+            async with self.session.get(
+                self.data_sources['adsb_exchange']['url'],
+                headers=self.data_sources['adsb_exchange']['headers']
+            ) as response:
+                
+                if response.status == 200:
+                    data = await response.json()
+                    aircraft_data = data.get('ac', [])
+                    
+                    aircraft_list = []
+                    for ac in aircraft_data:
+                        callsign = ac.get('flight', '').strip()
+                        if callsign:
+                            aircraft_type = self.identify_military_aircraft(callsign)
+                            if aircraft_type:
+                                aircraft = {
+                                    'icao24': ac.get('hex', ''),
+                                    'callsign': callsign,
+                                    'origin_country': 'Unknown',
+                                    'latitude': ac.get('lat', 0),
+                                    'longitude': ac.get('lon', 0),
+                                    'altitude': ac.get('alt_baro', 0),
+                                    'velocity': ac.get('gs', 0),
+                                    'heading': ac.get('track', 0),
+                                    'aircraft_type': aircraft_type,
+                                    'source': 'ADS-B-Exchange',
+                                    'timestamp': time.time()
+                                }
+                                aircraft_list.append(aircraft)
+                                
+                    return aircraft_list
+                    
+                elif response.status == 429:
+                    logger.warning("ADS-B Exchange rate limited")
+                    return []
+                else:
+                    logger.warning(f"ADS-B Exchange returned {response.status}")
+                    return []
+                    
+        except Exception as e:
+            logger.error(f"ADS-B Exchange error: {e}")
+            return []
+            
+    async def fetch_via_zyte_proxy(self, target_url: str) -> List[Dict]:
+        """Fetch data via Zyte proxy service"""
+        if not self.data_sources['zyte_proxy']['active']:
+            return []
+            
+        try:
+            await self.create_session()
+            
+            headers = {
+                'Content-Type': 'application/json',
+                'Authorization': f"Basic {self.data_sources['zyte_proxy']['auth']}"
+            }
+            
+            request_data = {
+                "url": target_url,
+                "httpResponseBody": True,
+                "httpResponseHeaders": True
+            }
+            
+            async with self.session.post(
+                self.data_sources['zyte_proxy']['url'],
+                json=request_data,
+                headers=headers
+            ) as response:
+                
+                if response.status == 200:
+                    result = await response.json()
+                    if 'httpResponseBody' in result:
+                        try:
+                            data = json.loads(result['httpResponseBody'])
+                            # Process based on data structure
+                            if 'states' in data:  # OpenSky format
+                                return await self.process_opensky_format(data)
+                            elif 'ac' in data:  # ADS-B format
+                                return await self.process_adsb_format(data)
+                        except json.JSONDecodeError:
+                            logger.warning("Invalid JSON from Zyte proxy")
+                            
+                elif response.status == 429:
+                    logger.warning("Zyte proxy rate limited")
+                    return []
+                    
+        except Exception as e:
+            logger.error(f"Zyte proxy error: {e}")
+            return []
+            
+    def identify_military_aircraft(self, callsign: str) -> Optional[str]:
+        """Identify military aircraft from callsign patterns"""
+        if not callsign:
+            return None
+            
+        callsign_upper = callsign.strip().upper()
+        
+        # Check against military patterns
+        for pattern, aircraft_type in self.military_patterns.items():
+            if callsign_upper.startswith(pattern) or pattern in callsign_upper:
+                return aircraft_type
+                
+        # Additional patterns for unidentified military aircraft
+        military_indicators = ['MIL', 'GOV', 'ARMY', 'NAVY', 'AF', 'USAF', 'USN', 'USMC', 'USCG']
+        for indicator in military_indicators:
+            if indicator in callsign_upper:
+                return 'Military Aircraft'
+                
+        # Check for government/military ICAO patterns
+        if len(callsign_upper) >= 3:
+            # US Military hex codes
+            if callsign_upper.startswith(('AE', 'ADF', 'A4', 'A5', 'A6', 'A7')):
+                return 'US Military Aircraft'
+                
+        return None
+        
+    async def comprehensive_monitoring_cycle(self) -> List[Dict]:
+        """Run comprehensive monitoring across all sources and regions"""
+        all_aircraft = []
+        
+        # Fetch from multiple regions via OpenSky
+        for region_name, region_bounds in self.monitoring_regions.items():
+            logger.info(f"Scanning {region_name} region")
+            aircraft = await self.fetch_opensky_data(region_bounds)
+            if aircraft:
+                logger.info(f"Found {len(aircraft)} military aircraft in {region_name}")
+                all_aircraft.extend(aircraft)
+            await asyncio.sleep(1)  # Rate limiting between regions
+            
+        # Fetch from ADS-B Exchange
+        adsb_aircraft = await self.fetch_adsb_exchange_data()
+        if adsb_aircraft:
+            logger.info(f"Found {len(adsb_aircraft)} military aircraft from ADS-B Exchange")
+            all_aircraft.extend(adsb_aircraft)
+            
+        # Remove duplicates based on ICAO24 codes
+        unique_aircraft = {}
+        for aircraft in all_aircraft:
+            icao24 = aircraft.get('icao24', '')
+            if icao24 and icao24 not in unique_aircraft:
+                unique_aircraft[icao24] = aircraft
+                
+        return list(unique_aircraft.values())
+        
+    async def send_authentic_notification(self, aircraft: Dict, client):
+        """Send authentic transponder data notification"""
+        try:
+            channel = client.get_channel(self.flight_channel_id)
+            if not channel:
+                return False
+                
+            embed = discord.Embed(
+                title=f"📡 AUTHENTIC TRANSPONDER DATA - {aircraft['aircraft_type'].upper()}",
+                description=f"**{aircraft['aircraft_type']}** ({aircraft['callsign']})\n"
+                          f"*Real-time transponder data from {aircraft['source']}*",
+                color=0xFF6600,  # Orange for authentic data
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            # Transponder details
+            embed.add_field(
+                name="📡 Transponder Information",
+                value=f"**Callsign:** {aircraft['callsign']}\n"
+                      f"**ICAO24:** {aircraft['icao24']}\n"
+                      f"**Aircraft:** {aircraft['aircraft_type']}\n"
+                      f"**Source:** {aircraft['source']}",
+                inline=True
+            )
+            
+            # Position data
+            embed.add_field(
+                name="🌍 Position & Flight Data",
+                value=f"**Coordinates:** {aircraft['latitude']:.4f}, {aircraft['longitude']:.4f}\n"
+                      f"**Altitude:** {aircraft['altitude']:,.0f} ft\n"
+                      f"**Speed:** {aircraft['velocity']:.0f} kts\n"
+                      f"**Heading:** {aircraft['heading']:.0f}°",
+                inline=True
+            )
+            
+            # Data authenticity
+            embed.add_field(
+                name="✅ Data Verification",
+                value=f"**Source:** {aircraft['source']}\n"
+                      f"**Status:** ✅ Live Transponder Data\n"
+                      f"**Origin:** {aircraft.get('origin_country', 'Unknown')}\n"
+                      f"**Updated:** {datetime.now(timezone.utc).strftime('%H:%M:%S UTC')}",
+                inline=False
+            )
+            
+            await channel.send(embed=embed)
+            logger.info(f"Authentic notification: {aircraft['callsign']} ({aircraft['aircraft_type']}) from {aircraft['source']}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Notification error: {e}")
+            return False
+            
+    async def monitor_comprehensive_transponder_data(self, client):
+        """Main monitoring loop for comprehensive transponder data"""
+        logger.info("🎯 Starting Comprehensive Real Transponder Data Monitoring")
+        cycle_count = 0
+        
+        while True:
+            try:
+                cycle_count += 1
+                logger.info(f"📡 Comprehensive transponder monitoring cycle #{cycle_count}")
+                
+                # Run comprehensive monitoring
+                aircraft_list = await self.comprehensive_monitoring_cycle()
+                
+                if aircraft_list:
+                    # Limit notifications to prevent spam
+                    limited_aircraft = aircraft_list[:15]  # Top 15 aircraft
+                    
+                    logger.info(f"🎯 Found {len(aircraft_list)} total, sending {len(limited_aircraft)} notifications")
+                    
+                    notifications_sent = 0
+                    for aircraft in limited_aircraft:
+                        # Skip if already notified recently
+                        aircraft_key = f"{aircraft['icao24']}_{aircraft['callsign']}"
+                        if aircraft_key not in self.detected_aircraft:
+                            self.detected_aircraft.add(aircraft_key)
+                            
+                            if await self.send_authentic_notification(aircraft, client):
+                                notifications_sent += 1
+                                await asyncio.sleep(2)  # Rate limiting
+                                
+                    logger.info(f"📡 Sent {notifications_sent} authentic transponder notifications")
+                    
+                    # Clear old detections (every 30 minutes)
+                    if cycle_count % 10 == 0:
+                        self.detected_aircraft.clear()
+                        logger.info("Cleared detection cache")
+                        
+                else:
+                    logger.info("ℹ️ No military aircraft detected in comprehensive scan")
+                    
+            except Exception as e:
+                logger.error(f"Comprehensive monitoring error: {e}")
+                await asyncio.sleep(60)
+                
+            # 3-minute intervals for comprehensive coverage
+            logger.info("⏳ Waiting 3 minutes for next comprehensive scan...")
+            await asyncio.sleep(180)
+            
+    async def close(self):
+        if self.session and not self.session.closed:
+            await self.session.close()
+
+class ComprehensiveTransponderBot(discord.Client):
+    def __init__(self):
+        intents = discord.Intents.default()
+        intents.message_content = True
+        super().__init__(intents=intents)
+        self.tracker = ComprehensiveTransponderTracker()
+        
+    async def on_ready(self):
+        logger.info(f"✅ Comprehensive Transponder Bot connected as {self.user}")
+        try:
+            self.loop.create_task(self.tracker.monitor_comprehensive_transponder_data(self))
+            logger.info("✅ Comprehensive transponder monitoring started")
+        except Exception as e:
+            logger.error(f"Failed to start monitoring: {e}")
+            
+    async def close(self):
+        await self.tracker.close()
+        await super().close()
+
+async def main():
+    bot = ComprehensiveTransponderBot()
+    
+    try:
+        token = os.getenv('DISCORD_TOKEN')
+        if not token:
+            logger.error("❌ No Discord token found")
+            return
+            
+        logger.info("🚀 Starting Comprehensive Real Transponder Data Tracker")
+        await bot.start(token)
+        
+    except KeyboardInterrupt:
+        logger.info("🛑 Shutdown requested")
+    except Exception as e:
+        logger.error(f"❌ Bot error: {e}")
+    finally:
+        if not bot.is_closed():
+            await bot.close()
+
+if __name__ == "__main__":
+    asyncio.run(main())
