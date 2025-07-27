@@ -40,6 +40,8 @@ class AuthenticMilitaryTracker:
         self.session = None
         self.check_count = 0
         self.detected_hashes = set()
+        self.detected_aircraft = {}  # Track unique aircraft to prevent duplicates
+        self.position_tolerance = 0.01  # Degrees (~1km) for position-based deduplication
         
         # Premium API Configuration (Priority Order)
         self.adsb_api_key = os.getenv('ADSB_API_KEY')  # Primary: Paid ADS-B API
@@ -180,6 +182,70 @@ class AuthenticMilitaryTracker:
         """Create aiohttp session if needed"""
         if self.session is None or self.session.closed:
             self.session = aiohttp.ClientSession()
+
+    def is_duplicate_aircraft(self, aircraft: Dict) -> bool:
+        """Check if this aircraft is a duplicate based on ICAO24, registration, or position"""
+        icao24 = aircraft.get('icao24', '').upper()
+        registration = aircraft.get('registration', '').upper()
+        latitude = aircraft.get('latitude', aircraft.get('lat'))
+        longitude = aircraft.get('longitude', aircraft.get('lon'))
+        
+        # Create unique keys for deduplication
+        unique_keys = []
+        
+        # Primary: ICAO24 code (most reliable)
+        if icao24:
+            unique_keys.append(f"icao:{icao24}")
+            
+        # Secondary: Registration number  
+        if registration and registration != 'N/A' and len(registration) > 2:
+            unique_keys.append(f"reg:{registration}")
+            
+        # Tertiary: Position-based (within tolerance)
+        if latitude is not None and longitude is not None:
+            try:
+                lat = float(latitude)
+                lon = float(longitude)
+                
+                # Check for aircraft in similar positions
+                for existing_key, existing_data in self.detected_aircraft.items():
+                    if existing_key.startswith('pos:'):
+                        existing_lat = existing_data.get('lat')
+                        existing_lon = existing_data.get('lon')
+                        
+                        if (existing_lat is not None and existing_lon is not None and
+                            abs(lat - existing_lat) < self.position_tolerance and
+                            abs(lon - existing_lon) < self.position_tolerance):
+                            return True
+                            
+                unique_keys.append(f"pos:{lat:.3f},{lon:.3f}")
+                
+            except (ValueError, TypeError):
+                pass
+        
+        # Check if any unique key already exists
+        current_time = time.time()
+        for key in unique_keys:
+            if key in self.detected_aircraft:
+                last_seen = self.detected_aircraft[key].get('timestamp', 0)
+                # Reset tracking every 10 minutes to allow for legitimate updates
+                if current_time - last_seen < 600:  # 10 minutes
+                    return True
+                    
+        # Store this aircraft's unique identifiers
+        aircraft_data = {
+            'timestamp': current_time,
+            'lat': latitude,
+            'lon': longitude,
+            'callsign': aircraft.get('callsign', ''),
+            'icao24': icao24,
+            'registration': registration
+        }
+        
+        for key in unique_keys:
+            self.detected_aircraft[key] = aircraft_data
+            
+        return False
 
     def is_authentic_military_aircraft(self, aircraft: Dict) -> bool:
         """Check if aircraft is authentic military (no training/simulation/stale data)"""
@@ -871,10 +937,10 @@ class AuthenticMilitaryTracker:
                 logger.warning("No aircraft data received")
                 return False
             
-            # Filter for authentic military aircraft only
+            # Filter for authentic military aircraft only (no duplicates)
             authentic_military = []
             for aircraft in all_aircraft:
-                if self.is_authentic_military_aircraft(aircraft):
+                if self.is_authentic_military_aircraft(aircraft) and not self.is_duplicate_aircraft(aircraft):
                     authentic_military.append(aircraft)
             
             logger.info(f"Detected {len(authentic_military)} authentic military aircraft from {len(all_aircraft)} total")
