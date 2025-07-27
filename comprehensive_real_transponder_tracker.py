@@ -41,6 +41,11 @@ class ComprehensiveTransponderTracker:
                 },
                 'active': bool(os.getenv('ADSB_EXCHANGE_API_KEY'))
             },
+            'aviation_edge': {
+                'url': 'http://aviation-edge.com/v2/public/flights',
+                'params': {'key': os.getenv('AVIATION_EDGE_API_KEY', '')},
+                'active': bool(os.getenv('AVIATION_EDGE_API_KEY'))
+            },
             'zyte_proxy': {
                 'url': 'https://api.zyte.com/v1/extract',
                 'auth': base64.b64encode(f"{os.getenv('ZYTE_API_KEY', '')}:".encode()).decode(),
@@ -217,6 +222,60 @@ class ComprehensiveTransponderTracker:
             logger.error(f"ADS-B Exchange error: {e}")
             return []
             
+    async def fetch_aviation_edge_data(self) -> List[Dict]:
+        """Fetch from Aviation Edge API"""
+        if not self.data_sources['aviation_edge']['active']:
+            return []
+            
+        try:
+            await self.create_session()
+            
+            params = self.data_sources['aviation_edge']['params'].copy()
+            
+            async with self.session.get(
+                self.data_sources['aviation_edge']['url'],
+                params=params
+            ) as response:
+                
+                if response.status == 200:
+                    data = await response.json()
+                    if not isinstance(data, list):
+                        return []
+                        
+                    aircraft_list = []
+                    for flight in data:
+                        flight_iata = flight.get('flight', {}).get('iataNumber', '')
+                        if flight_iata:
+                            aircraft_type = self.identify_military_aircraft(flight_iata)
+                            if aircraft_type:
+                                aircraft = {
+                                    'icao24': flight.get('aircraft', {}).get('icaoHex', ''),
+                                    'callsign': flight_iata,
+                                    'origin_country': 'Unknown',
+                                    'latitude': float(flight.get('geography', {}).get('latitude', 0)),
+                                    'longitude': float(flight.get('geography', {}).get('longitude', 0)),
+                                    'altitude': float(flight.get('geography', {}).get('altitude', 0)),
+                                    'velocity': float(flight.get('speed', {}).get('horizontal', 0)),
+                                    'heading': float(flight.get('geography', {}).get('direction', 0)),
+                                    'aircraft_type': aircraft_type,
+                                    'source': 'Aviation-Edge',
+                                    'timestamp': time.time()
+                                }
+                                aircraft_list.append(aircraft)
+                                
+                    return aircraft_list
+                    
+                elif response.status == 429:
+                    logger.warning("Aviation Edge rate limited")
+                    return []
+                else:
+                    logger.warning(f"Aviation Edge returned {response.status}")
+                    return []
+                    
+        except Exception as e:
+            logger.error(f"Aviation Edge error: {e}")
+            return []
+            
     async def fetch_via_zyte_proxy(self, target_url: str) -> List[Dict]:
         """Fetch data via Zyte proxy service"""
         if not self.data_sources['zyte_proxy']['active']:
@@ -308,6 +367,12 @@ class ComprehensiveTransponderTracker:
             logger.info(f"Found {len(adsb_aircraft)} military aircraft from ADS-B Exchange")
             all_aircraft.extend(adsb_aircraft)
             
+        # Fetch from Aviation Edge
+        aviation_edge_aircraft = await self.fetch_aviation_edge_data()
+        if aviation_edge_aircraft:
+            logger.info(f"Found {len(aviation_edge_aircraft)} military aircraft from Aviation Edge")
+            all_aircraft.extend(aviation_edge_aircraft)
+            
         # Remove duplicates based on ICAO24 codes
         unique_aircraft = {}
         for aircraft in all_aircraft:
@@ -343,12 +408,18 @@ class ComprehensiveTransponderTracker:
             )
             
             # Position data
+            lat = float(aircraft.get('latitude', 0)) if aircraft.get('latitude') else 0
+            lon = float(aircraft.get('longitude', 0)) if aircraft.get('longitude') else 0
+            alt = float(aircraft.get('altitude', 0)) if aircraft.get('altitude') else 0
+            vel = float(aircraft.get('velocity', 0)) if aircraft.get('velocity') else 0
+            hdg = float(aircraft.get('heading', 0)) if aircraft.get('heading') else 0
+            
             embed.add_field(
                 name="🌍 Position & Flight Data",
-                value=f"**Coordinates:** {aircraft['latitude']:.4f}, {aircraft['longitude']:.4f}\n"
-                      f"**Altitude:** {aircraft['altitude']:,.0f} ft\n"
-                      f"**Speed:** {aircraft['velocity']:.0f} kts\n"
-                      f"**Heading:** {aircraft['heading']:.0f}°",
+                value=f"**Coordinates:** {lat:.4f}, {lon:.4f}\n"
+                      f"**Altitude:** {alt:,.0f} ft\n"
+                      f"**Speed:** {vel:.0f} kts\n"
+                      f"**Heading:** {hdg:.0f}°",
                 inline=True
             )
             
