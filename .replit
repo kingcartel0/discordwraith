@@ -34,7 +34,7 @@ args = "Naval Vessel Tracker"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Enhanced Military Tracker"
+args = "Authentic Military Tracker"
 
 [[workflows.workflow]]
 name = "Website"
@@ -78,12 +78,12 @@ task = "shell.exec"
 args = "python3 enhanced_naval_tracker.py"
 
 [[workflows.workflow]]
-name = "Enhanced Military Tracker"
+name = "Authentic Military Tracker"
 author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python3 enhanced_military_tracker_restored.py"
+args = "python3 authentic_military_tracker.py"
 
 [deployment]
 run = ["sh", "-c", "python bot.py"]
