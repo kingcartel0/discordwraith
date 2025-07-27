@@ -206,7 +206,17 @@ class EnhancedMilitaryTracker:
             'UAE', 'ETD', 'KAC', 'GFA', 'AMX', 'CMP', 'TAM', 'AVA', 'GOL', 'AZU',
             'CCA', 'CEA', 'CDG', 'CQH', 'EPA', 'CXA', 'HDA', 'CSZ', 'CKK', 'DAH',
             'PSC', 'HLE', 'KNM', 'DKH', 'ROU', 'DHK', 'GFT', 'GED', 'DET', 'DEC',
-            'VPC', 'GCJ', 'CAY', 'DOV', 'GFN', 'ESK', 'DST', 'VSO', 'GBJ'
+            'VPC', 'GCJ', 'CAY', 'DOV', 'GFN', 'ESK', 'DST', 'VSO', 'GBJ',
+            # Additional civilian airlines causing false positives
+            'AFL', 'QFA', 'CHH', 'JZA', 'VRO', 'OHY', 'CDX', 'POE', 'WJC', 'RWD',
+            'GIA', 'KAL', 'MAS', 'QQM', 'AQY', 'TVS', 'TGW', 'SLI', 'SKW', 'CFS',
+            'PKS', 'HTI', 'NEV', 'SWG', 'XOM', 'FLG', 'NYX', 'PEN', 'MSA', 'AMF',
+            # Regional and charter airlines
+            'REP', 'SKY', 'ENY', 'PDT', 'CHQ', 'BLR', 'CJT', 'EGF', 'FFT', 'FLE',
+            # Cargo and freight
+            'GTI', 'ASH', 'ATI', 'SBI', 'IMP', 'SDL', 'QFA54', 'QFA654', 'CHH7274',
+            # Additional patterns from logs
+            'FOLOWME2', 'FD546', 'UTA381', 'TRF', 'FD', 'TRF576'
         ]
         
         if callsign:
@@ -333,8 +343,36 @@ class EnhancedMilitaryTracker:
             'SAMU': {'name': 'EC145 Eurocopter', 'manufacturer': 'Eurocopter', 'type': 'Emergency Medical Services', 'branch': 'French Emergency Services'}
         }
         
+        # Enhanced pattern matching with additional callsign patterns
+        additional_patterns = {
+            # More strategic transport patterns
+            'AIC': {'name': 'C-130J Super Hercules', 'manufacturer': 'Lockheed Martin', 'type': 'Tactical Airlift', 'branch': 'US Air Force'},
+            'BOMR': {'name': 'US Coast Guard Aircraft', 'manufacturer': 'Various', 'type': 'Coast Guard Operations', 'branch': 'US Coast Guard'},
+            'OTIS': {'name': 'F-15C Eagle', 'manufacturer': 'Boeing', 'type': 'Air Defense Fighter', 'branch': 'US Air Force'},
+            'SLASH': {'name': 'US Navy Aircraft', 'manufacturer': 'Various', 'type': 'Naval Operations', 'branch': 'US Navy'},
+            'TOTEM': {'name': 'USAF Training Aircraft', 'manufacturer': 'Various', 'type': 'Training Operations', 'branch': 'US Air Force'},
+            'BLZR': {'name': 'US Military Aircraft', 'manufacturer': 'Various', 'type': 'Military Operations', 'branch': 'US Air Force'},
+            'FOLOWME': {'name': 'Airport Operations Vehicle', 'manufacturer': 'Various', 'type': 'Ground Support', 'branch': 'Airport Authority'},
+            
+            # Bomber aircraft patterns  
+            'BB': {'name': 'B-1B Lancer', 'manufacturer': 'Rockwell', 'type': 'Strategic Bomber', 'branch': 'US Air Force'},
+            'PGT': {'name': 'B-1B Lancer', 'manufacturer': 'Rockwell', 'type': 'Strategic Bomber', 'branch': 'US Air Force'},
+            'AXB': {'name': 'B-52H Stratofortress', 'manufacturer': 'Boeing', 'type': 'Strategic Bomber', 'branch': 'US Air Force'},
+            
+            # Special operations and reconnaissance
+            'IGO': {'name': 'US Intelligence Aircraft', 'manufacturer': 'Various', 'type': 'Intelligence Operations', 'branch': 'US Air Force'},
+            'DEJDD': {'name': 'German Military Aircraft', 'manufacturer': 'Various', 'type': 'Military Operations', 'branch': 'German Air Force'},
+            'VTRJL': {'name': 'European Military Aircraft', 'manufacturer': 'Various', 'type': 'Military Operations', 'branch': 'European Air Force'},
+            'AKJ': {'name': 'Military Transport', 'manufacturer': 'Various', 'type': 'Military Transport', 'branch': 'Armed Forces'},
+            'KNE': {'name': 'Military Support Aircraft', 'manufacturer': 'Various', 'type': 'Support Operations', 'branch': 'Armed Forces'},
+            'UTA381': {'name': 'Military Training Aircraft', 'manufacturer': 'Various', 'type': 'Training Operations', 'branch': 'Armed Forces'}
+        }
+        
+        # Combine databases
+        full_database = {**aircraft_database, **additional_patterns}
+        
         # Pattern matching for specific aircraft
-        for pattern, aircraft_info in aircraft_database.items():
+        for pattern, aircraft_info in full_database.items():
             if pattern in callsign:
                 return aircraft_info
         
@@ -716,9 +754,9 @@ class EnhancedMilitaryTracker:
                 # Comprehensive US bounds including Alaska and Hawaii
                 if ((18.9 <= lat <= 71.4 and -179.1 <= lon <= -66.0) or  # Continental US + Alaska + Hawaii
                     (18.9 <= lat <= 28.4 and -178.3 <= lon <= -154.8)):  # Hawaii specifically
-                    state_country = self.get_us_state_from_coords(lat, lon)
+                    state_country = self.get_us_state_from_coords(lat, lon) or "Continental USA"
                 else:
-                    state_country = self.get_country_from_coords(lat, lon)
+                    state_country = self.get_country_from_coords(lat, lon) or "International Waters"
             
             embed.add_field(
                 name="📍 Position & Geographic Data",
