@@ -621,8 +621,8 @@ class EnhancedMilitaryTracker:
                 self.notification_hashes.add(notification_hash)
                 notification_count += 1
                 
-                # Larger delay between notifications for quality over quantity
-                await asyncio.sleep(5)
+                # Reduced delay for more comprehensive coverage
+                await asyncio.sleep(2)
         
         logger.info(f"📡 Sent {notification_count} enhanced notifications")
 
