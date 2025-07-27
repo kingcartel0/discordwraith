@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Clean Military Aircraft Tracker with deduplication and enhanced embeds
+Clean Military Aircraft Tracker
+Authentic data from all available sources with clean, professional notifications
 """
 
 import asyncio
@@ -10,9 +11,10 @@ import hashlib
 import logging
 import os
 import json
-from datetime import datetime, timezone, timedelta
-from typing import Dict, List, Set
 import psycopg2
+from datetime import datetime, timezone, timedelta
+from typing import Dict, List, Set, Optional
+import re
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -20,22 +22,31 @@ logger = logging.getLogger(__name__)
 class CleanMilitaryTracker:
     def __init__(self):
         self.session = None
-        self.detected_aircraft = {}  # ICAO24 -> aircraft data for deduplication
-        self.notification_history = set()  # Track sent notifications
+        self.db_conn = None
+        self.detected_aircraft = {}  # ICAO24 -> last seen timestamp for deduplication
         self.flight_channel_id = 1373451738379583529
         self.visitor_channel_id = 1398434597968019547
         
-        # Military patterns
+        # Comprehensive military patterns
         self.military_callsigns = {
-            'RCH', 'REACH', 'SPAR', 'SAM', 'CONVOY', 'CNV', 'JANET', 'PAT', 'REPAT',
-            'VOLT', 'STONE', 'HAWK', 'BGST', 'CASH', 'SHINR', 'FFAB', 'BLZR', 'JAVAN',
-            'DAWG', 'TWEET', 'OSHN', 'VADER', 'KANZA', 'SLASH', 'PATRT', 'EVAL',
-            'MNTNA', 'CHEAT', 'GTMO', 'LTHL', 'HIVE', 'E00', 'C6', 'BB', 'BONE',
-            'SPIRIT', 'BUFF', 'VIPER', 'EAGLE', 'RAPTOR', 'LIGHTNING', 'GAFTT',
-            'RAF', 'JAF', 'COTAM', 'GAF', 'ROSSIYA', 'RF'
+            # US Military Operations
+            'RCH', 'REACH', 'SPAR', 'SAM', 'CONVOY', 'CNV', 'AF1', 'AF2',
+            'JANET', 'EVAC', 'ANGEL', 'KNIFE', 'LIFEGUARD', 'MEDEVAC', 'RESCUE',
+            'SHELL', 'COPPER', 'TEXACO', 'VOLT', 'STONE', 'HAWK', 'BGST',
+            'CASH', 'SHINR', 'FFAB', 'BLZR', 'JAVAN', 'DAWG', 'TWEET',
+            'OSHN', 'VADER', 'KANZA', 'SLASH', 'PATRT', 'EVAL', 'MNTNA',
+            'CHEAT', 'GTMO', 'LTHL', 'HIVE', 'REPAT', 'PAT',
+            
+            # Strategic Aircraft
+            'BB', 'BONE', 'SPIRIT', 'BUFF', 'VIPER', 'EAGLE', 'RAPTOR',
+            'LIGHTNING', 'THUNDER', 'GHOST', 'SHADOW', 'SPECTRE',
+            
+            # International Military
+            'GAFTT', 'GAF', 'RAF', 'ROYAL', 'COTAM', 'JAF', 'PLAAF',
+            'ROSSIYA', 'RF'
         }
         
-        # US Military ICAO hex ranges
+        # Military ICAO hex ranges
         self.military_icao_ranges = [
             ('AE', 'US Military'),
             ('40', 'UK Military'), ('41', 'UK Military'), ('42', 'UK Military'), ('43', 'UK Military'),
@@ -47,10 +58,15 @@ class CleanMilitaryTracker:
         ]
     
     async def create_session(self):
-        """Create HTTP session"""
+        """Create authenticated HTTP session"""
         if not self.session:
+            headers = {
+                'User-Agent': 'Clean Military Tracker v3.0',
+                'Accept': 'application/json, */*'
+            }
             self.session = aiohttp.ClientSession(
-                headers={'User-Agent': 'Military Aircraft Tracker v2.0'}
+                headers=headers,
+                timeout=aiohttp.ClientTimeout(total=15)
             )
     
     async def close_session(self):
@@ -59,38 +75,25 @@ class CleanMilitaryTracker:
             await self.session.close()
             self.session = None
     
-    def get_flight_status(self, altitude: int, vertical_rate: int) -> tuple:
-        """Determine flight status and emoji based on altitude and vertical rate"""
-        if altitude < 1000:
-            if abs(vertical_rate) > 500:
-                return ("🛫 TAKEOFF" if vertical_rate > 0 else "🛬 LANDING", 0xff9500)
-            else:
-                return ("🚁 GROUND OPS", 0x808080)
-        elif altitude < 5000:
-            if vertical_rate > 800:
-                return ("🛫 CLIMBING", 0x00ff00)
-            elif vertical_rate < -800:
-                return ("🛬 DESCENDING", 0xff6600)
-            else:
-                return ("✈️ LOW ALTITUDE", 0xffff00)
-        elif altitude < 15000:
-            if abs(vertical_rate) > 500:
-                return ("🛫 CLIMBING" if vertical_rate > 0 else "🛬 DESCENDING", 0x00ff00 if vertical_rate > 0 else 0xff6600)
-            else:
-                return ("✈️ MID ALTITUDE", 0x4169e1)
-        elif altitude < 25000:
-            return ("✈️ HIGH ALTITUDE", 0x1e90ff)
-        else:
-            return ("✈️ CRUISE ALTITUDE", 0x0066cc)
+    def get_db_connection(self):
+        """Get PostgreSQL database connection"""
+        if not self.db_conn:
+            try:
+                self.db_conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+            except Exception as e:
+                logger.error(f"Database connection failed: {e}")
+        return self.db_conn
     
     def is_military_aircraft(self, aircraft: Dict) -> bool:
-        """Check if aircraft is military"""
-        callsign = aircraft.get('callsign', '').strip()
+        """Determine if aircraft is military using comprehensive criteria"""
+        callsign = aircraft.get('callsign', '').strip().upper()
         icao24 = aircraft.get('icao24', '').upper()
         
         # Check callsign patterns
-        if callsign and any(pattern in callsign.upper() for pattern in self.military_callsigns):
-            return True
+        if callsign:
+            for pattern in self.military_callsigns:
+                if pattern in callsign:
+                    return True
         
         # Check ICAO hex ranges
         if icao24 and len(icao24) >= 2:
@@ -100,111 +103,142 @@ class CleanMilitaryTracker:
         
         return False
     
-    def get_aircraft_classification(self, aircraft: Dict) -> Dict:
-        """Get detailed aircraft classification"""
+    def classify_aircraft(self, aircraft: Dict) -> Dict:
+        """Classify aircraft with comprehensive details"""
         callsign = aircraft.get('callsign', '').strip().upper()
         icao24 = aircraft.get('icao24', '').upper()
         
         # Presidential aircraft
         if callsign in ['SAM28000', 'SAM29000', 'AF1', 'AF2']:
             return {
-                'type': 'Presidential Transport',
+                'category': 'Presidential Transport',
                 'manufacturer': 'Boeing',
-                'model': 'VC-25A (747-200B)',
+                'model': 'VC-25A',
                 'operator': 'US Air Force',
-                'security': 'Top Secret'
+                'security': 'Top Secret',
+                'priority': 'Critical'
             }
         
         # Strategic bombers
-        if callsign.startswith(('BB', 'BONE')):
+        if any(x in callsign for x in ['BB', 'BONE', 'SPIRIT', 'BUFF']):
             return {
-                'type': 'Strategic Bomber',
-                'manufacturer': 'Rockwell',
-                'model': 'B-1B Lancer',
+                'category': 'Strategic Bomber',
+                'manufacturer': 'Northrop Grumman' if 'SPIRIT' in callsign else 'Rockwell',
+                'model': 'B-2 Spirit' if 'SPIRIT' in callsign else 'B-1B Lancer',
                 'operator': 'US Air Force',
-                'security': 'Secret'
+                'security': 'Secret',
+                'priority': 'High'
             }
         
-        # Transport aircraft
-        if callsign.startswith(('RCH', 'REACH')):
+        # Strategic transport
+        if any(x in callsign for x in ['RCH', 'REACH']):
             return {
-                'type': 'Strategic Transport',
+                'category': 'Strategic Transport',
                 'manufacturer': 'Boeing',
                 'model': 'C-17A Globemaster III',
                 'operator': 'US Air Force',
-                'security': 'Classified'
+                'security': 'Classified',
+                'priority': 'High'
             }
         
         # Tactical transport
-        if callsign.startswith(('C6', 'CNV', 'CONVOY')):
+        if any(x in callsign for x in ['C6', 'CNV', 'CONVOY']):
             return {
-                'type': 'Military Transport',
+                'category': 'Tactical Transport',
                 'manufacturer': 'Lockheed Martin',
                 'model': 'C-130J Super Hercules',
                 'operator': 'US Air Force',
-                'security': 'Classified'
+                'security': 'Classified',
+                'priority': 'Medium'
             }
         
         # Attack helicopters
-        if callsign.startswith('VOLT'):
+        if 'VOLT' in callsign:
             return {
-                'type': 'Attack Helicopter',
+                'category': 'Attack Helicopter',
                 'manufacturer': 'Boeing',
                 'model': 'AH-64 Apache',
                 'operator': 'US Army',
-                'security': 'Secret'
+                'security': 'Secret',
+                'priority': 'High'
             }
         
         # International military
-        if callsign.startswith('GAFTT'):
+        if 'GAFTT' in callsign:
             return {
-                'type': 'Military Transport',
+                'category': 'Military Transport',
                 'manufacturer': 'Airbus',
                 'model': 'A400M Atlas',
                 'operator': 'German Air Force',
-                'security': 'NATO Classified'
+                'security': 'NATO Classified',
+                'priority': 'Medium'
             }
         
         # Default military classification
         return {
-            'type': 'Military Operations',
+            'category': 'Military Operations',
             'manufacturer': 'Military Aircraft',
-            'model': 'Classified Aircraft',
+            'model': 'Classified',
             'operator': 'Armed Forces',
-            'security': 'Classified'
+            'security': 'Classified',
+            'priority': 'Medium'
         }
     
+    def get_flight_status(self, altitude: int, vertical_rate: int) -> tuple:
+        """Get flight status with emoji and color"""
+        alt = int(altitude) if altitude else 0
+        vr = int(vertical_rate) if vertical_rate else 0
+        
+        if alt < 1000:
+            if abs(vr) > 500:
+                return ("🛫 TAKEOFF" if vr > 0 else "🛬 LANDING", 0xff9500)
+            else:
+                return ("🚁 GROUND OPS", 0x808080)
+        elif alt < 5000:
+            if vr > 800:
+                return ("🛫 CLIMBING", 0x00ff00)
+            elif vr < -800:
+                return ("🛬 DESCENDING", 0xff6600)
+            else:
+                return ("✈️ LOW ALTITUDE", 0xffff00)
+        elif alt < 15000:
+            if abs(vr) > 500:
+                return ("🛫 CLIMBING" if vr > 0 else "🛬 DESCENDING", 0x00ff00 if vr > 0 else 0xff6600)
+            else:
+                return ("✈️ MID ALTITUDE", 0x4169e1)
+        elif alt < 25000:
+            return ("✈️ HIGH ALTITUDE", 0x1e90ff)
+        else:
+            return ("✈️ CRUISE ALTITUDE", 0x0066cc)
+    
     def create_aircraft_hash(self, aircraft: Dict) -> str:
-        """Create unique hash for aircraft to prevent duplicates"""
+        """Create unique identifier for deduplication"""
         icao24 = aircraft.get('icao24', '')
         callsign = aircraft.get('callsign', '')
-        lat = aircraft.get('latitude', 0)
-        lon = aircraft.get('longitude', 0)
         
-        # Primary: ICAO24 (unique aircraft identifier)
+        # Primary: ICAO24 (most reliable)
         if icao24:
             return f"icao_{icao24}"
         
-        # Secondary: Callsign + approximate position (1km grid)
-        if callsign and lat and lon:
-            grid_lat = round(float(lat), 2)  # ~1km precision
-            grid_lon = round(float(lon), 2)
-            return f"call_{callsign}_{grid_lat}_{grid_lon}"
+        # Secondary: Callsign + rough position
+        if callsign:
+            lat = aircraft.get('latitude', 0)
+            lon = aircraft.get('longitude', 0)
+            if lat and lon:
+                grid_lat = round(float(lat), 1)  # ~10km grid
+                grid_lon = round(float(lon), 1)
+                return f"call_{callsign}_{grid_lat}_{grid_lon}"
         
-        # Fallback: Position-based
-        if lat and lon:
-            return f"pos_{round(float(lat), 3)}_{round(float(lon), 3)}"
-        
-        return f"unknown_{hash(str(aircraft))}"
+        # Fallback
+        return f"fallback_{hash(str(aircraft))}"
     
-    async def get_premium_military_aircraft(self) -> List[Dict]:
-        """Get military aircraft from premium ADS-B Exchange API"""
+    async def get_adsb_exchange_data(self) -> List[Dict]:
+        """Get military aircraft from ADS-B Exchange Premium"""
         aircraft_list = []
         
         try:
             await self.create_session()
             
-            # ADS-B Exchange Premium endpoint
             headers = {
                 'X-RapidAPI-Key': os.getenv('ADSB_API_KEY'),
                 'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com'
@@ -212,15 +246,14 @@ class CleanMilitaryTracker:
             
             url = 'https://adsbexchange-com1.p.rapidapi.com/v2/mil/'
             
-            async with self.session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=15)) as response:
+            async with self.session.get(url, headers=headers) as response:
                 if response.status == 200:
                     data = await response.json()
                     raw_aircraft = data.get('ac', [])
                     
                     for aircraft in raw_aircraft:
                         if self.is_military_aircraft(aircraft):
-                            # Add required fields
-                            processed_aircraft = {
+                            processed = {
                                 'icao24': aircraft.get('hex', '').upper(),
                                 'callsign': aircraft.get('flight', '').strip(),
                                 'latitude': aircraft.get('lat'),
@@ -232,45 +265,98 @@ class CleanMilitaryTracker:
                                 'timestamp': datetime.now(timezone.utc),
                                 'source': 'ADS-B Exchange Premium'
                             }
-                            aircraft_list.append(processed_aircraft)
+                            aircraft_list.append(processed)
                     
-                    logger.info(f"Retrieved {len(aircraft_list)} military aircraft from ADS-B Exchange Premium")
+                    logger.info(f"ADS-B Exchange: {len(aircraft_list)} military aircraft")
                 else:
-                    logger.warning(f"ADS-B Exchange returned status {response.status}")
+                    logger.warning(f"ADS-B Exchange returned {response.status}")
                     
         except Exception as e:
-            logger.error(f"Error fetching premium aircraft data: {e}")
+            logger.error(f"ADS-B Exchange error: {e}")
         
         return aircraft_list
     
-    async def send_enhanced_notification(self, aircraft: Dict, channels: List):
-        """Send enhanced military aircraft notification"""
+    async def get_opensky_data(self) -> List[Dict]:
+        """Get military aircraft from OpenSky Network"""
+        aircraft_list = []
+        
         try:
-            classification = self.get_aircraft_classification(aircraft)
+            await self.create_session()
+            
+            url = 'https://opensky-network.org/api/states/all'
+            
+            # Use credentials if available
+            auth = None
+            if os.getenv('OPENSKY_USERNAME') and os.getenv('OPENSKY_PASSWORD'):
+                auth = aiohttp.BasicAuth(
+                    os.getenv('OPENSKY_USERNAME'),
+                    os.getenv('OPENSKY_PASSWORD')
+                )
+            
+            async with self.session.get(url, auth=auth) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    states = data.get('states', [])
+                    
+                    for state in states:
+                        if len(state) > 10:
+                            aircraft = {
+                                'icao24': state[0].strip().upper() if state[0] else '',
+                                'callsign': state[1].strip() if state[1] else '',
+                                'latitude': state[6],
+                                'longitude': state[5],
+                                'altitude': state[7] * 3.28084 if state[7] else 0,  # Convert to feet
+                                'vertical_rate': state[11] * 196.85 if state[11] else 0,  # Convert to ft/min
+                                'velocity': state[9] * 1.944 if state[9] else 0,  # Convert to knots
+                                'heading': state[10] if state[10] else 0,
+                                'timestamp': datetime.now(timezone.utc),
+                                'source': 'OpenSky Network'
+                            }
+                            
+                            if self.is_military_aircraft(aircraft):
+                                aircraft_list.append(aircraft)
+                    
+                    logger.info(f"OpenSky Network: {len(aircraft_list)} military aircraft")
+                else:
+                    logger.warning(f"OpenSky returned {response.status}")
+                    
+        except Exception as e:
+            logger.error(f"OpenSky error: {e}")
+        
+        return aircraft_list
+    
+    async def send_clean_notification(self, aircraft: Dict, channels: List):
+        """Send clean, professional military aircraft notification"""
+        try:
+            classification = self.classify_aircraft(aircraft)
             flight_status, status_color = self.get_flight_status(
                 aircraft.get('altitude', 0),
                 aircraft.get('vertical_rate', 0)
             )
             
-            # Create beautiful embed
+            # Create clean embed
             embed = discord.Embed(
-                title=f"🎯 MILITARY AIRCRAFT DETECTED",
+                title="🎯 MILITARY AIRCRAFT DETECTED",
                 description=f"**{classification['manufacturer']} {classification['model']}**",
                 color=status_color,
                 timestamp=aircraft.get('timestamp', datetime.now(timezone.utc))
             )
             
             # Flight information
+            callsign = aircraft.get('callsign', 'CLASSIFIED')
+            icao24 = aircraft.get('icao24', 'UNKNOWN')
+            operator = classification['operator']
+            
             embed.add_field(
-                name="✈️ Flight Information",
-                value=f"**Callsign:** {aircraft.get('callsign', 'CLASSIFIED')}\n"
-                      f"**ICAO24:** {aircraft.get('icao24', 'UNKNOWN')}\n"
-                      f"**Status:** {flight_status}\n"
-                      f"**Operator:** {classification['operator']}",
+                name="✈️ Aircraft Information",
+                value=f"**Callsign:** {callsign}\n"
+                      f"**ICAO24:** {icao24}\n"
+                      f"**Operator:** {operator}\n"
+                      f"**Status:** {flight_status}",
                 inline=True
             )
             
-            # Position and movement
+            # Position data
             lat = aircraft.get('latitude', 0)
             lon = aircraft.get('longitude', 0)
             alt = aircraft.get('altitude', 0)
@@ -280,26 +366,25 @@ class CleanMilitaryTracker:
             embed.add_field(
                 name="📍 Position & Movement",
                 value=f"**Coordinates:** {lat:.4f}, {lon:.4f}\n"
-                      f"**Altitude:** {alt:,} ft\n"
-                      f"**Speed:** {speed} kts\n"
-                      f"**Heading:** {heading}°",
+                      f"**Altitude:** {alt:,.0f} ft\n"
+                      f"**Speed:** {speed:.0f} kts\n"
+                      f"**Heading:** {heading:.0f}°",
                 inline=True
             )
             
-            # Mission classification
+            # Mission details
             embed.add_field(
                 name="🛡️ Mission Classification",
-                value=f"**Operation:** {classification['type']}\n"
+                value=f"**Category:** {classification['category']}\n"
                       f"**Security:** {classification['security']}\n"
-                      f"**Aircraft Type:** Military\n"
-                      f"**Priority:** High",
+                      f"**Priority:** {classification['priority']}\n"
+                      f"**Source:** {aircraft.get('source', 'Unknown')}",
                 inline=True
             )
             
-            # Set thumbnail and footer
-            embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/872042429472178211/1328948377810894858/military_icon.png")
+            # Set footer
             embed.set_footer(
-                text=f"Clean Military Tracker • {aircraft.get('source', 'Unknown')}",
+                text="Clean Military Tracker • Authenticated Data Sources",
                 icon_url="https://cdn.discordapp.com/attachments/872042429472178211/1328948377810894858/military_icon.png"
             )
             
@@ -308,13 +393,13 @@ class CleanMilitaryTracker:
                 await channel.send(embed=embed)
                 await asyncio.sleep(1)  # Rate limiting
             
-            logger.info(f"Sent enhanced notification for {aircraft.get('callsign', 'CLASSIFIED')} to both channels")
+            logger.info(f"Clean notification sent: {callsign} ({classification['category']})")
             
         except Exception as e:
-            logger.error(f"Error sending enhanced notification: {e}")
+            logger.error(f"Notification error: {e}")
     
-    async def monitor_clean_military(self):
-        """Main monitoring loop with deduplication"""
+    async def monitor_military_aircraft(self):
+        """Main monitoring loop with clean data processing"""
         logger.info("🎯 Starting Clean Military Aircraft Monitoring")
         
         intents = discord.Intents.default()
@@ -340,51 +425,58 @@ class CleanMilitaryTracker:
             
             while True:
                 try:
-                    logger.info("🔍 Scanning for military aircraft...")
+                    logger.info("🔍 Scanning all authenticated sources...")
                     
-                    # Get fresh aircraft data
-                    aircraft_list = await self.get_premium_military_aircraft()
+                    # Collect from all sources
+                    all_aircraft = []
                     
-                    # Remove duplicates and old aircraft
+                    # ADS-B Exchange Premium
+                    adsb_aircraft = await self.get_adsb_exchange_data()
+                    all_aircraft.extend(adsb_aircraft)
+                    
+                    # OpenSky Network
+                    opensky_aircraft = await self.get_opensky_data()
+                    all_aircraft.extend(opensky_aircraft)
+                    
+                    # Deduplicate aircraft
                     current_time = datetime.now(timezone.utc)
-                    deduplicated_aircraft = {}
+                    unique_aircraft = {}
                     
-                    for aircraft in aircraft_list:
+                    for aircraft in all_aircraft:
                         aircraft_hash = self.create_aircraft_hash(aircraft)
                         
-                        # Skip if we've seen this aircraft recently (within 10 minutes)
+                        # Check if we've seen this aircraft recently (within 10 minutes)
                         if aircraft_hash in self.detected_aircraft:
-                            last_seen = self.detected_aircraft[aircraft_hash].get('last_seen')
-                            if last_seen and (current_time - last_seen).seconds < 600:
+                            last_seen = self.detected_aircraft[aircraft_hash]
+                            if (current_time - last_seen).seconds < 600:
                                 continue
                         
-                        # Update or add aircraft
-                        aircraft['last_seen'] = current_time
-                        self.detected_aircraft[aircraft_hash] = aircraft
-                        deduplicated_aircraft[aircraft_hash] = aircraft
+                        # Update tracking
+                        self.detected_aircraft[aircraft_hash] = current_time
+                        unique_aircraft[aircraft_hash] = aircraft
                     
-                    # Clean up old aircraft (older than 1 hour)
+                    # Clean up old entries (older than 1 hour)
                     cutoff_time = current_time - timedelta(hours=1)
                     self.detected_aircraft = {
                         k: v for k, v in self.detected_aircraft.items()
-                        if v.get('last_seen', cutoff_time) > cutoff_time
+                        if v > cutoff_time
                     }
                     
-                    # Send notifications for new/updated aircraft
-                    unique_aircraft = list(deduplicated_aircraft.values())
+                    # Send notifications for unique aircraft
+                    unique_list = list(unique_aircraft.values())
                     
-                    if unique_aircraft:
-                        logger.info(f"🎯 Detected {len(unique_aircraft)} unique military aircraft")
+                    if unique_list:
+                        logger.info(f"🎯 Detected {len(unique_list)} unique military aircraft")
                         
-                        # Limit to 25 notifications per cycle
-                        for aircraft in unique_aircraft[:25]:
-                            await self.send_enhanced_notification(aircraft, channels)
-                            await asyncio.sleep(2)  # Rate limiting between notifications
+                        # Limit to 20 notifications per cycle to prevent spam
+                        for aircraft in unique_list[:20]:
+                            await self.send_clean_notification(aircraft, channels)
+                            await asyncio.sleep(3)  # Rate limiting between notifications
                     else:
                         logger.info("ℹ️ No new military aircraft detected")
                     
                 except Exception as e:
-                    logger.error(f"Error in military monitoring: {e}")
+                    logger.error(f"Monitoring error: {e}")
                 
                 # Wait 2 minutes before next scan
                 logger.info("⏳ Waiting 2 minutes for next scan...")
@@ -399,7 +491,7 @@ class CleanMilitaryTracker:
 
 async def main():
     tracker = CleanMilitaryTracker()
-    await tracker.monitor_clean_military()
+    await tracker.monitor_military_aircraft()
 
 if __name__ == "__main__":
     asyncio.run(main())
