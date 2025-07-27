@@ -163,10 +163,12 @@ class ServerDescriptionRotator:
             
             # Move to next language
             self.current_language_index = (self.current_language_index + 1) % len(self.translated_messages)
+            self.save_state()
             
             # Log next language
             next_translation = self.translated_messages[self.current_language_index]
             logger.info(f"⏳ Next update in 10 minutes - {next_translation['language']} ({next_translation['code']})")
+            logger.info(f"🔢 Current index: {self.current_language_index}/{len(self.translated_messages)-1}")
             
         except discord.Forbidden:
             logger.error("❌ Bot lacks permission to edit server description")
@@ -180,6 +182,17 @@ class ServerDescriptionRotator:
         """Wait until the bot is ready before starting the loop"""
         await self.client.wait_until_ready()
         
+        # Load saved state if exists
+        try:
+            with open('description_state.txt', 'r') as f:
+                saved_index = int(f.read().strip())
+                if 0 <= saved_index < len(self.translated_messages):
+                    self.current_language_index = saved_index
+                    logger.info(f"📁 Loaded saved language index: {saved_index}")
+        except (FileNotFoundError, ValueError):
+            logger.info("📁 No saved state found, starting with English")
+            self.current_language_index = 0
+        
         # Initial description update
         try:
             guild = self.client.get_guild(self.guild_id)
@@ -188,10 +201,20 @@ class ServerDescriptionRotator:
                 await guild.edit(description=current_translation["message"])
                 logger.info(f"🚀 Initial description set to {current_translation['language']}")
                 
-                # Move to next for the first rotation
+                # Move to next for the first rotation and save state
                 self.current_language_index = (self.current_language_index + 1) % len(self.translated_messages)
+                self.save_state()
         except Exception as e:
             logger.error(f"Error setting initial description: {e}")
+    
+    def save_state(self):
+        """Save current rotation state to file"""
+        try:
+            with open('description_state.txt', 'w') as f:
+                f.write(str(self.current_language_index))
+            logger.info(f"💾 Saved state: index {self.current_language_index}")
+        except Exception as e:
+            logger.error(f"Error saving state: {e}")
     
     def get_status_report(self) -> Dict:
         """Get current status of description rotation"""
