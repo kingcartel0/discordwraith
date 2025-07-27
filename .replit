@@ -22,10 +22,6 @@ args = "City Monitor System"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Clean Military Tracker"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "Comprehensive Transponder Tracker"
 
 [[workflows.workflow.tasks]]
@@ -64,14 +60,6 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 fix_city_monitor_system.py"
-
-[[workflows.workflow]]
-name = "Clean Military Tracker"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 clean_military_tracker.py"
 
 [[workflows.workflow]]
 name = "Comprehensive Transponder Tracker"
