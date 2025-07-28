@@ -148,15 +148,30 @@ class ServerDescriptionRotator:
                 return
             
             # Check if bot has permissions to modify server
-            if not guild.me.guild_permissions.manage_guild:
+            bot_perms = guild.me.guild_permissions
+            logger.info(f"🔍 Bot permissions: manage_guild={bot_perms.manage_guild}, administrator={bot_perms.administrator}")
+            
+            if not bot_perms.manage_guild and not bot_perms.administrator:
                 logger.error("❌ Bot lacks 'Manage Server' permission to change description")
+                logger.error(f"❌ Current permissions: {bot_perms}")
                 return
             
             # Get current translation
             current_translation = self.translated_messages[self.current_language_index]
             
-            # Update server description
-            await guild.edit(description=current_translation["message"])
+            # Log before attempting update
+            logger.info(f"🔄 Attempting to update description to: {current_translation['message']}")
+            
+            # Update server description with enhanced error handling
+            try:
+                await guild.edit(description=current_translation["message"])
+                logger.info("✅ Description update successful")
+            except discord.Forbidden as e:
+                logger.error(f"❌ Forbidden error: {e} - Bot may lack permission despite having manage_guild")
+                return
+            except discord.HTTPException as e:
+                logger.error(f"❌ HTTP error during description update: {e}")
+                return
             
             logger.info(f"🌍 Updated server description to {current_translation['language']} ({current_translation['code']})")
             logger.info(f"📝 Description: {current_translation['message'][:100]}...")
@@ -193,19 +208,29 @@ class ServerDescriptionRotator:
             logger.info("📁 No saved state found, starting with English")
             self.current_language_index = 0
         
-        # Initial description update
+        # Initial description update with enhanced logging
         try:
             guild = self.client.get_guild(self.guild_id)
-            if guild and guild.me.guild_permissions.manage_guild:
-                current_translation = self.translated_messages[self.current_language_index]
-                await guild.edit(description=current_translation["message"])
-                logger.info(f"🚀 Initial description set to {current_translation['language']}")
+            if guild:
+                bot_perms = guild.me.guild_permissions
+                logger.info(f"🔍 Initial check - manage_guild={bot_perms.manage_guild}, administrator={bot_perms.administrator}")
                 
-                # Move to next for the first rotation and save state
-                self.current_language_index = (self.current_language_index + 1) % len(self.translated_messages)
-                self.save_state()
+                if bot_perms.manage_guild or bot_perms.administrator:
+                    current_translation = self.translated_messages[self.current_language_index]
+                    logger.info(f"🔄 Setting initial description to: {current_translation['message']}")
+                    await guild.edit(description=current_translation["message"])
+                    logger.info(f"🚀 Initial description set to {current_translation['language']}")
+                    
+                    # Move to next for the first rotation and save state
+                    self.current_language_index = (self.current_language_index + 1) % len(self.translated_messages)
+                    self.save_state()
+                else:
+                    logger.error("❌ Bot lacks permission for initial description update")
+            else:
+                logger.error("❌ Guild not found for initial description update")
         except Exception as e:
-            logger.error(f"Error setting initial description: {e}")
+            logger.error(f"❌ Error setting initial description: {e}")
+            logger.error(f"❌ Exception type: {type(e).__name__}")
     
     def save_state(self):
         """Save current rotation state to file"""
