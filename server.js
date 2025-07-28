@@ -3624,35 +3624,10 @@ const server = app.listen(PORT, '0.0.0.0', () => {
   console.log('🎰 STAKE.COM STYLE LOOTBOX SYSTEM INITIALIZED 🎰');
   console.log('🚀 CARTEL ELITE CASES READY FOR PREMIUM GAMBLING 🚀');
   
-  // Start Discord bots and services for deployment
+  // Discord bots are managed by Replit Workflows for deployment stability
   if (process.env.NODE_ENV === 'production') {
-    console.log('🚀 Starting Discord bots and services for deployment...');
-    
-    // Start the modular bot system
-    const modularbBot = spawn('python3', ['modular_system_manager.py'], {
-      detached: true,
-      stdio: 'inherit'
-    });
-    modularbBot.unref();
-    console.log('✅ Started Modular Bot System');
-    
-    // Start the enhanced military tracker
-    const militaryTracker = spawn('python3', ['enhanced_military_tracker.py'], {
-      detached: true,
-      stdio: 'inherit'
-    });
-    militaryTracker.unref();
-    console.log('✅ Started Enhanced Military Tracker');
-    
-    // Start the active update tracker
-    const updateTracker = spawn('python3', ['active_update_tracker.py'], {
-      detached: true,
-      stdio: 'inherit'
-    });
-    updateTracker.unref();
-    console.log('✅ Started Active Update Tracker');
-    
-    console.log('🎯 All Discord services started successfully');
+    console.log('🚀 Discord bots managed by Replit Workflows for maximum deployment stability');
+    console.log('🎯 Web server running - Discord services handled separately');
   }
   
   // Force port binding confirmation
