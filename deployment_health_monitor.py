@@ -180,13 +180,10 @@ async def main():
     
     monitor = DeploymentHealthMonitor()
     
-    # Initial startup - ensure all services are running
-    logger.info("🚀 Performing initial service startup check...")
-    for script_name in monitor.services.keys():
-        is_running, _ = monitor.check_service_running(script_name)
-        if not is_running:
-            logger.info(f"Starting {script_name}...")
-            monitor.start_service(script_name)
+    # Discord bots managed by Replit Workflows - this monitor is DISABLED for deployment stability
+    logger.info("🚀 Health monitor disabled - Discord bots managed by Replit Workflows")
+    logger.info("🎯 This prevents conflicts and ensures deployment stability")
+    return  # Exit immediately to prevent conflicts
     
     # Start monitoring
     await monitor.monitor_services()

@@ -1,31 +1,20 @@
 #!/bin/bash
 
-# Deployment Launcher - Ensures all critical systems start on deployment
-echo "🚀 Starting CARTEL deployment launcher..."
+# Deployment Launcher - UNIFIED deployment system for stability
+echo "🚀 Starting CARTEL UNIFIED deployment launcher..."
 
 # Export environment variables for child processes
 export NODE_ENV=production
 export PORT=5000
 
-# Function to start a service in background
-start_service() {
-    local service_name="$1"
-    local command="$2"
-    echo "📡 Starting $service_name..."
-    nohup $command > "/tmp/${service_name}.log" 2>&1 &
-    local pid=$!
-    echo "✅ $service_name started with PID $pid"
-    echo $pid > "/tmp/${service_name}.pid"
-}
+# Kill any existing processes to prevent conflicts
+echo "🧹 Cleaning up existing processes..."
+pkill -f "python3.*\.py" 2>/dev/null || true
+pkill -f "node.*server\.js" 2>/dev/null || true
+sleep 3
 
-# Start health monitor first
-echo "🔍 Starting deployment health monitor..."
-python3 deployment_health_monitor.py &
-HEALTH_PID=$!
-echo "✅ Health monitor started with PID $HEALTH_PID"
-
-# Start web server
-echo "🌐 Starting web server..."
+# Start ONLY the web server - Discord bots handled by Replit Workflows
+echo "🌐 Starting web server (Discord bots managed by Replit Workflows)..."
 node server.js &
 WEB_PID=$!
 echo "✅ Web server started with PID $WEB_PID"
