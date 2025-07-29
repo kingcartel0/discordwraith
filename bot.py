@@ -879,34 +879,65 @@ async def check_feature_enabled(interaction: discord.Interaction) -> bool:
 
     return True
 
-# Import all sophisticated command modules
-from utils.leaderboard_commands import LeaderboardCommands
-from utils.sticky_message_commands import StickyMessageCommands
-from utils.lootbox_commands import LootboxCommands
-from utils.casino_views import CasinoViews
-from utils.crypto_wallet_views import CryptoWalletViews
-from utils.crypto_gifting_views import CryptoGiftingViews
-from utils.aqw_views import AQWViews
-from utils.minecraft_realm_views import MinecraftRealmViews
-from utils.feature_management_views import FeatureManagementViews
-from utils.currency_config_views import CurrencyConfigViews
-from utils.discovery_manager_views import DiscoveryManagerViews
-
-# Initialize all command handlers
-leaderboard_commands = LeaderboardCommands(bot)
-sticky_commands = StickyMessageCommands(bot)
-lootbox_commands = LootboxCommands(bot)
-casino_views = CasinoViews(bot)
-crypto_wallet_views = CryptoWalletViews(bot)
-crypto_gifting_views = CryptoGiftingViews(bot)
-aqw_views = AQWViews(bot)
-minecraft_views = MinecraftRealmViews(bot)
-feature_views = FeatureManagementViews(bot)
-currency_views = CurrencyConfigViews(bot)
-discovery_views = DiscoveryManagerViews(bot)
-
-# Remove placeholder commands - they will be registered by the imported modules
-# The sophisticated implementations are now properly loaded above
+# Initialize sophisticated command systems
+async def initialize_sophisticated_commands():
+    """Initialize and register all sophisticated command systems"""
+    try:
+        logger.info("🎰 Initializing sophisticated command systems...")
+        
+        # Initialize lootbox system with advanced features
+        from utils.lootbox_system import LootboxSystem
+        from utils.lootbox_commands import setup_lootbox_commands
+        global lootbox_system
+        lootbox_system = LootboxSystem(bot)
+        await setup_lootbox_commands(bot, lootbox_system)
+        logger.info("✅ Advanced lootbox system with 6 rarity tiers registered")
+        
+        # Initialize casino system 
+        from utils.casino_system import casino_system
+        from utils.casino_commands import setup_casino_commands
+        await setup_casino_commands(bot, casino_system)
+        logger.info("✅ Sophisticated casino system with real crypto registered")
+        
+        # Initialize coinflip system
+        from utils.coinflip_commands import setup_coinflip_commands
+        await setup_coinflip_commands(bot, coinflip_system)
+        logger.info("✅ Advanced coinflip system registered")
+        
+        # Initialize AQW search system
+        from utils.aqw_commands import setup_aqw_commands
+        await setup_aqw_commands(bot, aqw_indexer)
+        logger.info("✅ AQW search system registered")
+        
+        # Initialize crypto wallet system
+        from utils.crypto_wallet_commands import setup_crypto_wallet_commands
+        await setup_crypto_wallet_commands(bot)
+        logger.info("✅ Cryptocurrency wallet system registered")
+        
+        # Initialize leaderboard system
+        from utils.leaderboard_commands import setup_leaderboard_commands
+        await setup_leaderboard_commands(bot, leaderboard_system)
+        logger.info("✅ Advanced leaderboard system registered")
+        
+        # Initialize sticky message system
+        from utils.sticky_commands import setup_sticky_commands
+        await setup_sticky_commands(bot)
+        logger.info("✅ Sticky message system registered")
+        
+        # Initialize feature management
+        from utils.feature_management_commands import setup_feature_commands
+        await setup_feature_commands(bot, feature_manager)
+        logger.info("✅ Feature management system registered")
+        
+        # Count total registered commands
+        total_commands = len(bot.tree.get_commands())
+        logger.info(f"🎯 Total sophisticated commands registered: {total_commands}")
+        
+        return True
+        
+    except Exception as e:
+        logger.error(f"❌ Error initializing sophisticated commands: {e}")
+        return False
 
 @bot.event
 async def on_ready():
@@ -916,16 +947,8 @@ async def on_ready():
     logger.info(f'{bot.user} has connected to Discord!')
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
 
-    # Initialize all sophisticated systems
-    await lootbox_commands.setup()
-    await casino_views.setup()
-    await crypto_wallet_views.setup()
-    await crypto_gifting_views.setup()
-    await aqw_views.setup()
-    await minecraft_views.setup()
-    await feature_views.setup()
-    await currency_views.setup()
-    await discovery_views.setup()
+    # Initialize all sophisticated command systems
+    await initialize_sophisticated_commands()
 
     # Check command registration and sync if needed
     try:
