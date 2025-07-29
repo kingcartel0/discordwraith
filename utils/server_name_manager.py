@@ -575,6 +575,11 @@ class ServerNameManager:
                 logger.error("❌ Bot reference missing - cannot start rotation")
                 return False
 
+            # Set active flags FIRST
+            self.rotation_active = True
+            self.price_refresh_active = True
+            logger.info("✅ Rotation flags set to active")
+
             # Start rotation task
             if not hasattr(self, 'rotation_task') or self.rotation_task is None or self.rotation_task.done():
                 self.rotation_task = asyncio.create_task(self.rotation_loop())
@@ -591,6 +596,10 @@ class ServerNameManager:
 
             # Verify guilds with rotation enabled
             await self.verify_rotation_setup()
+
+            # Force an immediate rotation check
+            logger.info("🔄 Performing immediate rotation check...")
+            await self.check_and_rotate_names()
 
             logger.info("✅ Server name rotation and price refresh systems started successfully")
             return True
@@ -716,16 +725,19 @@ class ServerNameManager:
 
     async def rotation_loop(self):
         """Main rotation loop with precise timing checks"""
+        logger.info("🔄 Starting rotation loop...")
         while self.rotation_active:
             try:
+                logger.info("🔄 Executing rotation check cycle...")
                 await self.check_and_rotate_names()
 
                 # Calculate optimal sleep time based on next rotation
                 next_sleep = await self.calculate_next_check_interval()
-                logger.debug(f"Next rotation check in {next_sleep}s")
+                logger.info(f"Next rotation check in {next_sleep}s")
 
                 await asyncio.sleep(next_sleep)
             except asyncio.CancelledError:
+                logger.info("🔄 Rotation loop cancelled")
                 break
             except Exception as e:
                 logger.error(f"Error in name rotation loop: {e}")
@@ -745,11 +757,14 @@ class ServerNameManager:
 
     async def price_refresh_loop(self):
         """Price refresh loop that updates server names with current prices"""
+        logger.info("💰 Starting price refresh loop...")
         while self.price_refresh_active:
             try:
+                logger.debug("💰 Executing price refresh check cycle...")
                 await self.check_and_refresh_prices()
                 await asyncio.sleep(60)  # Check every 1 minute to detect small intervals
             except asyncio.CancelledError:
+                logger.info("💰 Price refresh loop cancelled")
                 break
             except Exception as e:
                 logger.error(f"Error in price refresh loop: {e}")
