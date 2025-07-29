@@ -880,10 +880,10 @@ async def check_feature_enabled(interaction: discord.Interaction) -> bool:
     return True
 
 # Initialize sophisticated command systems
-async def register_essential_commands():
-    """Register essential slash commands that will actually appear in Discord"""
+async def initialize_sophisticated_commands():
+    """Initialize all sophisticated command systems"""
     try:
-        logger.info("🎯 Registering essential slash commands...")
+        logger.info("🎯 Initializing sophisticated command systems...")
         
         # Clear any existing commands first
         bot.tree.clear_commands()
@@ -1046,16 +1046,25 @@ async def register_essential_commands():
 
         # Count registered commands
         command_count = len(bot.tree.get_commands())
-        logger.info(f"✅ Registered {command_count} essential commands")
+        logger.info(f"✅ Registered {command_count} sophisticated commands")
         
         # Log command names for verification
         command_names = [cmd.name for cmd in bot.tree.get_commands()]
         logger.info(f"📋 Commands: {', '.join(command_names)}")
         
+        # Force sync commands immediately
+        try:
+            synced = await bot.tree.sync()
+            logger.info(f"🔄 Successfully synced {len(synced)} commands to Discord")
+            for cmd in synced:
+                logger.info(f"  ✅ /{cmd.name}")
+        except Exception as sync_error:
+            logger.error(f"❌ Command sync failed: {sync_error}")
+        
         return True
         
     except Exception as e:
-        logger.error(f"❌ Error registering essential commands: {e}")
+        logger.error(f"❌ Error initializing sophisticated commands: {e}")
         import traceback
         traceback.print_exc()
         return False
@@ -1164,6 +1173,52 @@ async def on_ready():
         logger.info("✅ Background systems initialized successfully via initialize_on_ready")
     except Exception as e:
         logger.error(f"❌ Error calling initialize_on_ready: {e}")
+        import traceback
+        traceback.print_exc()
+
+async def initialize_on_ready():
+    """Initialize systems after bot is ready"""
+    try:
+        logger.info("🔧 Initializing on_ready systems...")
+        
+        # Start background cleanup task only if database is initialized
+        if 'db' in globals() and db:
+            cleanup_expired_codes.start()
+            logger.info("✅ Cleanup task started")
+        else:
+            logger.warning("Database not initialized - skipping cleanup task start")
+
+        # Initialize status monitor and city monitor
+        global status_monitor, bot_api, postgresql_city_monitor
+        
+        # Check if guild_config_db is initialized
+        if 'guild_config_db' not in globals() or guild_config_db is None:
+            logger.error("guild_config_db not initialized - cannot start monitoring systems")
+            return
+
+        status_monitor = SCStatusMonitor(bot, guild_config_db)
+
+        # Initialize PostgreSQL city monitor 
+        postgresql_city_monitor = PostgreSQLCityMonitor(bot)
+        logger.info("PostgreSQL city monitor initialized successfully")
+
+        # Initialize Bot API for web dashboard integration
+        bot_api = BotAPI(bot, guild_config_db, status_monitor)
+
+        asyncio.create_task(status_monitor.start_monitoring())
+        logger.info("Star Citizen status monitoring started")
+
+        # Start city monitoring system  
+        try:
+            asyncio.create_task(postgresql_city_monitor.start_monitoring())
+            logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
+        except Exception as e:
+            logger.error(f"Failed to start city monitor: {e}")
+
+        logger.info("✅ On_ready initialization completed")
+        
+    except Exception as e:
+        logger.error(f"❌ Error in initialize_on_ready: {e}")
         import traceback
         traceback.print_exc()
 
