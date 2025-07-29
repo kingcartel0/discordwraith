@@ -1566,3 +1566,8 @@ class ServerNameManager:
 
                 return success
             else:
+                logger.error("Guild config database not available")
+                return False
+        except Exception as e:
+            logger.error(f"Error adding server name: {e}")
+            return False
