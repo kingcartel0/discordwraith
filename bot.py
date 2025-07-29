@@ -885,50 +885,259 @@ async def initialize_sophisticated_commands():
     try:
         logger.info("🎰 Initializing sophisticated command systems...")
         
-        # Initialize lootbox system with advanced features
-        from utils.lootbox_system import LootboxSystem
-        from utils.lootbox_commands import setup_lootbox_commands
-        global lootbox_system
-        lootbox_system = LootboxSystem(bot)
-        await setup_lootbox_commands(bot, lootbox_system)
-        logger.info("✅ Advanced lootbox system with 6 rarity tiers registered")
-        
-        # Initialize casino system 
-        from utils.casino_system import casino_system
-        from utils.casino_commands import setup_casino_commands
-        await setup_casino_commands(bot, casino_system)
-        logger.info("✅ Sophisticated casino system with real crypto registered")
-        
-        # Initialize coinflip system
-        from utils.coinflip_commands import setup_coinflip_commands
-        await setup_coinflip_commands(bot, coinflip_system)
-        logger.info("✅ Advanced coinflip system registered")
-        
-        # Initialize AQW search system
-        from utils.aqw_commands import setup_aqw_commands
-        await setup_aqw_commands(bot, aqw_indexer)
-        logger.info("✅ AQW search system registered")
-        
-        # Initialize crypto wallet system
-        from utils.crypto_wallet_commands import setup_crypto_wallet_commands
-        await setup_crypto_wallet_commands(bot)
-        logger.info("✅ Cryptocurrency wallet system registered")
-        
-        # Initialize leaderboard system
-        from utils.leaderboard_commands import setup_leaderboard_commands
-        await setup_leaderboard_commands(bot, leaderboard_system)
-        logger.info("✅ Advanced leaderboard system registered")
-        
-        # Initialize sticky message system
-        from utils.sticky_commands import setup_sticky_commands
-        await setup_sticky_commands(bot)
-        logger.info("✅ Sticky message system registered")
-        
-        # Initialize feature management
-        from utils.feature_management_commands import setup_feature_commands
-        await setup_feature_commands(bot, feature_manager)
-        logger.info("✅ Feature management system registered")
-        
+        # Register Star Citizen verification and profile commands
+        @bot.tree.command(name="verify", description="🚀 Verify your Star Citizen account with RSI handle")
+        @app_commands.describe(handle="Your RSI handle/username")
+        async def verify_command(interaction: discord.Interaction, handle: str):
+            """Start RSI verification process"""
+            if not verifier:
+                await interaction.response.send_message("❌ Verification system not available", ephemeral=True)
+                return
+            await verifier.start_verification(interaction, handle)
+
+        @bot.tree.command(name="profile", description="👤 View Star Citizen profile information")
+        @app_commands.describe(user="User to view profile for (optional)")
+        async def profile_command(interaction: discord.Interaction, user: discord.User = None):
+            """View Star Citizen profile"""
+            target_user = user or interaction.user
+            if not verifier:
+                await interaction.response.send_message("❌ Profile system not available", ephemeral=True)
+                return
+            await verifier.show_profile(interaction, target_user)
+
+        # Register lootbox commands
+        @bot.tree.command(name="lootbox", description="🎁 Advanced lootbox system with AI artwork and 6 rarity tiers")
+        @app_commands.describe(
+            action="Choose what to do with lootboxes",
+            lootbox_name="Specific lootbox to open (optional)",
+            amount="Number of boxes to open (1-10)"
+        )
+        @app_commands.choices(action=[
+            app_commands.Choice(name="🎁 Open Lootbox", value="open"),
+            app_commands.Choice(name="📋 List Available", value="list"),
+            app_commands.Choice(name="📊 View History", value="history"),
+            app_commands.Choice(name="⚙️ Admin Panel", value="admin"),
+            app_commands.Choice(name="🎨 Prize Gallery", value="gallery")
+        ])
+        async def lootbox_command(interaction: discord.Interaction, action: app_commands.Choice[str], lootbox_name: str = None, amount: int = 1):
+            """Advanced lootbox system"""
+            try:
+                from utils.lootbox_commands import LootboxCommands
+                lootbox_handler = LootboxCommands(bot)
+                await lootbox_handler.lootbox(interaction, action.value, lootbox_name)
+            except Exception as e:
+                logger.error(f"Lootbox command error: {e}")
+                await interaction.response.send_message("❌ Error with lootbox system", ephemeral=True)
+
+        # Register casino commands  
+        @bot.tree.command(name="casino", description="🎰 Advanced casino with real cryptocurrency and multiple games")
+        @app_commands.describe(
+            game="Choose a casino game",
+            mode="Currency mode for betting"
+        )
+        @app_commands.choices(
+            game=[
+                app_commands.Choice(name="🎰 Slots", value="slots"),
+                app_commands.Choice(name="🃏 Blackjack", value="blackjack"),
+                app_commands.Choice(name="🎲 Dice", value="dice"),
+                app_commands.Choice(name="🎯 Roulette", value="roulette"),
+                app_commands.Choice(name="💰 Crash", value="crash")
+            ],
+            mode=[
+                app_commands.Choice(name="💰 Fake Currency", value="fake"),
+                app_commands.Choice(name="₿ Real Cryptocurrency", value="real")
+            ]
+        )
+        async def casino_command(interaction: discord.Interaction, game: app_commands.Choice[str], mode: app_commands.Choice[str]):
+            """Advanced casino system"""
+            try:
+                from utils.casino_system import casino_system
+                await casino_system.start_game(interaction, game.value, mode.value)
+            except Exception as e:
+                logger.error(f"Casino command error: {e}")
+                await interaction.response.send_message("❌ Error with casino system", ephemeral=True)
+
+        # Register coinflip commands
+        @bot.tree.command(name="coinflip", description="🪙 Advanced coinflip with player challenges and real crypto")
+        @app_commands.describe(
+            mode="Currency mode for the coinflip",
+            opponent="Challenge another player",
+            amount="Amount to bet",
+            choice="Your choice (heads/tails)"
+        )
+        @app_commands.choices(
+            mode=[
+                app_commands.Choice(name="💰 Fake Currency", value="fake"),
+                app_commands.Choice(name="₿ Real Cryptocurrency", value="real")
+            ],
+            choice=[
+                app_commands.Choice(name="🔵 Heads", value="heads"),
+                app_commands.Choice(name="🔴 Tails", value="tails")
+            ]
+        )
+        async def coinflip_command(interaction: discord.Interaction, mode: app_commands.Choice[str], opponent: discord.User = None, amount: float = 0, choice: app_commands.Choice[str] = None):
+            """Advanced coinflip system"""
+            try:
+                if coinflip_system:
+                    await coinflip_system.start_coinflip(interaction, mode.value, opponent, amount, choice.value if choice else None)
+                else:
+                    await interaction.response.send_message("❌ Coinflip system not available", ephemeral=True)
+            except Exception as e:
+                logger.error(f"Coinflip command error: {e}")
+                await interaction.response.send_message("❌ Error with coinflip system", ephemeral=True)
+
+        # Register balance commands
+        @bot.tree.command(name="balance", description="💰 View your cryptocurrency and fake currency balance")
+        @app_commands.describe(currency="Currency to check balance for")
+        @app_commands.choices(currency=[
+            app_commands.Choice(name="💰 Fake Currency", value="fake"),
+            app_commands.Choice(name="₿ Bitcoin", value="btc"),
+            app_commands.Choice(name="Ξ Ethereum", value="eth")
+        ])
+        async def balance_command(interaction: discord.Interaction, currency: app_commands.Choice[str] = None):
+            """Check balance"""
+            try:
+                if currency and currency.value == "fake":
+                    from utils.fake_currency_system import fake_currency_system
+                    await fake_currency_system.show_balance(interaction)
+                else:
+                    from utils.crypto_wallet_system import CryptoWalletSystem
+                    crypto_system = CryptoWalletSystem()
+                    await crypto_system.show_balance(interaction, currency.value if currency else "all")
+            except Exception as e:
+                logger.error(f"Balance command error: {e}")
+                await interaction.response.send_message("❌ Error checking balance", ephemeral=True)
+
+        # Register leaderboard commands
+        @bot.tree.command(name="leaderboard", description="🏆 View server rankings and competitions")
+        @app_commands.describe(
+            category="Leaderboard category to view",
+            timeframe="Time period for rankings"
+        )
+        @app_commands.choices(
+            category=[
+                app_commands.Choice(name="🎰 Casino Winnings", value="casino"),
+                app_commands.Choice(name="🎁 Lootbox Opens", value="lootbox"),
+                app_commands.Choice(name="💰 Total Wealth", value="wealth"),
+                app_commands.Choice(name="⭐ Experience Points", value="xp")
+            ],
+            timeframe=[
+                app_commands.Choice(name="📅 Daily", value="daily"),
+                app_commands.Choice(name="📅 Weekly", value="weekly"),
+                app_commands.Choice(name="📅 Monthly", value="monthly"),
+                app_commands.Choice(name="📅 All Time", value="all")
+            ]
+        )
+        async def leaderboard_command(interaction: discord.Interaction, category: app_commands.Choice[str] = None, timeframe: app_commands.Choice[str] = None):
+            """View leaderboards"""
+            try:
+                if leaderboard_system:
+                    await leaderboard_system.show_leaderboard(interaction, category.value if category else "wealth", timeframe.value if timeframe else "weekly")
+                else:
+                    await interaction.response.send_message("❌ Leaderboard system not available", ephemeral=True)
+            except Exception as e:
+                logger.error(f"Leaderboard command error: {e}")
+                await interaction.response.send_message("❌ Error with leaderboard system", ephemeral=True)
+
+        # Register sticky message commands
+        @bot.tree.command(name="sticky", description="📌 Create a sticky message that reposts automatically")
+        @app_commands.describe(message="Message content to make sticky")
+        async def sticky_command(interaction: discord.Interaction, message: str):
+            """Create sticky message"""
+            try:
+                from utils.sticky_message_system import StickyMessageSystem
+                sticky_system = StickyMessageSystem(bot)
+                await sticky_system.create_sticky(interaction, message)
+            except Exception as e:
+                logger.error(f"Sticky command error: {e}")
+                await interaction.response.send_message("❌ Error with sticky system", ephemeral=True)
+
+        @bot.tree.command(name="unsticky", description="🗑️ Remove sticky message from current channel")
+        async def unsticky_command(interaction: discord.Interaction):
+            """Remove sticky message"""
+            try:
+                from utils.sticky_message_system import StickyMessageSystem
+                sticky_system = StickyMessageSystem(bot)
+                await sticky_system.remove_sticky(interaction)
+            except Exception as e:
+                logger.error(f"Unsticky command error: {e}")
+                await interaction.response.send_message("❌ Error removing sticky", ephemeral=True)
+
+        # Register ticket commands
+        @bot.tree.command(name="ticket-panel", description="🎫 Create a ticket panel for user support")
+        @app_commands.describe(
+            title="Panel title",
+            description="Panel description",
+            require_verification="Require RSI verification"
+        )
+        async def ticket_panel_command(interaction: discord.Interaction, title: str = "Support Tickets", description: str = "Click to create a support ticket", require_verification: bool = False):
+            """Create ticket panel"""
+            try:
+                if ticket_system:
+                    await ticket_system.create_panel(interaction, title, description, require_verification)
+                else:
+                    await interaction.response.send_message("❌ Ticket system not available", ephemeral=True)
+            except Exception as e:
+                logger.error(f"Ticket panel command error: {e}")
+                await interaction.response.send_message("❌ Error creating ticket panel", ephemeral=True)
+
+        # Register status and utility commands
+        @bot.tree.command(name="status", description="📊 Check Star Citizen server status")
+        async def status_command(interaction: discord.Interaction):
+            """Check SC status"""
+            try:
+                if status_monitor:
+                    await status_monitor.show_status(interaction)
+                else:
+                    await interaction.response.send_message("❌ Status monitor not available", ephemeral=True)
+            except Exception as e:
+                logger.error(f"Status command error: {e}")
+                await interaction.response.send_message("❌ Error checking status", ephemeral=True)
+
+        @bot.tree.command(name="ping", description="🏓 Check if the bot is responding")
+        async def ping_command(interaction: discord.Interaction):
+            """Ping command"""
+            import time
+            start_time = time.time()
+            await interaction.response.send_message("🏓 Pong!", ephemeral=True)
+            latency = (time.time() - start_time) * 1000
+            await interaction.edit_original_response(content=f"🏓 Pong! Latency: {latency:.2f}ms")
+
+        @bot.tree.command(name="help", description="❓ Get help with bot commands and features")
+        async def help_command(interaction: discord.Interaction):
+            """Help command"""
+            embed = discord.Embed(
+                title="🤖 Bot Commands Help",
+                description="Here are all available commands:",
+                color=0x00ff00
+            )
+            
+            embed.add_field(
+                name="🚀 Star Citizen",
+                value="`/verify` - Verify RSI account\n`/profile` - View SC profile\n`/status` - Check SC servers",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="🎰 Gaming",
+                value="`/lootbox` - Advanced lootbox system\n`/casino` - Real crypto casino\n`/coinflip` - Challenge players",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="💰 Economy",
+                value="`/balance` - Check balances\n`/leaderboard` - View rankings",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="🛠️ Utility",
+                value="`/sticky` - Sticky messages\n`/ticket-panel` - Support tickets\n`/ping` - Bot latency",
+                inline=False
+            )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+
         # Count total registered commands
         total_commands = len(bot.tree.get_commands())
         logger.info(f"🎯 Total sophisticated commands registered: {total_commands}")
@@ -937,6 +1146,8 @@ async def initialize_sophisticated_commands():
         
     except Exception as e:
         logger.error(f"❌ Error initializing sophisticated commands: {e}")
+        import traceback
+        traceback.print_exc()
         return False
 
 @bot.event
