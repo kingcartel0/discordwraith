@@ -22,7 +22,7 @@ class CityMonitorSystem:
         self.weather_api_key = os.getenv('WEATHER_API_KEY') or os.getenv('OPENWEATHER_API_KEY')
         self.database_url = os.getenv('DATABASE_URL')
         self.current_city_index = 0
-        self.rotation_interval = 240  # 4 minutes
+        self.rotation_interval = 600  # 10 minutes
         self.update_interval = 120    # 2 minutes
         self.last_rotation = datetime.now(timezone.utc)
         self.last_update = datetime.now(timezone.utc)
@@ -262,10 +262,21 @@ class CityMonitorSystem:
             if stored_message_id:
                 try:
                     message = await channel.fetch_message(stored_message_id)
-                    await message.edit(embed=embed, view=view)
-                    logger.info(f"Updated city monitor message for {current_city['name']}")
-                except discord.NotFound:
-                    # Message doesn't exist, create new one
+                    # Check if we can edit this message (i.e., we authored it)
+                    if message.author.id == self.bot.user.id:
+                        await message.edit(embed=embed, view=view)
+                        logger.info(f"Updated city monitor message for {current_city['name']}")
+                    else:
+                        # We can't edit this message, create a new one and delete the old one if possible
+                        try:
+                            await message.delete()
+                        except discord.Forbidden:
+                            pass  # Can't delete, just continue
+                        message = await channel.send(embed=embed, view=view)
+                        await self.store_message_id(message.id)
+                        logger.info(f"Created new city monitor message for {current_city['name']} (replaced old message)")
+                except (discord.NotFound, discord.Forbidden):
+                    # Message doesn't exist or can't access it, create new one
                     message = await channel.send(embed=embed, view=view)
                     await self.store_message_id(message.id)
                     logger.info(f"Created new city monitor message for {current_city['name']}")
@@ -290,7 +301,7 @@ class CityMonitorSystem:
         
         while True:
             try:
-                # Check if we need to rotate city (every 4 minutes)
+                # Check if we need to rotate city (every 10 minutes)
                 if await self.should_rotate_city():
                     await self.rotate_to_next_city()
                     await self.update_city_monitor()
