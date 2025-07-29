@@ -2040,9 +2040,15 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     try:
         # Start server name rotation and price refresh system
         logger.info("🚀 FORCE STARTING: Server name rotation and price refresh...")
-        await server_name_manager.start_rotation_system()
-        bot.server_name_manager = server_name_manager  # Store reference
-        logger.info("✅ Server name rotation system started - rotation and price refresh active")
+        if server_name_manager:
+            result = await server_name_manager.start_rotation_system()
+            if result:
+                bot.server_name_manager = server_name_manager  # Store reference
+                logger.info("✅ Server name rotation system started - rotation and price refresh active")
+            else:
+                logger.error("❌ Failed to start server name rotation system")
+        else:
+            logger.error("❌ Server name manager not initialized")
 
         # Initialize city monitoring system  
         logger.info("🌍 FORCE STARTING: City monitoring...")
