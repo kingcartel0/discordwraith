@@ -170,24 +170,24 @@ def check_license_status(interaction: discord.Interaction) -> tuple[bool, discor
     try:
         # Log the check attempt
         logger.info(f"License check for user {interaction.user.id} in guild {interaction.guild.id if interaction.guild else 'None'}")
-        
+
         # Bot managers bypass license checks
         if is_bot_manager(interaction.user.id):
             logger.info(f"User {interaction.user.id} is bot manager - bypassing license check")
             return True, None, None
-        
+
         # Check if guild exists
         if not interaction.guild:
             logger.warning("License check failed - no guild context")
             return False, None, None
-        
+
         # Check if guild has active license
         has_license = licensing_system.check_guild_license(interaction.guild.id)
         logger.info(f"License check result for guild {interaction.guild.id}: {has_license}")
-        
+
         if has_license:
             return True, None, None
-        
+
         # Guild needs license activation
         embed = discord.Embed(
             title="🔒 License Required",
@@ -195,7 +195,7 @@ def check_license_status(interaction: discord.Interaction) -> tuple[bool, discor
             color=discord.Color.orange()
         )
         embed.set_thumbnail(url="https://i.ibb.co/6R0z1zr3/1-D63-D985-C434-4772-A544-ADDCE3259920-jpg-Picsart-Background-Remover.png")
-        
+
         # Check if user can activate license (admin/owner)
         can_activate = False
         if isinstance(interaction.user, discord.Member):
@@ -203,7 +203,7 @@ def check_license_status(interaction: discord.Interaction) -> tuple[bool, discor
                 can_activate = True
         elif interaction.guild and interaction.user.id == interaction.guild.owner_id:
             can_activate = True
-            
+
         if can_activate:
             embed.add_field(
                 name="How to activate:",
@@ -218,10 +218,10 @@ def check_license_status(interaction: discord.Interaction) -> tuple[bool, discor
                 inline=False
             )
             view = None
-        
+
         embed.set_footer(text="Only administrators can activate licenses")
         return False, embed, view
-        
+
     except Exception as e:
         logger.error(f"Error in license check: {e}")
         return False, None, None
@@ -337,12 +337,12 @@ else:
 # Initialize premium ticket system and register commands
 try:
     from utils.premium_ticket_system import PremiumTicketSystem
-    
+
     # Initialize the ticket system as a global variable
     ticket_system = PremiumTicketSystem(bot)
-    
+
     logger.info("Premium ticket system initialized and commands will be registered")
-    
+
 except Exception as e:
     logger.error(f"Failed to initialize premium ticket system: {e}")
     ticket_system = None
@@ -380,7 +380,7 @@ async def send_startup_notification():
     try:
         # Send to all configured lifecycle channels
         await send_lifecycle_notification("startup")
-        
+
     except Exception as e:
         logger.error(f"Failed to send startup notification: {e}")
 
@@ -390,13 +390,13 @@ async def send_error_to_lifecycle_channels(error_type: str, error_message: str, 
         if guild_config_db is None:
             logger.warning("Guild config database not initialized, skipping error notification")
             return
-            
+
         lifecycle_channels = guild_config_db.get_all_lifecycle_channels()
-        
+
         if not lifecycle_channels:
             logger.info("No lifecycle channels configured for error notification")
             return
-        
+
         # Create comprehensive error embed
         embed = discord.Embed(
             title=f"🚨 {error_type} Error Detected",
@@ -404,13 +404,13 @@ async def send_error_to_lifecycle_channels(error_type: str, error_message: str, 
             color=0xFF4444,
             timestamp=discord.utils.utcnow()
         )
-        
+
         embed.add_field(
             name="🔍 Error Details",
             value=f"**Time:** <t:{int(time.time())}:F>\n**Severity:** Critical\n**Auto-Recovery:** Attempting",
             inline=True
         )
-        
+
         if additional_context:
             context_str = "\n".join([f"**{k}:** {v}" for k, v in additional_context.items()][:5])
             embed.add_field(
@@ -418,26 +418,26 @@ async def send_error_to_lifecycle_channels(error_type: str, error_message: str, 
                 value=context_str[:1024],
                 inline=True
             )
-        
+
         embed.add_field(
             name="🛠️ Next Steps",
             value="- System attempting automatic recovery\n- Monitoring for resolution\n- Manual intervention may be required",
             inline=False
         )
-        
+
         if bot.user:
             embed.set_footer(
                 text=f"Error Monitor • Bot ID: {bot.user.id}",
                 icon_url=bot.user.avatar.url if bot.user.avatar else None
             )
-        
+
         # Send to all configured lifecycle channels
         sent_count = 0
         for guild_config in lifecycle_channels:
             try:
                 guild_id = guild_config['guild_id']
                 channel_id = guild_config['lifecycle_channel_id']
-                
+
                 guild = bot.get_guild(guild_id)
                 if guild:
                     channel = guild.get_channel(channel_id)
@@ -451,9 +451,9 @@ async def send_error_to_lifecycle_channels(error_type: str, error_message: str, 
                     logger.warning(f"Guild {guild_id} not found for error notification")
             except Exception as e:
                 logger.error(f"Failed to send error notification to guild {guild_id}: {e}")
-        
+
         logger.info(f"Error notification sent to {sent_count}/{len(lifecycle_channels)} configured channels")
-        
+
         # Also send to Sentry if available
         try:
             from utils.sentry_integration import capture_bot_error, capture_custom_event
@@ -469,7 +469,7 @@ async def send_error_to_lifecycle_channels(error_type: str, error_message: str, 
             )
         except Exception as sentry_error:
             logger.warning(f"Failed to send error to Sentry: {sentry_error}")
-        
+
     except Exception as e:
         logger.error(f"Critical error in send_error_to_lifecycle_channels: {e}")
 
@@ -480,11 +480,11 @@ async def send_lifecycle_notification(event_type: str, initiator_name: Optional[
             logger.warning("Guild config database not initialized, skipping lifecycle notification")
             return
         lifecycle_channels = guild_config_db.get_all_lifecycle_channels()
-        
+
         if not lifecycle_channels:
             logger.info("No lifecycle channels configured")
             return
-        
+
         # Create embed based on event type
         if event_type == "startup":
             embed = discord.Embed(
@@ -493,35 +493,35 @@ async def send_lifecycle_notification(event_type: str, initiator_name: Optional[
                 color=discord.Color.green(),
                 timestamp=discord.utils.utcnow()
             )
-            
+
             embed.add_field(
                 name="⏱️ Startup Time",
                 value=f"<t:{int(bot_start_time)}:F>",
                 inline=True
             )
-            
+
             embed.add_field(
                 name="🌐 Connected Servers",
                 value=f"```yaml\n{len(bot.guilds)} guilds```",
                 inline=True
             )
-            
+
             embed.add_field(
                 name="📊 Systems Status",
                 value="```yaml\nDatabase: 🟢 Online\nMonitoring: 🟢 Active\nCommands: 🟢 Synced```",
                 inline=True
             )
-            
+
             # Set bot avatar as thumbnail
             if bot.user and bot.user.avatar:
                 embed.set_thumbnail(url=bot.user.avatar.url)
-            
+
             if bot.user:
                 embed.set_footer(
                     text=f"Bot ID: {bot.user.id} • Version: Production",
                     icon_url=bot.user.avatar.url if bot.user.avatar else None
                 )
-            
+
         elif event_type == "shutdown":
             # Calculate uptime
             current_time = time.time()
@@ -529,49 +529,49 @@ async def send_lifecycle_notification(event_type: str, initiator_name: Optional[
             uptime_hours = int(uptime_seconds // 3600)
             uptime_minutes = int((uptime_seconds % 3600) // 60)
             uptime_display = f"{uptime_hours}h {uptime_minutes}m"
-            
+
             embed = discord.Embed(
                 title="🔴 Bot Shutting Down",
                 description="**System Status:** 🔴 Offline",
                 color=discord.Color.red(),
                 timestamp=discord.utils.utcnow()
             )
-            
+
             embed.add_field(
                 name="⏱️ Total Uptime",
                 value=f"```yaml\n{uptime_display}```",
                 inline=True
             )
-            
+
             embed.add_field(
                 name="🔄 Shutdown Time",
                 value=f"<t:{int(current_time)}:F>",
                 inline=True
             )
-            
+
             embed.add_field(
                 name="📊 Final Status",
                 value="```yaml\nDatabase: 🟡 Closing\nMonitoring: 🟡 Stopping\nConnections: 🔴 Closed```",
                 inline=True
             )
-            
+
             if initiator_name:
                 embed.add_field(
                     name="👤 Initiated by",
                     value=f"```yaml\n{initiator_name}```",
                     inline=True
                 )
-            
+
             # Set bot avatar as thumbnail
             if bot.user and bot.user.avatar:
                 embed.set_thumbnail(url=bot.user.avatar.url)
-            
+
             if bot.user:
                 embed.set_footer(
                     text=f"Bot ID: {bot.user.id} • Graceful shutdown",
                     icon_url=bot.user.avatar.url if bot.user.avatar else None
                 )
-            
+
         elif event_type == "restart":
             embed = discord.Embed(
                 title="🔄 Bot Restarting",
@@ -579,43 +579,43 @@ async def send_lifecycle_notification(event_type: str, initiator_name: Optional[
                 color=discord.Color.orange(),
                 timestamp=discord.utils.utcnow()
             )
-            
+
             embed.add_field(
                 name="📊 Restart Details",
                 value="```yaml\nReason: Manual restart\nDatabase: 🟡 Closing\nConnections: 🔄 Restarting```",
                 inline=False
             )
-            
+
             if initiator_name:
                 embed.add_field(
                     name="👤 Initiated by",
                     value=f"```yaml\n{initiator_name}```",
                     inline=True
                 )
-            
+
             embed.add_field(
                 name="⏱️ Expected Downtime",
                 value="```yaml\n< 30 seconds```",
                 inline=True
             )
-            
+
             # Set bot avatar as thumbnail
             if bot.user and bot.user.avatar:
                 embed.set_thumbnail(url=bot.user.avatar.url)
-            
+
             if bot.user:
                 embed.set_footer(
                     text="Bot will be back online shortly",
                     icon_url=bot.user.avatar.url if bot.user.avatar else None
                 )
-        
+
         # Send to all configured lifecycle channels
         sent_count = 0
         for guild_config in lifecycle_channels:
             try:
                 guild_id = guild_config['guild_id']
                 channel_id = guild_config['lifecycle_channel_id']
-                
+
                 guild = bot.get_guild(guild_id)
                 if guild:
                     channel = guild.get_channel(channel_id)
@@ -629,9 +629,9 @@ async def send_lifecycle_notification(event_type: str, initiator_name: Optional[
                     logger.warning(f"Guild {guild_id} not found for lifecycle notification")
             except Exception as e:
                 logger.error(f"Failed to send {event_type} notification to guild {guild_id}: {e}")
-        
+
         logger.info(f"Sent {event_type} notifications to {sent_count}/{len(lifecycle_channels)} configured channels")
-        
+
     except Exception as e:
         logger.error(f"Error in send_lifecycle_notification: {e}")
 
@@ -640,7 +640,7 @@ async def send_shutdown_notification(initiator_name: Optional[str] = None):
     try:
         # Send to all configured lifecycle channels
         await send_lifecycle_notification("shutdown", initiator_name)
-        
+
     except Exception as e:
         logger.error(f"Failed to send shutdown notification: {e}")
 
@@ -649,7 +649,7 @@ def setup_shutdown_handler():
     def signal_handler(signum, frame):
         logger.info(f"Received signal {signum}, initiating graceful shutdown...")
         asyncio.create_task(graceful_shutdown())
-    
+
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)
 
@@ -657,7 +657,7 @@ async def graceful_shutdown(initiator_name: Optional[str] = None):
     """Handle graceful shutdown with notification"""
     try:
         await send_shutdown_notification(initiator_name)
-        
+
         # Stop status monitoring and close sessions
         global status_monitor
         if status_monitor:
@@ -665,11 +665,11 @@ async def graceful_shutdown(initiator_name: Optional[str] = None):
         # Stop city monitor if available (access via globals())
         if 'postgresql_city_monitor' in globals() and postgresql_city_monitor:
             await postgresql_city_monitor.stop_monitoring()
-        
+
         # Close any test sessions from botstatus command
         if hasattr(bot, '_test_session') and bot._test_session and not bot._test_session.closed:
             await bot._test_session.close()
-        
+
         await asyncio.sleep(1)  # Give time for message to send
         await bot.close()
     except Exception as e:
@@ -681,22 +681,22 @@ def normalize_rsi_url(url: str) -> Optional[str]:
     """Normalize RSI URLs to ensure they're absolute and properly formatted"""
     if not url:
         return None
-    
+
     # Clean up the URL
     url = url.strip()
-    
+
     # If it's already a full URL, return it
     if url.startswith('http'):
         return url
-    
+
     # If it starts with //, add https:
     if url.startswith('//'):
         return f'https:{url}'
-    
+
     # If it starts with /, it's a relative URL
     if url.startswith('/'):
         return f'https://robertsspaceindustries.com{url}'
-    
+
     # Otherwise, assume it's a relative path
     return f'https://robertsspaceindustries.com/{url}'
 
@@ -736,7 +736,7 @@ def register_persistent_views():
         from utils.fake_currency_views import FakeWalletView, FakeLeaderboardView, FakeNotificationPreferencesView, PersistentFakeWalletView
         # Import AQW views
         from utils.aqw_views import SearchResultsView, ImageNavigationView
-        
+
         views_to_register = [
             # Core verification views
             PersistentVerificationView(),
@@ -749,37 +749,37 @@ def register_persistent_views():
             WipeConfirmationView(),
             ProfileConfirmationView("", 0),
             ProfileAdminView("persistent_handle", 0, False),
-            
+
             # Guild management views
             GuildManagementView(0, "Persistent Guild"),
             RestartConfirmationView(),
             RemoveBotConfirmationView(0, "Persistent Guild"),
-            
+
             # Monetization views
             PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0),
-            
+
             # Casino views (basic)
             CasinoMainView(0),
             GameSelectionView(0),
             DepositView(0),
             WithdrawView(0),
-            
+
             # Advanced casino views with error handling
             GlobalLeaderboardView(0),
             CasinoModeView(0),
             NotificationPreferencesView(0),
             LifecycleLogView(0),
-            
+
             # House wallet views  
             HouseWalletView(0),
-            
+
             # Crypto gift drop views
             GiftDropClaimView("persistent_drop_id"),
-            
+
             # Fake currency persistent views
             PersistentFakeWalletView()
         ]
-        
+
         for view in views_to_register:
             try:
                 # Set timeout to None for persistence across restarts
@@ -789,9 +789,9 @@ def register_persistent_views():
                 logger.debug(f"Registered persistent view: {view.__class__.__name__}")
             except Exception as view_error:
                 logger.warning(f"Failed to register view {view.__class__.__name__}: {view_error}")
-        
+
         logger.info("All persistent views registered successfully")
-        
+
     except Exception as e:
         logger.error(f"Error registering persistent views: {e}")
 
@@ -810,21 +810,21 @@ async def global_command_check(interaction: discord.Interaction) -> bool:
     # Allow feature management commands to always work for bot managers
     if interaction.command and interaction.command.name in ['feature-management']:
         return True
-    
+
     # Check if command's feature category is enabled
     if not await check_feature_enabled(interaction):
         return False
-    
+
     return True
 
 async def on_app_command_error(interaction: discord.Interaction, error):
     """Global error handler for application commands"""
     logger.error(f"Command error in '{interaction.command.name if interaction.command else 'unknown'}': {error}")
-    
+
     # Handle feature disabled errors specifically
     if isinstance(error, Exception) and "feature is currently disabled" in str(error):
         return  # Already handled by feature check
-    
+
     # Send generic error message for other errors
     try:
         if not interaction.response.is_done():
@@ -844,20 +844,20 @@ async def check_feature_enabled(interaction: discord.Interaction) -> bool:
     """Check if the command's feature category is enabled"""
     if not feature_manager or not interaction.command:
         return True
-    
+
     command_name = interaction.command.name
     guild_id = str(interaction.guild_id) if interaction.guild_id else None
-    
+
     if not guild_id:
         return True  # Allow commands in DMs
-    
+
     # Check if command is enabled
     if not feature_manager.is_command_enabled(guild_id, command_name):
         # Find which category this command belongs to
         for category, info in feature_manager.feature_categories.items():
             if command_name in info['commands']:
                 feature_name = info.get('name', category.title())
-                
+
                 embed = discord.Embed(
                     title="❌ Feature Disabled",
                     description=f"The **{feature_name}** feature is currently disabled in this server.",
@@ -873,51 +873,91 @@ async def check_feature_enabled(interaction: discord.Interaction) -> bool:
                     value="Contact a server administrator to enable this feature using `/feature-management`.",
                     inline=False
                 )
-                
+
                 await interaction.response.send_message(embed=embed, ephemeral=True)
                 return False
-    
+
     return True
+
+# Import all sophisticated command modules
+from utils.leaderboard_commands import LeaderboardCommands
+from utils.sticky_message_commands import StickyMessageCommands
+from utils.lootbox_commands import LootboxCommands
+from utils.casino_views import CasinoViews
+from utils.crypto_wallet_views import CryptoWalletViews
+from utils.crypto_gifting_views import CryptoGiftingViews
+from utils.aqw_views import AQWViews
+from utils.minecraft_realm_views import MinecraftRealmViews
+from utils.feature_management_views import FeatureManagementViews
+from utils.currency_config_views import CurrencyConfigViews
+from utils.discovery_manager_views import DiscoveryManagerViews
+
+# Initialize all command handlers
+leaderboard_commands = LeaderboardCommands(bot)
+sticky_commands = StickyMessageCommands(bot)
+lootbox_commands = LootboxCommands(bot)
+casino_views = CasinoViews(bot)
+crypto_wallet_views = CryptoWalletViews(bot)
+crypto_gifting_views = CryptoGiftingViews(bot)
+aqw_views = AQWViews(bot)
+minecraft_views = MinecraftRealmViews(bot)
+feature_views = FeatureManagementViews(bot)
+currency_views = CurrencyConfigViews(bot)
+discovery_views = DiscoveryManagerViews(bot)
+
+# Remove placeholder commands - they will be registered by the imported modules
+# The sophisticated implementations are now properly loaded above
 
 @bot.event
 async def on_ready():
     """Event triggered when bot is ready"""
     global status_monitor
-    
+
     logger.info(f'{bot.user} has connected to Discord!')
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
-    
+
+    # Initialize all sophisticated systems
+    await lootbox_commands.setup()
+    await casino_views.setup()
+    await crypto_wallet_views.setup()
+    await crypto_gifting_views.setup()
+    await aqw_views.setup()
+    await minecraft_views.setup()
+    await feature_views.setup()
+    await currency_views.setup()
+    await discovery_views.setup()
+
     # Check command registration and sync if needed
     try:
         commands = bot.tree.get_commands()
         logger.info(f"📋 Bot has {len(commands)} commands registered in tree")
-        
+
         # Log a sample of available commands for verification
         if commands:
             command_names = [cmd.name for cmd in commands[:15]]
             logger.info(f"Sample commands available: {', '.join(command_names)}")
             if len(commands) > 15:
                 logger.info(f"... and {len(commands) - 15} more commands")
-            
+
             # If we have commands, sync them to Discord
             logger.info("🔄 Syncing commands to Discord...")
             synced = await bot.tree.sync()
             logger.info(f"✅ Successfully synced {len(synced)} commands to Discord")
         else:
             logger.warning("⚠️ No commands found in tree - commands may not have registered properly")
-        
+
         # Let Discord handle additional sync naturally
         logger.info("🕐 Commands are now available in Discord")
-            
+
     except Exception as e:
         logger.error(f"❌ Error syncing commands: {e}")
         logger.info("Commands will sync automatically within 1-10 minutes")
-    
+
     # Handle potential rate limiting gracefully
     if bot.is_ws_ratelimited():
         logger.warning("Gateway connection is rate limited - startup may be delayed")
         logger.info("This is normal for bots in many servers and will resolve automatically")
-    
+
     # Load guild configurations
     # Load guild configurations if available
     try:
@@ -925,7 +965,7 @@ async def on_ready():
             await guild_config_db.load_all_configurations()
     except Exception as e:
         logger.warning(f"Could not load guild configurations: {e}")
-    
+
     # Set bot status to DND (red) after configurations are loaded
     try:
         await bot.change_presence(
@@ -936,7 +976,7 @@ async def on_ready():
             )
         )
         logger.info("✅ Bot status set to DND (red) with watching activity as requested")
-        
+
         # Force set status again after a short delay to ensure it sticks
         await asyncio.sleep(2)
         await bot.change_presence(
@@ -947,26 +987,24 @@ async def on_ready():
             )
         )
         logger.info("🔴 Bot status confirmed as DND (Do Not Disturb)")
-        
+
         # Add additional delay and force set one more time
         await asyncio.sleep(3)
         await bot.change_presence(
             status=discord.Status.dnd,
-            activity=discord.Activity(
-                type=discord.ActivityType.custom,
-                name="🔴 Do Not Disturb"
-            )
+            activity=discord.ActivityType.custom,
+            name="🔴 Do Not Disturb"
         )
         logger.info("🔴 Final DND status confirmation with custom activity")
     except Exception as e:
         logger.error(f"Failed to set bot status: {e}")
-    
+
     # Setup shutdown handlers
     setup_shutdown_handler()
-    
+
     # Register persistent views
     register_persistent_views()
-    
+
     # Register purchase notification view
     try:
         from utils.monetization import PurchaseNotificationView
@@ -974,7 +1012,7 @@ async def on_ready():
         logger.info("Purchase notification view registered successfully")
     except Exception as e:
         logger.error(f"Error registering purchase view: {e}")
-    
+
     # **CRITICAL FIX**: Call initialize_on_ready to start background systems
     logger.info("🚀 CALLING INITIALIZE_ON_READY TO START BACKGROUND SYSTEMS...")
     try:
@@ -984,7 +1022,7 @@ async def on_ready():
         logger.error(f"❌ Error calling initialize_on_ready: {e}")
         import traceback
         traceback.print_exc()
-        
+
     # ALWAYS force start background systems independently of command sync
     logger.info("🚀 FORCE STARTING BACKGROUND SYSTEMS INDEPENDENTLY...")
     try:
@@ -992,16 +1030,16 @@ async def on_ready():
         logger.info("✅ Background systems force started successfully")
     except Exception as e:
         logger.error(f"❌ Force start failed: {e}")
-        
+
     # EMERGENCY: Start command sync in background without blocking
     logger.info("🔄 Starting command sync in background (non-blocking)...")
     asyncio.create_task(attempt_command_sync())
-    
+
     # Set up command interception for feature toggles
     bot.tree.interaction_check = global_command_check
     bot.tree.on_error = on_app_command_error
     logger.info("Feature toggle command interception system activated")
-    
+
     # Force start background systems immediately - bypassing on_ready delay
     logger.info("🚀 BYPASSING ON_READY - FORCE STARTING BACKGROUND SYSTEMS...")
     async def force_start_backgrounds():
@@ -1013,11 +1051,11 @@ async def on_ready():
             logger.error(f"❌ Error force starting background systems: {e}")
             import traceback
             traceback.print_exc()
-    
+
     # Create background task to start systems
     asyncio.create_task(force_start_backgrounds())
-    
-    # Wait longer before attempting command sync to avoid immediate rate limits
+
+    # Wait longer before attempting command sync to avoid rate limits
     logger.info("Scheduling delayed command sync to avoid rate limits...")
     await asyncio.sleep(10)  # Reduced wait time for faster testing
     await sync_slash_commands_with_backoff()
@@ -1030,19 +1068,19 @@ async def on_member_remove(member):
     """Auto-ban users who leave the server and delete their join logs"""
     try:
         guild = member.guild
-        
+
         logger.info(f"🚨 MEMBER LEFT: {member} (ID: {member.id}) from {guild.name} - TRIGGERING AUTO-BAN")
-        
+
         # Check if bot has ban permissions
         if not guild.me.guild_permissions.ban_members:
             logger.warning(f"❌ Cannot auto-ban {member} from {guild.name} - missing ban permissions")
             return
-        
+
         # Check if member is a bot (optional: skip banning bots)
         if member.bot:
             logger.info(f"⚙️ Skipping auto-ban for bot {member} in {guild.name}")
             return
-        
+
         # Ban the user who left
         try:
             await guild.ban(
@@ -1050,9 +1088,9 @@ async def on_member_remove(member):
                 reason="Auto-ban: User left the server without verification",
                 delete_message_days=1  # Delete their messages from the last day
             )
-            
+
             logger.info(f"🔨 AUTO-BAN SUCCESSFUL: {member} (ID: {member.id}) banned from {guild.name}")
-            
+
             # Delete join log messages if they exist
             user_id = member.id
             if user_id in join_message_cache:
@@ -1064,7 +1102,7 @@ async def on_member_remove(member):
                     del join_message_cache[user_id]
                 except Exception as delete_error:
                     logger.warning(f"Failed to delete join log for {member}: {delete_error}")
-            
+
             # Send notification to configured channels
             try:
                 # Try to send to a logs channel or admin channel
@@ -1091,12 +1129,12 @@ async def on_member_remove(member):
                         break
             except Exception as log_error:
                 logger.warning(f"Failed to send auto-ban notification: {log_error}")
-                
+
         except discord.Forbidden:
             logger.error(f"❌ FORBIDDEN: Cannot ban {member} from {guild.name} - insufficient permissions")
         except discord.HTTPException as e:
             logger.error(f"❌ HTTP ERROR: Failed to ban {member} from {guild.name}: {e}")
-        
+
     except Exception as e:
         logger.error(f"❌ CRITICAL ERROR in auto-ban system for {member} in {guild.name}: {e}")
         import traceback
@@ -1109,43 +1147,43 @@ async def on_member_join(member):
         # Skip bots
         if member.bot:
             return
-        
+
         logger.info(f"👋 NEW MEMBER JOINED: {member} (ID: {member.id}) in {member.guild.name}")
-        
+
         # Create warning embed
         embed = discord.Embed(
             title="🚀 Welcome to CARTEL!",
             description="Welcome to our Star Citizen organization! Please read this important message about server requirements.",
             color=0x00d4ff
         )
-        
+
         embed.add_field(
             name="⚠️ CRITICAL: Verification Required",
             value="You MUST verify your Star Citizen account to remain in this server. Users who leave without verifying will be AUTOMATICALLY BANNED.",
             inline=False
         )
-        
+
         embed.add_field(
             name="🔐 How to Verify",
             value="Use the `/verify` command in the server with your RSI handle to start verification.",
             inline=False
         )
-        
+
         embed.add_field(
             name="🛡️ Auto-Ban Policy",
             value="**⚠️ WARNING:** If you leave the server without completing verification, you will be automatically banned and permanently cannot rejoin.",
             inline=False
         )
-        
+
         embed.add_field(
             name="📋 Requirements",
             value="• Valid Star Citizen RSI handle\n• Access to edit your RSI profile\n• Star Citizen organization membership",
             inline=False
         )
-        
+
         embed.set_footer(text="CARTEL • Star Citizen Organization • Auto-Ban Enabled")
         embed.set_thumbnail(url="https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/71240/69ee8c96b4393004bac16ace63b22eef4b2bb15b.jpg")
-        
+
         # Send DM to user
         try:
             await member.send(embed=embed)
@@ -1160,7 +1198,7 @@ async def on_member_join(member):
                     break
         except Exception as dm_error:
             logger.error(f"Error sending welcome DM to {member}: {dm_error}")
-        
+
         # Log the join for administrators and store for potential deletion
         try:
             for channel in member.guild.text_channels:
@@ -1177,7 +1215,7 @@ async def on_member_join(member):
                         inline=False
                     )
                     join_log_message = await channel.send(embed=log_embed)
-                    
+
                     # Store the join log message for potential deletion
                     global join_message_cache
                     join_message_cache[member.id] = join_log_message
@@ -1185,7 +1223,7 @@ async def on_member_join(member):
                     break
         except Exception as log_error:
             logger.warning(f"Failed to send join notification: {log_error}")
-        
+
     except Exception as e:
         logger.error(f"Error in welcome DM system for {member}: {e}")
         import traceback
@@ -1196,7 +1234,7 @@ async def delayed_command_sync():
     # Wait for rate limit to clear
     while bot.is_ws_ratelimited():
         await asyncio.sleep(5)
-    
+
     logger.info("Rate limit resolved, syncing commands...")
     await sync_slash_commands()
 
@@ -1204,14 +1242,14 @@ async def sync_slash_commands_with_backoff():
     """Intelligent command sync with progressive backoff strategy"""
     try:
         logger.info("🔄 Starting intelligent command sync with backoff...")
-        
+
         commands = bot.tree.get_commands()
         logger.info(f"📋 Bot has {len(commands)} commands registered locally")
-        
+
         if len(commands) == 0:
             logger.error("❌ No commands found in local tree")
             return
-            
+
         # Check current Discord commands with retry logic
         for attempt in range(3):
             try:
@@ -1229,53 +1267,53 @@ async def sync_slash_commands_with_backoff():
                         return
                 else:
                     raise
-        
+
         # CRITICAL INSIGHT: Global commands work, guild commands have permission issues
         # Solution: Use global commands and ensure proper bot status
         logger.info("🎯 Global commands are working fine - focusing on bot status fix")
         logger.info("Users should use global commands which are already synced")
-            
+
         logger.info(f"🚀 Need to sync {len(commands) - existing_count} missing commands...")
-        
+
         # FORCE guild-specific sync for CARTEL guild - this is where users are trying to use commands
         logger.info("🎯 FORCING guild-specific sync for CARTEL guild where commands are missing...")
         main_guild_id = 872042429472178208  # CARTEL guild
         main_guild_obj = discord.Object(id=main_guild_id)
-        
+
         try:
             # CRITICAL FIX: Clear guild commands first, then sync
             logger.info(f"🧹 Clearing existing guild commands first...")
             bot.tree.clear_commands(guild=main_guild_obj)
-            
+
             logger.info(f"🔄 Force syncing {len(commands)} commands to CARTEL guild...")
             guild_synced = await bot.tree.sync(guild=main_guild_obj)
-            
+
             logger.info(f"✅ Guild-specific sync completed: {len(guild_synced)} commands in CARTEL guild")
-            
+
             if len(guild_synced) > 0:
                 # Show sample commands including lootbox
                 sample_commands = [cmd.name for cmd in guild_synced[:10]]
                 logger.info(f"Now available in CARTEL guild: {', '.join(sample_commands)}")
                 if len(guild_synced) > 10:
                     logger.info(f"... and {len(guild_synced) - 10} more commands")
-                
+
                 # Check if lootbox command is included
                 lootbox_commands = [cmd.name for cmd in guild_synced if 'lootbox' in cmd.name]
                 if lootbox_commands:
                     logger.info(f"✅ Lootbox commands now available: {', '.join(lootbox_commands)}")
-                
+
                 logger.info("🎯 Commands should now appear when typing '/' in CARTEL guild")
                 return
             else:
                 logger.error(f"❌ Guild sync returned 0 commands - trying different approach...")
-                
+
                 # Alternative approach: Direct guild sync without clearing
                 logger.info("🔄 Attempting direct guild sync without clearing...")
                 direct_synced = await bot.tree.sync(guild=main_guild_obj)
                 if len(direct_synced) > 0:
                     logger.info(f"✅ Direct sync worked: {len(direct_synced)} commands")
                     return
-                
+
         except discord.HTTPException as e:
             if e.status == 429:
                 retry_after = int(e.response.headers.get('retry-after', '60'))
@@ -1285,7 +1323,7 @@ async def sync_slash_commands_with_backoff():
                 logger.error(f"Guild sync HTTP error: {e}")
         except Exception as e:
             logger.error(f"Guild sync error: {e}")
-        
+
         # Fallback to global sync with progressive delays
         logger.info("🌍 Falling back to global sync approach...")
         for attempt in range(3):
@@ -1294,25 +1332,25 @@ async def sync_slash_commands_with_backoff():
                 delay = 2 ** attempt * 10  # 10s, 20s, 40s
                 logger.info(f"⏳ Waiting {delay} seconds before global sync attempt {attempt + 1}/3...")
                 await asyncio.sleep(delay)
-                
+
                 logger.info(f"🔄 Attempting global command sync (try {attempt + 1}/3)...")
                 synced = await bot.tree.sync()
-                
+
                 logger.info(f"✅ Successfully synced {len(synced)} commands globally")
                 logger.info("🎯 Bot icon should now appear when typing '/' in all servers")
-                
+
                 # Show sample of synced commands
                 sample_commands = [cmd.name for cmd in synced[:10]]
                 logger.info(f"Global commands: {', '.join(sample_commands)}")
                 if len(synced) > 10:
                     logger.info(f"... and {len(synced) - 10} more commands")
                 return
-                
+
             except discord.HTTPException as e:
                 if e.status == 429:
                     retry_after = int(e.response.headers.get('retry-after', '120'))
                     logger.warning(f"⏳ Rate limited on attempt {attempt + 1}/3 - Discord wants {retry_after}s delay")
-                    
+
                     if attempt == 2:  # Last attempt
                         logger.error(f"❌ All sync attempts failed due to rate limiting")
                         logger.info("🤖 Bot will continue running. Commands may not be available immediately.")
@@ -1331,7 +1369,7 @@ async def sync_slash_commands_with_backoff():
                 logger.error(f"❌ Sync attempt {attempt + 1} failed: {e}")
                 if attempt == 2:
                     return
-                    
+
     except Exception as e:
         logger.error(f"Error in intelligent command sync: {e}")
 
@@ -1339,43 +1377,43 @@ async def sync_slash_commands():
     """Smart command sync with rate limit handling"""
     try:
         logger.info("🔄 Starting intelligent command sync...")
-        
+
         commands = bot.tree.get_commands()
         logger.info(f"📋 Bot has {len(commands)} commands registered locally")
-        
+
         if len(commands) > 0:
             # Check what's currently on Discord
             try:
                 existing = await bot.tree.fetch_commands()
                 existing_count = len(existing)
                 logger.info(f"📊 Discord has {existing_count} commands, local has {len(commands)}")
-                
+
                 if existing_count < len(commands):
                     logger.info(f"🚀 Attempting to sync {len(commands) - existing_count} missing commands...")
-                    
+
                     # Add a small delay before sync to reduce rate limit probability
                     await asyncio.sleep(2)
-                    
+
                     # Attempt sync with proper error handling
                     synced = await bot.tree.sync()
                     logger.info(f"✅ Successfully synced {len(synced)} commands to Discord")
                     logger.info("🎯 Bot icon should now appear when typing '/' in Discord")
                     logger.info("🚀 All slash commands are now available!")
-                    
+
                     # Show sample of synced commands
                     sample_commands = [cmd.name for cmd in synced[:15]]
                     logger.info(f"Sample commands: {', '.join(sample_commands)}")
                     if len(synced) > 15:
                         logger.info(f"... and {len(synced) - 15} more commands")
-                        
+
                 else:
                     logger.info("✅ All commands already synced with Discord")
-                    
+
             except discord.HTTPException as e:
                 if e.status == 429:
                     retry_after = int(e.response.headers.get('retry-after', '60'))
                     logger.warning(f"⏳ Rate limited - scheduling retry in {retry_after} seconds")
-                    
+
                     # EMERGENCY: If rate limit is over 100 seconds, skip sync immediately
                     if retry_after > 100:
                         logger.error(f"🚨 EMERGENCY: Initial rate limit too high ({retry_after}s) - BYPASSING SYNC")
@@ -1383,7 +1421,7 @@ async def sync_slash_commands():
                         logger.info("🔄 Initializing background systems without command sync...")
                         # Force immediate background startup
                         asyncio.create_task(emergency_background_startup())
-                        
+
                         # Also start systems immediately to fix Discord messages
                         logger.error("🚨 STARTING EMERGENCY MESSAGE UPDATE SYSTEM")
                         asyncio.create_task(emergency_message_update_system())
@@ -1397,7 +1435,7 @@ async def sync_slash_commands():
                 logger.error(f"❌ Sync error: {e}")
         else:
             logger.error("❌ No commands found in local tree")
-            
+
     except Exception as e:
         logger.error(f"Error in command sync: {e}")
 
@@ -1408,7 +1446,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         logger.info("🔄 Initializing background systems without command sync...")
         await initialize_on_ready()
         return
-    
+
     # EMERGENCY: If delay is over 100 seconds (1.7 minutes), skip sync entirely
     if delay_seconds > 100:
         logger.error(f"🚨 EMERGENCY: Rate limit delay too high ({delay_seconds}s) - SKIPPING COMMAND SYNC")
@@ -1416,16 +1454,16 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         logger.info("🔄 Initializing background systems without command sync...")
         await initialize_on_ready()
         return
-    
+
     logger.info(f"⏳ Waiting {delay_seconds} seconds before retry {current_retry + 1}/{max_retries}...")
     await asyncio.sleep(delay_seconds)
-    
+
     try:
         logger.info(f"🔄 Retrying command sync (attempt {current_retry + 1}/{max_retries})...")
         synced = await bot.tree.sync()
         logger.info(f"✅ Retry successful: {len(synced)} commands synced")
         logger.info("🎯 Command sync completed successfully!")
-        
+
         # Only initialize background systems on successful sync
         await initialize_on_ready()
     except discord.HTTPException as e:
@@ -1433,14 +1471,14 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             retry_after = int(e.response.headers.get('retry-after', '60'))
             # Apply exponential backoff: multiply delay by 1.5
             new_delay = min(retry_after * 1.5, 600)  # Cap at 10 minutes
-            
+
             # EMERGENCY: If new delay is over 100 seconds, give up on sync
             if new_delay > 100:
                 logger.error(f"🚨 EMERGENCY: Next retry delay too high ({new_delay}s) - GIVING UP ON SYNC")
                 logger.info("🔄 Initializing background systems without command sync...")
                 await initialize_on_ready()
                 return
-                
+
             logger.warning(f"⏳ Still rate limited (attempt {current_retry + 1}/{max_retries}) - waiting {new_delay:.0f} seconds")
             # Schedule another retry with exponential backoff
             asyncio.create_task(delayed_retry_sync(int(new_delay), max_retries, current_retry + 1))
@@ -1455,16 +1493,16 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         logger.info("🔄 Initializing background systems despite sync failure...")
         await initialize_on_ready()
         return
-    
+
     # Start background cleanup task only if database is initialized
     if 'db' in globals() and db:
         cleanup_expired_codes.start()
     else:
         logger.warning("Database not initialized - skipping cleanup task start")
-    
+
     # Bot API integration ready for web dashboard
     logger.info("Bot API initialized for web dashboard integration")
-    
+
     # Initialize status monitor and city monitor
     try:
         global status_monitor, bot_api
@@ -1472,45 +1510,45 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         if 'guild_config_db' not in globals() or guild_config_db is None:
             logger.error("guild_config_db not initialized - cannot start monitoring systems")
             return
-        
+
         status_monitor = SCStatusMonitor(bot, guild_config_db)
-        
+
         # Initialize unified PostgreSQL database
         from utils.unified_database import unified_db
         await unified_db.initialize_all_tables()
         await unified_db.migrate_sqlite_databases()
         logger.info("Unified PostgreSQL database initialized")
-        
+
         # Initialize PostgreSQL city monitor 
         global postgresql_city_monitor
         postgresql_city_monitor = PostgreSQLCityMonitor(bot)
         logger.info("PostgreSQL city monitor initialized successfully")
-        
+
         # Initialize Bot API for web dashboard integration
         bot_api = BotAPI(bot, guild_config_db, status_monitor)
-        
+
         # Animation theme commands will be registered directly as bot commands
-        
+
         asyncio.create_task(status_monitor.start_monitoring())
         logger.info("Star Citizen status monitoring started")
-        
+
         # Start city monitoring system  
         try:
             asyncio.create_task(postgresql_city_monitor.start_monitoring())
             logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
-            
+
             # Setup SQLite-based sticky message system
             from utils.sticky_message_commands_sqlite import StickyCommands
             bot.add_cog(StickyCommands(bot))
             logger.info("✅ SQLite sticky message system loaded successfully")
-            
+
             # The on_ready event is not the right place for initialization - systems should be available without startup delays
             logger.info("Sticky message system initialized with auto-repost functionality")
-            
+
         except Exception as e:
             logger.error(f"Failed to start city monitor: {e}")
             city_monitor = None
-        
+
         # Initialize premium ticket system with AI assistance and wealth verification
         global ticket_system
         try:
@@ -1519,18 +1557,18 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             result = setup_premium_ticket_commands(bot)
             if result:
                 logger.info("✅ Premium ticket system with AI assistant and wealth verification enabled")
-                
+
                 # Check if commands were added to tree
                 commands = bot.tree.get_commands()
                 ticket_commands = [cmd for cmd in commands if 'ticket' in cmd.name]
                 logger.info(f"🎫 {len(ticket_commands)} ticket commands added to bot tree")
-                
+
                 if ticket_commands:
                     command_names = [cmd.name for cmd in ticket_commands]
                     logger.info(f"Ticket commands: {', '.join(command_names)}")
             else:
                 logger.error("Failed to setup premium ticket commands")
-            
+
             # Also initialize the ticket management system
             try:
                 from utils.ticket_management import TicketManager
@@ -1547,7 +1585,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         # Initialize and start update tracking systems
         global sc_update_tracker, lunar_client_tracker, sc_devtracker, enhanced_lunar_tracker
         try:
-            
+
             # Star Citizen Update Tracker
             try:
                 from utils.sc_update_tracker import SCUpdateTracker
@@ -1557,7 +1595,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
                 logger.info("✅ Star Citizen Update Tracker started - monitoring Comm-Links, Events, Ships, Status")
             except Exception as sc_error:
                 logger.warning(f"Star Citizen Update Tracker failed to start: {sc_error}")
-            
+
             # Enhanced Lunar Client Update Tracker  
             try:
                 from utils.enhanced_lunar_tracker import EnhancedLunarTracker
@@ -1567,7 +1605,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
                 logger.info("✅ Enhanced Lunar Client Tracker started - monitoring Store, Releases, API, Status")
             except Exception as lunar_error:
                 logger.warning(f"Enhanced Lunar Client Tracker failed to start: {lunar_error}")
-            
+
             # Fallback Lunar Client Update Tracker
             try:
                 from utils.lunar_client_tracker import LunarClientTracker
@@ -1577,7 +1615,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
                 logger.info("✅ Lunar Client Update Tracker started - monitoring Releases, Commits, Versions, Docs")
             except Exception as lunar_fallback_error:
                 logger.warning(f"Fallback Lunar Client Tracker failed to start: {lunar_fallback_error}")
-            
+
             # Star Citizen Developer Tracker
             try:
                 from utils.sc_devtracker import SCDevTracker
@@ -1587,7 +1625,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
                 logger.info("✅ Star Citizen Developer Tracker started - monitoring RSI Spectrum, Reddit, Twitter")
             except Exception as dev_error:
                 logger.warning(f"Star Citizen Developer Tracker failed to start: {dev_error}")
-            
+
             # Add button to specific message as requested
             try:
                 from utils.message_button_handler import add_button_to_message
@@ -1600,23 +1638,23 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
                     logger.warning(f"Failed to add button to message {message_id}")
             except Exception as e:
                 logger.error(f"Error adding button to specific message: {e}")
-            
+
             # Initialize comprehensive test sender and tracking test commands
             from utils.tracking_test_commands import TrackingTestCommands
             await bot.add_cog(TrackingTestCommands(bot))
             logger.info("✅ Tracking test commands registered successfully")
-            
+
             # Initialize test update sender
             from utils.test_update_sender import TestUpdateSender
             global test_update_sender
             test_update_sender = TestUpdateSender(bot, sc_update_tracker, lunar_client_tracker, sc_devtracker)
             logger.info("Test update sender initialized")
-            
+
             # Add manual tracking test commands
             from utils.manual_tracking_commands import ManualTrackingCommands
             await bot.add_cog(ManualTrackingCommands(bot))
             logger.info("✅ Manual tracking test commands added")
-            
+
             # Initialize Sentry AI Monitor
             if sentry_initialized:
                 from utils.sentry_ai_monitor import SentryAIMonitor
@@ -1625,7 +1663,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
                 await sentry_ai_monitor.initialize()
                 asyncio.create_task(sentry_ai_monitor.start_monitoring())
                 logger.info("Sentry AI Monitor started - intelligent error detection and performance analysis active")
-            
+
             # Initialize Star Citizen Ship Tracker
             from utils.sc_ship_tracker import SCShipTracker
             global sc_ship_tracker
@@ -1633,24 +1671,24 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             await sc_ship_tracker.initialize()
             asyncio.create_task(sc_ship_tracker.start_monitoring())
             logger.info("Star Citizen Ship Tracker started - monitoring prices, CCUs, and warbond sales")
-            
+
             # Initialize Enhanced Lunar Client Tracker
             from utils.enhanced_lunar_tracker import EnhancedLunarTracker
             enhanced_lunar_tracker = EnhancedLunarTracker(bot)
             await enhanced_lunar_tracker.initialize()
             asyncio.create_task(enhanced_lunar_tracker.start_monitoring())
             logger.info("Enhanced Lunar Client Tracker started - monitoring shop items, status, and live updates")
-            
+
         except Exception as e:
             logger.error(f"Failed to start update trackers: {e}")
             if sentry_initialized:
                 capture_bot_error(e, {"component": "update_trackers"})
-        
+
         # Start AQW indexer background task
         if aqw_indexer:
             asyncio.create_task(start_aqw_indexer_task())
             logger.info("AQW indexer background task started")
-        
+
         # Test status API immediately to debug 403 error
         try:
             import aiohttp
@@ -1662,10 +1700,10 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
                         logger.warning(f"Status API returned {response.status}")
         except Exception as api_error:
             logger.error(f"Status API test failed: {type(api_error).__name__}: {api_error}")
-            
+
     except Exception as e:
         logger.error(f"Failed to start status monitor: {type(e).__name__}: {e}")
-    
+
     # Initialize and restore persistent views system
     try:
         from utils.persistent_views import get_persistent_view_manager
@@ -1675,10 +1713,10 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         logger.info("✅ Persistent views system initialized and restored")
     except Exception as e:
         logger.error(f"❌ Error initializing persistent views system: {e}")
-    
+
     # Restore existing persistent views
     await restore_persistent_views()
-    
+
     # Register critical persistent views to prevent duplicate on_ready handlers
     try:
         # Core verification views - these are the critical ones for the user's issue
@@ -1687,30 +1725,30 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         bot.add_view(PersistentCompleteVerificationView(""))
         bot.add_view(PersistentProfileConfirmationView("", 0))
         bot.add_view(PersistentWipeConfirmationView())
-        
+
         # Essential system views
         bot.add_view(PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0))
         bot.add_view(RestartConfirmationView())
-        
+
         logger.info("Critical persistent views registered successfully - verification panel buttons should now work after restarts")
-        
+
     except Exception as e:
         logger.error(f"Error registering persistent views: {e}")
         # Continue startup even if view registration fails
         pass
-    
+
     # Configure casino system with bot reference for audit logging  
     # Casino system temporarily disabled to stay under 100 commands
     # if 'casino_system' in globals() and casino_system:
     #     casino_system.bot = bot
     #     logger.info("Casino system audit logging configured with bot reference")
-    
+
     # Configure fake currency system with bot and guild_config_db references for lifecycle events
     if fake_currency_system and guild_config_db:
         fake_currency_system.guild_config_db = guild_config_db
         fake_currency_system.bot = bot
         logger.info("Fake currency system lifecycle logging configured with bot reference")
-    
+
     # Configure coinflip system with bot and guild_config_db references for lifecycle events
     if coinflip_system and guild_config_db:
         coinflip_system.guild_config_db = guild_config_db
@@ -1718,12 +1756,12 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         # coinflip_system.casino_system = casino_system  # Casino disabled
         coinflip_system.fake_currency_system = fake_currency_system
         logger.info("Coinflip system lifecycle logging configured with bot reference")
-    
+
     # Initialize Nitro gambling system
     global nitro_gambling_system
     nitro_gambling_system = NitroGamblingSystem(bot, guild_config_db)
     logger.info("Nitro gambling system initialized with encrypted gift storage")
-    
+
     # Initialize gift drop system
     global gift_drop_system
     gift_drop_system = GiftDropSystem()
@@ -1731,17 +1769,17 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     gift_drop_system.guild_config_db = guild_config_db
     gift_drop_system.fake_currency_system = fake_currency_system
     logger.info("Gift drop system initialized with automated scheduling")
-    
+
     # Initialize announcement system
     global announcement_system
     announcement_system = AnnouncementSystem()
     logger.info("Announcement system initialized with custom image generation")
-    
+
     # Initialize configuration wizard
     global config_wizard
     config_wizard = setup_config_wizard(bot, guild_config_db)
     logger.info("Configuration wizard initialized for personalized bot setup")
-    
+
     # Initialize server name management system (if not already initialized)
     global server_name_manager
     if server_name_manager is None:
@@ -1757,21 +1795,21 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     await system_health_monitor.start_monitoring()
     bot.system_health_monitor = system_health_monitor
     logger.info("✅ System health monitoring active")
-    
+
     # Store tasks globally to prevent garbage collection with health monitoring
     global background_tasks
     background_tasks = []
-    
+
     # Force start background systems with health monitoring
     logger.info("🚀 STARTING ALL BACKGROUND SYSTEMS WITH HEALTH MONITORING...")
-    
+
     try:
         # Start server name rotation and price refresh system
         logger.info("🚀 FORCE STARTING: Server name rotation and price refresh...")
         await server_name_manager.start_rotation_system()
         bot.server_name_manager = server_name_manager  # Store reference
         logger.info("✅ Server name rotation system started - rotation and price refresh active")
-        
+
         # Initialize city monitoring system  
         logger.info("🌍 FORCE STARTING: City monitoring...")
         if postgresql_city_monitor:
@@ -1780,7 +1818,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             logger.info("✅ City monitoring system started - cities will rotate every 4 minutes with Aviation Stack API")
         else:
             logger.error("❌ PostgreSQL city monitor not initialized")
-            
+
         # Initialize Enhanced Lunar Client Tracker with health monitoring
         logger.info("🌙 FORCE STARTING: Enhanced Lunar Client Tracker...")
         try:
@@ -1794,7 +1832,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             logger.info("✅ Enhanced Lunar Client Tracker started - monitoring shop items and updates")
         except Exception as e:
             logger.error(f"❌ Failed to start Enhanced Lunar Client Tracker: {e}")
-            
+
         # Initialize Star Citizen Update Tracker with health monitoring
         logger.info("🚀 FORCE STARTING: Star Citizen Update Tracker...")
         try:
@@ -1808,14 +1846,14 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             logger.info("✅ Star Citizen Update Tracker started - monitoring Comm-Links and updates")
         except Exception as e:
             logger.error(f"❌ Failed to start Star Citizen Update Tracker: {e}")
-            
+
         logger.info("✅ All background systems started successfully with health monitoring")
-            
+
     except Exception as e:
         logger.error(f"❌ Error starting background systems: {e}")
         import traceback
         traceback.print_exc()
-        
+
     # Load emergency management commands
     try:
         from utils.emergency_commands import EmergencyCommands
@@ -1823,25 +1861,25 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         logger.info("✅ Emergency management commands loaded")
     except Exception as e:
         logger.error(f"❌ Error loading emergency commands: {e}")
-        
+
     logger.info("🎯 BACKGROUND TASK INITIALIZATION COMPLETE")
 
 async def force_start_background_systems():
     """Force start all background systems immediately"""
     logger.info("⚡ FORCE STARTING ALL BACKGROUND SYSTEMS...")
-    
+
     # Force start server name rotation and price refresh
     logger.info("🚀 FORCE STARTING: Server name rotation and price refresh...")
     if hasattr(bot, 'server_name_manager') and bot.server_name_manager:
         await bot.server_name_manager.start_rotation_system()
         logger.info("✅ Server name rotation system force started")
-    
+
     # Force start city monitoring
     logger.info("🌍 FORCE STARTING: City monitoring...")
     if hasattr(bot, 'postgresql_city_monitor') and bot.postgresql_city_monitor:
         await bot.postgresql_city_monitor.start_monitoring()
         logger.info("✅ City monitoring system force started")
-    
+
     logger.info("✅ ALL BACKGROUND SYSTEMS FORCE STARTED")
 
 async def attempt_command_sync():
@@ -1849,12 +1887,12 @@ async def attempt_command_sync():
     try:
         logger.info("🔄 Background command sync starting...")
         await asyncio.sleep(15)  # Longer delay to avoid rate limits
-        
+
         # Check if we have commands to sync
         commands = bot.tree.get_commands()
         if commands:
             logger.info(f"📋 Attempting to sync {len(commands)} commands in background...")
-            
+
             # Try guild-specific sync first (faster and less rate limited)
             cartel_guild = bot.get_guild(872042429472178208)
             if cartel_guild:
@@ -1863,14 +1901,14 @@ async def attempt_command_sync():
                     logger.info(f"✅ Guild sync successful: {len(guild_synced)} commands to CARTEL")
                 except Exception as guild_error:
                     logger.warning(f"⚠️ Guild sync failed: {guild_error}")
-            
+
             # Then try global sync with longer backoff
             await asyncio.sleep(30)  # Extra delay for global sync
             synced = await bot.tree.sync()
             logger.info(f"✅ Global sync successful: {len(synced)} commands")
         else:
             logger.warning("❌ No commands found for background sync")
-            
+
     except discord.HTTPException as e:
         if e.status == 429:
             retry_after = int(e.response.headers.get('retry-after', '300'))
@@ -1882,63 +1920,63 @@ async def attempt_command_sync():
             logger.error(f"❌ Background sync HTTP error: {e}")
     except Exception as e:
         logger.error(f"❌ Background sync error: {e}")
-        
+
     logger.info("🎯 Background command sync attempt completed")
 
 async def emergency_background_startup():
     """Emergency background system startup when rate limited"""
     logger.error("🚨 EMERGENCY BACKGROUND STARTUP ACTIVATED")
-    
+
     try:
         # Force immediate initialization
         await initialize_on_ready()
         logger.info("✅ Emergency initialization completed")
-        
+
         # Double-check with force start
         await force_start_background_systems()
         logger.info("✅ Emergency force start completed")
-        
+
     except Exception as e:
         logger.error(f"❌ Emergency startup failed: {e}")
-        
+
         # Last resort: direct system startup
         try:
             logger.error("🚨 LAST RESORT: Direct system startup")
-            
+
             # Direct city monitor startup
             from utils.postgresql_city_monitor import PostgreSQLCityMonitor
             city_monitor = PostgreSQLCityMonitor(bot)
             await city_monitor.start_monitoring()
             bot.postgresql_city_monitor = city_monitor
             logger.info("✅ Direct city monitoring started")
-            
+
             # Direct server name manager startup
             from utils.server_name_manager import ServerNameManager
             server_manager = ServerNameManager(bot, bot.guild_config_db)
             await server_manager.start_rotation_system()
             bot.server_name_manager = server_manager
             logger.info("✅ Direct server name rotation started")
-            
+
             logger.error("🎯 EMERGENCY DIRECT STARTUP COMPLETED")
-            
+
         except Exception as direct_error:
             logger.error(f"❌ Direct startup also failed: {direct_error}")
 
 async def emergency_message_update_system():
     """Emergency system to update Discord messages when rate limited"""
     logger.error("🚨 EMERGENCY MESSAGE UPDATE SYSTEM ACTIVATED")
-    
+
     try:
         await asyncio.sleep(30)  # Wait for initialization
-        
+
         # Force update city monitoring message
         if hasattr(bot, 'postgresql_city_monitor') and bot.postgresql_city_monitor:
             logger.info("🌍 Forcing city monitoring message update...")
-            
+
             # Get CARTEL guild configuration
             guild_id = 872042429472178208
             guild = bot.get_guild(guild_id) 
-            
+
             if guild:
                 # Force update the city monitoring message
                 await bot.postgresql_city_monitor.update_specific_message(
@@ -1951,21 +1989,21 @@ async def emergency_message_update_system():
                 logger.error("Guild not found for emergency update")
         else:
             logger.error("City monitor not available for emergency update")
-            
+
     except Exception as e:
         logger.error(f"❌ Emergency message update failed: {e}")
-    
+
     # Note: Lootbox, leaderboard, and Star Citizen systems are now initialized during ticket setup above
-    
+
     logger.info("Premium ticket system initialized with AI assistance and crypto wealth verification")
-    
+
     # Load CDN management commands - disabled to stay under 100 commands
     # try:
     #     await bot.load_extension('utils.cdn_commands')
     #     logger.info("CDN management commands loaded successfully")
     # except Exception as e:
     #     logger.error(f"Error loading CDN commands: {e}")
-    
+
     # Load debug commands for testing background systems
     try:
         await bot.load_extension('utils.debug_commands')
@@ -1973,19 +2011,19 @@ async def emergency_message_update_system():
     except Exception as e:
         logger.error(f"Error loading debug commands: {e}")
     logger.info("Lootbox system initialized with sophisticated animations and prize management")
-    
+
     # Initialize AI art generator
     if ai_art_generator.is_available():
         services = ai_art_generator.get_available_services()
         logger.info(f"AI art generation initialized with: {', '.join(services)}")
     else:
         logger.warning("AI art generation unavailable - configure OpenAI or Gemini API keys for enhanced prize cards")
-    
+
     # Initialize feature manager
     global feature_manager
     feature_manager = FeatureManager()
     logger.info("Feature management system initialized")
-    
+
     logger.info("✅ Core bot initialization completed successfully")
 
 # Premium ticket system initialization (before bot.run to ensure it executes)
@@ -1998,18 +2036,18 @@ async def initialize_premium_tickets():
         result = setup_premium_ticket_commands(bot)
         if result:
             logger.info("✅ Premium ticket system with AI assistant and wealth verification enabled")
-            
+
             # Check if commands were added to tree
             commands = bot.tree.get_commands()
             ticket_commands = [cmd for cmd in commands if 'ticket' in cmd.name]
             logger.info(f"🎫 {len(ticket_commands)} ticket commands added to bot tree")
-            
+
             if ticket_commands:
                 command_names = [cmd.name for cmd in ticket_commands]
                 logger.info(f"Ticket commands: {', '.join(command_names)}")
         else:
             logger.error("Failed to setup premium ticket commands")
-        
+
         # Also initialize the ticket management system
         try:
             from utils.ticket_management import TicketManager
@@ -2018,14 +2056,14 @@ async def initialize_premium_tickets():
         except Exception as tm_e:
             logger.warning(f"Ticket management system not available: {tm_e}")
             ticket_system = None
-            
+
         # Initialize Star Citizen commands and verification system
         try:
             logger.info("🚀 Initializing Star Citizen verification and profile commands...")
             from utils.simple_sc_ship_command import setup_simple_sc_commands
             setup_simple_sc_commands(bot)
             logger.info("✅ Star Citizen verification and profile commands enabled")
-            
+
             # Count and log Star Citizen commands
             commands = bot.tree.get_commands()
             sc_commands_list = [cmd for cmd in commands if cmd.name.startswith('sc-') or cmd.name in ['verify', 'profile']]
@@ -2034,22 +2072,22 @@ async def initialize_premium_tickets():
             logger.error(f"Error setting up Star Citizen commands: {e}")
             import traceback
             logger.error(f"Full traceback: {traceback.format_exc()}")
-            
+
         # Initialize lootbox system with global reference
         global lootbox_system
         lootbox_system = LootboxSystem(bot)
         bot.lootbox_system = lootbox_system
         logger.info("✅ Lootbox system initialized with sophisticated animations and prize management")
-        
+
         # Initialize leaderboard system
         global leaderboard_system
         leaderboard_system = LeaderboardSystem(bot)
         bot.leaderboard_system = leaderboard_system
-        
+
         # Add leaderboard commands
         leaderboard_commands = LeaderboardCommands(bot, leaderboard_system)
         await bot.add_cog(leaderboard_commands)
-        
+
         # Add leaderboard event tracking
         try:
             from utils.leaderboard_system import LeaderboardEvents
@@ -2058,7 +2096,7 @@ async def initialize_premium_tickets():
             logger.info("✅ Leaderboard event tracking added")
         except Exception as e:
             logger.warning(f"Leaderboard events not available: {e}")
-        
+
         # Initialize ranking system and event handlers
         try:
             from utils.ranking_event_handlers import setup_ranking_handlers
@@ -2066,15 +2104,20 @@ async def initialize_premium_tickets():
             logger.info("✅ Ranking event handlers setup")
         except Exception as e:
             logger.warning(f"Ranking handlers not available: {e}")
-        
+
         logger.info("✅ Leaderboard system with event tracking initialized")
-        
-        # Integrate direct commands to bypass rate limiting
+
+        # Integrate sophisticated casino commands instead of placeholders
         try:
+            from casino_command_integration import integrate_sophisticated_casino_commands
+            integrate_sophisticated_casino_commands(bot)
+            logger.info("✅ Sophisticated casino command integration successful - advanced lootbox and coinflip systems enabled")
+
+            # Also integrate essential direct commands (non-casino)
             from direct_command_fix import integrate_direct_commands
             integrate_direct_commands(bot)
-            logger.info("✅ Direct command integration successful - bypassing rate limits")
-            
+            logger.info("✅ Essential command integration successful")
+
             # Force sync commands immediately
             async def sync_commands():
                 try:
@@ -2091,7 +2134,7 @@ async def initialize_premium_tickets():
                         logger.warning("Rate limited on guild sync, using global sync")
                     else:
                         logger.error(f"Guild sync error: {e}")
-                
+
                 try:
                     # Global sync as backup
                     await asyncio.sleep(1)
@@ -2101,15 +2144,15 @@ async def initialize_premium_tickets():
                         logger.info(f"  🌍 /{cmd.name}")
                 except Exception as ge:
                     logger.error(f"Global sync error: {ge}")
-            
+
             # Schedule sync for after bot is ready
             asyncio.create_task(sync_commands())
-            
+
         except Exception as e:
             logger.warning(f"Direct command integration failed: {e}")
             import traceback
             logger.error(traceback.format_exc())
-        
+
         # Initialize Active Update Tracker
         try:
             from active_update_tracker import setup_active_tracker
@@ -2118,7 +2161,7 @@ async def initialize_premium_tickets():
             logger.info("✅ Active Update Tracker initialized - monitoring SC, Lunar Client, and Military flights")
         except Exception as e:
             logger.warning(f"Active Update Tracker initialization failed: {e}")
-        
+
         # Add updates channel setup command
         try:
             from setup_updates_channel_command import UpdatesChannelSetup
@@ -2127,16 +2170,16 @@ async def initialize_premium_tickets():
             logger.info("✅ Updates channel setup command added")
         except Exception as e:
             logger.warning(f"Updates channel setup failed: {e}")
-        
+
         # Add persistent button commands
         from utils.persistent_button_commands import PersistentButtonCommands
         persistent_commands = PersistentButtonCommands(bot)
         await bot.add_cog(persistent_commands)
-        
+
         # Setup custom ranking system with event handlers
         from utils.ranking_event_handlers import setup_ranking_handlers
         setup_ranking_handlers(bot)
-        
+
         logger.info("📊 Leaderboard commands added to bot tree")
         logger.info("✅ Leaderboard system initialized with daily competitions and point rewards")
     except Exception as e:
@@ -2159,14 +2202,14 @@ if __name__ == "__main__":
         if not DISCORD_BOT_TOKEN:
             logger.error("❌ DISCORD_BOT_TOKEN not found in environment variables")
             exit(1)
-        
+
         logger.info("Starting Discord bot with premium ticket system...")
         logger.info("Note: If the bot is in many servers (100+), Discord may rate limit the initial connection")
         logger.info("This can cause a 60+ second delay during startup - this is normal and will resolve automatically")
-        
+
         # Run the bot
         bot.run(DISCORD_BOT_TOKEN)
-        
+
     except KeyboardInterrupt:
         logger.info("Bot shutdown requested by user")
     except Exception as e:
