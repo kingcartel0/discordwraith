@@ -688,3 +688,53 @@ class LootboxCommands:
 
 async def setup(bot):
     await bot.add_cog(LootboxCommands(bot))
+async def setup_lootbox_commands(bot, lootbox_system):
+    """Register sophisticated lootbox commands"""
+    
+    @bot.tree.command(name="lootbox", description="🎁 Advanced lootbox system with AI artwork, 6 rarity tiers, and quantum probability")
+    @app_commands.describe(
+        action="Choose what to do with lootboxes",
+        lootbox_name="Specific lootbox to open (optional)",
+        amount="Number of boxes to open (1-10)"
+    )
+    @app_commands.choices(action=[
+        app_commands.Choice(name="🎁 Open Lootbox", value="open"),
+        app_commands.Choice(name="📋 List Available", value="list"),
+        app_commands.Choice(name="📊 View History", value="history"),
+        app_commands.Choice(name="⚙️ Admin Panel", value="admin"),
+        app_commands.Choice(name="🎨 Prize Gallery", value="gallery")
+    ])
+    async def lootbox_command(interaction: discord.Interaction, action: app_commands.Choice[str], lootbox_name: str = None, amount: int = 1):
+        """Advanced lootbox system with sophisticated features"""
+        try:
+            if action.value == "open":
+                await lootbox_system.open_lootbox(interaction, lootbox_name, amount)
+            elif action.value == "list":
+                await lootbox_system.list_lootboxes(interaction)
+            elif action.value == "history":
+                await lootbox_system.show_history(interaction)
+            elif action.value == "admin":
+                await lootbox_system.admin_panel(interaction)
+            elif action.value == "gallery":
+                await lootbox_system.prize_gallery(interaction)
+        except Exception as e:
+            logger.error(f"Lootbox command error: {e}")
+            await interaction.response.send_message("❌ Error with lootbox system", ephemeral=True)
+
+    @bot.tree.command(name="lootbox-create", description="🎨 Create custom lootbox with AI-generated prizes")
+    @app_commands.describe(
+        name="Name of the lootbox",
+        theme="Visual theme for the lootbox",
+        rarity_distribution="Rarity distribution (common,uncommon,rare,epic,legendary,mythic)"
+    )
+    async def create_lootbox(interaction: discord.Interaction, name: str, theme: str = "default", rarity_distribution: str = "50,30,15,4,0.9,0.1"):
+        """Create sophisticated custom lootboxes"""
+        await lootbox_system.create_lootbox(interaction, name, theme, rarity_distribution)
+
+    @bot.tree.command(name="lootbox-stats", description="📊 View comprehensive lootbox statistics and analytics")
+    async def lootbox_stats(interaction: discord.Interaction, user: discord.User = None):
+        """View advanced lootbox statistics"""
+        target_user = user or interaction.user
+        await lootbox_system.show_statistics(interaction, target_user)
+
+    logger.info("🎁 Sophisticated lootbox commands registered")
