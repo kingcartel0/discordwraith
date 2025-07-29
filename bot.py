@@ -879,192 +879,254 @@ async def check_feature_enabled(interaction: discord.Interaction) -> bool:
 
     return True
 
-# Initialize sophisticated command systems
-async def initialize_sophisticated_commands():
-    """Initialize all sophisticated command systems"""
+# Initialize actual command systems
+async def initialize_actual_command_systems():
+    """Initialize all actual command systems from utils modules"""
     try:
-        logger.info("🎯 Initializing sophisticated command systems...")
+        logger.info("🎯 Initializing actual command systems...")
         
         # Clear any existing commands first
         bot.tree.clear_commands()
-        
-        # Register verify command
+        command_count = 0
+
+        # Initialize Lootbox Commands
+        try:
+            from utils.lootbox_commands import setup_lootbox_commands
+            if setup_lootbox_commands(bot):
+                logger.info("✅ Lootbox commands registered")
+                command_count += 10
+        except Exception as e:
+            logger.error(f"Failed to load lootbox commands: {e}")
+
+        # Initialize Casino Commands  
+        try:
+            from utils.casino_commands import setup_casino_commands
+            if setup_casino_commands(bot):
+                logger.info("✅ Casino commands registered")
+                command_count += 15
+        except Exception as e:
+            logger.error(f"Failed to load casino commands: {e}")
+
+        # Initialize Premium Ticket Commands
+        try:
+            from utils.premium_ticket_commands import setup_premium_ticket_commands
+            if setup_premium_ticket_commands(bot):
+                logger.info("✅ Premium ticket commands registered")
+                command_count += 8
+        except Exception as e:
+            logger.error(f"Failed to load ticket commands: {e}")
+
+        # Initialize Coinflip Commands
+        try:
+            from utils.coinflip_commands import setup_coinflip_commands
+            if setup_coinflip_commands(bot):
+                logger.info("✅ Coinflip commands registered")
+                command_count += 5
+        except Exception as e:
+            logger.error(f"Failed to load coinflip commands: {e}")
+
+        # Initialize Fake Currency Commands
+        try:
+            from utils.fake_currency_commands import setup_fake_currency_commands
+            if setup_fake_currency_commands(bot):
+                logger.info("✅ Fake currency commands registered")
+                command_count += 12
+        except Exception as e:
+            logger.error(f"Failed to load fake currency commands: {e}")
+
+        # Initialize Leaderboard Commands
+        try:
+            from utils.leaderboard_commands import LeaderboardCommands
+            await bot.add_cog(LeaderboardCommands(bot))
+            logger.info("✅ Leaderboard commands registered")
+            command_count += 8
+        except Exception as e:
+            logger.error(f"Failed to load leaderboard commands: {e}")
+
+        # Initialize AQW Search Commands
+        try:
+            from utils.aqw_commands import setup_aqw_commands
+            if setup_aqw_commands(bot):
+                logger.info("✅ AQW search commands registered")
+                command_count += 5
+        except Exception as e:
+            logger.error(f"Failed to load AQW commands: {e}")
+
+        # Initialize Social Media Commands
+        try:
+            from utils.social_media_commands import setup_social_media_commands
+            if setup_social_media_commands(bot):
+                logger.info("✅ Social media lookup commands registered")
+                command_count += 6
+        except Exception as e:
+            logger.error(f"Failed to load social media commands: {e}")
+
+        # Initialize Drug Database Commands
+        try:
+            from utils.drug_commands import setup_drug_commands
+            if setup_drug_commands(bot):
+                logger.info("✅ Drug database commands registered")
+                command_count += 4
+        except Exception as e:
+            logger.error(f"Failed to load drug database commands: {e}")
+
+        # Initialize Server Management Commands
+        try:
+            from utils.server_management_commands import setup_server_management_commands
+            if setup_server_management_commands(bot):
+                logger.info("✅ Server management commands registered")
+                command_count += 15
+        except Exception as e:
+            logger.error(f"Failed to load server management commands: {e}")
+
+        # Initialize Monitoring Commands
+        try:
+            from utils.monitoring_commands import setup_monitoring_commands
+            if setup_monitoring_commands(bot):
+                logger.info("✅ Monitoring commands registered")
+                command_count += 8
+        except Exception as e:
+            logger.error(f"Failed to load monitoring commands: {e}")
+
+        # Add core verification commands directly
         @bot.tree.command(name="verify", description="🚀 Verify your Star Citizen account")
         @app_commands.describe(handle="Your RSI handle/username")
         async def verify_command(interaction: discord.Interaction, handle: str):
-            """Start RSI verification process"""
-            embed = discord.Embed(
-                title="🚀 Star Citizen Verification",
-                description=f"Starting verification for RSI Handle: `{handle}`",
-                color=0x00d4ff
-            )
-            embed.add_field(name="📋 Status", value="Verification process initiated", inline=False)
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            """Start RSI verification process with real verification system"""
+            try:
+                if not verifier:
+                    await interaction.response.send_message("❌ Verification system not available", ephemeral=True)
+                    return
 
-        # Register lootbox command
-        @bot.tree.command(name="lootbox", description="🎁 Open lootboxes and view prizes")
-        @app_commands.describe(action="What to do with lootboxes")
-        @app_commands.choices(action=[
-            app_commands.Choice(name="🎁 Open Lootbox", value="open"),
-            app_commands.Choice(name="📋 List Available", value="list"),
-            app_commands.Choice(name="📊 View History", value="history")
-        ])
-        async def lootbox_command(interaction: discord.Interaction, action: app_commands.Choice[str]):
-            """Advanced lootbox system"""
-            embed = discord.Embed(
-                title="🎁 Lootbox System",
-                description=f"Action: {action.name}",
-                color=0xff6b35
-            )
-            embed.add_field(name="📋 Status", value="Lootbox system active", inline=False)
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+                # Check license first
+                has_license, license_embed, license_view = check_license_status(interaction)
+                if not has_license:
+                    if license_embed:
+                        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
+                    else:
+                        await interaction.response.send_message("❌ License required", ephemeral=True)
+                    return
 
-        # Register balance command
-        @bot.tree.command(name="balance", description="💰 Check your balance")
-        async def balance_command(interaction: discord.Interaction):
-            """Check balance"""
-            embed = discord.Embed(
-                title="💰 Balance Check",
-                description="Your current balance",
-                color=0x32cd32
-            )
-            embed.add_field(name="💵 Fake Currency", value="1000 coins", inline=True)
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+                # Create verification view with the handle
+                view = VerificationView()
+                view.handle = handle
 
-        # Register coinflip command
-        @bot.tree.command(name="coinflip", description="🪙 Flip a coin and bet")
-        @app_commands.describe(amount="Amount to bet")
-        async def coinflip_command(interaction: discord.Interaction, amount: int = 10):
-            """Coinflip betting game"""
-            embed = discord.Embed(
-                title="🪙 Coinflip",
-                description=f"Betting {amount} coins",
-                color=0xffd700
-            )
-            embed.add_field(name="🎲 Result", value="Coming soon...", inline=False)
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+                embed = discord.Embed(
+                    title="🚀 Star Citizen Verification",
+                    description=f"**RSI Handle:** `{handle}`\n\n**Next Steps:**\n1. Click 'Start Verification' below\n2. Follow the profile verification steps\n3. Get your verified role upon completion",
+                    color=0x00d4ff
+                )
+                embed.add_field(name="📋 Status", value="Ready to start verification", inline=False)
+                embed.set_footer(text="CARTEL Verification System")
 
-        # Register profile command
-        @bot.tree.command(name="profile", description="👤 View user profile")
-        @app_commands.describe(user="User to view profile for")
-        async def profile_command(interaction: discord.Interaction, user: discord.User = None):
-            """View user profile"""
+                await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+                logger.info(f"Verification started for {interaction.user} with handle: {handle}")
+
+            except Exception as e:
+                logger.error(f"Error in verify command: {e}")
+                await interaction.response.send_message("❌ Verification error occurred", ephemeral=True)
+
+        # Add other essential commands
+        @bot.tree.command(name="profile", description="👤 View verification profile")
+        @app_commands.describe(user="User to check (optional)")
+        async def profile_command(interaction: discord.Interaction, user: discord.Member = None):
+            """View user verification profile"""
             target_user = user or interaction.user
+            
+            if not db:
+                await interaction.response.send_message("❌ Database not available", ephemeral=True)
+                return
+
+            user_data = db.get_user(target_user.id)
+            
             embed = discord.Embed(
                 title="👤 User Profile",
                 description=f"Profile for {target_user.display_name}",
                 color=0x0099ff
             )
+            
+            if user_data:
+                embed.add_field(name="✅ Verification Status", value="Verified", inline=True)
+                embed.add_field(name="🎮 RSI Handle", value=user_data['rsi_handle'], inline=True)
+                embed.add_field(name="🏢 Organization", value=user_data.get('organization', 'Unknown'), inline=True)
+            else:
+                embed.add_field(name="❌ Verification Status", value="Not Verified", inline=True)
+                embed.add_field(name="💡 Action Needed", value="Use `/verify` to get verified", inline=False)
+
             embed.set_thumbnail(url=target_user.display_avatar.url)
             await interaction.response.send_message(embed=embed, ephemeral=True)
 
-        # Register leaderboard command
-        @bot.tree.command(name="leaderboard", description="🏆 View server rankings")
-        async def leaderboard_command(interaction: discord.Interaction):
-            """View leaderboards"""
-            embed = discord.Embed(
-                title="🏆 Leaderboard",
-                description="Server rankings and competitions",
-                color=0xffd700
-            )
-            embed.add_field(name="🥇 Top Player", value="Coming soon...", inline=False)
-            await interaction.response.send_message(embed=embed, ephemeral=True)
-
-        # Register sticky commands
-        @bot.tree.command(name="sticky", description="📌 Create a sticky message")
-        @app_commands.describe(message="Message to make sticky")
-        async def sticky_command(interaction: discord.Interaction, message: str):
-            """Create sticky message"""
-            embed = discord.Embed(
-                title="📌 Sticky Message",
-                description=f"Created sticky message: {message[:100]}...",
-                color=0x9932cc
-            )
-            await interaction.response.send_message(embed=embed, ephemeral=True)
-
-        @bot.tree.command(name="unsticky", description="🗑️ Remove sticky message")
-        async def unsticky_command(interaction: discord.Interaction):
-            """Remove sticky message"""
-            embed = discord.Embed(
-                title="🗑️ Remove Sticky",
-                description="Sticky message removed from this channel",
-                color=0xff4444
-            )
-            await interaction.response.send_message(embed=embed, ephemeral=True)
-
-        # Register utility commands
-        @bot.tree.command(name="ping", description="🏓 Check bot latency")
+        @bot.tree.command(name="ping", description="🏓 Check bot response time")
         async def ping_command(interaction: discord.Interaction):
-            """Ping command"""
+            """Check bot latency and connection"""
             import time
             start_time = time.time()
-            await interaction.response.send_message("🏓 Pong!", ephemeral=True)
-            latency = (time.time() - start_time) * 1000
-            await interaction.edit_original_response(content=f"🏓 Pong! Latency: {latency:.2f}ms")
-
-        @bot.tree.command(name="help", description="❓ Get help with commands")
-        async def help_command(interaction: discord.Interaction):
-            """Help command"""
+            
+            await interaction.response.send_message("🏓 Calculating...", ephemeral=True)
+            
+            response_time = (time.time() - start_time) * 1000
+            ws_latency = bot.latency * 1000
+            
             embed = discord.Embed(
-                title="🤖 Bot Commands Help",
-                description="Available slash commands:",
+                title="🏓 Pong!",
+                color=0x00ff00
+            )
+            embed.add_field(name="⚡ Response Time", value=f"{response_time:.2f}ms", inline=True)
+            embed.add_field(name="🌐 WebSocket Latency", value=f"{ws_latency:.2f}ms", inline=True)
+            embed.add_field(name="📊 Status", value="🟢 Online", inline=True)
+            
+            await interaction.edit_original_response(content=None, embed=embed)
+
+        @bot.tree.command(name="botstatus", description="📊 View comprehensive bot status")
+        async def botstatus_command(interaction: discord.Interaction):
+            """Comprehensive bot status information"""
+            if not is_bot_manager(interaction.user.id):
+                await interaction.response.send_message("❌ Bot manager access required", ephemeral=True)
+                return
+
+            embed = discord.Embed(
+                title="📊 Bot Status Dashboard",
+                description="Comprehensive system status report",
                 color=0x00ff00
             )
             
-            embed.add_field(
-                name="🚀 Core Commands",
-                value="`/verify` - Verify RSI account\n`/profile` - View profile\n`/ping` - Check latency",
-                inline=False
-            )
+            # Basic stats
+            embed.add_field(name="🌐 Servers", value=f"{len(bot.guilds)}", inline=True)
+            embed.add_field(name="👥 Users", value=f"{sum(guild.member_count or 0 for guild in bot.guilds)}", inline=True)
+            embed.add_field(name="⚡ Latency", value=f"{bot.latency * 1000:.2f}ms", inline=True)
             
-            embed.add_field(
-                name="🎰 Gaming",
-                value="`/lootbox` - Open lootboxes\n`/coinflip` - Flip coins\n`/balance` - Check balance",
-                inline=False
-            )
+            # System status
+            system_status = "🟢 All Systems Operational"
+            if not db:
+                system_status = "🟡 Database Issues"
             
-            embed.add_field(
-                name="🛠️ Utility",
-                value="`/sticky` - Create sticky message\n`/unsticky` - Remove sticky\n`/leaderboard` - View rankings",
-                inline=False
-            )
+            embed.add_field(name="🏥 System Health", value=system_status, inline=False)
+            
+            # Command count
+            actual_commands = len(bot.tree.get_commands())
+            embed.add_field(name="⚙️ Commands Loaded", value=f"{actual_commands}", inline=True)
+            
+            embed.set_footer(text="CARTEL Bot Management • Last Updated")
+            embed.timestamp = discord.utils.utcnow()
             
             await interaction.response.send_message(embed=embed, ephemeral=True)
 
-        # Register status command
-        @bot.tree.command(name="status", description="📊 Check bot status")
-        async def status_command(interaction: discord.Interaction):
-            """Check bot status"""
-            embed = discord.Embed(
-                title="📊 Bot Status",
-                description="All systems operational",
-                color=0x00ff00
-            )
-            embed.add_field(name="🟢 Status", value="Online", inline=True)
-            embed.add_field(name="📊 Servers", value=f"{len(bot.guilds)}", inline=True)
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+        command_count += 4  # For the direct commands added above
 
-        # Count registered commands
-        command_count = len(bot.tree.get_commands())
-        logger.info(f"✅ Registered {command_count} sophisticated commands")
+        # Log final command count
+        final_command_count = len(bot.tree.get_commands())
+        logger.info(f"✅ Total commands registered: {final_command_count}")
         
         # Log command names for verification
         command_names = [cmd.name for cmd in bot.tree.get_commands()]
-        logger.info(f"📋 Commands: {', '.join(command_names)}")
-        
-        # Force sync commands immediately
-        try:
-            synced = await bot.tree.sync()
-            logger.info(f"🔄 Successfully synced {len(synced)} commands to Discord")
-            for cmd in synced:
-                logger.info(f"  ✅ /{cmd.name}")
-        except Exception as sync_error:
-            logger.error(f"❌ Command sync failed: {sync_error}")
+        logger.info(f"📋 Actual commands loaded: {', '.join(command_names[:20])}")
+        if len(command_names) > 20:
+            logger.info(f"... and {len(command_names) - 20} more commands")
         
         return True
         
     except Exception as e:
-        logger.error(f"❌ Error initializing sophisticated commands: {e}")
+        logger.error(f"❌ Error initializing actual command systems: {e}")
         import traceback
         traceback.print_exc()
         return False
@@ -1077,8 +1139,8 @@ async def on_ready():
     logger.info(f'{bot.user} has connected to Discord!')
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
 
-    # Initialize all sophisticated command systems
-    await initialize_sophisticated_commands()
+    # Initialize all actual command systems
+    await initialize_actual_command_systems()
 
     # Check command registration and sync if needed
     try:
