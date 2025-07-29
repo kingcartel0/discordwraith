@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""
+Price Refresh Workflow - Standalone cryptocurrency price updates for Discord server names
+"""
+
+import asyncio
+import discord
+import os
+import psycopg2
+import aiohttp
+import logging
+from datetime import datetime, timezone
+import json
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+class PriceRefreshWorkflow:
+    def __init__(self):
+        self.database_url = os.getenv('DATABASE_URL')
+        self.discord_token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
+        self.running = True
+        self.refresh_interval = 180  # 3 minutes
+        self.session = None
+        
+        # Cryptocurrency mapping for CoinGecko API
+        self.crypto_ids = {
+            'btc': 'bitcoin',
+            'eth': 'ethereum', 
+            'ltc': 'litecoin',
+            'xmr': 'monero',
+            'sol': 'solana',
+            'ada': 'cardano',
+            'dot': 'polkadot'
+        }
+    
+    async def create_session(self):
+        """Create HTTP session for API calls"""
+        if self.session and not self.session.closed:
+            return
+        self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30))
+    
+    async def start_price_monitoring(self):
+        """Start Discord client and price monitoring"""
+        if not self.discord_token:
+            logger.error("❌ DISCORD_TOKEN or DISCORD_BOT_TOKEN not found")
+            return
+        
+        logger.info("💰 Starting Price Refresh Workflow")
+        
+        # Create Discord client
+        intents = discord.Intents.default()
+        intents.message_content = True
+        client = discord.Client(intents=intents)
+        
+        @client.event
+        async def on_ready():
+            logger.info(f"🤖 Connected as {client.user}")
+            logger.info("💰 Starting price refresh monitoring loop")
+            
+            # Start price refresh loop
+            await self.price_refresh_loop(client)
+        
+        try:
+            await client.start(self.discord_token)
+        except discord.errors.LoginFailure:
+            logger.error("❌ Invalid Discord token provided")
+        except Exception as e:
+            logger.error(f"❌ Discord connection failed: {e}")
+    
+    async def price_refresh_loop(self, client):
+        """Continuous price refresh monitoring loop"""
+        while self.running:
+            try:
+                logger.info("💰 Executing price refresh cycle...")
+                
+                # Get guilds with price refresh enabled
+                conn = psycopg2.connect(self.database_url)
+                cur = conn.cursor()
+                
+                cur.execute("""
+                    SELECT guild_id, template, last_refresh, refresh_interval
+                    FROM price_refresh_status
+                    WHERE enabled = true
+                """)
+                
+                guilds = cur.fetchall()
+                logger.info(f"💰 Found {len(guilds)} guilds with price refresh enabled")
+                
+                for guild_id, template, last_refresh, interval in guilds:
+                    # Check if refresh is due
+                    time_since = 0
+                    if last_refresh:
+                        # Ensure both datetimes are timezone-aware
+                        if last_refresh.tzinfo is None:
+                            last_refresh = last_refresh.replace(tzinfo=timezone.utc)
+                        time_since = (datetime.now(timezone.utc) - last_refresh).total_seconds()
+                        logger.info(f"💰 Guild {guild_id}: {time_since:.1f}s since last refresh")
+                    
+                    if not last_refresh or time_since >= interval:
+                        await self.refresh_guild_prices(client, guild_id, template)
+                    else:
+                        logger.info(f"💰 Guild {guild_id} not due for refresh ({time_since:.1f}s < {interval}s)")
+                
+                conn.close()
+                
+                logger.info("💰 Price refresh cycle completed")
+                await asyncio.sleep(self.refresh_interval)
+                
+            except Exception as e:
+                logger.error(f"❌ Error in price refresh loop: {e}")
+                await asyncio.sleep(60)  # Wait before retrying
+    
+    async def refresh_guild_prices(self, client, guild_id, template):
+        """Refresh prices for a specific guild"""
+        try:
+            logger.info(f"💰 Refreshing prices for guild {guild_id}")
+            
+            # Extract crypto symbols from template
+            crypto_symbols = self.extract_crypto_symbols(template)
+            
+            if not crypto_symbols:
+                logger.warning(f"No crypto symbols found in template: {template}")
+                return
+            
+            # Fetch current prices
+            prices = await self.fetch_crypto_prices(crypto_symbols)
+            
+            if not prices:
+                logger.warning(f"No prices fetched for guild {guild_id}")
+                return
+            
+            # Update server name
+            await self.update_server_name(client, guild_id, template, prices)
+            
+            # Update database
+            await self.update_price_status(guild_id, prices)
+            
+            logger.info(f"✅ Updated prices for guild {guild_id}: {prices}")
+            
+        except Exception as e:
+            logger.error(f"❌ Error refreshing guild {guild_id}: {e}")
+    
+    def extract_crypto_symbols(self, template):
+        """Extract cryptocurrency symbols from template"""
+        symbols = []
+        for symbol in self.crypto_ids.keys():
+            if f"{{{symbol}_price}}" in template:
+                symbols.append(symbol)
+        return symbols
+    
+    async def fetch_crypto_prices(self, symbols):
+        """Fetch cryptocurrency prices from CoinGecko API"""
+        try:
+            if not symbols:
+                return {}
+            
+            # Map symbols to CoinGecko IDs
+            ids = [self.crypto_ids[symbol] for symbol in symbols if symbol in self.crypto_ids]
+            
+            if not ids:
+                return {}
+            
+            await self.create_session()
+            url = "https://api.coingecko.com/api/v3/simple/price"
+            params = {
+                'ids': ','.join(ids),
+                'vs_currencies': 'usd'
+            }
+            
+            logger.info(f"🔍 Fetching prices for: {', '.join(ids)}")
+            
+            async with self.session.get(url, params=params) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    # Convert back to symbol format
+                    prices = {}
+                    for symbol, coin_id in self.crypto_ids.items():
+                        if coin_id in data and 'usd' in data[coin_id]:
+                            prices[symbol] = data[coin_id]['usd']
+                    
+                    logger.info(f"✅ Fetched prices: {prices}")
+                    return prices
+                else:
+                    logger.error(f"❌ API request failed with status {response.status}")
+                    
+        except Exception as e:
+            logger.error(f"❌ Price fetch error: {e}")
+        
+        return {}
+    
+    async def update_server_name(self, client, guild_id, template, prices):
+        """Update Discord server name with current prices"""
+        try:
+            guild = client.get_guild(guild_id)
+            if not guild:
+                logger.warning(f"Guild {guild_id} not found or bot not in guild")
+                return
+            
+            # Replace price placeholders in template
+            new_name = template
+            old_name = guild.name
+            
+            for symbol, price in prices.items():
+                placeholder = f"{{{symbol}_price}}"
+                price_str = f"${price:.2f}"
+                new_name = new_name.replace(placeholder, price_str)
+            
+            # Update server name if changed
+            if new_name != guild.name:
+                await guild.edit(name=new_name)
+                logger.info(f"✅ Updated server name: '{old_name}' → '{new_name}'")
+                
+                # Send price update notification
+                await self.send_price_notification(client, guild_id, old_name, new_name, prices)
+            else:
+                logger.info(f"📊 Server name unchanged: '{guild.name}' (prices: {prices})")
+                # Still send notification for monitoring
+                await self.send_price_notification(client, guild_id, old_name, new_name, prices)
+            
+        except discord.Forbidden:
+            logger.warning(f"❌ No permission to edit guild {guild_id} name")
+        except Exception as e:
+            logger.error(f"❌ Server name update error: {e}")
+    
+    async def send_price_notification(self, client, guild_id, old_name, new_name, prices):
+        """Send price update notification to lifecycle channel"""
+        try:
+            # Get lifecycle channel for the guild
+            lifecycle_channel_id = await self.get_lifecycle_channel_id(guild_id)
+            if not lifecycle_channel_id:
+                logger.warning(f"❌ No lifecycle channel configured for guild {guild_id}")
+                return
+            
+            channel = client.get_channel(lifecycle_channel_id)
+            if not channel:
+                logger.warning(f"❌ Lifecycle channel {lifecycle_channel_id} not accessible")
+                return
+            
+            logger.info(f"📤 Sending price notification to {channel.name} ({channel.id})")
+            
+            # Create embed for price update
+            embed = discord.Embed(
+                title="💰 Server Name Price Update",
+                description="Cryptocurrency prices have been updated in the server name",
+                color=0x00d4ff,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            embed.add_field(
+                name="🏷️ Name Change",
+                value=f"**Previous:** `{old_name}`\n**Current:** `{new_name}`",
+                inline=False
+            )
+            
+            # Add price details
+            price_details = []
+            for symbol, price in prices.items():
+                crypto_name = symbol.upper()
+                price_details.append(f"**{crypto_name}:** ${price:.2f}")
+            
+            if price_details:
+                embed.add_field(
+                    name="📊 Current Prices",
+                    value="\n".join(price_details),
+                    inline=True
+                )
+            
+            embed.add_field(
+                name="⏰ Updated",
+                value=f"<t:{int(datetime.now().timestamp())}:R>",
+                inline=True
+            )
+            
+            embed.set_footer(
+                text="💰 Price Refresh System • Auto-update every 3 minutes"
+            )
+            
+            await channel.send(embed=embed)
+            logger.info(f"✅ Sent price notification to {channel.name}")
+            
+        except discord.Forbidden:
+            logger.error(f"❌ No permission to send to lifecycle channel")
+        except discord.HTTPException as e:
+            logger.error(f"❌ Discord HTTP error: {e}")
+        except Exception as e:
+            logger.error(f"❌ Failed to send price notification: {e}")
+    
+    async def get_lifecycle_channel_id(self, guild_id):
+        """Get lifecycle channel ID for a guild"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                SELECT lifecycle_channel_id 
+                FROM guild_config 
+                WHERE guild_id = %s
+            """, (guild_id,))
+            
+            result = cur.fetchone()
+            conn.close()
+            
+            if result and result[0]:
+                return result[0]
+            
+        except Exception as e:
+            logger.error(f"❌ Error getting lifecycle channel: {e}")
+        
+        return None
+    
+    async def update_price_status(self, guild_id, prices):
+        """Update price status in database"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            # Convert prices dict to JSON string
+            prices_json = json.dumps(prices)
+            
+            cur.execute("""
+                UPDATE price_refresh_status
+                SET last_refresh = NOW(),
+                    current_prices = %s::jsonb
+                WHERE guild_id = %s
+            """, (prices_json, guild_id))
+            
+            conn.commit()
+            conn.close()
+            
+            logger.info(f"✅ Updated database for guild {guild_id}")
+            
+        except Exception as e:
+            logger.error(f"❌ Database update error: {e}")
+    
+    async def cleanup(self):
+        """Cleanup resources"""
+        self.running = False
+        if self.session and not self.session.closed:
+            await self.session.close()
+        logger.info("🛑 Price refresh workflow stopped")
+
+async def main():
+    """Main entry point"""
+    workflow = PriceRefreshWorkflow()
+    
+    try:
+        await workflow.start_price_monitoring()
+    except KeyboardInterrupt:
+        logger.info("👋 Shutdown requested")
+    except Exception as e:
+        logger.error(f"❌ Workflow error: {e}")
+    finally:
+        await workflow.cleanup()
+
+if __name__ == "__main__":
+    asyncio.run(main())
