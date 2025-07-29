@@ -22,14 +22,6 @@ args = "City Monitor System"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Comprehensive Transponder Tracker"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "Robust Deployment Tracker"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "Discord Discovery Manager"
 
 [[workflows.workflow.tasks]]
@@ -42,15 +34,15 @@ args = "Star Citizen Updates Tracker"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Enhanced Military Tracker"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "Price Refresh System"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
 args = "Server Name Rotator"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Main Discord Bot"
 
 [[workflows.workflow]]
 name = "Website"
@@ -68,22 +60,6 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 fix_city_monitor_system.py"
-
-[[workflows.workflow]]
-name = "Comprehensive Transponder Tracker"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 comprehensive_real_transponder_tracker.py"
-
-[[workflows.workflow]]
-name = "Robust Deployment Tracker"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 robust_deployment_tracker.py"
 
 [[workflows.workflow]]
 name = "Discord Discovery Manager"
@@ -110,14 +86,6 @@ task = "shell.exec"
 args = "python3 comprehensive_update_tracker.py"
 
 [[workflows.workflow]]
-name = "Enhanced Military Tracker"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 enhanced_comprehensive_military_tracker.py"
-
-[[workflows.workflow]]
 name = "Price Refresh System"
 author = "agent"
 
@@ -132,6 +100,14 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 server_name_rotation_workflow.py"
+
+[[workflows.workflow]]
+name = "Main Discord Bot"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 bot.py"
 
 [deployment]
 run = ["sh", "-c", "python bot.py"]
