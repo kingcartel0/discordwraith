@@ -204,7 +204,11 @@ class PriceRefreshWorkflow:
             
             for symbol, price in prices.items():
                 placeholder = f"{{{symbol}_price}}"
-                price_str = f"${price:.2f}"
+                # Format price with commas and no decimal for whole numbers
+                if price >= 1000:
+                    price_str = f"${price:,.0f}"
+                else:
+                    price_str = f"${price:.2f}"
                 new_name = new_name.replace(placeholder, price_str)
             
             # Update server name if changed
