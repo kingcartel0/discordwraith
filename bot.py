@@ -1265,6 +1265,24 @@ async def on_ready():
     except Exception as e:
         logger.error(f"❌ Force start failed: {e}")
 
+    # **CRITICAL FIX**: Ensure server name rotation system starts properly
+    logger.info("🔄 FORCE STARTING SERVER NAME ROTATION SYSTEM...")
+    try:
+        if server_name_manager:
+            result = await server_name_manager.start_rotation_system()
+            if result:
+                logger.info("✅ Server name rotation system started successfully")
+                # Store reference for access
+                bot.server_name_manager = server_name_manager
+            else:
+                logger.error("❌ Failed to start server name rotation system")
+        else:
+            logger.error("❌ Server name manager not available")
+    except Exception as e:
+        logger.error(f"❌ Error starting server name rotation: {e}")
+        import traceback
+        traceback.print_exc()
+
     # EMERGENCY: Start command sync in background without blocking
     logger.info("🔄 Starting command sync in background (non-blocking)...")
     asyncio.create_task(attempt_command_sync())
