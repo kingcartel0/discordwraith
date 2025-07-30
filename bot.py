@@ -1304,15 +1304,66 @@ async def on_member_remove(member):
             logger.info(f"⚙️ Skipping auto-ban for bot {member} in {guild.name}")
             return
 
-        # Ban the user who left
+        # Delete all messages from user across all channels before banning
+        deleted_message_count = 0
+        try:
+            logger.info(f"🗑️ Starting comprehensive message deletion for {member} across all channels...")
+            
+            # Iterate through all text channels in the guild
+            for channel in guild.text_channels:
+                try:
+                    # Check if bot has permission to read message history and manage messages
+                    if not channel.permissions_for(guild.me).read_message_history or not channel.permissions_for(guild.me).manage_messages:
+                        logger.warning(f"⚠️ Missing permissions in #{channel.name}, skipping message deletion")
+                        continue
+                    
+                    # Get all messages from this user in this channel (limit to last 100 for performance)
+                    messages_to_delete = []
+                    async for message in channel.history(limit=None):  # None = all messages
+                        if message.author.id == member.id:
+                            messages_to_delete.append(message)
+                    
+                    # Delete messages in batches to avoid rate limits
+                    if messages_to_delete:
+                        # Discord allows bulk delete for messages less than 14 days old
+                        recent_messages = [msg for msg in messages_to_delete if (discord.utils.utcnow() - msg.created_at).days < 14]
+                        old_messages = [msg for msg in messages_to_delete if (discord.utils.utcnow() - msg.created_at).days >= 14]
+                        
+                        # Bulk delete recent messages
+                        if recent_messages:
+                            await channel.delete_messages(recent_messages)
+                            deleted_message_count += len(recent_messages)
+                            logger.info(f"🗑️ Bulk deleted {len(recent_messages)} recent messages from #{channel.name}")
+                        
+                        # Individual delete for old messages
+                        for message in old_messages:
+                            try:
+                                await message.delete()
+                                deleted_message_count += 1
+                            except Exception as e:
+                                logger.warning(f"Failed to delete old message in #{channel.name}: {e}")
+                        
+                        if old_messages:
+                            logger.info(f"🗑️ Individually deleted {len(old_messages)} old messages from #{channel.name}")
+                
+                except Exception as channel_error:
+                    logger.warning(f"Error deleting messages in #{channel.name}: {channel_error}")
+                    continue
+            
+            logger.info(f"🗑️ COMPREHENSIVE MESSAGE DELETION COMPLETE: {deleted_message_count} total messages deleted")
+            
+        except Exception as deletion_error:
+            logger.error(f"Error during comprehensive message deletion: {deletion_error}")
+
+        # Ban the user who left with extended message deletion
         try:
             await guild.ban(
                 member, 
-                reason="Auto-ban: User left the server without verification",
-                delete_message_days=1  # Delete their messages from the last day
+                reason="Auto-ban: User left the server without verification - all messages purged",
+                delete_message_days=7  # Also use Discord's built-in deletion for extra coverage
             )
 
-            logger.info(f"🔨 AUTO-BAN SUCCESSFUL: {member} (ID: {member.id}) banned from {guild.name}")
+            logger.info(f"🔨 AUTO-BAN SUCCESSFUL: {member} (ID: {member.id}) banned from {guild.name} with {deleted_message_count} messages deleted")
 
             # Delete join log messages if they exist
             user_id = member.id
@@ -1333,7 +1384,7 @@ async def on_member_remove(member):
                     if any(keyword in channel.name.lower() for keyword in ['log', 'admin', 'mod', 'staff']):
                         embed = discord.Embed(
                             title="🔨 AUTO-BAN EXECUTED",
-                            description=f"**User:** {member.mention} ({member})\n**User ID:** {member.id}\n**Reason:** Left server without verification\n**Action:** Automatically banned and join logs deleted",
+                            description=f"**User:** {member.mention} ({member})\n**User ID:** {member.id}\n**Reason:** Left server without verification\n**Action:** Automatically banned with comprehensive message deletion",
                             color=0xFF4444,
                             timestamp=discord.utils.utcnow()
                         )
@@ -1344,7 +1395,12 @@ async def on_member_remove(member):
                         )
                         embed.add_field(
                             name="⚡ Actions Taken",
-                            value="• User permanently banned\n• Join logs automatically deleted\n• Message history purged (1 day)",
+                            value=f"• User permanently banned\n• Join logs automatically deleted\n• **{deleted_message_count} messages deleted** from all channels\n• Discord message history purged (7 days)",
+                            inline=False
+                        )
+                        embed.add_field(
+                            name="🗑️ Message Cleanup",
+                            value=f"**Total Deleted:** {deleted_message_count} messages\n**Scope:** All accessible channels\n**Method:** Comprehensive deletion + Discord purge",
                             inline=False
                         )
                         embed.set_footer(text="CARTEL Auto-Moderation System")
