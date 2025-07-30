@@ -79,17 +79,26 @@ class PriceRefreshWorkflow:
                 cur = conn.cursor()
                 
                 cur.execute("""
-                    SELECT guild_id, template, last_refresh, refresh_interval
-                    FROM price_refresh_status
-                    WHERE enabled = true
+                    SELECT gc.guild_id, gc.price_refresh_interval_minutes
+                    FROM guild_config gc
+                    WHERE gc.price_refresh_enabled = true
                 """)
                 
                 guilds = cur.fetchall()
                 logger.info(f"💰 Found {len(guilds)} guilds with price refresh enabled")
                 
-                for guild_id, template, last_refresh, interval in guilds:
-                    # Check if refresh is due
+                for guild_id, interval_minutes in guilds:
+                    # Check if refresh is due based on updated_at timestamp
+                    cur.execute("""
+                        SELECT updated_at FROM guild_config WHERE guild_id = %s
+                    """, (guild_id,))
+                    
+                    result = cur.fetchone()
+                    last_refresh = result[0] if result else None
+                    
                     time_since = 0
+                    interval = interval_minutes * 60  # Convert to seconds
+                    
                     if last_refresh:
                         # Ensure both datetimes are timezone-aware
                         if last_refresh.tzinfo is None:
@@ -98,7 +107,7 @@ class PriceRefreshWorkflow:
                         logger.info(f"💰 Guild {guild_id}: {time_since:.1f}s since last refresh")
                     
                     if not last_refresh or time_since >= interval:
-                        await self.refresh_guild_prices(client, guild_id, template)
+                        await self.refresh_guild_prices(client, guild_id)
                     else:
                         logger.info(f"💰 Guild {guild_id} not due for refresh ({time_since:.1f}s < {interval}s)")
                 
@@ -111,10 +120,45 @@ class PriceRefreshWorkflow:
                 logger.error(f"❌ Error in price refresh loop: {e}")
                 await asyncio.sleep(60)  # Wait before retrying
     
-    async def refresh_guild_prices(self, client, guild_id, template):
-        """Refresh prices for a specific guild"""
+    async def refresh_guild_prices(self, client, guild_id):
+        """Refresh prices for a specific guild using current rotation template"""
         try:
             logger.info(f"💰 Refreshing prices for guild {guild_id}")
+            
+            # Get current rotation template from server_name_config and server_names
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            # Get current rotation index
+            cur.execute("""
+                SELECT current_name_index FROM server_name_config 
+                WHERE guild_id = %s
+            """, (guild_id,))
+            
+            result = cur.fetchone()
+            if not result:
+                logger.warning(f"No rotation config found for guild {guild_id}")
+                conn.close()
+                return
+                
+            current_index = result[0]
+            
+            # Get server names
+            cur.execute("""
+                SELECT name_text FROM server_names 
+                WHERE guild_id = %s AND name_order = %s
+            """, (guild_id, current_index + 1))  # name_order is 1-based
+            
+            result = cur.fetchone()
+            if not result:
+                logger.warning(f"No server name found for guild {guild_id} at index {current_index}")
+                conn.close()
+                return
+            
+            template = result[0]
+            logger.info(f"💰 Using current rotation template: '{template}'")
+            
+            conn.close()
             
             # Extract crypto symbols from template
             crypto_symbols = self.extract_crypto_symbols(template)
@@ -133,8 +177,8 @@ class PriceRefreshWorkflow:
             # Update server name
             await self.update_server_name(client, guild_id, template, prices)
             
-            # Update database
-            await self.update_price_status(guild_id, prices)
+            # Update database timestamp
+            await self.update_refresh_timestamp(guild_id)
             
             logger.info(f"✅ Updated prices for guild {guild_id}: {prices}")
             
@@ -290,6 +334,25 @@ class PriceRefreshWorkflow:
             logger.error(f"❌ Discord HTTP error: {e}")
         except Exception as e:
             logger.error(f"❌ Failed to send price notification: {e}")
+    
+    async def update_refresh_timestamp(self, guild_id):
+        """Update the refresh timestamp for a guild"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                UPDATE guild_config 
+                SET updated_at = %s 
+                WHERE guild_id = %s
+            """, (datetime.now(timezone.utc), guild_id))
+            
+            conn.commit()
+            conn.close()
+            logger.info(f"✅ Updated database for guild {guild_id}")
+            
+        except Exception as e:
+            logger.error(f"❌ Database update error for guild {guild_id}: {e}")
     
     async def get_lifecycle_channel_id(self, guild_id):
         """Get lifecycle channel ID for a guild"""
