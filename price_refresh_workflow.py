@@ -188,9 +188,26 @@ class PriceRefreshWorkflow:
     def extract_crypto_symbols(self, template):
         """Extract cryptocurrency symbols from template"""
         symbols = []
+        # Check for both short symbols and full cryptocurrency names
         for symbol in self.crypto_ids.keys():
             if f"{{{symbol}_price}}" in template:
                 symbols.append(symbol)
+        
+        # Also check for full cryptocurrency names in template
+        full_name_mapping = {
+            'bitcoin': 'btc',
+            'ethereum': 'eth', 
+            'litecoin': 'ltc',
+            'monero': 'xmr',
+            'solana': 'sol',
+            'cardano': 'ada',
+            'polkadot': 'dot'
+        }
+        
+        for full_name, symbol in full_name_mapping.items():
+            if f"{{{full_name}_price}}" in template:
+                symbols.append(symbol)
+                
         return symbols
     
     async def fetch_crypto_prices(self, symbols):
@@ -247,13 +264,32 @@ class PriceRefreshWorkflow:
             old_name = guild.name
             
             for symbol, price in prices.items():
-                placeholder = f"{{{symbol}_price}}"
+                # Check both short symbol and full name placeholders
+                short_placeholder = f"{{{symbol}_price}}"
+                
+                # Map symbol back to full name for full name placeholders
+                symbol_to_full_name = {
+                    'btc': 'bitcoin',
+                    'eth': 'ethereum', 
+                    'ltc': 'litecoin',
+                    'xmr': 'monero',
+                    'sol': 'solana',
+                    'ada': 'cardano',
+                    'dot': 'polkadot'
+                }
+                
+                full_name = symbol_to_full_name.get(symbol, symbol)
+                full_placeholder = f"{{{full_name}_price}}"
+                
                 # Format price with commas and no decimal for whole numbers
                 if price >= 1000:
                     price_str = f"${price:,.0f}"
                 else:
                     price_str = f"${price:.2f}"
-                new_name = new_name.replace(placeholder, price_str)
+                
+                # Replace both possible placeholder formats
+                new_name = new_name.replace(short_placeholder, price_str)
+                new_name = new_name.replace(full_placeholder, price_str)
             
             # Update server name if changed
             if new_name != guild.name:
