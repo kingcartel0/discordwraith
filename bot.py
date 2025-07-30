@@ -24,7 +24,7 @@ from utils.licensing import licensing_system
 from utils.license_views import LicensePromptView
 from utils.bot_api import BotAPI
 from utils.monetization import monetization_system
-fromutils.aqw_indexer import AQWIndexer
+from utils.aqw_indexer import AQWIndexer
 from utils.feature_manager import FeatureManager, feature_enabled
 from utils.feature_management_views import FeatureManagementView
 # Casino system - temporarily disabled to stay under 100 commands
@@ -845,7 +845,6 @@ async def check_feature_enabled(interaction: discord.Interaction) -> bool:
     if not feature_manager or not interaction.command:
         return True
 
-```python
     command_name = interaction.command.name
     guild_id = str(interaction.guild_id) if interaction.guild_id else None
 
