@@ -879,10 +879,16 @@ class ServerNameManager:
                 logger.info(f"No valid server names found for price refresh in guild {guild_id}")
                 return
 
-            # Use the template at the current rotation index
-            # This ensures we stay on the currently selected server name template
-            original_template = guild_names[current_index]
-            logger.info(f"Using current rotation template at index {current_index}: '{original_template}'")
+            # CRITICAL: Get the current template from server_name_config table for proper coordination
+            # This ensures the price refresh uses the SAME template the rotator is using
+            config = self.get_guild_config(guild_id)
+            current_rotation_index = config.get('current_name_index', 0)
+            
+            if current_rotation_index >= len(guild_names):
+                current_rotation_index = 0
+                
+            original_template = guild_names[current_rotation_index]
+            logger.info(f"Using CURRENT rotation template from database at index {current_rotation_index}: '{original_template}'")
 
             # Check if original template has price tokens - enhanced pattern detection
             price_pattern_old = r'\{([a-zA-Z\-]+)_(price|short|full)\}'  # Old format: {bitcoin_price}
@@ -915,22 +921,22 @@ class ServerNameManager:
                 refreshed_name = await self.process_dynamic_name(original_template)
                 logger.info(f"Processed template result: '{refreshed_name}'")
 
-                # Force update even if names appear the same (for debugging)
-                logger.info(f"Force updating server name from '{current_name}' to '{refreshed_name}'")
-                if True:  # Force update for debugging
+                # Only update if the refreshed name is actually different
+                if current_name.strip() != refreshed_name.strip():
+                    logger.info(f"Price refresh needed: '{current_name}' -> '{refreshed_name}'")
                     try:
                         await guild.edit(name=refreshed_name)
-                        logger.info(f"Refreshed prices for guild {guild_id}: '{current_name}' -> '{refreshed_name}'")
+                        logger.info(f"✅ Price refresh successful: '{current_name}' -> '{refreshed_name}'")
 
                         # Send notification to log channel
                         await self.send_price_refresh_notification(guild_id, current_name, refreshed_name)
 
                     except discord.Forbidden:
-                        logger.error(f"Permission denied refreshing prices for guild {guild_id}")
+                        logger.error(f"❌ Permission denied refreshing prices for guild {guild_id}")
                     except discord.HTTPException as e:
-                        logger.error(f"Discord API error refreshing prices for guild {guild_id}: {e}")
+                        logger.error(f"❌ Discord API error refreshing prices for guild {guild_id}: {e}")
                 else:
-                    logger.info(f"Price refresh skipped - no change needed for guild {guild_id}")
+                    logger.debug(f"Price refresh skipped - no price change detected for guild {guild_id}")
             else:
                 logger.info(f"Price refresh skipped - template has no price tokens for guild {guild_id}")
 
