@@ -978,6 +978,15 @@ async def initialize_actual_command_systems():
 
 
 
+        # Register minimal verification system
+        try:
+            from utils.minimal_sc_verification import register_verification_commands
+            register_verification_commands(bot)
+            commands_loaded_count += 3
+            logger.info("✅ Minimal SC verification commands loaded")
+        except Exception as e:
+            logger.error(f"Failed to load minimal verification commands: {e}")
+
         # Add core verification commands directly
         @bot.tree.command(name="verify", description="🚀 Verify your Star Citizen account")
         @app_commands.describe(handle="Your RSI handle/username")
