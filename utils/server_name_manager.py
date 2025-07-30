@@ -585,46 +585,35 @@ class ServerNameManager:
         return conn
 
     async def start_rotation_system(self):
-        """Start the server name rotation and price refresh background systems"""
+        """Start only the price refresh system - rotation is handled by dedicated workflow"""
         try:
-            logger.info("🚀 Starting server name rotation and price refresh systems...")
+            logger.info("🚀 Starting price refresh system only (rotation disabled - handled by dedicated workflow)...")
 
             # Initialize bot reference if missing
             if not self.bot:
-                logger.error("❌ Bot reference missing - cannot start rotation")
+                logger.error("❌ Bot reference missing - cannot start price refresh")
                 return False
 
-            # Set active flags FIRST
-            self.rotation_active = True
+            # Set only price refresh flag active - rotation is disabled
+            self.rotation_active = False  # Disabled - handled by separate workflow
             self.price_refresh_active = True
-            logger.info("✅ Rotation flags set to active")
+            logger.info("✅ Price refresh flag set to active, rotation disabled")
 
-            # Start rotation task
-            if not hasattr(self, 'rotation_task') or self.rotation_task is None or self.rotation_task.done():
-                self.rotation_task = asyncio.create_task(self.rotation_loop())
-                logger.info("✅ Server name rotation task started")
-            else:
-                logger.info("🔄 Server name rotation task already running")
+            # DO NOT START rotation task - it's handled by separate workflow
+            logger.info("🔄 Server name rotation DISABLED - handled by dedicated Server Name Rotator workflow")
 
-            # Start price refresh task
+            # Start price refresh task only
             if not hasattr(self, 'price_refresh_task') or self.price_refresh_task is None or self.price_refresh_task.done():
                 self.price_refresh_task = asyncio.create_task(self.price_refresh_loop())
                 logger.info("✅ Price refresh task started")
             else:
                 logger.info("🔄 Price refresh task already running")
 
-            # Verify guilds with rotation enabled
-            await self.verify_rotation_setup()
-
-            # Force an immediate rotation check
-            logger.info("🔄 Performing immediate rotation check...")
-            await self.check_and_rotate_names()
-
-            logger.info("✅ Server name rotation and price refresh systems started successfully")
+            logger.info("✅ Price refresh system started successfully (rotation handled by dedicated workflow)")
             return True
 
         except Exception as e:
-            logger.error(f"❌ Error starting rotation systems: {e}")
+            logger.error(f"❌ Error starting price refresh system: {e}")
             import traceback
             traceback.print_exc()
             return False
