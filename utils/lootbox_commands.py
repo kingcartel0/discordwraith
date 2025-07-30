@@ -688,8 +688,11 @@ class LootboxCommands:
 
 async def setup(bot):
     await bot.add_cog(LootboxCommands(bot))
-async def setup_lootbox_commands(bot, lootbox_system):
-    """Register sophisticated lootbox commands"""
+async def setup_lootbox_commands(bot):
+    """Register sophisticated lootbox commands with all subcategories"""
+    from .lootbox_system import LootboxSystem
+    
+    lootbox_system = LootboxSystem(bot)
     
     @bot.tree.command(name="lootbox", description="🎁 Advanced lootbox system with AI artwork, 6 rarity tiers, and quantum probability")
     @app_commands.describe(
@@ -702,27 +705,14 @@ async def setup_lootbox_commands(bot, lootbox_system):
         app_commands.Choice(name="📋 List Available", value="list"),
         app_commands.Choice(name="📊 View History", value="history"),
         app_commands.Choice(name="⚙️ Admin Panel", value="admin"),
-        app_commands.Choice(name="🎨 Prize Gallery", value="gallery")
+        app_commands.Choice(name="🎨 Prize Gallery", value="gallery"),
+        app_commands.Choice(name="🎴 Prize Cards", value="cards"),
+        app_commands.Choice(name="📬 Prize Delivery", value="delivery"),
+        app_commands.Choice(name="🎯 Manage", value="manage")
     ])
     async def lootbox_command(interaction: discord.Interaction, action: app_commands.Choice[str], lootbox_name: str = None, amount: int = 1):
         """Advanced lootbox system with sophisticated features"""
-        try:
-            if action.value == "open":
-                await lootbox_system.open_lootbox(interaction, lootbox_name, amount)
-            elif action.value == "list":
-                await lootbox_system.list_lootboxes(interaction)
-            elif action.value == "history":
-                await lootbox_system.show_history(interaction)
-            elif action.value == "admin":
-                await lootbox_system.admin_panel(interaction)
-            elif action.value == "gallery":
-                await lootbox_system.prize_gallery(interaction)
-        except Exception as e:
-            logger.error(f"Lootbox command error: {e}")
-            await interaction.response.send_message("❌ Error with lootbox system", ephemeral=True)
+        commands = LootboxCommands(bot)
+        await commands.lootbox(interaction, action.value, lootbox_name)
 
-
-        target_user = user or interaction.user
-        await lootbox_system.show_statistics(interaction, target_user)
-
-    logger.info("🎁 Sophisticated lootbox commands registered")
+    return True
