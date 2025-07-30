@@ -11,6 +11,7 @@ import psycopg2
 import aiohttp
 import logging
 import json
+import random
 from datetime import datetime, timezone
 
 logging.basicConfig(level=logging.INFO)
@@ -137,11 +138,16 @@ class ServerNameRotationWorkflow:
                 conn.close()
                 return
             
-            # Calculate next index
-            next_index = (current_index + 1) % len(names)
+            # Select random index (excluding current one if possible)
+            available_indices = list(range(len(names)))
+            if len(names) > 1:
+                # Remove current index to avoid repeating the same name
+                available_indices = [i for i in available_indices if i != current_index]
+            
+            next_index = random.choice(available_indices)
             next_name_template = names[next_index][0]
             
-            logger.info(f"🔄 Next name template: {next_name_template}")
+            logger.info(f"🎲 Randomly selected name template (index {next_index}): {next_name_template}")
             
             # Extract crypto symbols and fetch prices
             crypto_symbols = self.extract_crypto_symbols(next_name_template)
@@ -276,8 +282,8 @@ class ServerNameRotationWorkflow:
             
             # Create embed for rotation notification
             embed = discord.Embed(
-                title="🔄 Server Name Rotation",
-                description="Server name has been rotated to the next entry in the schedule",
+                title="🎲 Server Name Rotation",
+                description="Server name has been randomly rotated to a new entry",
                 color=0xff6b00,
                 timestamp=datetime.now(timezone.utc)
             )
@@ -289,8 +295,8 @@ class ServerNameRotationWorkflow:
             )
             
             embed.add_field(
-                name="📊 Rotation Progress",
-                value=f"**Position:** {current_position}/{total_names}\n**Next rotation:** <t:{int(datetime.now().timestamp() + 3600)}:R>",
+                name="🎲 Random Selection",
+                value=f"**Selected:** {current_position}/{total_names} available names\n**Next rotation:** <t:{int(datetime.now().timestamp() + 3600)}:R>",
                 inline=True
             )
             
@@ -301,7 +307,7 @@ class ServerNameRotationWorkflow:
             )
             
             embed.set_footer(
-                text="🔄 Server Name Rotation System • Auto-rotate every hour"
+                text="🎲 Random Server Name Rotation • Auto-rotate every hour"
             )
             
             await channel.send(embed=embed)
