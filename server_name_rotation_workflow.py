@@ -138,16 +138,19 @@ class ServerNameRotationWorkflow:
                 conn.close()
                 return
             
-            # Select random index (excluding current one if possible)
-            available_indices = list(range(len(names)))
+            # Select random index (strictly avoiding current one when possible)
             if len(names) > 1:
-                # Remove current index to avoid repeating the same name
-                available_indices = [i for i in available_indices if i != current_index]
+                # Always exclude current index to ensure different name
+                available_indices = [i for i in range(len(names)) if i != current_index]
+                next_index = random.choice(available_indices)
+                logger.info(f"🎲 Randomly selected different name template (index {next_index} from {len(available_indices)} options)")
+            else:
+                # Only one name available, must use it
+                next_index = 0
+                logger.info(f"🎲 Only one name available, using index {next_index}")
             
-            next_index = random.choice(available_indices)
             next_name_template = names[next_index][0]
-            
-            logger.info(f"🎲 Randomly selected name template (index {next_index}): {next_name_template}")
+            logger.info(f"📝 Selected template: {next_name_template}")
             
             # Extract crypto symbols and fetch prices
             crypto_symbols = self.extract_crypto_symbols(next_name_template)
