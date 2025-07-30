@@ -276,11 +276,11 @@ class ServerDescriptionRotator:
 
 async def main():
     """Main function to run the Description Rotator"""
-    bot_token = os.getenv('DISCORD_BOT_TOKEN')
+    bot_token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
     guild_id = 872042429472178208  # Your main CARTEL guild ID
     
     if not bot_token:
-        logger.error("❌ DISCORD_BOT_TOKEN environment variable not set")
+        logger.error("❌ No Discord token found")
         return
     
     logger.info("🚀 Starting Server Description Rotator")
