@@ -79,18 +79,18 @@ class PriceRefreshWorkflow:
                 cur = conn.cursor()
                 
                 cur.execute("""
-                    SELECT gc.guild_id, gc.price_refresh_interval_minutes
-                    FROM guild_config gc
-                    WHERE gc.price_refresh_enabled = true
+                    SELECT guild_id, price_refresh_interval_minutes
+                    FROM server_name_config
+                    WHERE price_refresh_enabled = true
                 """)
                 
                 guilds = cur.fetchall()
                 logger.info(f"💰 Found {len(guilds)} guilds with price refresh enabled")
                 
                 for guild_id, interval_minutes in guilds:
-                    # Check if refresh is due based on updated_at timestamp
+                    # Check if refresh is due based on last_price_refresh timestamp
                     cur.execute("""
-                        SELECT updated_at FROM guild_config WHERE guild_id = %s
+                        SELECT last_price_refresh FROM server_name_config WHERE guild_id = %s
                     """, (guild_id,))
                     
                     result = cur.fetchone()
