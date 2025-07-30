@@ -721,19 +721,7 @@ async def setup_lootbox_commands(bot, lootbox_system):
             logger.error(f"Lootbox command error: {e}")
             await interaction.response.send_message("❌ Error with lootbox system", ephemeral=True)
 
-    @bot.tree.command(name="lootbox-create", description="🎨 Create custom lootbox with AI-generated prizes")
-    @app_commands.describe(
-        name="Name of the lootbox",
-        theme="Visual theme for the lootbox",
-        rarity_distribution="Rarity distribution (common,uncommon,rare,epic,legendary,mythic)"
-    )
-    async def create_lootbox(interaction: discord.Interaction, name: str, theme: str = "default", rarity_distribution: str = "50,30,15,4,0.9,0.1"):
-        """Create sophisticated custom lootboxes"""
-        await lootbox_system.create_lootbox(interaction, name, theme, rarity_distribution)
 
-    @bot.tree.command(name="lootbox-stats", description="📊 View comprehensive lootbox statistics and analytics")
-    async def lootbox_stats(interaction: discord.Interaction, user: discord.User = None):
-        """View advanced lootbox statistics"""
         target_user = user or interaction.user
         await lootbox_system.show_statistics(interaction, target_user)
 
