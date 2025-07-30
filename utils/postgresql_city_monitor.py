@@ -966,12 +966,12 @@ class PostgreSQLCityMonitor:
         return weather_emojis.get(weather_main, '🌤️')
         
     async def update_or_create_city_message(self, guild_id: int, channel_id: int, embed: discord.Embed, view: discord.ui.View = None):
-        """Update existing city monitoring message or create new one (separate from sticky system)"""
+        """Update existing city monitoring message or create new one (completely separate from sticky system)"""
         try:
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor(cursor_factory=RealDictCursor)
             
-            # Check for existing city monitoring message ID in separate table
+            # Use completely separate table for city monitoring messages
             cur.execute("""
                 SELECT message_id FROM city_monitoring_messages 
                 WHERE guild_id = %s AND channel_id = %s
@@ -981,19 +981,30 @@ class PostgreSQLCityMonitor:
             channel = self.bot.get_channel(channel_id)
             
             if result and channel:
-                # Try to edit existing message
+                # Try to edit existing city monitoring message only
                 try:
                     message = await channel.fetch_message(result['message_id'])
-                    await message.edit(embed=embed, view=view)
-                    
-                    # Update timestamp in database
-                    cur.execute("""
-                        UPDATE city_monitoring_messages 
-                        SET last_updated = CURRENT_TIMESTAMP
-                        WHERE message_id = %s
-                    """, (result['message_id'],))
-                    
-                    logger.info(f"Updated city monitoring message {result['message_id']} in #{channel.name}")
+                    # Only edit if this is actually our city monitoring message
+                    if message.author.id == self.bot.user.id and message.embeds:
+                        # Check if this looks like a city monitoring embed
+                        embed_dict = message.embeds[0].to_dict()
+                        if any(field.get('name', '').endswith('Weather**') for field in embed_dict.get('fields', [])):
+                            await message.edit(embed=embed, view=view)
+                            
+                            # Update timestamp in database
+                            cur.execute("""
+                                UPDATE city_monitoring_messages 
+                                SET last_updated = CURRENT_TIMESTAMP
+                                WHERE message_id = %s
+                            """, (result['message_id'],))
+                            
+                            logger.info(f"Updated city monitoring message {result['message_id']} in #{channel.name}")
+                        else:
+                            # This message is not our city embed, create a new one
+                            await self.create_new_city_message(cur, guild_id, channel_id, channel, embed, view)
+                    else:
+                        # Message doesn't belong to us, create new one
+                        await self.create_new_city_message(cur, guild_id, channel_id, channel, embed, view)
                     
                 except discord.NotFound:
                     # Message was deleted, create new one
@@ -1012,12 +1023,12 @@ class PostgreSQLCityMonitor:
             logger.error(f"Error updating city monitoring message: {e}")
             
     async def create_new_city_message(self, cur, guild_id: int, channel_id: int, channel: discord.TextChannel, embed: discord.Embed, view: discord.ui.View = None):
-        """Create new city monitoring message"""
+        """Create new city monitoring message (separate from sticky system)"""
         try:
-            # Send new message with view
+            # Send new city monitoring message
             message = await channel.send(embed=embed, view=view)
             
-            # Store in database
+            # Store in city_monitoring_messages table (completely separate from sticky messages)
             cur.execute("""
                 INSERT INTO city_monitoring_messages (guild_id, channel_id, message_id, last_updated)
                 VALUES (%s, %s, %s, CURRENT_TIMESTAMP)
@@ -1026,7 +1037,7 @@ class PostgreSQLCityMonitor:
                     last_updated = CURRENT_TIMESTAMP
             """, (guild_id, channel_id, message.id))
             
-            logger.info(f"Created new city monitoring message {message.id} in #{channel.name}")
+            logger.info(f"Created new city monitoring message {message.id} in #{channel.name} (separate from sticky system)")
             
         except Exception as e:
             logger.error(f"Error creating new city monitoring message: {e}")
