@@ -970,23 +970,7 @@ async def initialize_actual_command_systems():
         except Exception as e:
             logger.error(f"Failed to load drug database commands: {e}")
 
-        # Initialize Server Management Commands
-        try:
-            from utils.server_management_commands import setup_server_management_commands
-            if setup_server_management_commands(bot):
-                logger.info("✅ Server management commands registered")
-                command_count += 15
-        except Exception as e:
-            logger.error(f"Failed to load server management commands: {e}")
 
-        # Initialize Monitoring Commands
-        try:
-            from utils.monitoring_commands import setup_monitoring_commands
-            if setup_monitoring_commands(bot):
-                logger.info("✅ Monitoring commands registered")
-                command_count += 8
-        except Exception as e:
-            logger.error(f"Failed to load monitoring commands: {e}")
 
         # Add core verification commands directly
         @bot.tree.command(name="verify", description="🚀 Verify your Star Citizen account")
@@ -1056,62 +1040,7 @@ async def initialize_actual_command_systems():
             embed.set_thumbnail(url=target_user.display_avatar.url)
             await interaction.response.send_message(embed=embed, ephemeral=True)
 
-        @bot.tree.command(name="ping", description="🏓 Check bot response time")
-        async def ping_command(interaction: discord.Interaction):
-            """Check bot latency and connection"""
-            import time
-            start_time = time.time()
-
-            await interaction.response.send_message("🏓 Calculating...", ephemeral=True)
-
-            response_time = (time.time() - start_time) * 1000
-            ws_latency = bot.latency * 1000
-
-            embed = discord.Embed(
-                title="🏓 Pong!",
-                color=0x00ff00
-            )
-            embed.add_field(name="⚡ Response Time", value=f"{response_time:.2f}ms", inline=True)
-            embed.add_field(name="🌐 WebSocket Latency", value=f"{ws_latency:.2f}ms", inline=True)
-            embed.add_field(name="📊 Status", value="🟢 Online", inline=True)
-
-            await interaction.edit_original_response(content=None, embed=embed)
-
-        @bot.tree.command(name="botstatus", description="📊 View comprehensive bot status")
-        async def botstatus_command(interaction: discord.Interaction):
-            """Comprehensive bot status information"""
-            if not is_bot_manager(interaction.user.id):
-                await interaction.response.send_message("❌ Bot manager access required", ephemeral=True)
-                return
-
-            embed = discord.Embed(
-                title="📊 Bot Status Dashboard",
-                description="Comprehensive system status report",
-                color=0x00ff00
-            )
-
-            # Basic stats
-            embed.add_field(name="🌐 Servers", value=f"{len(bot.guilds)}", inline=True)
-            embed.add_field(name="👥 Users", value=f"{sum(guild.member_count or 0 for guild in bot.guilds)}", inline=True)
-            embed.add_field(name="⚡ Latency", value=f"{bot.latency * 1000:.2f}ms", inline=True)
-
-            # System status
-            system_status = "🟢 All Systems Operational"
-            if not db:
-                system_status = "🟡 Database Issues"
-
-            embed.add_field(name="🏥 System Health", value=system_status, inline=False)
-
-            # Command count
-            actual_commands = len(bot.tree.get_commands())
-            embed.add_field(name="⚙️ Commands Loaded", value=f"{actual_commands}", inline=True)
-
-            embed.set_footer(text="CARTEL Bot Management • Last Updated")
-            embed.timestamp = discord.utils.utcnow()
-
-            await interaction.response.send_message(embed=embed, ephemeral=True)
-
-        command_count += 4  # For the direct commands added above
+        command_count += 2  # For the verification commands added above
 
         # Log final command count
         final_command_count = len(bot.tree.get_commands())
