@@ -40,6 +40,10 @@ args = "Price Refresh System"
 task = "workflow.run"
 args = "Main Discord Bot"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Server Name Rotator"
+
 [[workflows.workflow]]
 name = "Website"
 author = "agent"
@@ -96,6 +100,14 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 bot.py"
+
+[[workflows.workflow]]
+name = "Server Name Rotator"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 server_name_rotator.py"
 
 [deployment]
 run = ["sh", "-c", "python bot.py"]

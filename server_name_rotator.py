@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""
+Server Name Rotator - Fixed version that properly rotates server names
+and maintains state without reverting back to previous names
+"""
+
+import asyncio
+import discord
+import os
+import psycopg2
+import aiohttp
+import logging
+import random
+from datetime import datetime, timezone
+import time
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+class ServerNameRotator:
+    def __init__(self):
+        self.database_url = os.getenv('DATABASE_URL')
+        self.discord_token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
+        self.running = True
+        self.session = None
+        
+        # Crypto price mapping for CoinGecko API
+        self.crypto_ids = {
+            'btc': 'bitcoin',
+            'eth': 'ethereum', 
+            'ltc': 'litecoin',
+            'xmr': 'monero',
+            'sol': 'solana',
+            'ada': 'cardano',
+            'dot': 'polkadot'
+        }
+    
+    async def create_session(self):
+        """Create HTTP session for API calls"""
+        if self.session and not self.session.closed:
+            return
+        self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30))
+    
+    async def fetch_crypto_prices(self, symbols):
+        """Fetch current crypto prices from CoinGecko"""
+        if not symbols:
+            return {}
+        
+        await self.create_session()
+        prices = {}
+        
+        try:
+            # Build API request for multiple cryptocurrencies
+            ids = []
+            for symbol in symbols:
+                if symbol.lower() in self.crypto_ids:
+                    ids.append(self.crypto_ids[symbol.lower()])
+            
+            if not ids:
+                return {}
+            
+            api_url = f"https://api.coingecko.com/api/v3/simple/price?ids={','.join(ids)}&vs_currencies=usd"
+            
+            async with self.session.get(api_url) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    
+                    # Map back to original symbols
+                    for symbol in symbols:
+                        crypto_id = self.crypto_ids.get(symbol.lower())
+                        if crypto_id and crypto_id in data:
+                            prices[symbol] = data[crypto_id]['usd']
+                            logger.info(f"💰 {symbol.upper()}: ${prices[symbol]:.2f}")
+                
+        except Exception as e:
+            logger.error(f"❌ Error fetching crypto prices: {e}")
+        
+        return prices
+    
+    def extract_crypto_symbols(self, name_template):
+        """Extract crypto symbols from name template"""
+        import re
+        symbols = []
+        
+        # Find all {symbol_price} patterns
+        matches = re.findall(r'\{(\w+)_price\}', name_template)
+        for match in matches:
+            if match.lower() in self.crypto_ids:
+                symbols.append(match)
+        
+        return symbols
+    
+    async def start_rotation(self):
+        """Start Discord client and rotation loop"""
+        if not self.discord_token:
+            logger.error("❌ No Discord token found")
+            return
+        
+        logger.info("🚀 Starting Server Name Rotator")
+        
+        # Create Discord client
+        intents = discord.Intents.default()
+        intents.guilds = True
+        client = discord.Client(intents=intents)
+        
+        @client.event
+        async def on_ready():
+            logger.info(f"✅ Server Name Rotator connected as {client.user}")
+            # Start rotation loop
+            await self.rotation_loop(client)
+        
+        try:
+            await client.start(self.discord_token)
+        except Exception as e:
+            logger.error(f"❌ Discord connection failed: {e}")
+    
+    async def rotation_loop(self, client):
+        """Main rotation loop that checks and rotates server names"""
+        while self.running:
+            try:
+                logger.info("🔄 Checking for server name rotations...")
+                
+                # Get guilds with rotation enabled
+                conn = psycopg2.connect(self.database_url)
+                cur = conn.cursor()
+                
+                cur.execute("""
+                    SELECT guild_id, rotation_interval_hours, current_name_index, last_rotation
+                    FROM server_name_config
+                    WHERE rotation_enabled = true
+                """)
+                
+                guilds = cur.fetchall()
+                logger.info(f"📊 Found {len(guilds)} guilds with rotation enabled")
+                
+                for guild_id, interval_hours, current_index, last_rotation in guilds:
+                    # Check if rotation is due
+                    time_since = 0
+                    if last_rotation:
+                        if last_rotation.tzinfo is None:
+                            last_rotation = last_rotation.replace(tzinfo=timezone.utc)
+                        time_since = (datetime.now(timezone.utc) - last_rotation).total_seconds()
+                    
+                    interval_seconds = interval_hours * 3600
+                    
+                    if not last_rotation or time_since >= interval_seconds:
+                        logger.info(f"🎯 Rotating server name for guild {guild_id} (due: {time_since:.0f}s >= {interval_seconds}s)")
+                        success = await self.rotate_guild_name(client, guild_id, current_index)
+                        
+                        if success:
+                            logger.info(f"✅ Successfully rotated server name for guild {guild_id}")
+                        else:
+                            logger.error(f"❌ Failed to rotate server name for guild {guild_id}")
+                    else:
+                        logger.info(f"⏳ Guild {guild_id} not due for rotation yet ({time_since:.0f}s < {interval_seconds}s)")
+                
+                conn.close()
+                
+                # Wait 5 minutes before checking again
+                await asyncio.sleep(300)
+                
+            except Exception as e:
+                logger.error(f"❌ Error in rotation loop: {e}")
+                await asyncio.sleep(300)
+    
+    async def rotate_guild_name(self, client, guild_id, current_index):
+        """Rotate server name for a specific guild"""
+        try:
+            # Get Discord guild
+            guild = client.get_guild(guild_id)
+            if not guild:
+                logger.error(f"❌ Guild {guild_id} not found")
+                return False
+            
+            logger.info(f"🔄 Current server name: '{guild.name}'")
+            
+            # Get available server names for this guild
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                SELECT name_text, name_order
+                FROM server_names
+                WHERE guild_id = %s AND is_active = true
+                ORDER BY name_order
+            """, (guild_id,))
+            
+            names = cur.fetchall()
+            
+            if not names:
+                logger.warning(f"❌ No server names found for guild {guild_id}")
+                conn.close()
+                return False
+            
+            logger.info(f"📋 Found {len(names)} available server names")
+            
+            # CRITICAL FIX: Ensure we always select a DIFFERENT name
+            if len(names) > 1:
+                # Get all indices except current one
+                available_indices = [i for i in range(len(names)) if i != current_index]
+                next_index = random.choice(available_indices)
+                logger.info(f"🎲 Randomly selected DIFFERENT name (index {next_index}, avoiding current {current_index})")
+            else:
+                next_index = 0
+                logger.info(f"⚠️ Only one name available, using index {next_index}")
+            
+            next_name_template = names[next_index][0]
+            logger.info(f"📝 Selected template: '{next_name_template}'")
+            
+            # Extract crypto symbols and fetch prices
+            crypto_symbols = self.extract_crypto_symbols(next_name_template)
+            prices = {}
+            
+            if crypto_symbols:
+                logger.info(f"💰 Fetching prices for: {crypto_symbols}")
+                prices = await self.fetch_crypto_prices(crypto_symbols)
+            
+            # Apply prices to template
+            new_name = next_name_template
+            for symbol, price in prices.items():
+                placeholder = f"{{{symbol}_price}}"
+                if price >= 1000:
+                    price_str = f"${price:,.0f}"
+                else:
+                    price_str = f"${price:.2f}"
+                new_name = new_name.replace(placeholder, price_str)
+                logger.info(f"💱 Applied price: {symbol} = {price_str}")
+            
+            # Update Discord server name
+            old_name = guild.name
+            logger.info(f"🔄 Changing server name from '{old_name}' to '{new_name}'")
+            
+            await guild.edit(name=new_name)
+            
+            # CRITICAL: Update database with new index IMMEDIATELY after successful Discord update
+            cur.execute("""
+                UPDATE server_name_config
+                SET current_name_index = %s,
+                    last_rotation = %s,
+                    updated_at = %s
+                WHERE guild_id = %s
+            """, (next_index, datetime.now(timezone.utc), datetime.now(timezone.utc), guild_id))
+            
+            # Update usage tracking
+            cur.execute("""
+                UPDATE server_names
+                SET usage_count = COALESCE(usage_count, 0) + 1,
+                    last_used = %s
+                WHERE guild_id = %s AND name_order = %s
+            """, (datetime.now(timezone.utc), guild_id, next_index + 1))
+            
+            conn.commit()
+            conn.close()
+            
+            logger.info(f"✅ Successfully changed server name to: '{new_name}'")
+            logger.info(f"📊 Updated database: current_index={next_index}")
+            
+            return True
+            
+        except discord.Forbidden:
+            logger.error("❌ Bot lacks permission to change server name")
+            return False
+        except discord.HTTPException as e:
+            logger.error(f"❌ Discord API error: {e}")
+            return False
+        except Exception as e:
+            logger.error(f"❌ Error rotating server name: {e}")
+            return False
+
+async def main():
+    """Main entry point"""
+    rotator = ServerNameRotator()
+    
+    try:
+        await rotator.start_rotation()
+    except KeyboardInterrupt:
+        logger.info("🛑 Server name rotator stopped by user")
+    except Exception as e:
+        logger.error(f"❌ Fatal error: {e}")
+
+if __name__ == "__main__":
+    asyncio.run(main())
