@@ -12,6 +12,14 @@ from psycopg2.extras import Json, RealDictCursor
 import pytz
 from zoneinfo import ZoneInfo
 
+# Import hardware wallet tracker
+try:
+    from utils.hardware_wallet_tracker import hardware_wallet_tracker
+    logger.info("✅ Hardware wallet tracker imported successfully")
+except ImportError as e:
+    logger.error(f"❌ Failed to import hardware wallet tracker: {e}")
+    hardware_wallet_tracker = None
+
 logger = logging.getLogger(__name__)
 
 class PostgreSQLCityMonitor:
@@ -821,15 +829,18 @@ class PostgreSQLCityMonitor:
             
             # Add Hardware Wallet Updates - Compact
             try:
-                from .hardware_wallet_tracker import hardware_wallet_tracker
-                hardware_updates = await hardware_wallet_tracker.get_compact_hardware_updates()
-                embed.add_field(
-                    name="",
-                    value=hardware_updates,
-                    inline=False
-                )
+                if hardware_wallet_tracker:
+                    hardware_updates = await hardware_wallet_tracker.get_compact_hardware_updates()
+                    embed.add_field(
+                        name="",
+                        value=hardware_updates,
+                        inline=False
+                    )
+                    logger.info(f"✅ Hardware wallet updates added to city embed")
+                else:
+                    raise Exception("Hardware wallet tracker not available")
             except Exception as hw_error:
-                logger.debug(f"Hardware wallet updates failed: {hw_error}")
+                logger.error(f"Hardware wallet updates failed: {hw_error}")
                 # Add compact fallback
                 embed.add_field(
                     name="",
