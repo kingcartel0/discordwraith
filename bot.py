@@ -24,7 +24,7 @@ from utils.licensing import licensing_system
 from utils.license_views import LicensePromptView
 from utils.bot_api import BotAPI
 from utils.monetization import monetization_system
-from utils.aqw_indexer import AQWIndexer
+fromutils.aqw_indexer import AQWIndexer
 from utils.feature_manager import FeatureManager, feature_enabled
 from utils.feature_management_views import FeatureManagementView
 # Casino system - temporarily disabled to stay under 100 commands
@@ -845,6 +845,7 @@ async def check_feature_enabled(interaction: discord.Interaction) -> bool:
     if not feature_manager or not interaction.command:
         return True
 
+```python
     command_name = interaction.command.name
     guild_id = str(interaction.guild_id) if interaction.guild_id else None
 
@@ -884,7 +885,7 @@ async def initialize_actual_command_systems():
     """Initialize all actual command systems from utils modules"""
     try:
         logger.info("🎯 Initializing actual command systems...")
-        
+
         # Clear any existing commands first
         bot.tree.clear_commands()
         command_count = 0
@@ -1032,19 +1033,19 @@ async def initialize_actual_command_systems():
         async def profile_command(interaction: discord.Interaction, user: discord.Member = None):
             """View user verification profile"""
             target_user = user or interaction.user
-            
+
             if not db:
                 await interaction.response.send_message("❌ Database not available", ephemeral=True)
                 return
 
             user_data = db.get_user(target_user.id)
-            
+
             embed = discord.Embed(
                 title="👤 User Profile",
                 description=f"Profile for {target_user.display_name}",
                 color=0x0099ff
             )
-            
+
             if user_data:
                 embed.add_field(name="✅ Verification Status", value="Verified", inline=True)
                 embed.add_field(name="🎮 RSI Handle", value=user_data['rsi_handle'], inline=True)
@@ -1061,12 +1062,12 @@ async def initialize_actual_command_systems():
             """Check bot latency and connection"""
             import time
             start_time = time.time()
-            
+
             await interaction.response.send_message("🏓 Calculating...", ephemeral=True)
-            
+
             response_time = (time.time() - start_time) * 1000
             ws_latency = bot.latency * 1000
-            
+
             embed = discord.Embed(
                 title="🏓 Pong!",
                 color=0x00ff00
@@ -1074,7 +1075,7 @@ async def initialize_actual_command_systems():
             embed.add_field(name="⚡ Response Time", value=f"{response_time:.2f}ms", inline=True)
             embed.add_field(name="🌐 WebSocket Latency", value=f"{ws_latency:.2f}ms", inline=True)
             embed.add_field(name="📊 Status", value="🟢 Online", inline=True)
-            
+
             await interaction.edit_original_response(content=None, embed=embed)
 
         @bot.tree.command(name="botstatus", description="📊 View comprehensive bot status")
@@ -1089,26 +1090,26 @@ async def initialize_actual_command_systems():
                 description="Comprehensive system status report",
                 color=0x00ff00
             )
-            
+
             # Basic stats
             embed.add_field(name="🌐 Servers", value=f"{len(bot.guilds)}", inline=True)
             embed.add_field(name="👥 Users", value=f"{sum(guild.member_count or 0 for guild in bot.guilds)}", inline=True)
             embed.add_field(name="⚡ Latency", value=f"{bot.latency * 1000:.2f}ms", inline=True)
-            
+
             # System status
             system_status = "🟢 All Systems Operational"
             if not db:
                 system_status = "🟡 Database Issues"
-            
+
             embed.add_field(name="🏥 System Health", value=system_status, inline=False)
-            
+
             # Command count
             actual_commands = len(bot.tree.get_commands())
             embed.add_field(name="⚙️ Commands Loaded", value=f"{actual_commands}", inline=True)
-            
+
             embed.set_footer(text="CARTEL Bot Management • Last Updated")
             embed.timestamp = discord.utils.utcnow()
-            
+
             await interaction.response.send_message(embed=embed, ephemeral=True)
 
         command_count += 4  # For the direct commands added above
@@ -1116,15 +1117,15 @@ async def initialize_actual_command_systems():
         # Log final command count
         final_command_count = len(bot.tree.get_commands())
         logger.info(f"✅ Total commands registered: {final_command_count}")
-        
+
         # Log command names for verification
         command_names = [cmd.name for cmd in bot.tree.get_commands()]
         logger.info(f"📋 Actual commands loaded: {', '.join(command_names[:20])}")
         if len(command_names) > 20:
             logger.info(f"... and {len(command_names) - 20} more commands")
-        
+
         return True
-        
+
     except Exception as e:
         logger.error(f"❌ Error initializing actual command systems: {e}")
         import traceback
@@ -1242,7 +1243,7 @@ async def initialize_on_ready():
     """Initialize systems after bot is ready"""
     try:
         logger.info("🔧 Initializing on_ready systems...")
-        
+
         # Start background cleanup task only if database is initialized
         if 'db' in globals() and db:
             cleanup_expired_codes.start()
@@ -1252,7 +1253,7 @@ async def initialize_on_ready():
 
         # Initialize status monitor and city monitor
         global status_monitor, bot_api, postgresql_city_monitor
-        
+
         # Check if guild_config_db is initialized
         if 'guild_config_db' not in globals() or guild_config_db is None:
             logger.error("guild_config_db not initialized - cannot start monitoring systems")
@@ -1278,7 +1279,7 @@ async def initialize_on_ready():
             logger.error(f"Failed to start city monitor: {e}")
 
         logger.info("✅ On_ready initialization completed")
-        
+
     except Exception as e:
         logger.error(f"❌ Error in initialize_on_ready: {e}")
         import traceback
@@ -2349,6 +2350,7 @@ async def initialize_premium_tickets():
             setup_simple_sc_commands(bot)
             logger.info("✅ Star Citizen verification and profile commands enabled")
 
+            #```python
             # Count and log Star Citizen commands
             commands = bot.tree.get_commands()
             sc_commands_list = [cmd for cmd in commands if cmd.name.startswith('sc-') or cmd.name in ['verify', 'profile']]
