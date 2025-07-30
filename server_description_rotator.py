@@ -131,7 +131,7 @@ class ServerDescriptionRotator:
                 # Start the rotation task
                 if not self.description_rotator.is_running():
                     self.description_rotator.start()
-                    logger.info("🔄 Description rotation started - changing every 30 seconds")
+                    logger.info("🔄 Description rotation started - changing every 10 minutes")
             else:
                 logger.error(f"❌ Could not find guild with ID: {self.guild_id}")
         
@@ -140,7 +140,7 @@ class ServerDescriptionRotator:
     
     @tasks.loop(seconds=30)
     async def description_rotator(self):
-        """Rotate server description every 30 seconds for quick testing"""
+        """Rotate server description every 10 minutes for quick testing"""
         try:
             guild = self.client.get_guild(self.guild_id)
             if not guild:
@@ -182,7 +182,7 @@ class ServerDescriptionRotator:
             
             # Log next language
             next_translation = self.translated_messages[self.current_language_index]
-            logger.info(f"⏳ Next update in 30 seconds - {next_translation['language']} ({next_translation['code']})")
+            logger.info(f"⏳ Next update in 10 minutes - {next_translation['language']} ({next_translation['code']})")
             logger.info(f"🔢 Current index: {self.current_language_index}/{len(self.translated_messages)-1}")
             
         except discord.Forbidden:
@@ -252,7 +252,7 @@ class ServerDescriptionRotator:
             "current_code": current_translation["code"],
             "next_language": next_translation["language"],
             "next_code": next_translation["code"],
-            "rotation_interval_seconds": 30,
+            "rotation_interval_seconds": 600,
             "languages_available": [t["language"] for t in self.translated_messages]
         }
     
@@ -286,7 +286,7 @@ async def main():
     logger.info("🚀 Starting Server Description Rotator")
     logger.info(f"🎯 Target Guild ID: {guild_id}")
     logger.info(f"🌍 Languages in rotation: 15")
-    logger.info(f"⏰ Rotation interval: 30 seconds")
+    logger.info(f"⏰ Rotation interval: 10 minutes")
     
     # Create and initialize description rotator
     rotator = ServerDescriptionRotator(bot_token, guild_id)

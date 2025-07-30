@@ -925,6 +925,15 @@ async def initialize_actual_command_systems():
         except Exception as e:
             logger.error(f"Failed to load server name commands: {e}")
 
+        # Initialize Star Citizen Verification Panel
+        try:
+            from utils.verification_panel import setup_verification_panel_command
+            setup_verification_panel_command(bot)
+            logger.info("✅ Star Citizen verification panel command registered")
+            command_count += 1
+        except Exception as e:
+            logger.error(f"Failed to load verification panel: {e}")
+
         # Initialize AQW Search Commands
         try:
             from utils.aqw_commands import setup_aqw_commands
