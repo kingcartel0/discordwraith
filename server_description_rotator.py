@@ -176,6 +176,9 @@ class ServerDescriptionRotator:
             logger.info(f"🌍 Updated server description to {current_translation['language']} ({current_translation['code']})")
             logger.info(f"📝 Description: {current_translation['message'][:100]}...")
             
+            # Send lifecycle notification
+            await self.send_description_change_notification(guild, current_translation)
+            
             # Move to next language
             self.current_language_index = (self.current_language_index + 1) % len(self.translated_messages)
             self.save_state()
@@ -240,6 +243,72 @@ class ServerDescriptionRotator:
             logger.info(f"💾 Saved state: index {self.current_language_index}")
         except Exception as e:
             logger.error(f"Error saving state: {e}")
+    
+    async def send_description_change_notification(self, guild, translation_info):
+        """Send server description change notification to lifecycle channel"""
+        try:
+            import psycopg2
+            import os
+            
+            # Get lifecycle channel for this guild
+            conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+            cur = conn.cursor()
+            
+            cur.execute("""
+                SELECT lifecycle_channel_id 
+                FROM guild_config 
+                WHERE guild_id = %s AND lifecycle_channel_id IS NOT NULL
+            """, (guild.id,))
+            
+            result = cur.fetchone()
+            conn.close()
+            
+            if not result:
+                return
+                
+            lifecycle_channel_id = result[0]
+            channel = guild.get_channel(lifecycle_channel_id)
+            
+            if not channel:
+                return
+            
+            # Create description change notification embed
+            embed = discord.Embed(
+                title="🌐 Server Description Rotation",
+                description="Server description has been automatically translated",
+                color=0x9b59b6,
+                timestamp=datetime.now()
+            )
+            
+            embed.add_field(
+                name="🗣️ Language Change",
+                value=f"**Language:** {translation_info['language']} ({translation_info['code']})\n**Description:** `{translation_info['message']}`",
+                inline=False
+            )
+            
+            # Calculate next language
+            next_index = (self.current_language_index + 1) % len(self.translated_messages)
+            next_translation = self.translated_messages[next_index]
+            
+            embed.add_field(
+                name="🔄 Rotation Details",
+                value=f"**Interval:** Every 30 seconds (testing)\n**Next Language:** {next_translation['language']} ({next_translation['code']})",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🌍 Progress",
+                value=f"**Current:** {self.current_language_index + 1}/{len(self.translated_messages)}\n**Languages:** {len(self.translated_messages)} total",
+                inline=True
+            )
+            
+            embed.set_footer(text="🌐 Multilingual Server Description System")
+            
+            await channel.send(embed=embed)
+            logger.info(f"Sent description change notification to {guild.name}")
+            
+        except Exception as e:
+            logger.error(f"Error sending description change notification: {e}")
     
     def get_status_report(self) -> Dict:
         """Get current status of description rotation"""

@@ -276,10 +276,17 @@ class CityMonitor:
 
     async def rotate_to_next_city(self):
         """Rotate to the next city in the list"""
+        old_city = self.cities[self.current_city_index]['name']
         self.current_city_index = (self.current_city_index + 1) % len(self.cities)
+        new_city = self.cities[self.current_city_index]['name']
+        
         await self.update_city_data()
         await self.send_city_updates()
-        logger.info(f"Rotated to city: {self.cities[self.current_city_index]['name']}")
+        
+        # Send rotation notification
+        await self.send_city_rotation_notification(old_city, new_city)
+        
+        logger.info(f"Rotated to city: {new_city}")
 
     def create_city_embed(self, guild=None) -> Optional[discord.Embed]:
         """Create a Discord embed with current city information in exact format"""
@@ -483,6 +490,73 @@ class CityMonitor:
         except Exception as e:
             logger.error(f"Error getting monitoring guilds: {e}")
             return []
+
+    async def send_city_rotation_notification(self, old_city: str, new_city: str):
+        """Send city rotation notification to lifecycle channels"""
+        try:
+            import psycopg2
+            conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+            cur = conn.cursor()
+
+            # Get guilds with lifecycle channels
+            cur.execute("""
+                SELECT guild_id, lifecycle_channel_id 
+                FROM guild_config 
+                WHERE lifecycle_channel_id IS NOT NULL
+            """)
+
+            guilds_with_lifecycle = cur.fetchall()
+            conn.close()
+
+            for guild_id, lifecycle_channel_id in guilds_with_lifecycle:
+                try:
+                    channel = self.bot.get_channel(lifecycle_channel_id)
+                    if not channel:
+                        continue
+
+                    # Get city info
+                    old_city_info = next((city for city in self.cities if city['name'] == old_city), None)
+                    new_city_info = next((city for city in self.cities if city['name'] == new_city), None)
+
+                    if not old_city_info or not new_city_info:
+                        continue
+
+                    # Create rotation notification embed
+                    embed = discord.Embed(
+                        title="🌍 City Monitor Rotation",
+                        description="Global city monitoring has rotated to a new location",
+                        color=0x3498db,
+                        timestamp=datetime.now()
+                    )
+                    
+                    embed.add_field(
+                        name="🏙️ Location Change",
+                        value=f"**Previous:** {old_city_info['flag']} {old_city}\n**Current:** {new_city_info['flag']} {new_city}",
+                        inline=False
+                    )
+                    
+                    embed.add_field(
+                        name="🔄 Rotation Details",
+                        value=f"**Interval:** Every 10 minutes\n**Next City:** {self.cities[(self.current_city_index + 1) % len(self.cities)]['name']}",
+                        inline=True
+                    )
+                    
+                    embed.add_field(
+                        name="📊 Monitoring",
+                        value=f"**Cities:** {len(self.cities)} total\n**Updates:** Live weather & time",
+                        inline=True
+                    )
+                    
+                    embed.set_footer(text="🌍 Global City Monitoring System")
+
+                    await channel.send(embed=embed)
+                    logger.info(f"Sent city rotation notification to guild {guild_id}")
+
+                except Exception as e:
+                    logger.error(f"Error sending city rotation notification to guild {guild_id}: {e}")
+
+        except Exception as e:
+            logger.error(f"Error in send_city_rotation_notification: {e}")
 
     async def start_monitoring(self):
         """Start the city monitoring system with immediate data population"""
