@@ -59,26 +59,13 @@ async def send_initial_verification():
             )
             
             embed.add_field(
-                name="Requirements",
-                value="• Star Citizen account\n• CARTEL organization membership\n• Active Discord account",
-                inline=False
-            )
-            
-            embed.add_field(
-                name="Verification Process",
-                value="1. Click the verification button when available\n2. Follow the RSI profile instructions\n3. Complete the verification steps\n4. Receive verified role automatically",
-                inline=False
-            )
-            
-            embed.add_field(
                 name="Perks of joining",
                 value="🎁 𝟙ˣ Discord Nitro for all new initiates",
                 inline=False
             )
             
             embed.set_footer(
-                text="CARTEL • Elite Discord Community",
-                icon_url="https://cdn.discordapp.com/attachments/872042429472178211/1328948377810894858/cartel_icon.png"
+                text="CARTEL • Elite Discord Community"
             )
             
             # Send the embed with @everyone ping
