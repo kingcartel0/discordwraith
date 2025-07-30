@@ -18,7 +18,13 @@ class CryptoGiftingSystem:
     """Advanced cryptocurrency gifting system with real money transfers"""
     
     def __init__(self):
-        self.init_database()
+        self._database_initialized = False
+    
+    def _ensure_database_initialized(self):
+        """Lazy initialization of database"""
+        if not self._database_initialized:
+            self.init_database()
+            self._database_initialized = True
     
     def init_database(self):
         """Initialize gifting database with all required tables"""
@@ -99,6 +105,7 @@ class CryptoGiftingSystem:
     
     def get_main_wallet_balance(self, currency: str) -> Dict:
         """Get main wallet balance and available funds"""
+        self._ensure_database_initialized()
         query = '''
             SELECT balance, reserved_balance, last_updated 
             FROM main_wallet 
@@ -118,6 +125,7 @@ class CryptoGiftingSystem:
     
     def update_main_wallet_balance(self, currency: str, amount: float, operation: str = 'add'):
         """Update main wallet balance with proper connection management"""
+        self._ensure_database_initialized()
         if operation == 'add':
             query = '''
                 UPDATE main_wallet 
@@ -152,6 +160,7 @@ class CryptoGiftingSystem:
     def create_gift_transaction(self, sender_id: int, recipient_id: int, currency: str, 
                               amount: float, reason: str = "") -> str:
         """Create a new gift transaction with proper connection management"""
+        self._ensure_database_initialized()
         gift_id = f"gift_{int(time.time())}_{secrets.token_hex(8)}"
         
         # Check main wallet has sufficient funds
@@ -348,6 +357,7 @@ class CryptoGiftingSystem:
     
     def get_recent_gifts(self, limit: int = 10) -> List[Dict]:
         """Get recent gift transactions"""
+        self._ensure_database_initialized()
         query = '''
             SELECT gift_id, sender_id, recipient_id, currency, amount, status, created_at, completed_at
             FROM gift_transactions
