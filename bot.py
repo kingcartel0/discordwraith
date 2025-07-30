@@ -172,7 +172,7 @@ def check_license_status(interaction: discord.Interaction) -> tuple[bool, discor
         logger.info(f"License check for user {interaction.user.id} in guild {interaction.guild.id if interaction.guild else 'None'}")
 
         # Bot managers bypass license checks
-        if is_bot_manager(interaction.user.id):
+        if db and db.is_bot_manager(interaction.user.id):
             logger.info(f"User {interaction.user.id} is bot manager - bypassing license check")
             return True, None, None
 
@@ -949,32 +949,32 @@ async def initialize_actual_command_systems():
         except Exception as e:
             logger.error(f"Failed to load verification panel: {e}")
 
-        # Initialize AQW Search Commands
-        try:
-            from utils.aqw_commands import setup_aqw_commands
-            if setup_aqw_commands(bot):
-                logger.info("✅ AQW search commands registered")
-                command_count += 5
-        except Exception as e:
-            logger.error(f"Failed to load AQW commands: {e}")
+        # Initialize AQW Search Commands - Temporarily disabled
+        # try:
+        #     from utils.aqw_commands import setup_aqw_commands
+        #     if setup_aqw_commands(bot):
+        #         logger.info("✅ AQW search commands registered")
+        #         command_count += 5
+        # except Exception as e:
+        #     logger.error(f"Failed to load AQW commands: {e}")
 
-        # Initialize Social Media Commands
-        try:
-            from utils.social_media_commands import setup_social_media_commands
-            if setup_social_media_commands(bot):
-                logger.info("✅ Social media lookup commands registered")
-                command_count += 6
-        except Exception as e:
-            logger.error(f"Failed to load social media commands: {e}")
+        # Initialize Social Media Commands - Temporarily disabled
+        # try:
+        #     from utils.social_media_commands import setup_social_media_commands
+        #     if setup_social_media_commands(bot):
+        #         logger.info("✅ Social media lookup commands registered")
+        #         command_count += 6
+        # except Exception as e:
+        #     logger.error(f"Failed to load social media commands: {e}")
 
-        # Initialize Drug Database Commands
-        try:
-            from utils.drug_commands import setup_drug_commands
-            if setup_drug_commands(bot):
-                logger.info("✅ Drug database commands registered")
-                command_count += 4
-        except Exception as e:
-            logger.error(f"Failed to load drug database commands: {e}")
+        # Initialize Drug Database Commands - Temporarily disabled
+        # try:
+        #     from utils.drug_commands import setup_drug_commands
+        #     if setup_drug_commands(bot):
+        #         logger.info("✅ Drug database commands registered")
+        #         command_count += 4
+        # except Exception as e:
+        #     logger.error(f"Failed to load drug database commands: {e}")
 
 
 
@@ -982,7 +982,7 @@ async def initialize_actual_command_systems():
         try:
             from utils.minimal_sc_verification import register_verification_commands
             register_verification_commands(bot)
-            commands_loaded_count += 3
+            command_count += 3
             logger.info("✅ Minimal SC verification commands loaded")
         except Exception as e:
             logger.error(f"Failed to load minimal verification commands: {e}")
