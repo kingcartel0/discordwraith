@@ -88,6 +88,10 @@ class ServerNameRotator:
             if match.lower() in self.crypto_ids:
                 symbols.append(match)
         
+        logger.info(f"🔍 Template: {name_template}")
+        logger.info(f"🔍 Found matches: {matches}")
+        logger.info(f"🔍 Valid symbols: {symbols}")
+        
         return symbols
     
     async def start_rotation(self):
@@ -214,6 +218,9 @@ class ServerNameRotator:
             if crypto_symbols:
                 logger.info(f"💰 Fetching prices for: {crypto_symbols}")
                 prices = await self.fetch_crypto_prices(crypto_symbols)
+                logger.info(f"💰 Successfully fetched prices: {prices}")
+            else:
+                logger.info(f"💰 No crypto symbols found in template: {next_name_template}")
             
             # Apply prices to template
             new_name = next_name_template
