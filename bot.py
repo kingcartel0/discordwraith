@@ -898,15 +898,6 @@ async def initialize_actual_command_systems():
         except Exception as e:
             logger.error(f"Failed to load lootbox commands: {e}")
 
-        # Initialize Casino Commands  
-        try:
-            from utils.casino_commands import setup_casino_commands
-            if setup_casino_commands(bot):
-                logger.info("✅ Casino commands registered")
-                command_count += 15
-        except Exception as e:
-            logger.error(f"Failed to load casino commands: {e}")
-
         # Initialize Premium Ticket Commands
         try:
             from utils.premium_ticket_commands import setup_premium_ticket_commands
@@ -916,24 +907,6 @@ async def initialize_actual_command_systems():
         except Exception as e:
             logger.error(f"Failed to load ticket commands: {e}")
 
-        # Initialize Coinflip Commands
-        try:
-            from utils.coinflip_commands import setup_coinflip_commands
-            if setup_coinflip_commands(bot):
-                logger.info("✅ Coinflip commands registered")
-                command_count += 5
-        except Exception as e:
-            logger.error(f"Failed to load coinflip commands: {e}")
-
-        # Initialize Fake Currency Commands
-        try:
-            from utils.fake_currency_commands import setup_fake_currency_commands
-            if setup_fake_currency_commands(bot):
-                logger.info("✅ Fake currency commands registered")
-                command_count += 12
-        except Exception as e:
-            logger.error(f"Failed to load fake currency commands: {e}")
-
         # Initialize Leaderboard Commands
         try:
             from utils.leaderboard_commands import LeaderboardCommands
@@ -942,6 +915,15 @@ async def initialize_actual_command_systems():
             command_count += 8
         except Exception as e:
             logger.error(f"Failed to load leaderboard commands: {e}")
+
+        # Initialize Server Name Management Commands
+        try:
+            from utils.server_name_commands import setup_server_name_commands
+            if setup_server_name_commands(bot):
+                logger.info("✅ Server name management commands registered")
+                command_count += 2
+        except Exception as e:
+            logger.error(f"Failed to load server name commands: {e}")
 
         # Initialize AQW Search Commands
         try:
@@ -2322,11 +2304,8 @@ async def initialize_premium_tickets():
 
         logger.info("✅ Leaderboard system with event tracking initialized")
 
-        # Integrate sophisticated casino commands instead of placeholders
+        # Initialize essential direct commands only (no casino/currency)
         try:
-            from casino_command_integration import integrate_sophisticated_casino_commands
-            integrate_sophisticated_casino_commands(bot)
-            logger.info("✅ Sophisticated casino command integration successful - advanced lootbox and coinflip systems enabled")
 
             # Also integrate essential direct commands (non-casino)
             from direct_command_fix import integrate_direct_commands
