@@ -54,7 +54,7 @@ async def send_verification_embed():
             
             embed.add_field(
                 name="Perks of joining",
-                value="🎁 Getting Discord Nitro",
+                value="🎁 𝟙ˣ Discord Nitro for all new initiates",
                 inline=False
             )
             
