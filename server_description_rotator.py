@@ -138,9 +138,9 @@ class ServerDescriptionRotator:
         # Connect to Discord
         await self.client.start(self.bot_token)
     
-    @tasks.loop(seconds=30)
+    @tasks.loop(minutes=10)
     async def description_rotator(self):
-        """Rotate server description every 10 minutes for quick testing"""
+        """Rotate server description every 10 minutes"""
         try:
             guild = self.client.get_guild(self.guild_id)
             if not guild:
