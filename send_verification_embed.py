@@ -58,8 +58,8 @@ async def send_verification_embed():
                 inline=False
             )
             
-            # Send the embed
-            message = await channel.send(embed=embed)
+            # Send the embed with @everyone ping
+            message = await channel.send("@everyone", embed=embed)
             print(f"✅ Verification embed sent successfully (Message ID: {message.id})")
             
         except discord.Forbidden:
