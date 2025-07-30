@@ -794,7 +794,12 @@ class ServerNameManager:
                             '''))
                             guilds_to_refresh = await asyncio.wait_for(fetch_task, timeout=5.0)
 
-                            loggerupdate_task = asyncio.create_task(conn.execute('''
+                            for guild_id, interval_minutes, last_refresh in guilds_to_refresh:
+                                if self.should_refresh_prices(last_refresh, interval_minutes):
+                                    await self.refresh_guild_prices(guild_id)
+                                    
+                                    # Update timestamp
+                                    update_task = asyncio.create_task(conn.execute('''
                                         UPDATE guild_config 
                                         SET updated_at = NOW() 
                                         WHERE guild_id = $1
