@@ -895,8 +895,23 @@ async def initialize_actual_command_systems():
             if setup_lootbox_commands(bot):
                 logger.info("✅ Lootbox commands registered")
                 command_count += 10
+            else:
+                logger.error("❌ Lootbox commands setup returned False")
         except Exception as e:
             logger.error(f"Failed to load lootbox commands: {e}")
+            import traceback
+            traceback.print_exc()
+
+        # Initialize Animation Theme Commands  
+        try:
+            from utils.animation_theme_commands import setup_animation_theme_commands
+            if setup_animation_theme_commands(bot):
+                logger.info("✅ Animation theme commands registered")
+                command_count += 5
+        except Exception as e:
+            logger.error(f"Failed to load animation theme commands: {e}")
+            import traceback
+            traceback.print_exc()
 
         # Initialize Premium Ticket Commands
         try:
