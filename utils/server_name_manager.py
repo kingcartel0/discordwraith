@@ -515,9 +515,10 @@ class ServerNameManager:
         """
         processed_name = name_template
 
-        # Find all price tokens in the template - both old and new formats
+        # Find all price tokens in the template - multiple formats
         price_pattern_old = r'\{([a-zA-Z\-]+)_(price|short|full)\}'  # Old: {bitcoin_price}
         price_pattern_new = r'\$\{\{([a-zA-Z\-]+)\}\}'  # New: ${{bitcoin}}
+        price_pattern_dollar = r'\$([a-zA-Z]+)'  # Current: $solana, $bitcoin
 
         # Process old format tokens
         matches_old = re.findall(price_pattern_old, processed_name, re.IGNORECASE)
@@ -544,6 +545,24 @@ class ServerNameManager:
             token = f"${{{{{crypto_name}}}}}"  # Reconstruct full token: ${{bitcoin}}
             try:
                 price_value = await self.fetch_crypto_price(crypto_name, "price")  # Default to price format
+                if price_value is not None:
+                    price_value = str(price_value)
+                    processed_name = processed_name.replace(token, price_value)
+                    logger.info(f"Replaced {token} with {price_value}")
+                else:
+                    fallback_value = f"${str(crypto_name)}:ERR"
+                    processed_name = processed_name.replace(token, fallback_value)
+            except Exception as e:
+                logger.warning(f"Error processing price token {token}: {e}")
+                fallback_value = f"${str(crypto_name)}:ERR"
+                processed_name = processed_name.replace(token, fallback_value)
+
+        # Process current dollar format tokens
+        matches_dollar = re.findall(price_pattern_dollar, processed_name, re.IGNORECASE)
+        for crypto_name in matches_dollar:
+            token = f"${crypto_name}"
+            try:
+                price_value = await self.fetch_crypto_price(crypto_name, "price")
                 if price_value is not None:
                     price_value = str(price_value)
                     processed_name = processed_name.replace(token, price_value)
@@ -876,23 +895,26 @@ class ServerNameManager:
             original_template = guild_names[current_index]
             logger.info(f"Original template: '{original_template}'")
 
-            # Check if original template has price tokens - both old and new formats
+            # Check if original template has price tokens - enhanced pattern detection
             price_pattern_old = r'\{([a-zA-Z\-]+)_(price|short|full)\}'  # Old format: {bitcoin_price}
             price_pattern_new = r'\$\{\{([a-zA-Z\-]+)\}\}'  # New format: ${{bitcoin}}
+            price_pattern_dollar = r'\$([a-zA-Z]+)'  # Current format: $solana, $bitcoin, etc.
+            
             has_price_tokens = (re.search(price_pattern_old, original_template, re.IGNORECASE) or 
-                               re.search(price_pattern_new, original_template, re.IGNORECASE))
+                               re.search(price_pattern_new, original_template, re.IGNORECASE) or
+                               re.search(price_pattern_dollar, original_template, re.IGNORECASE))
+            
             logger.info(f"Original template has price tokens: {bool(has_price_tokens)}")
-            logger.info(f"Testing patterns on '{original_template}': old={bool(re.search(price_pattern_old, original_template, re.IGNORECASE))}, new={bool(re.search(price_pattern_new, original_template, re.IGNORECASE))}")
+            logger.info(f"Template: '{original_template}'")
+            logger.info(f"Pattern tests - old: {bool(re.search(price_pattern_old, original_template, re.IGNORECASE))}, new: {bool(re.search(price_pattern_new, original_template, re.IGNORECASE))}, dollar: {bool(re.search(price_pattern_dollar, original_template, re.IGNORECASE))}")
 
-            # Debug regex patterns
-            if not has_price_tokens:
-                logger.info(f"No price tokens detected. Template: '{original_template}'")
-                logger.info(f"Old pattern test: {re.search(price_pattern_old, original_template, re.IGNORECASE)}")
-                logger.info(f"New pattern test: {re.search(price_pattern_new, original_template, re.IGNORECASE)}")
-                # Test manual pattern for current format
-                manual_test = re.search(r'\$\{\{ethereum\}\}', original_template)
-                logger.info(f"Manual ethereum test: {manual_test}")
-                has_price_tokens = manual_test is not None
+            # Force price refresh if any crypto symbols are detected
+            crypto_symbols = ['btc', 'eth', 'sol', 'ton', 'bitcoin', 'ethereum', 'solana', 'toncoin']
+            for symbol in crypto_symbols:
+                if symbol.lower() in original_template.lower():
+                    has_price_tokens = True
+                    logger.info(f"Detected crypto symbol '{symbol}' in template, forcing price refresh")
+                    break
 
             if has_price_tokens:
                 # Clear cache to force fresh price fetch
@@ -1479,7 +1501,7 @@ class ServerNameManager:
                 'rotation_interval_hours': 3,
                 'current_name_index': 0,
                 'last_rotation': datetime.now().isoformat(),
-                'rotation_mode': 'sequential',
+                'rotation_mode': 'random',
                 'backup_original_name': original_name
             }
 
