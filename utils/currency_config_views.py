@@ -6,7 +6,7 @@ Provides Discord UI for managing bot-wide currency settings
 import discord
 from discord.ui import View, Button, Modal, TextInput, Select
 from typing import Optional
-from .currency_config import currency_config
+from .currency_config import get_currency_config
 
 class CurrencyConfigView(View):
     """Main currency configuration view"""
@@ -54,7 +54,7 @@ class CurrencyConfigView(View):
             return
         
         # Reset configuration
-        currency_config.reset_to_defaults()
+        get_currency_config().reset_to_defaults()
         
         # Send success message
         embed = discord.Embed(
@@ -65,9 +65,9 @@ class CurrencyConfigView(View):
         
         embed.add_field(
             name="📦 Default Settings",
-            value=f"Currency: {currency_config.get_currency_name(self.guild_id)} ({currency_config.get_currency_symbol()})\n"
-                  f"Precision: {currency_config.get_currency_precision()} decimals\n"
-                  f"Theme: {currency_config.get_currency_theme()}",
+            value=f"Currency: {get_currency_config().get_currency_name(self.guild_id)} ({get_currency_config().get_currency_symbol()})\n"
+                  f"Precision: {get_currency_config().get_currency_precision()} decimals\n"
+                  f"Theme: {get_currency_config().get_currency_theme()}",
             inline=False
         )
         
@@ -89,25 +89,25 @@ class CurrencyConfigView(View):
         # Single currency system
         embed.add_field(
             name="💰 Currency",
-            value=f"**Name:** {currency_config.get_currency_name(self.guild_id)}\n"
-                  f"**Symbol:** {currency_config.get_currency_symbol()}\n"
-                  f"**Emoji:** {currency_config.get_currency_emoji()}",
+            value=f"**Name:** {get_currency_config().get_currency_name(self.guild_id)}\n"
+                  f"**Symbol:** {get_currency_config().get_currency_symbol()}\n"
+                  f"**Emoji:** {get_currency_config().get_currency_emoji()}",
             inline=True
         )
         
         # Display settings
         embed.add_field(
             name="⚙️ Display Settings",
-            value=f"**Precision:** {currency_config.get_currency_precision()} decimals\n"
-                  f"**Emoji:** {currency_config.get_currency_emoji()}\n"
-                  f"**Show Icons:** {currency_config.should_show_currency_icons()}",
+            value=f"**Precision:** {get_currency_config().get_currency_precision()} decimals\n"
+                  f"**Emoji:** {get_currency_config().get_currency_emoji()}\n"
+                  f"**Show Icons:** {get_currency_config().should_show_currency_icons()}",
             inline=True
         )
         
         # Theme
         embed.add_field(
             name="🎨 Theme",
-            value=f"**Theme:** {currency_config.get_currency_theme()}",
+            value=f"**Theme:** {get_currency_config().get_currency_theme()}",
             inline=True
         )
         
@@ -124,7 +124,7 @@ class CurrencyConfigModal(Modal):
         self.name_input = TextInput(
             label="Currency Name",
             placeholder="Enter currency name (e.g., CARTEL Dollars)",
-            default=currency_config.get_currency_name(self.guild_id),
+            default=get_currency_config().get_currency_name(self.guild_id),
             max_length=50
         )
         

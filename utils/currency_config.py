@@ -229,5 +229,12 @@ class CurrencyConfig:
             logger.error(f"Error resetting currency config: {e}")
             raise
 
-# Global instance
-currency_config = CurrencyConfig()
+# Global instance - initialized lazily
+currency_config = None
+
+def get_currency_config():
+    """Get or create global currency config instance"""
+    global currency_config
+    if currency_config is None:
+        currency_config = CurrencyConfig()
+    return currency_config

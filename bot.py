@@ -41,7 +41,7 @@ from utils.crypto_gift_drops import crypto_gift_drop_system
 from utils.crypto_gift_drop_views import GiftDropCreateModal, GiftDropClaimView, GiftDropManagementView
 from utils.fake_currency_system import fake_currency_system
 from utils.fake_currency_views import FakeWalletView, FakeLeaderboardView, FakeNotificationPreferencesView
-from utils.currency_config import currency_config
+from utils.currency_config import get_currency_config
 from utils.currency_config_views import CurrencyConfigView
 from utils.fake_casino_views import FakeCasinoMainView
 from utils.monetization import PurchaseNotificationView
