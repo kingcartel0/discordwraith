@@ -255,6 +255,9 @@ class ServerNameRotator:
             logger.info(f"✅ Successfully changed server name to: '{new_name}'")
             logger.info(f"📊 Updated database: current_index={next_index}")
             
+            # Send lifecycle notification
+            await self.send_lifecycle_notification(client, guild_id, old_name, new_name)
+            
             return True
             
         except discord.Forbidden:
@@ -266,6 +269,68 @@ class ServerNameRotator:
         except Exception as e:
             logger.error(f"❌ Error rotating server name: {e}")
             return False
+    
+    async def send_lifecycle_notification(self, client, guild_id, old_name, new_name):
+        """Send lifecycle notification to the guild's lifecycle channel"""
+        try:
+            # Get lifecycle channel from database
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                SELECT lifecycle_channel_id
+                FROM guild_config
+                WHERE guild_id = %s
+            """, (guild_id,))
+            
+            result = cur.fetchone()
+            conn.close()
+            
+            if not result or not result[0]:
+                logger.warning(f"⚠️ No lifecycle channel configured for guild {guild_id}")
+                return
+            
+            lifecycle_channel_id = result[0]
+            
+            # Get Discord channel
+            channel = client.get_channel(lifecycle_channel_id)
+            if not channel:
+                logger.error(f"❌ Lifecycle channel {lifecycle_channel_id} not found")
+                return
+            
+            # Create embed notification
+            embed = discord.Embed(
+                title="🔄 Server Name Rotation",
+                description=f"Automatically rotated server name",
+                color=0x00ff00,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            embed.add_field(
+                name="Previous Name",
+                value=f"`{old_name}`",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="New Name", 
+                value=f"`{new_name}`",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="Rotation Info",
+                value="🎲 Randomly selected • ⏰ Hourly rotation",
+                inline=False
+            )
+            
+            embed.set_footer(text="Server Name Rotator • Automated System")
+            
+            await channel.send(embed=embed)
+            logger.info(f"📢 Sent lifecycle notification to channel {lifecycle_channel_id}")
+            
+        except Exception as e:
+            logger.error(f"❌ Error sending lifecycle notification: {e}")
 
 async def main():
     """Main entry point"""
