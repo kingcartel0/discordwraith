@@ -12,6 +12,8 @@ from psycopg2.extras import Json, RealDictCursor
 import pytz
 from zoneinfo import ZoneInfo
 
+logger = logging.getLogger(__name__)
+
 # Import hardware wallet tracker
 try:
     from utils.hardware_wallet_tracker import hardware_wallet_tracker
@@ -19,8 +21,6 @@ try:
 except ImportError as e:
     logger.error(f"❌ Failed to import hardware wallet tracker: {e}")
     hardware_wallet_tracker = None
-
-logger = logging.getLogger(__name__)
 
 class PostgreSQLCityMonitor:
     """Enhanced city monitoring system with PostgreSQL persistence and real-time updates"""
