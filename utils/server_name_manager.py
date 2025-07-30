@@ -1258,8 +1258,12 @@ class ServerNameManager:
             self.update_rotation_status(guild_id, next_index, success)
             self.log_rotation(guild_id, old_name, processed_name, rotation_type, success, error_msg or "")
 
-            # Send notification to log channel
-            await self.send_rotation_notification(guild_id, old_name, processed_name, success, error_msg or "")
+            # Send notification to lifecycle/log channel (always send, regardless of success)
+            try:
+                await self.send_rotation_notification(guild_id, old_name, processed_name, success, error_msg or "")
+                logger.info(f"Rotation notification sent for guild {guild_id}")
+            except Exception as notify_error:
+                logger.error(f"Failed to send rotation notification: {notify_error}")
 
             # Update usage count
             if success:
@@ -1285,43 +1289,85 @@ class ServerNameManager:
             return []
 
     async def send_rotation_notification(self, guild_id: int, old_name: str, new_name: str, success: bool, error_msg: str = ""):
-        """Send server name rotation notification to the configured log channel"""
+        """Send server name rotation notification to the configured lifecycle channel"""
         try:
             # Skip if no guild_config_db available
             if not self.guild_config_db:
+                logger.warning(f"No guild_config_db available for rotation notification")
                 return
 
-            # Get the log channel ID
-            log_channel_id = self.guild_config_db.get_log_channel_id(guild_id)
-            if not log_channel_id:
-                return  # No log channel configured
+            # Try to get lifecycle channel first, then fall back to log channel
+            lifecycle_channel_id = None
+            try:
+                # Check if guild has lifecycle channel configured
+                import psycopg2
+                with psycopg2.connect(self.guild_config_db.database_url) as conn:
+                    with conn.cursor() as cursor:
+                        cursor.execute('''
+                            SELECT lifecycle_channel_id 
+                            FROM guild_config 
+                            WHERE guild_id = %s
+                        ''', (guild_id,))
+                        result = cursor.fetchone()
+                        if result and result[0]:
+                            lifecycle_channel_id = result[0]
+                            logger.info(f"Found lifecycle channel {lifecycle_channel_id} for guild {guild_id}")
+            except Exception as db_error:
+                logger.warning(f"Error getting lifecycle channel: {db_error}")
 
-            # Get the log channel
-            log_channel = self.bot.get_channel(log_channel_id)
-            if not log_channel:
-                logger.warning(f"Log channel {log_channel_id} not found for guild {guild_id}")
+            # If no lifecycle channel, try log channel as fallback
+            if not lifecycle_channel_id:
+                try:
+                    lifecycle_channel_id = self.guild_config_db.get_log_channel_id(guild_id)
+                    if lifecycle_channel_id:
+                        logger.info(f"Using log channel {lifecycle_channel_id} as fallback for guild {guild_id}")
+                except Exception as log_error:
+                    logger.warning(f"Error getting log channel: {log_error}")
+
+            if not lifecycle_channel_id:
+                logger.info(f"No lifecycle or log channel configured for guild {guild_id}")
+                return
+
+            # Get the channel
+            channel = self.bot.get_channel(lifecycle_channel_id)
+            if not channel:
+                logger.warning(f"Channel {lifecycle_channel_id} not found for guild {guild_id}")
                 return
 
             # Create embed based on success/failure
             if success:
                 embed = discord.Embed(
-                    title="🔄 Server Name Rotation Success",
-                    description=f"Server name has been automatically changed",
-                    color=discord.Color.green(),
+                    title="🔄 Server Name Rotation",
+                    description=f"Server name has been automatically rotated",
+                    color=0x00d4ff,
                     timestamp=datetime.now()
                 )
-                embed.add_field(name="Previous Name", value=f"`{old_name}`", inline=True)
-                embed.add_field(name="New Name", value=f"`{new_name}`", inline=True)
-                # Get actual rotation mode from database
+                embed.add_field(name="🏷️ Name Change", value=f"**Previous:** `{old_name}`\n**Current:** `{new_name}`", inline=False)
+                
+                # Get actual rotation mode and next rotation time
                 config = self.get_guild_config(guild_id)
                 mode = config.get('rotation_mode', 'sequential').title()
-                embed.add_field(name="Rotation Mode", value=mode, inline=True)
-                embed.set_footer(text="Automatic Server Name Rotation")
+                interval_hours = config.get('rotation_interval_hours', 1)
+                
+                embed.add_field(name="🎲 Rotation Details", value=f"**Mode:** {mode}\n**Interval:** {interval_hours} hour{'s' if interval_hours != 1 else ''}", inline=True)
+                
+                # Calculate next rotation time
+                from datetime import timezone, timedelta
+                next_rotation = datetime.now(timezone.utc) + timedelta(hours=interval_hours)
+                embed.add_field(name="⏰ Next Rotation", value=f"<t:{int(next_rotation.timestamp())}:R>", inline=True)
+                
+                embed.set_footer(text="🎲 Automatic Server Name Rotation System")
+                
+                # Add thumbnail if guild has icon
+                guild = self.bot.get_guild(guild_id)
+                if guild and guild.icon:
+                    embed.set_thumbnail(url=guild.icon.url)
+                    
             else:
                 embed = discord.Embed(
                     title="❌ Server Name Rotation Failed",
-                    description=f"Failed to change server name automatically",
-                    color=discord.Color.red(),
+                    description=f"Failed to rotate server name automatically",
+                    color=0xff4444,
                     timestamp=datetime.now()
                 )
                 if old_name:
@@ -1329,15 +1375,17 @@ class ServerNameManager:
                 if new_name:
                     embed.add_field(name="Attempted Name", value=f"`{new_name}`", inline=True)
                 if error_msg:
-                    embed.add_field(name="Error", value=f"`{error_msg}`", inline=False)
-                embed.set_footer(text="Automatic Server Name Rotation Error")
+                    embed.add_field(name="Error Details", value=f"```{error_msg[:1000]}```", inline=False)
+                embed.set_footer(text="Server Name Rotation Error")
 
             # Send the embed
-            await log_channel.send(embed=embed)
-            logger.info(f"Sent server name rotation notification to log channel {log_channel_id} for guild {guild_id}")
+            await channel.send(embed=embed)
+            logger.info(f"✅ Sent server name rotation notification to {channel.name} ({channel.id}) for guild {guild_id}")
 
         except Exception as e:
-            logger.error(f"Error sending server name rotation notification: {e}")
+            logger.error(f"❌ Error sending server name rotation notification: {e}")
+            import traceback
+            traceback.print_exc()
 
     def update_rotation_status(self, guild_id: int, new_index: int, success: bool):
         """Update rotation status in database"""
