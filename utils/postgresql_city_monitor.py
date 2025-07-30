@@ -819,6 +819,24 @@ class PostgreSQLCityMonitor:
                 inline=True
             )
             
+            # Add Hardware Wallet Updates - Compact
+            try:
+                from .hardware_wallet_tracker import hardware_wallet_tracker
+                hardware_updates = await hardware_wallet_tracker.get_compact_hardware_updates()
+                embed.add_field(
+                    name="",
+                    value=hardware_updates,
+                    inline=False
+                )
+            except Exception as hw_error:
+                logger.debug(f"Hardware wallet updates failed: {hw_error}")
+                # Add compact fallback
+                embed.add_field(
+                    name="",
+                    value="🔐 **Hardware Wallets**\n📱 Trezor: Updates checking...\n🛡️ Safe 5: Updates checking...\n💼 Ledger: Updates checking...\n📟 Stax: Updates checking...",
+                    inline=False
+                )
+            
             # Add Links section with new Quick Links
             embed.add_field(
                 name="🔗 **Quick Links**",
