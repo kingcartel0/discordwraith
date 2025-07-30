@@ -7,6 +7,7 @@ import asyncio
 import discord
 import os
 import psycopg2
+from psycopg2.extras import Json
 from datetime import datetime, timezone
 
 # Get the specific message and make it sticky
@@ -88,7 +89,7 @@ async def create_sticky_for_message():
                         embed_data = EXCLUDED.embed_data,
                         last_updated = CURRENT_TIMESTAMP,
                         is_active = TRUE
-                """, (guild_id, channel_id, message_content, psycopg2.extras.Json(embed_data) if embed_data else None, target_message.author.id, True))
+                """, (guild_id, channel_id, message_content, Json(embed_data) if embed_data else None, target_message.author.id, True))
                 
                 conn.commit()
                 cur.close()
