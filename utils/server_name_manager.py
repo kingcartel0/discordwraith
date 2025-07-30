@@ -794,21 +794,7 @@ class ServerNameManager:
                             '''))
                             guilds_to_refresh = await asyncio.wait_for(fetch_task, timeout=5.0)
 
-                            logger.info(f"Price refresh check: Found {len(guilds_to_refresh)} guilds with price refresh enabled")
-
-                            for row in guilds_to_refresh:
-                                guild_id = row['guild_id']
-                                interval_minutes = row['price_refresh_interval_minutes']
-                                last_refresh = row['last_price_refresh']
-
-                                # Check if it's time to refresh prices
-                                should_refresh = self.should_refresh_prices(last_refresh, interval_minutes)
-                                logger.info(f"Guild {guild_id}: should_refresh={should_refresh}, interval={interval_minutes}min, last_refresh={last_refresh}")
-
-                                if should_refresh:
-                                    await self.refresh_guild_prices(guild_id)
-                                    #```python
-                                    update_task = asyncio.create_task(conn.execute('''
+                            loggerupdate_task = asyncio.create_task(conn.execute('''
                                         UPDATE guild_config 
                                         SET updated_at = NOW() 
                                         WHERE guild_id = $1
@@ -1343,26 +1329,26 @@ class ServerNameManager:
                     timestamp=datetime.now()
                 )
                 embed.add_field(name="🏷️ Name Change", value=f"**Previous:** `{old_name}`\n**Current:** `{new_name}`", inline=False)
-                
+
                 # Get actual rotation mode and next rotation time
                 config = self.get_guild_config(guild_id)
                 mode = config.get('rotation_mode', 'sequential').title()
                 interval_hours = config.get('rotation_interval_hours', 1)
-                
+
                 embed.add_field(name="🎲 Rotation Details", value=f"**Mode:** {mode}\n**Interval:** {interval_hours} hour{'s' if interval_hours != 1 else ''}", inline=True)
-                
+
                 # Calculate next rotation time
                 from datetime import timezone, timedelta
                 next_rotation = datetime.now(timezone.utc) + timedelta(hours=interval_hours)
                 embed.add_field(name="⏰ Next Rotation", value=f"<t:{int(next_rotation.timestamp())}:R>", inline=True)
-                
+
                 embed.set_footer(text="🎲 Automatic Server Name Rotation System")
-                
+
                 # Add thumbnail if guild has icon
                 guild = self.bot.get_guild(guild_id)
                 if guild and guild.icon:
                     embed.set_thumbnail(url=guild.icon.url)
-                    
+
             else:
                 embed = discord.Embed(
                     title="❌ Server Name Rotation Failed",
@@ -1375,7 +1361,7 @@ class ServerNameManager:
                 if new_name:
                     embed.add_field(name="Attempted Name", value=f"`{new_name}`", inline=True)
                 if error_msg:
-                    embed.add_field(name="Error Details", value=f"```{error_msg[:1000]}```", inline=False)
+                    embed.add_field(name="Error Details", value=f"```{error_msg[:1000]}``", inline=False)
                 embed.set_footer(text="Server Name Rotation Error")
 
             # Send the embed
@@ -1619,3 +1605,111 @@ class ServerNameManager:
         except Exception as e:
             logger.error(f"Error adding server name: {e}")
             return False
+
+    async def change_to_first_rotation_name(self, guild_id: int):
+        """Change server name to the first rotation name"""
+        try:
+            # Get guild
+            guild = self.bot.get_guild(guild_id)
+            if not guild:
+                logger.error(f"Guild {guild_id} not found")
+                return False
+
+            # Get first name
+            names = self.get_guild_names(guild_id)
+            if not names:
+                logger.error(f"No names configured for guild {guild_id}")
+                return False
+
+            new_name = names[0]
+            next_index = 0
+
+            # Apply rotation
+            guild = self.bot.get_guild(guild_id)
+            if not guild:
+                logger.error(f"Guild {guild_id} not found")
+                return False
+
+            old_name = guild.name  # Capture old name before rotation
+            success = await self.rotate_server_name(guild, new_name, next_index, old_name)
+            if success:
+                return True
+            else:
+                return False
+
+        except Exception as e:
+            logger.error(f"Error changing server name to first rotation name: {e}")
+            return False
+
+    async def rotate_server_name(self, guild, new_name: str, next_index: int, old_name: str = None) -> bool:
+        """Rotate server name and send lifecycle notifications"""
+        try:
+            await guild.edit(name=new_name)
+            logger.info(f"✅ Server name updated to: {new_name}")
+
+            # Send lifecycle notification
+            if old_name and old_name != new_name:
+                await self.send_lifecycle_notification(guild, new_name, old_name)
+
+            # Update database with new name and timestamp
+            await self.update_guild_rotation_data(guild.id, new_name, next_index)
+
+            return True
+        except Exception as e:
+            logger.error(f"❌ Error rotating server name: {e}")
+            return False
+
+    async def send_lifecycle_notification(self, guild, new_name: str, old_name: str):
+        """Send notification to lifecycle channel about server name change"""
+        try:
+            # Get lifecycle channel from guild config
+            from utils.guild_config import GuildConfigDatabase
+            guild_config = GuildConfigDatabase()
+            config = guild_config.get_guild_config(guild.id)
+
+            if not config or not config.get('lifecycle_channel_id'):
+                logger.debug(f"No lifecycle channel configured for guild {guild.id}")
+                return
+
+            lifecycle_channel = guild.get_channel(config['lifecycle_channel_id'])
+            if not lifecycle_channel:
+                logger.error(f"Lifecycle channel {config['lifecycle_channel_id']} not found in guild {guild.id}")
+                return
+
+            # Create embed for server name rotation notification
+            import discord
+            embed = discord.Embed(
+                title="🔄 Server Name Rotation",
+                description=f"Server name has been automatically rotated",
+                color=0x00ff00,
+                timestamp=discord.utils.utcnow()
+            )
+            embed.add_field(name="Previous Name", value=f"`{old_name}`", inline=False)
+            embed.add_field(name="New Name", value=f"`{new_name}`", inline=False)
+            embed.set_footer(text="Automatic rotation system")
+
+            await lifecycle_channel.send(embed=embed)
+            logger.info(f"✅ Sent server name rotation notification to lifecycle channel in {guild.name}")
+
+        except Exception as e:
+            logger.error(f"❌ Error sending lifecycle notification: {e}")
+
+    async def update_guild_rotation_data(self, guild_id: int, new_name: str, next_index: int):
+        """Update guild rotation data in database"""
+        try:
+            # Use PostgreSQL through guild_config_db
+            if self.guild_config_db:
+                success = self.guild_config_db.update_server_name_config(
+                    guild_id,
+                    current_name_index=next_index,
+                    last_rotation=datetime.now().isoformat()
+                )
+                if success:
+                    logger.info(f"Updated rotation data for guild {guild_id}: index {next_index}")
+                else:
+                    logger.error(f"Failed to update rotation data for guild {guild_id}")
+            else:
+                logger.error("No guild_config_db available for updating rotation data")
+
+        except Exception as e:
+            logger.error(f"Error updating rotation data: {e}")
