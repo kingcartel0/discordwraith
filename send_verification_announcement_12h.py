@@ -70,7 +70,7 @@ async def run_verification_announcements():
                 )
 
                 embed.set_footer(
-                    text="CARTEL • Elite Discord Community"
+                    text="CARTEL"
                 )
 
                 # Send the embed with @everyone ping
