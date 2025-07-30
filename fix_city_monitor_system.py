@@ -482,7 +482,11 @@ async def main():
         logger.info(f"City Monitor System connected as {bot.user}")
         await city_monitor.start_monitoring()
     
-    await bot.start(os.getenv('DISCORD_BOT_TOKEN'))
+    discord_token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
+    if not discord_token:
+        logger.error("No Discord token found")
+        return
+    await bot.start(discord_token)
 
 if __name__ == "__main__":
     asyncio.run(main())

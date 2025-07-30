@@ -448,7 +448,11 @@ class ComprehensiveUpdateTracker:
                 await asyncio.sleep(600)
         
         try:
-            await client.start(os.getenv('DISCORD_BOT_TOKEN'))
+            discord_token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
+            if not discord_token:
+                logger.error("No Discord token found")
+                return
+            await client.start(discord_token)
         except Exception as e:
             logger.error(f"Discord connection failed: {e}")
         finally:
