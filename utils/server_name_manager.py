@@ -881,8 +881,7 @@ class ServerNameManager:
             current_name = guild.name
             logger.info(f"Price refresh check for guild {guild_id}: current name = '{current_name}'")
 
-            # Get the original template from the database by finding which server name is currently active
-            # We need to check all server names and find which one matches the current rotation
+            # Get all available templates and current rotation state
             guild_names = self.get_guild_names(guild_id)
             config = self.get_guild_config(guild_id)
             current_index = config.get('current_name_index', 0)
@@ -891,9 +890,10 @@ class ServerNameManager:
                 logger.info(f"No valid server names found for price refresh in guild {guild_id}")
                 return
 
-            # Get the original template name (with price tokens) from the database
+            # Use the template at the current rotation index
+            # This ensures we stay on the currently selected server name template
             original_template = guild_names[current_index]
-            logger.info(f"Original template: '{original_template}'")
+            logger.info(f"Using current rotation template at index {current_index}: '{original_template}'")
 
             # Check if original template has price tokens - enhanced pattern detection
             price_pattern_old = r'\{([a-zA-Z\-]+)_(price|short|full)\}'  # Old format: {bitcoin_price}
@@ -1137,6 +1137,10 @@ class ServerNameManager:
                                 try:
                                     await self.rotate_guild_name(guild_id, current_index, mode, 'automatic')
                                     logger.info(f"✅ Successfully rotated guild {guild_id}")
+                                    
+                                    # Add small delay to prevent immediate price refresh conflict
+                                    await asyncio.sleep(2)
+                                    
                                 except Exception as rotate_error:
                                     logger.error(f"❌ Failed to rotate guild {guild_id}: {rotate_error}")
 
@@ -1267,20 +1271,28 @@ class ServerNameManager:
                 error_msg = f"Discord API error: {str(e)}"
                 logger.error(f"Discord API error changing name for guild {guild_id}: {e}")
 
-            # Update database
-            self.update_rotation_status(guild_id, next_index, success)
+            # Update database FIRST before sending notifications
+            if success:
+                self.update_rotation_status(guild_id, next_index, success)
             self.log_rotation(guild_id, old_name, processed_name, rotation_type, success, error_msg or "")
 
-            # Send notification to lifecycle/log channel (always send, regardless of success)
-            try:
-                await self.send_rotation_notification(guild_id, old_name, processed_name, success, error_msg or "")
-                logger.info(f"Rotation notification sent for guild {guild_id}")
-            except Exception as notify_error:
-                logger.error(f"Failed to send rotation notification: {notify_error}")
-
-            # Update usage count
+            # Send notification to lifecycle/log channel and update usage count
             if success:
                 self.update_name_usage(guild_id, next_name)
+                
+                # Send rotation notification for successful rotations
+                try:
+                    await self.send_rotation_notification(guild_id, old_name, processed_name, success, error_msg or "")
+                    logger.info(f"✅ Rotation notification sent for guild {guild_id}")
+                except Exception as notify_error:
+                    logger.error(f"❌ Failed to send rotation notification: {notify_error}")
+            else:
+                # Send error notification for failed rotations
+                try:
+                    await self.send_rotation_notification(guild_id, old_name, processed_name, success, error_msg or "")
+                    logger.info(f"❌ Error notification sent for guild {guild_id}")
+                except Exception as notify_error:
+                    logger.error(f"❌ Failed to send error notification: {notify_error}")
 
         except Exception as e:
             logger.error(f"Error rotating guild name for {guild_id}: {e}")
