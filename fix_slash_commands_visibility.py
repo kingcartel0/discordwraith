@@ -61,53 +61,9 @@ async def on_ready():
         async def lootbox_cmd(interaction: discord.Interaction, action: app_commands.Choice[str], lootbox_name: str = None):
             await interaction.response.send_message(f"🎁 Lootbox Action: {action.name}" + (f" - {lootbox_name}" if lootbox_name else ""), ephemeral=True)
         
-        # Lootbox prize management command
-        @bot.tree.command(name="lootbox-prizes", description="🎁 Manage prizes in lootboxes (Bot Managers only)")
-        @app_commands.describe(
-            lootbox_name="Name of the lootbox to manage",
-            action="Action to perform on prizes",
-            prize_name="Name of the prize (for add/remove actions)",
-            rarity="Prize rarity (for add action)",
-            prize_type="Type of prize (for add action)",
-            prize_data="Prize data in JSON format (for add action)"
-        )
-        @app_commands.choices(action=[
-            app_commands.Choice(name="📋 List Prizes", value="list"),
-            app_commands.Choice(name="➕ Add Prize", value="add"), 
-            app_commands.Choice(name="🗑️ Remove Prize", value="remove")
-        ])
-        @app_commands.choices(rarity=[
-            app_commands.Choice(name="Common", value="common"),
-            app_commands.Choice(name="Uncommon", value="uncommon"),
-            app_commands.Choice(name="Rare", value="rare"),
-            app_commands.Choice(name="Epic", value="epic"),
-            app_commands.Choice(name="Legendary", value="legendary"),
-            app_commands.Choice(name="Mythic", value="mythic")
-        ])
-        @app_commands.choices(prize_type=[
-            app_commands.Choice(name="Currency", value="currency"),
-            app_commands.Choice(name="Role", value="role"),
-            app_commands.Choice(name="Item", value="item"),
-            app_commands.Choice(name="Nothing", value="nothing")
-        ])
-        async def lootbox_prizes_cmd(interaction: discord.Interaction, lootbox_name: str, action: app_commands.Choice[str], 
-                                   prize_name: str = None, rarity: app_commands.Choice[str] = None, 
-                                   prize_type: app_commands.Choice[str] = None, prize_data: str = None):
-            await interaction.response.send_message(f"🎁 Prize Management: {action.name} for {lootbox_name}", ephemeral=True)
+# Extra lootbox-prizes command removed - functionality handled by /lootbox manage action
         
-        # Lootbox theme command
-        @bot.tree.command(name="lootbox-theme", description="🎨 Set lootbox visual theme and animations")
-        @app_commands.describe(theme="Visual theme for lootbox animations")
-        @app_commands.choices(theme=[
-            app_commands.Choice(name="🌟 Star Citizen", value="star_citizen"),
-            app_commands.Choice(name="🎰 Casino Neon", value="casino_neon"),
-            app_commands.Choice(name="🌌 Space Odyssey", value="space_odyssey"),
-            app_commands.Choice(name="⚡ Cyberpunk", value="cyberpunk"),
-            app_commands.Choice(name="🔥 Dragon Fire", value="dragon_fire"),
-            app_commands.Choice(name="❄️ Ice Crystal", value="ice_crystal")
-        ])
-        async def lootbox_theme_cmd(interaction: discord.Interaction, theme: app_commands.Choice[str]):
-            await interaction.response.send_message(f"🎨 Lootbox theme set to: {theme.name}", ephemeral=True)
+# Extra lootbox-theme command removed - functionality handled by animation themes or /lootbox manage action
         
         @bot.tree.command(name="casino", description="🎲 Access the casino system")
         async def casino_cmd(interaction: discord.Interaction):

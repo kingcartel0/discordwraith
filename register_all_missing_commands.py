@@ -112,43 +112,7 @@ class ComprehensiveCommandBot(commands.Bot):
         async def lootbox_command(interaction: discord.Interaction, action: app_commands.Choice[str], lootbox_name: str = None):
             await self.lootbox_commands.lootbox(interaction, action.value, lootbox_name)
         
-        @self.tree.command(name="lootbox-prizes", description="🎁 Manage prizes in lootboxes (Bot Managers only)")
-        @app_commands.describe(
-            lootbox_name="Name of the lootbox to manage",
-            action="Action to perform on prizes",
-            prize_name="Name of the prize (for add/remove actions)",
-            rarity="Prize rarity (for add action)",
-            prize_type="Type of prize (for add action)",
-            prize_data="Prize data in JSON format (for add action)"
-        )
-        @app_commands.choices(action=[
-            app_commands.Choice(name="📋 List All Prizes", value="list"),
-            app_commands.Choice(name="➕ Add New Prize", value="add"),
-            app_commands.Choice(name="🗑️ Remove Prize", value="remove")
-        ])
-        @app_commands.choices(rarity=[
-            app_commands.Choice(name="⚪ Common (60%)", value="common"),
-            app_commands.Choice(name="🟢 Uncommon (25%)", value="uncommon"),
-            app_commands.Choice(name="🔵 Rare (10%)", value="rare"),
-            app_commands.Choice(name="🟣 Epic (4%)", value="epic"),
-            app_commands.Choice(name="🟠 Legendary (0.9%)", value="legendary"),
-            app_commands.Choice(name="🔴 Mythic (0.1%)", value="mythic")
-        ])
-        @app_commands.choices(prize_type=[
-            app_commands.Choice(name="💰 Currency Reward", value="currency"),
-            app_commands.Choice(name="🎭 Discord Role", value="role"),
-            app_commands.Choice(name="🎁 Special Item", value="item"),
-            app_commands.Choice(name="❌ Nothing", value="nothing")
-        ])
-        async def lootbox_prizes_command(interaction: discord.Interaction, lootbox_name: str, action: app_commands.Choice[str], 
-                                       prize_name: str = None, rarity: app_commands.Choice[str] = None, 
-                                       prize_type: app_commands.Choice[str] = None, prize_data: str = None):
-            await self.lootbox_commands.lootbox_prizes(
-                interaction, lootbox_name, action.value, prize_name, 
-                rarity.value if rarity else None, 
-                prize_type.value if prize_type else None, 
-                prize_data
-            )
+# Extra lootbox-prizes command removed - functionality handled by /lootbox manage action
         
         print("✅ Lootbox commands registered")
     
@@ -180,7 +144,7 @@ class ComprehensiveCommandBot(commands.Bot):
         print("  • /theme-cycling-status - Check cycling status")
         print("\nLootbox Commands:")
         print("  • /lootbox - Main lootbox interface (open, list, history, manage, cards, delivery)")
-        print("  • /lootbox-prizes - Prize management (list, add, remove)")
+        print("  Note: Prize management and themes handled through /lootbox manage action")
 
 async def main():
     """Main function to register all commands"""

@@ -9,7 +9,7 @@ import logging
 from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Optional, Tuple
 import random
-from .currency_config import CurrencyConfig
+from .currency_config import get_currency_config
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +20,7 @@ class FakeCurrencySystem:
         self.db_path = "fake_currency.db"
         self.bot = None  # Will be set by main bot
         self.guild_config_db = None  # Will be set by main bot
-        self.currency_config = CurrencyConfig()
+        self.currency_config = get_currency_config()
         self.init_database()
     
     def get_currency_display_name(self, currency_code: str = None) -> str:
