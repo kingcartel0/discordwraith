@@ -993,38 +993,39 @@ class PostgreSQLCityMonitor:
             channel = self.bot.get_channel(channel_id)
             
             if result and channel:
-                # Try to edit existing city monitoring message only
+                # Try to edit existing city monitoring message
                 try:
                     message = await channel.fetch_message(result['message_id'])
-                    # Only edit if this is actually our city monitoring message
-                    if message.author.id == self.bot.user.id and message.embeds:
-                        # Check if this looks like a city monitoring embed
-                        embed_dict = message.embeds[0].to_dict()
-                        if any(field.get('name', '').endswith('Weather**') for field in embed_dict.get('fields', [])):
-                            await message.edit(embed=embed, view=view)
-                            
-                            # Update timestamp in database
-                            cur.execute("""
-                                UPDATE city_monitoring_messages 
-                                SET last_updated = CURRENT_TIMESTAMP
-                                WHERE message_id = %s
-                            """, (result['message_id'],))
-                            
-                            logger.info(f"Updated city monitoring message {result['message_id']} in #{channel.name}")
-                        else:
-                            # This message is not our city embed, create a new one
-                            await self.create_new_city_message(cur, guild_id, channel_id, channel, embed, view)
+                    # Always try to edit if we have a valid message
+                    if message.author.id == self.bot.user.id:
+                        await message.edit(embed=embed, view=view)
+                        
+                        # Update timestamp in database
+                        cur.execute("""
+                            UPDATE city_monitoring_messages 
+                            SET last_updated = CURRENT_TIMESTAMP
+                            WHERE message_id = %s
+                        """, (result['message_id'],))
+                        
+                        logger.info(f"✅ Updated existing city monitoring message {result['message_id']}")
+                        conn.commit()
+                        cur.close() 
+                        conn.close()
+                        return
                     else:
                         # Message doesn't belong to us, create new one
+                        logger.warning(f"Message {result['message_id']} not owned by bot, creating new one")
                         await self.create_new_city_message(cur, guild_id, channel_id, channel, embed, view)
                     
                 except discord.NotFound:
                     # Message was deleted, create new one
+                    logger.warning(f"Message {result['message_id']} not found, creating new one")
                     await self.create_new_city_message(cur, guild_id, channel_id, channel, embed, view)
                     
             else:
-                # Create new city monitoring message
+                # No existing message found, create new one
                 if channel:
+                    logger.info(f"No existing city message found, creating new one")
                     await self.create_new_city_message(cur, guild_id, channel_id, channel, embed, view)
             
             conn.commit()
@@ -1049,7 +1050,7 @@ class PostgreSQLCityMonitor:
                     last_updated = CURRENT_TIMESTAMP
             """, (guild_id, channel_id, message.id))
             
-            logger.info(f"Created new city monitoring message {message.id} in #{channel.name} (separate from sticky system)")
+            logger.info(f"✅ Created new city monitoring message {message.id}")
             
         except Exception as e:
             logger.error(f"Error creating new city monitoring message: {e}")
