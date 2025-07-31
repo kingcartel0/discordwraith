@@ -40,11 +40,11 @@ class PendingApplicationRemover(discord.Client):
             if member:
                 logger.info(f"👤 Found member: {member} (Pending: {getattr(member, 'pending', 'Unknown')})")
                 
-                # If they're pending, try to kick them
+                # If they're pending, deny their application
                 if getattr(member, 'pending', False):
-                    logger.info(f"🚫 Member is pending - removing from guild")
-                    await member.kick(reason="Denied by membership screening system - removing pending application")
-                    logger.info(f"✅ Successfully kicked pending member {member}")
+                    logger.info(f"🚫 Member is pending - denying application")
+                    await member.edit(pending=False)  # This denies the pending application
+                    logger.info(f"✅ Successfully denied pending application for {member}")
                 else:
                     logger.info(f"⚠️ Member is not pending - banning to ensure removal")
                     await member.ban(reason="Failed membership screening requirements")
