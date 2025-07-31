@@ -41,8 +41,8 @@ Supports multi-database environments (PostgreSQL and SQLite) with automated migr
 #### 5. Licensing System
 Manages premium features through direct integration with Discord's native payment system, facilitating automated license generation and delivery.
 
-#### 6. Membership Screening System
-Automated Discord membership application filtering that automatically denies users without mutual servers or friends. Provides comprehensive logging, configurable requirements, and whitelist/blacklist management for enhanced server security.
+#### 6. Enhanced Membership Screening System
+Sophisticated Discord membership application filtering that automatically denies users without mutual servers or friends with existing guild members. The system analyzes social connections between applicants and current guild members across all servers the bot can access. Features comprehensive logging, configurable connection thresholds, and whitelist/blacklist management for advanced server security. Supports both mutual server and mutual friend validation with existing community members.
 
 ### System Design Choices
 -   **UI/UX Decisions**: Responsive web interface design for the management dashboard. Emphasis on clear, color-coded embeds for Discord notifications. Persistent views are used for interactive elements like buttons.
