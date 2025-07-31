@@ -6,7 +6,7 @@ Automatically denies users without mutual servers or friends
 import discord
 import logging
 import asyncio
-from typing import List, Optional, Set
+from typing import List, Optional, Set, Dict
 from .database_connection import db_manager
 
 logger = logging.getLogger(__name__)
@@ -131,7 +131,7 @@ class MembershipScreeningSystem:
             return False
     
     async def get_mutual_servers(self, user: discord.User) -> List[discord.Guild]:
-        """Get mutual servers between bot and user"""
+        """Get mutual servers between bot and user (legacy method)"""
         try:
             mutual_guilds = []
             for guild in self.bot.guilds:
@@ -141,9 +141,110 @@ class MembershipScreeningSystem:
         except Exception as e:
             logger.error(f"Error getting mutual servers for {user}: {e}")
             return []
+
+    async def get_mutual_servers_with_guild_members(self, user: discord.User, guild: discord.Guild) -> Dict:
+        """Get mutual servers between applicant and existing guild members"""
+        try:
+            # Get all servers the applicant is in that the bot can see
+            applicant_guilds = set()
+            for bot_guild in self.bot.guilds:
+                if bot_guild.get_member(user.id):
+                    applicant_guilds.add(bot_guild.id)
+            
+            if not applicant_guilds:
+                return {
+                    "total_connections": 0,
+                    "unique_members_with_mutuals": 0,
+                    "mutual_servers": [],
+                    "connection_details": []
+                }
+            
+            # Check each guild member for mutual servers with applicant
+            connection_details = []
+            unique_members_with_mutuals = set()
+            mutual_server_counts = {}
+            
+            # Process members in batches to avoid overwhelming the system
+            members = [m for m in guild.members if not m.bot]
+            batch_size = 20
+            
+            for i in range(0, len(members), batch_size):
+                batch = members[i:i + batch_size]
+                
+                for member in batch:
+                    # Check which servers this member shares with the applicant
+                    member_mutual_servers = []
+                    
+                    for bot_guild in self.bot.guilds:
+                        # Skip the current guild we're checking for
+                        if bot_guild.id == guild.id:
+                            continue
+                            
+                        # Check if both applicant and member are in this server
+                        if (bot_guild.get_member(user.id) and 
+                            bot_guild.get_member(member.id)):
+                            member_mutual_servers.append({
+                                "guild_id": bot_guild.id,
+                                "guild_name": bot_guild.name,
+                                "member_count": bot_guild.member_count
+                            })
+                            
+                            # Count this mutual server
+                            if bot_guild.id not in mutual_server_counts:
+                                mutual_server_counts[bot_guild.id] = {
+                                    "guild_name": bot_guild.name,
+                                    "shared_members": 0
+                                }
+                            mutual_server_counts[bot_guild.id]["shared_members"] += 1
+                    
+                    if member_mutual_servers:
+                        unique_members_with_mutuals.add(member.id)
+                        connection_details.append({
+                            "member_id": member.id,
+                            "member_name": str(member),
+                            "mutual_servers": member_mutual_servers,
+                            "mutual_count": len(member_mutual_servers)
+                        })
+                
+                # Small delay between batches
+                if i + batch_size < len(members):
+                    await asyncio.sleep(0.1)
+            
+            # Calculate total connections (sum of all mutual server instances)
+            total_connections = sum(
+                len(detail["mutual_servers"]) for detail in connection_details
+            )
+            
+            # Sort connection details by number of mutual servers (strongest connections first)
+            connection_details.sort(key=lambda x: x["mutual_count"], reverse=True)
+            
+            result = {
+                "total_connections": total_connections,
+                "unique_members_with_mutuals": len(unique_members_with_mutuals),
+                "mutual_servers": list(mutual_server_counts.values()),
+                "connection_details": connection_details[:10],  # Limit for performance
+                "summary": {
+                    "has_connections": total_connections > 0,
+                    "strong_connections": len([d for d in connection_details if d["mutual_count"] >= 3]),
+                    "total_mutual_servers": len(mutual_server_counts)
+                }
+            }
+            
+            logger.info(f"Mutual server analysis for {user}: {total_connections} total connections with {len(unique_members_with_mutuals)} members")
+            return result
+            
+        except Exception as e:
+            logger.error(f"Error analyzing mutual servers with guild members for {user}: {e}")
+            return {
+                "total_connections": 0,
+                "unique_members_with_mutuals": 0,
+                "mutual_servers": [],
+                "connection_details": [],
+                "error": str(e)
+            }
     
     async def get_mutual_friends(self, user: discord.User) -> List[discord.User]:
-        """Get mutual friends between bot and user"""
+        """Get mutual friends between bot and user (legacy method)"""
         try:
             # Note: Discord API limitations - this is best effort
             # We can check mutual guilds and see common members
@@ -183,9 +284,100 @@ class MembershipScreeningSystem:
         except Exception as e:
             logger.error(f"Error getting mutual friends for {user}: {e}")
             return []
+
+    async def get_mutual_friends_with_guild_members(self, user: discord.User, guild: discord.Guild) -> Dict:
+        """Get mutual friends between applicant and existing guild members"""
+        try:
+            # Get all users the applicant is connected to across servers
+            applicant_connections = {}  # user_id -> {guilds: [guild_ids], count: int}
+            
+            # Scan all servers the bot can see to find the applicant's connections
+            for bot_guild in self.bot.guilds:
+                if bot_guild.get_member(user.id):
+                    # Applicant is in this server, check who else is there
+                    for member in bot_guild.members:
+                        if member.id != user.id and not member.bot:
+                            if member.id not in applicant_connections:
+                                applicant_connections[member.id] = {
+                                    "guilds": [],
+                                    "count": 0,
+                                    "member_obj": member
+                                }
+                            applicant_connections[member.id]["guilds"].append(bot_guild.id)
+                            applicant_connections[member.id]["count"] += 1
+            
+            # Now check which of these connections are in our target guild
+            friend_connections = []
+            guild_members_with_friends = set()
+            
+            for member in guild.members:
+                if member.bot:
+                    continue
+                    
+                # Check if this guild member has connections with the applicant
+                if member.id in applicant_connections:
+                    connection_data = applicant_connections[member.id]
+                    
+                    # Consider as "friends" if they share multiple servers
+                    if connection_data["count"] >= 2:
+                        guild_members_with_friends.add(member.id)
+                        
+                        # Get the shared guilds
+                        shared_guilds = []
+                        for guild_id in connection_data["guilds"]:
+                            shared_guild = self.bot.get_guild(guild_id)
+                            if shared_guild:
+                                shared_guilds.append({
+                                    "guild_id": guild_id,
+                                    "guild_name": shared_guild.name,
+                                    "member_count": shared_guild.member_count
+                                })
+                        
+                        friend_connections.append({
+                            "guild_member_id": member.id,
+                            "guild_member_name": str(member),
+                            "shared_guilds": shared_guilds,
+                            "friendship_strength": connection_data["count"],
+                            "is_strong_friend": connection_data["count"] >= 3
+                        })
+            
+            # Sort by friendship strength
+            friend_connections.sort(key=lambda x: x["friendship_strength"], reverse=True)
+            
+            # Calculate summary statistics
+            total_friend_connections = len(friend_connections)
+            strong_friends = len([f for f in friend_connections if f["is_strong_friend"]])
+            total_shared_guilds = sum(len(f["shared_guilds"]) for f in friend_connections)
+            
+            result = {
+                "total_friend_connections": total_friend_connections,
+                "guild_members_with_friends": len(guild_members_with_friends),
+                "strong_friends": strong_friends,
+                "total_shared_guilds": total_shared_guilds,
+                "friend_details": friend_connections[:10],  # Limit for performance
+                "summary": {
+                    "has_friends": total_friend_connections > 0,
+                    "has_strong_friends": strong_friends > 0,
+                    "well_connected": total_friend_connections >= 3
+                }
+            }
+            
+            logger.info(f"Mutual friends analysis for {user}: {total_friend_connections} friend connections with {len(guild_members_with_friends)} guild members")
+            return result
+            
+        except Exception as e:
+            logger.error(f"Error analyzing mutual friends with guild members for {user}: {e}")
+            return {
+                "total_friend_connections": 0,
+                "guild_members_with_friends": 0,
+                "strong_friends": 0,
+                "total_shared_guilds": 0,
+                "friend_details": [],
+                "error": str(e)
+            }
     
     async def should_deny_membership(self, guild_id: int, user: discord.User) -> tuple[bool, str]:
-        """Check if user should be denied membership"""
+        """Check if user should be denied membership based on connections with guild members"""
         try:
             config = await self.get_screening_config(guild_id)
             if not config or not config.get('enabled'):
@@ -199,23 +391,61 @@ class MembershipScreeningSystem:
             if user.id in config.get('blacklist_user_ids', []):
                 return True, "User blacklisted"
             
-            # Check mutual servers requirement
-            if config.get('require_mutual_servers'):
+            # Get the guild object
+            guild = self.bot.get_guild(guild_id)
+            if not guild:
+                return False, "Guild not found"
+            
+            # NEW: Check mutual servers with existing guild members
+            member_connections = await self.get_mutual_servers_with_guild_members(user, guild)
+            
+            # NEW: Check mutual friends with existing guild members
+            friend_connections = await self.get_mutual_friends_with_guild_members(user, guild)
+            
+            # Enhanced screening based on member connections
+            total_server_connections = member_connections.get('total_connections', 0)
+            unique_server_members = member_connections.get('unique_members_with_mutuals', 0)
+            total_friend_connections = friend_connections.get('total_friend_connections', 0)
+            unique_friend_members = friend_connections.get('guild_members_with_friends', 0)
+            
+            # Configurable thresholds (can be adjusted)
+            min_total_connections = config.get('minimum_member_connections', 1)
+            min_unique_members = config.get('minimum_connected_members', 1)
+            min_friend_connections = config.get('minimum_friend_connections', 0)
+            
+            # Calculate combined connection score
+            combined_connections = total_server_connections + total_friend_connections
+            combined_unique_members = max(unique_server_members, unique_friend_members)
+            
+            # Check if user has sufficient connections with existing members
+            if combined_connections < min_total_connections:
+                return True, f"Insufficient connections with guild members ({combined_connections} total connections [{total_server_connections} servers + {total_friend_connections} friends], minimum {min_total_connections} required)"
+            
+            if combined_unique_members < min_unique_members:
+                return True, f"Not connected to enough guild members ({combined_unique_members} members, minimum {min_unique_members} required)"
+            
+            # Additional friend-specific checks
+            if config.get('require_mutual_friends') and min_friend_connections > 0:
+                if total_friend_connections < min_friend_connections:
+                    return True, f"Insufficient friend connections with guild members ({total_friend_connections} < {min_friend_connections})"
+            
+            # Legacy checks (fallback to bot-based mutual servers if member connections aren't sufficient)
+            if config.get('require_mutual_servers') and combined_connections == 0:
                 mutual_servers = await self.get_mutual_servers(user)
                 min_servers = config.get('minimum_mutual_servers', 1)
                 
                 if len(mutual_servers) < min_servers:
-                    return True, f"Insufficient mutual servers ({len(mutual_servers)} < {min_servers})"
+                    return True, f"No connections with guild members and insufficient bot mutual servers ({len(mutual_servers)} < {min_servers})"
             
-            # Check mutual friends requirement
-            if config.get('require_mutual_friends'):
+            # Check mutual friends requirement (legacy)
+            if config.get('require_mutual_friends') and total_friend_connections == 0:
                 mutual_friends = await self.get_mutual_friends(user)
                 min_friends = config.get('minimum_mutual_friends', 1)
                 
                 if len(mutual_friends) < min_friends:
                     return True, f"Insufficient mutual friends ({len(mutual_friends)} < {min_friends})"
             
-            return False, "Requirements met"
+            return False, f"Approved: {total_server_connections} server connections + {total_friend_connections} friend connections with {combined_unique_members} guild members"
             
         except Exception as e:
             logger.error(f"Error checking membership requirements: {e}")
@@ -226,6 +456,19 @@ class MembershipScreeningSystem:
         try:
             should_deny, reason = await self.should_deny_membership(guild.id, user)
             
+            # Get connection details for enhanced logging
+            member_connections = await self.get_mutual_servers_with_guild_members(user, guild)
+            friend_connections = await self.get_mutual_friends_with_guild_members(user, guild)
+            
+            connection_details = {
+                'server_connections': member_connections.get('total_connections', 0),
+                'friend_connections': friend_connections.get('total_friend_connections', 0),
+                'unique_members': max(
+                    member_connections.get('unique_members_with_mutuals', 0),
+                    friend_connections.get('guild_members_with_friends', 0)
+                )
+            }
+            
             if should_deny:
                 # Log the denial
                 await self.log_screening_action(guild.id, user.id, "DENIED", reason)
@@ -233,14 +476,18 @@ class MembershipScreeningSystem:
                 # Send denial message to user
                 await self.send_denial_message(user, guild, reason)
                 
-                # Log to admin channel
-                await self.log_to_admin_channel(guild, user, "DENIED", reason)
+                # Log to lifecycle channel with detailed connection info
+                await self.log_to_admin_channel(guild, user, "DENIED", reason, connection_details)
                 
                 logger.info(f"Denied membership for {user} in {guild.name}: {reason}")
                 return True
             else:
                 # Log the approval
                 await self.log_screening_action(guild.id, user.id, "APPROVED", reason)
+                
+                # Log approval to lifecycle channel with connection details
+                await self.log_to_admin_channel(guild, user, "APPROVED", reason, connection_details)
+                
                 logger.info(f"Approved membership for {user} in {guild.name}: {reason}")
                 return False
                 
@@ -296,8 +543,8 @@ class MembershipScreeningSystem:
         except Exception as e:
             logger.error(f"Error sending denial message: {e}")
     
-    async def log_to_admin_channel(self, guild: discord.Guild, user: discord.User, action: str, reason: str):
-        """Log screening action to admin channel"""
+    async def log_to_admin_channel(self, guild: discord.Guild, user: discord.User, action: str, reason: str, connection_details: Dict = None):
+        """Log screening action to lifecycle channel with detailed connection info"""
         try:
             config = await self.get_screening_config(guild.id)
             if not config or not config.get('log_channel_id'):
@@ -307,34 +554,85 @@ class MembershipScreeningSystem:
             if not channel:
                 return
             
-            color = 0xFF4444 if action == "DENIED" else 0x00FF00
+            # Enhanced color coding and emojis
+            color = discord.Color.red() if action == "DENIED" else discord.Color.green()
+            emoji = "❌" if action == "DENIED" else "✅"
             
             embed = discord.Embed(
-                title=f"🛡️ Membership Screening: {action}",
-                description=f"**User:** {user.mention} ({user})\n**User ID:** {user.id}\n**Action:** {action}\n**Reason:** {reason}",
+                title=f"{emoji} Membership Screening: {action}",
                 color=color,
                 timestamp=discord.utils.utcnow()
             )
             
+            # User information section
             embed.add_field(
-                name="Account Info",
+                name="👤 User",
+                value=f"{user.mention}\n`{user.id}`\n{user}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="📅 Account Info",
                 value=f"**Created:** {user.created_at.strftime('%B %d, %Y')}\n**Age:** {(discord.utils.utcnow() - user.created_at).days} days",
                 inline=True
             )
             
-            mutual_servers = await self.get_mutual_servers(user)
             embed.add_field(
-                name="Mutual Servers",
-                value=f"{len(mutual_servers)} servers",
+                name="📝 Decision",
+                value=f"**{action}**",
                 inline=True
             )
             
-            embed.set_footer(text="CARTEL Security System")
+            # Enhanced connection details if available
+            if connection_details:
+                server_connections = connection_details.get('server_connections', 0)
+                friend_connections = connection_details.get('friend_connections', 0)
+                unique_members = connection_details.get('unique_members', 0)
+                total_connections = server_connections + friend_connections
+                
+                connection_text = f"🔗 **{total_connections}** total connections\n"
+                connection_text += f"📡 **{server_connections}** server connections\n"
+                connection_text += f"👥 **{friend_connections}** friend connections\n"
+                connection_text += f"🎯 Connected to **{unique_members}** guild members"
+                
+                embed.add_field(
+                    name="🌐 Social Connections Analysis",
+                    value=connection_text,
+                    inline=False
+                )
+            else:
+                # Fallback to legacy mutual servers check
+                mutual_servers = await self.get_mutual_servers(user)
+                embed.add_field(
+                    name="🌐 Mutual Servers (Legacy)",
+                    value=f"**{len(mutual_servers)}** mutual servers with bot",
+                    inline=False
+                )
+            
+            # Add reason for decision
+            embed.add_field(
+                name="📋 Reason",
+                value=reason,
+                inline=False
+            )
+            
+            # Add user avatar if available
+            if user.avatar:
+                embed.set_thumbnail(url=user.avatar.url)
+            
+            # Enhanced footer with guild info
+            embed.set_footer(
+                text=f"CARTEL Membership Screening • {guild.name}",
+                icon_url=guild.icon.url if guild.icon else None
+            )
             
             await channel.send(embed=embed)
+            logger.info(f"Logged {action} decision for {user} to lifecycle channel {channel.name}")
             
         except Exception as e:
             logger.error(f"Error logging to admin channel: {e}")
+            import traceback
+            traceback.print_exc()
 
 # Global instance
 membership_screening = None
