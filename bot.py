@@ -1159,7 +1159,7 @@ async def on_ready():
             """Enforce DND status every 30 seconds"""
             while True:
                 try:
-                    await asyncio.sleep(30)
+                    await asyncio.sleep(10)
                     await bot.change_presence(
                         status=discord.Status.dnd,
                         activity=discord.Activity(

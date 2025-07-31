@@ -22,10 +22,6 @@ args = "City Monitor System"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Discord Discovery Manager"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "Server Description Rotator"
 
 [[workflows.workflow.tasks]]
@@ -64,14 +60,6 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 fix_city_monitor_system.py"
-
-[[workflows.workflow]]
-name = "Discord Discovery Manager"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 discord_discovery_manager.py"
 
 [[workflows.workflow]]
 name = "Server Description Rotator"
