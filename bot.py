@@ -73,6 +73,7 @@ from utils.postgresql_city_monitor import PostgreSQLCityMonitor
 from utils.server_name_views import ServerNameManagementView, SingleNameChangeModal
 from utils.lootbox_system import LootboxSystem
 from utils.lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
+from utils.membership_screening import get_membership_screening
 from utils.leaderboard_system import LeaderboardSystem
 from utils.leaderboard_commands import LeaderboardCommands
 from utils.premium_ticket_commands import setup_premium_ticket_commands
@@ -159,6 +160,7 @@ config_wizard = None
 announcement_system = None
 gift_drop_system = None
 nitro_gambling_system = None
+membership_screening_system = None
 
 # Helper function for license enforcement
 def check_license_status(interaction: discord.Interaction) -> tuple[bool, discord.Embed | None, discord.ui.View | None]:
@@ -1429,6 +1431,15 @@ async def on_member_join(member):
 
         logger.info(f"👋 NEW MEMBER JOINED: {member} (ID: {member.id}) in {member.guild.name}")
 
+        # Check membership screening if enabled
+        global membership_screening_system
+        if membership_screening_system:
+            should_deny = await membership_screening_system.process_membership_request(member.guild, member)
+            if should_deny:
+                # User was automatically denied and banned
+                logger.info(f"🚫 User {member} automatically denied membership due to screening requirements")
+                return
+
         # Create warning embed
         embed = discord.Embed(
             title="🚀 Welcome to CARTEL!",
@@ -2054,6 +2065,11 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     announcement_system = AnnouncementSystem()
     logger.info("Announcement system initialized with custom image generation")
 
+    # Initialize membership screening system
+    global membership_screening_system
+    membership_screening_system = get_membership_screening(bot)
+    logger.info("Membership screening system initialized with auto-denial for users without mutual connections")
+
     # Initialize configuration wizard
     global config_wizard
     config_wizard = setup_config_wizard(bot, guild_config_db)
@@ -2373,6 +2389,15 @@ async def initialize_premium_tickets():
         # Add leaderboard commands
         leaderboard_commands = LeaderboardCommands(bot, leaderboard_system)
         await bot.add_cog(leaderboard_commands)
+
+        # Add membership screening commands
+        try:
+            from utils.membership_screening_commands import MembershipScreeningCommands
+            screening_commands = MembershipScreeningCommands(bot)
+            await bot.add_cog(screening_commands)
+            logger.info("✅ Membership screening commands loaded")
+        except Exception as e:
+            logger.error(f"Failed to load membership screening commands: {e}")
 
         # Add leaderboard event tracking
         try:
