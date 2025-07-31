@@ -1160,6 +1160,15 @@ async def on_ready():
             while True:
                 try:
                     await asyncio.sleep(10)
+                    # Cycle through activity types to force refresh
+                    await bot.change_presence(
+                        status=discord.Status.dnd,
+                        activity=discord.Activity(
+                            type=discord.ActivityType.playing,
+                            name="discord.gg/cartel"
+                        )
+                    )
+                    await asyncio.sleep(2)
                     await bot.change_presence(
                         status=discord.Status.dnd,
                         activity=discord.Activity(
