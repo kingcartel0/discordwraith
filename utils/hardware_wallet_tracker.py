@@ -221,17 +221,15 @@ class HardwareWalletTracker:
             
             # Handle exceptions
             if isinstance(trezor_updates, Exception):
-                trezor_updates = {"suite": "Fetch failed", "safe5": "Fetch failed"}
+                trezor_updates = {"suite": "Fetch failed"}
             if isinstance(ledger_updates, Exception):
-                ledger_updates = {"ledger": "Fetch failed", "stax": "Fetch failed"}
+                ledger_updates = {"ledger": "Fetch failed"}
             
-            # Format compact display
+            # Format compact display - only show Trezor Suite and Ledger Live
             compact_text = (
                 f"🔐 **Hardware Wallets**\n"
                 f"📱 Trezor: {trezor_updates['suite']}\n"
-                f"🛡️ Safe 5: {trezor_updates['safe5']}\n"
-                f"💼 Ledger: {ledger_updates['ledger']}\n"
-                f"📟 Stax: {ledger_updates['stax']}"
+                f"💼 Ledger: {ledger_updates['ledger']}"
             )
             
             return compact_text
