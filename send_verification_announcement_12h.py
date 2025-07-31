@@ -7,6 +7,7 @@ import discord
 import asyncio
 import os
 import time
+import psycopg2
 from datetime import datetime, timezone, timedelta
 
 # Configure intents
@@ -17,6 +18,84 @@ intents.guilds = True
 # Bot configuration
 GUILD_ID = 872042429472178208
 CHANNEL_ID = 1373451738379583529  # visitor-notice channel
+DATABASE_URL = os.getenv('DATABASE_URL')
+
+async def get_stored_message_id():
+    """Get stored message ID from database"""
+    try:
+        conn = psycopg2.connect(DATABASE_URL)
+        cur = conn.cursor()
+        
+        cur.execute("""
+            SELECT message_id FROM verification_announcements 
+            WHERE guild_id = %s AND channel_id = %s AND is_active = true
+        """, (GUILD_ID, CHANNEL_ID))
+        
+        result = cur.fetchone()
+        conn.close()
+        
+        if result:
+            return result[0]
+        
+    except Exception as e:
+        print(f"❌ Error getting stored message ID: {e}")
+    
+    return None
+
+async def store_message_id(message_id: int):
+    """Store message ID in database"""
+    try:
+        conn = psycopg2.connect(DATABASE_URL)
+        cur = conn.cursor()
+        
+        # Calculate next scheduled time (12 hours from now)
+        next_scheduled = datetime.now(timezone.utc) + timedelta(hours=12)
+        
+        cur.execute("""
+            INSERT INTO verification_announcements (guild_id, channel_id, message_id, last_sent, next_scheduled)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (guild_id, channel_id) 
+            DO UPDATE SET 
+                message_id = %s, 
+                last_sent = %s,
+                next_scheduled = %s
+        """, (GUILD_ID, CHANNEL_ID, message_id, datetime.now(timezone.utc), next_scheduled, 
+              message_id, datetime.now(timezone.utc), next_scheduled))
+        
+        conn.commit()
+        conn.close()
+        
+    except Exception as e:
+        print(f"❌ Error storing message ID: {e}")
+
+async def should_send_announcement():
+    """Check if it's time to send a new announcement"""
+    try:
+        conn = psycopg2.connect(DATABASE_URL)
+        cur = conn.cursor()
+        
+        cur.execute("""
+            SELECT last_sent FROM verification_announcements 
+            WHERE guild_id = %s AND channel_id = %s AND is_active = true
+        """, (GUILD_ID, CHANNEL_ID))
+        
+        result = cur.fetchone()
+        conn.close()
+        
+        if not result:
+            return True  # No record exists, send first announcement
+        
+        last_sent = result[0]
+        if last_sent.tzinfo is None:
+            last_sent = last_sent.replace(tzinfo=timezone.utc)
+        
+        # Check if 12 hours have passed
+        time_since = (datetime.now(timezone.utc) - last_sent).total_seconds()
+        return time_since >= 43200  # 12 hours = 43200 seconds
+        
+    except Exception as e:
+        print(f"❌ Error checking announcement timing: {e}")
+        return True  # Default to sending if there's an error
 
 async def run_verification_announcements():
     """Run verification announcements every 12 hours"""
@@ -36,6 +115,12 @@ async def run_verification_announcements():
 
         while True:
             try:
+                # Check if we should send an announcement
+                if not await should_send_announcement():
+                    print("⏳ Not time for next announcement yet, waiting...")
+                    await asyncio.sleep(600)  # Check every 10 minutes
+                    continue
+
                 # Get guild and channel
                 guild = bot.get_guild(GUILD_ID)
                 if not guild:
@@ -49,7 +134,7 @@ async def run_verification_announcements():
                     await asyncio.sleep(300)  # Wait 5 minutes before retry
                     continue
 
-                print(f"📤 Sending verification embed to {channel.name}")
+                print(f"📤 Processing verification embed for {channel.name}")
 
                 # Calculate timestamp for next round (12 hours from now)
                 future_time = datetime.now(timezone.utc) + timedelta(hours=12)
@@ -73,13 +158,34 @@ async def run_verification_announcements():
                     text="CARTEL"
                 )
 
-                # Send the embed with @everyone ping
-                message = await channel.send("@everyone", embed=embed)
-                print(f"✅ Verification embed sent successfully (Message ID: {message.id})")
+                # Get stored message ID and try to edit existing message
+                stored_message_id = await get_stored_message_id()
+                
+                if stored_message_id:
+                    try:
+                        message = await channel.fetch_message(stored_message_id)
+                        # Edit the existing message
+                        await message.edit(content="@everyone", embed=embed)
+                        print(f"✅ Updated existing verification embed (Message ID: {message.id})")
+                        
+                        # Update the database with new timestamp
+                        await store_message_id(message.id)
+                        
+                    except (discord.NotFound, discord.Forbidden):
+                        # Message doesn't exist or can't access it, create new one
+                        message = await channel.send("@everyone", embed=embed)
+                        await store_message_id(message.id)
+                        print(f"✅ Created new verification embed (Message ID: {message.id})")
+                else:
+                    # Create new message
+                    message = await channel.send("@everyone", embed=embed)
+                    await store_message_id(message.id)
+                    print(f"✅ Created initial verification embed (Message ID: {message.id})")
+
                 print(f"⏰ Next verification announcement in 12 hours at {future_time.strftime('%Y-%m-%d %H:%M:%S UTC')}")
 
-                # Wait exactly 12 hours (43200 seconds) before sending next announcement
-                await asyncio.sleep(43200)  # 12 hours = 43200 seconds
+                # Wait 10 minutes before checking again
+                await asyncio.sleep(600)
 
             except discord.Forbidden:
                 print("❌ No permission to send message to this channel")
