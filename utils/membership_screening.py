@@ -452,7 +452,7 @@ class MembershipScreeningSystem:
             return False, "Error occurred"
     
     async def process_membership_request(self, guild: discord.Guild, user: discord.User) -> bool:
-        """Process membership request using Discord's approve/deny API"""
+        """Process membership request using Discord's proper approve/deny API"""
         try:
             should_deny, reason = await self.should_deny_membership(guild.id, user)
             
@@ -480,16 +480,28 @@ class MembershipScreeningSystem:
                 return False
             
             if should_deny:
-                # Use Discord's deny API
+                # Use proper Discord membership screening deny API
                 try:
-                    await member.edit(pending=False)  # This denies the application
-                    logger.info(f"✅ Successfully denied membership for {user} in {guild.name}")
-                except discord.Forbidden:
-                    logger.error(f"❌ No permission to deny membership for {user} in {guild.name}")
-                    return False
-                except Exception as deny_error:
-                    logger.error(f"❌ Error denying membership for {user}: {deny_error}")
-                    return False
+                    # Method 1: Try the proper membership screening endpoint
+                    await guild._state.http.request(
+                        discord.http.Route(
+                            'PUT', 
+                            f'/guilds/{guild.id}/members/{user.id}',
+                            guild_id=guild.id,
+                            user_id=user.id
+                        ),
+                        json={'pending': False, 'roles': []}  # Deny with no roles
+                    )
+                    logger.info(f"✅ Successfully denied membership for {user} using proper API")
+                except Exception as api_error:
+                    logger.warning(f"⚠️ Direct API deny failed: {api_error}, trying alternative method")
+                    try:
+                        # Method 2: Kick the pending member (this removes them from pending)
+                        await member.kick(reason=f"Membership screening failed: {reason}")
+                        logger.info(f"✅ Successfully denied membership by kicking {user}")
+                    except Exception as kick_error:
+                        logger.error(f"❌ Both deny methods failed for {user}: {kick_error}")
+                        return False
                 
                 # Log the denial
                 await self.log_screening_action(guild.id, user.id, "DENIED", reason)
@@ -503,16 +515,31 @@ class MembershipScreeningSystem:
                 logger.info(f"Denied membership for {user} in {guild.name}: {reason}")
                 return True
             else:
-                # Use Discord's approve API
+                # Use proper Discord membership screening approve API
                 try:
-                    await member.edit(pending=False)  # This approves the application
-                    logger.info(f"✅ Successfully approved membership for {user} in {guild.name}")
-                except discord.Forbidden:
-                    logger.error(f"❌ No permission to approve membership for {user} in {guild.name}")
-                    return False
-                except Exception as approve_error:
-                    logger.error(f"❌ Error approving membership for {user}: {approve_error}")
-                    return False
+                    # Get default member role for the guild
+                    default_role_id = guild.default_role.id
+                    
+                    # Method 1: Try the proper membership screening approval endpoint
+                    await guild._state.http.request(
+                        discord.http.Route(
+                            'PUT', 
+                            f'/guilds/{guild.id}/members/{user.id}',
+                            guild_id=guild.id,
+                            user_id=user.id
+                        ),
+                        json={'pending': False, 'roles': [str(default_role_id)]}  # Approve with default role
+                    )
+                    logger.info(f"✅ Successfully approved membership for {user} using proper API")
+                except Exception as api_error:
+                    logger.warning(f"⚠️ Direct API approve failed: {api_error}, trying alternative method")
+                    try:
+                        # Method 2: Edit member to remove pending status
+                        await member.edit(pending=False, reason=f"Approved: {reason}")
+                        logger.info(f"✅ Successfully approved membership using edit method")
+                    except Exception as edit_error:
+                        logger.error(f"❌ Both approve methods failed for {user}: {edit_error}")
+                        return False
                 
                 # Log the approval
                 await self.log_screening_action(guild.id, user.id, "APPROVED", reason)

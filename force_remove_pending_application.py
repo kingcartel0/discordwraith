@@ -1,7 +1,7 @@
 
 #!/usr/bin/env python3
 """
-Force remove pending membership applications and ensure proper ban
+Force remove pending membership applications using proper Discord API
 """
 
 import asyncio
@@ -12,7 +12,7 @@ from config import Config
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-class PendingApplicationRemover(discord.Client):
+class PendingApplicationProcessor(discord.Client):
     def __init__(self):
         intents = discord.Intents.default()
         intents.members = True
@@ -35,43 +35,56 @@ class PendingApplicationRemover(discord.Client):
         logger.info(f"🔍 Processing guild: {guild.name}")
         
         try:
-            # Try to get the user as a member
+            # Find the user as a member
             member = guild.get_member(user_id)
             if member:
                 logger.info(f"👤 Found member: {member} (Pending: {getattr(member, 'pending', 'Unknown')})")
                 
-                # If they're pending, deny their application
                 if getattr(member, 'pending', False):
-                    logger.info(f"🚫 Member is pending - denying application")
-                    await member.edit(pending=False)  # This denies the pending application
-                    logger.info(f"✅ Successfully denied pending application for {member}")
+                    logger.info(f"🚫 Member is pending - using proper API to deny membership")
+                    
+                    # Use the proper Discord API to deny membership
+                    try:
+                        # Method 1: Direct HTTP API call to deny membership
+                        await self.http.request(
+                            discord.http.Route(
+                                'PUT', 
+                                f'/guilds/{guild_id}/members/{user_id}'
+                            ),
+                            json={'pending': False, 'roles': []}  # Deny with no roles
+                        )
+                        logger.info(f"✅ Successfully denied membership using proper API")
+                        
+                    except Exception as api_error:
+                        logger.warning(f"⚠️ Direct API deny failed: {api_error}")
+                        
+                        # Method 2: Kick the pending member
+                        try:
+                            await member.kick(reason="Failed membership screening - removing pending application")
+                            logger.info(f"✅ Successfully removed pending member by kicking")
+                        except Exception as kick_error:
+                            logger.error(f"❌ Kick method also failed: {kick_error}")
+                    
+                    # Verify the member was removed/denied
+                    await asyncio.sleep(2)
+                    updated_member = guild.get_member(user_id)
+                    if updated_member:
+                        if not getattr(updated_member, 'pending', False):
+                            logger.info(f"✅ Success: Member is no longer pending")
+                        else:
+                            logger.warning(f"⚠️ Member is still pending after processing")
+                    else:
+                        logger.info(f"✅ Success: Member has been removed from guild entirely")
+                        
                 else:
-                    logger.info(f"⚠️ Member is not pending - banning to ensure removal")
-                    await member.ban(reason="Failed membership screening requirements")
-                    logger.info(f"✅ Successfully banned member {member}")
+                    logger.info(f"ℹ️ Member is not pending - may have already been processed")
             else:
-                logger.info(f"🔍 User not found as member - checking if they can be fetched")
+                logger.info(f"ℹ️ User {user_id} not found as member - may have already been removed")
                 
-                # Try to fetch the user directly and ban them preventively
-                try:
-                    user = await self.fetch_user(user_id)
-                    logger.info(f"👤 Found user: {user}")
-                    
-                    # Ban them to prevent any future applications
-                    await guild.ban(user, reason="Failed membership screening requirements - preventive ban")
-                    logger.info(f"✅ Successfully banned user {user}")
-                    
-                except discord.NotFound:
-                    logger.info(f"ℹ️ User {user_id} not found - they may have already been removed")
-                except discord.Forbidden:
-                    logger.error(f"❌ No permission to ban user {user_id}")
-                except Exception as ban_error:
-                    logger.error(f"❌ Error banning user {user_id}: {ban_error}")
-            
             # Check for any other pending members
             logger.info("🔍 Checking for other pending members...")
             pending_count = 0
-            for member in guild.members:
+            async for member in guild.fetch_members(limit=None):
                 if getattr(member, 'pending', False):
                     pending_count += 1
                     logger.info(f"⏳ Found pending member: {member} ({member.id})")
@@ -89,13 +102,13 @@ class PendingApplicationRemover(discord.Client):
         await self.close()
 
 async def main():
-    """Run the application remover"""
+    """Run the application processor"""
     config = Config()
     if not config.TOKEN:
         logger.error("❌ DISCORD_BOT_TOKEN not found")
         return
     
-    client = PendingApplicationRemover()
+    client = PendingApplicationProcessor()
     try:
         await client.start(config.TOKEN)
     except Exception as e:
