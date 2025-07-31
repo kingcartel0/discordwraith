@@ -1429,18 +1429,18 @@ async def on_member_update(before, after):
         if (before.pending and not after.pending) or (not before.pending and after.pending):
             membership_screening_system = get_membership_screening(bot)
             
-            # If user went from pending to approved (not pending)
+            # If user is still pending (first time we see them), run screening
+            if after.pending and not before.pending:
+                logger.info(f"👤 NEW PENDING APPLICATION: {after} in {after.guild.name}")
+                # User just applied - run our screening to auto-approve/deny
+                await membership_screening_system.process_membership_request(after.guild, after)
+                return
+            
+            # If user went from pending to approved (manual approval or our auto-approval)
             if before.pending and not after.pending:
-                logger.info(f"👥 MEMBERSHIP APPROVED: {after} in {after.guild.name}")
-                # User was approved - run our additional screening
-                should_deny = await membership_screening_system.process_membership_request(after.guild, after)
-                if should_deny:
-                    logger.info(f"🚫 Secondary screening denied {after} - removing from guild")
-                    try:
-                        await after.ban(reason="Failed secondary membership screening requirements")
-                    except Exception as ban_error:
-                        logger.error(f"Failed to ban {after} after screening denial: {ban_error}")
-                    return
+                logger.info(f"👥 MEMBERSHIP DECISION MADE: {after} in {after.guild.name}")
+                # Just log this - the screening already happened when they first applied
+                return
             
             # If user is now pending approval, run pre-screening
             elif not before.pending and after.pending:
