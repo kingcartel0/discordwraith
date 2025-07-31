@@ -1,12 +1,13 @@
 
 #!/usr/bin/env python3
 """
-Force remove pending membership applications using Discord's specific membership screening API
+Force remove pending membership applications using Discord's membership screening API
 """
 
 import asyncio
 import discord
 import logging
+import os
 from config import Config
 
 logging.basicConfig(level=logging.INFO)
@@ -35,90 +36,88 @@ class MembershipScreeningProcessor(discord.Client):
         logger.info(f"🔍 Processing guild: {guild.name}")
         
         try:
+            # Check bot permissions
+            bot_member = guild.me
+            logger.info(f"🤖 Bot permissions: {bot_member.guild_permissions}")
+            
+            if not bot_member.guild_permissions.manage_guild:
+                logger.error(f"❌ Bot lacks 'Manage Server' permission required for membership screening")
+                await self.close()
+                return
+            
             # Find the user as a member
             member = guild.get_member(user_id)
             if member:
-                logger.info(f"👤 Found member: {member} (Pending: {getattr(member, 'pending', 'Unknown')})")
+                logger.info(f"👤 Found member: {member} (ID: {member.id})")
+                logger.info(f"📋 Member pending status: {getattr(member, 'pending', 'Unknown')}")
                 
                 if getattr(member, 'pending', False):
-                    logger.info(f"🚫 Member is pending - using Discord's membership screening API")
+                    logger.info(f"🚫 Member is pending - denying membership application")
                     
-                    # Method 1: Use Discord's specific membership screening deny endpoint
+                    # Use Discord's membership screening endpoint to deny
                     try:
-                        # This is the correct endpoint for membership screening decisions
-                        response = await self.http.request(
+                        # This is the correct API call for membership screening decisions
+                        await self.http.request(
                             discord.http.Route(
                                 'PATCH', 
-                                f'/guilds/{guild_id}/members/{user_id}'
+                                '/guilds/{guild_id}/members/{user_id}',
+                                guild_id=guild_id,
+                                user_id=user_id
                             ),
-                            json={'pending': False}  # Set pending to False (denial)
+                            json={
+                                'pending': False  # This denies the application
+                            }
                         )
-                        logger.info(f"✅ Successfully denied membership using PATCH endpoint")
-                        logger.info(f"📋 API Response: {response}")
+                        logger.info(f"✅ Successfully denied membership application via API")
                         
-                    except discord.HTTPException as http_error:
-                        logger.warning(f"⚠️ PATCH method failed: {http_error}")
-                        logger.info(f"Status: {http_error.status}, Text: {http_error.text}")
+                        # Verify the change
+                        await asyncio.sleep(2)
                         
-                        # Method 2: Try the membership screening specific endpoint
-                        try:
-                            # Alternative endpoint specifically for membership screening
-                            await self.http.request(
-                                discord.http.Route(
-                                    'POST', 
-                                    f'/guilds/{guild_id}/members/{user_id}/membership-screening',
-                                    guild_id=guild_id,
-                                    user_id=user_id
-                                ),
-                                json={'approved': False}  # Explicitly deny
-                            )
-                            logger.info(f"✅ Successfully denied using membership screening endpoint")
-                            
-                        except discord.HTTPException as screening_error:
-                            logger.warning(f"⚠️ Membership screening endpoint failed: {screening_error}")
-                            
-                            # Method 3: Force kick the pending member
-                            try:
-                                await member.kick(reason="Failed membership screening - removing pending application")
-                                logger.info(f"✅ Successfully removed pending member by kicking")
-                            except discord.HTTPException as kick_error:
-                                logger.error(f"❌ Kick method also failed: {kick_error}")
-                    
-                    # Wait and verify the result
-                    await asyncio.sleep(3)
-                    
-                    # Refresh guild members and check status
-                    try:
-                        # Force refresh the member cache
-                        async for fresh_member in guild.fetch_members(limit=None):
-                            if fresh_member.id == user_id:
-                                logger.info(f"🔄 Fresh member status: {fresh_member} (Pending: {getattr(fresh_member, 'pending', 'Unknown')})")
-                                if not getattr(fresh_member, 'pending', True):
-                                    logger.info(f"✅ SUCCESS: Member is no longer pending!")
-                                else:
-                                    logger.warning(f"⚠️ Member is still pending after all attempts")
-                                break
+                        # Check if member is still in guild
+                        updated_member = guild.get_member(user_id)
+                        if updated_member:
+                            logger.info(f"🔄 Updated member status: {updated_member} (Pending: {getattr(updated_member, 'pending', 'Unknown')})")
+                            if not getattr(updated_member, 'pending', True):
+                                logger.info(f"✅ SUCCESS: Application denied - member no longer pending")
+                            else:
+                                logger.warning(f"⚠️ Member still showing as pending")
                         else:
-                            logger.info(f"✅ SUCCESS: Member has been completely removed from guild")
-                    
-                    except Exception as verify_error:
-                        logger.error(f"❌ Error verifying result: {verify_error}")
+                            logger.info(f"✅ SUCCESS: Member removed from guild entirely")
+                            
+                    except discord.HTTPException as http_error:
+                        logger.error(f"❌ API request failed: {http_error}")
+                        logger.error(f"Status: {http_error.status}")
+                        logger.error(f"Response: {http_error.text}")
                         
+                        # Fallback: Try removing them directly
+                        try:
+                            await member.kick(reason="Membership application denied by screening system")
+                            logger.info(f"✅ Fallback successful: Removed pending member by kicking")
+                        except Exception as fallback_error:
+                            logger.error(f"❌ Fallback also failed: {fallback_error}")
+                    
                 else:
-                    logger.info(f"ℹ️ Member is not pending - already processed")
+                    logger.info(f"ℹ️ Member is not pending - already approved or denied")
             else:
-                logger.info(f"ℹ️ User {user_id} not found as member - already removed or never applied")
+                logger.info(f"ℹ️ User {user_id} not found as member - not in guild or already removed")
                 
-            # Final check - list all pending members
+            # Final verification - check all pending members
             logger.info("🔍 Final check for pending members...")
-            pending_found = False
-            async for member in guild.fetch_members(limit=None):
-                if getattr(member, 'pending', False):
-                    pending_found = True
-                    logger.info(f"⏳ Still pending: {member} ({member.id})")
+            pending_found = []
             
-            if not pending_found:
-                logger.info("✅ No pending members found - all applications processed")
+            try:
+                async for member in guild.fetch_members(limit=None):
+                    if getattr(member, 'pending', False):
+                        pending_found.append(member)
+                        logger.info(f"⏳ Still pending: {member} ({member.id})")
+                
+                if not pending_found:
+                    logger.info("✅ SUCCESS: No pending members found - all applications processed")
+                else:
+                    logger.info(f"ℹ️ Found {len(pending_found)} pending members remaining")
+                    
+            except Exception as fetch_error:
+                logger.error(f"❌ Error fetching members: {fetch_error}")
                 
         except Exception as e:
             logger.error(f"❌ Error processing applications: {e}")
@@ -129,14 +128,47 @@ class MembershipScreeningProcessor(discord.Client):
 
 async def main():
     """Run the membership screening processor"""
-    config = Config()
-    if not config.TOKEN:
-        logger.error("❌ DISCORD_BOT_TOKEN not found")
+    # Try multiple token sources
+    token = None
+    
+    # Method 1: Try Config class
+    try:
+        config = Config()
+        token = getattr(config, 'TOKEN', None) or getattr(config, 'DISCORD_BOT_TOKEN', None)
+        if token:
+            logger.info("✅ Token found via Config class")
+    except Exception as config_error:
+        logger.warning(f"⚠️ Config class failed: {config_error}")
+    
+    # Method 2: Try environment variables directly
+    if not token:
+        token = os.getenv('DISCORD_BOT_TOKEN') or os.getenv('TOKEN') or os.getenv('DISCORD_TOKEN')
+        if token:
+            logger.info("✅ Token found via environment variables")
+    
+    # Method 3: Try reading from .env file
+    if not token:
+        try:
+            with open('.env', 'r') as f:
+                env_content = f.read()
+                for line in env_content.split('\n'):
+                    if line.startswith('DISCORD_BOT_TOKEN=') or line.startswith('TOKEN='):
+                        token = line.split('=', 1)[1].strip().strip('"').strip("'")
+                        logger.info("✅ Token found in .env file")
+                        break
+        except Exception as env_error:
+            logger.warning(f"⚠️ Failed to read .env file: {env_error}")
+    
+    if not token:
+        logger.error("❌ No Discord bot token found!")
+        logger.error("Please ensure DISCORD_BOT_TOKEN is set in environment variables or .env file")
         return
     
     client = MembershipScreeningProcessor()
     try:
-        await client.start(config.TOKEN)
+        await client.start(token)
+    except discord.LoginFailure:
+        logger.error("❌ Invalid Discord bot token")
     except Exception as e:
         logger.error(f"❌ Error running client: {e}")
 
