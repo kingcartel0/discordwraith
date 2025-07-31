@@ -506,12 +506,16 @@ class PostgreSQLCityMonitor:
         try:
             old_city = self.cities[self.current_city_index]['name']
             old_index = self.current_city_index
+            old_city_data = self.cities[self.current_city_index]
             
             # Move to next city
             self.current_city_index = (self.current_city_index + 1) % len(self.cities)
             new_city = self.cities[self.current_city_index]
             
             logger.info(f"🔄 ROTATING: {old_city} (index {old_index}) → {new_city['name']} {new_city['flag_emoji']} (index {self.current_city_index})")
+            
+            # Send lifecycle notification for city rotation
+            await self.send_city_rotation_notification(old_city_data, new_city)
             
             # Update with new city data
             await self.update_current_city_data()
@@ -1055,6 +1059,93 @@ class PostgreSQLCityMonitor:
         except Exception as e:
             logger.error(f"Error creating new city monitoring message: {e}")
             
+    async def send_city_rotation_notification(self, old_city: Dict, new_city: Dict):
+        """Send city rotation notification to lifecycle channels"""
+        try:
+            # Get lifecycle channels
+            lifecycle_channels = await self.get_all_lifecycle_channels()
+            if not lifecycle_channels:
+                return
+            
+            # Create rotation notification embed
+            embed = discord.Embed(
+                title="🌍 City Monitor Rotation",
+                description="Global city monitoring has rotated to a new location",
+                color=0x3498db,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            embed.add_field(
+                name="🏙️ Location Change",
+                value=f"**Previous:** {old_city['flag_emoji']} {old_city['name']}\n**Current:** {new_city['flag_emoji']} {new_city['name']}",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="🔄 Rotation Details",
+                value=f"**Interval:** Every 4 minutes\n**Next City:** {self.cities[(self.current_city_index + 1) % len(self.cities)]['name']}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="📊 Monitoring",
+                value=f"**Cities:** {len(self.cities)} total\n**Updates:** Live weather & time",
+                inline=True
+            )
+            
+            embed.set_footer(text="🌍 Global City Monitor • Automatic Rotation")
+            
+            # Send to all lifecycle channels
+            sent_count = 0
+            for channel_info in lifecycle_channels:
+                try:
+                    channel = self.bot.get_channel(channel_info['lifecycle_channel_id'])
+                    if channel:
+                        await channel.send(embed=embed)
+                        sent_count += 1
+                        logger.info(f"Sent city rotation notification to lifecycle channel in {channel_info['guild_name']}")
+                except Exception as e:
+                    logger.error(f"Failed to send city rotation notification to lifecycle channel {channel_info['lifecycle_channel_id']}: {e}")
+            
+            logger.info(f"City rotation notification sent to {sent_count}/{len(lifecycle_channels)} lifecycle channels")
+            
+        except Exception as e:
+            logger.error(f"Error sending city rotation notification: {e}")
+    
+    async def get_all_lifecycle_channels(self) -> List[Dict]:
+        """Get all configured lifecycle channels across all guilds"""
+        try:
+            # Import here to avoid circular imports
+            from utils.guild_config import GuildConfigDatabase
+            
+            guild_config_db = GuildConfigDatabase()
+            
+            # Get all guild configurations
+            all_configs = guild_config_db.get_all_guild_configs()
+            lifecycle_channels = []
+            
+            for config in all_configs:
+                lifecycle_channel_id = config.get('lifecycle_channel_id')
+                guild_id = config.get('guild_id')
+                
+                if lifecycle_channel_id:
+                    guild = self.bot.get_guild(guild_id)
+                    if guild:
+                        channel = guild.get_channel(lifecycle_channel_id)
+                        if channel:
+                            lifecycle_channels.append({
+                                'guild': guild,
+                                'guild_name': guild.name,
+                                'guild_id': guild_id,
+                                'lifecycle_channel_id': lifecycle_channel_id
+                            })
+            
+            return lifecycle_channels
+            
+        except Exception as e:
+            logger.error(f"Error getting lifecycle channels: {e}")
+            return []
+
     async def force_rotate_now(self):
         """Force immediate city rotation for testing"""
         try:
