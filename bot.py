@@ -1422,6 +1422,42 @@ async def on_member_remove(member):
         traceback.print_exc()
 
 @bot.event
+async def on_member_update(before, after):
+    """Handle membership screening approval/denial"""
+    try:
+        # Check if this is a membership screening status change
+        if (before.pending and not after.pending) or (not before.pending and after.pending):
+            membership_screening_system = get_membership_screening(bot)
+            
+            # If user went from pending to approved (not pending)
+            if before.pending and not after.pending:
+                logger.info(f"👥 MEMBERSHIP APPROVED: {after} in {after.guild.name}")
+                # User was approved - run our additional screening
+                should_deny = await membership_screening_system.process_membership_request(after.guild, after)
+                if should_deny:
+                    logger.info(f"🚫 Secondary screening denied {after} - removing from guild")
+                    try:
+                        await after.ban(reason="Failed secondary membership screening requirements")
+                    except Exception as ban_error:
+                        logger.error(f"Failed to ban {after} after screening denial: {ban_error}")
+                    return
+            
+            # If user is now pending approval, run pre-screening
+            elif not before.pending and after.pending:
+                logger.info(f"📝 MEMBERSHIP PENDING: {after} in {after.guild.name}")
+                should_deny = await membership_screening_system.process_membership_request(after.guild, after)
+                if should_deny:
+                    logger.info(f"🚫 Pre-screening denied {after} - rejecting application")
+                    try:
+                        await after.ban(reason="Failed membership screening requirements")
+                    except Exception as ban_error:
+                        logger.error(f"Failed to ban {after} after pre-screening: {ban_error}")
+                    return
+                    
+    except Exception as e:
+        logger.error(f"Error in membership screening for {after}: {e}")
+
+@bot.event
 async def on_member_join(member):
     """Send welcome DM to new users with verification warning and log join"""
     try:
@@ -1432,13 +1468,16 @@ async def on_member_join(member):
         logger.info(f"👋 NEW MEMBER JOINED: {member} (ID: {member.id}) in {member.guild.name}")
 
         # Check membership screening if enabled
-        global membership_screening_system
-        if membership_screening_system:
+        try:
+            membership_screening_system = get_membership_screening(bot)
             should_deny = await membership_screening_system.process_membership_request(member.guild, member)
             if should_deny:
                 # User was automatically denied and banned
                 logger.info(f"🚫 User {member} automatically denied membership due to screening requirements")
                 return
+        except Exception as screening_error:
+            logger.error(f"Error in membership screening for {member}: {screening_error}")
+            # Continue with normal join process if screening fails
 
         # Create warning embed
         embed = discord.Embed(
