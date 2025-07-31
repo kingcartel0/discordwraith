@@ -316,8 +316,16 @@ class PostgreSQLCityMonitor:
                     flag_emoji VARCHAR(10) NOT NULL,
                     rotation_order INTEGER NOT NULL,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    UNIQUE(city_name, country_code)
+                    UNIQUE(guild_id, city_name, country_code)
                 )
+            """)
+            
+            # Add missing columns if they don't exist
+            cur.execute("""
+                ALTER TABLE city_monitoring 
+                ADD COLUMN IF NOT EXISTS airport_code VARCHAR(10),
+                ADD COLUMN IF NOT EXISTS flag_emoji VARCHAR(10),
+                ADD COLUMN IF NOT EXISTS rotation_order INTEGER DEFAULT 0
             """)
             
             # Create weather_cache table if it doesn't exist
@@ -357,25 +365,29 @@ class PostgreSQLCityMonitor:
             
             # Ensure cities are in database - skip if already exist
             for i, city in enumerate(self.cities):
-                cur.execute("""
-                    INSERT INTO city_monitoring (guild_id, channel_id, city_name, country_code, timezone, airport_code, flag_emoji, rotation_order)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (guild_id, city_name, country_code) DO UPDATE SET
-                        channel_id = EXCLUDED.channel_id,
-                        timezone = EXCLUDED.timezone,
-                        airport_code = EXCLUDED.airport_code,
-                        flag_emoji = EXCLUDED.flag_emoji,
-                        rotation_order = EXCLUDED.rotation_order
-                """, (
-                    872042429472178208,  # CARTEL guild
-                    1373451738379583529,  # Status channel 
-                    city['name'],
-                    city['country_code'], 
-                    city['timezone'],
-                    city['airport_code'],
-                    city['flag_emoji'],
-                    i
-                ))
+                try:
+                    cur.execute("""
+                        INSERT INTO city_monitoring (guild_id, channel_id, city_name, country_code, timezone, airport_code, flag_emoji, rotation_order)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (guild_id, city_name, country_code) DO UPDATE SET
+                            channel_id = EXCLUDED.channel_id,
+                            timezone = EXCLUDED.timezone,
+                            airport_code = EXCLUDED.airport_code,
+                            flag_emoji = EXCLUDED.flag_emoji,
+                            rotation_order = EXCLUDED.rotation_order
+                    """, (
+                        872042429472178208,  # CARTEL guild
+                        1373451738379583529,  # Status channel 
+                        city['name'],
+                        city['country_code'], 
+                        city['timezone'],
+                        city['airport_code'],
+                        city['flag_emoji'],
+                        i
+                    ))
+                except Exception as e:
+                    logger.warning(f"Could not insert city {city['name']}: {e}")
+                    continue
             
             conn.commit()
             cur.close()
