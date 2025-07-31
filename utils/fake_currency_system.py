@@ -20,18 +20,26 @@ class FakeCurrencySystem:
         self.db_path = "fake_currency.db"
         self.bot = None  # Will be set by main bot
         self.guild_config_db = None  # Will be set by main bot
-        self.currency_config = get_currency_config()
+        try:
+            self.currency_config = get_currency_config()
+        except Exception as e:
+            logger.warning(f"Currency config initialization failed, using defaults: {e}")
+            self.currency_config = None
         self.init_database()
     
     def get_currency_display_name(self, currency_code: str = None) -> str:
         """Get display name for currency code"""
         # Always return THE currency name regardless of code
-        return self.currency_config.get_currency_name()
+        if self.currency_config:
+            return self.currency_config.get_currency_name()
+        return "CARTEL Dollars"
     
     def get_currency_symbol(self, currency_code: str = None) -> str:
         """Get symbol for currency code"""
         # Always return THE currency symbol regardless of code
-        return self.currency_config.get_currency_symbol()
+        if self.currency_config:
+            return self.currency_config.get_currency_symbol()
+        return "₿"
     
     def init_database(self):
         """Initialize fake currency database"""

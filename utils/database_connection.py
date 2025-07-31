@@ -24,6 +24,14 @@ class DatabaseManager:
         
         if not self.use_postgresql:
             logger.warning("DATABASE_URL not found - PostgreSQL unavailable")
+        else:
+            # Test connection on initialization
+            try:
+                with self.get_connection() as conn:
+                    logger.info("PostgreSQL connection verified successfully")
+            except Exception as e:
+                logger.error(f"PostgreSQL connection test failed: {e}")
+                # Don't raise here, let individual operations handle failures
     
     @contextmanager
     def get_connection(self):
