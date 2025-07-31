@@ -1084,6 +1084,31 @@ async def on_ready():
 
     logger.info(f'{bot.user} has connected to Discord!')
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
+    
+    # Set bot status FIRST before anything else - ENFORCE DND STATUS
+    try:
+        await bot.change_presence(
+            status=discord.Status.dnd,
+            activity=discord.Activity(
+                type=discord.ActivityType.watching,
+                name="discord.gg/cartel"
+            )
+        )
+        logger.info("🔴 SUCCESS: Bot status set to DND (red) watching discord.gg/cartel")
+        
+        # Wait and enforce again to ensure it sticks
+        await asyncio.sleep(3)
+        await bot.change_presence(
+            status=discord.Status.dnd,
+            activity=discord.Activity(
+                type=discord.ActivityType.watching,
+                name="discord.gg/cartel"
+            )
+        )
+        logger.info("🔴 ENFORCED: Bot status confirmed as DND (red) watching discord.gg/cartel")
+        
+    except Exception as e:
+        logger.error(f"❌ Failed to set bot status: {e}")
 
     # Initialize all actual command systems
     await initialize_actual_command_systems()
@@ -1127,38 +1152,28 @@ async def on_ready():
     except Exception as e:
         logger.warning(f"Could not load guild configurations: {e}")
 
-    # Set bot status to DND (red) after configurations are loaded
-    try:
-        await bot.change_presence(
-            status=discord.Status.dnd,
-            activity=discord.Activity(
-                type=discord.ActivityType.watching,
-                name="discord.gg/cartel"
-            )
-        )
-        logger.info("✅ Bot status set to DND (red) with watching activity as requested")
-
-        # Force set status again after a short delay to ensure it sticks
-        await asyncio.sleep(2)
-        await bot.change_presence(
-            status=discord.Status.dnd,
-            activity=discord.Activity(
-                type=discord.ActivityType.watching,
-                name="discord.gg/cartel"
-            )
-        )
-        logger.info("🔴 Bot status confirmed as DND (Do Not Disturb)")
-
-        # Add additional delay and force set one more time
-        await asyncio.sleep(3)
-        await bot.change_presence(
-            status=discord.Status.dnd,
-            activity=discord.ActivityType.custom,
-            name="🔴 Do Not Disturb"
-        )
-        logger.info("🔴 Final DND status confirmation with custom activity")
-    except Exception as e:
-        logger.error(f"Failed to set bot status: {e}")
+    # Create a periodic status enforcer task
+    if not hasattr(bot, 'status_enforcer_started'):
+        bot.status_enforcer_started = True
+        async def status_enforcer():
+            """Enforce DND status every 30 seconds"""
+            while True:
+                try:
+                    await asyncio.sleep(30)
+                    await bot.change_presence(
+                        status=discord.Status.dnd,
+                        activity=discord.Activity(
+                            type=discord.ActivityType.watching,
+                            name="discord.gg/cartel"
+                        )
+                    )
+                    logger.info("🔴 STATUS ENFORCED: DND (red) watching discord.gg/cartel")
+                except Exception as e:
+                    logger.error(f"Status enforcer error: {e}")
+        
+        # Start the status enforcer task
+        asyncio.create_task(status_enforcer())
+        logger.info("🔴 Started status enforcer task")
 
     # Setup shutdown handlers
     setup_shutdown_handler()

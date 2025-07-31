@@ -201,10 +201,8 @@ class DiscoveryManager:
                     name="Ready to join servers!"
                 )
             
-            await self.client.change_presence(
-                status=discord.Status.online,
-                activity=activity
-            )
+            # Don't override main bot status during discovery
+            # Let main bot control presence
             
             # Log discovery window details
             end_time = current_time + timedelta(minutes=self.discovery_config['join_window_minutes'])
@@ -221,16 +219,8 @@ class DiscoveryManager:
             
             self.current_discovery_window = False
             
-            # Set stealth presence
-            activity = discord.Activity(
-                type=discord.ActivityType.watching,
-                name="aircraft operations"
-            )
-            
-            await self.client.change_presence(
-                status=discord.Status.idle,  # Less obvious status
-                activity=activity
-            )
+            # Don't override main bot status - let main bot control presence
+            # The main bot handles status management
             
             # Log next discovery window time
             if self.last_discovery_enable:
