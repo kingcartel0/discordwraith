@@ -33,29 +33,44 @@ class MembershipScreeningDebugBot(commands.Bot):
         await self.close()
     
     async def find_and_process_heavenly(self):
-        """Find user heavenly and process their membership screening"""
+        """Find user with ID 1388449402615758899 and process their membership screening"""
         try:
-            heavenly_user = None
+            target_user = None
             target_guild = None
+            target_user_id = 1388449402615758899
             
-            # Search for user "heavenly" in all guilds
+            # Search for user by ID in all guilds
             for guild in self.guilds:
                 logger.info(f"🔍 Searching guild: {guild.name}")
                 
-                # Check members for "heavenly"
+                # Check members for the specific user ID
                 for member in guild.members:
-                    if "heavenly" in member.display_name.lower() or "heavenly" in member.name.lower():
-                        heavenly_user = member
+                    if member.id == target_user_id:
+                        target_user = member
                         target_guild = guild
                         logger.info(f"✅ Found user: {member} ({member.id}) in guild: {guild.name}")
+                        logger.info(f"   Display name: {member.display_name}")
+                        logger.info(f"   Username: {member.name}")
+                        logger.info(f"   Pending: {getattr(member, 'pending', 'Unknown')}")
                         break
                 
-                if heavenly_user:
+                if target_user:
                     break
             
-            if not heavenly_user:
-                logger.warning("❌ Could not find user 'heavenly' in any guild")
-                return
+            if not target_user:
+                logger.warning(f"❌ Could not find user with ID {target_user_id} in any guild")
+                # Try to fetch user directly
+                try:
+                    target_user = await self.fetch_user(target_user_id)
+                    logger.info(f"✅ Found user via direct fetch: {target_user} ({target_user.id})")
+                    # Use the main CARTEL guild for screening
+                    target_guild = self.get_guild(872042429472178208)
+                    if not target_guild:
+                        logger.error("❌ Could not find CARTEL guild")
+                        return
+                except Exception as e:
+                    logger.error(f"❌ Could not fetch user directly: {e}")
+                    return
             
             # Check current screening configuration
             config = await self.screening_system.get_screening_config(target_guild.id)
@@ -71,14 +86,14 @@ class MembershipScreeningDebugBot(commands.Bot):
                 logger.info("✅ Enabled default screening configuration")
             
             # Manual screening check
-            logger.info(f"🔍 Running manual screening check for {heavenly_user}...")
-            should_deny, reason = await self.screening_system.should_deny_membership(target_guild.id, heavenly_user)
+            logger.info(f"🔍 Running manual screening check for {target_user}...")
+            should_deny, reason = await self.screening_system.should_deny_membership(target_guild.id, target_user)
             
             # Get detailed connection analysis
-            member_connections = await self.screening_system.get_mutual_servers_with_guild_members(heavenly_user, target_guild)
-            friend_connections = await self.screening_system.get_mutual_friends_with_guild_members(heavenly_user, target_guild)
+            member_connections = await self.screening_system.get_mutual_servers_with_guild_members(target_user, target_guild)
+            friend_connections = await self.screening_system.get_mutual_friends_with_guild_members(target_user, target_guild)
             
-            logger.info(f"📊 Connection Analysis for {heavenly_user}:")
+            logger.info(f"📊 Connection Analysis for {target_user}:")
             logger.info(f"   Server connections: {member_connections.get('total_connections', 0)}")
             logger.info(f"   Unique members connected: {member_connections.get('unique_members_with_mutuals', 0)}")
             logger.info(f"   Friend connections: {friend_connections.get('total_friend_connections', 0)}")
@@ -86,13 +101,13 @@ class MembershipScreeningDebugBot(commands.Bot):
             logger.info(f"   Reason: {reason}")
             
             # Process the membership request manually
-            logger.info(f"🚀 Processing membership request for {heavenly_user}...")
-            denied = await self.screening_system.process_membership_request(target_guild, heavenly_user)
+            logger.info(f"🚀 Processing membership request for {target_user}...")
+            denied = await self.screening_system.process_membership_request(target_guild, target_user)
             
             if denied:
-                logger.info(f"❌ User {heavenly_user} was DENIED membership")
+                logger.info(f"❌ User {target_user} was DENIED membership")
             else:
-                logger.info(f"✅ User {heavenly_user} was APPROVED for membership")
+                logger.info(f"✅ User {target_user} was APPROVED for membership")
             
             # Check if there's a pending membership screening entry that needs to be processed
             logger.info("🔍 Checking for any pending membership screening entries...")
