@@ -485,6 +485,9 @@ class MembershipScreeningSystem:
                 # Log the approval
                 await self.log_screening_action(guild.id, user.id, "APPROVED", reason)
                 
+                # Send approval message to user
+                await self.send_approval_message(user, guild)
+                
                 # Log approval to lifecycle channel with connection details
                 await self.log_to_admin_channel(guild, user, "APPROVED", reason, connection_details)
                 
@@ -511,30 +514,12 @@ class MembershipScreeningSystem:
         """Send denial message to user"""
         try:
             embed = discord.Embed(
-                title="🚫 Membership Application Denied",
-                description=f"Your application to join **{guild.name}** has been automatically denied.",
+                title="🚫 Membership Application",
+                description="Thank you for your interest. At this time, your mutual connections do not meet our entry criteria. We encourage you to reapply if circumstances change.",
                 color=0xFF4444
             )
             
-            embed.add_field(
-                name="Reason",
-                value=reason,
-                inline=False
-            )
-            
-            embed.add_field(
-                name="Requirements",
-                value="• Must share at least one mutual server\n• Account must have established connections\n• No suspicious activity detected",
-                inline=False
-            )
-            
-            embed.add_field(
-                name="What You Can Do",
-                value="• Join other Discord communities first\n• Build your Discord presence\n• Contact an administrator if you believe this is an error",
-                inline=False
-            )
-            
-            embed.set_footer(text="CARTEL Automated Security System")
+            embed.set_footer(text=f"{guild.name} Automated Security System")
             
             await user.send(embed=embed)
             
@@ -542,6 +527,24 @@ class MembershipScreeningSystem:
             logger.warning(f"Could not send denial message to {user} - DMs disabled")
         except Exception as e:
             logger.error(f"Error sending denial message: {e}")
+
+    async def send_approval_message(self, user: discord.User, guild: discord.Guild):
+        """Send approval message to user"""
+        try:
+            embed = discord.Embed(
+                title="✅ Membership Application Approved",
+                description="Thank you for applying. Your mutual connection with an existing member has been verified and your request has been approved. Welcome aboard.",
+                color=0x00FF00
+            )
+            
+            embed.set_footer(text=f"Welcome to {guild.name}")
+            
+            await user.send(embed=embed)
+            
+        except discord.Forbidden:
+            logger.warning(f"Could not send approval message to {user} - DMs disabled")
+        except Exception as e:
+            logger.error(f"Error sending approval message: {e}")
     
     async def log_to_admin_channel(self, guild: discord.Guild, user: discord.User, action: str, reason: str, connection_details: Dict = None):
         """Log screening action to lifecycle channel with detailed connection info"""
