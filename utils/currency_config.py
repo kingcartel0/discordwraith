@@ -22,6 +22,11 @@ class CurrencyConfig:
     def init_database(self):
         """Initialize currency configuration database with PostgreSQL"""
         try:
+            # Check if database is available
+            if not db_manager.use_postgresql:
+                logger.warning("PostgreSQL not available, currency config will use defaults")
+                return
+                
             # Create currency_config table if it doesn't exist
             create_table_query = '''
                 CREATE TABLE IF NOT EXISTS currency_config (
@@ -65,6 +70,20 @@ class CurrencyConfig:
     def load_cache(self):
         """Load configuration into cache from PostgreSQL"""
         try:
+            if not db_manager.use_postgresql:
+                # Load default values if database not available
+                self.cache = {
+                    'currency_name': 'CARTEL Dollars',
+                    'currency_symbol': '₿',
+                    'currency_precision': '8',
+                    'currency_emoji': '$',
+                    'custom_currency_emoji': '',
+                    'currency_theme': 'CARTEL',
+                    'show_currency_icons': 'true'
+                }
+                logger.info("Using default currency configuration (database unavailable)")
+                return
+                
             query = "SELECT config_key, config_value FROM currency_config"
             results = db_manager.execute_query(query, fetch_all=True)
             
