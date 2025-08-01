@@ -268,7 +268,7 @@ class PostgreSQLCityMonitor:
 
         try:
             # Initialize database and get current state
-            await self.initialize_database()
+            await self.init_database()
             await self.load_current_state()
 
             # Send initial city update immediately
@@ -283,6 +283,31 @@ class PostgreSQLCityMonitor:
         except Exception as e:
             logger.error(f"❌ Error starting city monitoring: {e}")
             self.running = False
+
+    async def load_current_state(self):
+        """Load current state from database"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            # Get current city index from database if it exists
+            cur.execute("""
+                SELECT current_city_index FROM city_monitoring_messages 
+                WHERE guild_id = %s AND channel_id = %s
+                LIMIT 1
+            """, (872042429472178208, 1373451738379583529))
+            
+            result = cur.fetchone()
+            if result:
+                self.current_city_index = result[0] % len(self.cities)
+                logger.info(f"✅ Loaded current city index: {self.current_city_index}")
+            
+            cur.close()
+            conn.close()
+            
+        except Exception as e:
+            logger.warning(f"Could not load current state, using default: {e}")
+            self.current_city_index = 0
 
     async def init_database(self):
         """Initialize PostgreSQL database tables"""
