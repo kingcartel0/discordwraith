@@ -46,7 +46,16 @@ class CommunityInterestSelect(discord.ui.Select):
     async def callback(self, interaction: discord.Interaction):
         """Handle dropdown selection"""
         try:
-            selected_value = self.values[0]
+            # Ensure we have a valid interaction
+            if not interaction or not hasattr(interaction, 'response'):
+                logger.error("Invalid interaction object")
+                return
+                
+            selected_value = self.values[0] if self.values else None
+            if not selected_value:
+                logger.error("No value selected in dropdown")
+                return
+                
             user = interaction.user
             
             # Create response embed based on selection
@@ -134,18 +143,32 @@ class CommunityInterestSelect(discord.ui.Select):
             # Add footer with user info
             embed.set_footer(
                 text=f"Response from {user.display_name}",
-                icon_url=user.display_avatar.url
+                icon_url=user.display_avatar.url if user.display_avatar else None
             )
             
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            # Check if interaction has already been responded to
+            if interaction.response.is_done():
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+                
             logger.info(f"User {user.display_name} ({user.id}) selected: {selected_value}")
             
         except Exception as e:
             logger.error(f"Error in community interest callback: {e}")
-            await interaction.response.send_message(
-                "❌ There was an error processing your selection. Please try again later.",
-                ephemeral=True
-            )
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        "❌ There was an error processing your selection. Please try again later.",
+                        ephemeral=True
+                    )
+                else:
+                    await interaction.followup.send(
+                        "❌ There was an error processing your selection. Please try again later.",
+                        ephemeral=True
+                    )
+            except:
+                logger.error("Failed to send error message to user")
 
 class CityMonitoringView(discord.ui.View):
     """View with community interest dropdown and link button for city monitoring embeds"""
@@ -189,15 +212,29 @@ class CityMonitoringView(discord.ui.View):
             )
             embed.set_footer(
                 text=f"Ticket request from {interaction.user.display_name}",
-                icon_url=interaction.user.display_avatar.url
+                icon_url=interaction.user.display_avatar.url if interaction.user.display_avatar else None
             )
             
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            # Check if interaction has already been responded to
+            if interaction.response.is_done():
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            else:
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+                
             logger.info(f"User {interaction.user.display_name} ({interaction.user.id}) requested ticket support")
             
         except Exception as e:
             logger.error(f"Error in open ticket callback: {e}")
-            await interaction.response.send_message(
-                "❌ There was an error opening the ticket. Please try contacting us directly at wealth@joincartel.org",
-                ephemeral=True
-            )
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message(
+                        "❌ There was an error opening the ticket. Please try contacting us directly at wealth@joincartel.org",
+                        ephemeral=True
+                    )
+                else:
+                    await interaction.followup.send(
+                        "❌ There was an error opening the ticket. Please try contacting us directly at wealth@joincartel.org",
+                        ephemeral=True
+                    )
+            except:
+                logger.error("Failed to send error message to user")
