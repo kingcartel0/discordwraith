@@ -34,7 +34,7 @@ class ComprehensiveTransponderTracker:
                 'active': True
             },
             'adsb_exchange': {
-                'url': 'https://adsbexchange-com1.p.rapidapi.com/v2/mil/',
+                'url': 'https://adsbexchange-com1.p.rapidapi.com/v2/lat/40.7128/lon/-74.0060/dist/250/',
                 'headers': {
                     'X-RapidAPI-Key': os.getenv('ADSB_EXCHANGE_API_KEY', ''),
                     'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com'
@@ -53,7 +53,7 @@ class ComprehensiveTransponderTracker:
             }
         }
         
-        # Comprehensive military aircraft database
+        # Comprehensive military and emergency aircraft database
         self.military_patterns = {
             # US Air Force Transport
             'RCH': 'C-17A Globemaster III', 'REACH': 'C-17A Globemaster III',
@@ -63,6 +63,7 @@ class ComprehensiveTransponderTracker:
             # US Air Force Fighters
             'RAPTOR': 'F-22A Raptor', 'VIPER': 'F-16C Fighting Falcon',
             'EAGLE': 'F-15E Strike Eagle', 'LIGHTNING': 'F-35A Lightning II',
+            'FALCON': 'F-16 Fighting Falcon', 'HORNET': 'F/A-18 Super Hornet',
             
             # US Air Force Refueling
             'SHELL': 'KC-135R Stratotanker', 'COPPER': 'KC-135R Stratotanker',
@@ -75,28 +76,65 @@ class ComprehensiveTransponderTracker:
             # Special Operations
             'GHOST': 'Special Operations Aircraft', 'SHADOW': 'MQ-1 Predator',
             'REAPER': 'MQ-9 Reaper', 'SPECTRE': 'AC-130 Gunship',
+            'PAVE': 'Special Operations Helicopter', 'DUSTOFF': 'Medical Evacuation Helicopter',
             
             # VIP/Presidential
             'SAM': 'Special Air Mission', 'AF1': 'Air Force One',
             'AF2': 'Air Force Two', 'VENUS': 'Vice Presidential Aircraft',
             'SPAR': 'US Government Aircraft',
             
-            # Navy/Marines
-            'NAVY': 'US Navy Aircraft', 'USMC': 'US Marine Corps Aircraft',
-            'VMFA': 'Marine Fighter Squadron', 'VFA': 'Navy Fighter Squadron',
+            # US Navy
+            'NAVY': 'US Navy Aircraft', 'USN': 'US Navy Aircraft',
+            'VFA': 'Navy Fighter Squadron', 'VAQ': 'Navy Electronic Attack Squadron',
+            'VAW': 'Navy Airborne Early Warning', 'VRC': 'Navy Fleet Logistics',
+            'HSC': 'Navy Helicopter Sea Combat', 'HSM': 'Navy Helicopter Maritime Strike',
+            'HM': 'Navy Mine Countermeasures Helicopter', 'VX': 'Navy Test Squadron',
             
-            # Coast Guard
-            'USCG': 'US Coast Guard Aircraft', 'RESCUE': 'Coast Guard Rescue',
-            'LIFEGUARD': 'Medical Evacuation',
+            # US Marine Corps
+            'USMC': 'US Marine Corps Aircraft', 'MARINES': 'US Marine Corps Aircraft',
+            'VMFA': 'Marine Fighter Attack Squadron', 'VMAQ': 'Marine Electronic Attack Squadron',
+            'VMM': 'Marine Medium Tiltrotor Squadron', 'HMM': 'Marine Medium Helicopter Squadron',
+            'HMH': 'Marine Heavy Helicopter Squadron', 'HML': 'Marine Light Attack Helicopter Squadron',
+            'PEDRO': 'Marine Rescue Helicopter', 'YANKEE': 'Marine Transport Helicopter',
+            
+            # US Army
+            'ARMY': 'US Army Aircraft', 'USA': 'US Army Aircraft',
+            'DUSTOFF': 'Army Medical Evacuation', 'MEDEVAC': 'Army Medical Evacuation',
+            'CASEVAC': 'Army Casualty Evacuation', 'MEDSTAR': 'Army Medical Helicopter',
+            'LIFELINE': 'Army Medical Transport', 'GUARDIAN': 'Army Security Helicopter',
+            'BLACKHAWK': 'UH-60 Black Hawk', 'APACHE': 'AH-64 Apache',
+            'CHINOOK': 'CH-47 Chinook', 'KIOWA': 'OH-58 Kiowa',
+            
+            # US Coast Guard
+            'USCG': 'US Coast Guard Aircraft', 'CG': 'US Coast Guard Aircraft',
+            'RESCUE': 'Coast Guard Search and Rescue', 'LIFEGUARD': 'Coast Guard Medical Evacuation',
+            'GUARDIAN': 'Coast Guard Security Aircraft', 'DOLPHIN': 'Coast Guard HH-65 Dolphin',
+            'JAYHAWK': 'Coast Guard HH-60 Jayhawk', 'FALCON': 'Coast Guard HC-130 Hercules',
+            'HITRON': 'Coast Guard Helicopter Interdiction', 'CGAS': 'Coast Guard Air Station',
+            
+            # Medical/Emergency Services
+            'MEDFLIGHT': 'Medical Flight', 'LIFEGUARD': 'Medical Evacuation',
+            'EMERGENCY': 'Emergency Services Aircraft', 'EMS': 'Emergency Medical Services',
+            'TRAUMA': 'Trauma Helicopter', 'MEDSTAR': 'Medical Star Helicopter',
+            'ANGEL': 'Medical Angel Flight', 'MERCY': 'Medical Mercy Flight',
+            'CAREFLIGHT': 'Medical Care Flight', 'STAT': 'Medical STAT Flight',
+            'HOSPITAL': 'Hospital Helicopter', 'AMBULANCE': 'Air Ambulance',
+            
+            # Law Enforcement
+            'POLICE': 'Police Aircraft', 'SHERIFF': 'Sheriff Aircraft',
+            'TROOPER': 'State Trooper Aircraft', 'PATROL': 'Police Patrol Aircraft',
+            'CHASE': 'Police Chase Aircraft', 'HAWK': 'Police Surveillance Aircraft',
             
             # International Military
             'RAF': 'Royal Air Force', 'GAF': 'German Air Force', 'GAFTT': 'German Air Force Transport',
             'COTAM': 'French Air Force', 'JAF': 'Japanese Air Force', 'PLAAF': 'Chinese Air Force',
             'IAF': 'Israeli Air Force', 'RSAF': 'Royal Saudi Air Force',
+            'CAF': 'Canadian Armed Forces', 'RAAF': 'Royal Australian Air Force',
             
             # Classified/Intelligence
             'JANET': 'Classified Government Flight', 'DOD': 'Department of Defense',
-            'CIA': 'Intelligence Aircraft', 'NSA': 'National Security Agency'
+            'CIA': 'Intelligence Aircraft', 'NSA': 'National Security Agency',
+            'DHS': 'Department of Homeland Security', 'CBP': 'Customs and Border Protection'
         }
         
         # Global monitoring regions for maximum coverage
@@ -140,8 +178,9 @@ class ComprehensiveTransponderTracker:
                     for state in states:
                         if len(state) >= 11 and state[1]:  # Has callsign
                             callsign = state[1].strip()
-                            aircraft_type = self.identify_military_aircraft(callsign)
+                            aircraft_type = self.identify_aircraft(callsign)
                             
+                            # Track all aircraft types
                             if aircraft_type:
                                 aircraft = {
                                     'icao24': state[0],
@@ -172,7 +211,7 @@ class ComprehensiveTransponderTracker:
             return []
             
     async def fetch_adsb_exchange_data(self) -> List[Dict]:
-        """Fetch from ADS-B Exchange military endpoint"""
+        """Fetch from ADS-B Exchange all aircraft endpoint"""
         if not self.data_sources['adsb_exchange']['active']:
             return []
             
@@ -192,7 +231,8 @@ class ComprehensiveTransponderTracker:
                     for ac in aircraft_data:
                         callsign = ac.get('flight', '').strip()
                         if callsign:
-                            aircraft_type = self.identify_military_aircraft(callsign)
+                            aircraft_type = self.identify_aircraft(callsign)
+                            # Track all aircraft types
                             if aircraft_type:
                                 aircraft = {
                                     'icao24': ac.get('hex', ''),
@@ -246,7 +286,8 @@ class ComprehensiveTransponderTracker:
                     for flight in data:
                         flight_iata = flight.get('flight', {}).get('iataNumber', '')
                         if flight_iata:
-                            aircraft_type = self.identify_military_aircraft(flight_iata)
+                            aircraft_type = self.identify_aircraft(flight_iata)
+                            # Track all aircraft types
                             if aircraft_type:
                                 aircraft = {
                                     'icao24': flight.get('aircraft', {}).get('icaoHex', ''),
@@ -322,31 +363,62 @@ class ComprehensiveTransponderTracker:
             logger.error(f"Zyte proxy error: {e}")
             return []
             
-    def identify_military_aircraft(self, callsign: str) -> Optional[str]:
-        """Identify military aircraft from callsign patterns"""
+    def identify_aircraft(self, callsign: str) -> str:
+        """Identify all aircraft types from callsign patterns"""
         if not callsign:
-            return None
+            return "Unknown Aircraft"
             
         callsign_upper = callsign.strip().upper()
         
-        # Check against military patterns
+        # Check against military patterns first
         for pattern, aircraft_type in self.military_patterns.items():
             if callsign_upper.startswith(pattern) or pattern in callsign_upper:
                 return aircraft_type
                 
-        # Additional patterns for unidentified military aircraft
+        # Commercial airline patterns
+        commercial_patterns = {
+            'AAL': 'American Airlines', 'UAL': 'United Airlines', 'DAL': 'Delta Air Lines',
+            'SWA': 'Southwest Airlines', 'JBU': 'JetBlue Airways', 'ASA': 'Alaska Airlines',
+            'FFT': 'Frontier Airlines', 'NKS': 'Spirit Airlines', 'HAL': 'Hawaiian Airlines',
+            'BAW': 'British Airways', 'DLH': 'Lufthansa', 'AFR': 'Air France',
+            'KLM': 'KLM Royal Dutch Airlines', 'ACA': 'Air Canada', 'QFA': 'Qantas',
+            'EIN': 'Aer Lingus', 'SAS': 'Scandinavian Airlines', 'THY': 'Turkish Airlines',
+            'UAE': 'Emirates', 'QTR': 'Qatar Airways', 'ETD': 'Etihad Airways',
+            'CPA': 'Cathay Pacific', 'SIA': 'Singapore Airlines', 'JAL': 'Japan Airlines',
+            'ANA': 'All Nippon Airways', 'CSN': 'China Southern', 'CCA': 'Air China'
+        }
+        
+        # Check commercial patterns
+        for pattern, airline in commercial_patterns.items():
+            if callsign_upper.startswith(pattern):
+                return f"{airline} Flight"
+                
+        # Cargo aircraft patterns
+        cargo_patterns = {
+            'FDX': 'FedEx Cargo', 'UPS': 'UPS Cargo', 'GTI': 'Atlas Air Cargo',
+            'ABX': 'ABX Air Cargo', 'ASH': 'Mesa Airlines Cargo', 'CPZ': 'Cargolux'
+        }
+        
+        for pattern, cargo in cargo_patterns.items():
+            if callsign_upper.startswith(pattern):
+                return cargo
+                
+        # Private/General aviation
+        if any(callsign_upper.startswith(prefix) for prefix in ['N', 'G-', 'D-', 'F-', 'C-']):
+            return "Private Aircraft"
+            
+        # Government/Official indicators
         military_indicators = ['MIL', 'GOV', 'ARMY', 'NAVY', 'AF', 'USAF', 'USN', 'USMC', 'USCG']
         for indicator in military_indicators:
             if indicator in callsign_upper:
-                return 'Military Aircraft'
+                return 'Government Aircraft'
                 
         # Check for government/military ICAO patterns
         if len(callsign_upper) >= 3:
-            # US Military hex codes
             if callsign_upper.startswith(('AE', 'ADF', 'A4', 'A5', 'A6', 'A7')):
-                return 'US Military Aircraft'
+                return 'US Government Aircraft'
                 
-        return None
+        return "Commercial Aircraft"
         
     async def comprehensive_monitoring_cycle(self) -> List[Dict]:
         """Run comprehensive monitoring across all sources and regions"""
@@ -357,20 +429,20 @@ class ComprehensiveTransponderTracker:
             logger.info(f"Scanning {region_name} region")
             aircraft = await self.fetch_opensky_data(region_bounds)
             if aircraft:
-                logger.info(f"Found {len(aircraft)} military aircraft in {region_name}")
+                logger.info(f"Found {len(aircraft)} aircraft in {region_name}")
                 all_aircraft.extend(aircraft)
             await asyncio.sleep(1)  # Rate limiting between regions
             
         # Fetch from ADS-B Exchange
         adsb_aircraft = await self.fetch_adsb_exchange_data()
         if adsb_aircraft:
-            logger.info(f"Found {len(adsb_aircraft)} military aircraft from ADS-B Exchange")
+            logger.info(f"Found {len(adsb_aircraft)} aircraft from ADS-B Exchange")
             all_aircraft.extend(adsb_aircraft)
             
         # Fetch from Aviation Edge
         aviation_edge_aircraft = await self.fetch_aviation_edge_data()
         if aviation_edge_aircraft:
-            logger.info(f"Found {len(aviation_edge_aircraft)} military aircraft from Aviation Edge")
+            logger.info(f"Found {len(aviation_edge_aircraft)} aircraft from Aviation Edge")
             all_aircraft.extend(aviation_edge_aircraft)
             
         # Remove duplicates based on ICAO24 codes
@@ -483,7 +555,7 @@ class ComprehensiveTransponderTracker:
                         logger.info("Cleared detection cache")
                         
                 else:
-                    logger.info("ℹ️ No military aircraft detected in comprehensive scan")
+                    logger.info("ℹ️ No aircraft detected in comprehensive scan")
                     
             except Exception as e:
                 logger.error(f"Comprehensive monitoring error: {e}")
