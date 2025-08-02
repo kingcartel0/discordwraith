@@ -34,7 +34,7 @@ class ComprehensiveTransponderTracker:
                 'active': True
             },
             'adsb_exchange': {
-                'url': 'https://adsbexchange-com1.p.rapidapi.com/v2/lat/40.7128/lon/-74.0060/dist/250/',
+                'url': 'https://adsbexchange-com1.p.rapidapi.com/v2/mil/',
                 'headers': {
                     'X-RapidAPI-Key': os.getenv('ADSB_EXCHANGE_API_KEY', ''),
                     'X-RapidAPI-Host': 'adsbexchange-com1.p.rapidapi.com'
@@ -435,8 +435,45 @@ class ComprehensiveTransponderTracker:
             if callsign_upper.startswith(pattern):
                 return cargo
                 
-        # Enhanced aircraft type identification with FAA registry patterns
+        # Enhanced FAA registry with specific aircraft/helicopter identification
         if callsign_upper.startswith('N'):
+            # Military helicopters and aircraft by tail number patterns
+            military_tail_patterns = {
+                # Air Force helicopters
+                'HH60': 'HH-60G Pave Hawk Helicopter', 'UH1N': 'UH-1N Twin Huey Helicopter',
+                'CV22': 'CV-22 Osprey Tiltrotor', 'MH53': 'MH-53J Pave Low III Helicopter',
+                
+                # Army helicopters  
+                'UH60': 'UH-60 Black Hawk Helicopter', 'AH64': 'AH-64 Apache Attack Helicopter',
+                'CH47': 'CH-47 Chinook Heavy Lift Helicopter', 'OH58': 'OH-58 Kiowa Warrior Helicopter',
+                'UH72': 'UH-72 Lakota Helicopter', 'AH6': 'AH-6 Little Bird Helicopter',
+                
+                # Navy/Marine helicopters
+                'MH60': 'MH-60R/S Seahawk Helicopter', 'CH53': 'CH-53E Super Stallion Helicopter',
+                'AH1Z': 'AH-1Z Viper Attack Helicopter', 'UH1Y': 'UH-1Y Venom Helicopter',
+                'MV22': 'MV-22 Osprey Tiltrotor', 'SH60': 'SH-60 Seahawk Helicopter',
+                
+                # Coast Guard helicopters
+                'HH65': 'HH-65 Dolphin Helicopter', 'HH60J': 'HH-60 Jayhawk Helicopter',
+                'MH65': 'MH-65 Dolphin Helicopter', 'MH60T': 'MH-60T Jayhawk Helicopter',
+                
+                # Fixed wing military
+                'F22A': 'F-22A Raptor Fighter', 'F35A': 'F-35A Lightning II Fighter',
+                'F16C': 'F-16C Fighting Falcon', 'F15E': 'F-15E Strike Eagle',
+                'C17A': 'C-17A Globemaster III Transport', 'C130J': 'C-130J Super Hercules',
+                'KC135': 'KC-135 Stratotanker', 'B52H': 'B-52H Stratofortress Bomber',
+                
+                # Emergency/Medical helicopters
+                'EC135': 'EC135 Medical Helicopter', 'BK117': 'BK117 EMS Helicopter',
+                'AS350': 'AS350 EuroStar Helicopter', 'MD500': 'MD500 Police Helicopter',
+                'BELL407': 'Bell 407 Helicopter', 'BELL412': 'Bell 412 Helicopter'
+            }
+            
+            # Check for specific aircraft patterns in callsign
+            for pattern, aircraft_type in military_tail_patterns.items():
+                if pattern in callsign_upper:
+                    return aircraft_type
+            
             # US FAA registry - identify by suffix patterns
             if len(callsign_upper) >= 4:
                 suffix = callsign_upper[-2:]
@@ -446,6 +483,7 @@ class ComprehensiveTransponderTracker:
                 elif suffix in ['CG', 'UG']: return "US Coast Guard Aircraft"
                 elif suffix in ['PD', 'FD']: return "Police/Fire Department Aircraft"
                 elif suffix in ['MD', 'EMS']: return "Medical Emergency Aircraft"
+                elif suffix in ['HF', 'EH']: return "Emergency Medical Helicopter"
             return "US Registered Private Aircraft"
         elif callsign_upper.startswith('G-'):
             return "UK Registered Aircraft"
@@ -486,7 +524,7 @@ class ComprehensiveTransponderTracker:
                 if callsign_upper.startswith(pattern):
                     return aircraft_type
                     
-        return "Unidentified Aircraft"
+        return f"Unknown Aircraft ({callsign})"
         
     async def comprehensive_monitoring_cycle(self) -> List[Dict]:
         """Run comprehensive monitoring across all sources and regions"""
