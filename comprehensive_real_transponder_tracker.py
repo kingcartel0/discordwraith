@@ -431,7 +431,7 @@ class ComprehensiveTransponderTracker:
             if aircraft:
                 logger.info(f"Found {len(aircraft)} aircraft in {region_name}")
                 all_aircraft.extend(aircraft)
-            await asyncio.sleep(1)  # Rate limiting between regions
+            await asyncio.sleep(0.1)  # Real-time scanning
             
         # Fetch from ADS-B Exchange
         adsb_aircraft = await self.fetch_adsb_exchange_data()
@@ -545,12 +545,12 @@ class ComprehensiveTransponderTracker:
                             
                             if await self.send_authentic_notification(aircraft, client):
                                 notifications_sent += 1
-                                await asyncio.sleep(2)  # Rate limiting
+                                await asyncio.sleep(0.1)  # Real-time posting
                                 
                     logger.info(f"📡 Sent {notifications_sent} authentic transponder notifications")
                     
-                    # Clear old detections (every 30 minutes)
-                    if cycle_count % 10 == 0:
+                    # Clear old detections more frequently for real-time updates
+                    if cycle_count % 3 == 0:
                         self.detected_aircraft.clear()
                         logger.info("Cleared detection cache")
                         
@@ -559,11 +559,11 @@ class ComprehensiveTransponderTracker:
                     
             except Exception as e:
                 logger.error(f"Comprehensive monitoring error: {e}")
-                await asyncio.sleep(60)
+                await asyncio.sleep(1)  # Quick retry on error
                 
-            # 3-minute intervals for comprehensive coverage
-            logger.info("⏳ Waiting 3 minutes for next comprehensive scan...")
-            await asyncio.sleep(180)
+            # Real-time continuous scanning - no cooldowns
+            logger.info("🚀 Starting next real-time scan immediately...")
+            await asyncio.sleep(0.1)  # Minimal async yield
             
     async def close(self):
         if self.session and not self.session.closed:
