@@ -394,7 +394,7 @@ class ComprehensiveTransponderTracker:
                 return False
                 
             embed = discord.Embed(
-                title=f"📡 AUTHENTIC TRANSPONDER DATA - {aircraft['aircraft_type'].upper()}",
+                title=f"📡 AUTHENTICATED TRACKER - {aircraft['aircraft_type'].upper()}",
                 description=f"**{aircraft['aircraft_type']}** ({aircraft['callsign']})\n"
                           f"*Real-time transponder data from {aircraft['source']}*",
                 color=0xFF6600,  # Orange for authentic data
