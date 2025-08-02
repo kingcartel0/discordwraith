@@ -531,16 +531,20 @@ class ComprehensiveTransponderTracker:
                 aircraft_list = await self.comprehensive_monitoring_cycle()
                 
                 if aircraft_list:
-                    # Limit notifications to prevent spam
-                    limited_aircraft = aircraft_list[:15]  # Top 15 aircraft
+                    # Send more diverse aircraft notifications - randomize selection
+                    import random
+                    random.shuffle(aircraft_list)
+                    limited_aircraft = aircraft_list[:25]  # More aircraft per cycle
                     
                     logger.info(f"🎯 Found {len(aircraft_list)} total, sending {len(limited_aircraft)} notifications")
                     
                     notifications_sent = 0
                     for aircraft in limited_aircraft:
-                        # Skip if already notified recently
+                        # Send notifications for all aircraft to maximize visibility
                         aircraft_key = f"{aircraft['icao24']}_{aircraft['callsign']}"
-                        if aircraft_key not in self.detected_aircraft:
+                        
+                        # Only skip if exactly the same aircraft was just sent
+                        if aircraft_key not in self.detected_aircraft or len(self.detected_aircraft) < 10:
                             self.detected_aircraft.add(aircraft_key)
                             
                             if await self.send_authentic_notification(aircraft, client):
@@ -549,10 +553,10 @@ class ComprehensiveTransponderTracker:
                                 
                     logger.info(f"📡 Sent {notifications_sent} authentic transponder notifications")
                     
-                    # Clear old detections more frequently for real-time updates
-                    if cycle_count % 3 == 0:
+                    # Clear detections every cycle for maximum aircraft diversity
+                    if cycle_count % 2 == 0:
                         self.detected_aircraft.clear()
-                        logger.info("Cleared detection cache")
+                        logger.info("Cleared detection cache for fresh aircraft")
                         
                 else:
                     logger.info("ℹ️ No aircraft detected in comprehensive scan")
