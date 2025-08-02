@@ -24,7 +24,7 @@ class ComprehensiveTransponderTracker:
         self.session = None
         self.db_conn = None
         self.detected_aircraft = set()
-        self.flight_channel_id = None  # Disabled per user request - no aircraft notifications
+        self.flight_channel_id = 1398434597968019547  # Military aircraft notifications channel
         
         # Multiple authentic data sources
         self.data_sources = {
@@ -385,9 +385,9 @@ class ComprehensiveTransponderTracker:
     async def send_authentic_notification(self, aircraft: Dict, client):
         """Send authentic transponder data notification"""
         try:
-            # NOTIFICATIONS DISABLED - Per user request
+            # Send notifications to configured channel
             if self.flight_channel_id is None:
-                return False  # Exit early - no notifications
+                return False  # No channel configured
                 
             channel = client.get_channel(self.flight_channel_id)
             if not channel:
@@ -520,7 +520,7 @@ async def main():
     bot = ComprehensiveTransponderBot()
     
     try:
-        token = os.getenv('DISCORD_TOKEN')
+        token = os.getenv('DISCORD_BOT_TOKEN')
         if not token:
             logger.error("❌ No Discord token found")
             return
