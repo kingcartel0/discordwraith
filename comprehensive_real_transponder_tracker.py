@@ -363,10 +363,31 @@ class ComprehensiveTransponderTracker:
             logger.error(f"Zyte proxy error: {e}")
             return []
             
+    def is_authentic_aircraft(self, callsign: str) -> bool:
+        """Filter out test aircraft, training scenarios, and invalid callsigns"""
+        callsign_upper = callsign.upper()
+        
+        # Test aircraft patterns to exclude
+        test_patterns = [
+            'TEST', '7777', 'XXXX', 'NULL', 'UNKNOWN', 'INVALID',
+            'DEMO', 'FAKE', 'SIM', 'TRAINER', 'PRACTICE'
+        ]
+        
+        # Check for test patterns
+        for pattern in test_patterns:
+            if pattern in callsign_upper:
+                return False
+                
+        # Must have reasonable length and format
+        if len(callsign) < 3 or len(callsign) > 10:
+            return False
+            
+        return True
+
     def identify_aircraft(self, callsign: str) -> str:
         """Identify all aircraft types from callsign patterns"""
-        if not callsign:
-            return "Unknown Aircraft"
+        if not callsign or not self.is_authentic_aircraft(callsign):
+            return None  # Skip non-authentic aircraft
             
         callsign_upper = callsign.strip().upper()
         
