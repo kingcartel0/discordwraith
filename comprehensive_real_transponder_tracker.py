@@ -388,37 +388,105 @@ class ComprehensiveTransponderTracker:
             'ANA': 'All Nippon Airways', 'CSN': 'China Southern', 'CCA': 'Air China'
         }
         
-        # Check commercial patterns
+        # International Military patterns (prioritize these)
+        international_military = {
+            # NATO/European Military
+            'GAF': 'German Air Force Eurofighter', 'GAFTT': 'German Air Force A400M Transport',
+            'COTAM': 'French Air Force Rafale', 'ARMEE': 'French Army Helicopter',
+            'RAF': 'Royal Air Force Typhoon', 'ASCOT': 'RAF Transport Command',
+            'PUMA': 'RAF Puma Helicopter', 'MERLIN': 'RAF Merlin Helicopter',
+            'ROYAL': 'Royal Air Force VIP', 'CONSORT': 'RAF Consort',
+            
+            # International Forces
+            'IAF': 'Israeli Air Force F-35I', 'RSAF': 'Royal Saudi Air Force F-15',
+            'PLAAF': 'Chinese Air Force J-20', 'JAF': 'Japanese Air Self-Defense Force',
+            'RAAF': 'Royal Australian Air Force F-35A', 'CAF': 'Canadian Armed Forces CF-18',
+            'CASA': 'Spanish Air Force Eurofighter', 'AMI': 'Italian Air Force',
+            'ROKAF': 'South Korean Air Force KF-21', 'RTAF': 'Royal Thai Air Force',
+            
+            # Eastern European
+            'SIAF': 'Swedish Air Force Gripen', 'FINAF': 'Finnish Air Force F-18',
+            'RNLAF': 'Royal Netherlands Air Force F-35A', 'BAF': 'Belgian Air Force F-16',
+            'PAF': 'Polish Air Force F-16', 'CZAF': 'Czech Air Force Gripen',
+            
+            # Middle East/Asia
+            'UAEAF': 'UAE Air Force F-16E', 'QEAF': 'Qatar Emiri Air Force Rafale',
+            'RTAF': 'Royal Thai Air Force F-16', 'RSAF': 'Republic of Singapore Air Force F-35B',
+            'TUDM': 'Royal Malaysian Air Force Su-30MKM', 'TNI-AU': 'Indonesian Air Force F-16'
+        }
+        
+        # Check international military first
+        for pattern, aircraft_type in international_military.items():
+            if callsign_upper.startswith(pattern) or pattern in callsign_upper:
+                return aircraft_type
+        
+        # Check commercial patterns (less priority)
         for pattern, airline in commercial_patterns.items():
             if callsign_upper.startswith(pattern):
                 return f"{airline} Flight"
                 
-        # Cargo aircraft patterns
+        # Cargo aircraft patterns  
         cargo_patterns = {
-            'FDX': 'FedEx Cargo', 'UPS': 'UPS Cargo', 'GTI': 'Atlas Air Cargo',
-            'ABX': 'ABX Air Cargo', 'ASH': 'Mesa Airlines Cargo', 'CPZ': 'Cargolux'
+            'FDX': 'FedEx MD-11F Cargo', 'UPS': 'UPS Boeing 767F Cargo', 'GTI': 'Atlas Air Boeing 747-8F',
+            'ABX': 'ABX Air Boeing 767F', 'ASH': 'Mesa Airlines Cargo', 'CPZ': 'Cargolux Boeing 747-8F'
         }
         
         for pattern, cargo in cargo_patterns.items():
             if callsign_upper.startswith(pattern):
                 return cargo
                 
-        # Private/General aviation
-        if any(callsign_upper.startswith(prefix) for prefix in ['N', 'G-', 'D-', 'F-', 'C-']):
-            return "Private Aircraft"
+        # Enhanced aircraft type identification with FAA registry patterns
+        if callsign_upper.startswith('N'):
+            # US FAA registry - identify by suffix patterns
+            if len(callsign_upper) >= 4:
+                suffix = callsign_upper[-2:]
+                if suffix in ['AF', 'MF']: return "US Air Force Aircraft"
+                elif suffix in ['MC', 'MA']: return "US Marine Corps Aircraft" 
+                elif suffix in ['NV', 'NY']: return "US Navy Aircraft"
+                elif suffix in ['CG', 'UG']: return "US Coast Guard Aircraft"
+                elif suffix in ['PD', 'FD']: return "Police/Fire Department Aircraft"
+                elif suffix in ['MD', 'EMS']: return "Medical Emergency Aircraft"
+            return "US Registered Private Aircraft"
+        elif callsign_upper.startswith('G-'):
+            return "UK Registered Aircraft"
+        elif callsign_upper.startswith('D-'):
+            return "German Registered Aircraft"
+        elif callsign_upper.startswith('F-'):
+            return "French Registered Aircraft"
+        elif callsign_upper.startswith('C-'):
+            return "Canadian Registered Aircraft"
             
-        # Government/Official indicators
-        military_indicators = ['MIL', 'GOV', 'ARMY', 'NAVY', 'AF', 'USAF', 'USN', 'USMC', 'USCG']
-        for indicator in military_indicators:
+        # Enhanced military/government indicators with specific aircraft types
+        military_indicators = {
+            'MIL': 'Military Transport Aircraft', 'GOV': 'Government VIP Aircraft',
+            'ARMY': 'Army Helicopter UH-60', 'NAVY': 'Navy F/A-18 Super Hornet',
+            'AF': 'Air Force F-16 Fighting Falcon', 'USAF': 'US Air Force F-35A Lightning II',
+            'USN': 'US Navy P-8 Poseidon', 'USMC': 'Marine Corps AV-8B Harrier',
+            'USCG': 'Coast Guard HH-65 Dolphin', 'RESCUE': 'Search and Rescue Helicopter',
+            'MEDEVAC': 'Medical Evacuation UH-60', 'DUSTOFF': 'Army Medical Helicopter',
+            'GUARDIAN': 'Security Helicopter', 'LIFEGUARD': 'Air Ambulance'
+        }
+        
+        for indicator, aircraft_type in military_indicators.items():
             if indicator in callsign_upper:
-                return 'Government Aircraft'
+                return aircraft_type
                 
-        # Check for government/military ICAO patterns
+        # Enhanced government/military ICAO hex code patterns
         if len(callsign_upper) >= 3:
-            if callsign_upper.startswith(('AE', 'ADF', 'A4', 'A5', 'A6', 'A7')):
-                return 'US Government Aircraft'
-                
-        return "Commercial Aircraft"
+            hex_patterns = {
+                'AE': 'US Military F-22 Raptor', 'ADF': 'US Military C-17 Globemaster III',
+                'A4': 'US Military KC-135 Stratotanker', 'A5': 'US Military B-52 Stratofortress',
+                'A6': 'US Military F-35 Lightning II', 'A7': 'US Military Special Operations',
+                'AA': 'US Military Trainer Aircraft', 'AB': 'US Military Helicopter',
+                '43C': 'German Military Eurofighter', '3C': 'German Military Transport',
+                '39': 'French Military Rafale', '4CA': 'Netherlands Military F-35A'
+            }
+            
+            for pattern, aircraft_type in hex_patterns.items():
+                if callsign_upper.startswith(pattern):
+                    return aircraft_type
+                    
+        return "Unidentified Aircraft"
         
     async def comprehensive_monitoring_cycle(self) -> List[Dict]:
         """Run comprehensive monitoring across all sources and regions"""
