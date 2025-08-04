@@ -59,6 +59,7 @@ class ServerNameRotator:
             if not ids:
                 return {}
             
+            # Try CoinGecko first
             api_url = f"https://api.coingecko.com/api/v3/simple/price?ids={','.join(ids)}&vs_currencies=usd"
             
             async with self.session.get(api_url) as response:
@@ -71,6 +72,10 @@ class ServerNameRotator:
                         if crypto_id and crypto_id in data:
                             prices[symbol] = data[crypto_id]['usd']
                             logger.info(f"💰 {symbol.upper()}: ${prices[symbol]:.2f}")
+                elif response.status == 429:
+                    # Rate limited, try alternative source
+                    logger.warning("CoinGecko rate limited, trying alternative source")
+                    return await self.fetch_crypto_prices_alternative(symbols)
                 
         except Exception as e:
             logger.error(f"❌ Error fetching crypto prices: {e}")
