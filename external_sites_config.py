@@ -1,128 +1,173 @@
 
-#!/usr/bin/env python3
-"""
-External Sites Configuration
-Configuration and setup for external Discord listing sites
-"""
-
-import os
-from typing import Dict, List
-
 class ExternalSitesConfig:
-    """Configuration manager for external Discord listing sites"""
+    """Configuration manager for external Discord listing sites using OAuth2"""
     
-    # API token environment variable names
-    REQUIRED_TOKENS = {
-        'DISCORD_ME_TOKEN': 'Discord.me API token',
-        'DISCORDS_COM_TOKEN': 'Discords.com API token', 
-        'TOP_GG_TOKEN': 'Top.gg API token',
-        'DISBOARD_TOKEN': 'Disboard API token',
-        'DISCORD_SERVERS_TOKEN': 'Discord-Servers.com API token'
+    # OAuth2 client credentials (to be set in environment variables)
+    OAUTH_CREDENTIALS = {
+        'TOP_GG_CLIENT_ID': 'Top.gg OAuth2 Client ID',
+        'TOP_GG_CLIENT_SECRET': 'Top.gg OAuth2 Client Secret',
+        'DBL_CLIENT_ID': 'DiscordBots.gg OAuth2 Client ID', 
+        'DBL_CLIENT_SECRET': 'DiscordBots.gg OAuth2 Client Secret',
+        'DISCORDBOTLIST_CLIENT_ID': 'DiscordBotList OAuth2 Client ID',
+        'DISCORDBOTLIST_CLIENT_SECRET': 'DiscordBotList OAuth2 Client Secret'
     }
     
-    # Site-specific API documentation
-    SITE_DOCS = {
+    # Site-specific OAuth2 and scraping information
+    SITE_INFO = {
+        'top_gg': {
+            'name': 'Top.gg',
+            'setup_url': 'https://top.gg/bot/923243165090197582',
+            'auth_method': 'oauth2',
+            'oauth_docs': 'https://docs.top.gg/api/oauth/',
+            'instructions': [
+                '1. Go to https://top.gg/bot/923243165090197582',
+                '2. Click "Edit Bot" (requires bot ownership)',
+                '3. Go to "API" section',
+                '4. Create OAuth2 application',
+                '5. Set redirect URI to: https://starcitizen-draw08467.replit.app/auth/topgg/callback',
+                '6. Copy Client ID and Client Secret',
+                '7. Set TOP_GG_CLIENT_ID and TOP_GG_CLIENT_SECRET environment variables'
+            ]
+        },
+        'discord_bots_gg': {
+            'name': 'Discord Bots',
+            'setup_url': 'https://discord.bots.gg/bots/923243165090197582',
+            'auth_method': 'oauth2',
+            'oauth_docs': 'https://discord.bots.gg/docs/api',
+            'instructions': [
+                '1. Go to https://discord.bots.gg/bots/923243165090197582',
+                '2. Click "Edit Bot" (requires bot ownership)',
+                '3. Go to API settings',
+                '4. Create OAuth2 application',
+                '5. Set redirect URI to: https://starcitizen-draw08467.replit.app/auth/dbl/callback',
+                '6. Copy Client ID and Client Secret',
+                '7. Set DBL_CLIENT_ID and DBL_CLIENT_SECRET environment variables'
+            ]
+        },
         'discord_me': {
             'name': 'Discord.me',
             'setup_url': 'https://discord.me/servers',
-            'api_docs': 'https://discord.me/api/docs',
+            'auth_method': 'discord_oauth_scraping',
             'instructions': [
                 '1. Go to https://discord.me/servers',
-                '2. Add your Discord server to the listing',
-                '3. Go to your server settings',
-                '4. Generate an API token',
-                '5. Set DISCORD_ME_TOKEN environment variable'
+                '2. Click "Login with Discord"',
+                '3. Add your Discord server to the listing',
+                '4. The bot will automatically sync descriptions using Discord OAuth2',
+                '5. No additional setup required - uses Discord login'
             ]
         },
         'discords_com': {
             'name': 'Discords.com',
             'setup_url': 'https://discords.com/servers',
-            'api_docs': 'https://discords.com/api',
+            'auth_method': 'discord_oauth_scraping',
             'instructions': [
                 '1. Go to https://discords.com/servers',
-                '2. Submit your Discord server',
-                '3. Access your server dashboard',
-                '4. Generate API credentials',
-                '5. Set DISCORDS_COM_TOKEN environment variable'
+                '2. Click "Login with Discord"', 
+                '3. Submit your Discord server',
+                '4. The bot will automatically sync descriptions using Discord OAuth2',
+                '5. No additional setup required - uses Discord login'
             ]
         },
-        'top_gg': {
-            'name': 'Top.gg',
-            'setup_url': 'https://top.gg/servers',
-            'api_docs': 'https://docs.top.gg/resources/servers',
+        'disboard_org': {
+            'name': 'DISBOARD',
+            'setup_url': 'https://disboard.org/',
+            'auth_method': 'discord_oauth_scraping',
             'instructions': [
-                '1. Go to https://top.gg/servers',
-                '2. Add your Discord server',
-                '3. Go to your server settings',
-                '4. Generate an API token',
-                '5. Set TOP_GG_TOKEN environment variable'
+                '1. Go to https://disboard.org/',
+                '2. Click "Login with Discord"',
+                '3. Add your server to DISBOARD',
+                '4. The bot will automatically sync descriptions using Discord OAuth2',
+                '5. No additional setup required - uses Discord login'
             ]
         },
-        'disboard': {
-            'name': 'Disboard',
-            'setup_url': 'https://disboard.org/servers',
-            'api_docs': 'https://disboard.org/api',
+        'discordservers_com': {
+            'name': 'DiscordServers.com',
+            'setup_url': 'https://discordservers.com/',
+            'auth_method': 'discord_oauth_scraping',
             'instructions': [
-                '1. Go to https://disboard.org/servers',
-                '2. Add your Discord server using !d bump command',
-                '3. Access server management',
-                '4. Generate API token',
-                '5. Set DISBOARD_TOKEN environment variable'
-            ]
-        },
-        'discord_servers': {
-            'name': 'Discord-Servers.com',
-            'setup_url': 'https://discord-servers.com/servers',
-            'api_docs': 'https://discord-servers.com/api',
-            'instructions': [
-                '1. Go to https://discord-servers.com/servers',
-                '2. Submit your Discord server',
-                '3. Verify server ownership',
-                '4. Generate API key',
-                '5. Set DISCORD_SERVERS_TOKEN environment variable'
+                '1. Go to https://discordservers.com/',
+                '2. Click "Login with Discord"',
+                '3. Add your server to the listing',
+                '4. The bot will automatically sync descriptions using Discord OAuth2',
+                '5. No additional setup required - uses Discord login'
             ]
         }
     }
     
-    @staticmethod
-    def check_configuration() -> Dict[str, bool]:
-        """Check which API tokens are configured"""
-        results = {}
-        for token_var, description in ExternalSitesConfig.REQUIRED_TOKENS.items():
-            token = os.getenv(token_var)
-            results[token_var] = bool(token and token.strip())
-        return results
+    @classmethod
+    def get_oauth_sites(cls):
+        """Get sites that support OAuth2 API"""
+        return {k: v for k, v in cls.SITE_INFO.items() if v['auth_method'] == 'oauth2'}
     
-    @staticmethod
-    def print_setup_instructions():
-        """Print setup instructions for all sites"""
-        print("🌐 External Discord Listing Sites Setup Instructions")
-        print("=" * 60)
+    @classmethod
+    def get_scraping_sites(cls):
+        """Get sites that require web scraping with Discord OAuth2"""
+        return {k: v for k, v in cls.SITE_INFO.items() if v['auth_method'] == 'discord_oauth_scraping'}
+    
+    @classmethod
+    def get_setup_instructions(cls):
+        """Get setup instructions for all sites"""
+        instructions = {}
+        for site_id, site_info in cls.SITE_INFO.items():
+            instructions[site_id] = {
+                'name': site_info['name'],
+                'method': site_info['auth_method'],
+                'instructions': site_info['instructions']
+            }
+        return instructions
+    
+    @classmethod
+    def check_oauth_credentials(cls):
+        """Check which OAuth2 credentials are configured"""
+        import os
+        configured = {}
         
-        configured = ExternalSitesConfig.check_configuration()
+        for cred_name, description in cls.OAUTH_CREDENTIALS.items():
+            configured[cred_name] = {
+                'configured': bool(os.getenv(cred_name)),
+                'description': description
+            }
         
-        for site_key, site_info in ExternalSitesConfig.SITE_DOCS.items():
-            token_var = f"{site_key.upper()}_TOKEN"
-            is_configured = configured.get(token_var, False)
-            status = "✅ Configured" if is_configured else "❌ Not Configured"
-            
-            print(f"\n📋 {site_info['name']} {status}")
-            print(f"Setup URL: {site_info['setup_url']}")
-            print(f"API Docs: {site_info['api_docs']}")
-            print("Instructions:")
-            for instruction in site_info['instructions']:
-                print(f"  {instruction}")
-                
-        print(f"\n🔧 Configuration Status:")
-        for token_var, is_configured in configured.items():
-            status = "✅" if is_configured else "❌"
-            print(f"  {status} {token_var}")
-            
-        if not all(configured.values()):
-            print(f"\n⚠️  To set environment variables in Replit:")
-            print(f"  1. Go to the Secrets tab (🔒) in the left sidebar")
-            print(f"  2. Add each missing token as a secret")
-            print(f"  3. Restart the external site description manager")
+        return configured
+    
+    @classmethod
+    def get_missing_credentials(cls):
+        """Get list of missing OAuth2 credentials"""
+        import os
+        missing = []
+        
+        for cred_name in cls.OAUTH_CREDENTIALS.keys():
+            if not os.getenv(cred_name):
+                missing.append(cred_name)
+        
+        return missing
 
+# Usage example
 if __name__ == "__main__":
-    ExternalSitesConfig.print_setup_instructions()
+    config = ExternalSitesConfig()
+    
+    print("=== OAUTH2 SITES ===")
+    oauth_sites = config.get_oauth_sites()
+    for site_id, site_info in oauth_sites.items():
+        print(f"\n{site_info['name']}:")
+        for instruction in site_info['instructions']:
+            print(f"  {instruction}")
+    
+    print("\n=== DISCORD OAUTH2 SCRAPING SITES ===")
+    scraping_sites = config.get_scraping_sites()
+    for site_id, site_info in scraping_sites.items():
+        print(f"\n{site_info['name']}:")
+        for instruction in site_info['instructions']:
+            print(f"  {instruction}")
+    
+    print("\n=== CREDENTIAL STATUS ===")
+    credentials = config.check_oauth_credentials()
+    for cred_name, status in credentials.items():
+        status_icon = "✅" if status['configured'] else "❌"
+        print(f"{status_icon} {cred_name}: {status['description']}")
+    
+    missing = config.get_missing_credentials()
+    if missing:
+        print(f"\n❌ Missing credentials: {', '.join(missing)}")
+    else:
+        print("\n✅ All OAuth2 credentials configured!")

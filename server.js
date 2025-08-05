@@ -20,24 +20,24 @@ const SERVICE_CONFIG = [
 
 function startDeploymentService(serviceConfig) {
   console.log(`🚀 Starting deployment service: ${serviceConfig.name}`);
-  
+
   const process = spawn('python3', [serviceConfig.script], {
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe']
   });
-  
+
   process.stdout.on('data', (data) => {
     console.log(`[${serviceConfig.name}] ${data.toString().trim()}`);
   });
-  
+
   process.stderr.on('data', (data) => {
     console.error(`[${serviceConfig.name}] ERROR: ${data.toString().trim()}`);
   });
-  
+
   process.on('exit', (code) => {
     console.log(`[${serviceConfig.name}] Process exited with code ${code}`);
     deploymentServices.delete(serviceConfig.name);
-    
+
     // Restart critical services after delay
     if (serviceConfig.critical && code !== 0) {
       console.log(`🔄 Restarting critical service ${serviceConfig.name} in 30 seconds...`);
@@ -48,7 +48,7 @@ function startDeploymentService(serviceConfig) {
       }, 30000);
     }
   });
-  
+
   deploymentServices.set(serviceConfig.name, process);
   console.log(`✅ Service ${serviceConfig.name} started with PID ${process.pid}`);
 }
@@ -108,17 +108,17 @@ async function fetchWithRateLimit(url, options = {}, cacheKey = null) {
   while (retries > 0) {
     try {
       const response = await fetch(url, options);
-      
+
       if (response.status === 429) {
         const retryAfter = parseFloat(response.headers.get('retry-after') || '1');
         await handleRateLimit(retryAfter);
         retries--;
         continue;
       }
-      
+
       if (response.ok) {
         const data = await response.json();
-        
+
         // Cache successful responses
         if (cacheKey) {
           requestCache.set(cacheKey, {
@@ -126,7 +126,7 @@ async function fetchWithRateLimit(url, options = {}, cacheKey = null) {
             timestamp: Date.now()
           });
         }
-        
+
         return data;
       } else {
         throw new Error(`Discord API error: ${response.status} ${await response.text()}`);
@@ -167,7 +167,7 @@ app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
-  
+
   if (req.method === 'OPTIONS') {
     res.sendStatus(200);
   } else {
@@ -247,7 +247,7 @@ async function fetchBotAvatar(botId) {
         'Authorization': `Bot ${process.env.DISCORD_BOT_TOKEN}`
       }
     });
-    
+
     if (response.ok) {
       const botData = await response.json();
       if (botData.avatar) {
@@ -255,7 +255,7 @@ async function fetchBotAvatar(botId) {
         return `https://cdn.discordapp.com/avatars/${botId}/${botData.avatar}.${extension}?size=128`;
       }
     }
-    
+
     // Fallback to default Discord avatar
     return `https://cdn.discordapp.com/embed/avatars/${parseInt(botId) % 5}.png`;
   } catch (error) {
@@ -434,86 +434,60 @@ const BOT_CONFIG = {
   }
 };
 
-// Auth routes
-app.get('/auth/discord', (req, res, next) => {
-  console.log('Starting Discord OAuth2 authentication');
-  console.log('Session ID:', req.sessionID);
-  console.log('Return to URL stored:', req.session.returnTo);
-  console.log('Request host:', req.get('host'));
-  console.log('Request protocol:', req.get('x-forwarded-proto') || req.protocol);
-  
-  passport.authenticate('discord')(req, res, next);
-});
+// Discord OAuth2 routes
+app.get('/auth/discord', passport.authenticate('discord'));
 
-app.get('/auth/discord/callback', 
-  passport.authenticate('discord', { failureRedirect: '/auth/error' }),
-  async (req, res) => {
-    try {
-      console.log('Auth callback - User authenticated:', req.user ? 'Yes' : 'No');
-      console.log('Auth callback - User ID:', req.user?.id);
-      console.log('Auth callback - Session ID:', req.sessionID);
-      console.log('Auth callback - Host:', req.get('host'));
-      
-      if (!req.user) {
-        console.error('No user object in auth callback');
-        return res.redirect('/auth/error');
-      }
-
-      // Fetch fresh guild data
-      console.log('Fetching guild data for user:', req.user.id);
-      const guilds = await fetchUserGuilds(req.user.accessToken);
-      req.user.guilds = guilds;
-      console.log('Fetched guilds count:', guilds.length);
-      
-      // Save session explicitly to ensure persistence
-      req.session.save((err) => {
-        if (err) {
-          console.error('Session save error:', err);
-        }
-        
-        // Ensure HTTPS redirect URL
-        const protocol = req.get('x-forwarded-proto') || 'https';
-        const host = req.get('host');
-        const returnTo = req.session.returnTo || '/bot-dashboard';
-        const fullReturnUrl = returnTo.startsWith('http') ? returnTo : `${protocol}://${host}${returnTo}`;
-        
-        console.log('Session saved, redirecting to:', fullReturnUrl);
-        delete req.session.returnTo;
-        res.redirect(fullReturnUrl);
-      });
-    } catch (error) {
-      console.error('Error in auth callback:', error);
-      res.redirect('/auth/error');
-    }
+app.get('/auth/discord/callback', (req, res, next) => {
+  // Override the callback URL dynamically
+  const strategy = passport._strategy('discord');
+  if (strategy) {
+    strategy._callbackURL = getRedirectURI(req);
   }
-);
+  next();
+}, passport.authenticate('discord', {
+  failureRedirect: '/'
+}), (req, res) => {
+  console.log('Discord OAuth callback - User authenticated:', req.user ? req.user.id : 'none');
+  console.log('Session after auth:', req.sessionID);
 
-app.get('/auth/logout', (req, res) => {
-  req.logout((err) => {
-    if (err) {
-      console.error('Logout error:', err);
-    }
-    res.redirect('/');
-  });
+  // Redirect to the originally requested URL or dashboard
+  const returnTo = req.session.returnTo || '/dashboard';
+  delete req.session.returnTo;
+  console.log('Redirecting to:', returnTo);
+  res.redirect(returnTo);
 });
 
-app.get('/auth/error', (req, res) => {
-  res.render('error', { 
-    error: 'Authentication Failed', 
-    message: 'There was an error logging you in with Discord. Please try again.' 
-  });
+// External site OAuth2 callback routes
+app.get('/auth/topgg/callback', (req, res) => {
+  handleExternalOAuthCallback(req, res, 'Top.gg');
 });
+
+app.get('/auth/dbl/callback', (req, res) => {
+  handleExternalOAuthCallback(req, res, 'Discord Bots');
+});
+
+app.get('/auth/discordbotlist/callback', (req, res) => {
+  handleExternalOAuthCallback(req, res, 'DiscordBotList');
+});
+
+// Helper function to handle external OAuth callbacks
+function handleExternalOAuthCallback(req, res, serviceName) {
+  console.log(`Callback received from ${serviceName}`);
+  // In a real implementation, you would verify the callback and potentially link accounts
+  // For now, we'll just redirect to the dashboard
+  res.redirect('/bot-dashboard');
+}
 
 // Helper function to check if bot is in guild
 async function checkBotInGuild(guildId) {
   try {
     console.log('Checking bot presence in guild:', guildId);
-    
+
     if (!process.env.DISCORD_BOT_TOKEN || process.env.DISCORD_BOT_TOKEN === 'your_discord_bot_token_here') {
       console.error('Discord bot token not configured properly');
       return false;
     }
-    
+
     // Check if the bot can access the guild by fetching guild info
     const response = await fetch(`https://discord.com/api/v10/guilds/${guildId}`, {
       headers: {
@@ -521,7 +495,7 @@ async function checkBotInGuild(guildId) {
         'Content-Type': 'application/json'
       }
     });
-    
+
     if (response.status === 200) {
       const guildData = await response.json();
       console.log(`Bot is present in guild: ${guildData.name} (${guildId})`);
@@ -548,14 +522,14 @@ async function getBotGuildMember(guildId) {
     if (!process.env.DISCORD_BOT_TOKEN) {
       return null;
     }
-    
+
     const response = await fetch(`https://discord.com/api/v10/guilds/${guildId}/members/@me`, {
       headers: {
         'Authorization': `Bot ${process.env.DISCORD_BOT_TOKEN}`,
         'Content-Type': 'application/json'
       }
     });
-    
+
     if (response.status === 200) {
       return await response.json();
     }
@@ -571,7 +545,7 @@ app.get('/bot-dashboard', requireAuth, async (req, res) => {
   try {
     console.log('Bot dashboard accessed by user:', req.user?.id);
     console.log('User access token present:', !!req.user?.accessToken);
-    
+
     // Ensure BOT_CONFIG is properly initialized
     if (!BOT_CONFIG || !BOT_CONFIG.botId) {
       console.error('BOT_CONFIG not properly initialized');
@@ -582,7 +556,7 @@ app.get('/bot-dashboard', requireAuth, async (req, res) => {
         user: req.user
       });
     }
-    
+
     // Fetch bot avatar if not already cached
     if (!BOT_CONFIG.botAvatar) {
       try {
@@ -592,7 +566,7 @@ app.get('/bot-dashboard', requireAuth, async (req, res) => {
         BOT_CONFIG.botAvatar = 'https://cdn.discordapp.com/embed/avatars/0.png';
       }
     }
-    
+
     // Refresh guild data with error handling
     let guilds = [];
     try {
@@ -608,14 +582,14 @@ app.get('/bot-dashboard', requireAuth, async (req, res) => {
         user: req.user
       });
     }
-    
+
     // Filter guilds where user has manage permissions
     const manageableGuilds = guilds.filter(guild => 
       (guild.permissions & 0x20) === 0x20 || // MANAGE_GUILD
       (guild.permissions & 0x8) === 0x8       // ADMINISTRATOR
     );
     console.log('User can manage', manageableGuilds.length, 'guilds');
-    
+
     // Check bot membership status for each manageable guild with error handling
     const guildsWithBotStatus = await Promise.allSettled(
       manageableGuilds.map(async (guild) => {
@@ -623,11 +597,11 @@ app.get('/bot-dashboard', requireAuth, async (req, res) => {
           console.log(`Checking bot presence in guild: ${guild.name} (${guild.id})`);
           const botInGuild = await checkBotInGuild(guild.id);
           console.log(`Bot presence result for ${guild.name}: ${botInGuild}`);
-          
+
           // Determine permission level for display
           const isAdmin = (guild.permissions & 0x8) === 0x8;
           const permissionLevel = isAdmin ? 'admin' : 'manage';
-          
+
           return {
             ...guild,
             botPresent: botInGuild,
@@ -643,12 +617,12 @@ app.get('/bot-dashboard', requireAuth, async (req, res) => {
         }
       })
     );
-    
+
     // Filter successful results
     const successfulGuilds = guildsWithBotStatus
       .filter(result => result.status === 'fulfilled')
       .map(result => result.value);
-    
+
     console.log('Rendering bot dashboard with', successfulGuilds.length, 'manageable guilds');
     res.render('bot-dashboard', { 
       user: req.user, 
@@ -678,11 +652,11 @@ app.get('/dashboard', requireAuth, (req, res) => {
 app.get('/server/:guildId/settings', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
-    
+
     // Refresh guild data
     const guilds = await fetchUserGuilds(req.user.accessToken);
     req.user.guilds = guilds;
-    
+
     // Find the guild in user's accessible guilds
     const guild = guilds?.find(g => g.id === guildId);
     if (!guild) {
@@ -693,7 +667,7 @@ app.get('/server/:guildId/settings', requireAuth, async (req, res) => {
         user: req.user
       });
     }
-    
+
     // Check if user has manage permissions
     const hasManagePerms = (guild.permissions & 0x20) === 0x20 || (guild.permissions & 0x8) === 0x8;
     if (!hasManagePerms) {
@@ -704,7 +678,7 @@ app.get('/server/:guildId/settings', requireAuth, async (req, res) => {
         user: req.user
       });
     }
-    
+
     // Check if bot is present in guild
     const botInGuild = await checkBotInGuild(guildId);
     if (!botInGuild) {
@@ -717,9 +691,9 @@ app.get('/server/:guildId/settings', requireAuth, async (req, res) => {
         inviteUrl: `/invite?guild_id=${guildId}`
       });
     }
-    
+
     guild.botPresent = true;
-    
+
     // Get stored configuration from database for server-side rendering
     let storedConfig = {};
     try {
@@ -731,10 +705,10 @@ app.get('/server/:guildId/settings', requireAuth, async (req, res) => {
     } catch (error) {
       console.warn('Could not load stored config for template:', error);
     }
-    
+
     // Add stored config to guild object for template access
     guild.stored_config = storedConfig;
-    
+
     res.render('configure', { 
       user: req.user, 
       guild: guild,
@@ -762,7 +736,7 @@ app.get('/management', requireAuth, (req, res) => {
   // Check if user is a bot manager
   const BOT_MANAGERS = ['1361945247331913850']; // Load from database in production
   const isManager = BOT_MANAGERS.includes(req.user.id);
-  
+
   if (!isManager) {
     return res.status(403).render('error', { 
       error: 'Access Denied', 
@@ -771,7 +745,7 @@ app.get('/management', requireAuth, (req, res) => {
       user: req.user
     });
   }
-  
+
   res.sendFile(path.join(__dirname, 'management.html'));
 });
 
@@ -786,7 +760,7 @@ app.use('/api/auth', (req, res) => {
   if (req.path === '/check') {
     const BOT_MANAGERS = ['1361945247331913850'];
     const isManager = req.user ? BOT_MANAGERS.includes(req.user.id) : false;
-    
+
     return res.json({
       authenticated: !!req.user,
       user: req.user || null,
@@ -794,12 +768,12 @@ app.use('/api/auth', (req, res) => {
       permissions: req.user ? (isManager ? ['read', 'manage'] : ['read']) : []
     });
   }
-  
+
   // Redirect other auth requests to Discord OAuth
   if (req.path === '/discord') {
     return res.redirect('/auth/discord');
   }
-  
+
   res.status(404).json({ error: 'Auth endpoint not found' });
 });
 
@@ -808,7 +782,7 @@ app.post('/api/config/bot', requireBotManager, (req, res) => {
   try {
     const config = req.body;
     console.log('Saving bot configuration:', config);
-    
+
     // Update environment variables
     let envContent = '';
     try {
@@ -816,7 +790,7 @@ app.post('/api/config/bot', requireBotManager, (req, res) => {
     } catch (e) {
       // File doesn't exist, create new
     }
-    
+
     const envVars = {};
     envContent.split('\n').forEach(line => {
       const [key, ...valueParts] = line.split('=');
@@ -824,20 +798,20 @@ app.post('/api/config/bot', requireBotManager, (req, res) => {
         envVars[key] = valueParts.join('=');
       }
     });
-    
+
     // Update with new config values
     if (config.botToken) envVars['DISCORD_BOT_TOKEN'] = config.botToken;
     if (config.clientId) envVars['DISCORD_CLIENT_ID'] = config.clientId;
     if (config.clientSecret) envVars['DISCORD_CLIENT_SECRET'] = config.clientSecret;
     if (config.organization) envVars['SC_ORGANIZATION'] = config.organization;
     if (config.verifiedRole) envVars['VERIFIED_ROLE_NAME'] = config.verifiedRole;
-    
+
     const finalContent = Object.entries(envVars)
       .map(([key, value]) => `${key}=${value}`)
       .join('\n');
-    
+
     fs.writeFileSync('.env', finalContent);
-    
+
     res.json({ success: true, message: 'Bot configuration saved successfully' });
   } catch (error) {
     console.error('Error saving bot config:', error);
@@ -849,7 +823,7 @@ app.post('/api/config/secrets', requireBotManager, (req, res) => {
   try {
     const secrets = req.body;
     console.log('Saving API secrets configuration');
-    
+
     // Update environment variables
     let envContent = '';
     try {
@@ -857,7 +831,7 @@ app.post('/api/config/secrets', requireBotManager, (req, res) => {
     } catch (e) {
       // File doesn't exist, create new
     }
-    
+
     const envVars = {};
     envContent.split('\n').forEach(line => {
       const [key, ...valueParts] = line.split('=');
@@ -865,20 +839,20 @@ app.post('/api/config/secrets', requireBotManager, (req, res) => {
         envVars[key] = valueParts.join('=');
       }
     });
-    
+
     // Update with new secret values
     if (secrets.openaiKey) envVars['OPENAI_API_KEY'] = secrets.openaiKey;
     if (secrets.twitchClientId) envVars['TWITCH_CLIENT_ID'] = secrets.twitchClientId;
     if (secrets.twitchClientSecret) envVars['TWITCH_CLIENT_SECRET'] = secrets.twitchClientSecret;
     if (secrets.starcitizenKey) envVars['STARCITIZEN_API_KEY'] = secrets.starcitizenKey;
     if (secrets.coingeckoKey) envVars['COINGECKO_API_KEY'] = secrets.coingeckoKey;
-    
+
     const finalContent = Object.entries(envVars)
       .map(([key, value]) => `${key}=${value}`)
       .join('\n');
-    
+
     fs.writeFileSync('.env', finalContent);
-    
+
     res.json({ success: true, message: 'API secrets saved successfully' });
   } catch (error) {
     console.error('Error saving secrets:', error);
@@ -890,7 +864,7 @@ app.post('/api/config/database', requireBotManager, (req, res) => {
   try {
     const dbConfig = req.body;
     console.log('Saving database configuration:', dbConfig);
-    
+
     // Update environment variables
     let envContent = '';
     try {
@@ -898,7 +872,7 @@ app.post('/api/config/database', requireBotManager, (req, res) => {
     } catch (e) {
       // File doesn't exist, create new
     }
-    
+
     const envVars = {};
     envContent.split('\n').forEach(line => {
       const [key, ...valueParts] = line.split('=');
@@ -906,17 +880,17 @@ app.post('/api/config/database', requireBotManager, (req, res) => {
         envVars[key] = valueParts.join('=');
       }
     });
-    
+
     // Update with new database values
     if (dbConfig.databaseUrl) envVars['DATABASE_URL'] = dbConfig.databaseUrl;
     if (dbConfig.sessionSecret) envVars['SESSION_SECRET'] = dbConfig.sessionSecret;
-    
+
     const finalContent = Object.entries(envVars)
       .map(([key, value]) => `${key}=${value}`)
       .join('\n');
-    
+
     fs.writeFileSync('.env', finalContent);
-    
+
     res.json({ success: true, message: 'Database configuration saved successfully' });
   } catch (error) {
     console.error('Error saving database config:', error);
@@ -928,7 +902,7 @@ app.post('/api/config/guild', requireBotManager, (req, res) => {
   try {
     const guildConfig = req.body;
     console.log('Saving guild configuration:', guildConfig);
-    
+
     // Update environment variables
     let envContent = '';
     try {
@@ -936,7 +910,7 @@ app.post('/api/config/guild', requireBotManager, (req, res) => {
     } catch (e) {
       // File doesn't exist, create new
     }
-    
+
     const envVars = {};
     envContent.split('\n').forEach(line => {
       const [key, ...valueParts] = line.split('=');
@@ -944,17 +918,17 @@ app.post('/api/config/guild', requireBotManager, (req, res) => {
         envVars[key] = valueParts.join('=');
       }
     });
-    
+
     // Update with new guild values
     if (guildConfig['sc-organization']) envVars['SC_ORGANIZATION'] = guildConfig['sc-organization'];
     if (guildConfig['verified-role']) envVars['VERIFIED_ROLE_NAME'] = guildConfig['verified-role'];
-    
+
     const finalContent = Object.entries(envVars)
       .map(([key, value]) => `${key}=${value}`)
       .join('\n');
-    
+
     fs.writeFileSync('.env', finalContent);
-    
+
     res.json({ success: true, message: 'Guild configuration saved successfully' });
   } catch (error) {
     console.error('Error saving guild config:', error);
@@ -969,7 +943,7 @@ app.get('/api/config/guild', requireBotManager, (req, res) => {
       organization: process.env.SC_ORGANIZATION || '',
       verifiedRole: process.env.VERIFIED_ROLE_NAME || ''
     };
-    
+
     res.json({ success: true, config });
   } catch (error) {
     console.error('Error loading guild config:', error);
@@ -1048,12 +1022,12 @@ app.get('/api/dashboard/data', requireBotManager, async (req, res) => {
     const botStats = await executePythonScript('get_bot_stats', 'global');
     const monitoringStats = await executePythonScript('get_monitoring_stats', 'global');
     const processInfo = await executePythonScript('get_process_info', 'global');
-    
+
     // Parse real data from bot
     const realBotData = botStats.success ? botStats : {};
     const realMonitoringData = monitoringStats.success ? monitoringStats.monitoring_data : {};
     const realProcessData = processInfo.success ? processInfo : {};
-    
+
     const dashboardData = {
       bot: {
         status: realBotData.running ? 'running' : 'stopped',
@@ -1081,7 +1055,7 @@ app.get('/api/dashboard/data', requireBotManager, async (req, res) => {
         last_check: realMonitoringData.last_check || new Date().toISOString()
       }
     };
-    
+
     res.json({ success: true, data: dashboardData });
   } catch (error) {
     console.error('Error fetching dashboard data:', error);
@@ -1093,7 +1067,7 @@ function formatUptime(seconds) {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  
+
   if (days > 0) {
     return `${days}d ${hours}h ${minutes}m`;
   } else if (hours > 0) {
@@ -1127,7 +1101,7 @@ app.get('/api/config/current', requireBotManager, (req, res) => {
         sessionSecret: process.env.SESSION_SECRET ? '***hidden***' : ''
       }
     };
-    
+
     res.json({ success: true, config });
   } catch (error) {
     console.error('Error loading current config:', error);
@@ -1141,7 +1115,7 @@ app.get('/api/config/current', requireBotManager, (req, res) => {
 // Get user lootbox data (public for demo)
 app.get('/api/lootbox/user-data', (req, res) => {
   const { guild_id, user_id } = req.query;
-  
+
   const userData = {
     balance: '0.00100000 BTC',
     daily_opens: Math.floor(Math.random() * 3),
@@ -1151,14 +1125,14 @@ app.get('/api/lootbox/user-data', (req, res) => {
     legendary_items: Math.floor(Math.random() * 3),
     mythic_items: Math.floor(Math.random() * 2)
   };
-  
+
   res.json(userData);
 });
 
 // Open lootbox endpoint (public for demo)
 app.post('/api/lootbox/open', async (req, res) => {
   const { guild_id, user_id, lootbox_id } = req.body;
-  
+
   try {
     // Demo prizes for the interface
     const prizes = [
@@ -1220,7 +1194,7 @@ app.post('/api/lootbox/open', async (req, res) => {
     });
 
     res.json(result);
-    
+
   } catch (error) {
     console.error('Error opening demo lootbox:', error);
     res.status(500).json({ 
@@ -1271,28 +1245,28 @@ app.use('/api', requireAuth, async (req, res) => {
   // Check manager permissions for management API
   const BOT_MANAGERS = ['1361945247331913850'];
   const isManager = BOT_MANAGERS.includes(req.user.id);
-  
+
   if (!isManager && !req.path.startsWith('/status')) {
     return res.status(403).json({ error: 'Bot manager access required' });
   }
-  
+
   // Handle management API requests
   if (req.path === '/status/dashboard') {
     // Get real-time bot data from bot API handler
     const { exec } = require('child_process');
     const util = require('util');
     const execAsync = util.promisify(exec);
-    
+
     try {
       // Get real bot process info and stats
       const [processResult, statsResult] = await Promise.all([
         execAsync('python bot_api_handler.py get_process_info'),
         execAsync('python bot_api_handler.py get_bot_stats')
       ]);
-      
+
       const processData = JSON.parse(processResult.stdout);
       const statsData = JSON.parse(statsResult.stdout);
-      
+
       return res.json({
         success: true,
         stats: {
@@ -1333,7 +1307,7 @@ app.use('/api', requireAuth, async (req, res) => {
       });
     }
   }
-  
+
   if (req.path === '/bot/status') {
     return res.json({
       success: true,
@@ -1345,7 +1319,7 @@ app.use('/api', requireAuth, async (req, res) => {
       }
     });
   }
-  
+
   if (req.path === '/logs/recent') {
     return res.json({
       success: true,
@@ -1363,7 +1337,7 @@ app.use('/api', requireAuth, async (req, res) => {
       ]
     });
   }
-  
+
   // Default response for other endpoints
   res.json({ success: true, message: 'Management API endpoint' });
 });
@@ -1437,13 +1411,13 @@ app.get('/invite', (req, res) => {
     // Store the intended redirect in session
     req.session.returnTo = `/server/${req.query.guild_id}/settings`;
   }
-  
+
   // Construct invite URL - Discord bot invites don't support custom redirect_uri
   let inviteUrl = BOT_CONFIG.invite_url;
   if (req.query.guild_id) {
     inviteUrl += `&guild_id=${req.query.guild_id}`;
   }
-  
+
   res.redirect(inviteUrl);
 });
 
@@ -1451,30 +1425,30 @@ app.get('/invite', (req, res) => {
 app.get('/api/guild/:guildId/bot-status', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
-    
+
     // Verify user has access to this guild
     const guilds = await fetchUserGuilds(req.user.accessToken);
     const guild = guilds?.find(g => g.id === guildId);
-    
+
     if (!guild) {
       return res.status(403).json({ error: 'Guild not found or access denied' });
     }
-    
+
     // Check if user has manage permissions
     const hasManagePerms = (guild.permissions & 0x20) === 0x20 || (guild.permissions & 0x8) === 0x8;
     if (!hasManagePerms) {
       return res.status(403).json({ error: 'Insufficient permissions' });
     }
-    
+
     // Check bot presence in guild
     const botPresent = await checkBotInGuild(guildId);
-    
+
     res.json({ 
       botPresent: botPresent,
       guildId: guildId,
       guildName: guild.name
     });
-    
+
   } catch (error) {
     console.error('Bot status check error:', error);
     res.status(500).json({ error: 'Failed to check bot status' });
@@ -1572,17 +1546,7 @@ app.post('/api/config/secrets', requireBotManager, (req, res) => {
     const fs = require('fs');
     const path = require('path');
     const { openaiKey, twitchClientId, twitchClientSecret, starcitizenKey, coingeckoKey } = req.body;
-    
-    // Read current .env file
-    let envContent = '';
-    const envPath = path.join(__dirname, '.env');
-    
-    try {
-      envContent = fs.readFileSync(envPath, 'utf8');
-    } catch (err) {
-      console.log('Creating new .env file');
-    }
-    
+
     // Update environment variables and persist to file
     const envUpdates = {};
     if (openaiKey && openaiKey !== '***') {
@@ -1605,22 +1569,30 @@ app.post('/api/config/secrets', requireBotManager, (req, res) => {
       process.env.COINGECKO_API_KEY = coingeckoKey;
       envUpdates.COINGECKO_API_KEY = coingeckoKey;
     }
-    
+
     // Update .env file content
+    let envContent = '';
+    const envPath = path.join(__dirname, '.env');
+    try {
+      envContent = fs.readFileSync(envPath, 'utf8');
+    } catch (err) {
+      console.log('Creating new .env file');
+    }
+
     Object.entries(envUpdates).forEach(([key, value]) => {
       const regex = new RegExp(`^${key}=.*$`, 'm');
       const envLine = `${key}=${value}`;
-      
+
       if (regex.test(envContent)) {
         envContent = envContent.replace(regex, envLine);
       } else {
         envContent += `\n${envLine}`;
       }
     });
-    
+
     // Write updated .env file
     fs.writeFileSync(envPath, envContent.trim() + '\n');
-    
+
     console.log('API keys/secrets updated and persisted to .env file');
     res.json({ success: true, message: 'API keys saved and persisted successfully' });
   } catch (error) {
@@ -1637,7 +1609,7 @@ app.post('/api/test/apis', requireBotManager, (req, res) => {
       'StarCitizen API': process.env.STARCITIZEN_API_KEY ? 'Configured' : 'Not configured',
       'CoinGecko API': process.env.COINGECKO_API_KEY ? 'Configured' : 'Not configured'
     };
-    
+
     res.json({ success: true, results });
   } catch (error) {
     console.error('Error testing APIs:', error);
@@ -1686,28 +1658,28 @@ app.post('/api/logs/clear', requireBotManager, (req, res) => {
 app.get('/invite/callback', requireAuth, async (req, res) => {
   try {
     const { guild_id } = req.query;
-    
+
     if (guild_id) {
       // Verify the user has access to this guild
       const guilds = await fetchUserGuilds(req.user.accessToken);
       const guild = guilds?.find(g => g.id === guild_id);
-      
+
       if (guild) {
         // Check if user has manage permissions
         const hasManagePerms = (guild.permissions & 0x20) === 0x20 || (guild.permissions & 0x8) === 0x8;
-        
+
         if (hasManagePerms) {
           // Redirect to guild settings page
           return res.redirect(`/server/${guild_id}/settings`);
         }
       }
     }
-    
+
     // Fallback to bot dashboard if specific guild redirect fails
     const returnTo = req.session.returnTo || '/bot-dashboard';
     delete req.session.returnTo;
     res.redirect(returnTo);
-    
+
   } catch (error) {
     console.error('Invite callback error:', error);
     res.redirect('/bot-dashboard');
@@ -1734,12 +1706,12 @@ function requireBotManager(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ error: 'Authentication required' });
   }
-  
+
   const botManagers = process.env.BOT_MANAGERS ? process.env.BOT_MANAGERS.split(',') : ['1361945247331913850'];
   if (!botManagers.includes(req.user.id)) {
     return res.status(403).json({ error: 'Bot manager access required' });
   }
-  
+
   next();
 }
 
@@ -1759,7 +1731,7 @@ app.get('/api/setup/status', requireBotManager, async (req, res) => {
       configuration: checkAdvancedConfig(),
       overall: 'unknown'
     };
-    
+
     if (status.dependencies && status.environment && status.bot.running && status.database.connected) {
       status.overall = 'success';
     } else if (status.dependencies && status.environment) {
@@ -1767,7 +1739,7 @@ app.get('/api/setup/status', requireBotManager, async (req, res) => {
     } else {
       status.overall = 'error';
     }
-    
+
     res.json(status);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -1777,12 +1749,12 @@ app.get('/api/setup/status', requireBotManager, async (req, res) => {
 // Dependencies installation endpoint
 app.post('/api/setup/install', requireBotManager, (req, res) => {
   const { type } = req.body;
-  
+
   res.writeHead(200, {
     'Content-Type': 'application/json',
     'Transfer-Encoding': 'chunked'
   });
-  
+
   let command;
   switch (type) {
     case 'python':
@@ -1799,10 +1771,10 @@ app.post('/api/setup/install', requireBotManager, (req, res) => {
       res.end();
       return;
   }
-  
+
   const process = exec(command, { cwd: __dirname });
   let progress = 0;
-  
+
   process.stdout.on('data', (data) => {
     progress = Math.min(progress + 10, 90);
     res.write(JSON.stringify({ 
@@ -1811,14 +1783,14 @@ app.post('/api/setup/install', requireBotManager, (req, res) => {
       status: `Installing ${type} dependencies...`
     }) + '\n');
   });
-  
+
   process.stderr.on('data', (data) => {
     res.write(JSON.stringify({ 
       log: `ERROR: ${data.toString()}`,
       status: `Error installing ${type} dependencies`
     }) + '\n');
   });
-  
+
   process.on('close', (code) => {
     res.write(JSON.stringify({ 
       progress: 100,
@@ -1833,7 +1805,7 @@ app.post('/api/setup/install', requireBotManager, (req, res) => {
 app.post('/api/setup/environment', requireBotManager, (req, res) => {
   try {
     const { botToken, clientId, clientSecret, databaseUrl, openaiKey, sessionSecret } = req.body;
-    
+
     let envContent = '';
     if (botToken) envContent += `DISCORD_BOT_TOKEN=${botToken}\n`;
     if (clientId) envContent += `DISCORD_CLIENT_ID=${clientId}\n`;
@@ -1841,14 +1813,14 @@ app.post('/api/setup/environment', requireBotManager, (req, res) => {
     if (databaseUrl) envContent += `DATABASE_URL=${databaseUrl}\n`;
     if (openaiKey) envContent += `OPENAI_API_KEY=${openaiKey}\n`;
     if (sessionSecret) envContent += `SESSION_SECRET=${sessionSecret}\n`;
-    
+
     let existingEnv = '';
     try {
       existingEnv = fs.readFileSync('.env', 'utf8');
     } catch (e) {
       // File doesn't exist
     }
-    
+
     const existingVars = {};
     existingEnv.split('\n').forEach(line => {
       const [key, ...valueParts] = line.split('=');
@@ -1856,20 +1828,20 @@ app.post('/api/setup/environment', requireBotManager, (req, res) => {
         existingVars[key] = valueParts.join('=');
       }
     });
-    
+
     envContent.split('\n').forEach(line => {
       const [key, ...valueParts] = line.split('=');
       if (key && valueParts.length > 0) {
         existingVars[key] = valueParts.join('=');
       }
     });
-    
+
     const finalEnvContent = Object.entries(existingVars)
       .map(([key, value]) => `${key}=${value}`)
       .join('\n');
-    
+
     fs.writeFileSync('.env', finalEnvContent);
-    
+
     res.json({ success: true, message: 'Environment configuration saved' });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -1880,23 +1852,23 @@ app.post('/api/setup/environment', requireBotManager, (req, res) => {
 app.post('/api/setup/test-credentials', requireBotManager, async (req, res) => {
   try {
     const { botToken, clientId, clientSecret } = req.body;
-    
+
     const discordResponse = await fetch('https://discord.com/api/v10/users/@me', {
       headers: { 'Authorization': `Bot ${botToken}` }
     });
-    
+
     if (!discordResponse.ok) {
       return res.json({ valid: false, error: 'Invalid bot token' });
     }
-    
+
     const clientResponse = await fetch(`https://discord.com/api/v10/applications/${clientId}`, {
       headers: { 'Authorization': `Bot ${botToken}` }
     });
-    
+
     if (!clientResponse.ok) {
       return res.json({ valid: false, error: 'Invalid client ID or bot token mismatch' });
     }
-    
+
     res.json({ valid: true, message: 'All credentials are valid' });
   } catch (error) {
     res.json({ valid: false, error: error.message });
@@ -1906,7 +1878,7 @@ app.post('/api/setup/test-credentials', requireBotManager, async (req, res) => {
 // Bot control endpoint
 app.post('/api/setup/bot-control', requireBotManager, (req, res) => {
   const { operation } = req.body;
-  
+
   let command;
   switch (operation) {
     case 'start':
@@ -1925,15 +1897,15 @@ app.post('/api/setup/bot-control', requireBotManager, (req, res) => {
     default:
       return res.status(400).json({ error: 'Invalid operation' });
   }
-  
+
   exec(command, (error, stdout, stderr) => {
     if (error && operation !== 'stop') {
       return res.json({ success: false, error: error.message });
     }
-    
+
     const message = operation === 'stop' ? 'Bot stopped' : 
                    operation === 'start' ? 'Bot started' : 'Operation completed';
-    
+
     res.json({ success: true, message, output: stdout || stderr });
   });
 });
@@ -1941,7 +1913,7 @@ app.post('/api/setup/bot-control', requireBotManager, (req, res) => {
 // Database management endpoint
 app.post('/api/setup/database', requireBotManager, async (req, res) => {
   const { operation } = req.body;
-  
+
   try {
     let result;
     switch (operation) {
@@ -1966,7 +1938,7 @@ app.post('/api/setup/database', requireBotManager, async (req, res) => {
       default:
         return res.status(400).json({ error: 'Invalid database operation' });
     }
-    
+
     res.json({ success: true, message: result.message });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
@@ -1977,21 +1949,21 @@ app.post('/api/setup/database', requireBotManager, async (req, res) => {
 app.post('/api/setup/advanced-config', requireBotManager, (req, res) => {
   try {
     const { logLevel, maxGuilds, botManagers } = req.body;
-    
+
     let envUpdates = '';
     if (logLevel) envUpdates += `LOG_LEVEL=${logLevel}\n`;
     if (maxGuilds) envUpdates += `MAX_GUILDS=${maxGuilds}\n`;
     if (botManagers && botManagers.length > 0) {
       envUpdates += `BOT_MANAGERS=${botManagers.join(',')}\n`;
     }
-    
+
     let envContent = '';
     try {
       envContent = fs.readFileSync('.env', 'utf8');
     } catch (e) {
       // File doesn't exist
     }
-    
+
     const envVars = {};
     envContent.split('\n').forEach(line => {
       const [key, ...valueParts] = line.split('=');
@@ -1999,20 +1971,20 @@ app.post('/api/setup/advanced-config', requireBotManager, (req, res) => {
         envVars[key] = valueParts.join('=');
       }
     });
-    
+
     envUpdates.split('\n').forEach(line => {
       const [key, ...valueParts] = line.split('=');
       if (key && valueParts.length > 0) {
         envVars[key] = valueParts.join('=');
       }
     });
-    
+
     const finalContent = Object.entries(envVars)
       .map(([key, value]) => `${key}=${value}`)
       .join('\n');
-    
+
     fs.writeFileSync('.env', finalContent);
-    
+
     res.json({ success: true, message: 'Advanced configuration saved' });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -2028,7 +2000,7 @@ app.get('/api/setup/export-config', requireBotManager, (req, res) => {
       packageJson: JSON.parse(fs.readFileSync('package.json', 'utf8')),
       pythonRequirements: fs.readFileSync('deployment-requirements.txt', 'utf8')
     };
-    
+
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Disposition', 'attachment; filename=bot-config.json');
     res.json(config);
@@ -2040,16 +2012,16 @@ app.get('/api/setup/export-config', requireBotManager, (req, res) => {
 app.post('/api/setup/import-config', requireBotManager, (req, res) => {
   try {
     const config = req.body;
-    
+
     if (config.environment) {
       const envContent = Object.entries(config.environment)
         .filter(([key]) => key.startsWith('DISCORD_') || key.startsWith('DATABASE_') || key.startsWith('OPENAI_'))
         .map(([key, value]) => `${key}=${value}`)
         .join('\n');
-      
+
       fs.writeFileSync('.env', envContent);
     }
-    
+
     res.json({ success: true, message: 'Configuration imported successfully' });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -2103,10 +2075,10 @@ app.get('/api/setup/generate-invite', requireBotManager, (req, res) => {
     if (!clientId) {
       return res.json({ success: false, error: 'Client ID not configured' });
     }
-    
+
     const permissions = '8'; 
     const url = `https://discord.com/api/oauth2/authorize?client_id=${clientId}&permissions=${permissions}&scope=bot%20applications.commands`;
-    
+
     res.json({ success: true, url });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -2140,7 +2112,7 @@ app.get('/api/setup/current-config', requireBotManager, (req, res) => {
       maxGuilds: parseInt(process.env.MAX_GUILDS) || 1000,
       botManagers: process.env.BOT_MANAGERS ? process.env.BOT_MANAGERS.split(',') : []
     };
-    
+
     res.json({ success: true, config });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -2157,7 +2129,7 @@ app.get('/api/setup/current-secrets', requireBotManager, (req, res) => {
       starcitizen_api_key: process.env.STARCITIZEN_API_KEY || '',
       coingecko_api_key: process.env.COINGECKO_API_KEY || ''
     };
-    
+
     res.json({ success: true, secrets });
   } catch (error) {
     console.error('Error getting current secrets:', error);
@@ -2208,7 +2180,7 @@ async function getDatabaseStatus() {
     if (!databaseUrl) {
       return { connected: false, error: 'No database URL configured' };
     }
-    
+
     return { connected: true, tables: 15, size: '2.3MB' };
   } catch (error) {
     return { connected: false, error: error.message };
@@ -2247,20 +2219,20 @@ async function optimizeDatabase() {
 app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
-    
+
     // Verify user has access to this guild
     const guilds = await fetchUserGuilds(req.user.accessToken);
     const userGuild = guilds?.find(g => g.id === guildId);
-    
+
     if (!userGuild) {
       return res.status(403).json({ error: 'Access denied to this guild' });
     }
-    
+
     const botToken = process.env.DISCORD_BOT_TOKEN;
     if (!botToken) {
       return res.status(500).json({ error: 'Bot token not configured' });
     }
-    
+
     // Fetch channels from Discord API
     const channelsResponse = await fetch(`https://discord.com/api/v10/guilds/${guildId}/channels`, {
       headers: {
@@ -2268,13 +2240,13 @@ app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
         'Content-Type': 'application/json'
       }
     });
-    
+
     if (!channelsResponse.ok) {
       throw new Error(`Discord API error: ${channelsResponse.status}`);
     }
-    
+
     const channels = await channelsResponse.json();
-    
+
     // Filter and format text channels
     const textChannels = channels
       .filter(channel => channel.type === 0) // GUILD_TEXT type
@@ -2284,9 +2256,9 @@ app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
         type: 'text'
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
-    
+
     res.json(textChannels);
-    
+
   } catch (error) {
     console.error('Error fetching guild channels:', error);
     res.status(500).json({ error: 'Failed to fetch channels' });
@@ -2297,20 +2269,20 @@ app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
 app.get('/api/guild/:guildId/roles', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
-    
+
     // Verify user has access to this guild
     const guilds = await fetchUserGuilds(req.user.accessToken);
     const userGuild = guilds?.find(g => g.id === guildId);
-    
+
     if (!userGuild) {
       return res.status(403).json({ error: 'Access denied to this guild' });
     }
-    
+
     const botToken = process.env.DISCORD_BOT_TOKEN;
     if (!botToken) {
       return res.status(500).json({ error: 'Bot token not configured' });
     }
-    
+
     // Fetch roles from Discord API
     const rolesResponse = await fetch(`https://discord.com/api/v10/guilds/${guildId}/roles`, {
       headers: {
@@ -2318,13 +2290,13 @@ app.get('/api/guild/:guildId/roles', requireAuth, async (req, res) => {
         'Content-Type': 'application/json'
       }
     });
-    
+
     if (!rolesResponse.ok) {
       throw new Error(`Discord API error: ${rolesResponse.status}`);
     }
-    
+
     const roles = await rolesResponse.json();
-    
+
     // Filter and format roles (exclude @everyone and bot roles)
     const userRoles = roles
       .filter(role => role.name !== '@everyone' && !role.managed)
@@ -2335,35 +2307,35 @@ app.get('/api/guild/:guildId/roles', requireAuth, async (req, res) => {
         position: role.position
       }))
       .sort((a, b) => b.position - a.position); // Sort by position (highest first)
-    
+
     res.json(userRoles);
-    
+
   } catch (error) {
     console.error('Error fetching guild roles:', error);
     res.status(500).json({ error: 'Failed to fetch roles' });
   }
 });
 
-// Unified configuration endpoint for comprehensive saves
+// API endpoint to save complete guild configuration (unified save)
 app.post('/api/guild/:guildId/config', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
     const configData = req.body;
-    
+
     console.log('Received comprehensive config save for guild:', guildId);
     console.log('Config data:', configData);
-    
+
     // Verify user has access to this guild
     const guilds = await fetchUserGuilds(req.user.accessToken);
     const userGuild = guilds?.find(g => g.id === guildId);
-    
+
     if (!userGuild) {
       return res.status(403).json({ error: 'Access denied to this guild' });
     }
-    
+
     // Save configuration to database using Python script
     const result = await executePythonScript('save_config', guildId, configData);
-    
+
     if (result.success) {
       console.log('Successfully saved comprehensive configuration for guild:', guildId);
       res.json({ 
@@ -2377,27 +2349,27 @@ app.post('/api/guild/:guildId/config', requireAuth, async (req, res) => {
         error: result.error || 'Failed to save configuration' 
       });
     }
-    
+
   } catch (error) {
     console.error('Error saving guild configuration:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
 
-// Helper functions to get real status information
+// Helper function to get real status information
 async function getBotStatusInfo() {
   try {
     // Get real bot monitoring data from Python script
     const result = await executePythonScript('get_monitoring_stats', 'global');
-    
+
     if (result.success && result.monitoring_data) {
       const data = result.monitoring_data;
-      
+
       // Calculate uptime percentage from monitoring statistics
       const uptimePercent = data.success_rate || 99.9;
       const uptimeSeconds = data.uptime_seconds || process.uptime();
       const uptimeMs = uptimeSeconds * 1000;
-      
+
       return {
         status: data.bot_status === "online" ? "operational" : "degraded",
         uptime: `${uptimePercent.toFixed(1)}%`,
@@ -2414,7 +2386,7 @@ async function getBotStatusInfo() {
         bot_id: "923243165090197582"
       };
     }
-    
+
     // Get real bot information from Discord API
     const response = await fetch(`https://discord.com/api/v10/users/@me`, {
       headers: {
@@ -2422,12 +2394,12 @@ async function getBotStatusInfo() {
       },
       timeout: 5000
     });
-    
+
     if (response.ok) {
       const botData = await response.json();
       const uptimeSeconds = process.uptime();
       const uptimeMs = uptimeSeconds * 1000;
-      
+
       // Get real guild count from Discord API
       let guildCount = 132;
       try {
@@ -2443,7 +2415,7 @@ async function getBotStatusInfo() {
       } catch (error) {
         console.log('Could not fetch guild count, using default');
       }
-      
+
       return {
         status: "operational",
         uptime: "99.9%",
@@ -2458,7 +2430,7 @@ async function getBotStatusInfo() {
         bot_id: botData.id
       };
     }
-    
+
     return {
       status: response.status === 429 ? "degraded" : "outage",
       uptime: "0%",
@@ -2490,10 +2462,10 @@ async function getStarCitizenStatus() {
   try {
     // Get real Star Citizen status from bot monitoring system
     const result = await executePythonScript('get_sc_status', 'global');
-    
+
     if (result.success && result.status_data) {
       const data = result.status_data;
-      
+
       return {
         status: data.overall_status || "operational",
         pu_status: data.pu_status || "operational",
@@ -2507,14 +2479,14 @@ async function getStarCitizenStatus() {
         check_interval: "2 minutes"
       };
     }
-    
+
     // Fallback to direct API check
     const startTime = Date.now();
     const response = await fetch('https://api.starcitizen-api.com/live', {
       timeout: 5000
     });
     const responseTime = Date.now() - startTime;
-    
+
     if (response.ok) {
       const data = await response.json();
       return {
@@ -2528,7 +2500,7 @@ async function getStarCitizenStatus() {
         incidents: 0
       };
     }
-    
+
     return {
       status: "degraded",
       pu_status: "unknown",
@@ -2557,11 +2529,11 @@ async function getStarCitizenStatus() {
 async function getDatabaseStatus() {
   try {
     const startTime = Date.now();
-    
+
     // Test database connection
     const result = await executePythonScript('test_db_connection', 'health_check');
     const responseTime = Date.now() - startTime;
-    
+
     if (result.success) {
       return {
         status: "operational",
@@ -2569,7 +2541,7 @@ async function getDatabaseStatus() {
         connections: result.connections || 5
       };
     }
-    
+
     return {
       status: "degraded",
       response_time: responseTime,
@@ -2588,23 +2560,23 @@ async function getDatabaseStatus() {
 async function getDiscordAPIStatus() {
   try {
     const startTime = Date.now();
-    
+
     // Test Discord API with a simple request
     const response = await fetch('https://discord.com/api/v10/gateway', {
       headers: {
         'Authorization': `Bot ${process.env.DISCORD_BOT_TOKEN}`
       }
     });
-    
+
     const responseTime = Date.now() - startTime;
-    
+
     if (response.ok) {
       return {
         status: "operational",
         response_time: responseTime
       };
     }
-    
+
     return {
       status: response.status === 429 ? "degraded" : "outage",
       response_time: responseTime
@@ -2626,14 +2598,14 @@ app.get('/api/status', async (req, res) => {
     const scStatus = await getStarCitizenStatus();
     const dbStatus = await getDatabaseStatus();
     const discordAPIStatus = await getDiscordAPIStatus();
-    
+
     const status = {
       bot: botStatus,
       star_citizen: scStatus,
       database: dbStatus,
       discord_api: discordAPIStatus
     };
-    
+
     res.json(status);
   } catch (error) {
     console.error('Error fetching status:', error);
@@ -2645,24 +2617,24 @@ app.get('/api/status/history', async (req, res) => {
   try {
     // Get real monitoring history from bot database
     const result = await executePythonScript('get_monitoring_history', 'global');
-    
+
     if (result.success && result.history_data) {
       res.json(result.history_data);
       return;
     }
-    
+
     // Generate realistic uptime data based on actual bot performance
     const history = [];
     const now = Date.now();
     const botUptimeHours = process.uptime() / 3600;
-    
+
     for (let i = 24; i >= 0; i--) {
       const timestamp = new Date(now - (i * 60 * 60 * 1000));
       const hoursAgo = i;
-      
+
       // Bot is up if it's been running longer than this point in time
       const botUp = hoursAgo < botUptimeHours ? 100 : 0;
-      
+
       history.push({
         timestamp: timestamp.toISOString(),
         bot_uptime: botUp,
@@ -2671,7 +2643,7 @@ app.get('/api/status/history', async (req, res) => {
         database: 99 + Math.random() * 1 // Very high uptime for database
       });
     }
-    
+
     res.json(history);
   } catch (error) {
     console.error('Error fetching monitoring history:', error);
@@ -2684,34 +2656,34 @@ async function executePythonScript(operation, guildId, config = null) {
   return new Promise((resolve, reject) => {
     // Determine which script to use based on operation
     let scriptName = 'database_handler.py';
-    
+
     // Use bot API handler for monitoring operations
     if (['get_monitoring_stats', 'get_sc_status', 'get_bot_stats', 'test_db_connection'].includes(operation)) {
       scriptName = 'bot_api_handler.py';
     }
-    
+
     // Use monitoring history handler for real-time status data
     if (['get_monitoring_history', 'get_live_bot_stats'].includes(operation)) {
       scriptName = 'monitoring_history_handler.py';
     }
-    
+
     const args = [scriptName, operation, guildId || 'global'];
     if (config) {
       args.push(JSON.stringify(config));
     }
-    
+
     const python = spawn('python3', args);
     let output = '';
     let error = '';
-    
+
     python.stdout.on('data', (data) => {
       output += data.toString();
     });
-    
+
     python.stderr.on('data', (data) => {
       error += data.toString();
     });
-    
+
     python.on('close', (code) => {
       if (code === 0) {
         try {
@@ -2733,13 +2705,13 @@ async function getBotGuildConfig(guildId, userAccessToken) {
     // Get database configuration using unified function
     const dbResult = await executePythonScript('get_config', guildId);
     const dbConfig = dbResult.success ? dbResult.config : {};
-    
+
     // Fetch guild data using Discord HTTP API with bot token
     const botToken = process.env.DISCORD_BOT_TOKEN;
     if (!botToken) {
       throw new Error('Bot token not available');
     }
-    
+
     // Get guild information
     const guildResponse = await fetch(`https://discord.com/api/v10/guilds/${guildId}`, {
       headers: {
@@ -2747,17 +2719,17 @@ async function getBotGuildConfig(guildId, userAccessToken) {
         'Content-Type': 'application/json'
       }
     });
-    
+
     if (!guildResponse.ok) {
       throw new Error(`Failed to fetch guild: ${guildResponse.status}`);
     }
-    
+
     const guild = await guildResponse.json();
-    
+
     // Get guild channels with rate limit handling
     let channels = [];
     let roles = [];
-    
+
     try {
       const channelsResponse = await fetchWithRateLimit(
         `https://discord.com/api/v10/guilds/${guildId}/channels`,
@@ -2769,7 +2741,7 @@ async function getBotGuildConfig(guildId, userAccessToken) {
         },
         `channels_${guildId}`
       );
-      
+
       if (channelsResponse) {
         channels = channelsResponse;
       }
@@ -2777,7 +2749,7 @@ async function getBotGuildConfig(guildId, userAccessToken) {
       console.warn(`Failed to fetch channels for guild ${guildId}:`, error.message);
       // Continue with empty channels array - will show saved config without channel names
     }
-    
+
     // Get guild roles with rate limit handling
     try {
       const rolesResponse = await fetchWithRateLimit(
@@ -2790,7 +2762,7 @@ async function getBotGuildConfig(guildId, userAccessToken) {
         },
         `roles_${guildId}`
       );
-      
+
       if (rolesResponse) {
         roles = rolesResponse;
       }
@@ -2798,7 +2770,7 @@ async function getBotGuildConfig(guildId, userAccessToken) {
       console.warn(`Failed to fetch roles for guild ${guildId}:`, error.message);
       // Continue with empty roles array - will show saved config without role names
     }
-    
+
     // Filter and format channels (only text channels)
     const textChannels = channels
       .filter(channel => channel.type === 0) // Text channels
@@ -2808,7 +2780,7 @@ async function getBotGuildConfig(guildId, userAccessToken) {
         type: 'text',
         bot_can_send: true
       }));
-    
+
     // Filter and format roles (exclude @everyone)
     const formattedRoles = roles
       .filter(role => role.name !== '@everyone')
@@ -2819,14 +2791,14 @@ async function getBotGuildConfig(guildId, userAccessToken) {
         color: `#${role.color.toString(16).padStart(6, '0')}`,
         bot_can_assign: true
       }));
-    
+
     // Add fallback channels for saved configurations when Discord API fails
     const savedChannelIds = [
       dbConfig.log_channel_id,
       dbConfig.updates_channel_id, 
       dbConfig.lifecycle_channel_id
     ].filter(Boolean);
-    
+
     // Create fallback channel entries for saved IDs not found in Discord API response
     const fallbackChannels = savedChannelIds
       .filter(channelId => !textChannels.find(ch => ch.id === channelId.toString()))
@@ -2837,10 +2809,10 @@ async function getBotGuildConfig(guildId, userAccessToken) {
         bot_can_send: true,
         is_fallback: true
       }));
-    
+
     // Combine Discord channels with fallback channels
     const allChannels = [...textChannels, ...fallbackChannels];
-    
+
     return {
       guild_id: parseInt(guildId),
       guild_name: guild.name,
@@ -2862,7 +2834,7 @@ async function getBotGuildConfig(guildId, userAccessToken) {
       has_database_config: !!(dbConfig && (dbConfig.organization || dbConfig.verified_role_name || dbConfig.log_channel_id || dbConfig.updates_channel_id || dbConfig.lifecycle_channel_id || dbConfig.command_prefix)),
       api_limited: channels.length === 0 && roles.length === 0 // Indicate if we're showing fallback data
     };
-    
+
   } catch (error) {
     console.error('Error fetching guild config:', error);
     throw error;
@@ -2874,9 +2846,9 @@ app.post('/api/guild/:guildId/verification', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
     let config = req.body;
-    
+
     console.log(`Saving verification config for guild ${guildId}:`, config);
-    
+
     // Normalize field names for database consistency
     const normalizedConfig = {
       organization: config.organization || config.requiredOrg || null,
@@ -2884,7 +2856,7 @@ app.post('/api/guild/:guildId/verification', requireAuth, async (req, res) => {
       log_channel: config.logChannel || config.log_channel || config.verificationChannel || null,
       enable_verification: config.enable_verification !== undefined ? config.enable_verification : true
     };
-    
+
     // Handle role creation if "create-new" is selected
     if (normalizedConfig.verified_role_name === 'create-new') {
       try {
@@ -2901,10 +2873,10 @@ app.post('/api/guild/:guildId/verification', requireAuth, async (req, res) => {
         return res.status(500).json({ error: 'Failed to create verification role' });
       }
     }
-    
+
     // Save to database using Python script
     const result = await executePythonScript('save_verification', guildId, normalizedConfig);
-    
+
     if (result.success) {
       res.json({ 
         success: true, 
@@ -2924,19 +2896,19 @@ app.post('/api/guild/:guildId/monitoring', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
     let config = req.body;
-    
+
     console.log(`Saving monitoring config for guild ${guildId}:`, config);
-    
+
     // Normalize field names for database consistency
     const normalizedConfig = {
       updates_channel: config.updatesChannel || config.updates_channel || null,
       lifecycle_channel: config.lifecycleChannel || config.lifecycle_channel || null,
       enable_monitoring: config.enable_monitoring !== undefined ? config.enable_monitoring : config.enableMonitoring !== undefined ? config.enableMonitoring : true
     };
-    
+
     // Save to database using Python script
     const result = await executePythonScript('save_monitoring', guildId, normalizedConfig);
-    
+
     if (result.success) {
       res.json({ 
         success: true, 
@@ -2956,19 +2928,19 @@ app.post('/api/guild/:guildId/logging', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
     let config = req.body;
-    
+
     console.log(`Saving logging config for guild ${guildId}:`, config);
-    
+
     // Normalize field names for database consistency
     const normalizedConfig = {
       log_channel: config.logChannel || config.log_channel || null,
       command_prefix: config.commandPrefix || config.command_prefix || '!',
       enable_logging: config.enableLogging !== undefined ? config.enableLogging : config.enable_logging !== undefined ? config.enable_logging : true
     };
-    
+
     // Save to database using Python script
     const result = await executePythonScript('save_logging', guildId, normalizedConfig);
-    
+
     if (result.success) {
       res.json({ 
         success: true, 
@@ -2989,9 +2961,9 @@ app.post('/api/guild/:guildId/config', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
     let config = req.body;
-    
+
     console.log(`Saving complete configuration for guild ${guildId}:`, config);
-    
+
     // Normalize all field names to match database schema
     const normalizedConfig = {
       organization: config.organization || null,
@@ -3004,7 +2976,7 @@ app.post('/api/guild/:guildId/config', requireAuth, async (req, res) => {
       enable_monitoring: config.enable_monitoring !== false,
       enable_logging: config.enable_logging !== false
     };
-    
+
     // Handle role creation if "create-new" is selected
     if (normalizedConfig.verified_role_name === 'create-new') {
       try {
@@ -3021,10 +2993,10 @@ app.post('/api/guild/:guildId/config', requireAuth, async (req, res) => {
         return res.status(500).json({ error: 'Error creating verification role' });
       }
     }
-    
+
     // Save complete configuration to database using Python script
     const result = await executePythonScript('save_complete_config', guildId, normalizedConfig);
-    
+
     if (result.success) {
       res.json({ 
         success: true, 
@@ -3050,9 +3022,9 @@ app.post('/api/guild/:guildId/config', requireAuth, async (req, res) => {
 app.post('/api/guild/:guildId/reset', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
-    
+
     console.log(`Resetting all configuration for guild ${guildId}`);
-    
+
     // Verify user has access to this guild
     let hasAccess = false;
     try {
@@ -3063,14 +3035,14 @@ app.post('/api/guild/:guildId/reset', requireAuth, async (req, res) => {
       const botInGuild = await checkBotInGuild(guildId);
       hasAccess = botInGuild && req.user;
     }
-    
+
     if (!hasAccess) {
       return res.status(403).json({ error: 'No access to this guild or bot not present' });
     }
-    
+
     // Reset guild configuration in database
     const result = await executePythonScript('reset_config', guildId);
-    
+
     if (result.success) {
       res.json({ 
         success: true, 
@@ -3089,13 +3061,13 @@ app.post('/api/guild/:guildId/reset', requireAuth, async (req, res) => {
 app.get('/api/guild/:guildId/config', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
-    
+
     console.log(`Getting complete config for guild ${guildId}`);
-    
+
     // Use cached guild verification to reduce API calls
     const cacheKey = `guild_access_${req.user.id}_${guildId}`;
     let hasAccess = false;
-    
+
     if (requestCache.has(cacheKey)) {
       const cached = requestCache.get(cacheKey);
       if (Date.now() - cached.timestamp < CACHE_DURATION) {
@@ -3105,7 +3077,7 @@ app.get('/api/guild/:guildId/config', requireAuth, async (req, res) => {
         requestCache.delete(cacheKey);
       }
     }
-    
+
     if (!hasAccess) {
       try {
         const userGuilds = await fetchWithRateLimit(
@@ -3117,7 +3089,7 @@ app.get('/api/guild/:guildId/config', requireAuth, async (req, res) => {
           },
           `user_guilds_${req.user.id}`
         );
-        
+
         const guild = userGuilds?.find(g => g.id === guildId && ((g.permissions & 0x20) === 0x20 || (g.permissions & 0x8) === 0x8));
         hasAccess = !!guild;
       } catch (authError) {
@@ -3125,21 +3097,21 @@ app.get('/api/guild/:guildId/config', requireAuth, async (req, res) => {
         const botInGuild = await checkBotInGuild(guildId);
         hasAccess = botInGuild && req.user;
       }
-      
+
       // Cache the access result
       requestCache.set(cacheKey, {
         data: hasAccess,
         timestamp: Date.now()
       });
     }
-    
+
     if (!hasAccess) {
       return res.status(403).json({ error: 'No access to this guild or bot not present' });
     }
-    
+
     // Get complete configuration using bot token (more reliable)
     const config = await getBotGuildConfig(guildId, req.user.accessToken);
-    
+
     res.json({ 
       success: true, 
       config: config
@@ -3150,16 +3122,14 @@ app.get('/api/guild/:guildId/config', requireAuth, async (req, res) => {
   }
 });
 
-
-
 app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
-    
+
     // Use cached guild verification to reduce API calls
     const cacheKey = `guild_access_${req.user.id}_${guildId}`;
     let hasAccess = false;
-    
+
     if (requestCache.has(cacheKey)) {
       const cached = requestCache.get(cacheKey);
       if (Date.now() - cached.timestamp < CACHE_DURATION) {
@@ -3169,7 +3139,7 @@ app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
         requestCache.delete(cacheKey);
       }
     }
-    
+
     if (!hasAccess) {
       try {
         const userGuilds = await fetchWithRateLimit(
@@ -3181,28 +3151,28 @@ app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
           },
           `user_guilds_${req.user.id}`
         );
-        
+
         hasAccess = userGuilds?.some(guild => guild.id === guildId && ((guild.permissions & 0x20) === 0x20 || (guild.permissions & 0x8) === 0x8));
       } catch (authError) {
         const botInGuild = await checkBotInGuild(guildId);
         hasAccess = botInGuild && req.user;
       }
-      
+
       // Cache the access result
       requestCache.set(cacheKey, {
         data: hasAccess,
         timestamp: Date.now()
       });
     }
-    
+
     if (!hasAccess) {
       return res.status(403).json({ error: 'Access denied to this guild' });
     }
-    
+
     // Get cached guild configuration to avoid duplicate calls
     const configCacheKey = `guild_config_${guildId}`;
     let guildData;
-    
+
     if (requestCache.has(configCacheKey)) {
       const cached = requestCache.get(configCacheKey);
       if (Date.now() - cached.timestamp < CACHE_DURATION) {
@@ -3217,9 +3187,9 @@ app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
       guildData = await getBotGuildConfig(guildId, req.user.accessToken);
       requestCache.set(configCacheKey, { data: guildData, timestamp: Date.now() });
     }
-    
+
     res.json(guildData.channels);
-    
+
   } catch (error) {
     console.error('Error fetching guild channels:', error);
     res.status(500).json({ error: 'Failed to fetch channels' });
@@ -3230,7 +3200,7 @@ app.get('/api/guild/:guildId/channels', requireAuth, async (req, res) => {
 app.get('/api/guild/:guildId/roles', requireAuth, async (req, res) => {
   try {
     const { guildId } = req.params;
-    
+
     // Try to check user access, but handle token expiration gracefully
     let hasAccess = false;
     try {
@@ -3241,15 +3211,15 @@ app.get('/api/guild/:guildId/roles', requireAuth, async (req, res) => {
       const botInGuild = await checkBotInGuild(guildId);
       hasAccess = botInGuild && req.user;
     }
-    
+
     if (!hasAccess) {
       return res.status(403).json({ error: 'Access denied to this guild' });
     }
-    
+
     // Get complete guild data and extract roles
     const guildData = await getBotGuildConfig(guildId, req.user.accessToken);
     res.json(guildData.roles);
-    
+
   } catch (error) {
     console.error('Error fetching guild roles:', error);
     res.status(500).json({ error: 'Failed to fetch roles' });
@@ -3260,25 +3230,25 @@ app.get('/api/guild/:guildId/roles', requireAuth, async (req, res) => {
 app.use((err, req, res, next) => {
   console.error('Server Error:', err);
   console.error('Error Stack:', err.stack);
-  
+
   // Handle different types of errors
   if (err.name === 'ValidationError') {
     return res.status(400).json({ error: 'Invalid request data' });
   }
-  
+
   if (err.name === 'UnauthorizedError') {
     return res.status(401).json({ error: 'Authentication required' });
   }
-  
+
   if (err.code === 'ECONNREFUSED' || err.code === 'ENOTFOUND') {
     return res.status(503).json({ error: 'Service temporarily unavailable' });
   }
-  
+
   // Handle Discord API rate limits
   if (err.status === 429) {
     return res.status(429).json({ error: 'Rate limited, please try again later' });
   }
-  
+
   // Default error response
   res.status(500).json({ 
     error: 'Internal server error',
@@ -3301,7 +3271,7 @@ function initializeDemoLootbox() {
       (guild_id, name, description, cost_currency, cost_amount, max_daily_opens, enabled, created_by) 
       VALUES (1, 'CARTEL Elite Case', 'Stake.com Premium Gambling Experience', 'primary_currency', 0.001, 10, 1, 1)
     `);
-    
+
     // Create demo prizes with Stake.com style
     const prizes = [
       {name: 'Bronze Multiplier', description: '2x Stake Bonus', rarity: 'common', type: 'currency', value: '{"amount": 100, "currency": "coins"}'},
@@ -3311,7 +3281,7 @@ function initializeDemoLootbox() {
       {name: 'Platinum Jackpot', description: '100x Stake Bonus', rarity: 'legendary', type: 'currency', value: '{"amount": 0.01, "currency": "btc"}'},
       {name: 'Ultimate Jackpot', description: 'MEGA WIN - 1000x', rarity: 'mythic', type: 'currency', value: '{"amount": 0.1, "currency": "btc"}'}
     ];
-    
+
     prizes.forEach(prize => {
       lootboxDb.run(`
         INSERT OR IGNORE INTO lootbox_prizes 
@@ -3359,7 +3329,7 @@ app.get('/lootbox-admin', requireAuth, requireBotManager, (req, res) => {
 // Get user lootbox data (public for demo)
 app.get('/api/lootbox/user-data', (req, res) => {
   const { guild_id, user_id } = req.query;
-  
+
   const userData = {
     balance: '0.00100000 BTC',
     daily_opens: Math.floor(Math.random() * 3),
@@ -3369,14 +3339,14 @@ app.get('/api/lootbox/user-data', (req, res) => {
     legendary_items: Math.floor(Math.random() * 3),
     mythic_items: Math.floor(Math.random() * 2)
   };
-  
+
   res.json(userData);
 });
 
 // Open lootbox endpoint (public for demo)
 app.post('/api/lootbox/open', async (req, res) => {
   const { guild_id, user_id, lootbox_id } = req.body;
-  
+
   try {
     // Get all prizes for this lootbox
     const prizes = await new Promise((resolve, reject) => {
@@ -3388,7 +3358,7 @@ app.post('/api/lootbox/open', async (req, res) => {
         else resolve(rows);
       });
     });
-    
+
     // Weighted random selection based on rarity
     const rarityWeights = {
       'common': 60.0,
@@ -3398,7 +3368,7 @@ app.post('/api/lootbox/open', async (req, res) => {
       'legendary': 0.9,
       'mythic': 0.1
     };
-    
+
     // Create weighted array
     const weightedPrizes = [];
     prizes.forEach(prize => {
@@ -3407,10 +3377,10 @@ app.post('/api/lootbox/open', async (req, res) => {
         weightedPrizes.push(prize);
       }
     });
-    
+
     // Select random prize
     const selectedPrize = weightedPrizes[Math.floor(Math.random() * weightedPrizes.length)];
-    
+
     // Parse prize value
     let prizeValue = {};
     try {
@@ -3418,7 +3388,7 @@ app.post('/api/lootbox/open', async (req, res) => {
     } catch (e) {
       prizeValue = {};
     }
-    
+
     // Create result data
     const result = {
       success: true,
@@ -3445,7 +3415,7 @@ app.post('/api/lootbox/open', async (req, res) => {
         reel_items: 50
       }
     };
-    
+
     console.log('Lootbox opened:', {
       user_id,
       guild_id,
@@ -3453,9 +3423,9 @@ app.post('/api/lootbox/open', async (req, res) => {
       prize: selectedPrize.name,
       rarity: selectedPrize.rarity
     });
-    
+
     res.json(result);
-    
+
   } catch (error) {
     console.error('Error opening lootbox:', error);
     res.status(500).json({ 
@@ -3519,7 +3489,7 @@ app.get('/api/lootbox-admin/lootboxes', requireAuth, requireBotManager, async (r
 app.post('/api/lootbox-admin/lootboxes', requireAuth, requireBotManager, async (req, res) => {
   try {
     const { name, description, cost_currency, cost_amount, max_daily_opens, custom_image_url } = req.body;
-    
+
     await new Promise((resolve, reject) => {
       lootboxDb.run(`
         INSERT INTO lootbox_configs 
@@ -3530,7 +3500,7 @@ app.post('/api/lootbox-admin/lootboxes', requireAuth, requireBotManager, async (
         else resolve();
       });
     });
-    
+
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -3554,7 +3524,7 @@ app.get('/api/lootbox-admin/prizes', requireAuth, requireBotManager, async (req,
 app.post('/api/lootbox-admin/prizes', requireAuth, requireBotManager, async (req, res) => {
   try {
     const { lootbox_id, name, description, rarity, prize_type, prize_value } = req.body;
-    
+
     await new Promise((resolve, reject) => {
       lootboxDb.run(`
         INSERT INTO lootbox_prizes 
@@ -3565,7 +3535,7 @@ app.post('/api/lootbox-admin/prizes', requireAuth, requireBotManager, async (req
         else resolve();
       });
     });
-    
+
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -3616,20 +3586,20 @@ const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Local access: http://localhost:${PORT}`);
   console.log(`Server bound to: 0.0.0.0:${PORT}`);
   console.log(`External connectivity: ${process.env.REPLIT_DEV_DOMAIN ? 'enabled' : 'localhost only'}`);
-  
+
   // Initialize lootbox database tables
   const { initializeLootboxDatabase } = require('./utils/lootbox_database_setup');
   initializeLootboxDatabase();
-  
+
   console.log('🎰 STAKE.COM STYLE LOOTBOX SYSTEM INITIALIZED 🎰');
   console.log('🚀 CARTEL ELITE CASES READY FOR PREMIUM GAMBLING 🚀');
-  
+
   // Discord bots are managed by Replit Workflows for deployment stability
   if (process.env.NODE_ENV === 'production') {
     console.log('🚀 Discord bots managed by Replit Workflows for maximum deployment stability');
     console.log('🎯 Web server running - Discord services handled separately');
   }
-  
+
   // Force port binding confirmation
   const address = server.address();
   console.log(`Server address confirmed: ${JSON.stringify(address)}`);
