@@ -1152,23 +1152,14 @@ async def on_ready():
     except Exception as e:
         logger.warning(f"Could not load guild configurations: {e}")
 
-    # Create a periodic status enforcer task
+    # Create an aggressive status enforcer task
     if not hasattr(bot, 'status_enforcer_started'):
         bot.status_enforcer_started = True
-        async def status_enforcer():
-            """Enforce DND status every 30 seconds"""
+        async def aggressive_status_enforcer():
+            """Aggressively enforce DND status every 5 seconds"""
             while True:
                 try:
-                    await asyncio.sleep(10)
-                    # Cycle through activity types to force refresh
-                    await bot.change_presence(
-                        status=discord.Status.dnd,
-                        activity=discord.Activity(
-                            type=discord.ActivityType.playing,
-                            name="discord.gg/cartel"
-                        )
-                    )
-                    await asyncio.sleep(2)
+                    # Immediate DND enforcement
                     await bot.change_presence(
                         status=discord.Status.dnd,
                         activity=discord.Activity(
@@ -1176,13 +1167,15 @@ async def on_ready():
                             name="discord.gg/cartel"
                         )
                     )
-                    logger.info("🔴 STATUS ENFORCED: DND (red) watching discord.gg/cartel")
+                    logger.info("🔴 AGGRESSIVE ENFORCEMENT: DND (red) watching discord.gg/cartel")
+                    await asyncio.sleep(5)  # Enforce every 5 seconds
                 except Exception as e:
-                    logger.error(f"Status enforcer error: {e}")
+                    logger.error(f"Aggressive status enforcer error: {e}")
+                    await asyncio.sleep(5)
         
-        # Start the status enforcer task
-        asyncio.create_task(status_enforcer())
-        logger.info("🔴 Started status enforcer task")
+        # Start the aggressive status enforcer task
+        asyncio.create_task(aggressive_status_enforcer())
+        logger.info("🔴 Started AGGRESSIVE status enforcer task (5 second intervals)")
 
     # Setup shutdown handlers
     setup_shutdown_handler()
