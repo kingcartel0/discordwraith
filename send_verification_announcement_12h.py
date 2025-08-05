@@ -154,6 +154,9 @@ async def run_verification_announcements():
                     inline=False
                 )
 
+                # Add the large image
+                embed.set_image(url="https://i.ibb.co/5gTFtxtg/0gang.png")
+
                 embed.set_footer(
                     text="CARTEL"
                 )
