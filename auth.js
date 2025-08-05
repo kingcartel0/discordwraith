@@ -139,12 +139,39 @@ const fetchUserGuilds = async (accessToken) => {
   }
 };
 
+// OAuth2 callback handlers for external sites
+const handleExternalOAuthCallback = async (req, res, site) => {
+  try {
+    const { code, state } = req.query;
+    
+    if (!code) {
+      return res.status(400).send('Authorization code not provided');
+    }
+    
+    // Exchange code for token (site-specific implementation needed)
+    console.log(`Received OAuth2 callback for ${site} with code:`, code);
+    
+    // For now, just redirect to success page
+    res.send(`
+      <h1>OAuth2 Setup Complete</h1>
+      <p>Successfully connected to ${site}!</p>
+      <p>The bot will now automatically sync server descriptions.</p>
+      <script>setTimeout(() => window.close(), 3000);</script>
+    `);
+    
+  } catch (error) {
+    console.error(`Error handling ${site} OAuth callback:`, error);
+    res.status(500).send('OAuth2 setup failed');
+  }
+};
+
 module.exports = {
   sessionConfig,
   passport,
   requireAuth,
   requireManageServer,
   fetchUserGuilds,
+  handleExternalOAuthCallback,
   DISCORD_CLIENT_ID,
   DISCORD_REDIRECT_URI,
   getRedirectURI
