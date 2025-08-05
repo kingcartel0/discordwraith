@@ -31,84 +31,84 @@ class ServerDescriptionRotator:
         self.current_language_index = 0
         
         # Base message to translate
-        self.base_message = "Exclusive Community"
+        self.base_message = "Exclusive Community — All new members receive 1 month of Nitro."
         
         # Translated messages in different languages
         self.translated_messages = [
             {
                 "language": "English",
                 "code": "EN",
-                "message": "Exclusive Community"
+                "message": "Exclusive Community — All new members receive 1 month of Nitro."
             },
             {
                 "language": "Spanish",
                 "code": "ES", 
-                "message": "Comunidad Exclusiva"
+                "message": "Comunidad Exclusiva — Todos los nuevos miembros reciben 1 mes de Nitro."
             },
             {
                 "language": "French",
                 "code": "FR",
-                "message": "Communauté Exclusive"
+                "message": "Communauté Exclusive — Tous les nouveaux membres reçoivent 1 mois de Nitro."
             },
             {
                 "language": "German", 
                 "code": "DE",
-                "message": "Exklusive Gemeinschaft"
+                "message": "Exklusive Gemeinschaft — Alle neuen Mitglieder erhalten 1 Monat Nitro."
             },
             {
                 "language": "Italian",
                 "code": "IT",
-                "message": "Comunità Esclusiva"
+                "message": "Comunità Esclusiva — Tutti i nuovi membri ricevono 1 mese di Nitro."
             },
             {
                 "language": "Portuguese",
                 "code": "PT",
-                "message": "Comunidade Exclusiva"
+                "message": "Comunidade Exclusiva — Todos os novos membros recebem 1 mês de Nitro."
             },
             {
                 "language": "Russian",
                 "code": "RU", 
-                "message": "Эксклюзивное Сообщество"
+                "message": "Эксклюзивное Сообщество — Все новые участники получают 1 месяц Nitro."
             },
             {
                 "language": "Chinese",
                 "code": "ZH",
-                "message": "专属社区"
+                "message": "专属社区 — 所有新成员都可获得1个月的Nitro。"
             },
             {
                 "language": "Japanese",
                 "code": "JP",
-                "message": "エクスクルーシブコミュニティ"
+                "message": "エクスクルーシブコミュニティ — 新メンバー全員に1ヶ月のNitroをプレゼント。"
             },
             {
                 "language": "Korean",
                 "code": "KR",
-                "message": "독점 커뮤니티"
+                "message": "독점 커뮤니티 — 모든 신규 회원은 1개월 Nitro를 받습니다."
             },
             {
                 "language": "Arabic",
                 "code": "AR",
-                "message": "مجتمع حصري"
+                "message": "مجتمع حصري — جميع الأعضاء الجدد يحصلون على شهر من Nitro."
             },
             {
                 "language": "Dutch",
                 "code": "NL",
-                "message": "Exclusieve Gemeenschap"
+                "message": "Exclusieve Gemeenschap — Alle nieuwe leden krijgen 1 maand Nitro."
             },
             {
                 "language": "Swedish",
                 "code": "SE",
-                "message": "Exklusiv Gemenskap"
+                "message": "Exklusiv Gemenskap — Alla nya medlemmar får 1 månads Nitro."
             },
             {
                 "language": "Norwegian",
                 "code": "NO",
-                "message": "Eksklusivt Fellesskap"
+                "message": "Eksklusivt Fellesskap — Alle nye medlemmer får 1 måned med Nitro."
             },
             {
                 "language": "Turkish",
                 "code": "TR",
-                "message": "Özel Topluluk"
+                "message": "Özel Topluluk — Tüm yeni üyeler 1 ay Nitro alır."
             }
         ]
         
