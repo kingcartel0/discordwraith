@@ -158,7 +158,7 @@ async def run_verification_announcements():
                 embed.set_image(url="https://i.ibb.co/5gTFtxtg/0gang.png")
 
                 # Set the new thumbnail
-                embed.set_thumbnail(url="https://i.ibb.co/wZdw1q95/neongreen.png")
+                embed.set_thumbnail(url="https://i.ibb.co/Q3J5YYTV/0000dawg-removebg-preview.png")
 
                 embed.set_footer(
                     text="CARTEL"
