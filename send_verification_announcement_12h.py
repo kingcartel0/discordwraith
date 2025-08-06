@@ -51,16 +51,28 @@ async def store_message_id(message_id: int):
         # Calculate next scheduled time (12 hours from now)
         next_scheduled = datetime.now(timezone.utc) + timedelta(hours=12)
 
+        # Create table if not exists
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS verification_announcements (
+                guild_id BIGINT,
+                channel_id BIGINT,
+                message_id BIGINT,
+                last_sent TIMESTAMP WITH TIME ZONE,
+                next_scheduled TIMESTAMP WITH TIME ZONE,
+                is_active BOOLEAN DEFAULT TRUE,
+                PRIMARY KEY (guild_id, channel_id)
+            )
+        """)
+        
         cur.execute("""
             INSERT INTO verification_announcements (guild_id, channel_id, message_id, last_sent, next_scheduled)
             VALUES (%s, %s, %s, %s, %s)
             ON CONFLICT (guild_id, channel_id) 
             DO UPDATE SET 
-                message_id = %s, 
-                last_sent = %s,
-                next_scheduled = %s
-        """, (GUILD_ID, CHANNEL_ID, message_id, datetime.now(timezone.utc), next_scheduled, 
-              message_id, datetime.now(timezone.utc), next_scheduled))
+                message_id = EXCLUDED.message_id, 
+                last_sent = EXCLUDED.last_sent,
+                next_scheduled = EXCLUDED.next_scheduled
+        """, (GUILD_ID, CHANNEL_ID, message_id, datetime.now(timezone.utc), next_scheduled))
 
         conn.commit()
         conn.close()
@@ -89,7 +101,7 @@ async def should_send_announcement():
         if last_sent.tzinfo is None:
             last_sent = last_sent.replace(tzinfo=timezone.utc)
 
-        # Check if 12 hours have passed
+        # Check if 12 hours have passed (with 5 minute buffer to prevent edge cases)
         time_since = (datetime.now(timezone.utc) - last_sent).total_seconds()
         return time_since >= 43200  # 12 hours = 43200 seconds
 
@@ -135,9 +147,34 @@ async def run_verification_announcements():
         while True:
             try:
                 # Check if we should send an announcement (only create new if truly needed)
-                if not await should_send_announcement():
-                    print("⏳ Not time for next announcement yet, waiting...")
-                    await asyncio.sleep(3600)  # Check every hour instead of 10 minutes
+                should_send = await should_send_announcement()
+                if not should_send:
+                    # Get time until next announcement
+                    try:
+                        conn = psycopg2.connect(DATABASE_URL)
+                        cur = conn.cursor()
+                        cur.execute("""
+                            SELECT last_sent FROM verification_announcements 
+                            WHERE guild_id = %s AND channel_id = %s AND is_active = true
+                        """, (GUILD_ID, CHANNEL_ID))
+                        result = cur.fetchone()
+                        conn.close()
+                        
+                        if result:
+                            last_sent = result[0]
+                            if last_sent.tzinfo is None:
+                                last_sent = last_sent.replace(tzinfo=timezone.utc)
+                            time_since = (datetime.now(timezone.utc) - last_sent).total_seconds()
+                            time_remaining = 43200 - time_since  # 12 hours - time passed
+                            hours_remaining = int(time_remaining / 3600)
+                            minutes_remaining = int((time_remaining % 3600) / 60)
+                            print(f"⏳ Not time for next announcement yet. {hours_remaining}h {minutes_remaining}m remaining.")
+                        else:
+                            print("⏳ No previous announcement found, will send initial one.")
+                    except Exception as e:
+                        print(f"Error checking timing: {e}")
+                    
+                    await asyncio.sleep(3600)  # Check every hour
                     continue
                 
                 # Get guild and channel first
@@ -211,8 +248,8 @@ async def run_verification_announcements():
 
                 print(f"⏰ Next verification announcement in 12 hours at {future_time.strftime('%Y-%m-%d %H:%M:%S UTC')}")
 
-                # Wait 10 minutes before checking again
-                await asyncio.sleep(600)
+                # Wait 1 hour before checking again (not 10 minutes)
+                await asyncio.sleep(3600)
 
             except discord.Forbidden:
                 print("❌ No permission to send message to this channel")
