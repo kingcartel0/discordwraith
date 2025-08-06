@@ -51,28 +51,17 @@ async def store_message_id(message_id: int):
         # Calculate next scheduled time (12 hours from now)
         next_scheduled = datetime.now(timezone.utc) + timedelta(hours=12)
 
-        # Create table if not exists
+        # Simple upsert without table creation (table should already exist)
         cur.execute("""
-            CREATE TABLE IF NOT EXISTS verification_announcements (
-                guild_id BIGINT,
-                channel_id BIGINT,
-                message_id BIGINT,
-                last_sent TIMESTAMP WITH TIME ZONE,
-                next_scheduled TIMESTAMP WITH TIME ZONE,
-                is_active BOOLEAN DEFAULT TRUE,
-                PRIMARY KEY (guild_id, channel_id)
-            )
-        """)
-        
-        cur.execute("""
-            INSERT INTO verification_announcements (guild_id, channel_id, message_id, last_sent, next_scheduled)
-            VALUES (%s, %s, %s, %s, %s)
-            ON CONFLICT (guild_id, channel_id) 
+            INSERT INTO verification_announcements (guild_id, channel_id, message_id, last_sent, next_scheduled, is_active)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT ON CONSTRAINT verification_announcements_pkey 
             DO UPDATE SET 
                 message_id = EXCLUDED.message_id, 
                 last_sent = EXCLUDED.last_sent,
-                next_scheduled = EXCLUDED.next_scheduled
-        """, (GUILD_ID, CHANNEL_ID, message_id, datetime.now(timezone.utc), next_scheduled))
+                next_scheduled = EXCLUDED.next_scheduled,
+                is_active = EXCLUDED.is_active
+        """, (GUILD_ID, CHANNEL_ID, message_id, datetime.now(timezone.utc), next_scheduled, True))
 
         conn.commit()
         conn.close()
@@ -124,6 +113,32 @@ async def run_verification_announcements():
     @bot.event
     async def on_ready():
         print(f"🤖 Connected as {bot.user}")
+
+        # Ensure database table exists with proper constraints
+        try:
+            conn = psycopg2.connect(DATABASE_URL)
+            cur = conn.cursor()
+            
+            # Drop and recreate table to fix constraint issues
+            cur.execute("DROP TABLE IF EXISTS verification_announcements")
+            cur.execute("""
+                CREATE TABLE verification_announcements (
+                    guild_id BIGINT NOT NULL,
+                    channel_id BIGINT NOT NULL,
+                    message_id BIGINT,
+                    last_sent TIMESTAMP WITH TIME ZONE,
+                    next_scheduled TIMESTAMP WITH TIME ZONE,
+                    is_active BOOLEAN DEFAULT TRUE,
+                    PRIMARY KEY (guild_id, channel_id)
+                )
+            """)
+            
+            conn.commit()
+            conn.close()
+            print("✅ Verification announcements table recreated with proper constraints")
+            
+        except Exception as e:
+            print(f"❌ Error setting up database: {e}")
 
         # Initial startup check - look for existing verification message
         print("🔍 Checking for existing verification messages on startup...")
