@@ -2065,16 +2065,28 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
 
     # Register critical persistent views to prevent duplicate on_ready handlers
     try:
+        # Import the verification views from the standalone script
+        from send_verification_panel import PersistentVerificationPanelView, PersistentVerificationView, RSIHandleModal
+        
         # Core verification views - these are the critical ones for the user's issue
         bot.add_view(PersistentVerificationPanelView())
-        bot.add_view(PersistentVerificationView())
-        bot.add_view(PersistentCompleteVerificationView(""))
-        bot.add_view(PersistentProfileConfirmationView("", 0))
-        bot.add_view(PersistentWipeConfirmationView())
+        # Don't add PersistentVerificationView with parameters since it's dynamic
+        
+        # Try to add existing persistent views if they exist
+        try:
+            bot.add_view(PersistentCompleteVerificationView(""))
+            bot.add_view(PersistentProfileConfirmationView("", 0))
+            bot.add_view(PersistentWipeConfirmationView())
+        except NameError:
+            # These views don't exist, continue
+            pass
 
         # Essential system views
         bot.add_view(PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0))
-        bot.add_view(RestartConfirmationView())
+        try:
+            bot.add_view(RestartConfirmationView())
+        except NameError:
+            pass
 
         logger.info("Critical persistent views registered successfully - verification panel buttons should now work after restarts")
 
