@@ -2232,10 +2232,22 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         bot.add_view(StarCitizenVerificationPanelView())
         
         # Import and register working verification views
-        from send_new_verification_panel import WorkingVerificationPanelView, WorkingVerificationView, WorkingRSIModal
-        bot.add_view(WorkingVerificationPanelView())
+        try:
+            from send_new_verification_panel import WorkingVerificationPanelView, WorkingVerificationView, WorkingRSIModal
+            bot.add_view(WorkingVerificationPanelView())
+            logger.info("✅ Working verification panel view registered")
+        except Exception as import_error:
+            logger.error(f"Failed to import working verification views: {import_error}")
         
-        logger.info("✅ Star Citizen verification panel views registered (both old and new)")
+        # Import and register fixed verification views
+        try:
+            from fix_verification_buttons import FixedVerificationPanelView
+            bot.add_view(FixedVerificationPanelView())
+            logger.info("✅ Fixed verification panel view registered")
+        except Exception as import_error:
+            logger.error(f"Failed to import fixed verification views: {import_error}")
+        
+        logger.info("✅ Star Citizen verification panel views registered")
         
         # Try to add existing persistent views if they exist
         try:
