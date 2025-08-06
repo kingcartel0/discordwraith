@@ -25,21 +25,21 @@ async def get_stored_message_id():
     try:
         conn = psycopg2.connect(DATABASE_URL)
         cur = conn.cursor()
-        
+
         cur.execute("""
             SELECT message_id FROM verification_announcements 
             WHERE guild_id = %s AND channel_id = %s AND is_active = true
         """, (GUILD_ID, CHANNEL_ID))
-        
+
         result = cur.fetchone()
         conn.close()
-        
+
         if result:
             return result[0]
-        
+
     except Exception as e:
         print(f"❌ Error getting stored message ID: {e}")
-    
+
     return None
 
 async def store_message_id(message_id: int):
@@ -47,10 +47,10 @@ async def store_message_id(message_id: int):
     try:
         conn = psycopg2.connect(DATABASE_URL)
         cur = conn.cursor()
-        
+
         # Calculate next scheduled time (12 hours from now)
         next_scheduled = datetime.now(timezone.utc) + timedelta(hours=12)
-        
+
         cur.execute("""
             INSERT INTO verification_announcements (guild_id, channel_id, message_id, last_sent, next_scheduled)
             VALUES (%s, %s, %s, %s, %s)
@@ -61,10 +61,10 @@ async def store_message_id(message_id: int):
                 next_scheduled = %s
         """, (GUILD_ID, CHANNEL_ID, message_id, datetime.now(timezone.utc), next_scheduled, 
               message_id, datetime.now(timezone.utc), next_scheduled))
-        
+
         conn.commit()
         conn.close()
-        
+
     except Exception as e:
         print(f"❌ Error storing message ID: {e}")
 
@@ -73,26 +73,26 @@ async def should_send_announcement():
     try:
         conn = psycopg2.connect(DATABASE_URL)
         cur = conn.cursor()
-        
+
         cur.execute("""
             SELECT last_sent FROM verification_announcements 
             WHERE guild_id = %s AND channel_id = %s AND is_active = true
         """, (GUILD_ID, CHANNEL_ID))
-        
+
         result = cur.fetchone()
         conn.close()
-        
+
         if not result:
             return True  # No record exists, send first announcement
-        
+
         last_sent = result[0]
         if last_sent.tzinfo is None:
             last_sent = last_sent.replace(tzinfo=timezone.utc)
-        
+
         # Check if 12 hours have passed
         time_since = (datetime.now(timezone.utc) - last_sent).total_seconds()
         return time_since >= 43200  # 12 hours = 43200 seconds
-        
+
     except Exception as e:
         print(f"❌ Error checking announcement timing: {e}")
         return True  # Default to sending if there's an error
@@ -156,9 +156,9 @@ async def run_verification_announcements():
 
                 # Add the large image
                 embed.set_image(url="https://i.ibb.co/5gTFtxtg/0gang.png")
-                
-                # Add the thumbnail
-                embed.set_thumbnail(url="https://i.ibb.co/CKV4ntvt/neongreen.png")
+
+                # Set the new thumbnail
+                embed.set_thumbnail(url="https://i.ibb.co/wZdw1q95/neongreen.png")
 
                 embed.set_footer(
                     text="CARTEL"
@@ -166,17 +166,17 @@ async def run_verification_announcements():
 
                 # Get stored message ID and try to edit existing message
                 stored_message_id = await get_stored_message_id()
-                
+
                 if stored_message_id:
                     try:
                         message = await channel.fetch_message(stored_message_id)
                         # Edit the existing message
                         await message.edit(content="@everyone", embed=embed)
                         print(f"✅ Updated existing verification embed (Message ID: {message.id})")
-                        
+
                         # Update the database with new timestamp
                         await store_message_id(message.id)
-                        
+
                     except (discord.NotFound, discord.Forbidden):
                         # Message doesn't exist or can't access it, create new one
                         message = await channel.send("@everyone", embed=embed)
