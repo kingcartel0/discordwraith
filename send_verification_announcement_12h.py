@@ -113,26 +113,47 @@ async def run_verification_announcements():
     async def on_ready():
         print(f"🤖 Connected as {bot.user}")
 
+        # Initial startup check - look for existing verification message
+        print("🔍 Checking for existing verification messages on startup...")
+        
+        guild = bot.get_guild(GUILD_ID)
+        if guild:
+            channel = guild.get_channel(CHANNEL_ID)
+            if channel:
+                # Look for recent verification messages from this bot
+                async for message in channel.history(limit=10):
+                    if (message.author.id == bot.user.id and 
+                        message.embeds and 
+                        len(message.embeds) > 0 and
+                        "NEXT ROUND OF VERIFICATIONS" in message.embeds[0].title):
+                        
+                        print(f"✅ Found existing verification message {message.id}, will update instead of creating new")
+                        # Store this message ID to prevent creating duplicates
+                        await store_message_id(message.id)
+                        break
+
         while True:
             try:
-                # Check if we should send an announcement
+                # Check if we should send an announcement (only create new if truly needed)
                 if not await should_send_announcement():
                     print("⏳ Not time for next announcement yet, waiting...")
-                    await asyncio.sleep(600)  # Check every 10 minutes
+                    await asyncio.sleep(3600)  # Check every hour instead of 10 minutes
                     continue
-
-                # Get guild and channel
+                
+                # Get guild and channel first
                 guild = bot.get_guild(GUILD_ID)
                 if not guild:
                     print(f"❌ Guild {GUILD_ID} not found")
-                    await asyncio.sleep(300)  # Wait 5 minutes before retry
+                    await asyncio.sleep(600)  # Wait 10 minutes before retry
                     continue
 
                 channel = guild.get_channel(CHANNEL_ID)
                 if not channel:
                     print(f"❌ Channel {CHANNEL_ID} not found")
-                    await asyncio.sleep(300)  # Wait 5 minutes before retry
+                    await asyncio.sleep(600)  # Wait 10 minutes before retry
                     continue
+
+
 
                 print(f"📤 Processing verification embed for {channel.name}")
 
