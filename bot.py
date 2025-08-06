@@ -1260,6 +1260,41 @@ async def on_interaction(interaction: discord.Interaction):
                 logger.warning(f"⚠️ Component interaction without custom_id: {interaction.data}")
                 custom_id = 'unknown'
                 
+                # Handle working verification button specifically
+                if custom_id == 'working_verification_button':
+                    logger.info("🚀 Working verification button pressed - handling manually")
+                    try:
+                        from working_verification_fix import WorkingVerificationModal
+                        await interaction.response.send_modal(WorkingVerificationModal())
+                        logger.info("✅ Working verification modal sent successfully")
+                        return
+                    except Exception as modal_error:
+                        logger.error(f"❌ Error sending working verification modal: {modal_error}")
+                        import traceback
+                        logger.error(f"Full traceback: {traceback.format_exc()}")
+                        try:
+                            # Fallback response
+                            embed = discord.Embed(
+                                title="🚀 Star Citizen Verification",
+                                description="**Please provide your RSI handle (Star Citizen username)**",
+                                color=0x00ff41
+                            )
+                            embed.add_field(
+                                name="Example",
+                                value="If your RSI handle is 'CitizenJohn', just type: CitizenJohn",
+                                inline=False
+                            )
+                            embed.add_field(
+                                name="Next Steps",
+                                value="1. Tell us your RSI handle\n2. We'll verify your profile\n3. Get your verified role automatically",
+                                inline=False
+                            )
+                            await interaction.response.send_message(embed=embed, ephemeral=True)
+                            logger.info("✅ Fallback verification response sent")
+                        except:
+                            pass
+                        return
+                
                 # Handle complete verification button specifically
                 if custom_id == 'complete_start_verification_button':
                     logger.info("🚀 Complete verification button pressed - handling manually")
@@ -1274,6 +1309,37 @@ async def on_interaction(interaction: discord.Interaction):
                         logger.error(f"Full traceback: {traceback.format_exc()}")
                         try:
                             await interaction.response.send_message("❌ Verification system temporarily unavailable. Please try again.", ephemeral=True)
+                        except:
+                            pass
+                        return
+                
+                # Handle manual verification button
+                if custom_id == 'manual_verification_button':
+                    logger.info("🚀 Manual verification button pressed - handling manually")
+                    try:
+                        # Simple working response
+                        embed = discord.Embed(
+                            title="🚀 Star Citizen Verification",
+                            description="**Please provide your RSI handle (Star Citizen username)**",
+                            color=0x00ff41
+                        )
+                        embed.add_field(
+                            name="Example",
+                            value="If your RSI handle is 'CitizenJohn', just type: CitizenJohn",
+                            inline=False
+                        )
+                        embed.add_field(
+                            name="Next Steps",
+                            value="1. Tell us your RSI handle\n2. We'll verify your profile\n3. Get your verified role automatically",
+                            inline=False
+                        )
+                        await interaction.response.send_message(embed=embed, ephemeral=True)
+                        logger.info("✅ Manual verification response sent successfully")
+                        return
+                    except Exception as manual_error:
+                        logger.error(f"❌ Error in manual verification: {manual_error}")
+                        try:
+                            await interaction.response.send_message("❌ Verification error occurred", ephemeral=True)
                         except:
                             pass
                         return
@@ -2379,7 +2445,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
 
         # Import and register working verification view
         try:
-            from working_verification_fix import WorkingVerificationView, VerificationCompletionView
+            from working_verification_fix import WorkingVerificationView, WorkingVerificationModal, VerificationCompletionView
             
             # Register multiple instances for different messages
             for i in range(5):
@@ -2390,6 +2456,50 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             
         except Exception as working_error:
             logger.error(f"Failed to import working verification views: {working_error}")
+            
+        # Also register the manual verification views as fallback
+        try:
+            # Create manual fallback views for verification
+            class ManualVerificationView(discord.ui.View):
+                def __init__(self):
+                    super().__init__(timeout=None)
+
+                @discord.ui.button(
+                    label='🚀 Start Verification',
+                    style=discord.ButtonStyle.primary,
+                    custom_id='manual_verification_button'
+                )
+                async def manual_verification(self, interaction: discord.Interaction, button: discord.ui.Button):
+                    try:
+                        # Simple working response
+                        embed = discord.Embed(
+                            title="🚀 Star Citizen Verification",
+                            description="**Please provide your RSI handle (Star Citizen username)**",
+                            color=0x00ff41
+                        )
+                        embed.add_field(
+                            name="Example",
+                            value="If your RSI handle is 'CitizenJohn', just type: CitizenJohn",
+                            inline=False
+                        )
+                        embed.add_field(
+                            name="Next Steps",
+                            value="1. Tell us your RSI handle\n2. We'll verify your profile\n3. Get your verified role automatically",
+                            inline=False
+                        )
+                        await interaction.response.send_message(embed=embed, ephemeral=True)
+                        logger.info(f"✅ Manual verification response sent to {interaction.user}")
+                    except Exception as e:
+                        logger.error(f"Error in manual verification: {e}")
+            
+            # Register manual verification views as backup
+            for i in range(3):
+                bot.add_view(ManualVerificationView())
+            
+            logger.info("✅ Manual verification views registered as backup")
+            
+        except Exception as manual_error:
+            logger.error(f"Failed to register manual verification views: {manual_error}")
         
         logger.info("✅ Star Citizen verification panel views registered")
         
