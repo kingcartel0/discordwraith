@@ -1790,7 +1790,7 @@ async def on_member_join(member):
             should_deny = await membership_screening_system.process_membership_request(member.guild, member)
             if should_deny:
                 # User was automatically denied and banned
-                logger.info(f"🚫 User {member} automatically denied membership due to screening requirements")
+                logger.info(f"🚫 User {member} automatically denied membership due to screening requirements or discovery mode")
                 return
         except Exception as screening_error:
             logger.error(f"Error in membership screening for {member}: {screening_error}")

@@ -154,6 +154,75 @@ class MembershipScreeningCommands(commands.Cog):
             logger.error(f"Error checking screening status: {e}")
             await interaction.response.send_message("❌ Error retrieving screening status.", ephemeral=True)
     
+    @app_commands.command(name="discovery_protection", description="🔒 Configure discovery mode protection")
+    @app_commands.describe(
+        enabled="Enable automatic banning when discovery is active and apply-to-join is disabled"
+    )
+    async def discovery_protection(self, interaction: discord.Interaction, enabled: bool = True):
+        """Configure discovery mode protection settings"""
+        
+        # Check permissions
+        if not isinstance(interaction.user, discord.Member) or not interaction.user.guild_permissions.administrator:
+            await interaction.response.send_message("❌ You need administrator permissions to configure discovery protection.", ephemeral=True)
+            return
+        
+        try:
+            # Update or create config with discovery protection setting
+            config = await self.screening_system.get_screening_config(interaction.guild.id)
+            if not config:
+                config = {
+                    'enabled': True,
+                    'require_mutual_servers': True,
+                    'require_mutual_friends': False,
+                    'minimum_mutual_servers': 1,
+                    'minimum_mutual_friends': 1,
+                    'whitelist_user_ids': [],
+                    'blacklist_user_ids': [],
+                    'log_channel_id': None,
+                    'discovery_protection_enabled': enabled
+                }
+            else:
+                config['discovery_protection_enabled'] = enabled
+            
+            success = await self.screening_system.enable_screening(interaction.guild.id, config)
+            
+            if success:
+                embed = discord.Embed(
+                    title="🔒 Discovery Protection Configured",
+                    description=f"Discovery mode protection has been {'enabled' if enabled else 'disabled'}.",
+                    color=0x00FF00 if enabled else 0xFF4444
+                )
+                
+                if enabled:
+                    embed.add_field(
+                        name="🛡️ Protection Active",
+                        value="• Users joining during discovery mode will be auto-banned\n"
+                              "• Explanatory DM will be sent before ban\n"
+                              "• All actions logged to configured channel\n"
+                              "• Protects private community status",
+                        inline=False
+                    )
+                else:
+                    embed.add_field(
+                        name="⚠️ Protection Disabled",
+                        value="• Normal membership screening will apply\n"
+                              "• Discovery mode will not trigger auto-bans\n"
+                              "• Server may receive unwanted members",
+                        inline=False
+                    )
+                
+                embed.set_footer(text="CARTEL Discovery Protection System")
+                
+                await interaction.response.send_message(embed=embed)
+                logger.info(f"Discovery protection {'enabled' if enabled else 'disabled'} for guild {interaction.guild.id} by {interaction.user}")
+                
+            else:
+                await interaction.response.send_message("❌ Failed to configure discovery protection. Please try again.", ephemeral=True)
+                
+        except Exception as e:
+            logger.error(f"Error configuring discovery protection: {e}")
+            await interaction.response.send_message("❌ An error occurred while configuring discovery protection.", ephemeral=True)
+
     @app_commands.command(name="screening_test", description="🧪 Test membership screening for a user")
     @app_commands.describe(user="User to test screening against")
     async def test_screening(self, interaction: discord.Interaction, user: discord.User):
