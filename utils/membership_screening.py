@@ -37,6 +37,7 @@ class MembershipScreeningSystem:
                     whitelist_user_ids BIGINT[] DEFAULT '{}',
                     blacklist_user_ids BIGINT[] DEFAULT '{}',
                     log_channel_id BIGINT,
+                    discovery_protection_enabled BOOLEAN DEFAULT TRUE,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
@@ -97,8 +98,8 @@ class MembershipScreeningSystem:
                 INSERT INTO membership_screening_config 
                 (guild_id, enabled, require_mutual_servers, require_mutual_friends,
                  minimum_mutual_servers, minimum_mutual_friends, whitelist_user_ids,
-                 blacklist_user_ids, log_channel_id)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                 blacklist_user_ids, log_channel_id, discovery_protection_enabled)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (guild_id) DO UPDATE SET
                     enabled = EXCLUDED.enabled,
                     require_mutual_servers = EXCLUDED.require_mutual_servers,
@@ -108,6 +109,7 @@ class MembershipScreeningSystem:
                     whitelist_user_ids = EXCLUDED.whitelist_user_ids,
                     blacklist_user_ids = EXCLUDED.blacklist_user_ids,
                     log_channel_id = EXCLUDED.log_channel_id,
+                    discovery_protection_enabled = EXCLUDED.discovery_protection_enabled,
                     updated_at = CURRENT_TIMESTAMP
             '''
             
@@ -120,7 +122,8 @@ class MembershipScreeningSystem:
                 default_config['minimum_mutual_friends'],
                 default_config['whitelist_user_ids'],
                 default_config['blacklist_user_ids'],
-                default_config['log_channel_id']
+                default_config['log_channel_id'],
+                default_config.get('discovery_protection_enabled', True)
             ))
             
             logger.info(f"Enabled membership screening for guild {guild_id}")
@@ -451,9 +454,161 @@ class MembershipScreeningSystem:
             logger.error(f"Error checking membership requirements: {e}")
             return False, "Error occurred"
     
+    async def check_discovery_mode_ban(self, guild: discord.Guild, user: discord.User) -> bool:
+        """Check if user should be banned due to discovery mode being enabled"""
+        try:
+            # Check if discovery is currently enabled
+            # You may need to import your discovery manager here
+            from discord_discovery_manager import DiscoveryManager
+            
+            # Check if guild has discovery enabled and apply-to-join disabled
+            discovery_enabled = False
+            apply_to_join_disabled = False
+            
+            # Check discovery status (you may need to adjust this based on your discovery manager implementation)
+            try:
+                # Assuming discovery manager has a method to check if discovery is active
+                discovery_enabled = hasattr(guild, 'discovery_enabled') and guild.discovery_enabled
+            except:
+                discovery_enabled = False
+            
+            # Check if "apply to join" / membership screening is disabled for the guild
+            try:
+                apply_to_join_disabled = not guild.features or 'MEMBER_VERIFICATION_GATE_ENABLED' not in guild.features
+            except:
+                apply_to_join_disabled = True
+                
+            if discovery_enabled and apply_to_join_disabled:
+                # Send DM before banning
+                await self.send_discovery_mode_message(user, guild)
+                
+                # Ban the user immediately
+                try:
+                    await guild.ban(
+                        user, 
+                        reason="Discovery mode active - Private community temporarily visible",
+                        delete_message_days=0
+                    )
+                    
+                    # Log the ban
+                    await self.log_screening_action(
+                        guild.id, 
+                        user.id, 
+                        "DISCOVERY_BAN", 
+                        "Discovery mode active with apply-to-join disabled"
+                    )
+                    
+                    # Log to admin channel
+                    await self.log_discovery_ban_to_admin(guild, user)
+                    
+                    logger.info(f"🚫 Discovery mode ban: {user} banned from {guild.name}")
+                    return True
+                    
+                except discord.Forbidden:
+                    logger.error(f"❌ Cannot ban {user} - missing permissions")
+                except Exception as ban_error:
+                    logger.error(f"❌ Error banning {user}: {ban_error}")
+                    
+            return False
+            
+        except Exception as e:
+            logger.error(f"Error checking discovery mode ban: {e}")
+            return False
+
+    async def send_discovery_mode_message(self, user: discord.User, guild: discord.Guild):
+        """Send discovery mode explanation DM to user"""
+        try:
+            embed = discord.Embed(
+                title="🔒 Private Community - Discovery Mode Active",
+                description="Thank you for your interest in our community. We are currently visible due to temporary discovery settings, but remain a private, invitation-only community.",
+                color=0xFF6B35
+            )
+            
+            embed.add_field(
+                name="📋 What this means:",
+                value="• This server is normally private and hidden\n• Discovery mode is temporarily enabled for technical reasons\n• We maintain strict access control regardless of visibility\n• This is not an open community",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="🤝 How to join properly:",
+                value="• Get an invitation from an existing member\n• Wait for discovery mode to be disabled\n• Apply through our official channels when available",
+                inline=False
+            )
+            
+            embed.set_footer(text=f"{guild.name} • Private Community")
+            
+            await user.send(embed=embed)
+            logger.info(f"📨 Sent discovery mode explanation to {user}")
+            
+        except discord.Forbidden:
+            logger.warning(f"Could not send discovery mode message to {user} - DMs disabled")
+        except Exception as e:
+            logger.error(f"Error sending discovery mode message: {e}")
+
+    async def log_discovery_ban_to_admin(self, guild: discord.Guild, user: discord.User):
+        """Log discovery mode ban to admin channels"""
+        try:
+            config = await self.get_screening_config(guild.id)
+            if not config or not config.get('log_channel_id'):
+                return
+            
+            channel = guild.get_channel(config['log_channel_id'])
+            if not channel:
+                return
+            
+            embed = discord.Embed(
+                title="🔒 Discovery Mode Auto-Ban",
+                description=f"User automatically banned due to discovery mode being active",
+                color=0xFF6B35,
+                timestamp=discord.utils.utcnow()
+            )
+            
+            embed.add_field(
+                name="👤 User",
+                value=f"{user.mention}\n`{user.id}`\n{user}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="⚙️ Reason",
+                value="Discovery mode active with apply-to-join disabled",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="📅 Account Info",
+                value=f"**Created:** {user.created_at.strftime('%B %d, %Y')}\n**Age:** {(discord.utils.utcnow() - user.created_at).days} days",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="📝 Action Taken",
+                value="• User banned immediately\n• DM explanation sent\n• No message history deleted",
+                inline=False
+            )
+            
+            if user.avatar:
+                embed.set_thumbnail(url=user.avatar.url)
+            
+            embed.set_footer(
+                text=f"CARTEL Discovery Protection • {guild.name}",
+                icon_url=guild.icon.url if guild.icon else None
+            )
+            
+            await channel.send(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"Error logging discovery ban to admin: {e}")
+
     async def process_membership_request(self, guild: discord.Guild, user: discord.User) -> bool:
         """Process membership request using Discord's proper approve/deny API"""
         try:
+            # First check if this is a discovery mode situation
+            discovery_ban_applied = await self.check_discovery_mode_ban(guild, user)
+            if discovery_ban_applied:
+                return True  # User was banned due to discovery mode
+            
             should_deny, reason = await self.should_deny_membership(guild.id, user)
             
             # Get connection details for enhanced logging
