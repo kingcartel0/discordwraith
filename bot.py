@@ -1249,9 +1249,16 @@ async def on_interaction(interaction: discord.Interaction):
         
         # Handle button interactions
         if interaction.type == discord.InteractionType.component:
+            logger.info(f"📱 Component interaction data: {interaction.data}")
             if hasattr(interaction.data, 'custom_id'):
                 custom_id = interaction.data.get('custom_id', 'unknown')
                 logger.info(f"🔘 Button interaction: {custom_id} from {interaction.user.display_name}")
+            elif 'custom_id' in interaction.data:
+                custom_id = interaction.data['custom_id']
+                logger.info(f"🔘 Button interaction (direct): {custom_id} from {interaction.user.display_name}")
+            else:
+                logger.warning(f"⚠️ Component interaction without custom_id: {interaction.data}")
+                custom_id = 'unknown'
                 
                 # Handle complete verification button specifically
                 if custom_id == 'complete_start_verification_button':
@@ -1267,6 +1274,60 @@ async def on_interaction(interaction: discord.Interaction):
                         logger.error(f"Full traceback: {traceback.format_exc()}")
                         try:
                             await interaction.response.send_message("❌ Verification system temporarily unavailable. Please try again.", ephemeral=True)
+                        except:
+                            pass
+                        return
+                
+                # Handle emergency verification button
+                if custom_id == 'emergency_verification_button':
+                    logger.info("🚀 Emergency verification button pressed - starting process")
+                    try:
+                        from complete_verification_system import CompleteRSIHandleModal
+                        await interaction.response.send_modal(CompleteRSIHandleModal())
+                        logger.info("✅ Emergency verification modal sent successfully")
+                        return
+                    except Exception as modal_error:
+                        logger.error(f"❌ Error sending emergency verification modal: {modal_error}")
+                        import traceback
+                        logger.error(f"Full traceback: {traceback.format_exc()}")
+                        try:
+                            # Fallback - simple text response
+                            embed = discord.Embed(
+                                title="🔧 Verification System",
+                                description="Please type your RSI handle (Star Citizen username) here.",
+                                color=0x00ff00
+                            )
+                            embed.add_field(
+                                name="Example", 
+                                value="If your handle is 'CitizenJohn', just type: CitizenJohn",
+                                inline=False
+                            )
+                            await interaction.response.send_message(embed=embed, ephemeral=True)
+                            logger.info("✅ Fallback verification response sent")
+                        except:
+                            pass
+                        return
+                
+                # Handle simple verification button
+                if custom_id == 'simple_verification_button':
+                    logger.info("🚀 Simple verification button pressed - starting process")
+                    try:
+                        from simple_working_verification import SimpleVerificationModal
+                        await interaction.response.send_modal(SimpleVerificationModal())
+                        logger.info("✅ Simple verification modal sent successfully")
+                        return
+                    except Exception as modal_error:
+                        logger.error(f"❌ Error sending simple verification modal: {modal_error}")
+                        import traceback
+                        logger.error(f"Full traceback: {traceback.format_exc()}")
+                        try:
+                            embed = discord.Embed(
+                                title="✅ Simple Verification Test",
+                                description="The button is working! Please tell us your RSI handle.",
+                                color=0x00ff00
+                            )
+                            await interaction.response.send_message(embed=embed, ephemeral=True)
+                            logger.info("✅ Simple verification fallback sent")
                         except:
                             pass
                         return
@@ -2293,13 +2354,28 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         
         # Import and register complete verification views
         try:
-            from complete_verification_system import CompleteVerificationPanelView, CompleteProfileConfirmationView, CompleteVerificationConfirmView
-            bot.add_view(CompleteVerificationPanelView())
-            # Also add a generic view for any existing buttons to handle state recovery
-            bot.add_view(CompleteVerificationPanelView())
-            logger.info("✅ Complete verification system view registered")
+            from complete_verification_system import CompleteVerificationPanelView
+            from emergency_verification_fix import EmergencyVerificationView
+            from simple_working_verification import SimpleVerificationView
+            
+            # Register multiple instances to handle different message IDs
+            for i in range(3):
+                bot.add_view(CompleteVerificationPanelView())
+                bot.add_view(EmergencyVerificationView())
+                bot.add_view(SimpleVerificationView())
+            
+            logger.info("✅ Complete verification system view registered (3 instances)")
+            logger.info("✅ Emergency verification view registered (3 instances)")
+            logger.info("✅ Simple verification view registered (3 instances)")
+            
+            # Test the view registration
+            views = [view for view in bot.persistent_views if hasattr(view, 'start_verification') or hasattr(view, 'emergency_verification') or hasattr(view, 'simple_verification')]
+            logger.info(f"🔍 Found {len(views)} verification views registered")
+            
         except Exception as import_error:
             logger.error(f"Failed to import complete verification views: {import_error}")
+            import traceback
+            logger.error(f"Full traceback: {traceback.format_exc()}")
         
         logger.info("✅ Star Citizen verification panel views registered")
         
