@@ -1828,7 +1828,8 @@ async def on_member_join(member):
         )
 
         embed.set_footer(text="CARTEL • Star Citizen Organization • Auto-Ban Enabled")
-        embed.set_thumbnail(url="https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/71240/69ee8c96b4393004bac16ace63b22eef4b2bb15b.jpg")
+        embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+        embed.set_image(url="https://i.ibb.co/B2VgKnZb/0bigimage.png")
 
         # Send DM to user
         try:
