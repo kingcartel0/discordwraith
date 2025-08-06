@@ -15,7 +15,7 @@ from bs4 import BeautifulSoup
 from aiohttp import web
 import threading
 from config import Config
-from utils.sc_verifier import StarCitizenVerifier
+from utils.working_sc_verification import setup_sc_verification_commands, WorkingSCVerifier
 from utils.database import UserDatabase
 from utils.guild_config import GuildConfigDatabase
 from utils.persistent_views import persistent_view_manager
@@ -242,8 +242,8 @@ from utils.leaderboard_commands import LeaderboardCommands
 from utils.premium_ticket_commands import setup_premium_ticket_commands
 from utils.ticket_management import TicketManager
 from utils.ai_art_generator import ai_art_generator
-from utils.comprehensive_sc_database import comprehensive_sc_db
-from utils.sc_commands import setup_sc_commands
+# Comprehensive SC database removed - using working verification system instead
+# SC commands removed - using working verification system instead
 from utils.ai_diagnostic_system import initialize_ai_diagnostics, run_diagnostic_check, get_health_report
 from utils.animation_themes import AnimationThemeManager
 from utils.sc_update_tracker import SCUpdateTracker
@@ -393,7 +393,7 @@ def check_license_status(interaction: discord.Interaction) -> tuple[bool, discor
 
 # Initialize components with proper type hints and error handling
 config: Optional[Config] = None
-verifier: Optional[StarCitizenVerifier] = None
+verifier: Optional[WorkingSCVerifier] = None
 db: Optional[UserDatabase] = None
 guild_config_db: Optional[GuildConfigDatabase] = None
 status_monitor: Optional[SCStatusMonitor] = None
@@ -423,10 +423,10 @@ except Exception as e:
     logger.error(f"Failed to initialize Config: {e}")
 
 try:
-    verifier = StarCitizenVerifier()
-    logger.info("StarCitizenVerifier initialized successfully")
+    verifier = WorkingSCVerifier()
+    logger.info("WorkingSCVerifier initialized successfully")
 except Exception as e:
-    logger.error(f"Failed to initialize StarCitizenVerifier: {e}")
+    logger.error(f"Failed to initialize WorkingSCVerifier: {e}")
 
 try:
     db = UserDatabase()
@@ -1105,14 +1105,14 @@ async def initialize_actual_command_systems():
         except Exception as e:
             logger.error(f"Failed to load server name commands: {e}")
 
-        # Initialize Star Citizen Verification Panel
+        # Initialize Working Star Citizen Verification System
         try:
-            from utils.verification_panel import setup_verification_panel_command
-            setup_verification_panel_command(bot)
-            logger.info("✅ Star Citizen verification panel command registered")
-            command_count += 1
+            from utils.working_sc_verification import setup_sc_verification_commands
+            if setup_sc_verification_commands(bot):
+                logger.info("✅ Working Star Citizen verification commands registered")
+                command_count += 2
         except Exception as e:
-            logger.error(f"Failed to load verification panel: {e}")
+            logger.error(f"Failed to load working SC verification: {e}")
 
         # Initialize AQW Search Commands - Temporarily disabled
         # try:
@@ -1143,84 +1143,9 @@ async def initialize_actual_command_systems():
 
 
 
-        # Register minimal verification system
-        try:
-            from utils.minimal_sc_verification import register_verification_commands
-            register_verification_commands(bot)
-            command_count += 3
-            logger.info("✅ Minimal SC verification commands loaded")
-        except Exception as e:
-            logger.error(f"Failed to load minimal verification commands: {e}")
+        # Working SC verification system already loaded above
 
-        # Add core verification commands directly
-        @bot.tree.command(name="verify", description="🚀 Verify your Star Citizen account")
-        @app_commands.describe(handle="Your RSI handle/username")
-        async def verify_command(interaction: discord.Interaction, handle: str):
-            """Start RSI verification process with real verification system"""
-            try:
-                if not verifier:
-                    await interaction.response.send_message("❌ Verification system not available", ephemeral=True)
-                    return
-
-                # Check license first
-                has_license, license_embed, license_view = check_license_status(interaction)
-                if not has_license:
-                    if license_embed:
-                        await interaction.response.send_message(embed=license_embed, view=license_view, ephemeral=True)
-                    else:
-                        await interaction.response.send_message("❌ License required", ephemeral=True)
-                    return
-
-                # Create verification view with the handle
-                view = VerificationView()
-                view.handle = handle
-
-                embed = discord.Embed(
-                    title="🚀 Star Citizen Verification",
-                    description=f"**RSI Handle:** `{handle}`\n\n**Next Steps:**\n1. Click 'Start Verification' below\n2. Follow the profile verification steps\n3. Get your verified role upon completion",
-                    color=0x00d4ff
-                )
-                embed.add_field(name="📋 Status", value="Ready to start verification", inline=False)
-                embed.set_footer(text="CARTEL Verification System")
-
-                await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
-                logger.info(f"Verification started for {interaction.user} with handle: {handle}")
-
-            except Exception as e:
-                logger.error(f"Error in verify command: {e}")
-                await interaction.response.send_message("❌ Verification error occurred", ephemeral=True)
-
-        # Add other essential commands
-        @bot.tree.command(name="profile", description="👤 View verification profile")
-        @app_commands.describe(user="User to check (optional)")
-        async def profile_command(interaction: discord.Interaction, user: discord.Member = None):
-            """View user verification profile"""
-            target_user = user or interaction.user
-
-            if not db:
-                await interaction.response.send_message("❌ Database not available", ephemeral=True)
-                return
-
-            user_data = db.get_user(target_user.id)
-
-            embed = discord.Embed(
-                title="👤 User Profile",
-                description=f"Profile for {target_user.display_name}",
-                color=0x0099ff
-            )
-
-            if user_data:
-                embed.add_field(name="✅ Verification Status", value="Verified", inline=True)
-                embed.add_field(name="🎮 RSI Handle", value=user_data['rsi_handle'], inline=True)
-                embed.add_field(name="🏢 Organization", value=user_data.get('organization', 'Unknown'), inline=True)
-            else:
-                embed.add_field(name="❌ Verification Status", value="Not Verified", inline=True)
-                embed.add_field(name="💡 Action Needed", value="Use `/verify` to get verified", inline=False)
-
-            embed.set_thumbnail(url=target_user.display_avatar.url)
-            await interaction.response.send_message(embed=embed, ephemeral=True)
-
-        command_count += 2  # For the verification commands added above
+        # Working SC verification commands loaded above - no additional commands needed here
 
         # Log final command count
         final_command_count = len(bot.tree.get_commands())
