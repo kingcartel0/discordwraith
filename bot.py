@@ -1241,6 +1241,50 @@ async def initialize_actual_command_systems():
         return False
 
 @bot.event
+async def on_interaction(interaction: discord.Interaction):
+    """Handle all interactions including buttons"""
+    try:
+        # Log all interactions for debugging
+        logger.info(f"🔔 Interaction received: type={interaction.type}, user={interaction.user.display_name}")
+        
+        # Handle button interactions
+        if interaction.type == discord.InteractionType.component:
+            if hasattr(interaction.data, 'custom_id'):
+                custom_id = interaction.data.get('custom_id', 'unknown')
+                logger.info(f"🔘 Button interaction: {custom_id} from {interaction.user.display_name}")
+                
+                # Handle complete verification button specifically
+                if custom_id == 'complete_start_verification_button':
+                    logger.info("🚀 Complete verification button pressed - handling manually")
+                    try:
+                        from complete_verification_system import CompleteRSIHandleModal
+                        await interaction.response.send_modal(CompleteRSIHandleModal())
+                        logger.info("✅ Modal sent successfully")
+                        return
+                    except Exception as modal_error:
+                        logger.error(f"❌ Error sending modal: {modal_error}")
+                        import traceback
+                        logger.error(f"Full traceback: {traceback.format_exc()}")
+                        try:
+                            await interaction.response.send_message("❌ Verification system temporarily unavailable. Please try again.", ephemeral=True)
+                        except:
+                            pass
+                        return
+        
+        # Let discord.py handle other interactions
+        # Don't call process_application_commands as it may cause double processing
+            
+    except Exception as e:
+        logger.error(f"Error in on_interaction: {e}")
+        import traceback
+        logger.error(f"Full traceback: {traceback.format_exc()}")
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.send_message("❌ An error occurred processing your request.", ephemeral=True)
+        except:
+            pass
+
+@bot.event
 async def on_ready():
     """Event triggered when bot is ready"""
     global status_monitor
@@ -1442,45 +1486,6 @@ async def initialize_on_ready():
 
     # Set up command interception for feature toggles
     bot.tree.interaction_check = global_command_check
-
-@bot.event
-async def on_interaction(interaction: discord.Interaction):
-    """Handle all interactions including buttons"""
-    try:
-        # Log button interactions for debugging
-        if interaction.type == discord.InteractionType.component:
-            if hasattr(interaction.data, 'custom_id'):
-                custom_id = interaction.data.get('custom_id', 'unknown')
-                logger.info(f"🔘 Button interaction: {custom_id} from {interaction.user.display_name}")
-                
-                # Handle complete verification button specifically
-                if custom_id == 'complete_start_verification_button':
-                    logger.info("🚀 Complete verification button pressed - handling manually")
-                    try:
-                        from complete_verification_system import CompleteRSIHandleModal
-                        await interaction.response.send_modal(CompleteRSIHandleModal())
-                        logger.info("✅ Modal sent successfully")
-                        return
-                    except Exception as modal_error:
-                        logger.error(f"❌ Error sending modal: {modal_error}")
-                        try:
-                            await interaction.response.send_message("❌ Verification system temporarily unavailable. Please try again.", ephemeral=True)
-                        except:
-                            pass
-                        return
-        
-        # Let the default handler process other interactions
-        if not interaction.response.is_done():
-            await bot.process_application_commands(interaction)
-            
-    except Exception as e:
-        logger.error(f"Error in on_interaction: {e}")
-        try:
-            if not interaction.response.is_done():
-                await interaction.response.send_message("❌ An error occurred processing your request.", ephemeral=True)
-        except:
-            pass
-
     bot.tree.on_error = on_app_command_error
     logger.info("Feature toggle command interception system activated")
 
