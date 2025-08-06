@@ -2247,6 +2247,14 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         except Exception as import_error:
             logger.error(f"Failed to import fixed verification views: {import_error}")
         
+        # Import and register complete verification views
+        try:
+            from complete_verification_system import CompleteVerificationPanelView
+            bot.add_view(CompleteVerificationPanelView())
+            logger.info("✅ Complete verification system view registered")
+        except Exception as import_error:
+            logger.error(f"Failed to import complete verification views: {import_error}")
+        
         logger.info("✅ Star Citizen verification panel views registered")
         
         # Try to add existing persistent views if they exist
