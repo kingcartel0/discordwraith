@@ -27,13 +27,13 @@ This separation ensures the Discord bot remains lightweight and focused, while p
 ### Key Components
 
 #### 1. Discord Bot Core
-Handles all main Discord interactions and features, including Star Citizen RSI profile verification via web scraping, premium licensing integration with Discord's native monetization, real-time service status monitoring, and a comprehensive slash command system.
+Handles all main Discord interactions and features, including a completely rebuilt Star Citizen RSI profile verification system with working web scraping, premium licensing integration with Discord's native monetization, real-time service status monitoring, and a comprehensive slash command system.
 
 #### 2. Web Management Dashboard
 An administrative interface for bot configuration and monitoring, featuring Discord OAuth2 authentication, real-time bot status, and responsive UI with security measures.
 
 #### 3. Verification Engine
-Manages Star Citizen organization membership verification through web scraping RSI organization pages, with built-in fallback mechanisms for resilience against website changes.
+Features a completely rebuilt Star Citizen verification system (`utils/working_sc_verification.py`) with reliable RSI handle validation, profile scraping, and verification code confirmation. Built from scratch to replace broken legacy system.
 
 #### 4. Database Management
 Supports multi-database environments (PostgreSQL and SQLite) with automated migration capabilities and audit trails, ensuring data integrity and scalability.
