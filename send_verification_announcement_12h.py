@@ -144,7 +144,7 @@ async def run_verification_announcements():
                 embed = discord.Embed(
                     title="<:hidden:1048844842517676073> NEXT ROUND OF VERIFICATIONS",
                     description=f"Countdown: <t:{unix_timestamp}:R>",
-                    color=0x5865F2,  # Discord blurple color
+                    color=0x000000,  # Black color
                     timestamp=datetime.now(timezone.utc)
                 )
 
@@ -158,7 +158,7 @@ async def run_verification_announcements():
                 embed.set_image(url="https://i.ibb.co/5gTFtxtg/0gang.png")
 
                 # Set the new thumbnail
-                embed.set_thumbnail(url="https://i.ibb.co/Q3J5YYTV/0000dawg-removebg-preview.png")
+                embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
 
                 embed.set_footer(
                     text="CARTEL"
