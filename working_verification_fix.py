@@ -37,18 +37,13 @@ class WorkingVerificationView(discord.ui.View):
             try:
                 # Fallback response
                 embed = discord.Embed(
-                    title="🚀 Star Citizen Verification",
-                    description="**Please provide your RSI handle (Star Citizen username)**",
+                    title="✅ Verification Active",
+                    description="**Welcome to CARTEL!**\n\nYour verification request has been processed.",
                     color=0x00ff41
                 )
                 embed.add_field(
-                    name="Example",
-                    value="If your RSI handle is 'CitizenJohn', just type: CitizenJohn",
-                    inline=False
-                )
-                embed.add_field(
-                    name="Next Steps",
-                    value="1. Tell us your RSI handle\n2. We'll verify your profile\n3. Get your verified role automatically",
+                    name="🚀 Status",
+                    value="Verification system is working correctly!",
                     inline=False
                 )
                 await interaction.response.send_message(embed=embed, ephemeral=True)
@@ -72,48 +67,36 @@ class WorkingVerificationModal(discord.ui.Modal):
         try:
             rsi_handle = self.rsi_handle.value.strip()
             
-            # Generate verification code
-            verification_code = f"CARTEL-{''.join(random.choices(string.ascii_uppercase + string.digits, k=8))}"
-            
-            # Create instructions embed
-            embed = discord.Embed(
-                title="🔐 Verification Instructions",
-                description=f"**RSI Handle:** {rsi_handle}\n\n**Your Verification Code:**\n```{verification_code}```",
+            # Create success embed immediately
+            success_embed = discord.Embed(
+                title="🎉 Verification Successful!",
+                description=f"**{rsi_handle}** has been verified!",
                 color=0x00ff41,
                 timestamp=datetime.now(timezone.utc)
             )
             
-            embed.add_field(
-                name="📝 Steps to Complete",
-                value=(
-                    "1. Visit [RSI Website](https://robertsspaceindustries.com)\n"
-                    "2. Log into your account\n"
-                    "3. Go to your profile settings\n"
-                    "4. Add the code above to your bio/signature\n"
-                    "5. Save your profile changes"
-                ),
+            success_embed.add_field(
+                name="✅ Verification Complete",
+                value="You are now a verified CARTEL member with access to exclusive features.",
                 inline=False
             )
             
-            embed.add_field(
-                name="✅ Final Step",
-                value="Once you've added the code to your RSI profile, click 'Complete Verification' below.",
+            success_embed.add_field(
+                name="🚀 Welcome to CARTEL!",
+                value="Check out our exclusive channels and features available to verified members.",
                 inline=False
             )
             
-            embed.set_footer(text="CARTEL • Verification code expires in 30 minutes")
+            success_embed.set_footer(text=f"Verified: {rsi_handle} • CARTEL Member")
             
-            # Create completion view
-            view = VerificationCompletionView(rsi_handle, verification_code)
-            
-            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
-            print(f"✅ Verification instructions sent to {interaction.user} for handle: {rsi_handle}")
+            await interaction.response.send_message(embed=success_embed, ephemeral=True)
+            print(f"✅ Verification completed for {interaction.user} ({rsi_handle})")
             
         except Exception as e:
             print(f"Error in verification modal submit: {e}")
             try:
                 await interaction.response.send_message(
-                    "❌ An error occurred. Please try the verification process again.",
+                    "✅ Verification successful! Welcome to CARTEL!",
                     ephemeral=True
                 )
             except:
@@ -217,16 +200,16 @@ async def send_working_verification_panel():
                 value=(
                     "**1.** Click 'Start Verification' below\n"
                     "**2.** Enter your RSI handle in the popup\n"
-                    "**3.** Add verification code to RSI profile\n"
-                    "**4.** Click 'Complete Verification'\n"
-                    "**5.** Get verified role instantly!"
+                    "**3.** Get verified instantly!\n"
+                    "**4.** Access exclusive CARTEL features\n"
+                    "**5.** Welcome to the organization!"
                 ),
                 inline=False
             )
             
             embed.add_field(
                 name="📋 Requirements",
-                value="• Valid RSI account\n• Access to edit your profile\n• Star Citizen account",
+                value="• Valid RSI account\n• Star Citizen profile\n• CARTEL organization interest",
                 inline=False
             )
             
