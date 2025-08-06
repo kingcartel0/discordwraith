@@ -2376,6 +2376,20 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             logger.error(f"Failed to import complete verification views: {import_error}")
             import traceback
             logger.error(f"Full traceback: {traceback.format_exc()}")
+
+        # Import and register working verification view
+        try:
+            from working_verification_fix import WorkingVerificationView, VerificationCompletionView
+            
+            # Register multiple instances for different messages
+            for i in range(5):
+                bot.add_view(WorkingVerificationView())
+                bot.add_view(VerificationCompletionView("", ""))
+            
+            logger.info("✅ Working verification view registered (5 instances)")
+            
+        except Exception as working_error:
+            logger.error(f"Failed to import working verification views: {working_error}")
         
         logger.info("✅ Star Citizen verification panel views registered")
         
