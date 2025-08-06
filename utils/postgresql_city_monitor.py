@@ -267,12 +267,19 @@ class PostgreSQLCityMonitor:
         logger.info("🌍 Starting PostgreSQL City Monitor System")
 
         try:
+            # Set startup mode to prevent message spam
+            self._startup_mode = True
+            
             # Initialize database and get current state
             await self.init_database()
             await self.load_current_state()
 
             # Send initial city update immediately
             await self.update_current_city_data()
+            
+            # Clear startup mode after first update
+            if hasattr(self, '_startup_mode'):
+                delattr(self, '_startup_mode')
 
             # Start both loops immediately
             asyncio.create_task(self.rotation_loop())
@@ -295,7 +302,7 @@ class PostgreSQLCityMonitor:
                 SELECT current_city_index FROM city_monitoring_messages 
                 WHERE guild_id = %s AND channel_id = %s
                 LIMIT 1
-            """, (872042429472178208, 1373451738379583529))
+            """, (872042429472178208, 1328948377810894858))
             
             result = cur.fetchone()
             if result:
@@ -389,7 +396,7 @@ class PostgreSQLCityMonitor:
                             rotation_order = EXCLUDED.rotation_order
                     """, (
                         872042429472178208,  # CARTEL guild
-                        1373451738379583529,  # Status channel 
+                        1328948377810894858,  # Updates channel (council-decrees)
                         city['name'],
                         city['country_code'], 
                         city['timezone'],
@@ -994,14 +1001,14 @@ class PostgreSQLCityMonitor:
         return weather_emojis.get(weather_main, '🌤️')
 
     async def update_or_create_city_message(self, guild_id: int, channel_id: int, embed: discord.Embed, view: discord.ui.View = None):
-        """Update existing city monitoring message or create new one (completely separate from sticky system)"""
+        """Update existing city monitoring message or create new one (anti-spam protection)"""
         try:
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor(cursor_factory=RealDictCursor)
 
-            # Use completely separate table for city monitoring messages
+            # Check for existing message in database
             cur.execute("""
-                SELECT message_id FROM city_monitoring_messages 
+                SELECT message_id, last_updated FROM city_monitoring_messages 
                 WHERE guild_id = %s AND channel_id = %s
             """, (guild_id, channel_id))
 
@@ -1009,14 +1016,12 @@ class PostgreSQLCityMonitor:
             channel = self.bot.get_channel(channel_id)
 
             if result and channel:
-                # Try to edit existing city monitoring message
                 try:
                     message = await channel.fetch_message(result['message_id'])
-                    # Always try to edit if we have a valid message
                     if message.author.id == self.bot.user.id:
+                        # Update existing message
                         await message.edit(embed=embed, view=view)
-
-                        # Update timestamp in database
+                        
                         cur.execute("""
                             UPDATE city_monitoring_messages 
                             SET last_updated = CURRENT_TIMESTAMP
@@ -1028,21 +1033,64 @@ class PostgreSQLCityMonitor:
                         cur.close() 
                         conn.close()
                         return
-                    else:
-                        # Message doesn't belong to us, create new one
-                        logger.warning(f"Message {result['message_id']} not owned by bot, creating new one")
-                        await self.create_new_city_message(cur, guild_id, channel_id, channel, embed, view)
-
+                    
                 except discord.NotFound:
-                    # Message was deleted, create new one
-                    logger.warning(f"Message {result['message_id']} not found, creating new one")
-                    await self.create_new_city_message(cur, guild_id, channel_id, channel, embed, view)
+                    # Message deleted, need to find or create new one
+                    pass
 
-            else:
-                # No existing message found, create new one
-                if channel:
-                    logger.info(f"No existing city message found, creating new one")
-                    await self.create_new_city_message(cur, guild_id, channel_id, channel, embed, view)
+            # Look for recent bot messages in channel before creating new one
+            if channel:
+                async for msg in channel.history(limit=5):
+                    if (msg.author.id == self.bot.user.id and 
+                        msg.embeds and 
+                        len(msg.embeds) > 0 and
+                        any('Weather' in str(field.name) for field in msg.embeds[0].fields if hasattr(msg.embeds[0], 'fields'))):
+                        
+                        # Found existing city message, reuse it
+                        await msg.edit(embed=embed, view=view)
+                        
+                        # Update database to track this message
+                        cur.execute("""
+                            INSERT INTO city_monitoring_messages (guild_id, channel_id, message_id, last_updated)
+                            VALUES (%s, %s, %s, CURRENT_TIMESTAMP)
+                            ON CONFLICT (guild_id, channel_id) DO UPDATE SET
+                                message_id = EXCLUDED.message_id,
+                                last_updated = CURRENT_TIMESTAMP
+                        """, (guild_id, channel_id, msg.id))
+                        
+                        logger.info(f"✅ Reused existing city message {msg.id} instead of creating new one")
+                        conn.commit()
+                        cur.close()
+                        conn.close()
+                        return
+
+                # Check if there's been a message created in the last 5 minutes to prevent spam
+                cur.execute("""
+                    SELECT message_id, last_updated FROM city_monitoring_messages 
+                    WHERE guild_id = %s AND channel_id = %s 
+                    AND last_updated > NOW() - INTERVAL '5 minutes'
+                """, (guild_id, channel_id))
+                
+                recent_result = cur.fetchone()
+                if recent_result:
+                    logger.info(f"⚠️ Skipping message creation - recent message created {recent_result['last_updated']}")
+                else:
+                    # Only create if no recent message exists
+                    message = await channel.send(embed=embed, view=view)
+                    
+                    cur.execute("""
+                        INSERT INTO city_monitoring_messages (guild_id, channel_id, message_id, last_updated)
+                        VALUES (%s, %s, %s, CURRENT_TIMESTAMP)
+                        ON CONFLICT (guild_id, channel_id) DO UPDATE SET
+                            message_id = EXCLUDED.message_id,
+                            last_updated = CURRENT_TIMESTAMP
+                    """, (guild_id, channel_id, message.id))
+                    
+                    logger.info(f"✅ Created new city monitoring message {message.id}")
+
+            conn.commit()
+            cur.close() 
+            conn.close()
 
             conn.commit()
             cur.close() 
@@ -1070,6 +1118,42 @@ class PostgreSQLCityMonitor:
 
         except Exception as e:
             logger.error(f"Error creating new city monitoring message: {e}")
+
+    async def try_reuse_recent_message(self, cur, guild_id: int, channel_id: int, channel: discord.TextChannel, embed: discord.Embed, view: discord.ui.View = None):
+        """Try to reuse a recent bot message instead of creating a new one"""
+        try:
+            # Look for recent messages from the bot in this channel
+            async for message in channel.history(limit=20):
+                if (message.author.id == self.bot.user.id and 
+                    message.embeds and 
+                    len(message.embeds) > 0 and
+                    any(field.name.startswith('🇧🇷') or field.name.startswith('🇺🇸') or field.name.startswith('🇬🇧') 
+                        for field in message.embeds[0].fields if hasattr(message.embeds[0], 'fields'))):
+                    
+                    # Found a city monitoring message, reuse it
+                    logger.info(f"Reusing existing bot message {message.id} instead of creating new one")
+                    
+                    # Update the database to track this message
+                    cur.execute("""
+                        INSERT INTO city_monitoring_messages (guild_id, channel_id, message_id, last_updated)
+                        VALUES (%s, %s, %s, CURRENT_TIMESTAMP)
+                        ON CONFLICT (guild_id, channel_id) DO UPDATE SET
+                            message_id = EXCLUDED.message_id,
+                            last_updated = CURRENT_TIMESTAMP
+                    """, (guild_id, channel_id, message.id))
+                    
+                    # Update the message with current content
+                    await message.edit(embed=embed, view=view)
+                    logger.info(f"✅ Reused and updated existing city message {message.id}")
+                    return
+            
+            # If no suitable message found, create new one normally
+            await self.create_new_city_message(cur, guild_id, channel_id, channel, embed, view)
+            
+        except Exception as e:
+            logger.error(f"Error reusing recent message: {e}")
+            # Fallback to creating new message
+            await self.create_new_city_message(cur, guild_id, channel_id, channel, embed, view)
 
     async def send_city_rotation_notification(self, old_city: Dict, new_city: Dict):
         """Send city rotation notification to lifecycle channels"""
