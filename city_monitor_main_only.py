@@ -11,6 +11,131 @@ import aiohttp
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+class CommunityInterestView(discord.ui.View):
+    """View with dropdown for community interest"""
+    
+    def __init__(self):
+        super().__init__(timeout=None)
+        self.add_item(CommunityInterestSelect())
+
+class CommunityInterestSelect(discord.ui.Select):
+    """Dropdown for community interest on city embeds"""
+    
+    def __init__(self):
+        options = [
+            discord.SelectOption(
+                label="🌟 Yes, I'm interested!",
+                description="Join our exclusive Star Citizen community",
+                value="interested",
+                emoji="🌟"
+            ),
+            discord.SelectOption(
+                label="📧 Send me more info",
+                description="Get information about our organization",
+                value="more_info",
+                emoji="📧"
+            ),
+            discord.SelectOption(
+                label="💼 Business partnerships",
+                description="Explore business opportunities with CARTEL",
+                value="business",
+                emoji="💼"
+            ),
+            discord.SelectOption(
+                label="❓ Just browsing",
+                description="No immediate interest",
+                value="browsing",
+                emoji="❓"
+            )
+        ]
+        
+        super().__init__(
+            placeholder="Are you interested in joining our community?",
+            min_values=1,
+            max_values=1,
+            options=options,
+            custom_id="community_interest_select"
+        )
+    
+    async def callback(self, interaction: discord.Interaction):
+        """Handle dropdown selection"""
+        try:
+            selected_value = self.values[0]
+            
+            if selected_value == "interested":
+                embed = discord.Embed(
+                    title="🌟 Welcome to CARTEL!",
+                    description="Thank you for your interest in joining our Star Citizen organization!",
+                    color=0x00ff41
+                )
+                embed.add_field(
+                    name="📋 Next Steps",
+                    value="• Visit our website: https://joincartel.org/\n"
+                          "• Check our recruitment requirements\n"
+                          "• Apply through our official channels",
+                    inline=False
+                )
+                embed.add_field(
+                    name="📞 Contact Information",
+                    value="Email: wealth@joincartel.org\n"
+                          "Discord: Use the ticket system for direct contact",
+                    inline=False
+                )
+                
+            elif selected_value == "more_info":
+                embed = discord.Embed(
+                    title="📧 CARTEL Information Package",
+                    description="Learn more about our organization and activities",
+                    color=0x3498db
+                )
+                embed.add_field(
+                    name="🎯 What We Do",
+                    value="• Elite Star Citizen organization\n"
+                          "• Military-grade operations\n"
+                          "• Advanced trading networks\n"
+                          "• Professional crew management",
+                    inline=False
+                )
+                
+            elif selected_value == "business":
+                embed = discord.Embed(
+                    title="💼 Business Partnership",
+                    description="Explore collaboration opportunities with CARTEL",
+                    color=0xf39c12
+                )
+                embed.add_field(
+                    name="🤝 Partnership Types",
+                    value="• Strategic alliances\n"
+                          "• Trade partnerships\n"
+                          "• Joint operations\n"
+                          "• Resource sharing agreements",
+                    inline=False
+                )
+                
+            else:  # browsing
+                embed = discord.Embed(
+                    title="👋 Thanks for Visiting!",
+                    description="Feel free to explore our community anytime",
+                    color=0x95a5a6
+                )
+                embed.add_field(
+                    name="🔍 Explore More",
+                    value="• Check out our other channels\n"
+                          "• Read about our achievements\n"
+                          "• See our member roster\n"
+                          "• Visit again anytime!",
+                    inline=False
+                )
+            
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error in community interest callback: {e}")
+            await interaction.response.send_message(
+                "There was an error processing your selection. Please try again.",
+                ephemeral=True
+            )
+
 class MainCityMonitor:
     """City monitor that ONLY updates the main embed - no new embeds"""
     
@@ -67,36 +192,51 @@ class MainCityMonitor:
             # Get current city
             city = self.cities[self.current_city_index]
             
-            # Create updated embed
+            # Create updated embed (original format)
             embed = discord.Embed(
                 title=f"{city['flag_emoji']} **{city['name']}**",
-                description="🌍 Global City Monitor • Live Information Hub",
+                description="Are you interested in joining our Star Citizen community? Select an option below to let us know your level of interest.",
                 color=0x00ff41,
                 timestamp=datetime.now(timezone.utc)
             )
             
             embed.add_field(
-                name="📍 Location",
+                name="📍 Current City",
                 value=f"{city['name']}, {city['country']}",
                 inline=True
             )
             
             embed.add_field(
-                name="⏰ Current Time",
+                name="🌏 Global Network",
+                value="21 Cities Worldwide",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="⏰ Local Time",
                 value=f"<t:{int(datetime.now(timezone.utc).timestamp())}:F>",
                 inline=True
             )
             
             embed.add_field(
-                name="🌐 Status",
-                value="✅ Live Monitoring",
-                inline=True
+                name="🚀 Organization",
+                value="**CARTEL** - Elite Star Citizen Organization",
+                inline=False
             )
             
-            embed.set_footer(text="City Monitor System • Rotates every 10 minutes")
+            embed.add_field(
+                name="🎯 What We Offer",
+                value="• Premium Discord Nitro for new members\n• Elite Star Citizen operations\n• Global community network\n• Professional crew management",
+                inline=False
+            )
+            
+            embed.set_footer(text="City Monitor • Rotates every 10 minutes • Select your interest below")
+            
+            # Create the dropdown view
+            view = CommunityInterestView()
             
             # Update the message (NOT create new)
-            await message.edit(embed=embed)
+            await message.edit(embed=embed, view=view)
             logger.info(f"✅ Updated main embed to {city['name']}")
             
         except Exception as e:
