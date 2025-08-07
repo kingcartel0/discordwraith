@@ -770,7 +770,7 @@ async def run_military_tracker():
                 if channel:
                     embed = discord.Embed(
                         title="✈️ Military Flight Tracker Online",
-                        description="Real-time monitoring of military aircraft activity",
+                        description="Military aircraft activity tracking system",
                         color=0x2f3136
                     )
                     embed.add_field(
