@@ -97,14 +97,25 @@ class CommunityInterestSelect(discord.ui.Select):
             else:  # browsing
                 embed = discord.Embed(
                     title=":wave: Thanks for Visiting!",
-                    description="Feel free to explore our community anytime\n\n"
-                               ":justice: You are required to continue following our Rules & Guidelines\n"
-                               "ɪ · Confidentiality of Conversations\n"
-                               "ɪɪ · Prohibition of Screenshots & Recordings\n"
-                               "ɪɪɪ · Privacy of Members\n"
-                               "ɪᴠ · Media Sharing Restrictions\n"
-                               "ᴠ · Screenshare & Voice Confidentiality",
+                    description="Feel free to explore our community anytime",
                     color=0x95a5a6
+                )
+                embed.add_field(
+                    name="<:justice:1396447278419542036> You are required to continue following our Rules & Guidelines",
+                    value="ɪ · Confidentiality of Conversations\n"
+                          "ɪɪ · Prohibition of Screenshots & Recordings\n"
+                          "ɪɪɪ · Privacy of Members\n"
+                          "ɪᴠ · Media Sharing Restrictions\n"
+                          "ᴠ · Screenshare & Voice Confidentiality",
+                    inline=True
+                )
+                embed.add_field(
+                    name="🔍 Explore More",
+                    value="• Check out our other channels\n"
+                          "• Read about our achievements\n"
+                          "• See our member roster\n"
+                          "• Visit again anytime!",
+                    inline=False
                 )
             
             await interaction.response.send_message(embed=embed, ephemeral=True)
