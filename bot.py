@@ -146,16 +146,19 @@ class WorkingVerificationView(discord.ui.View):
                 # Add verified role if it exists
                 if interaction.guild:
                     verified_role = discord.utils.get(interaction.guild.roles, name="Verified")
-                    if verified_role and verified_role not in interaction.user.roles:
+                    member = interaction.guild.get_member(interaction.user.id)
+                    if verified_role and member and verified_role not in member.roles:
                         try:
-                            await interaction.user.add_roles(verified_role)
+                            await member.add_roles(verified_role)
                             embed.add_field(name="Role Added", value=f"You've been given the {verified_role.mention} role!", inline=False)
                         except discord.Forbidden:
                             embed.add_field(name="Note", value="Could not add verified role (insufficient permissions)", inline=False)
                 
                 # Disable the button
-                button.disabled = True
-                button.label = "Verified ✅"
+                for item in self.children:
+                    if isinstance(item, discord.ui.Button):
+                        item.disabled = True
+                        item.label = "Verified ✅"
                 
                 await interaction.followup.send(embed=embed)
                 await interaction.edit_original_response(view=self)
@@ -182,7 +185,8 @@ class WorkingVerificationView(discord.ui.View):
     async def on_timeout(self):
         # Disable all buttons when timeout
         for item in self.children:
-            item.disabled = True
+            if isinstance(item, discord.ui.Button):
+                item.disabled = True
 
 # SCBot-style verification view with direct button
 class SCBotVerificationView(discord.ui.View):
@@ -380,7 +384,8 @@ class SCBotConfirmView(discord.ui.View):
             
             # Disable all buttons
             for item in self.children:
-                item.disabled = True
+                if isinstance(item, discord.ui.Button):
+                    item.disabled = True
             
             await interaction.followup.send(embed=embed, ephemeral=True)
             await interaction.edit_original_response(view=self)
@@ -403,7 +408,8 @@ class SCBotConfirmView(discord.ui.View):
         
         # Disable all buttons
         for item in self.children:
-            item.disabled = True
+            if isinstance(item, discord.ui.Button):
+                item.disabled = True
         
         embed = discord.Embed(
             description="Verification cancelled.",
@@ -415,7 +421,8 @@ class SCBotConfirmView(discord.ui.View):
     
     async def on_timeout(self):
         for item in self.children:
-            item.disabled = True
+            if isinstance(item, discord.ui.Button):
+                item.disabled = True
 
 # Remove old CompleteVerificationView - replaced with SCBot style
 
@@ -447,8 +454,12 @@ async def send_verification(interaction: discord.Interaction, channel_id: str):
         
         # Send with persistent verification button
         view = SCBotVerificationView()
-        await channel.send(embed=embed, view=view)
-        await interaction.followup.send(f"✅ SCBot-style verification message sent to {channel.mention}", ephemeral=True)
+        if hasattr(channel, 'send'):
+            await channel.send(embed=embed, view=view)
+            channel_name = getattr(channel, 'mention', f"#{getattr(channel, 'name', 'unknown')}")
+            await interaction.followup.send(f"✅ SCBot-style verification message sent to {channel_name}", ephemeral=True)
+        else:
+            await interaction.followup.send("❌ Invalid channel type - cannot send messages.", ephemeral=True)
         
     except ValueError:
         await interaction.followup.send("❌ Invalid channel ID format.", ephemeral=True)
@@ -475,27 +486,31 @@ async def lootbox_command(interaction: discord.Interaction, action: app_commands
     """Advanced lootbox system with all features working"""
     try:
         if action.value == "open":
-            await lootbox_system.handle_lootbox_open(interaction)
+            await lootbox_commands.handle_lootbox_open(interaction, lootbox_name, amount)
         elif action.value == "view_available":
-            await lootbox_system.handle_view_available(interaction)
+            await lootbox_commands.handle_view_available(interaction)
         elif action.value == "prize_management":
-            if not interaction.user.guild_permissions.administrator:
+            member = interaction.guild.get_member(interaction.user.id) if interaction.guild else None
+            if not member or not member.guild_permissions.administrator:
                 await interaction.response.send_message("❌ Administrator permissions required.", ephemeral=True)
                 return
-            await lootbox_system.handle_prize_management(interaction)
+            await lootbox_commands.handle_prize_management(interaction)
         elif action.value == "history":
-            await lootbox_system.handle_view_history(interaction)
+            await lootbox_commands.handle_view_history(interaction)
         elif action.value == "gallery":
-            await lootbox_system.handle_prize_gallery(interaction)
+            await lootbox_commands.handle_prize_gallery(interaction)
         elif action.value == "cards":
-            await lootbox_system.handle_prize_cards(interaction)
+            await lootbox_commands.handle_prize_cards(interaction)
         elif action.value == "delivery":
-            await lootbox_system.handle_prize_delivery(interaction)
+            await lootbox_commands.handle_prize_delivery(interaction)
         else:
             await interaction.response.send_message("❌ Invalid action selected.", ephemeral=True)
     except Exception as e:
         print(f"Lootbox command error: {e}")
-        await interaction.response.send_message("❌ Lootbox system error. Please try again.", ephemeral=True)
+        if not interaction.response.is_done():
+            await interaction.response.send_message("❌ Lootbox system error. Please try again.", ephemeral=True)
+        else:
+            await interaction.followup.send("❌ Lootbox system error. Please try again.", ephemeral=True)
 
 # Complete SCBot verification command suite
 @bot.tree.command(name="setorg", description="Set organization role for verification system")
@@ -505,8 +520,13 @@ async def lootbox_command(interaction: discord.Interaction, action: app_commands
 )
 async def setorg_command(interaction: discord.Interaction, organization: str, role: discord.Role = None):
     """Set organization and role for SCBot verification system"""
-    if not interaction.user.guild_permissions.administrator:
+    member = interaction.guild.get_member(interaction.user.id) if interaction.guild else None
+    if not member or not member.guild_permissions.administrator:
         await interaction.response.send_message("❌ Administrator permissions required.", ephemeral=True)
+        return
+    
+    if not interaction.guild:
+        await interaction.response.send_message("❌ This command can only be used in a server.", ephemeral=True)
         return
     
     try:
@@ -527,8 +547,13 @@ async def setorg_command(interaction: discord.Interaction, organization: str, ro
 @app_commands.describe(role="Role to assign when users verify")
 async def setrole_command(interaction: discord.Interaction, role: discord.Role):
     """Set role for verified Star Citizen members"""
-    if not interaction.user.guild_permissions.administrator:
+    member = interaction.guild.get_member(interaction.user.id) if interaction.guild else None
+    if not member or not member.guild_permissions.administrator:
         await interaction.response.send_message("❌ Administrator permissions required.", ephemeral=True)
+        return
+    
+    if not interaction.guild:
+        await interaction.response.send_message("❌ This command can only be used in a server.", ephemeral=True)
         return
     
     try:
@@ -551,8 +576,13 @@ async def setrole_command(interaction: discord.Interaction, role: discord.Role):
 )
 async def force_nickname_command(interaction: discord.Interaction, enabled: bool, format: str = "{username} [{rsi_handle}]"):
     """Configure forced nickname settings"""
-    if not interaction.user.guild_permissions.administrator:
+    member = interaction.guild.get_member(interaction.user.id) if interaction.guild else None
+    if not member or not member.guild_permissions.administrator:
         await interaction.response.send_message("❌ Administrator permissions required.", ephemeral=True)
+        return
+    
+    if not interaction.guild:
+        await interaction.response.send_message("❌ This command can only be used in a server.", ephemeral=True)
         return
     
     try:
@@ -579,10 +609,26 @@ async def force_nickname_command(interaction: discord.Interaction, enabled: bool
 async def add_animation_theme(interaction: discord.Interaction, theme_name: str, background_image: str, overlay_opacity: float = 0.7):
     """Add custom animation theme"""
     try:
-        await animation_commands.add_animation_theme(interaction, theme_name, background_image, overlay_opacity)
+        await theme_commands.add_animation_theme(interaction, theme_name, background_image, overlay_opacity)
     except Exception as e:
         print(f"Add theme error: {e}")
-        await interaction.response.send_message("❌ Theme system error. Please try again.", ephemeral=True)
+        if not interaction.response.is_done():
+            await interaction.response.send_message("❌ Theme system error. Please try again.", ephemeral=True)
+        else:
+            await interaction.followup.send("❌ Theme system error. Please try again.", ephemeral=True)
+
+# View animation themes command
+@bot.tree.command(name="view-animation-theme", description="🎨 View available animation themes")
+async def view_animation_theme(interaction: discord.Interaction):
+    """View available animation themes"""
+    try:
+        await theme_commands.view_animation_themes(interaction)
+    except Exception as e:
+        print(f"View theme error: {e}")
+        if not interaction.response.is_done():
+            await interaction.response.send_message("❌ Theme system error. Please try again.", ephemeral=True)
+        else:
+            await interaction.followup.send("❌ Theme system error. Please try again.", ephemeral=True)
 
 # Run the bot
 if __name__ == "__main__":
