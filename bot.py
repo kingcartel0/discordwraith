@@ -8,6 +8,7 @@ import random
 import string
 import re
 import sys
+import traceback
 from typing import Optional, Dict, Any, List, Union, Tuple
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
@@ -1297,6 +1298,52 @@ async def on_interaction(interaction: discord.Interaction):
         except:
             pass
 
+def register_persistent_views():
+    """Register all persistent views for buttons to work after restarts"""
+    try:
+        logger.info("🔄 Registering persistent views...")
+        
+        # Import persistent views
+        from utils.persistent_views import PersistentCityMonitoringView
+        from utils.crypto_gift_drop_views import CryptoGiftDropView
+        from utils.lootbox_views import LootboxView
+        from utils.ticket_management import TicketCreationView
+        
+        # Register views with bot
+        bot.add_view(PersistentCityMonitoringView())
+        bot.add_view(CryptoGiftDropView())
+        bot.add_view(LootboxView())
+        bot.add_view(TicketCreationView())
+        
+        # Register Star Citizen verification view (with timeout=None for persistence)
+        class PersistentSCVerificationView(discord.ui.View):
+            def __init__(self):
+                super().__init__(timeout=None)
+
+            @discord.ui.button(
+                label='🚀 Start Verification',
+                style=discord.ButtonStyle.primary,
+                custom_id='start_sc_verification'
+            )
+            async def start_verification_persistent(self, interaction: discord.Interaction, button: discord.ui.Button):
+                try:
+                    await start_verification(interaction)
+                except Exception as e:
+                    logger.error(f"Error in persistent SC verification: {e}")
+                    try:
+                        await interaction.response.send_message("❌ Verification system is temporarily unavailable. Please try again.", ephemeral=True)
+                    except:
+                        pass
+        
+        # Register the persistent SC verification view
+        bot.add_view(PersistentSCVerificationView())
+        
+        logger.info("✅ All persistent views registered successfully")
+        
+    except Exception as e:
+        logger.error(f"❌ Error registering persistent views: {e}")
+        logger.error(f"Traceback: {traceback.format_exc()}")
+
 @bot.event
 async def on_ready():
     """Event triggered when bot is ready"""
@@ -1401,7 +1448,13 @@ async def on_ready():
     setup_shutdown_handler()
 
     # Register persistent views
-    register_persistent_views()
+    try:
+        register_persistent_views()
+        logger.info("✅ Persistent views registered successfully")
+    except Exception as e:
+        logger.error(f"❌ Error registering persistent views: {e}")
+        import traceback
+        traceback.print_exc()
 
     # Register purchase notification view
     try:
