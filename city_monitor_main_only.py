@@ -243,45 +243,47 @@ class MainCityMonitor:
             # Get current city
             city = self.cities[self.current_city_index]
             
-            # Create updated embed (original format)
+            # Get current time for this city
+            try:
+                import pytz
+                tz = pytz.timezone(city['timezone'])
+                local_time = datetime.now(tz)
+                time_str = local_time.strftime("%I:%M %p")
+                day_period = self.get_day_period(local_time.hour)
+            except:
+                time_str = "Unknown"
+                day_period = "🌍"
+            
+            # Simple weather placeholder
+            weather_info = "🌡️ Weather data updating..."
+            
+            # Create updated embed with original design
             embed = discord.Embed(
-                title=f"{city['flag_emoji']} **{city['name']}**",
-                description="Are you interested in joining our Star Citizen community? Select an option below to let us know your level of interest.",
+                title=f"{city['flag_emoji']} **{city['name']}** {day_period}",
+                description=f"**Local Time:** {time_str}\n{weather_info}",
                 color=0x00ff41,
                 timestamp=datetime.now(timezone.utc)
             )
             
             embed.add_field(
-                name="📍 Current City",
+                name="📍 Location",
                 value=f"{city['name']}, {city['country_code']}",
                 inline=True
             )
             
             embed.add_field(
-                name="🌏 Global Network",
-                value="21 Cities Worldwide",
+                name="✈️ Airport",
+                value=f"{city['airport_code']}",
                 inline=True
             )
             
             embed.add_field(
-                name="⏰ Local Time",
-                value=f"<t:{int(datetime.now(timezone.utc).timestamp())}:F>",
+                name="🌐 Timezone", 
+                value=city['timezone'].split('/')[-1].replace('_', ' '),
                 inline=True
             )
             
-            embed.add_field(
-                name="🚀 Organization",
-                value="**CARTEL** - Elite Star Citizen Organization",
-                inline=False
-            )
-            
-            embed.add_field(
-                name="🎯 What We Offer",
-                value="• Premium Discord Nitro for new members\n• Elite Star Citizen operations\n• Global community network\n• Professional crew management",
-                inline=False
-            )
-            
-            embed.set_footer(text="City Monitor • Rotates every 4 minutes • Select your interest below")
+            embed.set_footer(text="City Monitor • Rotates every 4 minutes")
             
             # Create the dropdown view
             view = CommunityInterestView()
