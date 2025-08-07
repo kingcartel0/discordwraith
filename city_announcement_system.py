@@ -8,6 +8,7 @@ import asyncio
 import discord
 import os
 import logging
+import time
 from datetime import datetime, timezone
 import aiohttp
 from zoneinfo import ZoneInfo
@@ -90,37 +91,40 @@ class VerificationAnnouncementSystem:
             logger.error(f"Weather API error: {e}")
         return None
     
-    def get_next_verification_time(self):
-        """Get the next verification time (every 12 hours at 00:00 and 12:00 UTC)"""
-        current_time = datetime.now(timezone.utc)
+    def get_next_verification_unix(self):
+        """Get the next verification time as Unix timestamp (every 12 hours at 00:00 and 12:00 UTC)"""
+        current_unix = int(time.time())
+        
+        # Convert to datetime for calculation
+        current_dt = datetime.fromtimestamp(current_unix, timezone.utc)
         
         # Define verification times: 00:00 and 12:00 UTC
         verification_hours = [0, 12]
         
         # Find the next verification time
-        next_verification = None
+        next_verification_dt = None
         for hour in verification_hours:
-            candidate = current_time.replace(hour=hour, minute=0, second=0, microsecond=0)
-            if candidate > current_time:
-                next_verification = candidate
+            candidate = current_dt.replace(hour=hour, minute=0, second=0, microsecond=0)
+            if candidate.timestamp() > current_unix:
+                next_verification_dt = candidate
                 break
         
         # If no verification today, get the first one tomorrow
-        if next_verification is None:
-            next_verification = current_time.replace(hour=0, minute=0, second=0, microsecond=0)
-            next_verification = next_verification.replace(day=next_verification.day + 1)
+        if next_verification_dt is None:
+            next_verification_dt = current_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+            next_verification_dt = next_verification_dt.replace(day=next_verification_dt.day + 1)
         
-        return next_verification
+        return int(next_verification_dt.timestamp())
 
     async def create_verification_announcement(self, message_to_edit=None):
-        """Create verification announcement embed with live countdown"""
+        """Create verification announcement embed with Unix-based countdown"""
         
-        current_time = datetime.now(timezone.utc)
-        next_verification = self.get_next_verification_time()
+        current_unix = int(time.time())
+        next_verification_unix = self.get_next_verification_unix()
         
-        time_diff = next_verification - current_time
-        hours_remaining = int(time_diff.total_seconds() // 3600)
-        minutes_remaining = int((time_diff.total_seconds() % 3600) // 60)
+        time_remaining = next_verification_unix - current_unix
+        hours_remaining = time_remaining // 3600
+        minutes_remaining = (time_remaining % 3600) // 60
         
         # Format countdown
         if hours_remaining > 0:
@@ -149,7 +153,8 @@ class VerificationAnnouncementSystem:
         embed.set_image(url="https://i.ibb.co/B2VgKnZb/0bigimage.png")
         
         # Footer with current time
-        local_time = current_time.strftime('%I:%M %p')
+        current_dt = datetime.fromtimestamp(current_unix, timezone.utc)
+        local_time = current_dt.strftime('%I:%M %p')
         embed.set_footer(text=f"CARTEL • Today at {local_time}")
         
         return embed
@@ -192,20 +197,26 @@ class VerificationAnnouncementSystem:
             logger.error(f"Error updating countdown message: {e}")
 
     async def countdown_updater(self, message):
-        """Continuously update the countdown every minute"""
+        """Continuously update the countdown every minute using Unix time"""
         try:
+            logger.info(f"🔄 Starting countdown updater for message {message.id}")
             while True:
-                current_time = datetime.now(timezone.utc)
-                next_verification = self.get_next_verification_time()
-                time_diff = next_verification - current_time
+                current_unix = int(time.time())
+                next_verification_unix = self.get_next_verification_unix()
+                time_remaining = next_verification_unix - current_unix
+                hours_remaining = time_remaining // 3600
+                minutes_remaining = (time_remaining % 3600) // 60
+                
+                logger.info(f"⏰ Countdown update: {hours_remaining}h {minutes_remaining}m remaining")
                 
                 # If less than 1 minute remaining, stop updating
-                if time_diff.total_seconds() < 60:
+                if time_remaining < 60:
                     logger.info("🎯 Verification time reached!")
                     break
                 
                 # Update the message
                 await self.update_countdown_message(message)
+                logger.info(f"✅ Updated countdown message {message.id}")
                 
                 # Wait 1 minute before next update
                 await asyncio.sleep(60)
