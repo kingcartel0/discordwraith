@@ -78,6 +78,24 @@ class WorkingSCVerifier:
                 if display_match:
                     profile_data['display_name'] = display_match.group(1).strip()
                 
+                # Extract avatar/profile image URL
+                avatar_patterns = [
+                    r'<div[^>]*class="thumb"[^>]*>.*?<img[^>]*src="([^"]*)"',
+                    r'<img[^>]*class="thumb"[^>]*src="([^"]*)"',
+                    r'<div[^>]*class="avatar"[^>]*>.*?<img[^>]*src="([^"]*)"',
+                    r'class="image"[^>]*>.*?<img[^>]*src="([^"]*)"'
+                ]
+                
+                for pattern in avatar_patterns:
+                    avatar_match = re.search(pattern, html, re.DOTALL | re.IGNORECASE)
+                    if avatar_match:
+                        avatar_url = avatar_match.group(1)
+                        # Make sure it's a full URL
+                        if avatar_url.startswith('/'):
+                            avatar_url = f"https://robertsspaceindustries.com{avatar_url}"
+                        profile_data['avatar_url'] = avatar_url
+                        break
+                
                 return profile_data
                 
         except Exception as e:
