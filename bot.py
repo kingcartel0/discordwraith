@@ -270,50 +270,110 @@ class SCBotVerifyView(discord.ui.View):
         await interaction.response.defer(ephemeral=True)
 
         try:
-            # Check for verification code in profile
+            # Step 1: Check for verification code in profile bio
+            print(f"🔍 Checking verification code in bio for {self.rsi_handle}...")
             code_found = await sc_verifier.check_profile_biography(self.rsi_handle, self.verification_code)
-
+            
             if not code_found:
-                # Code not found - SCBot style error
+                print(f"❌ Verification code not found in {self.rsi_handle}'s bio")
                 embed = discord.Embed(
                     description="The Star Citizen account could not verified.",
                     color=0xff0000
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
                 return
-
-            # Success! Add verified role and complete verification
+            
+            print(f"✅ Verification code found in {self.rsi_handle}'s bio")
+            
+            # Step 2: Get fresh profile data to check organization membership
+            print(f"🔍 Getting fresh profile data for organization check...")
+            profile_data = await sc_verifier.get_profile_data(self.rsi_handle)
+            
+            if not profile_data:
+                print(f"❌ Could not fetch profile data for {self.rsi_handle}")
+                embed = discord.Embed(
+                    description="The Star Citizen account could not verified.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+            
+            # Step 3: Check organization membership if configured
+            guild_org_settings = verification_db.get_guild_organization(interaction.guild.id)
+            if guild_org_settings and guild_org_settings.get('organization'):
+                required_org = guild_org_settings['organization'].lower()
+                print(f"🏢 Required organization: {required_org}")
+                
+                user_org = None
+                if profile_data.get('organization'):
+                    user_org = profile_data['organization'].get('name', '').lower()
+                    print(f"🏢 User's organization: {user_org}")
+                
+                if not user_org or required_org not in user_org:
+                    print(f"❌ Organization mismatch. Required: {required_org}, User: {user_org}")
+                    embed = discord.Embed(
+                        description=f"You must be a member of **{guild_org_settings['organization']}** to verify in this server.",
+                        color=0xff0000
+                    )
+                    await interaction.followup.send(embed=embed, ephemeral=True)
+                    return
+                
+                print(f"✅ Organization verification passed: {user_org}")
+            
+            # Step 4: Apply verification role and set nickname
             guild = interaction.guild
             member = guild.get_member(interaction.user.id)
-
-            # Find verified role (adjust role name as needed)
-            verified_role = discord.utils.get(guild.roles, name="Verified") or discord.utils.get(guild.roles, name="Member")
-
-            if verified_role and member:
+            
+            if member:
+                # Get configured verification role
+                verification_role_id = verification_db.get_guild_verification_role(guild.id)
+                verified_role = None
+                
+                if verification_role_id:
+                    verified_role = guild.get_role(verification_role_id)
+                    print(f"🎭 Using configured verification role: {verified_role.name if verified_role else 'Not found'}")
+                
+                # Fallback to default roles if no configured role
+                if not verified_role:
+                    verified_role = discord.utils.get(guild.roles, name="Verified") or discord.utils.get(guild.roles, name="Member")
+                    print(f"🎭 Using fallback role: {verified_role.name if verified_role else 'None found'}")
+                
+                # Add verification role
+                if verified_role:
+                    try:
+                        await member.add_roles(verified_role)
+                        print(f"✅ Added {verified_role.name} role to {member}")
+                    except Exception as e:
+                        print(f"❌ Error adding role: {e}")
+                
+                # Set Discord nickname to RSI handle
                 try:
-                    await member.add_roles(verified_role)
-                    print(f"✅ Added {verified_role.name} role to {member}")
+                    await member.edit(nick=self.rsi_handle)
+                    print(f"✅ Set nickname to: {self.rsi_handle}")
                 except Exception as e:
-                    print(f"Error adding role: {e}")
-
-            # Store successful verification
+                    print(f"❌ Error setting nickname: {e}")
+            
+            # Step 5: Store successful verification
             verification_db.complete_verification(interaction.user.id, self.rsi_handle)
-
+            print(f"✅ Stored verification completion in database")
+            
             # Success embed
             embed = discord.Embed(
                 description="✅ **Verification successful!**\n\nYour Star Citizen account has been linked. You can now remove the verification code from your bio.",
                 color=0x57F287
             )
-
+            
             # Disable buttons
             for item in self.children:
                 item.disabled = True
-
+            
             await interaction.edit_original_response(embed=embed, view=self)
             print(f"✅ Verification completed for {self.rsi_handle} ({interaction.user})")
 
         except Exception as e:
-            print(f"Verification error: {e}")
+            print(f"❌ Verification error: {e}")
+            import traceback
+            traceback.print_exc()
             embed = discord.Embed(
                 description="The Star Citizen account could not verified.",
                 color=0xff0000
