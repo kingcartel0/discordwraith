@@ -5,7 +5,7 @@ logger = logging.getLogger(__name__)
 
 class CommunityInterestSelect(discord.ui.Select):
     """Dropdown for community interest on city embeds"""
-    
+
     def __init__(self):
         # Define the options for the select menu
         options = [
@@ -34,7 +34,7 @@ class CommunityInterestSelect(discord.ui.Select):
                 emoji="❓"
             )
         ]
-        
+
         super().__init__(
             placeholder="Are you interested in joining our community?",
             min_values=1,
@@ -42,7 +42,7 @@ class CommunityInterestSelect(discord.ui.Select):
             options=options,
             custom_id="community_interest_select"
         )
-    
+
     async def callback(self, interaction: discord.Interaction):
         """Handle dropdown selection"""
         try:
@@ -50,14 +50,14 @@ class CommunityInterestSelect(discord.ui.Select):
             if not interaction or not hasattr(interaction, 'response'):
                 logger.error("Invalid interaction object")
                 return
-                
+
             selected_value = self.values[0] if self.values else None
             if not selected_value:
                 logger.error("No value selected in dropdown")
                 return
-                
+
             user = interaction.user
-            
+
             # Create response embed based on selection
             if selected_value == "interested":
                 embed = discord.Embed(
@@ -78,7 +78,7 @@ class CommunityInterestSelect(discord.ui.Select):
                           "Discord: Use the ticket system for direct contact",
                     inline=False
                 )
-                
+
             elif selected_value == "more_info":
                 embed = discord.Embed(
                     title="📧 CARTEL Information Package",
@@ -99,7 +99,7 @@ class CommunityInterestSelect(discord.ui.Select):
                           "• High-value trading and business opportunities",
                     inline=False
                 )
-                
+
             elif selected_value == "business":
                 embed = discord.Embed(
                     title="💼 Business Partnership Opportunities",
@@ -121,11 +121,12 @@ class CommunityInterestSelect(discord.ui.Select):
                           "**Subject:** Business Partnership Inquiry",
                     inline=False
                 )
-                
+
             else:  # browsing
                 embed = discord.Embed(
                     title="👋 Thanks for Stopping By!",
-                    description="No problem! Feel free to explore our city updates and come back anytime.",
+                    description="Feel free to explore our community anytime\n\n"
+                           ":justice: You are required to continue following our Rules & Guidelines\n",
                     color=0x808080
                 )
                 embed.add_field(
@@ -139,21 +140,21 @@ class CommunityInterestSelect(discord.ui.Select):
                     value="If you change your mind, just interact with any city embed dropdown again!",
                     inline=False
                 )
-            
+
             # Add footer with user info
             embed.set_footer(
                 text=f"Response from {user.display_name}",
                 icon_url=user.display_avatar.url if user.display_avatar else None
             )
-            
+
             # Check if interaction has already been responded to
             if interaction.response.is_done():
                 await interaction.followup.send(embed=embed, ephemeral=True)
             else:
                 await interaction.response.send_message(embed=embed, ephemeral=True)
-                
+
             logger.info(f"User {user.display_name} ({user.id}) selected: {selected_value}")
-            
+
         except Exception as e:
             logger.error(f"Error in community interest callback: {e}")
             try:
@@ -172,9 +173,9 @@ class CommunityInterestSelect(discord.ui.Select):
 
 class CityMonitoringView(discord.ui.View):
     """View with only community interest dropdown for city monitoring embeds"""
-    
+
     def __init__(self):
         super().__init__(timeout=None)
-        
+
         # Add only the community interest dropdown
         self.add_item(CommunityInterestSelect())
