@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 # Message details from URL
 GUILD_ID = 872042429472178208
 CHANNEL_ID = 1373451738379583529
-MESSAGE_ID = 1402836693987365119
+MESSAGE_ID = 1402837499235139615  # Updated to the new message ID
 
 async def remove_verification_message():
     """Remove the specified verification announcement message"""
