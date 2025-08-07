@@ -90,22 +90,48 @@ class VerificationAnnouncementSystem:
             logger.error(f"Weather API error: {e}")
         return None
     
-    async def create_verification_announcement(self):
-        """Create verification announcement embed exactly like the reference"""
-        
-        # Calculate time until next verification (12 hours from now)
+    def get_next_verification_time(self):
+        """Get the next verification time (every 12 hours at 00:00 and 12:00 UTC)"""
         current_time = datetime.now(timezone.utc)
-        next_verification = current_time.replace(hour=(current_time.hour + 12) % 24, minute=0, second=0, microsecond=0)
-        if next_verification <= current_time:
+        
+        # Define verification times: 00:00 and 12:00 UTC
+        verification_hours = [0, 12]
+        
+        # Find the next verification time
+        next_verification = None
+        for hour in verification_hours:
+            candidate = current_time.replace(hour=hour, minute=0, second=0, microsecond=0)
+            if candidate > current_time:
+                next_verification = candidate
+                break
+        
+        # If no verification today, get the first one tomorrow
+        if next_verification is None:
+            next_verification = current_time.replace(hour=0, minute=0, second=0, microsecond=0)
             next_verification = next_verification.replace(day=next_verification.day + 1)
+        
+        return next_verification
+
+    async def create_verification_announcement(self, message_to_edit=None):
+        """Create verification announcement embed with live countdown"""
+        
+        current_time = datetime.now(timezone.utc)
+        next_verification = self.get_next_verification_time()
         
         time_diff = next_verification - current_time
         hours_remaining = int(time_diff.total_seconds() // 3600)
+        minutes_remaining = int((time_diff.total_seconds() % 3600) // 60)
+        
+        # Format countdown
+        if hours_remaining > 0:
+            countdown_text = f"Countdown: in {hours_remaining} hours"
+        else:
+            countdown_text = f"Countdown: in {minutes_remaining} minutes"
         
         # Create verification announcement embed
         embed = discord.Embed(
             title="🔒 NEXT ROUND OF VERIFICATIONS",
-            description=f"Countdown: in {hours_remaining} hours",
+            description=countdown_text,
             color=0x2f3136  # Dark Discord color
         )
         
@@ -134,12 +160,12 @@ class VerificationAnnouncementSystem:
             guild = self.bot.get_guild(self.guild_id)
             if not guild:
                 logger.error("Guild not found")
-                return
+                return None
                 
             channel = guild.get_channel(self.channel_id)
             if not channel:
                 logger.error("Channel not found")
-                return
+                return None
             
             # Create verification announcement embed
             embed = await self.create_verification_announcement()
@@ -147,33 +173,71 @@ class VerificationAnnouncementSystem:
             # Send announcement message with @everyone mention
             message = await channel.send(content="@everyone", embed=embed)
             logger.info(f"✅ Sent verification announcement (Message ID: {message.id})")
+            return message
             
         except Exception as e:
             logger.error(f"Error sending verification announcement: {e}")
+            return None
+
+    async def update_countdown_message(self, message):
+        """Update the countdown in an existing message"""
+        try:
+            # Create updated embed
+            embed = await self.create_verification_announcement()
+            
+            # Edit the message
+            await message.edit(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"Error updating countdown message: {e}")
+
+    async def countdown_updater(self, message):
+        """Continuously update the countdown every minute"""
+        try:
+            while True:
+                current_time = datetime.now(timezone.utc)
+                next_verification = self.get_next_verification_time()
+                time_diff = next_verification - current_time
+                
+                # If less than 1 minute remaining, stop updating
+                if time_diff.total_seconds() < 60:
+                    logger.info("🎯 Verification time reached!")
+                    break
+                
+                # Update the message
+                await self.update_countdown_message(message)
+                
+                # Wait 1 minute before next update
+                await asyncio.sleep(60)
+                
+        except Exception as e:
+            logger.error(f"Countdown updater error: {e}")
     
     async def prepare_next_announcement(self):
         """Prepare for next verification announcement"""
         logger.info("🔄 Preparing for next verification round")
     
     async def start_announcements(self):
-        """Start the 12-hour verification announcement system"""
+        """Start the 12-hour verification announcement system with live countdown"""
         logger.info("🔒 Starting 12-Hour Verification Announcement System")
-        
-        # Send initial announcement immediately
-        await self.send_verification_announcement()
-        await self.prepare_next_announcement()
         
         while True:
             try:
-                # Wait 12 hours
-                logger.info(f"⏳ Waiting 12 hours until next verification announcement...")
-                await asyncio.sleep(self.announcement_interval)
+                # Send new verification announcement
+                message = await self.send_verification_announcement()
                 
-                # Send verification announcement
-                await self.send_verification_announcement()
-                
-                # Prepare for next announcement
-                await self.prepare_next_announcement()
+                if message:
+                    # Start countdown updater task
+                    countdown_task = asyncio.create_task(self.countdown_updater(message))
+                    
+                    # Wait for the countdown to complete
+                    await countdown_task
+                    
+                    # Wait a bit before sending the next announcement
+                    await asyncio.sleep(5)
+                else:
+                    # If message sending failed, wait and retry
+                    await asyncio.sleep(300)
                 
             except Exception as e:
                 logger.error(f"Verification announcement error: {e}")
