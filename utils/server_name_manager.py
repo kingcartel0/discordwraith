@@ -594,22 +594,18 @@ class ServerNameManager:
                 logger.error("❌ Bot reference missing - cannot start price refresh")
                 return False
 
-            # Set only price refresh flag active - rotation is disabled
-            self.rotation_active = False  # Disabled - handled by separate workflow
-            self.price_refresh_active = True
-            logger.info("✅ Price refresh flag set to active, rotation disabled")
+            # Set both flags to disabled - handled by separate workflows
+            self.rotation_active = False  # Disabled - handled by Server Name Rotator workflow
+            self.price_refresh_active = False  # Disabled - handled by Price Refresh System workflow
+            logger.info("✅ Both rotation and price refresh disabled - handled by dedicated workflows")
 
             # DO NOT START rotation task - it's handled by separate workflow
             logger.info("🔄 Server name rotation DISABLED - handled by dedicated Server Name Rotator workflow")
 
-            # Start price refresh task only
-            if not hasattr(self, 'price_refresh_task') or self.price_refresh_task is None or self.price_refresh_task.done():
-                self.price_refresh_task = asyncio.create_task(self.price_refresh_loop())
-                logger.info("✅ Price refresh task started")
-            else:
-                logger.info("🔄 Price refresh task already running")
+            # DO NOT START price refresh task - handled by dedicated workflow
+            logger.info("💰 Price refresh DISABLED - handled by dedicated Price Refresh System workflow")
 
-            logger.info("✅ Price refresh system started successfully (rotation handled by dedicated workflow)")
+            logger.info("✅ Main bot server name system configured for dedicated workflow delegation")
             return True
 
         except Exception as e:
