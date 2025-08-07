@@ -156,16 +156,31 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             verification_db.store_verification(interaction.user.id, handle, verification_code)
             print(f"✅ Stored verification attempt")
 
-            # Create profile confirmation embed exactly like SCBot
+            # Create profile confirmation embed with updated structure
             print(f"📋 Creating profile confirmation embed...")
+            
+            # Create title with display name that links to RSI profile  
+            profile_url = f"https://robertsspaceindustries.com/citizens/{handle}"
             embed = discord.Embed(
+                title=display_name,
+                url=profile_url,
                 description="Do you want to link to this Star Citizen account?",
                 color=0x2b2d31
             )
 
-            # Add the blue bordered box field like SCBot
-            profile_box = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{display_name}     {enlisted_display}"
-            embed.add_field(name="", value=profile_box, inline=False)
+            # Add RSI Handle field (inline)
+            embed.add_field(
+                name="RSI Handle", 
+                value=handle,
+                inline=True
+            )
+
+            # Add Enlisted field (inline)
+            embed.add_field(
+                name="Enlisted",
+                value=enlisted_display,
+                inline=True
+            )
 
             # Set avatar if available
             if avatar_url and avatar_url.startswith('http'):
