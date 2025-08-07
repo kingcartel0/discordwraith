@@ -296,12 +296,17 @@ class MainCityMonitor:
             # Set server icon as thumbnail (right side)
             if guild and guild.icon:
                 embed.set_thumbnail(url=guild.icon.url)
+                logger.info(f"✅ Set server icon as thumbnail: {guild.icon.url}")
+            else:
+                logger.warning("❌ No server icon found")
             
             # Set server banner as the main image, fallback to fantasy city image
             if guild and guild.banner:
                 embed.set_image(url=guild.banner.url)
+                logger.info(f"✅ Set server banner as main image: {guild.banner.url}")
             else:
                 embed.set_image(url="https://cdn.discordapp.com/attachments/1373451738379583529/1400627550125875270/fantasy_futuristic_city_architecture.png")
+                logger.warning("❌ No server banner found, using fallback image")
             
             # Footer exactly like the image
             city_number = self.current_city_index + 1
