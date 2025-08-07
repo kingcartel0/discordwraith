@@ -129,7 +129,7 @@ class CommunityInterestSelect(discord.ui.Select):
 
             else:  # browsing
                 embed = discord.Embed(
-                    title="👋 Thanks for Visiting!",
+                    title=":wave: Thanks for Visiting!",
                     description="Feel free to explore our community anytime",
                     color=0x95a5a6
                 )
@@ -140,7 +140,7 @@ class CommunityInterestSelect(discord.ui.Select):
                           "ɪɪɪ · Privacy of Members\n"
                           "ɪᴠ · Media Sharing Restrictions\n"
                           "ᴠ · Screenshare & Voice Confidentiality",
-                    inline=True
+                    inline=False
                 )
                 embed.add_field(
                     name="🔍 Explore More",
@@ -148,7 +148,7 @@ class CommunityInterestSelect(discord.ui.Select):
                           "• Read about our achievements\n"
                           "• See our member roster\n"
                           "• Visit again anytime!",
-                    inline=True
+                    inline=False
                 )
 
             # Add footer with user info
