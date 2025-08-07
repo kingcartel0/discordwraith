@@ -1,5 +1,6 @@
 import discord
 import logging
+from .interaction_fixes import safe_select_interaction, safe_defer_interaction
 
 logger = logging.getLogger(__name__)
 
@@ -43,9 +44,13 @@ class CommunityInterestSelect(discord.ui.Select):
             custom_id="community_interest_select"
         )
 
+    @safe_select_interaction
     async def callback(self, interaction: discord.Interaction):
         """Handle dropdown selection"""
         try:
+            # Safely defer the interaction immediately
+            await safe_defer_interaction(interaction, ephemeral=True)
+            
             # Ensure we have a valid interaction
             if not interaction or not hasattr(interaction, 'response'):
                 logger.error("Invalid interaction object")
@@ -152,29 +157,20 @@ class CommunityInterestSelect(discord.ui.Select):
                 icon_url=user.display_avatar.url if user.display_avatar else None
             )
 
-            # Check if interaction has already been responded to
-            if interaction.response.is_done():
-                await interaction.followup.send(embed=embed, ephemeral=True)
-            else:
-                await interaction.response.send_message(embed=embed, ephemeral=True)
+            # Use followup since we deferred earlier
+            await interaction.followup.send(embed=embed, ephemeral=True)
 
             logger.info(f"User {user.display_name} ({user.id}) selected: {selected_value}")
 
         except Exception as e:
             logger.error(f"Error in community interest callback: {e}")
             try:
-                if not interaction.response.is_done():
-                    await interaction.response.send_message(
-                        "❌ There was an error processing your selection. Please try again later.",
-                        ephemeral=True
-                    )
-                else:
-                    await interaction.followup.send(
-                        "❌ There was an error processing your selection. Please try again later.",
-                        ephemeral=True
-                    )
-            except:
-                logger.error("Failed to send error message to user")
+                await interaction.followup.send(
+                    "❌ There was an error processing your selection. Please try again later.",
+                    ephemeral=True
+                )
+            except Exception as followup_error:
+                logger.error(f"Failed to send error message to user: {followup_error}")
 
 class CityMonitoringView(discord.ui.View):
     """View with only community interest dropdown for city monitoring embeds"""
