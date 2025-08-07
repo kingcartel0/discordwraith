@@ -71,7 +71,17 @@ class WorkingSCVerifier:
                 if "Enlisted" in html:
                     enlisted_match = re.search(r'Enlisted\s*([A-Z][a-z]{2}\s+\d{1,2},\s+\d{4})', html)
                     if enlisted_match:
-                        profile_data['enlisted'] = enlisted_match.group(1)
+                        date_str = enlisted_match.group(1)
+                        try:
+                            from datetime import datetime
+                            # Parse the date and convert to Unix timestamp for Discord
+                            dt = datetime.strptime(date_str, '%b %d, %Y')
+                            unix_timestamp = int(dt.timestamp())
+                            profile_data['enlisted'] = f"<t:{unix_timestamp}:d>"
+                            profile_data['enlisted_raw'] = date_str
+                        except Exception:
+                            # Fallback to original date string
+                            profile_data['enlisted'] = date_str
                 
                 # Check for display name
                 display_match = re.search(r'<div[^>]*class="info"[^>]*>.*?<p[^>]*class="entry"[^>]*>(.*?)</p>', html, re.DOTALL)
