@@ -223,26 +223,53 @@ class SCBotModal(discord.ui.Modal, title="Star Citizen Verification"):
         await interaction.response.defer(ephemeral=True)
         
         try:
-            # Use the working SC verification system
-            verification_system = RSIVerificationSystem()
-            result = await verification_system.start_verification_process(handle, interaction.user.id)
+            # Import the verification system
+            from utils.working_sc_verification import WorkingSCVerifier
             
-            if result["success"]:
+            verifier = WorkingSCVerifier()
+            
+            # Validate the RSI handle first
+            if not await verifier.validate_rsi_handle(handle):
                 embed = discord.Embed(
-                    title="🔗 Verification Started",
-                    description=f"Verification process started for RSI handle: **{handle}**\n\n"
-                               f"**Verification Code:** `{result['code']}`\n\n"
-                               f"Please add this code to your RSI bio and use `/verify {handle}` to complete verification.",
-                    color=0x5865F2
-                )
-            else:
-                embed = discord.Embed(
-                    title="❌ Verification Failed",
-                    description=f"Could not start verification: {result.get('error', 'Unknown error')}",
+                    title="❌ Handle Not Found",
+                    description=f"RSI handle `{handle}` was not found. Please check the spelling and try again.",
                     color=0xff0000
                 )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                await verifier.close()
+                return
             
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            # Get profile data
+            profile_data = await verifier.get_profile_data(handle)
+            if not profile_data:
+                embed = discord.Embed(
+                    title="❌ Profile Error",
+                    description=f"Could not retrieve profile data for `{handle}`. Please try again later.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                await verifier.close()
+                return
+            
+            # Generate verification code
+            verification_code = "SCVER-" + ''.join(random.choices(string.ascii_lowercase + string.digits, k=32))
+            
+            # Store verification attempt
+            from utils.working_sc_verification import VerificationDatabase
+            db = VerificationDatabase()
+            db.store_verification(interaction.user.id, handle, verification_code)
+            
+            # First show the verification code step
+            code_embed = discord.Embed(
+                title="Add the following text to your Star Citizen bio and click verify:",
+                description=f"`{verification_code}`\n\nNach erfolgreicher Verifizierung kannst du den Text wieder entfernen.",
+                color=0x5865F2
+            )
+            
+            verify_view = VerificationStepView(handle, verification_code, interaction.user.id)
+            await interaction.followup.send(embed=code_embed, view=verify_view, ephemeral=True)
+            
+            await verifier.close()
             
         except Exception as e:
             embed = discord.Embed(
@@ -252,6 +279,138 @@ class SCBotModal(discord.ui.Modal, title="Star Citizen Verification"):
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
             print(f"SCBot verification error: {e}")
+
+class VerificationStepView(discord.ui.View):
+    def __init__(self, handle: str, verification_code: str, user_id: int):
+        super().__init__(timeout=300)  # 5 minutes
+        self.handle = handle
+        self.verification_code = verification_code
+        self.user_id = user_id
+    
+    @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary)
+    async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer(ephemeral=True)
+        
+        try:
+            from utils.working_sc_verification import WorkingSCVerifier
+            
+            verifier = WorkingSCVerifier()
+            
+            # Check if verification code is in the profile bio
+            if await verifier.check_verification_code(self.handle, self.verification_code):
+                # Get profile data for confirmation
+                profile_data = await verifier.get_profile_data(self.handle)
+                
+                # Show profile confirmation like SCBot
+                confirm_embed = discord.Embed(
+                    title="Do you want to link to this Star Citizen account?",
+                    color=0x5865F2
+                )
+                
+                # Add profile info
+                profile_info = f"**Handle name** {self.handle}\n"
+                if profile_data and profile_data.get('enlisted'):
+                    profile_info += f"**Enlisted** {profile_data['enlisted']}\n"
+                
+                confirm_embed.add_field(
+                    name="join discord.gg/cartel",
+                    value=profile_info,
+                    inline=False
+                )
+                
+                # Add profile confirmation buttons
+                confirm_view = ProfileConfirmationView(self.handle, self.verification_code, self.user_id)
+                await interaction.followup.send(embed=confirm_embed, view=confirm_view, ephemeral=True)
+                
+            else:
+                embed = discord.Embed(
+                    title="❌ Verification Code Not Found",
+                    description=f"The verification code was not found in your RSI profile bio.\n\nMake sure you added:\n`{self.verification_code}`\n\nto your Star Citizen profile bio and try again.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+            
+            await verifier.close()
+            
+        except Exception as e:
+            embed = discord.Embed(
+                title="❌ Verification Error",
+                description="An error occurred during verification. Please try again.",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            print(f"Verification error: {e}")
+
+class ProfileConfirmationView(discord.ui.View):
+    def __init__(self, handle: str, verification_code: str, user_id: int):
+        super().__init__(timeout=300)
+        self.handle = handle
+        self.verification_code = verification_code
+        self.user_id = user_id
+    
+    @discord.ui.button(label="Yes", style=discord.ButtonStyle.success)
+    async def yes_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.defer(ephemeral=True)
+        
+        try:
+            # Complete the verification process
+            from utils.working_sc_verification import VerificationDatabase
+            
+            db = VerificationDatabase()
+            if db.complete_verification(self.user_id, self.handle):
+                embed = discord.Embed(
+                    title="✅ Verification Complete!",
+                    description=f"Successfully verified RSI handle: **{self.handle}**\n\nYou can now remove the verification code from your RSI profile bio.",
+                    color=0x00ff00
+                )
+                
+                # Apply verification role if configured
+                guild_id = interaction.guild.id if interaction.guild else None
+                if guild_id:
+                    verification_role_id = db.get_guild_verification_role(guild_id)
+                    if verification_role_id and interaction.guild:
+                        role = interaction.guild.get_role(verification_role_id)
+                        if role:
+                            try:
+                                await interaction.user.add_roles(role)
+                                embed.add_field(
+                                    name="Role Added",
+                                    value=f"You have been given the {role.mention} role!",
+                                    inline=False
+                                )
+                            except discord.Forbidden:
+                                embed.add_field(
+                                    name="Note",
+                                    value="Could not automatically assign verification role. Please contact an administrator.",
+                                    inline=False
+                                )
+                
+            else:
+                embed = discord.Embed(
+                    title="❌ Verification Failed",
+                    description="Could not complete verification. Please try again.",
+                    color=0xff0000
+                )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            embed = discord.Embed(
+                title="❌ Error",
+                description="An error occurred completing verification.",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            print(f"Verification completion error: {e}")
+    
+    @discord.ui.button(label="No", style=discord.ButtonStyle.danger)
+    async def no_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        embed = discord.Embed(
+            title="Verification Cancelled",
+            description="Star Citizen verification has been cancelled.",
+            color=0xff9900
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
 class SCBotVerificationView(discord.ui.View):
     def __init__(self):
