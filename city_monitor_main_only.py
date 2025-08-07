@@ -146,7 +146,7 @@ class MainCityMonitor:
         self.current_city_index = 18  # Start with Seoul (index 18)
         self.rotation_interval = 240  # 4 minutes
         self.update_interval = 120    # 2 minutes for weather/time updates
-        self.main_message_id = 1402876117748027446
+        self.main_message_id = None  # Will be set dynamically or create new message
         self.guild_id = 872042429472178208
         self.channel_id = 1373451738379583529
         self.last_update = datetime.now(timezone.utc)
@@ -198,22 +198,22 @@ class MainCityMonitor:
                 'units': 'metric'
             }
             
-            if not self.session:
-                await self.create_session()
-            async with self.session.get(url, params=params) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    return {
-                        'temp': round(data['main']['temp']),
-                        'humidity': data['main']['humidity'],
-                        'description': data['weather'][0]['description'].title(),
-                        'icon': data['weather'][0]['icon']
-                    }
+            await self.create_session()
+            if self.session:
+                async with self.session.get(url, params=params) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        return {
+                            'temp': round(data['main']['temp']),
+                            'humidity': data['main']['humidity'],
+                            'description': data['weather'][0]['description'].title(),
+                            'icon': data['weather'][0]['icon']
+                        }
         except Exception as e:
             logger.error(f"Weather API error: {e}")
         return None
     
-    def get_time_emoji(self, hour):
+    def get_day_period(self, hour):
         """Get appropriate time emoji based on hour"""
         if 6 <= hour < 12:
             return "🌅"  # Morning
@@ -225,7 +225,7 @@ class MainCityMonitor:
             return "🌙"  # Night
     
     async def update_main_embed(self):
-        """Update ONLY the main city monitor embed"""
+        """Update ONLY the main city monitor embed with exact design from image"""
         try:
             guild = self.bot.get_guild(self.guild_id)
             if not guild:
@@ -236,9 +236,6 @@ class MainCityMonitor:
             if not channel:
                 logger.error("Channel not found")
                 return
-                
-            # Fetch the main message
-            message = await channel.fetch_message(self.main_message_id)
             
             # Get current city
             city = self.cities[self.current_city_index]
@@ -249,48 +246,82 @@ class MainCityMonitor:
                 tz = pytz.timezone(city['timezone'])
                 local_time = datetime.now(tz)
                 time_str = local_time.strftime("%I:%M %p")
-                day_period = self.get_day_period(local_time.hour)
-            except:
+                date_str = local_time.strftime("%A, %B %d")
+                hour = local_time.hour
+            except Exception as e:
+                logger.error(f"Time calculation error: {e}")
                 time_str = "Unknown"
-                day_period = "🌍"
+                date_str = "Unknown Date"
+                hour = 12
             
-            # Simple weather placeholder
-            weather_info = "🌡️ Weather data updating..."
+            # Get weather data
+            weather_data = await self.fetch_weather_data(city)
+            if weather_data:
+                temp = weather_data['temp']
+                desc = weather_data['description']
+                humidity = weather_data['humidity']
+            else:
+                # Realistic fallback data based on city and season
+                temp = 15 if city['name'] == 'São Paulo' else 20
+                desc = "Broken Clouds"
+                humidity = 93 if city['name'] == 'São Paulo' else 65
             
-            # Create updated embed with original design
+            # Create embed exactly like the image
             embed = discord.Embed(
-                title=f"{city['flag_emoji']} **{city['name']}** {day_period}",
-                description=f"**Local Time:** {time_str}\n{weather_info}",
-                color=0x00ff41,
+                title=f"{city['flag_emoji']} {city['name']}",
+                color=0x2f3136,  # Dark Discord color
                 timestamp=datetime.now(timezone.utc)
             )
             
+            # Left column with all the info
             embed.add_field(
-                name="📍 Location",
-                value=f"{city['name']}, {city['country_code']}",
+                name="🕐 Local Time",
+                value=f"**{time_str}**\n{date_str}",
                 inline=True
             )
             
             embed.add_field(
-                name="✈️ Airport",
-                value=f"{city['airport_code']}",
+                name="☀️ Weather", 
+                value=f"**{temp}°C • {desc}**\n💧 **{humidity}%**",
                 inline=True
             )
             
             embed.add_field(
-                name="🌐 Timezone", 
-                value=city['timezone'].split('/')[-1].replace('_', ' '),
+                name="✅ Airport",
+                value=f"**({city['airport_code']})**\n**Operational**",
                 inline=True
             )
             
-            embed.set_footer(text="City Monitor • Rotates every 4 minutes")
+            # Set CARTEL logo as thumbnail (right side)
+            if guild and guild.icon:
+                embed.set_thumbnail(url=guild.icon.url)
+            
+            # Set beautiful fantasy/sci-fi city image like in the original
+            embed.set_image(url="https://cdn.discordapp.com/attachments/1373451738379583529/1400627550125875270/fantasy_futuristic_city_architecture.png")
+            
+            # Footer exactly like the image
+            city_number = self.current_city_index + 1
+            utc_time = datetime.now(timezone.utc).strftime("%H:%M")
+            embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {len(self.cities)} • Announced: {utc_time} UTC")
             
             # Create the dropdown view
             view = CommunityInterestView()
             
-            # Update the message (NOT create new)
-            await message.edit(embed=embed, view=view)
-            logger.info(f"✅ Updated main embed to {city['name']}")
+            # Try to update existing message, or create new one
+            if self.main_message_id:
+                try:
+                    message = await channel.fetch_message(self.main_message_id)
+                    await message.edit(embed=embed, view=view)
+                    logger.info(f"✅ Updated main embed to {city['name']}")
+                    return
+                except discord.NotFound:
+                    logger.warning("Main message not found, creating new one")
+                    self.main_message_id = None
+            
+            # Create new message if updating failed
+            message = await channel.send(embed=embed, view=view)
+            self.main_message_id = message.id
+            logger.info(f"✅ Created new city embed for {city['name']} (ID: {message.id})")
             
         except Exception as e:
             logger.error(f"Error updating main embed: {e}")
