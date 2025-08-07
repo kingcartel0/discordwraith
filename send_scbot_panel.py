@@ -266,9 +266,13 @@ if __name__ == "__main__":
             
             print(f"✅ Found channel: #{channel.name} in {channel.guild.name}")
             
-            # Create SCBot embed
+            # Create SCBot embed with requirements
             embed = discord.Embed(color=0x5865F2)
-            embed.add_field(name="CARTEL", value="Exploration.", inline=False)
+            embed.add_field(
+                name="CARTEL",
+                value="<:000000:1396940729879756850> ## Requirements:\n\n<:Legatus:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> MUST BE VERIFIED VIA https://discord.com/channels/872042429472178208/1383191739010908270\n> Abide [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+                inline=False
+            )
             
             # Create view
             view = SCBotVerificationView()
