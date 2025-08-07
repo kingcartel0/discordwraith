@@ -171,70 +171,10 @@ class CommunityInterestSelect(discord.ui.Select):
                 logger.error("Failed to send error message to user")
 
 class CityMonitoringView(discord.ui.View):
-    """View with community interest dropdown and link button for city monitoring embeds"""
+    """View with only community interest dropdown for city monitoring embeds"""
     
     def __init__(self):
         super().__init__(timeout=None)
         
-        # Add the community interest dropdown
+        # Add only the community interest dropdown
         self.add_item(CommunityInterestSelect())
-        
-        # Add link button
-        link_button = discord.ui.Button(
-            label="🔗 Visit Website", 
-            style=discord.ButtonStyle.link, 
-            url="https://joincartel.org/"
-        )
-        self.add_item(link_button)
-        
-        # Open Ticket button is added via decorator below
-    
-    @discord.ui.button(label="🎫 Open Ticket", style=discord.ButtonStyle.secondary, custom_id="open_ticket_city_embed")
-    async def open_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
-        """Handle open ticket button"""
-        try:
-            embed = discord.Embed(
-                title="🎫 Support Ticket",
-                description="To open a support ticket, please use one of these methods:",
-                color=0x00d4ff
-            )
-            embed.add_field(
-                name="📧 Direct Contact",
-                value="Email: wealth@joincartel.org\n"
-                      "For immediate assistance with CARTEL services",
-                inline=False
-            )
-            embed.add_field(
-                name="💬 Discord Support",
-                value="Use the `/ticket` command in any channel or "
-                      "contact a staff member directly for help.",
-                inline=False
-            )
-            embed.set_footer(
-                text=f"Ticket request from {interaction.user.display_name}",
-                icon_url=interaction.user.display_avatar.url if interaction.user.display_avatar else None
-            )
-            
-            # Check if interaction has already been responded to
-            if interaction.response.is_done():
-                await interaction.followup.send(embed=embed, ephemeral=True)
-            else:
-                await interaction.response.send_message(embed=embed, ephemeral=True)
-                
-            logger.info(f"User {interaction.user.display_name} ({interaction.user.id}) requested ticket support")
-            
-        except Exception as e:
-            logger.error(f"Error in open ticket callback: {e}")
-            try:
-                if not interaction.response.is_done():
-                    await interaction.response.send_message(
-                        "❌ There was an error opening the ticket. Please try contacting us directly at wealth@joincartel.org",
-                        ephemeral=True
-                    )
-                else:
-                    await interaction.followup.send(
-                        "❌ There was an error opening the ticket. Please try contacting us directly at wealth@joincartel.org",
-                        ephemeral=True
-                    )
-            except:
-                logger.error("Failed to send error message to user")
