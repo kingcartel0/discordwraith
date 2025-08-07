@@ -86,11 +86,19 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 color=0x2b2d31
             )
             
+            # Debug profile data
+            print(f"📋 Profile data contents: {profile_data}")
+            
             # Add profile information field with real RSI data
             if profile_data:
-                display_name = profile_data.get('display_name', handle)
-                enlisted_date = profile_data.get('enlisted_date', 'Unknown')
-                avatar_url = profile_data.get('avatar_url', '')
+                # Extract data with better fallbacks
+                display_name = profile_data.get('display_name') or profile_data.get('handle') or handle
+                enlisted_date = profile_data.get('enlisted_date') or profile_data.get('enlisted') or 'Unknown'
+                avatar_url = profile_data.get('avatar_url') or profile_data.get('avatar') or ''
+                
+                print(f"🖼️ Display name: {display_name}")
+                print(f"🖼️ Avatar URL: {avatar_url}")
+                print(f"🖼️ Enlisted date: {enlisted_date}")
                 
                 # Convert enlisted date to unix timestamp if available
                 if enlisted_date and enlisted_date != 'Unknown':
@@ -102,25 +110,37 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                             dt = datetime.strptime(enlisted_date, '%Y-%m-%d')
                             enlisted_timestamp = int(dt.timestamp())
                             enlisted_display = f"<t:{enlisted_timestamp}:d>"
+                        elif 'T' in str(enlisted_date):  # ISO format
+                            dt = datetime.fromisoformat(enlisted_date.replace('Z', '+00:00'))
+                            enlisted_timestamp = int(dt.timestamp())
+                            enlisted_display = f"<t:{enlisted_timestamp}:d>"
                         else:
-                            enlisted_display = enlisted_date
-                    except:
-                        enlisted_display = enlisted_date
+                            enlisted_display = str(enlisted_date)
+                    except Exception as e:
+                        print(f"❌ Date parsing error: {e}")
+                        enlisted_display = str(enlisted_date)
                 else:
                     enlisted_display = "2021-11-14"
                 
+                # Format like real SCBot: "join discord.gg/cartel" at top, then handle and date
                 profile_info = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{display_name}     {enlisted_display}"
                 
                 # Set avatar if available
-                if avatar_url:
-                    embed.set_thumbnail(url=avatar_url)
-                    print(f"🖼️ Set profile avatar: {avatar_url}")
+                if avatar_url and avatar_url.startswith('http'):
+                    try:
+                        embed.set_thumbnail(url=avatar_url)
+                        print(f"✅ Set profile avatar: {avatar_url}")
+                    except Exception as e:
+                        print(f"❌ Avatar error: {e}")
+                else:
+                    print(f"❌ No valid avatar URL found: {avatar_url}")
             else:
                 # Fallback if no profile data
                 profile_info = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{handle}     2021-11-14"
+                print(f"❌ Using fallback profile info")
             
             embed.add_field(name="", value=profile_info, inline=False)
-            print(f"✅ Profile confirmation embed created")
+            print(f"✅ Profile confirmation embed created with info: {profile_info[:100]}...")
 
             # Create Yes/No confirmation view
             view = SCBotConfirmView(handle, verification_code, interaction.user.id)
