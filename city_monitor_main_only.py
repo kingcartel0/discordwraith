@@ -146,7 +146,7 @@ class MainCityMonitor:
         self.current_city_index = 18  # Start with Seoul (index 18)
         self.rotation_interval = 240  # 4 minutes
         self.update_interval = 120    # 2 minutes for weather/time updates
-        self.main_message_id = 1402872920702844988
+        self.main_message_id = 1402876117748027446
         self.guild_id = 872042429472178208
         self.channel_id = 1373451738379583529
         self.last_update = datetime.now(timezone.utc)
@@ -281,7 +281,7 @@ class MainCityMonitor:
                 inline=False
             )
             
-            embed.set_footer(text="City Monitor • Rotates every 10 minutes • Select your interest below")
+            embed.set_footer(text="City Monitor • Rotates every 4 minutes • Select your interest below")
             
             # Create the dropdown view
             view = CommunityInterestView()
