@@ -22,10 +22,6 @@ args = "Main Discord Bot"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Price Refresh System"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "Server Name Rotator"
 
 [[workflows.workflow.tasks]]
@@ -64,14 +60,6 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 bot.py"
-
-[[workflows.workflow]]
-name = "Price Refresh System"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 price_refresh_workflow.py"
 
 [[workflows.workflow]]
 name = "Server Name Rotator"
