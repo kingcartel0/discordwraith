@@ -311,7 +311,7 @@ class MainCityMonitor:
             # Footer exactly like the image
             city_number = self.current_city_index + 1
             utc_time = datetime.now(timezone.utc).strftime("%H:%M")
-            embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {len(self.cities)} • Announced: {utc_time} UTC")
+            embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {len(self.cities)} • Last updated: {utc_time} UTC")
             
             # Create the dropdown view
             view = CommunityInterestView()
@@ -380,6 +380,58 @@ class MainCityMonitor:
         except Exception as e:
             logger.error(f"Database update error: {e}")
     
+    async def send_city_rotation_notification(self, old_city_info, new_city_info):
+        """Send city rotation notification to lifecycle channels"""
+        try:
+            guild = self.bot.get_guild(self.guild_id)
+            if not guild:
+                return
+            
+            # Find lifecycle channel (council-decrees)
+            lifecycle_channel = None
+            for channel in guild.text_channels:
+                if 'council-decrees' in channel.name.lower():
+                    lifecycle_channel = channel
+                    break
+            
+            if not lifecycle_channel:
+                logger.warning("No lifecycle channel found for city rotation notification")
+                return
+            
+            # Create rotation notification embed
+            embed = discord.Embed(
+                title="🌍 City Monitor Rotation",
+                description="Global city monitoring has rotated to a new location",
+                color=0x3498db,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            embed.add_field(
+                name="🏙️ Location Change",
+                value=f"**Previous:** {old_city_info['flag_emoji']} {old_city_info['name']}\n**Current:** {new_city_info['flag_emoji']} {new_city_info['name']}",
+                inline=False
+            )
+            
+            embed.add_field(
+                name="🔄 Rotation Details", 
+                value=f"**Interval:** Every 2 minutes\n**Next City:** {self.cities[(self.current_city_index + 1) % len(self.cities)]['name']}",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="📊 Monitoring",
+                value=f"**Cities:** {len(self.cities)} total\n**Updates:** Live weather & time",
+                inline=True
+            )
+            
+            embed.set_footer(text="🌍 Global City Monitor • Automatic Rotation")
+            
+            await lifecycle_channel.send(embed=embed)
+            logger.info(f"✅ Sent city rotation notification: {old_city_info['name']} → {new_city_info['name']}")
+            
+        except Exception as e:
+            logger.error(f"Error sending city rotation notification: {e}")
+    
     async def load_custom_emojis(self):
         """Load custom daytime and nighttime emojis from the server"""
         try:
@@ -398,11 +450,14 @@ class MainCityMonitor:
     async def rotate_city(self):
         """Rotate to next city"""
         old_city = self.cities[self.current_city_index]['name']
+        old_city_info = self.cities[self.current_city_index]
         self.current_city_index = (self.current_city_index + 1) % len(self.cities)
         new_city = self.cities[self.current_city_index]['name']
+        new_city_info = self.cities[self.current_city_index]
         
         logger.info(f"🔄 Rotating: {old_city} → {new_city}")
         await self.update_main_embed()
+        await self.send_city_rotation_notification(old_city_info, new_city_info)
     
     async def start_monitoring(self):
         """Start the city rotation monitoring"""
