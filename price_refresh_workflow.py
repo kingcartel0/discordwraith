@@ -147,7 +147,7 @@ class PriceRefreshWorkflow:
             cur.execute("""
                 SELECT name_text FROM server_names 
                 WHERE guild_id = %s AND name_order = %s
-            """, (guild_id, current_index + 1))  # name_order is 1-based
+            """, (guild_id, current_index))  # name_order matches current_name_index
             
             result = cur.fetchone()
             if not result:
