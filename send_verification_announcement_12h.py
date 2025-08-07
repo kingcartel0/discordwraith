@@ -157,6 +157,7 @@ async def run_verification_announcements():
                     if (message.author.id == bot.user.id and 
                         message.embeds and 
                         len(message.embeds) > 0 and
+                        message.embeds[0].title and
                         "NEXT ROUND OF VERIFICATIONS" in message.embeds[0].title):
                         existing_messages.append(message.id)
                         logger.info(f"✅ Found existing verification message {message.id}")
