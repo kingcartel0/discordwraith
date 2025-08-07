@@ -1458,7 +1458,7 @@ async def run_enhanced_tracker():
                 if channel:
                     embed = discord.Embed(
                         title="✈️ Enhanced Military Tracker Online",
-                        description="Real-time monitoring with FAA Registry & Traffic Database integration",
+                        description="FAA Registry & Traffic Database integration system",
                         color=0x2f3136
                     )
                     embed.add_field(

@@ -156,7 +156,7 @@ class DetectionAnalytics:
         """Generate comprehensive analytics report"""
         embed = discord.Embed(
             title="🔍 Military Detection Analytics Report",
-            description="Real-time monitoring of detection vs notification rates",
+            description="Detection vs notification rates analysis",
             color=0x00ff00,
             timestamp=datetime.now(timezone.utc)
         )
