@@ -188,10 +188,13 @@ class PriceRefreshWorkflow:
     def extract_crypto_symbols(self, template):
         """Extract cryptocurrency symbols from template"""
         symbols = []
+        logger.info(f"🔍 Template: {template}")
+        
         # Check for both short symbols and full cryptocurrency names
         for symbol in self.crypto_ids.keys():
             if f"{{{symbol}_price}}" in template:
                 symbols.append(symbol)
+                logger.info(f"🔍 Found short symbol: {symbol}")
         
         # Also check for full cryptocurrency names in template
         full_name_mapping = {
@@ -207,7 +210,25 @@ class PriceRefreshWorkflow:
         for full_name, symbol in full_name_mapping.items():
             if f"{{{full_name}_price}}" in template:
                 symbols.append(symbol)
-                
+                logger.info(f"🔍 Found full name symbol: {full_name} -> {symbol}")
+        
+        # Additional pattern matching for common variations
+        import re
+        patterns = [
+            (r'\{(\w+)_price\}', lambda m: m.group(1) if m.group(1) in self.crypto_ids else None),
+            (r'\{(bitcoin|ethereum|litecoin|monero|solana|cardano|polkadot)\}', lambda m: full_name_mapping.get(m.group(1))),
+            (r'\{\{(bitcoin|ethereum|litecoin|monero|solana|cardano|polkadot)\}\}', lambda m: full_name_mapping.get(m.group(1)))
+        ]
+        
+        for pattern, extract_func in patterns:
+            matches = re.finditer(pattern, template, re.IGNORECASE)
+            for match in matches:
+                symbol = extract_func(match)
+                if symbol and symbol not in symbols:
+                    symbols.append(symbol)
+                    logger.info(f"🔍 Pattern matched: {match.group()} -> {symbol}")
+        
+        logger.info(f"🔍 Valid symbols: {symbols}")
         return symbols
     
     async def fetch_crypto_prices(self, symbols):
@@ -264,8 +285,8 @@ class PriceRefreshWorkflow:
             old_name = guild.name
             
             for symbol, price in prices.items():
-                # Check both short symbol and full name placeholders
-                short_placeholder = f"{{{symbol}_price}}"
+                # Format price nicely
+                formatted_price = f"${price:,.0f}" if price >= 1 else f"${price:.2f}"
                 
                 # Map symbol back to full name for full name placeholders
                 symbol_to_full_name = {
@@ -278,21 +299,29 @@ class PriceRefreshWorkflow:
                     'dot': 'polkadot'
                 }
                 
-                full_name = symbol_to_full_name.get(symbol, symbol)
-                full_placeholder = f"{{{full_name}_price}}"
+                # Check multiple placeholder formats
+                placeholders = [
+                    f"{{{symbol}_price}}",
+                    f"{{{symbol}}}",
+                    f"{{{{{symbol}}}}}",
+                    f"{{{symbol_to_full_name.get(symbol, symbol)}_price}}",
+                    f"{{{symbol_to_full_name.get(symbol, symbol)}}}",
+                    f"{{{{{symbol_to_full_name.get(symbol, symbol)}}}}}"
+                ]
                 
-                # Format price with commas and no decimal for whole numbers
-                if price >= 1000:
-                    price_str = f"${price:,.0f}"
-                else:
-                    price_str = f"${price:.2f}"
-                
-                # Replace both possible placeholder formats
-                new_name = new_name.replace(short_placeholder, price_str)
-                new_name = new_name.replace(full_placeholder, price_str)
+                # Replace all matching placeholders
+                for placeholder in placeholders:
+                    if placeholder in new_name:
+                        new_name = new_name.replace(placeholder, formatted_price)
+                        logger.info(f"💰 Replaced {placeholder} with {formatted_price}")
             
-            # Update server name if changed
-            if new_name != guild.name:
+            # If no price changes were made, keep the name as is
+            if new_name == template:
+                logger.info(f"📊 Server name unchanged: '{old_name}' (prices: {prices})")
+                return
+            
+            # Update server name if it changed
+            if new_name != old_name:
                 await guild.edit(name=new_name)
                 logger.info(f"✅ Updated server name: '{old_name}' → '{new_name}'")
                 
