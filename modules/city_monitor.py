@@ -124,8 +124,11 @@ class CityMonitorModule:
         self.running = True
         logger.info("🌍 Starting City Monitor Module")
         
-        # Initialize database entry for CARTEL guild
+        # Initialize database entry for CARTEL guild with existing message ID
         await self.initialize_guild_entry()
+        
+        # Set the existing message ID
+        await self.store_message_id(1400627185202626642)
         
         # Do initial update to create message
         await self.update_city_data()
@@ -358,8 +361,8 @@ class CityMonitorModule:
                     logger.warning("Target message not found - will not create new message")
                     return
             
-            # Do not create new messages - only update the specified target
-            logger.warning("Target message not accessible - no new message will be created")
+            # Do not create new messages - only update existing city monitor message
+            logger.warning(f"Target message {message_id} not accessible - city monitor will retry on next update")
             return
             
         except Exception as e:
