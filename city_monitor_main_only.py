@@ -144,9 +144,9 @@ class MainCityMonitor:
         self.session = None
         self.weather_api_key = os.getenv('WEATHER_API_KEY') or os.getenv('OPENWEATHER_API_KEY')
         self.current_city_index = 18  # Start with Seoul (index 18)
-        self.rotation_interval = 600  # 10 minutes
+        self.rotation_interval = 240  # 4 minutes
         self.update_interval = 120    # 2 minutes for weather/time updates
-        self.main_message_id = 1402855371550228520
+        self.main_message_id = 1402872920702844988
         self.guild_id = 872042429472178208
         self.channel_id = 1373451738379583529
         self.last_update = datetime.now(timezone.utc)
@@ -198,6 +198,8 @@ class MainCityMonitor:
                 'units': 'metric'
             }
             
+            if not self.session:
+                await self.create_session()
             async with self.session.get(url, params=params) as response:
                 if response.status == 200:
                     data = await response.json()
