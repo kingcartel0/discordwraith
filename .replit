@@ -44,6 +44,10 @@ args = "Military Aircraft Tracker"
 task = "workflow.run"
 args = "Price Refresh System"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "City Monitor System"
+
 [[workflows.workflow]]
 name = "Website"
 author = "agent"
@@ -108,6 +112,17 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 price_refresh_workflow.py"
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[workflows.workflow]]
+name = "City Monitor System"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 city_monitor.py"
 
 [workflows.workflow.metadata]
 outputType = "webview"
