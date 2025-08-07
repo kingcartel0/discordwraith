@@ -418,6 +418,7 @@ class SCBotVerificationView(discord.ui.View):
     
     @discord.ui.button(label="Connect", style=discord.ButtonStyle.primary, emoji="🔗", custom_id="sc_connect_button")
     async def connect_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        print(f"🔗 Connect button clicked by {interaction.user} ({interaction.user.id})")
         await interaction.response.send_modal(SCBotModal())
 
 class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
@@ -436,9 +437,11 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
         
         try:
             handle = self.rsi_handle.value.strip()
+            print(f"📝 Modal submitted with handle: {handle} by {interaction.user}")
             
             # Validate RSI handle exists
             is_valid = await sc_verifier.validate_rsi_handle(handle)
+            print(f"✅ Handle validation result: {is_valid}")
             if not is_valid:
                 # SCBot style error message
                 embed = discord.Embed(
@@ -508,10 +511,12 @@ class SCBotVerifyView(discord.ui.View):
             return
         
         await interaction.response.defer(ephemeral=True)
+        print(f"🔍 Verify button clicked by {interaction.user} for handle: {self.rsi_handle}")
         
         try:
             # Check if verification code is in RSI profile
             code_found = await sc_verifier.check_verification_code(self.rsi_handle, self.verification_code)
+            print(f"🔍 Verification code found in profile: {code_found}")
             
             if code_found:
                 # Get RSI profile data for confirmation embed
