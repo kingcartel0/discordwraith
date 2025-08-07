@@ -113,7 +113,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 if display_name and '<' in str(display_name) and '>' in str(display_name):
                     import re
                     display_name = re.sub(r'<[^>]+>', '', str(display_name)).strip()
-                if not display_name or display_name == 'join discord.gg/cartel':
+                if not display_name or display_name.strip() == '':
                     display_name = handle
 
                 enlisted_date = profile_to_use.get('enlisted_date', 'Unknown')
