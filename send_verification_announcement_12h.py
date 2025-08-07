@@ -22,7 +22,7 @@ intents.guilds = True
 
 # Bot configuration
 GUILD_ID = 872042429472178208
-CHANNEL_ID = 1373451738379583529  # visitor-notice channel
+CHANNEL_ID = 1373451738379583529  # DISABLED - DO NOT POST IN CITY MONITOR CHANNEL
 DATABASE_URL = os.getenv('DATABASE_URL')
 
 async def get_stored_message_id():

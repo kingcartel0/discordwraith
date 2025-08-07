@@ -30,10 +30,6 @@ args = "Server Description Rotator"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Verification 12h System"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "Star Citizen Updates Tracker"
 
 [[workflows.workflow.tasks]]
@@ -80,14 +76,6 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 server_description_rotator.py"
-
-[[workflows.workflow]]
-name = "Verification 12h System"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 send_verification_announcement_12h.py"
 
 [[workflows.workflow]]
 name = "Star Citizen Updates Tracker"
