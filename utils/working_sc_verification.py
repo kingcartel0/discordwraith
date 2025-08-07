@@ -201,6 +201,119 @@ class VerificationDatabase:
             logger.error(f"Error getting verification: {e}")
             return None
 
+    def set_guild_organization(self, guild_id: int, organization: str, role_id: Optional[int] = None) -> bool:
+        """Set organization for guild"""
+        try:
+            conn = psycopg2.connect(self.db_url)
+            cur = conn.cursor()
+            
+            # Create guild config table if not exists
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS guild_config (
+                    guild_id BIGINT PRIMARY KEY,
+                    organization TEXT,
+                    verification_role_id BIGINT,
+                    force_nicknames BOOLEAN DEFAULT FALSE,
+                    nickname_format TEXT DEFAULT '{username} [{rsi_handle}]',
+                    created_at TIMESTAMP DEFAULT NOW(),
+                    updated_at TIMESTAMP DEFAULT NOW()
+                )
+            """)
+            
+            # Store guild organization settings
+            cur.execute("""
+                INSERT INTO guild_config (guild_id, organization, verification_role_id)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (guild_id)
+                DO UPDATE SET 
+                    organization = EXCLUDED.organization,
+                    verification_role_id = EXCLUDED.verification_role_id,
+                    updated_at = NOW()
+            """, (guild_id, organization, role_id))
+            
+            conn.commit()
+            conn.close()
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error setting guild organization: {e}")
+            return False
+
+    def set_guild_verification_role(self, guild_id: int, role_id: int) -> bool:
+        """Set verification role for guild"""
+        try:
+            conn = psycopg2.connect(self.db_url)
+            cur = conn.cursor()
+            
+            # Create table if needed
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS guild_config (
+                    guild_id BIGINT PRIMARY KEY,
+                    organization TEXT,
+                    verification_role_id BIGINT,
+                    force_nicknames BOOLEAN DEFAULT FALSE,
+                    nickname_format TEXT DEFAULT '{username} [{rsi_handle}]',
+                    created_at TIMESTAMP DEFAULT NOW(),
+                    updated_at TIMESTAMP DEFAULT NOW()
+                )
+            """)
+            
+            # Update verification role
+            cur.execute("""
+                INSERT INTO guild_config (guild_id, verification_role_id)
+                VALUES (%s, %s)
+                ON CONFLICT (guild_id)
+                DO UPDATE SET 
+                    verification_role_id = EXCLUDED.verification_role_id,
+                    updated_at = NOW()
+            """, (guild_id, role_id))
+            
+            conn.commit()
+            conn.close()
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error setting guild verification role: {e}")
+            return False
+
+    def set_forced_nickname_settings(self, guild_id: int, enabled: bool, format_string: str) -> bool:
+        """Set forced nickname settings for guild"""
+        try:
+            conn = psycopg2.connect(self.db_url)
+            cur = conn.cursor()
+            
+            # Create table if needed
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS guild_config (
+                    guild_id BIGINT PRIMARY KEY,
+                    organization TEXT,
+                    verification_role_id BIGINT,
+                    force_nicknames BOOLEAN DEFAULT FALSE,
+                    nickname_format TEXT DEFAULT '{username} [{rsi_handle}]',
+                    created_at TIMESTAMP DEFAULT NOW(),
+                    updated_at TIMESTAMP DEFAULT NOW()
+                )
+            """)
+            
+            # Update nickname settings
+            cur.execute("""
+                INSERT INTO guild_config (guild_id, force_nicknames, nickname_format)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (guild_id)
+                DO UPDATE SET 
+                    force_nicknames = EXCLUDED.force_nicknames,
+                    nickname_format = EXCLUDED.nickname_format,
+                    updated_at = NOW()
+            """, (guild_id, enabled, format_string))
+            
+            conn.commit()
+            conn.close()
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error setting forced nickname settings: {e}")
+            return False
+
 class SCVerificationView(discord.ui.View):
     """Main verification view with start button"""
     
