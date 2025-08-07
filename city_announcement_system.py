@@ -117,10 +117,10 @@ class VerificationAnnouncementSystem:
         )
         
         # Set the specified thumbnail
-        embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+        embed.set_thumbnail(url="https://i.ibb.co/B2VgKnZb/0bigimage.png")
         
         # Add the main embed image
-        embed.set_image(url="https://i.ibb.co/B2VgKnZb/0bigimage.png")
+        embed.set_image(url="https://i.ibb.co/jkpkXfjt/000000.png")
         
         # Footer with current time
         local_time = current_time.strftime('%I:%M %p')
@@ -159,17 +159,21 @@ class VerificationAnnouncementSystem:
         """Start the 12-hour verification announcement system"""
         logger.info("🔒 Starting 12-Hour Verification Announcement System")
         
+        # Send initial announcement immediately
+        await self.send_verification_announcement()
+        await self.prepare_next_announcement()
+        
         while True:
             try:
+                # Wait 12 hours
+                logger.info(f"⏳ Waiting 12 hours until next verification announcement...")
+                await asyncio.sleep(self.announcement_interval)
+                
                 # Send verification announcement
                 await self.send_verification_announcement()
                 
                 # Prepare for next announcement
                 await self.prepare_next_announcement()
-                
-                # Wait 12 hours
-                logger.info(f"⏳ Waiting 12 hours until next verification announcement...")
-                await asyncio.sleep(self.announcement_interval)
                 
             except Exception as e:
                 logger.error(f"Verification announcement error: {e}")
