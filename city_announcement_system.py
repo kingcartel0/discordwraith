@@ -226,16 +226,136 @@ class VerificationAnnouncementSystem:
         """Prepare for next verification announcement"""
         logger.info("🔄 Preparing for next verification round")
     
+    async def should_send_announcement(self):
+        """Check if it's time to send a new announcement"""
+        try:
+            import psycopg2
+            DATABASE_URL = os.getenv('DATABASE_URL')
+            
+            if not DATABASE_URL:
+                return True  # If no database, send announcement
+            
+            conn = psycopg2.connect(DATABASE_URL)
+            cur = conn.cursor()
+            
+            # Create table if it doesn't exist
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS verification_announcements_12h (
+                    id SERIAL PRIMARY KEY,
+                    guild_id BIGINT NOT NULL,
+                    channel_id BIGINT NOT NULL,
+                    last_sent TIMESTAMP WITH TIME ZONE NOT NULL,
+                    message_id BIGINT,
+                    is_active BOOLEAN DEFAULT true,
+                    UNIQUE(guild_id, channel_id)
+                )
+            """)
+            
+            # Check last announcement time
+            cur.execute("""
+                SELECT last_sent FROM verification_announcements_12h 
+                WHERE guild_id = %s AND channel_id = %s AND is_active = true
+            """, (self.guild_id, self.channel_id))
+            
+            result = cur.fetchone()
+            conn.close()
+            
+            if not result:
+                return True  # No previous announcement, send first one
+                
+            from datetime import timezone
+            last_sent = result[0]
+            if last_sent.tzinfo is None:
+                last_sent = last_sent.replace(tzinfo=timezone.utc)
+
+            # Check if 12 hours have passed
+            time_since = (datetime.fromtimestamp(int(time.time()), timezone.utc) - last_sent).total_seconds()
+            return time_since >= 43200  # 12 hours = 43200 seconds
+
+        except Exception as e:
+            logger.error(f"❌ Error checking announcement timing: {e}")
+            return True  # Default to sending if there's an error
+
+    async def store_announcement(self, message_id: int):
+        """Store announcement in database"""
+        try:
+            import psycopg2
+            DATABASE_URL = os.getenv('DATABASE_URL')
+            
+            if not DATABASE_URL:
+                return
+            
+            conn = psycopg2.connect(DATABASE_URL)
+            cur = conn.cursor()
+            
+            # Insert or update announcement record
+            cur.execute("""
+                INSERT INTO verification_announcements_12h (guild_id, channel_id, last_sent, message_id, is_active)
+                VALUES (%s, %s, %s, %s, true)
+                ON CONFLICT (guild_id, channel_id)
+                DO UPDATE SET last_sent = %s, message_id = %s, is_active = true
+            """, (self.guild_id, self.channel_id, datetime.fromtimestamp(int(time.time()), timezone.utc), message_id, 
+                  datetime.fromtimestamp(int(time.time()), timezone.utc), message_id))
+            
+            conn.commit()
+            conn.close()
+            logger.info(f"✅ Stored verification announcement record (Message ID: {message_id})")
+            
+        except Exception as e:
+            logger.error(f"❌ Error storing announcement: {e}")
+
     async def start_announcements(self):
         """Start the 12-hour verification announcement system with Discord native timestamps"""
         logger.info("🔒 Starting 12-Hour Verification Announcement System")
         
+        # Check if we should send an announcement on startup
+        should_send = await self.should_send_announcement()
+        if not should_send:
+            # Calculate time remaining until next announcement
+            try:
+                import psycopg2
+                DATABASE_URL = os.getenv('DATABASE_URL')
+                conn = psycopg2.connect(DATABASE_URL)
+                cur = conn.cursor()
+                cur.execute("""
+                    SELECT last_sent FROM verification_announcements_12h 
+                    WHERE guild_id = %s AND channel_id = %s AND is_active = true
+                """, (self.guild_id, self.channel_id))
+                result = cur.fetchone()
+                conn.close()
+
+                if result:
+                    from datetime import timezone
+                    last_sent = result[0]
+                    if last_sent.tzinfo is None:
+                        last_sent = last_sent.replace(tzinfo=timezone.utc)
+                    time_since = (datetime.fromtimestamp(int(time.time()), timezone.utc) - last_sent).total_seconds()
+                    time_remaining = 43200 - time_since  # 12 hours - time passed
+                    hours_remaining = int(time_remaining / 3600)
+                    minutes_remaining = int((time_remaining % 3600) / 60)
+                    logger.info(f"⏳ Bot restarted - Next verification announcement in {hours_remaining}h {minutes_remaining}m")
+                    
+                    # Wait until it's time to send the next announcement
+                    await asyncio.sleep(max(time_remaining, 60))  # At least 1 minute
+            except Exception as e:
+                logger.error(f"Error calculating wait time: {e}")
+        
         while True:
             try:
+                # Check if it's time to send announcement
+                should_send = await self.should_send_announcement()
+                if not should_send:
+                    # Wait 1 hour before checking again
+                    await asyncio.sleep(3600)
+                    continue
+                
                 # Send new verification announcement
                 message = await self.send_verification_announcement()
                 
                 if message:
+                    # Store the announcement in database
+                    await self.store_announcement(message.id)
+                    
                     # Calculate time until next verification
                     current_unix = int(time.time())
                     next_verification_unix = self.get_next_verification_unix()
@@ -243,7 +363,7 @@ class VerificationAnnouncementSystem:
                     
                     logger.info(f"⏰ Next verification in {time_remaining} seconds")
                     
-                    # Wait until verification time, then send new announcement
+                    # Wait until verification time
                     await asyncio.sleep(time_remaining)
                     
                 else:
