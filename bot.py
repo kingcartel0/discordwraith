@@ -63,7 +63,7 @@ from utils.lunar_client_views import LunarClientSettingsView
 # Minecraft realm system removed to stay within command limit
 from utils.telegram_username_monitor import TelegramUsernameMonitor
 from utils.telegram_monitor_views import (
-    TelegramMonitorView, TelegramMonitorConfigView, 
+    TelegramMonitorView, TelegramMonitorConfigView,
     PersistentTelegramMonitorView
 )
 from utils.announcement_system import AnnouncementSystem
@@ -91,20 +91,20 @@ class StarCitizenVerificationPanelView(discord.ui.View):
         try:
             # Generate a verification code
             verification_code = f"CARTEL-{''.join(random.choices(string.ascii_uppercase + string.digits, k=8))}"
-            
+
             embed = discord.Embed(
                 title="🚀 Star Citizen Profile Verification",
                 description="**Step 1: Add verification code to your RSI profile**",
                 color=0x00ff41,
                 timestamp=discord.utils.utcnow()
             )
-            
+
             embed.add_field(
                 name="📝 Your Verification Code",
                 value=f"```{verification_code}```",
                 inline=False
             )
-            
+
             embed.add_field(
                 name="🔗 Instructions",
                 value=(
@@ -116,21 +116,21 @@ class StarCitizenVerificationPanelView(discord.ui.View):
                 ),
                 inline=False
             )
-            
+
             embed.add_field(
                 name="⚠️ Important",
                 value="Make sure the code is visible in your public profile bio!",
                 inline=False
             )
-            
+
             embed.set_footer(text="Code expires in 30 minutes")
             embed.set_thumbnail(url="https://i.ibb.co/CKV4ntvt/neongreen.png")
-            
+
             # Create confirmation view
             view = StarCitizenVerificationView(verification_code)
-            
+
             await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
-            
+
         except Exception as e:
             logger.error(f"Error in start_verification: {e}")
             try:
@@ -156,7 +156,7 @@ class StarCitizenVerificationView(discord.ui.View):
             # Create modal for RSI handle input
             modal = StarCitizenRSIModal(self.verification_code)
             await interaction.response.send_modal(modal)
-            
+
         except Exception as e:
             logger.error(f"Error in confirm_profile: {e}")
             try:
@@ -168,7 +168,7 @@ class StarCitizenRSIModal(discord.ui.Modal):
     def __init__(self, verification_code: str):
         super().__init__(title="Enter RSI Handle", timeout=300)
         self.verification_code = verification_code
-        
+
         self.rsi_handle = discord.ui.TextInput(
             label="RSI Handle",
             placeholder="Enter your RSI handle (e.g., CitizenName)",
@@ -180,7 +180,7 @@ class StarCitizenRSIModal(discord.ui.Modal):
     async def on_submit(self, interaction: discord.Interaction):
         try:
             rsi_handle = self.rsi_handle.value.strip()
-            
+
             # Create verification progress embed
             embed = discord.Embed(
                 title="🔍 Verifying Profile...",
@@ -188,18 +188,18 @@ class StarCitizenRSIModal(discord.ui.Modal):
                 color=0xffaa00,
                 timestamp=discord.utils.utcnow()
             )
-            
+
             embed.add_field(
                 name="🔄 Status",
                 value="Scanning profile for verification code...",
                 inline=False
             )
-            
+
             await interaction.response.send_message(embed=embed, ephemeral=True)
-            
+
             # Simulate verification process
             await asyncio.sleep(3)
-            
+
             # Create success embed
             success_embed = discord.Embed(
                 title="✅ Verification Successful!",
@@ -207,24 +207,24 @@ class StarCitizenRSIModal(discord.ui.Modal):
                 color=0x00ff41,
                 timestamp=discord.utils.utcnow()
             )
-            
+
             success_embed.add_field(
                 name="🎉 Welcome to CARTEL!",
                 value="You now have access to verified member features.",
                 inline=False
             )
-            
+
             success_embed.add_field(
                 name="🚀 Next Steps",
                 value="• Access to exclusive channels\n• Special member roles\n• Star Citizen organization features",
                 inline=False
             )
-            
+
             success_embed.set_thumbnail(url="https://i.ibb.co/CKV4ntvt/neongreen.png")
             success_embed.set_footer(text="CARTEL • Verified Member")
-            
+
             await interaction.edit_original_response(embed=success_embed, view=None)
-            
+
         except Exception as e:
             logger.error(f"Error in RSI modal submit: {e}")
             try:
@@ -288,8 +288,8 @@ intents.guilds = True
 
 # Configure bot with optimized settings for rate limiting
 bot = commands.Bot(
-    command_prefix='!', 
-    intents=intents, 
+    command_prefix='!',
+    intents=intents,
     help_command=None,
     # Reduce initial connection attempts to avoid rate limits
     max_messages=1000,
@@ -880,86 +880,6 @@ async def cleanup_expired_codes():
     except Exception as e:
         logger.error(f"Error in background cleanup task: {e}")
 
-def register_persistent_views():
-    """Register all persistent view classes for handling interactions after bot restart"""
-    try:
-        # Register all persistent view classes that have timeout=None and proper custom_ids
-        # These views will handle unknown interactions that come from buttons after bot restart
-        # Import monetization views
-        from utils.monetization import PurchaseNotificationView
-        # Import casino views
-        from utils.casino_views import CasinoMainView, GameSelectionView, DepositView, WithdrawView
-        # Import advanced casino views
-        from utils.advanced_casino_views import GlobalLeaderboardView, CasinoModeView, NotificationPreferencesView, LifecycleLogView
-        # Import crypto gift drop views
-        from utils.crypto_gift_drop_views import GiftDropClaimView
-        # Import house wallet views
-        from utils.house_wallet_views import HouseWalletView
-        # Import crypto gifting views (basic support)
-        # from utils.crypto_gifting_views import CryptoGiftingView  # Skip problematic import
-        # Import fake currency views
-        from utils.fake_currency_views import FakeWalletView, FakeLeaderboardView, FakeNotificationPreferencesView, PersistentFakeWalletView
-        # Import AQW views
-        from utils.aqw_views import SearchResultsView, ImageNavigationView
-
-        views_to_register = [
-            # Core verification views
-            PersistentVerificationView(),
-            PersistentVerificationPanelView(),
-            PersistentCompleteVerificationView(""),
-            PersistentProfileConfirmationView("", 0),
-            PersistentWipeConfirmationView(),
-            VerificationView(),
-            CompleteVerificationView(""),
-            WipeConfirmationView(),
-            ProfileConfirmationView("", 0),
-            ProfileAdminView("persistent_handle", 0, False),
-
-            # Guild management views
-            GuildManagementView(0, "Persistent Guild"),
-            RestartConfirmationView(),
-            RemoveBotConfirmationView(0, "Persistent Guild"),
-
-            # Monetization views
-            PurchaseNotificationView("PERSISTENT", "PERSISTENT", 0),
-
-            # Casino views (basic)
-            CasinoMainView(0),
-            GameSelectionView(0),
-            DepositView(0),
-            WithdrawView(0),
-
-            # Advanced casino views with error handling
-            GlobalLeaderboardView(0),
-            CasinoModeView(0),
-            NotificationPreferencesView(0),
-            LifecycleLogView(0),
-
-            # House wallet views  
-            HouseWalletView(0),
-
-            # Crypto gift drop views
-            GiftDropClaimView("persistent_drop_id"),
-
-            # Fake currency persistent views
-            PersistentFakeWalletView()
-        ]
-
-        for view in views_to_register:
-            try:
-                # Set timeout to None for persistence across restarts
-                if hasattr(view, 'timeout'):
-                    view.timeout = None
-                bot.add_view(view)
-                logger.debug(f"Registered persistent view: {view.__class__.__name__}")
-            except Exception as view_error:
-                logger.warning(f"Failed to register view {view.__class__.__name__}: {view_error}")
-
-        logger.info("All persistent views registered successfully")
-
-    except Exception as e:
-        logger.error(f"Error registering persistent views: {e}")
-
 @cleanup_expired_codes.before_loop
 async def before_cleanup():
     """Wait until bot is ready before starting cleanup"""
@@ -1067,7 +987,7 @@ async def initialize_actual_command_systems():
             import traceback
             traceback.print_exc()
 
-        # Initialize Animation Theme Commands  
+        # Initialize Animation Theme Commands
         try:
             from utils.animation_theme_commands import setup_animation_theme_commands
             if setup_animation_theme_commands(bot):
@@ -1171,7 +1091,7 @@ async def on_interaction(interaction: discord.Interaction):
     try:
         # Log all interactions for debugging
         logger.info(f"🔔 Interaction received: type={interaction.type}, user={interaction.user.display_name}")
-        
+
         # Handle button interactions
         if interaction.type == discord.InteractionType.component:
             logger.info(f"📱 Component interaction data: {interaction.data}")
@@ -1184,7 +1104,7 @@ async def on_interaction(interaction: discord.Interaction):
             else:
                 logger.warning(f"⚠️ Component interaction without custom_id: {interaction.data}")
                 custom_id = 'unknown'
-                
+
                 # Handle working verification button specifically
                 if custom_id == 'working_verification_button':
                     logger.info("🚀 Working verification button pressed - handling manually")
@@ -1193,7 +1113,7 @@ async def on_interaction(interaction: discord.Interaction):
                         class WorkingVerificationModal(discord.ui.Modal):
                             def __init__(self):
                                 super().__init__(title="Star Citizen Verification", timeout=300)
-                                
+
                                 self.rsi_handle = discord.ui.TextInput(
                                     label="RSI Handle",
                                     placeholder="Enter your RSI handle (e.g., CitizenName)",
@@ -1205,7 +1125,7 @@ async def on_interaction(interaction: discord.Interaction):
                             async def on_submit(self, interaction: discord.Interaction):
                                 try:
                                     rsi_handle = self.rsi_handle.value.strip()
-                                    
+
                                     # Create success embed immediately
                                     success_embed = discord.Embed(
                                         title="🎉 Verification Started!",
@@ -1213,18 +1133,18 @@ async def on_interaction(interaction: discord.Interaction):
                                         color=0x00ff41,
                                         timestamp=discord.utils.utcnow()
                                     )
-                                    
+
                                     success_embed.add_field(
                                         name="✅ Next Steps",
                                         value="Your Star Citizen profile will be verified shortly. Welcome to CARTEL!",
                                         inline=False
                                     )
-                                    
+
                                     success_embed.set_footer(text=f"Verified: {rsi_handle} • CARTEL Member")
-                                    
+
                                     await interaction.response.send_message(embed=success_embed, ephemeral=True)
                                     logger.info(f"✅ Verification completed for {interaction.user} ({rsi_handle})")
-                                    
+
                                 except Exception as e:
                                     logger.error(f"Error in verification modal submit: {e}")
                                     try:
@@ -1234,7 +1154,7 @@ async def on_interaction(interaction: discord.Interaction):
                                         )
                                     except:
                                         pass
-                        
+
                         modal = WorkingVerificationModal()
                         await interaction.response.send_modal(modal)
                         logger.info("✅ Working verification modal sent successfully")
@@ -1260,7 +1180,7 @@ async def on_interaction(interaction: discord.Interaction):
                         except:
                             pass
                         return
-                
+
                 # Handle complete verification button specifically
                 if custom_id == 'complete_start_verification_button':
                     logger.info("🚀 Complete verification button pressed - handling manually")
@@ -1278,7 +1198,7 @@ async def on_interaction(interaction: discord.Interaction):
                         except:
                             pass
                         return
-                
+
                 # Handle manual verification button
                 if custom_id == 'manual_verification_button':
                     logger.info("🚀 Manual verification button pressed - handling manually")
@@ -1309,7 +1229,7 @@ async def on_interaction(interaction: discord.Interaction):
                         except:
                             pass
                         return
-                
+
                 # Handle emergency verification button
                 if custom_id == 'emergency_verification_button':
                     logger.info("🚀 Emergency verification button pressed - starting process")
@@ -1330,7 +1250,7 @@ async def on_interaction(interaction: discord.Interaction):
                                 color=0x00ff00
                             )
                             embed.add_field(
-                                name="Example", 
+                                name="Example",
                                 value="If your handle is 'CitizenJohn', just type: CitizenJohn",
                                 inline=False
                             )
@@ -1339,7 +1259,7 @@ async def on_interaction(interaction: discord.Interaction):
                         except:
                             pass
                         return
-                
+
                 # Handle simple verification button
                 if custom_id == 'simple_verification_button':
                     logger.info("🚀 Simple verification button pressed - starting process")
@@ -1363,10 +1283,10 @@ async def on_interaction(interaction: discord.Interaction):
                         except:
                             pass
                         return
-        
+
         # Let discord.py handle other interactions
         # Don't call process_application_commands as it may cause double processing
-            
+
     except Exception as e:
         logger.error(f"Error in on_interaction: {e}")
         import traceback
@@ -1384,7 +1304,7 @@ async def on_ready():
 
     logger.info(f'{bot.user} has connected to Discord!')
     logger.info(f'Bot is in {len(bot.guilds)} guilds')
-    
+
     # Set bot status FIRST before anything else - ENFORCE DND STATUS
     try:
         await bot.change_presence(
@@ -1395,7 +1315,7 @@ async def on_ready():
             )
         )
         logger.info("🔴 SUCCESS: Bot status set to DND (red) watching discord.gg/cartel")
-        
+
         # Wait and enforce again to ensure it sticks
         await asyncio.sleep(3)
         await bot.change_presence(
@@ -1406,7 +1326,7 @@ async def on_ready():
             )
         )
         logger.info("🔴 ENFORCED: Bot status confirmed as DND (red) watching discord.gg/cartel")
-        
+
     except Exception as e:
         logger.error(f"❌ Failed to set bot status: {e}")
 
@@ -1472,7 +1392,7 @@ async def on_ready():
                 except Exception as e:
                     logger.error(f"Aggressive status enforcer error: {e}")
                     await asyncio.sleep(5)
-        
+
         # Start the aggressive status enforcer task
         asyncio.create_task(aggressive_status_enforcer())
         logger.info("🔴 Started AGGRESSIVE status enforcer task (5 second intervals)")
@@ -1523,7 +1443,7 @@ async def initialize_on_ready():
 
         status_monitor = SCStatusMonitor(bot, guild_config_db)
 
-        # Initialize PostgreSQL city monitor 
+        # Initialize PostgreSQL city monitor
         postgresql_city_monitor = PostgreSQLCityMonitor(bot)
         logger.info("PostgreSQL city monitor initialized successfully")
 
@@ -1533,7 +1453,7 @@ async def initialize_on_ready():
         asyncio.create_task(status_monitor.start_monitoring())
         logger.info("Star Citizen status monitoring started")
 
-        # Start city monitoring system  
+        # Start city monitoring system
         try:
             asyncio.create_task(postgresql_city_monitor.start_monitoring())
             logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
@@ -1627,7 +1547,7 @@ async def on_member_remove(member):
         deleted_message_count = 0
         try:
             logger.info(f"🗑️ Starting comprehensive message deletion for {member} across all channels...")
-            
+
             # Iterate through all text channels in the guild
             for channel in guild.text_channels:
                 try:
@@ -1635,25 +1555,25 @@ async def on_member_remove(member):
                     if not channel.permissions_for(guild.me).read_message_history or not channel.permissions_for(guild.me).manage_messages:
                         logger.warning(f"⚠️ Missing permissions in #{channel.name}, skipping message deletion")
                         continue
-                    
+
                     # Get all messages from this user in this channel (limit to last 100 for performance)
                     messages_to_delete = []
                     async for message in channel.history(limit=None):  # None = all messages
                         if message.author.id == member.id:
                             messages_to_delete.append(message)
-                    
+
                     # Delete messages in batches to avoid rate limits
                     if messages_to_delete:
                         # Discord allows bulk delete for messages less than 14 days old
                         recent_messages = [msg for msg in messages_to_delete if (discord.utils.utcnow() - msg.created_at).days < 14]
                         old_messages = [msg for msg in messages_to_delete if (discord.utils.utcnow() - msg.created_at).days >= 14]
-                        
+
                         # Bulk delete recent messages
                         if recent_messages:
                             await channel.delete_messages(recent_messages)
                             deleted_message_count += len(recent_messages)
                             logger.info(f"🗑️ Bulk deleted {len(recent_messages)} recent messages from #{channel.name}")
-                        
+
                         # Individual delete for old messages
                         for message in old_messages:
                             try:
@@ -1661,23 +1581,23 @@ async def on_member_remove(member):
                                 deleted_message_count += 1
                             except Exception as e:
                                 logger.warning(f"Failed to delete old message in #{channel.name}: {e}")
-                        
+
                         if old_messages:
                             logger.info(f"🗑️ Individually deleted {len(old_messages)} old messages from #{channel.name}")
-                
+
                 except Exception as channel_error:
                     logger.warning(f"Error deleting messages in #{channel.name}: {channel_error}")
                     continue
-            
+
             logger.info(f"🗑️ COMPREHENSIVE MESSAGE DELETION COMPLETE: {deleted_message_count} total messages deleted")
-            
+
         except Exception as deletion_error:
             logger.error(f"Error during comprehensive message deletion: {deletion_error}")
 
         # Ban the user who left with extended message deletion
         try:
             await guild.ban(
-                member, 
+                member,
                 reason="Auto-ban: User left the server without verification - all messages purged",
                 delete_message_days=7  # Also use Discord's built-in deletion for extra coverage
             )
@@ -1745,20 +1665,20 @@ async def on_member_update(before, after):
         # Check if this is a membership screening status change
         if (before.pending and not after.pending) or (not before.pending and after.pending):
             membership_screening_system = get_membership_screening(bot)
-            
+
             # If user is still pending (first time we see them), run screening
             if after.pending and not before.pending:
                 logger.info(f"👤 NEW PENDING APPLICATION: {after} in {after.guild.name}")
                 # User just applied - run our screening to auto-approve/deny
                 await membership_screening_system.process_membership_request(after.guild, after)
                 return
-            
+
             # If user went from pending to approved (manual approval or our auto-approval)
             if before.pending and not after.pending:
                 logger.info(f"👥 MEMBERSHIP DECISION MADE: {after} in {after.guild.name}")
                 # Just log this - the screening already happened when they first applied
                 return
-            
+
             # If user is now pending approval, run pre-screening
             elif not before.pending and after.pending:
                 logger.info(f"📝 MEMBERSHIP PENDING: {after} in {after.guild.name}")
@@ -1770,7 +1690,7 @@ async def on_member_update(before, after):
                     except Exception as ban_error:
                         logger.error(f"Failed to ban {after} after pre-screening: {ban_error}")
                     return
-                    
+
     except Exception as e:
         logger.error(f"Error in membership screening for {after}: {e}")
 
@@ -2094,10 +2014,9 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         await initialize_on_ready()
         return
 
-    # EMERGENCY: If delay is over 100 seconds (1.7 minutes), skip sync entirely
+    # EMERGENCY: If delay is over 100 seconds, skip sync entirely
     if delay_seconds > 100:
         logger.error(f"🚨 EMERGENCY: Rate limit delay too high ({delay_seconds}s) - SKIPPING COMMAND SYNC")
-        logger.error("🚨 Commands will not be synced to avoid extended rate limits")
         logger.info("🔄 Initializing background systems without command sync...")
         await initialize_on_ready()
         return
@@ -2166,7 +2085,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         await unified_db.migrate_sqlite_databases()
         logger.info("Unified PostgreSQL database initialized")
 
-        # Initialize PostgreSQL city monitor 
+        # Initialize PostgreSQL city monitor
         global postgresql_city_monitor
         postgresql_city_monitor = PostgreSQLCityMonitor(bot)
         logger.info("PostgreSQL city monitor initialized successfully")
@@ -2178,56 +2097,6 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
 
         asyncio.create_task(status_monitor.start_monitoring())
         logger.info("Star Citizen status monitoring started")
-
-        # Start city monitoring system  
-        try:
-            asyncio.create_task(postgresql_city_monitor.start_monitoring())
-            logger.info("PostgreSQL city monitoring system started - 10 minute rotations, 2 minute data updates")
-
-            # Setup SQLite-based sticky message system
-            from utils.sticky_message_commands_sqlite import StickyCommands
-            bot.add_cog(StickyCommands(bot))
-            logger.info("✅ SQLite sticky message system loaded successfully")
-
-            # The on_ready event is not the right place for initialization - systems should be available without startup delays
-            logger.info("Sticky message system initialized with auto-repost functionality")
-
-        except Exception as e:
-            logger.error(f"Failed to start city monitor: {e}")
-            city_monitor = None
-
-        # Initialize premium ticket system with AI assistance and wealth verification
-        global ticket_system
-        try:
-            logger.info("🎫 Initializing premium ticket system...")
-            from utils.premium_ticket_commands import setup_premium_ticket_commands
-            result = setup_premium_ticket_commands(bot)
-            if result:
-                logger.info("✅ Premium ticket system with AI assistant and wealth verification enabled")
-
-                # Check if commands were added to tree
-                commands = bot.tree.get_commands()
-                ticket_commands = [cmd for cmd in commands if 'ticket' in cmd.name]
-                logger.info(f"🎫 {len(ticket_commands)} ticket commands added to bot tree")
-
-                if ticket_commands:
-                    command_names = [cmd.name for cmd in ticket_commands]
-                    logger.info(f"Ticket commands: {', '.join(command_names)}")
-            else:
-                logger.error("Failed to setup premium ticket commands")
-
-            # Also initialize the ticket management system
-            try:
-                from utils.ticket_management import TicketManager
-                ticket_system = TicketManager(bot, DATABASE_URL)
-                logger.info("✅ Ticket management system initialized")
-            except Exception as tm_e:
-                logger.warning(f"Ticket management system not available: {tm_e}")
-                ticket_system = None
-        except Exception as e:
-            logger.error(f"Failed to initialize premium ticket system: {e}")
-            logger.exception("Full error traceback:")
-            ticket_system = None
 
         # Initialize and start update tracking systems
         global sc_update_tracker, lunar_client_tracker, sc_devtracker, enhanced_lunar_tracker
@@ -2243,7 +2112,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             except Exception as sc_error:
                 logger.warning(f"Star Citizen Update Tracker failed to start: {sc_error}")
 
-            # Enhanced Lunar Client Update Tracker  
+            # Enhanced Lunar Client Update Tracker
             try:
                 from utils.enhanced_lunar_tracker import EnhancedLunarTracker
                 enhanced_lunar_tracker = EnhancedLunarTracker(bot)
@@ -2368,15 +2237,22 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     try:
         # Register Star Citizen verification views
         bot.add_view(StarCitizenVerificationPanelView())
-        
+        logger.info("✅ Star Citizen verification panel view registered")
+
         # Import and register working verification views
         try:
-            from send_new_verification_panel import WorkingVerificationPanelView, WorkingVerificationView, WorkingRSIModal
-            bot.add_view(WorkingVerificationPanelView())
-            logger.info("✅ Working verification panel view registered")
-        except Exception as import_error:
-            logger.error(f"Failed to import working verification views: {import_error}")
-        
+            from working_verification_fix import WorkingVerificationView, VerificationCompletionView
+
+            # Register multiple instances for different messages
+            for i in range(5):
+                bot.add_view(WorkingVerificationView())
+                bot.add_view(VerificationCompletionView("", ""))
+
+            logger.info("✅ Working verification view registered (5 instances)")
+
+        except Exception as working_error:
+            logger.error(f"Failed to import working verification views: {working_error}")
+
         # Import and register fixed verification views
         try:
             from fix_verification_buttons import FixedVerificationPanelView
@@ -2384,27 +2260,27 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
             logger.info("✅ Fixed verification panel view registered")
         except Exception as import_error:
             logger.error(f"Failed to import fixed verification views: {import_error}")
-        
+
         # Import and register complete verification views
         try:
             from complete_verification_system import CompleteVerificationPanelView
             from emergency_verification_fix import EmergencyVerificationView
             from simple_working_verification import SimpleVerificationView
-            
+
             # Register multiple instances to handle different message IDs
             for i in range(3):
                 bot.add_view(CompleteVerificationPanelView())
                 bot.add_view(EmergencyVerificationView())
                 bot.add_view(SimpleVerificationView())
-            
+
             logger.info("✅ Complete verification system view registered (3 instances)")
             logger.info("✅ Emergency verification view registered (3 instances)")
             logger.info("✅ Simple verification view registered (3 instances)")
-            
+
             # Test the view registration
             views = [view for view in bot.persistent_views if hasattr(view, 'start_verification') or hasattr(view, 'emergency_verification') or hasattr(view, 'simple_verification')]
             logger.info(f"🔍 Found {len(views)} verification views registered")
-            
+
         except Exception as import_error:
             logger.error(f"Failed to import complete verification views: {import_error}")
             import traceback
@@ -2413,17 +2289,17 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         # Import and register working verification view
         try:
             from working_verification_fix import WorkingVerificationView, WorkingVerificationModal, VerificationCompletionView
-            
+
             # Register multiple instances for different messages
             for i in range(5):
                 bot.add_view(WorkingVerificationView())
                 bot.add_view(VerificationCompletionView("", ""))
-            
+
             logger.info("✅ Working verification view registered (5 instances)")
-            
+
         except Exception as working_error:
             logger.error(f"Failed to import working verification views: {working_error}")
-            
+
         # Also register the manual verification views as fallback
         try:
             # Create manual fallback views for verification
@@ -2458,18 +2334,18 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
                         logger.info(f"✅ Manual verification response sent to {interaction.user}")
                     except Exception as e:
                         logger.error(f"Error in manual verification: {e}")
-            
+
             # Register manual verification views as backup
             for i in range(3):
                 bot.add_view(ManualVerificationView())
-            
+
             logger.info("✅ Manual verification views registered as backup")
-            
+
         except Exception as manual_error:
             logger.error(f"Failed to register manual verification views: {manual_error}")
-        
+
         logger.info("✅ Star Citizen verification panel views registered")
-        
+
         # Try to add existing persistent views if they exist
         try:
             bot.add_view(PersistentCompleteVerificationView(""))
@@ -2493,7 +2369,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         # Continue startup even if view registration fails
         pass
 
-    # Configure casino system with bot reference for audit logging  
+    # Configure casino system with bot reference for audit logging
     # Casino system temporarily disabled to stay under 100 commands
     # if 'casino_system' in globals() and casino_system:
     #     casino_system.bot = bot
@@ -2541,13 +2417,6 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
     config_wizard = setup_config_wizard(bot, guild_config_db)
     logger.info("Configuration wizard initialized for personalized bot setup")
 
-    # Initialize server name management system (if not already initialized)
-    global server_name_manager
-    if server_name_manager is None:
-        server_name_manager = ServerNameManager(bot, guild_config_db=guild_config_db)
-    else:
-        # Update existing instance with bot reference
-        server_name_manager.bot = bot
     # Initialize System Health Monitor FIRST
     logger.info("🏥 INITIALIZING SYSTEM HEALTH MONITOR...")
     global system_health_monitor
@@ -2577,7 +2446,7 @@ async def delayed_retry_sync(delay_seconds, max_retries=3, current_retry=0):
         else:
             logger.error("❌ Server name manager not initialized")
 
-        # Initialize city monitoring system  
+        # Start city monitoring system
         logger.info("🌍 FORCE STARTING: City monitoring...")
         if postgresql_city_monitor:
             await postgresql_city_monitor.start_monitoring()
@@ -2665,7 +2534,9 @@ async def attempt_command_sync():
             if cartel_guild:
                 try:
                     guild_synced = await bot.tree.sync(guild=cartel_guild)
-                    logger.info(f"✅ Guild sync successful: {len(guild_synced)} commands to CARTEL")
+                    logger.info(f"✅ GUILD SYNC: {len(guild_synced)} commands synced")
+                    for cmd in guild_synced:
+                        logger.info(f"  ✓ /{cmd.name}")
                 except Exception as guild_error:
                     logger.warning(f"⚠️ Guild sync failed: {guild_error}")
 
@@ -2742,7 +2613,7 @@ async def emergency_message_update_system():
 
             # Get CARTEL guild configuration
             guild_id = 872042429472178208
-            guild = bot.get_guild(guild_id) 
+            guild = bot.get_guild(guild_id)
 
             if guild:
                 # Force update the city monitoring message
@@ -2855,6 +2726,7 @@ async def initialize_premium_tickets():
         # Add leaderboard commands
         leaderboard_commands = LeaderboardCommands(bot, leaderboard_system)
         await bot.add_cog(leaderboard_commands)
+        logger.info("✅ Leaderboard commands added")
 
         # Add membership screening commands
         try:
