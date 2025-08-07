@@ -1315,8 +1315,43 @@ def register_persistent_views():
         bot.add_view(LootboxView())
         bot.add_view(TicketCreationView())
         
-        # Register the actual working Star Citizen verification view
-        bot.add_view(StarCitizenVerificationPanelView())
+        # Register the simple working Star Citizen verification view
+        class PersistentVerificationView(discord.ui.View):
+            def __init__(self):
+                super().__init__(timeout=None)
+
+            @discord.ui.button(
+                label='🚀 Start Verification',
+                style=discord.ButtonStyle.primary,
+                custom_id='start_verification_button'
+            )
+            async def start_verification(self, interaction: discord.Interaction, button: discord.ui.Button):
+                try:
+                    logger.info(f'✅ Verification button clicked by {interaction.user}')
+                    
+                    # Generate verification code
+                    import random
+                    import string
+                    code_chars = ''.join(random.choices(string.ascii_uppercase + string.digits, k=8))
+                    verification_code = f'CARTEL-{code_chars}'
+                    
+                    embed = discord.Embed(
+                        title='🚀 Star Citizen Verification',
+                        description=f'**Your Verification Code:**\n\n```{verification_code}```\n\n**Instructions:**\n1. Visit [RSI Website](https://robertsspaceindustries.com)\n2. Go to your profile settings\n3. Add this code to your profile bio\n4. Type `/verify [your-RSI-handle]` in this channel',
+                        color=0x00ff41
+                    )
+                    
+                    await interaction.response.send_message(embed=embed, ephemeral=True)
+                    logger.info('✅ Verification code sent successfully')
+                    
+                except Exception as e:
+                    logger.error(f'❌ Error in verification: {e}')
+                    try:
+                        await interaction.response.send_message('❌ Verification system error. Please try again.', ephemeral=True)
+                    except:
+                        pass
+
+        bot.add_view(PersistentVerificationView())
         
         logger.info("✅ All persistent views registered successfully")
         
