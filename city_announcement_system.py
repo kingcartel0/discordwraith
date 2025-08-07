@@ -126,11 +126,9 @@ class VerificationAnnouncementSystem:
         hours_remaining = time_remaining // 3600
         minutes_remaining = (time_remaining % 3600) // 60
         
-        # Format countdown
-        if hours_remaining > 0:
-            countdown_text = f"Countdown: in {hours_remaining} hours"
-        else:
-            countdown_text = f"Countdown: in {minutes_remaining} minutes"
+        # Create Discord timestamp format for live countdown
+        # Format: <t:UNIX_TIMESTAMP:R> shows "in X hours" with live updates
+        countdown_text = f"Countdown: <t:{next_verification_unix}:R>"
         
         # Create verification announcement embed
         embed = discord.Embed(
@@ -229,7 +227,7 @@ class VerificationAnnouncementSystem:
         logger.info("🔄 Preparing for next verification round")
     
     async def start_announcements(self):
-        """Start the 12-hour verification announcement system with live countdown"""
+        """Start the 12-hour verification announcement system with Discord native timestamps"""
         logger.info("🔒 Starting 12-Hour Verification Announcement System")
         
         while True:
@@ -238,14 +236,16 @@ class VerificationAnnouncementSystem:
                 message = await self.send_verification_announcement()
                 
                 if message:
-                    # Start countdown updater task
-                    countdown_task = asyncio.create_task(self.countdown_updater(message))
+                    # Calculate time until next verification
+                    current_unix = int(time.time())
+                    next_verification_unix = self.get_next_verification_unix()
+                    time_remaining = next_verification_unix - current_unix
                     
-                    # Wait for the countdown to complete
-                    await countdown_task
+                    logger.info(f"⏰ Next verification in {time_remaining} seconds")
                     
-                    # Wait a bit before sending the next announcement
-                    await asyncio.sleep(5)
+                    # Wait until verification time, then send new announcement
+                    await asyncio.sleep(time_remaining)
+                    
                 else:
                     # If message sending failed, wait and retry
                     await asyncio.sleep(300)
