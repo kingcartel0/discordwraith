@@ -48,10 +48,14 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             handle = self.rsi_handle.value.strip()
             print(f"📝 Modal submitted with handle: {handle} by {interaction.user}")
 
-            # Validate RSI handle exists
-            is_valid = await sc_verifier.validate_rsi_handle(handle)
-            print(f"✅ Handle validation result: {is_valid}")
-            if not is_valid:
+            # Get profile data first for validation and display
+            print(f"🔍 Getting profile data for {handle}...")
+            profile_data = await sc_verifier.get_profile_data(handle)
+            print(f"✅ Profile data retrieved: {profile_data is not None}")
+            
+            # Validate RSI handle exists using profile data
+            if not profile_data:
+                print(f"❌ No profile data found for {handle}")
                 # SCBot style error message
                 embed = discord.Embed(
                     description="The Star Citizen account could not verified.",
@@ -59,28 +63,64 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
                 return
-
-            # Get profile data for organization info
-            profile_data = await sc_verifier.get_profile_data(handle)
+            
+            print(f"✅ Profile validation successful for {handle}")
 
             # Generate SCBot-style verification code
+            print(f"🔐 Generating verification code...")
             import hashlib
             unique_string = f"{interaction.user.id}{handle}{random.randint(1000, 9999)}"
             hash_part = hashlib.md5(unique_string.encode()).hexdigest()
             verification_code = f"SCVER-{hash_part}"
+            print(f"✅ Generated code: {verification_code}")
 
             # Store verification attempt
+            print(f"💾 Storing verification attempt...")
             verification_db.store_verification(interaction.user.id, handle, verification_code)
+            print(f"✅ Stored verification attempt")
 
             # Create profile confirmation embed exactly like SCBot
+            print(f"📋 Creating profile confirmation embed...")
             embed = discord.Embed(
                 description="Do you want to link to this Star Citizen account?",
                 color=0x2b2d31
             )
             
-            # Add profile information field
-            profile_info = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{handle}     2021-11-14"
+            # Add profile information field with real RSI data
+            if profile_data:
+                display_name = profile_data.get('display_name', handle)
+                enlisted_date = profile_data.get('enlisted_date', 'Unknown')
+                avatar_url = profile_data.get('avatar_url', '')
+                
+                # Convert enlisted date to unix timestamp if available
+                if enlisted_date and enlisted_date != 'Unknown':
+                    try:
+                        from datetime import datetime
+                        import re
+                        # Try to parse different date formats
+                        if re.match(r'\d{4}-\d{2}-\d{2}', enlisted_date):
+                            dt = datetime.strptime(enlisted_date, '%Y-%m-%d')
+                            enlisted_timestamp = int(dt.timestamp())
+                            enlisted_display = f"<t:{enlisted_timestamp}:d>"
+                        else:
+                            enlisted_display = enlisted_date
+                    except:
+                        enlisted_display = enlisted_date
+                else:
+                    enlisted_display = "2021-11-14"
+                
+                profile_info = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{display_name}     {enlisted_display}"
+                
+                # Set avatar if available
+                if avatar_url:
+                    embed.set_thumbnail(url=avatar_url)
+                    print(f"🖼️ Set profile avatar: {avatar_url}")
+            else:
+                # Fallback if no profile data
+                profile_info = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{handle}     2021-11-14"
+            
             embed.add_field(name="", value=profile_info, inline=False)
+            print(f"✅ Profile confirmation embed created")
 
             # Create Yes/No confirmation view
             view = SCBotConfirmView(handle, verification_code, interaction.user.id)
@@ -89,6 +129,8 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
         except Exception as e:
             print(f"Modal submission error: {e}")
+            import traceback
+            traceback.print_exc()
             embed = discord.Embed(
                 description="The Star Citizen account could not verified.",
                 color=0xff0000
