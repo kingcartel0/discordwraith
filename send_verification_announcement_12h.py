@@ -9,6 +9,11 @@ import os
 import time
 import psycopg2
 from datetime import datetime, timezone, timedelta
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
 # Configure intents
 intents = discord.Intents.default()
@@ -38,7 +43,7 @@ async def get_stored_message_id():
             return result[0]
 
     except Exception as e:
-        print(f"❌ Error getting stored message ID: {e}")
+        logger.error(f"❌ Error getting stored message ID: {e}")
 
     return None
 
@@ -67,7 +72,7 @@ async def store_message_id(message_id: int):
         conn.close()
 
     except Exception as e:
-        print(f"❌ Error storing message ID: {e}")
+        logger.error(f"❌ Error storing message ID: {e}")
 
 async def should_send_announcement():
     """Check if it's time to send a new announcement"""
@@ -95,7 +100,7 @@ async def should_send_announcement():
         return time_since >= 43200  # 12 hours = 43200 seconds
 
     except Exception as e:
-        print(f"❌ Error checking announcement timing: {e}")
+        logger.error(f"❌ Error checking announcement timing: {e}")
         return True  # Default to sending if there's an error
 
 async def run_verification_announcements():
@@ -104,7 +109,7 @@ async def run_verification_announcements():
     # Get Discord token
     token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
     if not token:
-        print("❌ No Discord token found")
+        logger.error("❌ No Discord token found")
         return
 
     # Initialize bot
@@ -112,13 +117,13 @@ async def run_verification_announcements():
 
     @bot.event
     async def on_ready():
-        print(f"🤖 Connected as {bot.user}")
+        logger.info(f"🤖 Connected as {bot.user}")
 
         # Ensure database table exists with proper constraints
         try:
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
-            
+
             # Drop and recreate table to fix constraint issues
             cur.execute("DROP TABLE IF EXISTS verification_announcements")
             cur.execute("""
@@ -132,17 +137,17 @@ async def run_verification_announcements():
                     PRIMARY KEY (guild_id, channel_id)
                 )
             """)
-            
+
             conn.commit()
             conn.close()
-            print("✅ Verification announcements table recreated with proper constraints")
-            
-        except Exception as e:
-            print(f"❌ Error setting up database: {e}")
+            logger.info("✅ Verification announcements table recreated with proper constraints")
 
-        # Initial startup check - look for existing verification message
-        print("🔍 Checking for existing verification messages on startup...")
-        
+        except Exception as e:
+            logger.error(f"❌ Error setting up database: {e}")
+
+        # Initial startup check - look for existing verification messages
+        logger.info("🔍 Checking for existing verification messages on startup...")
+        existing_messages = []
         guild = bot.get_guild(GUILD_ID)
         if guild:
             channel = guild.get_channel(CHANNEL_ID)
@@ -153,15 +158,22 @@ async def run_verification_announcements():
                         message.embeds and 
                         len(message.embeds) > 0 and
                         "NEXT ROUND OF VERIFICATIONS" in message.embeds[0].title):
-                        
-                        print(f"✅ Found existing verification message {message.id}, will update instead of creating new")
-                        # Store this message ID to prevent creating duplicates
-                        await store_message_id(message.id)
-                        break
+                        existing_messages.append(message.id)
+                        logger.info(f"✅ Found existing verification message {message.id}")
+
+        # Always skip initial announcement on startup to avoid duplicates
+        logger.info("ℹ️ Skipping initial verification announcement to prevent duplicates")
+
+        # Just log existing messages for reference
+        if existing_messages:
+            logger.info(f"📋 Found {len(existing_messages)} existing verification messages")
+        else:
+            logger.info("📋 No existing verification messages found")
+
 
         while True:
             try:
-                # Check if we should send an announcement (only create new if truly needed)
+                # Check if it's time to send an announcement
                 should_send = await should_send_announcement()
                 if not should_send:
                     # Get time until next announcement
@@ -174,7 +186,7 @@ async def run_verification_announcements():
                         """, (GUILD_ID, CHANNEL_ID))
                         result = cur.fetchone()
                         conn.close()
-                        
+
                         if result:
                             last_sent = result[0]
                             if last_sent.tzinfo is None:
@@ -183,31 +195,31 @@ async def run_verification_announcements():
                             time_remaining = 43200 - time_since  # 12 hours - time passed
                             hours_remaining = int(time_remaining / 3600)
                             minutes_remaining = int((time_remaining % 3600) / 60)
-                            print(f"⏳ Not time for next announcement yet. {hours_remaining}h {minutes_remaining}m remaining.")
+                            logger.info(f"⏳ Not time for next announcement yet. {hours_remaining}h {minutes_remaining}m remaining.")
                         else:
-                            print("⏳ No previous announcement found, will send initial one.")
+                            logger.info("⏳ No previous announcement found, will send initial one.")
                     except Exception as e:
-                        print(f"Error checking timing: {e}")
-                    
+                        logger.error(f"Error checking timing: {e}")
+
                     await asyncio.sleep(3600)  # Check every hour
                     continue
-                
+
                 # Get guild and channel first
                 guild = bot.get_guild(GUILD_ID)
                 if not guild:
-                    print(f"❌ Guild {GUILD_ID} not found")
+                    logger.warning(f"❌ Guild {GUILD_ID} not found")
                     await asyncio.sleep(600)  # Wait 10 minutes before retry
                     continue
 
                 channel = guild.get_channel(CHANNEL_ID)
                 if not channel:
-                    print(f"❌ Channel {CHANNEL_ID} not found")
+                    logger.warning(f"❌ Channel {CHANNEL_ID} not found")
                     await asyncio.sleep(600)  # Wait 10 minutes before retry
                     continue
 
 
 
-                print(f"📤 Processing verification embed for {channel.name}")
+                logger.info(f"📤 Processing verification embed for {channel.name}")
 
                 # Calculate timestamp for next round (12 hours from now)
                 future_time = datetime.now(timezone.utc) + timedelta(hours=12)
@@ -245,7 +257,7 @@ async def run_verification_announcements():
                         message = await channel.fetch_message(stored_message_id)
                         # Edit the existing message
                         await message.edit(content="@everyone", embed=embed)
-                        print(f"✅ Updated existing verification embed (Message ID: {message.id})")
+                        logger.info(f"✅ Updated existing verification embed (Message ID: {message.id})")
 
                         # Update the database with new timestamp
                         await store_message_id(message.id)
@@ -254,33 +266,33 @@ async def run_verification_announcements():
                         # Message doesn't exist or can't access it, create new one
                         message = await channel.send("@everyone", embed=embed)
                         await store_message_id(message.id)
-                        print(f"✅ Created new verification embed (Message ID: {message.id})")
+                        logger.info(f"✅ Created new verification embed (Message ID: {message.id})")
                 else:
                     # Create new message
                     message = await channel.send("@everyone", embed=embed)
                     await store_message_id(message.id)
-                    print(f"✅ Created initial verification embed (Message ID: {message.id})")
+                    logger.info(f"✅ Created initial verification embed (Message ID: {message.id})")
 
-                print(f"⏰ Next verification announcement in 12 hours at {future_time.strftime('%Y-%m-%d %H:%M:%S UTC')}")
+                logger.info(f"⏰ Next verification announcement in 12 hours at {future_time.strftime('%Y-%m-%d %H:%M:%S UTC')}")
 
                 # Wait 1 hour before checking again (not 10 minutes)
                 await asyncio.sleep(3600)
 
             except discord.Forbidden:
-                print("❌ No permission to send message to this channel")
+                logger.error("❌ No permission to send message to this channel")
                 await asyncio.sleep(300)  # Wait 5 minutes before retry
             except discord.HTTPException as e:
-                print(f"❌ Discord HTTP error: {e}")
+                logger.error(f"❌ Discord HTTP error: {e}")
                 await asyncio.sleep(300)  # Wait 5 minutes before retry
             except Exception as e:
-                print(f"❌ Error sending embed: {e}")
+                logger.error(f"❌ Error sending embed: {e}")
                 await asyncio.sleep(300)  # Wait 5 minutes before retry
 
     # Start bot
     try:
         await bot.start(token)
     except Exception as e:
-        print(f"❌ Bot connection failed: {e}")
+        logger.error(f"❌ Bot connection failed: {e}")
 
 if __name__ == "__main__":
     asyncio.run(run_verification_announcements())
