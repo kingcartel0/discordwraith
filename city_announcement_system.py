@@ -117,10 +117,10 @@ class VerificationAnnouncementSystem:
         )
         
         # Set the specified thumbnail
-        embed.set_thumbnail(url="https://i.ibb.co/B2VgKnZb/0bigimage.png")
+        embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
         
         # Add the main embed image
-        embed.set_image(url="https://i.ibb.co/jkpkXfjt/000000.png")
+        embed.set_image(url="https://i.ibb.co/B2VgKnZb/0bigimage.png")
         
         # Footer with current time
         local_time = current_time.strftime('%I:%M %p')
