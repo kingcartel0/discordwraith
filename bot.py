@@ -226,7 +226,7 @@ class SCBotConfirmView(discord.ui.View):
 
         # Create verification instructions embed exactly like SCBot
         embed = discord.Embed(
-            description=f"Add the following text to your Star Citizen bio and click verify:\n\n{self.verification_code}\n\nNach erfolgreicher Verifizierung kannst du den Text wieder entfernen.",
+            description=f"Add the following text to your Star Citizen bio and click verify:\n\n```{self.verification_code}```\n\ndiscord.gg/cartel",
             color=0x2b2d31
         )
 
