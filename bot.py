@@ -16,9 +16,9 @@ from utils.lootbox_commands import LootboxCommands
 from utils.animation_theme_commands import AnimationThemeCommands
 
 # Import crypto views
-from utils.crypto_wallet_views import CryptoWalletView
-from utils.crypto_gifting_views import CryptoGiftingView
-from utils.crypto_gift_drop_views import CryptoGiftDropView
+from utils.crypto_wallet_views import WalletDashboardView
+from utils.crypto_gifting_views import GiftConfirmationView
+from utils.crypto_gift_drop_views import GiftDropClaimView
 
 # SCBot verification system
 class SCBotVerificationView(discord.ui.View):
