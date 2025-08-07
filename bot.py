@@ -53,9 +53,9 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             profile_data = await sc_verifier.get_profile_data(handle)
             print(f"✅ Profile data retrieved: {profile_data is not None}")
             
-            # Validate RSI handle exists using profile data
-            if not profile_data:
-                print(f"❌ No profile data found for {handle}")
+            # Always proceed if we have basic data (handle exists check)
+            if not profile_data or not profile_data.get('exists', True):
+                print(f"❌ Handle {handle} does not exist on RSI")
                 # SCBot style error message
                 embed = discord.Embed(
                     description="The Star Citizen account could not verified.",
@@ -74,6 +74,83 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             verification_code = f"SCVER-{hash_part}"
             print(f"✅ Generated code: {verification_code}")
 
+            # Use starcitizen-api.com for better data first
+            api_key = os.getenv('STARCITIZEN_API_KEY')
+            print(f"🔑 Using StarCitizen API: {'Yes' if api_key else 'No'}")
+            
+            # Get real profile data from starcitizen-api.com
+            real_profile_data = None
+            if api_key:
+                try:
+                    import requests
+                    api_url = f"https://api.starcitizen-api.com/{api_key}/v1/live/user/{handle}"
+                    print(f"🌐 Fetching from API: {api_url}")
+                    response = requests.get(api_url, timeout=10)
+                    if response.status_code == 200:
+                        api_data = response.json()
+                        print(f"📋 API Response: {api_data}")
+                        if api_data.get('success') and api_data.get('data'):
+                            data = api_data['data']['profile']
+                            real_profile_data = {
+                                'display_name': data.get('display', handle),
+                                'handle': data.get('handle', handle), 
+                                'avatar_url': data.get('image'),
+                                'enlisted_date': data.get('enlisted'),
+                                'verified': data.get('verified', False)
+                            }
+                            print(f"✅ Got API data: {real_profile_data}")
+                except Exception as e:
+                    print(f"❌ API error: {e}")
+            
+            # Use API data if available, otherwise fall back to scraped data
+            profile_to_use = real_profile_data if real_profile_data else profile_data
+            print(f"📋 Using profile data: {profile_to_use}")
+            
+            # Extract and clean data with proper fallbacks
+            if profile_to_use:
+                # Clean up display name - remove HTML tags
+                display_name = profile_to_use.get('display_name', handle)
+                if display_name and '<' in str(display_name) and '>' in str(display_name):
+                    import re
+                    display_name = re.sub(r'<[^>]+>', '', str(display_name)).strip()
+                if not display_name or display_name == 'join discord.gg/cartel':
+                    display_name = handle
+                
+                enlisted_date = profile_to_use.get('enlisted_date', 'Unknown')
+                avatar_url = profile_to_use.get('avatar_url', '')
+                
+                print(f"🖼️ Clean display name: {display_name}")
+                print(f"🖼️ Avatar URL: {avatar_url}")
+                print(f"🖼️ Enlisted date: {enlisted_date}")
+                
+                # Convert enlisted date to unix timestamp if available
+                if enlisted_date and enlisted_date != 'Unknown':
+                    try:
+                        from datetime import datetime
+                        import re
+                        # Try to parse different date formats
+                        if re.match(r'\d{4}-\d{2}-\d{2}', str(enlisted_date)):
+                            dt = datetime.strptime(str(enlisted_date), '%Y-%m-%d')
+                            enlisted_timestamp = int(dt.timestamp())
+                            enlisted_display = f"<t:{enlisted_timestamp}:d>"
+                        elif 'T' in str(enlisted_date):  # ISO format
+                            dt = datetime.fromisoformat(str(enlisted_date).replace('Z', '+00:00'))
+                            enlisted_timestamp = int(dt.timestamp())
+                            enlisted_display = f"<t:{enlisted_timestamp}:d>"
+                        else:
+                            enlisted_display = str(enlisted_date)
+                    except Exception as e:
+                        print(f"❌ Date parsing error: {e}")
+                        enlisted_display = "2021-11-14"
+                else:
+                    enlisted_display = "2021-11-14"
+            else:
+                # Fallback if no profile data
+                display_name = handle
+                enlisted_display = "2021-11-14"
+                avatar_url = ''
+                print(f"❌ Using fallback profile info")
+
             # Store verification attempt
             print(f"💾 Storing verification attempt...")
             verification_db.store_verification(interaction.user.id, handle, verification_code)
@@ -86,61 +163,21 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 color=0x2b2d31
             )
             
-            # Debug profile data
-            print(f"📋 Profile data contents: {profile_data}")
+            # Add the blue bordered box field like SCBot
+            profile_box = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{display_name}     {enlisted_display}"
+            embed.add_field(name="", value=profile_box, inline=False)
             
-            # Add profile information field with real RSI data
-            if profile_data:
-                # Extract data with better fallbacks
-                display_name = profile_data.get('display_name') or profile_data.get('handle') or handle
-                enlisted_date = profile_data.get('enlisted_date') or profile_data.get('enlisted') or 'Unknown'
-                avatar_url = profile_data.get('avatar_url') or profile_data.get('avatar') or ''
-                
-                print(f"🖼️ Display name: {display_name}")
-                print(f"🖼️ Avatar URL: {avatar_url}")
-                print(f"🖼️ Enlisted date: {enlisted_date}")
-                
-                # Convert enlisted date to unix timestamp if available
-                if enlisted_date and enlisted_date != 'Unknown':
-                    try:
-                        from datetime import datetime
-                        import re
-                        # Try to parse different date formats
-                        if re.match(r'\d{4}-\d{2}-\d{2}', enlisted_date):
-                            dt = datetime.strptime(enlisted_date, '%Y-%m-%d')
-                            enlisted_timestamp = int(dt.timestamp())
-                            enlisted_display = f"<t:{enlisted_timestamp}:d>"
-                        elif 'T' in str(enlisted_date):  # ISO format
-                            dt = datetime.fromisoformat(enlisted_date.replace('Z', '+00:00'))
-                            enlisted_timestamp = int(dt.timestamp())
-                            enlisted_display = f"<t:{enlisted_timestamp}:d>"
-                        else:
-                            enlisted_display = str(enlisted_date)
-                    except Exception as e:
-                        print(f"❌ Date parsing error: {e}")
-                        enlisted_display = str(enlisted_date)
-                else:
-                    enlisted_display = "2021-11-14"
-                
-                # Format like real SCBot: "join discord.gg/cartel" at top, then handle and date
-                profile_info = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{display_name}     {enlisted_display}"
-                
-                # Set avatar if available
-                if avatar_url and avatar_url.startswith('http'):
-                    try:
-                        embed.set_thumbnail(url=avatar_url)
-                        print(f"✅ Set profile avatar: {avatar_url}")
-                    except Exception as e:
-                        print(f"❌ Avatar error: {e}")
-                else:
-                    print(f"❌ No valid avatar URL found: {avatar_url}")
+            # Set avatar if available
+            if avatar_url and avatar_url.startswith('http'):
+                try:
+                    embed.set_thumbnail(url=avatar_url)
+                    print(f"✅ Set profile avatar: {avatar_url}")
+                except Exception as e:
+                    print(f"❌ Avatar error: {e}")
             else:
-                # Fallback if no profile data
-                profile_info = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{handle}     2021-11-14"
-                print(f"❌ Using fallback profile info")
+                print(f"❌ No valid avatar URL found: {avatar_url}")
             
-            embed.add_field(name="", value=profile_info, inline=False)
-            print(f"✅ Profile confirmation embed created with info: {profile_info[:100]}...")
+            print(f"✅ Profile confirmation embed created with display_name: {display_name}")
 
             # Create Yes/No confirmation view
             view = SCBotConfirmView(handle, verification_code, interaction.user.id)
