@@ -124,6 +124,15 @@ mode = "sequential"
 task = "shell.exec"
 args = "python3 city_announcement_system.py"
 
+[[workflows.workflow]]
+name = "12-Hour Verification Announcements"
+author = 46086422
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 verification_announcement_12h_system.py"
+
 [deployment]
 run = ["sh", "-c", "python bot.py"]
 deploymentTarget = "gce"
