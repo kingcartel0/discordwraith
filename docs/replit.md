@@ -8,6 +8,17 @@ This is a comprehensive Discord bot designed for Star Citizen organizations, fea
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes
+
+**August 7, 2025:**
+- ✅ Successfully deployed SCBot verification panel to constellation check channel (ID: 1383191739010908270)
+- ✅ All Discord bot workflows operational with 9 slash commands synced
+- ✅ Lootbox system fully functional: /lootbox open, view_available, prize_management, history, gallery, cards, delivery
+- ✅ Animation theme system operational: /add-animation-theme, /view-animation-theme
+- ✅ Star Citizen verification features working: /verify, /setorg, /setrole, /force-nickname, /send_verification
+- ✅ Bot connected to 23 guilds with DND status and custom activity "discord.gg/cartel"
+- ✅ All supporting workflows running: City Monitor, Price Refresh, Server Name/Description Rotators, Military Aircraft Tracker, Star Citizen Updates Tracker
+
 ## System Architecture
 
 ### Hybrid Multi-Service Architecture
