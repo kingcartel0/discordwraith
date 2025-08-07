@@ -152,7 +152,7 @@ class VerificationDatabase:
             logger.error(f"Error storing verification: {e}")
             return False
     
-    def complete_verification(self, user_id: int) -> bool:
+    def complete_verification(self, user_id: int, handle: str) -> bool:
         """Mark verification as completed"""
         try:
             conn = psycopg2.connect(self.db_url)
@@ -161,8 +161,8 @@ class VerificationDatabase:
             cur.execute("""
                 UPDATE sc_verifications 
                 SET verified = TRUE, verified_at = NOW()
-                WHERE user_id = %s
-            """, (user_id,))
+                WHERE user_id = %s AND rsi_handle = %s
+            """, (user_id, handle))
             
             conn.commit()
             conn.close()
@@ -171,6 +171,27 @@ class VerificationDatabase:
         except Exception as e:
             logger.error(f"Error completing verification: {e}")
             return False
+    
+    def get_guild_verification_role(self, guild_id: int) -> Optional[int]:
+        """Get verification role ID for guild"""
+        try:
+            conn = psycopg2.connect(self.db_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                SELECT verification_role_id 
+                FROM guild_config 
+                WHERE guild_id = %s
+            """, (guild_id,))
+            
+            result = cur.fetchone()
+            conn.close()
+            
+            return result[0] if result and result[0] else None
+            
+        except Exception as e:
+            logger.error(f"Error getting guild verification role: {e}")
+            return None
     
     def get_verification(self, user_id: int) -> Optional[Dict[str, Any]]:
         """Get verification data for user"""
