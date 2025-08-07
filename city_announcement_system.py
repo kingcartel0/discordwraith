@@ -132,7 +132,7 @@ class VerificationAnnouncementSystem:
         
         # Create verification announcement embed
         embed = discord.Embed(
-            title="🔒 NEXT ROUND OF VERIFICATIONS",
+            title="<:hidden:1048844842517676073> NEXT ROUND OF VERIFICATIONS",
             description=countdown_text,
             color=0x2f3136  # Dark Discord color
         )
