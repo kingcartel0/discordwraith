@@ -463,18 +463,33 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Store verification attempt
             verification_db.store_verification(interaction.user.id, handle, verification_code)
             
-            # Create organization info embed
-            org_name = "CARTEL"  # Default org name
-            org_activity = "Exploration."  # Default activity
+            # Create CARTEL welcome embed
+            embed = discord.Embed(
+                title="⭐ Welcome to CARTEL!",
+                description="Thank you for your interest in joining our Star Citizen organization.",
+                color=0x5865F2
+            )
             
-            # Try to detect organization from profile if available
-            if profile_data and 'organization' in profile_data:
-                org_name = profile_data.get('organization', 'CARTEL')
-            
-            embed = discord.Embed(color=0x5865F2)
+            # Add what you need to do section
             embed.add_field(
-                name=org_name,
-                value=org_activity,
+                name="📋 What You Need to Do:",
+                value=(
+                    "• [Open a ticket](https://discord.com/channels/872042429472178208/1361274301654761623/1400156863336812585) in this server to request access.\n"
+                    "• Read and understand all of our rules before applying.\n"
+                    "• Visit our website: [joincartel.org](https://joincartel.org/)\n"
+                    "• Review our membership requirements.\n"
+                    "• Submit your application through the official channels."
+                ),
+                inline=False
+            )
+            
+            # Add contact information
+            embed.add_field(
+                name="📞 Need Help?",
+                value=(
+                    "Email: w@joincartel.org\n"
+                    "Discord: Use the [ticket system](https://discord.com/channels/872042429472178208/1361274301654761623) for any questions or contact."
+                ),
                 inline=False
             )
             

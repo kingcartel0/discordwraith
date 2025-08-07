@@ -31,12 +31,6 @@ class CommunityInterestSelect(discord.ui.Select):
                 emoji="🌟"
             ),
             discord.SelectOption(
-                label="📧 Send me more info",
-                description="Get information about our organization",
-                value="more_info",
-                emoji="📧"
-            ),
-            discord.SelectOption(
                 label="💼 Business partnerships",
                 description="Explore business opportunities with CARTEL",
                 value="business",
@@ -65,36 +59,23 @@ class CommunityInterestSelect(discord.ui.Select):
             
             if selected_value == "interested":
                 embed = discord.Embed(
-                    title="🌟 Welcome to CARTEL!",
-                    description="Thank you for your interest in joining our Star Citizen organization!",
+                    title="⭐ Welcome to CARTEL!",
+                    description="Thank you for your interest in joining our Star Citizen organization.",
                     color=0x00ff41
                 )
                 embed.add_field(
-                    name="📋 Next Steps",
-                    value="• Visit our website: https://joincartel.org/\n"
-                          "• Check our recruitment requirements\n"
-                          "• Apply through our official channels",
+                    name="📋 What You Need to Do:",
+                    value="• [Open a ticket](https://discord.com/channels/872042429472178208/1361274301654761623/1400156863336812585) in this server to request access.\n"
+                          "• Read and understand all of our rules before applying.\n"
+                          "• Visit our website: [joincartel.org](https://joincartel.org/)\n"
+                          "• Review our membership requirements.\n"
+                          "• Submit your application through the official channels.",
                     inline=False
                 )
                 embed.add_field(
-                    name="📞 Contact Information",
-                    value="Email: wealth@joincartel.org\n"
-                          "Discord: Use the ticket system for direct contact",
-                    inline=False
-                )
-                
-            elif selected_value == "more_info":
-                embed = discord.Embed(
-                    title="📧 CARTEL Information Package",
-                    description="Learn more about our organization and activities",
-                    color=0x3498db
-                )
-                embed.add_field(
-                    name="🎯 What We Do",
-                    value="• Elite Star Citizen organization\n"
-                          "• Military-grade operations\n"
-                          "• Advanced trading networks\n"
-                          "• Professional crew management",
+                    name="📞 Need Help?",
+                    value="Email: w@joincartel.org\n"
+                          "Discord: Use the [ticket system](https://discord.com/channels/872042429472178208/1361274301654761623) for any questions or contact.",
                     inline=False
                 )
                 
