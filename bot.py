@@ -49,6 +49,10 @@ async def on_ready():
     except Exception as e:
         print(f"❌ Failed to set bot status: {e}")
     
+    # Add persistent views for buttons
+    bot.add_view(SCBotVerificationView())
+    print("✅ Added persistent SCBot verification view")
+    
     # Sync commands
     try:
         synced = await bot.tree.sync()
@@ -189,6 +193,66 @@ class WorkingVerificationView(discord.ui.View):
                 item.disabled = True
 
 # SCBot-style verification view with direct button
+class SCBotModal(discord.ui.Modal, title="Star Citizen Verification"):
+    """Modal for RSI handle input"""
+    
+    def __init__(self):
+        super().__init__(timeout=300)  # 5 minutes
+    
+    rsi_handle = discord.ui.TextInput(
+        label="RSI Handle",
+        placeholder="Enter your RSI handle (e.g. John_Doe)",
+        max_length=50,
+        required=True
+    )
+    
+    async def on_submit(self, interaction: discord.Interaction):
+        """Handle RSI handle submission"""
+        handle = self.rsi_handle.value.strip()
+        
+        if not handle:
+            embed = discord.Embed(
+                title="❌ Invalid Handle",
+                description="Please enter a valid RSI handle.",
+                color=0xff0000
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        # Defer the response since verification may take time
+        await interaction.response.defer(ephemeral=True)
+        
+        try:
+            # Use the working SC verification system
+            verification_system = RSIVerificationSystem()
+            result = await verification_system.start_verification_process(handle, interaction.user.id)
+            
+            if result["success"]:
+                embed = discord.Embed(
+                    title="🔗 Verification Started",
+                    description=f"Verification process started for RSI handle: **{handle}**\n\n"
+                               f"**Verification Code:** `{result['code']}`\n\n"
+                               f"Please add this code to your RSI bio and use `/verify {handle}` to complete verification.",
+                    color=0x5865F2
+                )
+            else:
+                embed = discord.Embed(
+                    title="❌ Verification Failed",
+                    description=f"Could not start verification: {result.get('error', 'Unknown error')}",
+                    color=0xff0000
+                )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            embed = discord.Embed(
+                title="❌ System Error",
+                description="Verification system temporarily unavailable. Please try again later.",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            print(f"SCBot verification error: {e}")
+
 class SCBotVerificationView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)  # Persistent view
