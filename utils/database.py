@@ -1138,3 +1138,11 @@ class UserDatabase:
         except Exception as e:
             logger.error(f"Error getting all config values: {e}")
             return []
+import sqlite3
+import os
+
+def get_database_connection():
+    """Get a basic SQLite database connection"""
+    db_path = os.path.join('data', 'databases', 'main.db')
+    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    return sqlite3.connect(db_path)
