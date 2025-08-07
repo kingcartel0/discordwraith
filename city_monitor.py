@@ -235,11 +235,53 @@ class CityMonitor:
             logger.error(f"Error in city monitoring cycle: {e}")
 
 async def main():
-    """Main function for testing city monitor"""
-    monitor = CityMonitor()
+    """Main function for standalone city monitor with Discord bot"""
+    import discord
+    from discord.ext import tasks
     
-    # Test with a single city
-    await monitor.send_city_update("New York")
+    # Create Discord client
+    intents = discord.Intents.default()
+    client = discord.Client(intents=intents)
+    
+    # Initialize monitor with bot instance
+    monitor = CityMonitor(bot=client)
+    
+    @client.event
+    async def on_ready():
+        print(f"✅ City Monitor connected as {client.user}")
+        print(f"🌍 Monitoring {len(monitor.monitored_cities)} cities")
+        print(f"📡 Target channel: {monitor.channel_id}")
+        
+        # Start the monitoring loop
+        city_rotation.start()
+    
+    @tasks.loop(minutes=4)
+    async def city_rotation():
+        """Rotate through cities every 4 minutes"""
+        try:
+            cities = list(monitor.monitored_cities.keys())
+            current_time = datetime.now(timezone.utc)
+            
+            # Rotate city based on current time
+            city_index = (current_time.minute // 4) % len(cities)
+            current_city = cities[city_index]
+            
+            logger.info(f"🔄 Rotating to city: {current_city}")
+            await monitor.send_city_update(current_city)
+            
+        except Exception as e:
+            logger.error(f"Error in city rotation: {e}")
+    
+    # Get Discord token
+    discord_token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
+    if not discord_token:
+        logger.error("No Discord token found")
+        return
+    
+    try:
+        await client.start(discord_token)
+    except Exception as e:
+        logger.error(f"Error starting city monitor bot: {e}")
 
 if __name__ == "__main__":
     asyncio.run(main())
