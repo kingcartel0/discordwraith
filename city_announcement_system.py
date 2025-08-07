@@ -16,8 +16,8 @@ from zoneinfo import ZoneInfo
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-class CityAnnouncementSystem:
-    """12-hour city announcement system exactly like the reference"""
+class VerificationAnnouncementSystem:
+    """12-hour verification announcement system exactly like the reference"""
     
     def __init__(self, bot):
         self.bot = bot
@@ -90,75 +90,48 @@ class CityAnnouncementSystem:
             logger.error(f"Weather API error: {e}")
         return None
     
-    async def create_city_announcement(self):
-        """Create city announcement embed exactly like the reference"""
-        city = self.cities[self.current_city_index]
+    async def create_verification_announcement(self):
+        """Create verification announcement embed exactly like the reference"""
         
-        # Get current time in city timezone
-        city_tz = ZoneInfo(city['timezone'])
-        current_time = datetime.now(city_tz)
+        # Calculate time until next verification (12 hours from now)
+        current_time = datetime.now(timezone.utc)
+        next_verification = current_time.replace(hour=(current_time.hour + 12) % 24, minute=0, second=0, microsecond=0)
+        if next_verification <= current_time:
+            next_verification = next_verification.replace(day=next_verification.day + 1)
         
-        # Determine day/night  
-        hour = current_time.hour
-        is_day = 6 <= hour < 18
-        time_emoji = "<:daytime:1396940729879756850>" if is_day else "<:nighttime:1396940719658369104>"
+        time_diff = next_verification - current_time
+        hours_remaining = int(time_diff.total_seconds() // 3600)
         
-        # Get weather data
-        weather_data = await self.fetch_weather_data(city)
-        
-        if weather_data:
-            temp = weather_data['temp']
-            desc = weather_data['description']
-            humidity = weather_data['humidity']
-        else:
-            temp = 20
-            desc = "Clear"
-            humidity = 50
-        
-        # Create embed exactly like reference
+        # Create verification announcement embed
         embed = discord.Embed(
-            title=f"{city['flag_emoji']} **{city['name']}**",
-            color=0xFFD700 if is_day else 0x4F5D6B
+            title="🔒 NEXT ROUND OF VERIFICATIONS",
+            description=f"Countdown: in {hours_remaining} hours",
+            color=0x2f3136  # Dark Discord color
         )
         
-        # Get guild for banner/icon
+        # Add perks section
+        embed.add_field(
+            name="Perks of joining",
+            value="🎁 1x Discord Nitro for all new initiates",
+            inline=False
+        )
+        
+        # Get guild for icon
         guild = self.bot.get_guild(self.guild_id)
-        if guild:
-            if guild.icon:
-                embed.set_thumbnail(url=guild.icon.url)
-            if guild.banner:
-                embed.set_image(url=guild.banner.url)
+        if guild and guild.icon:
+            embed.set_thumbnail(url=guild.icon.url)
         
-        # Time field
-        embed.add_field(
-            name="",
-            value=f"{time_emoji} **Local Time**\n**{current_time.strftime('%I:%M %p')}**\n**{current_time.strftime('%A, %B %d')}**",
-            inline=True
-        )
+        # Add the temple/building image as main image
+        embed.set_image(url="https://i.imgur.com/YourTempleImage.png")  # You'll need to replace this with actual image URL
         
-        # Weather field  
-        embed.add_field(
-            name="",
-            value=f"☀️ **Weather**\n**{temp}°C • {desc}**\n💧 **{humidity}%**",
-            inline=True
-        )
-        
-        # Airport field
-        embed.add_field(
-            name="",
-            value=f"✅ **Airport**\n**({city.get('airport_code', 'N/A')})**\n**Operational**",
-            inline=True
-        )
-        
-        city_number = self.current_city_index + 1
-        total_cities = len(self.cities)
-        utc_now = datetime.now(timezone.utc)
-        embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {total_cities} • Announced: {utc_now.strftime('%H:%M UTC')}")
+        # Footer with current time
+        local_time = current_time.strftime('%I:%M %p')
+        embed.set_footer(text=f"CARTEL • Today at {local_time}")
         
         return embed
     
-    async def send_city_announcement(self):
-        """Send city announcement to the channel"""
+    async def send_verification_announcement(self):
+        """Send verification announcement to the channel"""
         try:
             guild = self.bot.get_guild(self.guild_id)
             if not guild:
@@ -170,51 +143,43 @@ class CityAnnouncementSystem:
                 logger.error("Channel not found")
                 return
             
-            # Create announcement embed
-            embed = await self.create_city_announcement()
+            # Create verification announcement embed
+            embed = await self.create_verification_announcement()
             
-            # Import and create the view
-            from utils.city_monitoring_view import CityMonitoringView
-            view = CityMonitoringView()
-            
-            # Send announcement message (new message each time, not edit)
-            message = await channel.send(embed=embed, view=view)
-            logger.info(f"✅ Sent city announcement for {self.cities[self.current_city_index]['name']} (Message ID: {message.id})")
+            # Send announcement message with @everyone mention
+            message = await channel.send(content="@everyone", embed=embed)
+            logger.info(f"✅ Sent verification announcement (Message ID: {message.id})")
             
         except Exception as e:
-            logger.error(f"Error sending city announcement: {e}")
+            logger.error(f"Error sending verification announcement: {e}")
     
-    async def rotate_city(self):
-        """Rotate to next city"""
-        old_city = self.cities[self.current_city_index]['name']
-        self.current_city_index = (self.current_city_index + 1) % len(self.cities)
-        new_city = self.cities[self.current_city_index]['name']
-        
-        logger.info(f"🔄 Rotating: {old_city} → {new_city}")
+    async def prepare_next_announcement(self):
+        """Prepare for next verification announcement"""
+        logger.info("🔄 Preparing for next verification round")
     
     async def start_announcements(self):
-        """Start the 12-hour announcement system"""
-        logger.info("🌍 Starting 12-Hour City Announcement System")
+        """Start the 12-hour verification announcement system"""
+        logger.info("🔒 Starting 12-Hour Verification Announcement System")
         
         while True:
             try:
-                # Send announcement
-                await self.send_city_announcement()
+                # Send verification announcement
+                await self.send_verification_announcement()
                 
-                # Rotate to next city
-                await self.rotate_city()
+                # Prepare for next announcement
+                await self.prepare_next_announcement()
                 
                 # Wait 12 hours
-                logger.info(f"⏳ Waiting 12 hours until next announcement...")
+                logger.info(f"⏳ Waiting 12 hours until next verification announcement...")
                 await asyncio.sleep(self.announcement_interval)
                 
             except Exception as e:
-                logger.error(f"Announcement error: {e}")
+                logger.error(f"Verification announcement error: {e}")
                 await asyncio.sleep(300)  # Wait 5 minutes on error
 
-async def run_city_announcements():
-    """Run the city announcement system"""
-    logger.info("🚀 Starting City Announcement System...")
+async def run_verification_announcements():
+    """Run the verification announcement system"""
+    logger.info("🚀 Starting Verification Announcement System...")
     
     try:
         # Set up Discord intents
@@ -226,10 +191,10 @@ async def run_city_announcements():
         
         @bot.event
         async def on_ready():
-            logger.info(f"🌍 City Announcement System connected as {bot.user}")
+            logger.info(f"🔒 Verification Announcement System connected as {bot.user}")
             
             # Initialize announcement system
-            announcer = CityAnnouncementSystem(bot)
+            announcer = VerificationAnnouncementSystem(bot)
             
             # Start announcement loop
             await announcer.start_announcements()
@@ -242,7 +207,7 @@ async def run_city_announcements():
             logger.error("❌ DISCORD_TOKEN not found")
             
     except Exception as e:
-        logger.error(f"City announcement system error: {e}")
+        logger.error(f"Verification announcement system error: {e}")
 
 if __name__ == "__main__":
-    asyncio.run(run_city_announcements())
+    asyncio.run(run_verification_announcements())
