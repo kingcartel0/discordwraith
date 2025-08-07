@@ -140,7 +140,7 @@ class CommunityInterestSelect(discord.ui.Select):
                           "ɪɪɪ · Privacy of Members\n"
                           "ɪᴠ · Media Sharing Restrictions\n"
                           "ᴠ · Screenshare & Voice Confidentiality",
-                    inline=False
+                    inline=True
                 )
                 embed.add_field(
                     name="🔍 Explore More",
