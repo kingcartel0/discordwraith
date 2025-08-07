@@ -1323,7 +1323,7 @@ def register_persistent_views():
             @discord.ui.button(
                 label='🚀 Start Verification',
                 style=discord.ButtonStyle.primary,
-                custom_id='start_sc_verification'
+                custom_id='start_verification_button'  # Match the actual button custom_id
             )
             async def start_verification_persistent(self, interaction: discord.Interaction, button: discord.ui.Button):
                 try:
@@ -1335,8 +1335,29 @@ def register_persistent_views():
                     except:
                         pass
         
-        # Register the persistent SC verification view
+        # Also register alternative custom_ids that might exist
+        class PersistentSCVerificationViewAlt(discord.ui.View):
+            def __init__(self):
+                super().__init__(timeout=None)
+
+            @discord.ui.button(
+                label='🚀 Start Verification',
+                style=discord.ButtonStyle.primary,
+                custom_id='complete_start_verification_button'  # Alternative custom_id
+            )
+            async def start_verification_alt(self, interaction: discord.Interaction, button: discord.ui.Button):
+                try:
+                    await start_verification(interaction)
+                except Exception as e:
+                    logger.error(f"Error in persistent SC verification (alt): {e}")
+                    try:
+                        await interaction.response.send_message("❌ Verification system is temporarily unavailable. Please try again.", ephemeral=True)
+                    except:
+                        pass
+        
+        # Register both persistent SC verification views
         bot.add_view(PersistentSCVerificationView())
+        bot.add_view(PersistentSCVerificationViewAlt())
         
         logger.info("✅ All persistent views registered successfully")
         
