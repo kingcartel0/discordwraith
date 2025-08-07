@@ -6,6 +6,7 @@ import os
 import logging
 from datetime import datetime, timezone
 import aiohttp
+import psycopg2
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -143,13 +144,16 @@ class MainCityMonitor:
         self.bot = bot
         self.session = None
         self.weather_api_key = os.getenv('WEATHER_API_KEY') or os.getenv('OPENWEATHER_API_KEY')
+        self.database_url = os.getenv('DATABASE_URL')
         self.current_city_index = 18  # Start with Seoul (index 18)
-        self.rotation_interval = 240  # 4 minutes
+        self.rotation_interval = 120  # 2 minutes
         self.update_interval = 120    # 2 minutes for weather/time updates
-        self.main_message_id = None  # Will be set dynamically or create new message
+        self.main_message_id = None  # Will be loaded from database
         self.guild_id = 872042429472178208
         self.channel_id = 1373451738379583529
         self.last_update = datetime.now(timezone.utc)
+        self.daytime_emoji = "🌅"  # Default fallback
+        self.nighttime_emoji = "🌙"  # Default fallback
         
         # Cities list (21 cities total) with complete data
         self.cities = [
@@ -215,14 +219,10 @@ class MainCityMonitor:
     
     def get_day_period(self, hour):
         """Get appropriate time emoji based on hour"""
-        if 6 <= hour < 12:
-            return "🌅"  # Morning
-        elif 12 <= hour < 18:
-            return "☀️"  # Afternoon
-        elif 18 <= hour < 22:
-            return "🌇"  # Evening
+        if 6 <= hour < 18:
+            return self.daytime_emoji
         else:
-            return "🌙"  # Night
+            return self.nighttime_emoji
     
     async def update_main_embed(self):
         """Update ONLY the main city monitor embed with exact design from image"""
@@ -273,9 +273,10 @@ class MainCityMonitor:
                 timestamp=datetime.now(timezone.utc)
             )
             
-            # Left column with all the info
+            # Left column with all the info  
+            time_emoji = self.get_day_period(hour)
             embed.add_field(
-                name="🕐 Local Time",
+                name=f"{time_emoji} Local Time",
                 value=f"**{time_str}**\n{date_str}",
                 inline=True
             )
@@ -292,8 +293,10 @@ class MainCityMonitor:
                 inline=True
             )
             
-            # Set CARTEL logo as thumbnail (right side)
-            if guild and guild.icon:
+            # Set server banner as thumbnail (right side), fallback to icon
+            if guild and guild.banner:
+                embed.set_thumbnail(url=guild.banner.url)
+            elif guild and guild.icon:
                 embed.set_thumbnail(url=guild.icon.url)
             
             # Set beautiful fantasy/sci-fi city image like in the original
@@ -307,24 +310,84 @@ class MainCityMonitor:
             # Create the dropdown view
             view = CommunityInterestView()
             
-            # Try to update existing message, or create new one
+            # Load message ID from database if not loaded
+            if self.main_message_id is None:
+                await self.load_message_id()
+            
+            # Try to update existing message
             if self.main_message_id:
                 try:
                     message = await channel.fetch_message(self.main_message_id)
                     await message.edit(embed=embed, view=view)
-                    logger.info(f"✅ Updated main embed to {city['name']}")
+                    logger.info(f"✅ Updated city embed to {city['name']}")
+                    await self.update_database_status()
                     return
                 except discord.NotFound:
-                    logger.warning("Main message not found, creating new one")
+                    logger.warning("Stored message not found")
                     self.main_message_id = None
             
-            # Create new message if updating failed
-            message = await channel.send(embed=embed, view=view)
-            self.main_message_id = message.id
-            logger.info(f"✅ Created new city embed for {city['name']} (ID: {message.id})")
+            # Only create new message if absolutely necessary (no existing message)
+            logger.warning("No existing city monitor message found - city monitor will only update existing messages")
             
         except Exception as e:
             logger.error(f"Error updating main embed: {e}")
+    
+    async def load_message_id(self):
+        """Load stored message ID from database"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                SELECT message_id, current_city_index FROM city_monitor_status
+                WHERE guild_id = %s AND channel_id = %s
+            """, (self.guild_id, self.channel_id))
+            
+            result = cur.fetchone()
+            if result:
+                self.main_message_id = result[0]
+                self.current_city_index = result[1]
+                logger.info(f"📋 Loaded message ID: {self.main_message_id}, city index: {self.current_city_index}")
+            
+            conn.close()
+            
+        except Exception as e:
+            logger.error(f"Database load error: {e}")
+    
+    async def update_database_status(self):
+        """Update database with current status"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                UPDATE city_monitor_status
+                SET current_city_index = %s,
+                    last_rotation = NOW(),
+                    last_update = NOW()
+                WHERE guild_id = %s AND channel_id = %s
+            """, (self.current_city_index, self.guild_id, self.channel_id))
+            
+            conn.commit()
+            conn.close()
+            
+        except Exception as e:
+            logger.error(f"Database update error: {e}")
+    
+    async def load_custom_emojis(self):
+        """Load custom daytime and nighttime emojis from the server"""
+        try:
+            guild = self.bot.get_guild(self.guild_id)
+            if guild:
+                for emoji in guild.emojis:
+                    if emoji.name == "daytime":
+                        self.daytime_emoji = str(emoji)
+                        logger.info(f"📅 Loaded daytime emoji: {self.daytime_emoji}")
+                    elif emoji.name == "nighttime":
+                        self.nighttime_emoji = str(emoji)
+                        logger.info(f"🌙 Loaded nighttime emoji: {self.nighttime_emoji}")
+        except Exception as e:
+            logger.error(f"Error loading custom emojis: {e}")
     
     async def rotate_city(self):
         """Rotate to next city"""
@@ -365,6 +428,10 @@ async def run_main_city_monitor():
             
             # Initialize monitor
             monitor = MainCityMonitor(bot)
+            
+            # Load custom emojis and database info
+            await monitor.load_custom_emojis()
+            await monitor.load_message_id()
             
             # Start monitoring loop
             await monitor.start_monitoring()
