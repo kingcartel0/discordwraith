@@ -310,12 +310,12 @@ class CityMonitor:
             timestamp=datetime.utcnow()
         )
 
-        # Set server banner as image and server icon as thumbnail if guild provided
+        # Set server icon as thumbnail and server banner as main image if guild provided
         if guild:
-            if guild.banner:
-                embed.set_image(url=guild.banner.url)
             if guild.icon:
                 embed.set_thumbnail(url=guild.icon.url)
+            if guild.banner:
+                embed.set_image(url=guild.banner.url)
 
         # Left column - Local Time (matching São Paulo format)
         if time_info:
