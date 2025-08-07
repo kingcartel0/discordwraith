@@ -9,9 +9,24 @@ import asyncio
 import os
 import random
 import string
+import traceback
 from datetime import datetime, timezone
-from utils.sc_verifier import StarCitizenVerifier
-from utils.guild_config import GuildConfigDatabase
+
+# Try to import StarCitizenVerifier, create a mock if it fails
+try:
+    from utils.sc_verifier import StarCitizenVerifier
+except ImportError:
+    print("Warning: StarCitizenVerifier not available, creating mock")
+    class StarCitizenVerifier:
+        async def get_profile_info(self, rsi_handle):
+            return {
+                'display_name': f'Test User ({rsi_handle})',
+                'enlisted_date': '2025-01-01',
+                'avatar_url': 'https://i.ibb.co/jkpkXfjt/000000.png'
+            }
+        
+        async def check_profile_biography(self, rsi_handle, verification_code):
+            return True  # Mock success for testing
 
 # Discord configuration
 GUILD_ID = 872042429472178208
@@ -362,8 +377,11 @@ async def send_constellation_verification_test():
     # Get Discord token
     token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
     if not token:
-        print("❌ No Discord token found")
+        print("❌ No Discord token found in environment variables")
+        print("Available env vars:", [k for k in os.environ.keys() if 'DISCORD' in k or 'TOKEN' in k])
         return
+
+    print(f"✅ Found Discord token: {token[:10]}...")
 
     # Initialize bot
     intents = discord.Intents.default()
@@ -450,9 +468,21 @@ async def send_constellation_verification_test():
             await client.close()
 
     try:
+        print("🚀 Starting Discord client...")
         await client.start(token)
     except Exception as e:
         print(f"❌ Failed to start client: {e}")
+        traceback.print_exc()
 
 if __name__ == "__main__":
-    asyncio.run(send_constellation_verification_test())
+    try:
+        print("🧪 Starting Constellation Verification Test")
+        print("📋 Configuration:")
+        print(f"   Guild ID: {GUILD_ID}")
+        print(f"   Channel ID: {TARGET_CHANNEL_ID}")
+        
+        asyncio.run(send_constellation_verification_test())
+        
+    except Exception as e:
+        print(f"❌ Test failed with error: {e}")
+        traceback.print_exc()
