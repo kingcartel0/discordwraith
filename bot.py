@@ -52,7 +52,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             print(f"🔍 Getting profile data for {handle}...")
             profile_data = await sc_verifier.get_profile_data(handle)
             print(f"✅ Profile data retrieved: {profile_data is not None}")
-            
+
             # Always proceed if we have basic data (handle exists check)
             if not profile_data or not profile_data.get('exists', True):
                 print(f"❌ Handle {handle} does not exist on RSI")
@@ -63,7 +63,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
                 return
-            
+
             print(f"✅ Profile validation successful for {handle}")
 
             # Generate SCBot-style verification code
@@ -77,7 +77,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Use starcitizen-api.com for better data first
             api_key = os.getenv('STARCITIZEN_API_KEY')
             print(f"🔑 Using StarCitizen API: {'Yes' if api_key else 'No'}")
-            
+
             # Get real profile data from starcitizen-api.com
             real_profile_data = None
             if api_key:
@@ -93,7 +93,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                             data = api_data['data']['profile']
                             real_profile_data = {
                                 'display_name': data.get('display', handle),
-                                'handle': data.get('handle', handle), 
+                                'handle': data.get('handle', handle),
                                 'avatar_url': data.get('image'),
                                 'enlisted_date': data.get('enlisted'),
                                 'verified': data.get('verified', False)
@@ -101,11 +101,11 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                             print(f"✅ Got API data: {real_profile_data}")
                 except Exception as e:
                     print(f"❌ API error: {e}")
-            
+
             # Use API data if available, otherwise fall back to scraped data
             profile_to_use = real_profile_data if real_profile_data else profile_data
             print(f"📋 Using profile data: {profile_to_use}")
-            
+
             # Extract and clean data with proper fallbacks
             if profile_to_use:
                 # Clean up display name - remove HTML tags
@@ -115,14 +115,14 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                     display_name = re.sub(r'<[^>]+>', '', str(display_name)).strip()
                 if not display_name or display_name == 'join discord.gg/cartel':
                     display_name = handle
-                
+
                 enlisted_date = profile_to_use.get('enlisted_date', 'Unknown')
                 avatar_url = profile_to_use.get('avatar_url', '')
-                
+
                 print(f"🖼️ Clean display name: {display_name}")
                 print(f"🖼️ Avatar URL: {avatar_url}")
                 print(f"🖼️ Enlisted date: {enlisted_date}")
-                
+
                 # Convert enlisted date to unix timestamp if available
                 if enlisted_date and enlisted_date != 'Unknown':
                     try:
@@ -162,11 +162,11 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 description="Do you want to link to this Star Citizen account?",
                 color=0x2b2d31
             )
-            
+
             # Add the blue bordered box field like SCBot
             profile_box = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{display_name}     {enlisted_display}"
             embed.add_field(name="", value=profile_box, inline=False)
-            
+
             # Set avatar if available
             if avatar_url and avatar_url.startswith('http'):
                 try:
@@ -176,7 +176,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                     print(f"❌ Avatar error: {e}")
             else:
                 print(f"❌ No valid avatar URL found: {avatar_url}")
-            
+
             print(f"✅ Profile confirmation embed created with display_name: {display_name}")
 
             # Create Yes/No confirmation view
@@ -257,7 +257,7 @@ class SCBotVerifyView(discord.ui.View):
         try:
             # Check for verification code in profile
             code_found = await sc_verifier.check_profile_biography(self.rsi_handle, self.verification_code)
-            
+
             if not code_found:
                 # Code not found - SCBot style error
                 embed = discord.Embed(
@@ -270,10 +270,10 @@ class SCBotVerifyView(discord.ui.View):
             # Success! Add verified role and complete verification
             guild = interaction.guild
             member = guild.get_member(interaction.user.id)
-            
+
             # Find verified role (adjust role name as needed)
             verified_role = discord.utils.get(guild.roles, name="Verified") or discord.utils.get(guild.roles, name="Member")
-            
+
             if verified_role and member:
                 try:
                     await member.add_roles(verified_role)
@@ -283,7 +283,7 @@ class SCBotVerifyView(discord.ui.View):
 
             # Store successful verification
             verification_db.complete_verification(interaction.user.id, self.rsi_handle)
-            
+
             # Success embed
             embed = discord.Embed(
                 description="✅ **Verification successful!**\n\nYour Star Citizen account has been linked. You can now remove the verification code from your bio.",
@@ -529,7 +529,7 @@ class VerificationStepView(discord.ui.View):
             else:
                 embed = discord.Embed(
                     title="❌ Verification Code Not Found",
-                    description=f"The verification code was not found in your RSI profile bio.\n\nMake sure you added:\n`{self.verification_code}`\n\nto your Star Citizen profile bio and try again.",
+                    description=f"The verification code was not found in your RSI profile bio.\n\nMake sure you added:\n`{self.verification_code}`\n\n to your Star Citizen profile bio and try again.",
                     color=0xff0000
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
@@ -706,13 +706,17 @@ async def send_verification(interaction: discord.Interaction, channel_id: str):
             await interaction.followup.send("❌ Channel not found.", ephemeral=True)
             return
 
-        # Create SCBot-style verification embed - simple and clean
-        embed = discord.Embed(color=0x1e40af)
+        # Create SCBot-style verification embed with specified images
+        embed = discord.Embed(color=0x5865F2)  # Discord blurple
         embed.add_field(
             name="CARTEL",
             value="Exploration.",
             inline=False
         )
+        # Set the big image as specified
+        embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
+        # Set the thumbnail as specified
+        embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
 
         # Send with persistent verification button
         view = SCBotVerificationView()
