@@ -260,6 +260,32 @@ class VerificationDatabase:
             logger.error(f"Error setting guild organization: {e}")
             return False
 
+    def get_guild_organization(self, guild_id: int) -> Optional[Dict[str, Any]]:
+        """Get organization settings for guild"""
+        try:
+            conn = psycopg2.connect(self.db_url)
+            cur = conn.cursor()
+            
+            cur.execute("""
+                SELECT organization, verification_role_id
+                FROM guild_config 
+                WHERE guild_id = %s
+            """, (guild_id,))
+            
+            result = cur.fetchone()
+            conn.close()
+            
+            if result:
+                return {
+                    'organization': result[0],
+                    'verification_role_id': result[1]
+                }
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error getting guild organization: {e}")
+            return None
+
     def set_guild_verification_role(self, guild_id: int, role_id: int) -> bool:
         """Set verification role for guild"""
         try:
