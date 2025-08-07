@@ -57,7 +57,13 @@ async def remove_verification_message():
             # Get and delete the message
             try:
                 message = await channel.fetch_message(MESSAGE_ID)
-                logger.info(f"📄 Found message: {message.content[:100]}...")
+                logger.info(f"📄 Found message from {message.author.name}: {message.content[:100] if message.content else 'No content'}...")
+                
+                # Check if it has embeds
+                if message.embeds:
+                    for embed in message.embeds:
+                        if embed.title:
+                            logger.info(f"📝 Embed title: {embed.title}")
                 
                 await message.delete()
                 logger.info("✅ Verification announcement message deleted successfully")
