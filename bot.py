@@ -410,7 +410,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             )
             profile_embed.add_field(
                 name="",
-                value=f"```{verification_code}```\n\ndiscord.gg/cartel",
+                value=f"```{verification_code}```",
                 inline=False
             )
             # Create verify button view for retry
@@ -440,94 +440,16 @@ class SCBotConfirmView(EnhancedView):
         print(f"✅ Yes button clicked by {interaction.user} for {self.rsi_handle}")
 
         try:
-            # Create verification instructions embed exactly like SCBot
-            embed = discord.Embed(
-                description="Do you want to link to this Star Citizen account?",
-                color=0x2b2d31
-            )
-
-            # Add profile info field exactly like SCBot with Discord timestamp formatting
-            profile_data = await sc_verifier.get_profile_data(self.rsi_handle) # Need to get profile data again to get enlisted date
-            enlisted_date_str = profile_data.get('enlisted_date', 'Unknown') if profile_data else 'Unknown'
-            enlisted_unix = 0
-
-            # Try to get unix timestamp directly from profile data first
-            if profile_data and 'enlisted_unix' in profile_data:
-                enlisted_unix = profile_data['enlisted_unix']
-                print(f"✅ Using enlisted_unix from profile: {enlisted_unix}")
-            elif enlisted_date_str and enlisted_date_str != 'Unknown':
-                try:
-                    if '<t:' in str(enlisted_date_str) and ':' in str(enlisted_date_str):  # Already formatted Discord timestamp
-                        # Extract unix timestamp from Discord format <t:1234567890:d>
-                        timestamp_match = re.search(r'<t:(\d+):', str(enlisted_date_str))
-                        if timestamp_match:
-                            enlisted_unix = int(timestamp_match.group(1))
-                        else:
-                            enlisted_unix = int(datetime(2012, 10, 10).timestamp())
-                    elif re.match(r'[A-Z][a-z]{2}\s+\d{1,2},\s+\d{4}', str(enlisted_date_str)):  # "Nov 14, 2021" format
-                        dt = datetime.strptime(str(enlisted_date_str), '%b %d, %Y')
-                        enlisted_unix = int(dt.timestamp())
-                    elif re.match(r'\d{4}-\d{2}-\d{2}', str(enlisted_date_str)):
-                        dt = datetime.strptime(str(enlisted_date_str), '%Y-%m-%d')
-                        enlisted_unix = int(dt.timestamp())
-                    elif 'T' in str(enlisted_date_str):
-                        dt = datetime.fromisoformat(str(enlisted_date_str).replace('Z', '+00:00'))
-                        enlisted_unix = int(dt.timestamp())
-                    else:
-                        enlisted_unix = int(datetime(2012, 10, 10).timestamp())
-                except Exception as e:
-                    print(f"❌ Date parsing error: {e}")
-                    enlisted_unix = int(datetime(2012, 10, 10).timestamp())
-            else:
-                enlisted_unix = int(datetime(2012, 10, 10).timestamp())
-
-            # Extract location and language info
-            location_info = ""
-            language_info = ""
-
-            if profile_data:
-                # Get location information
-                location = profile_data.get('location', {})
-                if location:
-                    country = location.get('country', '')
-                    region = location.get('region', '')
-                    if country and region:
-                        location_info = f"{region}, {country}"
-                    elif country:
-                        location_info = country
-
-                # Get language information
-                fluency = profile_data.get('fluency', [])
-                if fluency:
-                    language_info = ", ".join(fluency)
-
-            # Format profile info with @ symbol, location, and language
-            profile_lines = [
-                "**join discord.gg/cartel**",
-                "",
-                f"**Handle name:** @{self.rsi_handle}",
-                f"**Enlisted:** <t:{enlisted_unix}:D>"
-            ]
-
-            if location_info:
-                profile_lines.append(f"**Location:** {location_info}")
-            if language_info:
-                profile_lines.append(f"**Language:** {language_info}")
-
-            profile_info = "\n".join(profile_lines)
-
-            embed.add_field(name="", value=profile_info, inline=False)
-
-            # Create verification instructions embed exactly like SCBot
+            # Create verification instructions embed exactly like SCBot (NO profile info)
             instructions_embed = discord.Embed(
-                description=f"Add the following text to your Star Citizen bio and click verify:\n\n```{self.verification_code}```\n\ndiscord.gg/cartel",
+                description=f"Add the following text to your Star Citizen bio and click verify:\n\n```{self.verification_code}```",
                 color=0x2b2d31
             )
 
             # Create verify view
             view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
 
-            await interaction.followup.send(embeds=[embed, instructions_embed], view=view, ephemeral=True)
+            await interaction.followup.send(embeds=[instructions_embed], view=view, ephemeral=True)
 
         except Exception as e:
             print(f"SCBot verification error: {e}")
@@ -575,6 +497,7 @@ class SCBotVerifyView(EnhancedView):
         self.user_id = user_id
 
     @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary, emoji="<:0btn:1403283903648764001>")
+    @safe_button_interaction
     async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             await interaction.response.defer(ephemeral=True)
@@ -619,7 +542,7 @@ class SCBotVerifyView(EnhancedView):
                 # Add NEW verification code field
                 profile_embed.add_field(
                     name="",
-                    value=f"```{new_verification_code}```\n\ndiscord.gg/cartel",
+                    value=f"```{new_verification_code}```",
                     inline=False
                 )
 
@@ -1212,7 +1135,7 @@ class SCBotVerifyView(discord.ui.View):
                 # Add verification code field
                 profile_embed.add_field(
                     name="",
-                    value=f"```{self.verification_code}```\n\ndiscord.gg/cartel",
+                    value=f"```{self.verification_code}```",
                     inline=False
                 )
 
@@ -1242,7 +1165,7 @@ class SCBotVerifyView(discord.ui.View):
             # Add verification code field
             profile_embed.add_field(
                 name="",
-                value=f"```{self.verification_code}```\n\ndiscord.gg/cartel",
+                value=f"```{self.verification_code}```",
                 inline=False
             )
 
