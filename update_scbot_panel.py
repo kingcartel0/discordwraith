@@ -48,9 +48,12 @@ async def update_scbot_panel():
                 inline=False
             )
 
-            # Update message to remove the view (make it just an embed)
-            # The main bot will handle the persistent view
-            await message.edit(embed=embed, view=None)
+            # Create the verification view for the panel
+            from utils.sc_verification_views import SCBotVerificationView
+            view = SCBotVerificationView()
+            
+            # Update message with corrected embed and functional view
+            await message.edit(embed=embed, view=view)
 
             print(f"✅ Successfully updated SCBot verification panel")
             print(f"📝 Removed old view - main bot handles verification now")
