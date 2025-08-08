@@ -810,7 +810,7 @@ class SCBotVerifyView(discord.ui.View):
                 await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
             else:
-                # Code not found - Send red error embed first, then profile embed
+                # Code not found - Send both embeds in same message
                 error_embed = discord.Embed(
                     description="The Star Citizen account could not be verified.",
                     color=0xff0000
@@ -842,14 +842,13 @@ class SCBotVerifyView(discord.ui.View):
                 # Create verify button view
                 view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
                 
-                # Send error embed first, then profile embed with view
-                await interaction.followup.send(embed=error_embed, ephemeral=True)
-                await interaction.followup.send(embed=profile_embed, view=view, ephemeral=True)
+                # Send both embeds in same message (error embed above profile embed)
+                await interaction.followup.send(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
 
         except Exception as e:
             print(f"SCBot verification error: {e}")
             
-            # Send red error embed first, then profile embed with retry option
+            # Send both embeds in same message
             error_embed = discord.Embed(
                 description="The Star Citizen account could not be verified.",
                 color=0xff0000
@@ -874,9 +873,8 @@ class SCBotVerifyView(discord.ui.View):
             # Create verify button view for retry
             view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
             
-            # Send error embed first, then profile embed with view
-            await interaction.followup.send(embed=error_embed, ephemeral=True)
-            await interaction.followup.send(embed=profile_embed, view=view, ephemeral=True)
+            # Send both embeds in same message (error embed above profile embed)
+            await interaction.followup.send(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
 
     async def on_timeout(self):
         for item in self.children:
