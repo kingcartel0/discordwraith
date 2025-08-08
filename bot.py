@@ -130,12 +130,15 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 enlisted_unix = 0
                 if enlisted_date_str and enlisted_date_str != 'Unknown':
                     try:
-                        # Try to parse different date formats
-                        if re.match(r'\d{4}-\d{2}-\d{2}', str(enlisted_date_str)):
-                            dt = datetime.strptime(str(enlisted_date_str), '%Y-%m-%d')
+                        # Handle ISO format from API (like "2012-10-27T00:00:00.000000")
+                        if 'T' in str(enlisted_date_str):
+                            # Remove microseconds if present and handle ISO format
+                            date_str = str(enlisted_date_str).split('.')[0]  # Remove microseconds
+                            dt = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
                             enlisted_unix = int(dt.timestamp())
-                        elif 'T' in str(enlisted_date_str):  # ISO format
-                            dt = datetime.fromisoformat(str(enlisted_date_str).replace('Z', '+00:00'))
+                        # Handle basic date formats
+                        elif re.match(r'\d{4}-\d{2}-\d{2}', str(enlisted_date_str)):
+                            dt = datetime.strptime(str(enlisted_date_str), '%Y-%m-%d')
                             enlisted_unix = int(dt.timestamp())
                         elif re.match(r'[A-Z][a-z]{2}\s+\d{1,2},\s+\d{4}', str(enlisted_date_str)):  # "Nov 14, 2021" format
                             dt = datetime.strptime(str(enlisted_date_str), '%b %d, %Y')
@@ -197,10 +200,10 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 inline=True
             )
 
-            # Add Enlisted field (inline) using Unix timestamp
+            # Add Enlisted field (inline) using Unix timestamp (date only format)
             embed.add_field(
                 name="Enlisted",
-                value=f"<t:{enlisted_unix}:F>",
+                value=f"<t:{enlisted_unix}:D>",
                 inline=True
             )
 
