@@ -298,8 +298,19 @@ class CityMonitorModule:
             if guild.icon:
                 embed.set_thumbnail(url=guild.icon.url)
 
-        # Use animated world banner instead of server banner
-        embed.set_image(url="https://i.ibb.co/LzLg3fYX/0worlddawgf.jpg")  # Fallback static image
+        # Try to get animated world banner, fallback to static
+        try:
+            from utils.world_banner_animator import get_animated_world_banner
+            animated_url = await get_animated_world_banner()
+            if animated_url:
+                embed.set_image(url=animated_url)
+                logger.info(f"✅ Using animated world banner: {animated_url}")
+            else:
+                embed.set_image(url="https://i.ibb.co/LzLg3fYX/0worlddawgf.jpg")
+                logger.info("⚠️ Using static fallback image")
+        except Exception as e:
+            logger.error(f"❌ Error loading animated banner: {e}")
+            embed.set_image(url="https://i.ibb.co/LzLg3fYX/0worlddawgf.jpg")
 
         # Time field
         embed.add_field(
