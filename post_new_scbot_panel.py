@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""
+Script to post a new SCBot verification panel to constellation channel
+"""
+
+import discord
+import os
+import asyncio
+
+# SCBot verification view (same as in bot.py)
+class SCBotVerificationView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)  # Persistent view
+
+    @discord.ui.button(label="Connect", style=discord.ButtonStyle.primary, emoji="🔗", custom_id="scbot_connect")
+    async def connect_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        print(f"🔗 SCBot Connect button clicked by {interaction.user} ({interaction.user.id})")
+        await interaction.response.send_message("This verification system is currently being updated. Please try again shortly.", ephemeral=True)
+
+async def post_new_scbot_panel():
+    """Post a new SCBot verification panel to constellation channel"""
+
+    # Bot setup
+    intents = discord.Intents.default()
+    intents.message_content = True
+    intents.guilds = True
+    intents.members = True
+
+    bot = discord.Client(intents=intents)
+
+    @bot.event
+    async def on_ready():
+        print(f"✅ Bot connected as {bot.user}")
+
+        # Constellation check channel
+        channel_id = 1383191739010908270
+        
+        channel = bot.get_channel(channel_id)
+
+        if not channel:
+            print(f"❌ Channel {channel_id} not found")
+            await bot.close()
+            return
+
+        print(f"📍 Found channel: {channel.name} in {channel.guild.name}")
+
+        try:
+            # Create SCBot-style verification embed with updated markdown
+            embed = discord.Embed(color=0x1e40af)
+            embed.add_field(
+                name="CARTEL",
+                value="<:daytime:1396940729879756850> **Requirements:**\n\n<:Legatus:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> MUST BE VERIFIED VIA <#1383191739010908270>\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+                inline=False
+            )
+
+            # Create the verification view
+            view = SCBotVerificationView()
+
+            # Post new panel
+            message = await channel.send(embed=embed, view=view)
+
+            print(f"✅ Successfully posted new SCBot verification panel")
+            print(f"📝 Message ID: {message.id}")
+
+        except Exception as e:
+            print(f"❌ Error posting verification panel: {e}")
+
+        await bot.close()
+
+    # Get token and run
+    token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
+    if not token:
+        print("❌ No Discord token found")
+        return
+
+    try:
+        await bot.start(token)
+    except Exception as e:
+        print(f"❌ Error running bot: {e}")
+
+if __name__ == "__main__":
+    asyncio.run(post_new_scbot_panel())
