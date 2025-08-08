@@ -129,31 +129,83 @@ class WorkingSCVerifier:
                 else:
                     profile_data['avatar_url'] = None # Default if not found
 
-                # Extract UEE Citizen Record number
-                # This part requires a more robust way to get the citizen ID.
-                # For now, we'll use a placeholder or try a regex if the structure is consistent.
-                # A more reliable method would be to use the RSI API if available and documented.
-                # As a fallback, let's try to find a common pattern for citizen IDs.
-                # Example pattern: Often found near the profile details, might look like "UEE Citizen #1234567"
+                # Extract UEE Citizen Record number - try multiple patterns
+                citizen_patterns = [
+                    r'UEE Citizen Record #[:\s]*(\d+)',
+                    r'Citizen Record #[:\s]*(\d+)',
+                    r'#(\d{6,})',  # Look for 6+ digit numbers (common citizen ID format)
+                    r'(\d{6,})',   # Fallback for standalone 6+ digit numbers
+                ]
                 
-                # This is a placeholder for actual UEE Citizen Record # extraction.
-                # RSI's website structure can change, making direct HTML parsing fragile.
-                # A better approach would be to use their API if it exposes this data.
-                # For now, let's assume a pattern like "UEE Citizen Record #: 1234567" or similar.
-                
-                # Trying a regex that looks for UEE Citizen Record # followed by digits.
-                # This is highly dependent on the actual HTML structure.
-                
-                # Placeholder: If no specific pattern found, default to None
-                citizen_id_match = re.search(r'UEE Citizen Record #[:\s]*(\d+)', html)
-                if citizen_id_match:
-                    profile_data['citizen_id'] = f"#{citizen_id_match.group(1)}"
+                for pattern in citizen_patterns:
+                    citizen_match = re.search(pattern, html)
+                    if citizen_match:
+                        profile_data['citizen_id'] = f"#{citizen_match.group(1)}"
+                        break
                 else:
-                    # Attempt to find a citizen ID in a more generic way if the above fails.
-                    # This is speculative and may not work.
-                    # For example, looking for a number associated with "citizen" or "record".
-                    # If no specific ID is found, we'll default to 'N/A'.
-                    profile_data['citizen_id'] = 'N/A' # Default if not found
+                    profile_data['citizen_id'] = 'N/A'
+
+                # Extract Location - improved patterns for RSI website
+                location_patterns = [
+                    r'Location</span>.*?<strong[^>]*class="value"[^>]*>([^<]+)</strong>',
+                    r'Location</span>.*?<span[^>]*class="value"[^>]*>([^<]+)</span>',
+                    r'<span[^>]*class="label"[^>]*>Location</span>.*?<span[^>]*class="value"[^>]*>([^<]+)</span>',
+                    r'Location[:\s]*<[^>]*class="value"[^>]*>([^<]+)',
+                    r'Location[:\s]*([A-Za-z\s,]+)',
+                ]
+                
+                for pattern in location_patterns:
+                    location_match = re.search(pattern, html, re.IGNORECASE | re.DOTALL)
+                    if location_match:
+                        location = re.sub(r'<[^>]+>', '', location_match.group(1)).strip()
+                        if location and location != "Unknown" and location != "N/A" and len(location) > 2:
+                            profile_data['location'] = location
+                            break
+                else:
+                    profile_data['location'] = 'N/A'
+
+                # Extract Language - improved patterns for RSI website
+                language_patterns = [
+                    r'Language</span>.*?<strong[^>]*class="value"[^>]*>([^<]+)</strong>',
+                    r'Language</span>.*?<span[^>]*class="value"[^>]*>([^<]+)</span>',
+                    r'<span[^>]*class="label"[^>]*>Language</span>.*?<span[^>]*class="value"[^>]*>([^<]+)</span>',
+                    r'Fluency</span>.*?<strong[^>]*class="value"[^>]*>([^<]+)</strong>',
+                    r'Fluency</span>.*?<span[^>]*class="value"[^>]*>([^<]+)</span>',
+                    r'Language[:\s]*<[^>]*class="value"[^>]*>([^<]+)',
+                    r'Language[:\s]*([A-Za-z\s,]+)',
+                ]
+                
+                for pattern in language_patterns:
+                    language_match = re.search(pattern, html, re.IGNORECASE | re.DOTALL)
+                    if language_match:
+                        language = re.sub(r'<[^>]+>', '', language_match.group(1)).strip()
+                        if language and language != "Unknown" and language != "N/A" and len(language) > 1:
+                            profile_data['language'] = language
+                            break
+                else:
+                    profile_data['language'] = 'N/A'
+
+                # Extract Organization data
+                org_patterns = [
+                    r'<div[^>]*class="[^"]*organization[^"]*"[^>]*>.*?<a[^>]*href="[^"]*orgs/([^"]*)"[^>]*>([^<]+)',
+                    r'Organization[:\s]*<[^>]*href="[^"]*orgs/([^"]*)"[^>]*>([^<]+)',
+                    r'Member of[:\s]*<[^>]*href="[^"]*orgs/([^"]*)"[^>]*>([^<]+)',
+                ]
+                
+                for pattern in org_patterns:
+                    org_match = re.search(pattern, html, re.IGNORECASE | re.DOTALL)
+                    if org_match:
+                        org_sid = org_match.group(1).strip()
+                        org_name = re.sub(r'<[^>]+>', '', org_match.group(2)).strip()
+                        if org_name and len(org_name) > 2:
+                            profile_data['organization'] = {
+                                'name': org_name,
+                                'sid': org_sid,
+                                'banner_url': f"https://robertsspaceindustries.com/media/dwkdew3c7s4gbr/logo/{org_sid}.jpg"
+                            }
+                            break
+                else:
+                    profile_data['organization'] = None
 
 
                 return profile_data
