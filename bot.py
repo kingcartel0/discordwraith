@@ -57,26 +57,30 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             profile_data = await sc_verifier.get_profile_data(handle)
             print(f"✅ Profile data retrieved: {profile_data is not None}")
 
-            # Always proceed if we have basic data (handle exists check)
-            if not profile_data or not profile_data.get('exists', True):
-                print(f"❌ Handle {handle} does not exist on RSI")
-                # SCBot style error message
-                embed = discord.Embed(
-                    description="The Star Citizen account could not verified.",
-                    color=0xff0000
-                )
-                await interaction.response.send_message(embed=embed, ephemeral=True)
-                return
-
-            print(f"✅ Profile validation successful for {handle}")
-
-            # Generate SCBot-style verification code
+            # Generate SCBot-style verification code first
             print(f"🔐 Generating verification code...")
             import hashlib
             unique_string = f"{interaction.user.id}{handle}{random.randint(1000, 9999)}"
             hash_part = hashlib.md5(unique_string.encode()).hexdigest()
             verification_code = f"SCVER-{hash_part}"
             print(f"✅ Generated code: {verification_code}")
+
+            # Always proceed if we have basic data (handle exists check)
+            if not profile_data or not profile_data.get('exists', True):
+                print(f"❌ Handle {handle} does not exist on RSI")
+                # SCBot style error message
+                error_embed = discord.Embed(
+                    description="The Star Citizen account could not be verified.",
+                    color=0xff0000
+                )
+                instruction_embed = discord.Embed(
+                    description=f"Add the following text to your Star Citizen bio and click verify:\n\n```{verification_code}```\n\ndiscord.gg/cartel",
+                    color=0x2b2d31
+                )
+                await interaction.response.send_message(embeds=[error_embed, instruction_embed], ephemeral=True)
+                return
+
+            print(f"✅ Profile validation successful for {handle}")
 
             # Use starcitizen-api.com for better data first
             api_key = os.getenv('STARCITIZEN_API_KEY')
@@ -185,12 +189,17 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Create profile confirmation embed with updated structure
             print(f"📋 Creating profile confirmation embed...")
 
+            # Create confirmation question embed (above profile)
+            confirmation_embed = discord.Embed(
+                description="Do you want to link to this Star Citizen account?",
+                color=0x2b2d31
+            )
+
             # Create title with display name that links to RSI profile
             profile_url = f"https://robertsspaceindustries.com/citizens/{handle}"
             embed = discord.Embed(
                 title=display_name,
                 url=profile_url,
-                description="Do you want to link to this Star Citizen account?",
                 color=0x2b2d31
             )
 
@@ -223,14 +232,14 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Create Yes/No confirmation view
             view = SCBotConfirmView(handle, verification_code, interaction.user.id)
 
-            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+            await interaction.response.send_message(embeds=[confirmation_embed, embed], view=view, ephemeral=True)
 
         except Exception as e:
             print(f"Modal submission error: {e}")
             import traceback
             traceback.print_exc()
             embed = discord.Embed(
-                description="The Star Citizen account could not verified.",
+                description="The Star Citizen account could not be verified.",
                 color=0xff0000
             )
             await interaction.response.send_message(embed=embed, ephemeral=True)
