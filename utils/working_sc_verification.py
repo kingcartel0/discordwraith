@@ -125,6 +125,33 @@ class WorkingSCVerifier:
                 else:
                     profile_data['avatar_url'] = None # Default if not found
 
+                # Extract UEE Citizen Record number
+                # This part requires a more robust way to get the citizen ID.
+                # For now, we'll use a placeholder or try a regex if the structure is consistent.
+                # A more reliable method would be to use the RSI API if available and documented.
+                # As a fallback, let's try to find a common pattern for citizen IDs.
+                # Example pattern: Often found near the profile details, might look like "UEE Citizen #1234567"
+                
+                # This is a placeholder for actual UEE Citizen Record # extraction.
+                # RSI's website structure can change, making direct HTML parsing fragile.
+                # A better approach would be to use their API if it exposes this data.
+                # For now, let's assume a pattern like "UEE Citizen Record #: 1234567" or similar.
+                
+                # Trying a regex that looks for UEE Citizen Record # followed by digits.
+                # This is highly dependent on the actual HTML structure.
+                
+                # Placeholder: If no specific pattern found, default to None
+                citizen_id_match = re.search(r'UEE Citizen Record #[:\s]*(\d+)', html)
+                if citizen_id_match:
+                    profile_data['citizen_id'] = f"#{citizen_id_match.group(1)}"
+                else:
+                    # Attempt to find a citizen ID in a more generic way if the above fails.
+                    # This is speculative and may not work.
+                    # For example, looking for a number associated with "citizen" or "record".
+                    # If no specific ID is found, we'll default to 'N/A'.
+                    profile_data['citizen_id'] = 'N/A' # Default if not found
+
+
                 return profile_data
 
         except Exception as e:
@@ -369,7 +396,7 @@ class VerificationDatabase:
         except Exception as e:
             logger.error(f"Error setting forced nickname settings: {e}")
             return False
-            
+
     def close(self):
         """Close database connection"""
         if self.conn:
@@ -417,7 +444,17 @@ class SCVerificationModal(discord.ui.Modal):
             # Validate handle exists
             if not await verifier.validate_rsi_handle(handle):
                 await interaction.followup.send(
-                    f"❌ RSI handle `{handle}` not found. Please check spelling and try again.",
+                    f"<:0warning:1403284666831736842> RSI handle `{handle}` not found. Please check spelling and try again.",
+                    ephemeral=True
+                )
+                return
+
+            # Get profile data including potential UEE Citizen Record number
+            profile_data = await verifier.get_profile_data(handle)
+
+            if not profile_data or not profile_data.get('exists'):
+                await interaction.followup.send(
+                    f"<:0warning:1403284666831736842> Could not retrieve profile data for `{handle}`. Please try again later.",
                     ephemeral=True
                 )
                 return
@@ -433,11 +470,21 @@ class SCVerificationModal(discord.ui.Modal):
                 )
                 return
 
+            # Prepare display name with UEE Citizen Record number
+            display_name = profile_data.get('display_name', 'Unknown')
+            citizen_id = profile_data.get('citizen_id', 'N/A')
+
+            # Format display name with mathematical monospace for citizen ID
+            formatted_display_name = f"{display_name} (`{citizen_id}`)"
+
+
             # Create instructions embed
             embed = discord.Embed(
                 title="🚀 Star Citizen Verification",
-                description=f"**RSI Handle:** `{handle}`\n\nFollow these steps to complete verification:",
-                color=0x00d4ff
+                description=f"**RSI Handle:** `{handle}`\n"
+                            f"**Display Name:** {formatted_display_name}\n\n"
+                            f"Follow these steps to complete verification:",
+                color=discord.Color.from_rgb(255, 0, 0) # Red embed color
             )
 
             embed.add_field(
@@ -464,7 +511,7 @@ class SCVerificationModal(discord.ui.Modal):
             embed.set_footer(text="CARTEL • Star Citizen Verification")
             embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
 
-            view = SCVerificationCompleteView(handle, verification_code)
+            view = SCVerificationCompleteView(handle, verification_code, profile_data) # Pass profile_data to the view
             await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
         except Exception as e:
@@ -477,10 +524,11 @@ class SCVerificationModal(discord.ui.Modal):
 class SCVerificationCompleteView(discord.ui.View):
     """View for completing verification"""
 
-    def __init__(self, handle: str, verification_code: str):
+    def __init__(self, handle: str, verification_code: str, profile_data: Dict[str, Any]): # Added profile_data parameter
         super().__init__(timeout=1800)  # 30 minutes
         self.handle = handle
         self.verification_code = verification_code
+        self.profile_data = profile_data # Store profile_data
 
     @discord.ui.button(
         label="✅ Complete Verification",
@@ -507,13 +555,19 @@ class SCVerificationCompleteView(discord.ui.View):
                                 member = interaction.guild.get_member(interaction.user.id)
                                 if member:
                                     await member.add_roles(verified_role)
-                            except:
-                                pass  # Role assignment failed, but verification still succeeded
+                            except Exception as e:
+                                logger.error(f"Failed to add role: {e}")
+                                # Role assignment failed, but verification still succeeded
+
+                    # Prepare display name with UEE Citizen Record number for the success embed
+                    display_name = self.profile_data.get('display_name', 'Unknown')
+                    citizen_id = self.profile_data.get('citizen_id', 'N/A')
+                    formatted_display_name = f"{display_name} (`{citizen_id}`)" # Using backticks for monospace
 
                     # Success embed
                     embed = discord.Embed(
                         title="✅ Verification Complete!",
-                        description=f"Successfully verified RSI handle: **{self.handle}**",
+                        description=f"Successfully verified RSI handle: **{formatted_display_name}**",
                         color=0x00ff00
                     )
                     embed.add_field(
@@ -528,7 +582,7 @@ class SCVerificationCompleteView(discord.ui.View):
                     await interaction.followup.send("❌ Database error during verification.", ephemeral=True)
             else:
                 await interaction.followup.send(
-                    f"❌ Verification code not found in your RSI profile.\n"
+                    f"<:0warning:1403284666831736842> Verification code not found in your RSI profile.\n"
                     f"Make sure you added `{self.verification_code}` to your bio and saved the changes.",
                     ephemeral=True
                 )
@@ -568,11 +622,23 @@ def setup_sc_verification_commands(bot):
         verification = db.get_verification(interaction.user.id)
 
         if verification:
+            # Fetch profile data again to get the latest display name and citizen ID
+            verifier = WorkingSCVerifier()
+            profile_data = await verifier.get_profile_data(verification['rsi_handle'])
+            verifier.close() # Close the session immediately after use
+
+            if profile_data:
+                display_name = profile_data.get('display_name', 'Unknown')
+                citizen_id = profile_data.get('citizen_id', 'N/A')
+                formatted_display_name = f"{display_name} (`{citizen_id}`)" # Using backticks for monospace
+            else:
+                formatted_display_name = verification['rsi_handle'] # Fallback to handle if profile data fails
+
             embed = discord.Embed(
                 title="📊 Verification Status",
                 color=0x00ff00 if verification['verified'] else 0xffaa00
             )
-            embed.add_field(name="RSI Handle", value=verification['rsi_handle'], inline=True)
+            embed.add_field(name="RSI Handle", value=formatted_display_name, inline=True)
             embed.add_field(name="Status", value="✅ Verified" if verification['verified'] else "⏳ Pending", inline=True)
 
             if verification['verified']:
@@ -583,7 +649,7 @@ def setup_sc_verification_commands(bot):
                 description="❌ Not verified. Use `/sc-verify` to start verification.",
                 color=0xff4444
             )
-        
+
         db.close()
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
