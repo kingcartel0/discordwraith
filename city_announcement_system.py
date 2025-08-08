@@ -120,7 +120,7 @@ class VerificationAnnouncementSystem:
 
         embed.add_field(
             name="Perks of joining",
-            value="<:nitro:1403197614320779334> 1× Discord Nitro\n<:auec:1403196790819258478> [50M AUEC](https://support.robertsspaceindustries.com/hc/en-us/articles/360006492734-Currencies-of-Star-Citizen-UEC-aUEC-REC-Store-Credit)\n> Abide by [Terms](https://discord.com/terms/) and [Guidelines](https://discord.com/guidelines/)",
+            value="<:nitro:1403197614320779334> 1× Discord Nitro\n<:aUEC:1403321245377761322> [50M AUEC](https://support.robertsspaceindustries.com/hc/en-us/articles/360006492734-Currencies-of-Star-Citizen-UEC-aUEC-REC-Store-Credit)\n> Abide by [Terms](https://discord.com/terms/) and [Guidelines](https://discord.com/guidelines/)",
             inline=False
         )
 
