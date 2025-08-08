@@ -107,6 +107,8 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                             org_data = api_data['data'].get('organization', {})
                             org_image = org_data.get('image', '')
                             org_name = org_data.get('name', '')
+                            org_sid = org_data.get('sid', '')
+                            org_rank = org_data.get('rank', '')
                             
                             real_profile_data = {
                                 'display_name': data.get('display', handle),
@@ -118,18 +120,26 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                                 'fluency': fluency_data,
                                 'organization': {
                                     'name': org_name,
-                                    'image': org_image
+                                    'image': org_image,
+                                    'sid': org_sid,
+                                    'rank': org_rank
                                 }
                             }
                             print(f"🌍 Location data from API: {location_data}")
                             print(f"🗣️ Fluency data from API: {fluency_data}")
-                            print(f"🏢 Organization data from API: {org_name} - {org_image}")
+                            print(f"🏢 Organization data from API: {org_name} ({org_sid}) - {org_rank}")
                             print(f"✅ Got API data: {real_profile_data}")
                 except Exception as e:
                     print(f"❌ API error: {e}")
 
             # Use API data if available, otherwise fall back to scraped data
             profile_to_use = real_profile_data if real_profile_data else profile_data
+            
+            # If no organization from API, check scraped data for org info
+            if profile_to_use and not profile_to_use.get('organization', {}).get('name'):
+                if profile_data and profile_data.get('organization'):
+                    profile_to_use['organization'] = profile_data['organization']
+            
             print(f"📋 Using profile data: {profile_to_use}")
 
             # Extract and clean data with proper fallbacks
@@ -262,11 +272,93 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 embed.set_thumbnail(url=avatar_url)
                 print(f"✅ Set profile thumbnail: {avatar_url}")
             
-            # Add organization banner image as the main embed image if available
-            if profile_to_use and profile_to_use.get('organization', {}).get('image'):
-                org_image_url = profile_to_use['organization']['image']
-                embed.set_image(url=org_image_url)
-                print(f"✅ Set organization banner image: {org_image_url}")
+            # Get organization banner image from RSI org page
+            org_banner_url = "https://i.ibb.co/ZRSrt0Ph/0coc-1.jpg"  # Default banner
+            
+            if profile_to_use and profile_to_use.get('organization', {}).get('name'):
+                org_data = profile_to_use['organization']
+                org_sid = org_data.get('sid', '')
+                org_name = org_data.get('name', '')
+                
+                if org_sid:
+                    print(f"🏢 Fetching banner for organization: {org_name} ({org_sid})")
+                    try:
+                        import requests
+                        from bs4 import BeautifulSoup
+                        
+                        # Construct RSI org page URL
+                        org_url = f"https://robertsspaceindustries.com/orgs/{org_sid}"
+                        print(f"🌐 Fetching org page: {org_url}")
+                        
+                        # Fetch the organization page
+                        headers = {
+                            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+                        }
+                        response = requests.get(org_url, headers=headers, timeout=10)
+                        
+                        if response.status_code == 200:
+                            soup = BeautifulSoup(response.content, 'html.parser')
+                            
+                            # Look for the banner image in various possible locations
+                            banner_img = None
+                            
+                            # Check for main banner image
+                            banner_selectors = [
+                                'img.organization-banner',
+                                '.organization-banner img',
+                                '.banner-image img',
+                                '.org-banner img',
+                                'img[src*="banner"]',
+                                'img[src*="cover"]'
+                            ]
+                            
+                            for selector in banner_selectors:
+                                banner_img = soup.select_one(selector)
+                                if banner_img:
+                                    break
+                            
+                            # If no specific banner, look for large images that might be banners
+                            if not banner_img:
+                                all_images = soup.find_all('img')
+                                for img in all_images:
+                                    src = img.get('src', '')
+                                    # Look for images that are likely banners based on URL patterns
+                                    if any(term in src.lower() for term in ['banner', 'cover', 'header', 'organization']):
+                                        if 'heap_infobox' not in src:  # Exclude small logos
+                                            banner_img = img
+                                            break
+                            
+                            if banner_img:
+                                banner_src = banner_img.get('src', '')
+                                if banner_src:
+                                    # Make sure it's a full URL
+                                    if banner_src.startswith('//'):
+                                        banner_src = 'https:' + banner_src
+                                    elif banner_src.startswith('/'):
+                                        banner_src = 'https://robertsspaceindustries.com' + banner_src
+                                    
+                                    if banner_src.startswith('http'):
+                                        org_banner_url = banner_src
+                                        print(f"✅ Found organization banner: {org_banner_url}")
+                                    else:
+                                        print(f"❌ Invalid banner URL: {banner_src}")
+                                else:
+                                    print(f"❌ No banner src found")
+                            else:
+                                print(f"❌ No banner image found on org page")
+                        else:
+                            print(f"❌ Failed to fetch org page: {response.status_code}")
+                            
+                    except Exception as e:
+                        print(f"❌ Error fetching org banner: {e}")
+                else:
+                    print(f"❌ No organization SID found")
+            else:
+                print(f"❌ No organization data found")
+            
+            # Set the organization banner image
+            embed.set_image(url=org_banner_url)
+            print(f"✅ Set organization banner image: {org_banner_url}")
 
             print(f"✅ Profile confirmation embed created with display_name: {display_name}")
 
