@@ -149,6 +149,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 # Get display name and UEE Citizen Record from profile data
                 display_name = profile_to_use.get('display_name', handle)
                 citizen_id = profile_to_use.get('citizen_id', 'N/A')
+                avatar_url = profile_to_use.get('avatar_url', '')
 
                 # Format display name with UEE Citizen Record in Mathematical Monospace
                 if citizen_id and citizen_id != 'N/A':
@@ -159,6 +160,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 print(f"🖼️ Clean display name: {display_name}")
                 print(f"🆔 UEE Citizen Record: {citizen_id}")
                 print(f"🖼️ Formatted display name: {formatted_display_name}")
+                print(f"🖼️ Avatar URL: {avatar_url}")
 
                 # Format enlisted date
                 enlisted_date_str = profile_to_use.get('enlisted_date', '')
