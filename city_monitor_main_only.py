@@ -472,7 +472,7 @@ class MainCityMonitor:
             if self.main_message_id is None:
                 await self.load_message_id()
             
-            # Try to edit existing message, or send new one if needed
+            # Try to edit existing message, or skip if not found
             if self.main_message_id:
                 try:
                     # Try to get and edit existing message
@@ -481,22 +481,13 @@ class MainCityMonitor:
                     logger.info(f"✅ Updated city embed for {city['name']} (Message ID: {self.main_message_id})")
                     return
                 except discord.NotFound:
-                    logger.warning("Original message not found, sending new one")
-                    self.main_message_id = None
+                    logger.warning(f"Message {self.main_message_id} not found - will not create spam")
+                    return
                 except Exception as e:
                     logger.error(f"Failed to edit existing message: {e}")
-                    
-            # Send new message if no existing message or edit failed
-            try:
-                message = await channel.send(embed=embed, view=view)
-                logger.info(f"✅ Sent new city embed for {city['name']} (Message ID: {message.id})")
-                
-                # Update stored message ID
-                self.main_message_id = message.id
-                await self.update_database_status()
-                
-            except Exception as e:
-                logger.error(f"Failed to send new city monitor message: {e}")
+                    return
+            else:
+                logger.warning("No message ID stored - city monitor needs manual setup")
             
         except Exception as e:
             logger.error(f"Error updating main embed: {e}")
