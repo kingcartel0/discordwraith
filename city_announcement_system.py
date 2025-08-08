@@ -345,8 +345,8 @@ class VerificationAnnouncementSystem:
                 # Check if it's time to send announcement
                 should_send = await self.should_send_announcement()
                 if not should_send:
-                    # Wait 1 hour before checking again
-                    await asyncio.sleep(3600)
+                    # Wait 5 minutes before checking again (reduced from 1 hour)
+                    await asyncio.sleep(300)
                     continue
                 
                 # Send new verification announcement
