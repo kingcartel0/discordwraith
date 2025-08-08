@@ -293,13 +293,13 @@ class CityMonitorModule:
             color=0xFFD700 if is_day else 0x4F5D6B
         )
 
-        # Add server icon as thumbnail and banner as main image
-        guild = self.bot.get_guild(self.guild_id)
+        # Set server icon as thumbnail and animated world banner as main image
         if guild:
             if guild.icon:
                 embed.set_thumbnail(url=guild.icon.url)
-            if guild.banner:
-                embed.set_image(url=guild.banner.url)
+
+        # Use animated world banner instead of server banner
+        embed.set_image(url="https://i.ibb.co/LzLg3fYX/0worlddawgf.jpg")  # Fallback static image
 
         # Time field
         embed.add_field(
