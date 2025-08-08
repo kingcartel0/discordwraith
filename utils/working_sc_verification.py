@@ -199,7 +199,7 @@ class VerificationDatabase:
             logger.error(f"Error storing verification: {e}")
             return False
 
-    def complete_verification(self, user_id: int, handle: str = None) -> bool: # Added optional handle parameter
+    def complete_verification(self, user_id: int, handle: Optional[str] = None) -> bool: # Added optional handle parameter
         """Mark verification as completed"""
         try:
             conn = psycopg2.connect(self.db_url)
@@ -464,7 +464,7 @@ class SCVerificationModal(discord.ui.Modal):
             if not db.store_verification(interaction.user.id, handle, verification_code):
                 await interaction.followup.send(
                     "❌ Database error. Please try again later.",
-                    ephemeral=true
+                    ephemeral=True
                 )
                 return
 
@@ -534,12 +534,15 @@ class SCVerificationCompleteView(discord.ui.View):
                 # Mark as verified
                 if db.complete_verification(interaction.user.id, self.handle): # Pass handle to complete_verification
                     # Get verified role if it exists
-                    verified_role = discord.utils.get(interaction.guild.roles, name="Verified")
-                    if verified_role:
-                        try:
-                            await interaction.user.add_roles(verified_role)
-                        except:
-                            pass  # Role assignment failed, but verification still succeeded
+                    if interaction.guild:
+                        verified_role = discord.utils.get(interaction.guild.roles, name="Verified")
+                        if verified_role:
+                            try:
+                                member = interaction.guild.get_member(interaction.user.id)
+                                if member:
+                                    await member.add_roles(verified_role)
+                            except:
+                                pass  # Role assignment failed, but verification still succeeded
 
                     # Success embed
                     embed = discord.Embed(
