@@ -362,8 +362,8 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
             print(f"✅ Profile confirmation embed created with display_name: {display_name}")
 
-            # Create Yes/No confirmation view
-            view = SCBotConfirmView(self.rsi_handle, self.verification_code, self.user_id)
+            # Create Yes/No confirmation view - use local variables, not self attributes
+            view = SCBotConfirmView(self.rsi_handle.value.strip(), verification_code, interaction.user.id)
 
             await interaction.response.send_message(embeds=[confirmation_embed, embed], view=view, ephemeral=True)
 
