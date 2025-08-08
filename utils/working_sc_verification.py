@@ -69,11 +69,35 @@ class WorkingSCVerifier:
                     'verified': False
                 }
 
-                # Check for enlisted date pattern
-                if "Enlisted" in html:
-                    enlisted_match = re.search(r'Enlisted\s*([A-Z][a-z]{2}\s+\d{1,2},\s+\d{4})', html)
+                # Check for enlisted date pattern - comprehensive patterns for RSI website
+                enlisted_patterns = [
+                    # New RSI website patterns
+                    r'Enlisted</span>.*?<strong[^>]*class="value"[^>]*>([^<]+)</strong>',
+                    r'Enlisted</span>.*?<span[^>]*class="value"[^>]*>([^<]+)</span>',
+                    r'<span[^>]*class="label"[^>]*>Enlisted</span>.*?<span[^>]*class="value"[^>]*>([^<]+)</span>',
+                    r'<dt[^>]*>Enlisted</dt>\s*<dd[^>]*>([^<]+)</dd>',
+                    r'<span[^>]*>Enlisted</span>.*?<span[^>]*>([A-Z][a-z]{2}\s+\d{1,2},\s+\d{4})</span>',
+                    r'Enlisted[:\s]*<[^>]*class="value"[^>]*>([^<]+)',
+                    # Fallback patterns
+                    r'Enlisted\s*([A-Z][a-z]{2}\s+\d{1,2},\s+\d{4})',
+                    r'Enlisted[:\s]*([A-Z][a-z]{2}\s+\d{1,2},\s+\d{4})',
+                    # More flexible patterns
+                    r'enlisted.*?([A-Z][a-z]{2}\s+\d{1,2},\s+\d{4})',
+                    r'[Mm]ember\s+since[:\s]*([A-Z][a-z]{2}\s+\d{1,2},\s+\d{4})',
+                    r'[Jj]oined[:\s]*([A-Z][a-z]{2}\s+\d{1,2},\s+\d{4})',
+                ]
+                
+                enlisted_match = None
+                for pattern in enlisted_patterns:
+                    enlisted_match = re.search(pattern, html, re.IGNORECASE | re.DOTALL)
                     if enlisted_match:
-                        date_str = enlisted_match.group(1)
+                        break
+                
+                if enlisted_match:
+                        date_str = re.sub(r'<[^>]+>', '', enlisted_match.group(1)).strip()
+                        # Clean up any extra whitespace or newlines
+                        date_str = re.sub(r'\s+', ' ', date_str).strip()
+                        
                         try:
                             # Parse the date and convert to Unix timestamp for Discord
                             dt = datetime.strptime(date_str, '%b %d, %Y')
@@ -83,6 +107,25 @@ class WorkingSCVerifier:
                             profile_data['enlisted_unix'] = unix_timestamp
                             profile_data['enlisted_date'] = date_str  # Also set enlisted_date for consistency
                             print(f"✅ Parsed enlisted date: {date_str} → Unix: {unix_timestamp}")
+                        except ValueError:
+                            # Try alternative date formats
+                            try:
+                                # Try format like "November 15, 2021"
+                                dt = datetime.strptime(date_str, '%B %d, %Y')
+                                unix_timestamp = int(dt.timestamp())
+                                profile_data['enlisted'] = f"<t:{unix_timestamp}:d>"
+                                profile_data['enlisted_raw'] = date_str
+                                profile_data['enlisted_unix'] = unix_timestamp
+                                profile_data['enlisted_date'] = date_str
+                                print(f"✅ Parsed enlisted date (full month): {date_str} → Unix: {unix_timestamp}")
+                            except Exception as e:
+                                print(f"❌ Date parsing error: {e}")
+                                # Fallback to original date string if parsing fails
+                                profile_data['enlisted'] = date_str
+                                profile_data['enlisted_raw'] = date_str
+                                profile_data['enlisted_date'] = date_str
+                                # Use Star Citizen announcement date as fallback instead of current time
+                                profile_data['enlisted_unix'] = int(datetime(2012, 10, 10).timestamp())
                         except Exception as e:
                             print(f"❌ Date parsing error: {e}")
                             # Fallback to original date string if parsing fails
@@ -91,7 +134,7 @@ class WorkingSCVerifier:
                             profile_data['enlisted_date'] = date_str
                             # Use Star Citizen announcement date as fallback instead of current time
                             profile_data['enlisted_unix'] = int(datetime(2012, 10, 10).timestamp())
-                    else:
+                else:
                         # No enlisted date found, set fallback
                         profile_data['enlisted'] = 'Unknown'
                         profile_data['enlisted_raw'] = 'Unknown'

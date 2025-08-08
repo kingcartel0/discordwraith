@@ -168,7 +168,9 @@ class LootboxSystem:
         """Start the aggressive 60-second cache cleaning task"""
         try:
             if self.cache_clean_task is None and not self.cache_clean_started:
-                self.cache_clean_task = asyncio.create_task(self.cache_clean_loop())
+                # Create the task but don't await it here
+                loop = asyncio.get_event_loop()
+                self.cache_clean_task = loop.create_task(self.cache_clean_loop())
                 self.cache_clean_started = True
         except RuntimeError:
             # No event loop available, skip cache cleaning for now
