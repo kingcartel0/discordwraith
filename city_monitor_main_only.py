@@ -432,19 +432,10 @@ class MainCityMonitor:
             else:
                 logger.warning("❌ No server icon found")
             
-            # Create and use animated world map GIF
-            animated_gif_data = await self.create_animated_world_gif(city['name'])
+            # Use static world map image (Discord attachment editing is unreliable)
+            embed.set_image(url="https://i.ibb.co/KxrZHgV9/0worldmap.jpg")
+            logger.info(f"✅ Set world map image for {city['name']}")
             gif_file = None
-            
-            if animated_gif_data and len(animated_gif_data) > 0:
-                # Create Discord file for animated GIF
-                gif_file = discord.File(io.BytesIO(animated_gif_data), filename=f"world_animation_{city['name']}.gif")
-                embed.set_image(url=f"attachment://world_animation_{city['name']}.gif")
-                logger.info(f"✅ Set animated world GIF as main banner for {city['name']}")
-            else:
-                # Fallback to static image if animation creation fails
-                embed.set_image(url="https://i.ibb.co/KxrZHgV9/0worldmap.jpg")
-                logger.warning("⚠️ Failed to create animated GIF, using static fallback image")
             
             # Footer exactly like the image
             city_number = self.current_city_index + 1
@@ -462,11 +453,8 @@ class MainCityMonitor:
             if self.main_message_id:
                 try:
                     message = await channel.fetch_message(self.main_message_id)
-                    # Update message with or without file attachment
-                    if gif_file:
-                        await message.edit(embed=embed, view=view, attachments=[gif_file])
-                    else:
-                        await message.edit(embed=embed, view=view)
+                    # Update message (no file attachments for editing)
+                    await message.edit(embed=embed, view=view)
                     logger.info(f"✅ Updated city embed to {city['name']}")
                     await self.update_database_status()
                     return
