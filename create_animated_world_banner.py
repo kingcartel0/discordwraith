@@ -4,16 +4,15 @@
 Create Animated World Banner - Generate GIF with fading yellow dots
 """
 
-import asyncio
 import os
 from utils.world_banner_animator import get_animated_world_banner
 
-async def main():
+def main():
     """Create and upload animated world banner"""
     print("🎬 Starting animated world banner creation...")
     
     try:
-        animated_banner_url = await get_animated_world_banner()
+        animated_banner_url = get_animated_world_banner()
         
         if animated_banner_url:
             print(f"✅ Animated world banner created successfully!")
@@ -27,4 +26,4 @@ async def main():
         print(f"❌ Error: {e}")
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

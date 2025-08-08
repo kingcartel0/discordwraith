@@ -6,7 +6,7 @@ World Banner Animator - Creates animated GIF with fading yellow dots
 
 import os
 import requests
-from PIL import Image, ImageDraw, ImageEnhance
+from PIL import Image, ImageDraw
 import io
 import numpy as np
 from typing import Optional, List, Tuple
@@ -18,50 +18,50 @@ class WorldBannerAnimator:
     
     def __init__(self):
         self.base_image_url = "https://i.ibb.co/LzLg3fYX/0worlddawgf.jpg"
+        # Adjusted positions for the image dimensions (approximate positions on world map)
         self.dot_positions = [
-            # Major cities as yellow dots (approximate positions on world map)
-            (150, 80),   # New York
-            (200, 120),  # London
-            (280, 90),   # Moscow
-            (320, 110),  # Dubai
-            (350, 130),  # Mumbai
-            (380, 100),  # Tokyo
-            (420, 140),  # Singapore
-            (460, 160),  # Sydney
-            (100, 140),  # São Paulo
-            (120, 120),  # Mexico City
-            (180, 100),  # Toronto
-            (250, 130),  # Istanbul
-            (300, 140),  # Bangkok
-            (90, 110),   # Los Angeles
-            (220, 140),  # Paris
-            (240, 100),  # Berlin
-            (340, 120),  # Hong Kong
-            (390, 110),  # Seoul
-            (160, 180),  # Cape Town
-            (280, 150),  # Lagos
-            (110, 160),  # Buenos Aires
+            (120, 60),   # New York
+            (180, 80),   # London  
+            (220, 70),   # Moscow
+            (260, 90),   # Dubai
+            (280, 110),  # Mumbai
+            (320, 80),   # Tokyo
+            (350, 120),  # Singapore
+            (380, 140),  # Sydney
+            (80, 120),   # São Paulo
+            (100, 100),  # Mexico City
+            (140, 80),   # Toronto
+            (200, 110),  # Istanbul
+            (240, 120),  # Bangkok
+            (70, 90),    # Los Angeles
+            (170, 90),   # Paris
+            (190, 80),   # Berlin
+            (300, 100),  # Hong Kong
+            (330, 90),   # Seoul
+            (160, 160),  # Cape Town
+            (220, 130),  # Lagos
+            (90, 140),   # Buenos Aires
         ]
         
-    async def download_base_image(self) -> Optional[Image.Image]:
-        """Download the base world image"""
+    def download_base_image(self) -> Optional[Image.Image]:
+        """Download the base world image using requests"""
         try:
             print(f"🌍 Downloading base image from: {self.base_image_url}")
-            timeout = aiohttp.ClientTimeout(total=30)
-            async with aiohttp.ClientSession(timeout=timeout) as session:
-                async with session.get(self.base_image_url) as response:
-                    print(f"📡 Response status: {response.status}")
-                    if response.status == 200:
-                        image_data = await response.read()
-                        print(f"📥 Downloaded {len(image_data)} bytes")
-                        image = Image.open(io.BytesIO(image_data))
-                        if image.mode != 'RGBA':
-                            image = image.convert('RGBA')
-                        print(f"🖼️ Image size: {image.size}")
-                        return image
-                    else:
-                        print(f"❌ Failed to download: HTTP {response.status}")
-                        return None
+            response = requests.get(self.base_image_url, timeout=30)
+            print(f"📡 Response status: {response.status_code}")
+            
+            if response.status_code == 200:
+                image_data = response.content
+                print(f"📥 Downloaded {len(image_data)} bytes")
+                image = Image.open(io.BytesIO(image_data))
+                if image.mode != 'RGBA':
+                    image = image.convert('RGBA')
+                print(f"🖼️ Image size: {image.size}")
+                return image
+            else:
+                print(f"❌ Failed to download: HTTP {response.status_code}")
+                return None
+                
         except Exception as e:
             print(f"❌ Error downloading base image: {e}")
             return None
@@ -106,13 +106,13 @@ class WorldBannerAnimator:
     
         return frame
     
-    async def create_animated_banner(self, duration: float = 8.0, fps: int = 15) -> Optional[bytes]:
+    def create_animated_banner(self, duration: float = 8.0, fps: int = 15) -> Optional[bytes]:
         """Create animated GIF banner"""
         try:
             print("🎬 Creating animated world banner...")
             
             # Download base image
-            base_image = await self.download_base_image()
+            base_image = self.download_base_image()
             if not base_image:
                 return None
             
@@ -154,9 +154,11 @@ class WorldBannerAnimator:
             
         except Exception as e:
             print(f"❌ Error creating animated banner: {e}")
+            import traceback
+            traceback.print_exc()
             return None
     
-    async def upload_animated_banner(self, gif_content: bytes) -> Optional[str]:
+    def upload_animated_banner(self, gif_content: bytes) -> Optional[str]:
         """Upload animated banner to image host"""
         try:
             from utils.image_host import ImageHostManager
@@ -164,13 +166,37 @@ class WorldBannerAnimator:
             image_host = ImageHostManager()
             filename = f"animated_world_banner_{int(asyncio.get_event_loop().time())}.gif"
             
-            url = await image_host.upload_image(gif_content, filename)
-            if url:
-                print(f"🎬 Uploaded animated banner: {url}")
-                return url
-            else:
-                print("❌ Failed to upload animated banner")
+            # Use sync upload method since we're not in async context
+            import requests
+            
+            # Upload to imgbb
+            api_key = os.getenv('IMGBB_API_KEY')
+            if not api_key:
+                print("❌ No IMGBB_API_KEY found")
                 return None
+                
+            url = "https://api.imgbb.com/1/upload"
+            
+            import base64
+            encoded_gif = base64.b64encode(gif_content).decode('utf-8')
+            
+            payload = {
+                'key': api_key,
+                'image': encoded_gif,
+                'name': filename
+            }
+            
+            response = requests.post(url, data=payload, timeout=30)
+            
+            if response.status_code == 200:
+                result = response.json()
+                if result.get('success'):
+                    upload_url = result['data']['url']
+                    print(f"🎬 Uploaded animated banner: {upload_url}")
+                    return upload_url
+                    
+            print(f"❌ Upload failed: {response.status_code}")
+            return None
                 
         except Exception as e:
             print(f"❌ Error uploading animated banner: {e}")
@@ -179,12 +205,12 @@ class WorldBannerAnimator:
 # Global instance
 world_banner_animator = WorldBannerAnimator()
 
-async def get_animated_world_banner() -> Optional[str]:
-    """Get animated world banner URL"""
+def get_animated_world_banner() -> Optional[str]:
+    """Get animated world banner URL (sync version)"""
     try:
-        gif_content = await world_banner_animator.create_animated_banner()
+        gif_content = world_banner_animator.create_animated_banner()
         if gif_content:
-            return await world_banner_animator.upload_animated_banner(gif_content)
+            return world_banner_animator.upload_animated_banner(gif_content)
         return None
     except Exception as e:
         print(f"❌ Error getting animated world banner: {e}")
