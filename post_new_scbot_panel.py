@@ -54,8 +54,8 @@ async def post_new_scbot_panel():
             )
             
             # Add big image and thumbnail
-            embed.set_image(url="https://media.discordapp.net/attachments/1383191739010908270/1402859062264184932/Screenshot_2025-02-01_at_12.59.17_PM.png?ex=67cf9fce&is=67ce4e4e&hm=c0b6654b09b8d6a38f01b20d85c8d4a02b55e54afe9c38ce49def8c7eeb3e61a&=&format=webp&quality=lossless&width=960&height=540")
-            embed.set_thumbnail(url="https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/71240/69ee8c96b4393004bac16ace63b22eef4b2bb15b.jpg")
+            embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
+            embed.set_thumbnail(url="https://i.ibb.co/kgzSL8LP/0thumb.webp")
 
             # Create the verification view
             view = SCBotVerificationView()
