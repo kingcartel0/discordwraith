@@ -17,7 +17,13 @@ class WorldBannerAnimator:
     """Creates animated world banner with fading yellow dots"""
     
     def __init__(self):
-        self.base_image_url = "https://i.ibb.co/LzLg3fYX/0worlddawgf.jpg"
+        # Multiple fallback URLs for the world map
+        self.base_image_urls = [
+            "https://i.ibb.co/LzLg3fYX/0worlddawgf.jpg",
+            "https://upload.wikimedia.org/wikipedia/commons/8/83/Equirectangular_projection_SW.jpg",
+            "https://raw.githubusercontent.com/holtzy/D3-graph-gallery/master/DATA/world.png",
+            "https://i.postimg.cc/BvqVYkzf/world-map-fallback.png"
+        ]
         # Adjusted positions for the image dimensions (approximate positions on world map)
         self.dot_positions = [
             (120, 60),   # New York
@@ -42,29 +48,61 @@ class WorldBannerAnimator:
             (220, 130),  # Lagos
             (90, 140),   # Buenos Aires
         ]
+    
+    def create_fallback_world_image(self) -> Image.Image:
+        """Create a simple fallback world map image"""
+        # Create a dark blue background (ocean color)
+        width, height = 800, 400
+        image = Image.new('RGBA', (width, height), (25, 42, 75, 255))  # Dark blue
+        draw = ImageDraw.Draw(image)
+        
+        # Draw simple continent shapes
+        # North America
+        draw.ellipse([50, 80, 200, 180], fill=(34, 139, 34, 255))  # Forest green
+        
+        # South America  
+        draw.ellipse([80, 200, 150, 320], fill=(34, 139, 34, 255))
+        
+        # Europe/Africa
+        draw.ellipse([350, 60, 450, 280], fill=(34, 139, 34, 255))
+        
+        # Asia
+        draw.ellipse([500, 40, 700, 200], fill=(34, 139, 34, 255))
+        
+        # Australia
+        draw.ellipse([650, 280, 750, 340], fill=(34, 139, 34, 255))
+        
+        print(f"🎨 Created fallback world image: {width}x{height}")
+        return image
         
     def download_base_image(self) -> Optional[Image.Image]:
-        """Download the base world image using requests"""
-        try:
-            print(f"🌍 Downloading base image from: {self.base_image_url}")
-            response = requests.get(self.base_image_url, timeout=30)
-            print(f"📡 Response status: {response.status_code}")
-            
-            if response.status_code == 200:
-                image_data = response.content
-                print(f"📥 Downloaded {len(image_data)} bytes")
-                image = Image.open(io.BytesIO(image_data))
-                if image.mode != 'RGBA':
-                    image = image.convert('RGBA')
-                print(f"🖼️ Image size: {image.size}")
-                return image
-            else:
-                print(f"❌ Failed to download: HTTP {response.status_code}")
-                return None
+        """Download the base world image using requests with fallback URLs"""
+        for i, url in enumerate(self.base_image_urls):
+            try:
+                print(f"🌍 Attempting download {i+1}/{len(self.base_image_urls)}: {url}")
+                response = requests.get(url, timeout=15, headers={
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+                })
+                print(f"📡 Response status: {response.status_code}")
                 
-        except Exception as e:
-            print(f"❌ Error downloading base image: {e}")
-            return None
+                if response.status_code == 200:
+                    image_data = response.content
+                    print(f"📥 Downloaded {len(image_data)} bytes")
+                    image = Image.open(io.BytesIO(image_data))
+                    if image.mode != 'RGBA':
+                        image = image.convert('RGBA')
+                    print(f"🖼️ Image size: {image.size}")
+                    return image
+                else:
+                    print(f"❌ Failed to download: HTTP {response.status_code}")
+                    
+            except Exception as e:
+                print(f"❌ Error downloading from {url}: {e}")
+                continue
+        
+        # If all URLs fail, create a simple fallback image
+        print("🎨 Creating fallback world map image...")
+        return self.create_fallback_world_image()
     
     def create_dot_frame(self, base_image: Image.Image, frame_number: int, total_frames: int) -> Image.Image:
         """Create a single frame with animated dots"""
