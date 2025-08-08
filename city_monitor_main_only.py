@@ -404,7 +404,11 @@ class MainCityMonitor:
 
                 # Format time properly for display
                 time_12h = local_time.strftime("%I:%M %p")
-                date_formatted = local_time.strftime("%A, %B %d")
+                # Format date without leading zero for day (%-d on Linux/macOS, %#d on Windows)
+                try:
+                    date_formatted = local_time.strftime("%A, %B %-d, %Y")  # Unix format
+                except:
+                    date_formatted = local_time.strftime("%A, %B %#d, %Y")  # Windows format
                 hour = local_time.hour
                 is_day = 6 <= hour < 18
 
