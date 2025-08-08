@@ -1700,13 +1700,15 @@ async def add_animation_theme(interaction: discord.Interaction, theme_name: str,
             await interaction.followup.send("❌ Theme system error. Please try again.", ephemeral=True)
 
 # View animation themes command
-@bot.tree.command(name="view-animation-theme", description="🎨 View available animation themes")
-async def view_animation_theme(interaction: discord.Interaction):
+@bot.tree.command(name="view-animation-themes", description="🎨 View available animation themes")
+async def view_animation_themes(interaction: discord.Interaction):
     """View available animation themes"""
     try:
         await theme_commands.view_animation_themes(interaction)
     except Exception as e:
         print(f"View theme error: {e}")
+        import traceback
+        traceback.print_exc()
         if not interaction.response.is_done():
             await interaction.response.send_message("❌ Theme system error. Please try again.", ephemeral=True)
         else:
