@@ -398,15 +398,24 @@ class MainCityMonitor:
 
             # Get current time for this city
             try:
-                import pytz
-                tz = pytz.timezone(city['timezone'])
+                from zoneinfo import ZoneInfo
+                tz = ZoneInfo(city['timezone'])
                 local_time = datetime.now(tz)
-                # Use Unix timestamp instead of ugly "04:30 PM" format
-                unix_timestamp = int(local_time.timestamp())
-                time_str = f"<t:{unix_timestamp}:t>"  # Discord timestamp format for time
-                date_str = f"<t:{unix_timestamp}:D>"  # Discord timestamp format for date
+
+                # Format time properly for display
+                time_12h = local_time.strftime("%I:%M %p")
+                date_formatted = local_time.strftime("%A, %B %d")
                 hour = local_time.hour
                 is_day = 6 <= hour < 18
+
+                # Clean up time format (remove leading zero)
+                if time_12h.startswith('0'):
+                    time_12h = time_12h[1:]
+
+                time_str = time_12h
+                date_str = date_formatted
+
+                logger.info(f"🕐 Local time for {city['name']}: {time_str} ({date_str}) - Hour: {hour}")
             except Exception as e:
                 logger.error(f"Time calculation error: {e}")
                 time_str = "Unknown"

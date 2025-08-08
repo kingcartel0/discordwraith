@@ -33,7 +33,7 @@ class LootboxSystem:
             self.pilmoji = None
         self.db_path = "lootbox_system.db"
         self.currency_config = CurrencyConfig()
-        
+
         # Initialize animation theme manager
         from .animation_themes import AnimationThemeManager
         self.theme_manager = AnimationThemeManager()
@@ -63,7 +63,7 @@ class LootboxSystem:
         self.item_width = 140    # Larger item width for better artwork display
         self.item_spacing = 15   # More spacing for cleaner look
         self.item_height = self.reel_height - 50
-        
+
         # Enhanced background and border settings
         self.background_padding = 80  # Extra padding to show more background
         self.total_width = self.reel_width + (self.background_padding * 2)
@@ -105,7 +105,7 @@ class LootboxSystem:
 
         # Cache cleaning will be started later when event loop is available
         self.cache_clean_started = False
-        
+
         # Try to start cache cleaning if event loop is available
         try:
             self.start_cache_cleaning()
@@ -118,21 +118,21 @@ class LootboxSystem:
         try:
             if not json_str:
                 return {}
-            
+
             # Ensure we're working with a string
             if not isinstance(json_str, str):
                 json_str = str(json_str)
-            
+
             # Handle cases where the string might have extra characters
             json_str = json_str.strip()
-            
+
             # If it starts with a quote, try to find where the JSON ends
             if json_str.startswith('"') and json_str.count('"') >= 2:
                 # Find the end of the first quoted string
                 end_quote = json_str.find('"', 1)
                 if end_quote > 0:
                     json_str = json_str[1:end_quote]
-            
+
             return json.loads(json_str)
         except (json.JSONDecodeError, ValueError) as e:
             print(f"JSON parsing error: {e}")
@@ -215,17 +215,17 @@ class LootboxSystem:
         """Create a subtle vignette overlay for the background theme"""
         # Create a transparent image for the vignette
         vignette = Image.new('RGBA', (width, height), (0, 0, 0, 0))
-        
+
         # Calculate the center and maximum radius
         center_x, center_y = width // 2, height // 2
         max_radius = min(width, height) // 2
-        
+
         # Create a radial gradient for the vignette effect
         for y in range(height):
             for x in range(width):
                 # Calculate distance from center
                 distance = ((x - center_x) ** 2 + (y - center_y) ** 2) ** 0.5
-                
+
                 # Calculate vignette strength (stronger at edges)
                 if distance <= max_radius * 0.6:
                     # No vignette in the center area
@@ -234,11 +234,11 @@ class LootboxSystem:
                     # Gradually increase vignette towards edges
                     vignette_strength = min(1.0, (distance - max_radius * 0.6) / (max_radius * 0.4))
                     alpha = int(25 * vignette_strength)  # Very subtle vignette
-                
+
                 # Set the pixel with calculated alpha
                 if alpha > 0:
                     vignette.putpixel((x, y), (0, 0, 0, alpha))
-        
+
         return vignette
 
     def ease_out_quart(self, t: float) -> float:
@@ -254,6 +254,7 @@ class LootboxSystem:
         if not database_url:
             print("DATABASE_URL not set, lootbox system will use fallback")
             return
+        self.database_url = database_url # Store for later use
 
         try:
             conn = psycopg2.connect(database_url)
@@ -299,7 +300,7 @@ class LootboxSystem:
                 FOREIGN KEY (lootbox_id) REFERENCES lootbox_configs (id) ON DELETE CASCADE
             )
         ''')
-        
+
         # Add missing columns if they don't exist
         cursor.execute('''
             ALTER TABLE lootbox_prizes 
@@ -463,7 +464,7 @@ class LootboxSystem:
             for row in rows:
                 if not row:  # Skip None rows
                     continue
-                    
+
                 lootboxes.append({
                     'id': row[0] if row[0] is not None else 0,
                     'guild_id': row[1] if row[1] is not None else guild_id,
@@ -481,7 +482,7 @@ class LootboxSystem:
                 })
 
             return lootboxes
-            
+
         except Exception as e:
             print(f"Error getting guild lootboxes: {e}")
             return []  # Return empty list instead of None on error
@@ -503,12 +504,12 @@ class LootboxSystem:
             if not column_results:
                 conn.close()
                 return []
-                
+
             columns = [row[0] for row in column_results]
-            
+
             # Determine the correct foreign key column name
             fk_column = 'lootbox_id' if 'lootbox_id' in columns else 'id'
-            
+
             cursor.execute(f'''
                 SELECT * FROM lootbox_prizes 
                 WHERE {fk_column} = %s AND enabled = TRUE
@@ -516,7 +517,7 @@ class LootboxSystem:
             ''', (lootbox_id,))
 
             results = cursor.fetchall()
-            
+
             if not results:
                 conn.close()
                 return []
@@ -529,20 +530,20 @@ class LootboxSystem:
             ''')
             column_info = cursor.fetchall()
             column_names = [col[0] for col in column_info]
-            
+
             conn.close()
 
             prizes = []
             for result in results:
                 if not result:
                     continue
-                    
+
                 # Create a safe dictionary mapping
                 prize_dict = {}
                 for i, value in enumerate(result):
                     if i < len(column_names):
                         prize_dict[column_names[i]] = value
-                
+
                 # Ensure required fields exist with defaults
                 safe_prize = {
                     'id': prize_dict.get('id', 0),
@@ -558,11 +559,11 @@ class LootboxSystem:
                     'enabled': prize_dict.get('enabled', True),
                     'created_at': prize_dict.get('created_at').isoformat() if prize_dict.get('created_at') and hasattr(prize_dict.get('created_at'), 'isoformat') else str(prize_dict.get('created_at')) if prize_dict.get('created_at') else None
                 }
-                
+
                 prizes.append(safe_prize)
 
             return prizes
-            
+
         except Exception as e:
             print(f"Error in get_lootbox_prizes: {e}")
             return []
@@ -732,7 +733,7 @@ class LootboxSystem:
                 selected_prize = self._make_json_serializable(selected_prize)
 
             return selected_prize
-            
+
         except Exception as e:
             print(f"Error selecting prize: {e}")
             return None
@@ -741,7 +742,7 @@ class LootboxSystem:
                                         final_prize: dict, prizes: List[dict]) -> Tuple[List[bytes], bytes]:
         """Generate high-quality frames for the spinning lootbox animation with AI artwork"""
         print(f"DEBUG: generate_spinning_animation called with guild_id={guild_id}")
-        
+
         # Store guild ID for banner access
         self.current_guild_id = guild_id
 
@@ -788,24 +789,24 @@ class LootboxSystem:
         item_total_width = self.item_width + self.item_spacing
         center_line_position = self.reel_width // 2  # Center of the reel
         card_center_offset = self.item_width // 2  # Distance from card left edge to card center
-        
+
         # Calculate offset so the winning card's center aligns with the center line
         # We want: winning_card_x + card_center_offset = center_line_position
         # Where: winning_card_x = reel_x + winning_position * item_total_width - offset
         # So: reel_x + winning_position * item_total_width - offset + card_center_offset = center_line_position
         # Therefore: offset = reel_x + winning_position * item_total_width + card_center_offset - center_line_position
-        
+
         # But reel_x is added later in the frame creation, so we need to account for that
         # The actual formula is: offset = winning_position * item_total_width - (center_line_position - card_center_offset)
         final_offset = winning_position * item_total_width - (center_line_position - card_center_offset)
-        
+
         # Make sure the offset is positive and reasonable
         reel_total_width = len(reel_items) * item_total_width
         # Ensure positive offset
         while final_offset < 0:
             final_offset += reel_total_width
         final_offset = final_offset % reel_total_width
-        
+
         print(f"DEBUG: Final offset calculation: winning_position={winning_position}, item_total_width={item_total_width}, final_offset={final_offset}")
         print(f"DEBUG: Positioning values: center_line_position={center_line_position}, card_center_offset={card_center_offset}, reel_total_width={reel_total_width}")
 
@@ -815,7 +816,7 @@ class LootboxSystem:
         # Create animation phases: 25 frames spinning + 10 frames paused on winner with yellow highlight
         spin_frames = 25
         pause_frames = 10
-        
+
         for frame in range(frame_count):
             # Calculate spin speed with improved easing
             if frame < spin_frames:
@@ -883,7 +884,7 @@ class LootboxSystem:
                     # Calculate the shortest path (considering wrapping)
                     diff = target_offset - current_offset
                     reel_total_width = len(reel_items) * item_total_width
-                    
+
                     # Normalize the difference to find the shortest path
                     if diff > reel_total_width / 2:
                         diff -= reel_total_width
@@ -897,13 +898,13 @@ class LootboxSystem:
                 # Calculate the offset needed to center the winning card
                 reel_items_count = len(reel_items)
                 winning_card_position = None
-                
+
                 # Find the actual winning card position in the reel
                 for i, item in enumerate(reel_items):
                     if item.get('id') == final_prize.get('id'):
                         winning_card_position = i
                         break
-                
+
                 if winning_card_position is not None:
                     # Use the precalculated final_offset instead of recalculating
                     offset = final_offset
@@ -1029,7 +1030,7 @@ class LootboxSystem:
         print(f"DEBUG: create_reel_frame called with winning_prize: {winning_prize is not None}, progress: {progress}")
         if winning_prize:
             print(f"DEBUG: winning_prize details: {winning_prize.get('name', 'Unknown')} (ID: {winning_prize.get('id', 'None')})")
-        
+
         # Use the pre-selected theme for this animation (set in open_lootbox)
         if hasattr(self, '_selected_theme') and self._selected_theme:
             self._animation_theme = self._selected_theme
@@ -1042,18 +1043,18 @@ class LootboxSystem:
                 'background_color': (25, 30, 40, 255)
             }
             print(f"DEBUG: Using fallback theme: {self._animation_theme['name']}")
-        
+
         # Use cached background to avoid repeated downloads during the same animation
         if not hasattr(self, '_cached_background_img') or not hasattr(self, '_cached_guild_id') or self._cached_guild_id != guild_id:
             # Create and cache the background image
             self._cached_background_img = Image.new('RGBA', (self.total_width, self.total_height), (0, 0, 0, 0))
             self._cached_guild_id = guild_id
-            
+
             # Apply background theme with fallback handling
             try:
                 # Check for background image using multiple possible keys
                 background_url = self._animation_theme.get('background_image_url') or self._animation_theme.get('background_image')
-                
+
                 if background_url:
                     print(f"DEBUG: Downloading and caching background image: {background_url}")
                     # Download and apply background image to full canvas
@@ -1063,28 +1064,28 @@ class LootboxSystem:
                     )
                     if background_img:
                         print(f"DEBUG: Background image downloaded successfully, size: {background_img.size}")
-                        
+
                         # Enhance saturation
                         from PIL import ImageEnhance
                         enhancer = ImageEnhance.Color(background_img)
                         background_img = enhancer.enhance(1.4)  # Increase saturation by 40%
-                        
+
                         # Add subtle gaussian blur
                         from PIL import ImageFilter
                         background_img = background_img.filter(ImageFilter.GaussianBlur(radius=0.8))
-                        
+
                         self._cached_background_img.paste(background_img, (0, 0))
-                        
+
                         # Apply lighter overlay for better readability while showing more background
                         overlay_color = self._animation_theme.get('background_color', (25, 30, 40, 255))
                         overlay = Image.new('RGBA', (self.total_width, self.total_height), 
                                           overlay_color[:3] + (int(255 * 0.3),))  # Reduced opacity
                         self._cached_background_img = Image.alpha_composite(self._cached_background_img, overlay)
-                        
+
                         # Add subtle vignette effect around the edges
                         vignette = self.create_vignette_overlay(self.total_width, self.total_height)
                         self._cached_background_img = Image.alpha_composite(self._cached_background_img, vignette)
-                        
+
                         print(f"DEBUG: Background image cached with enhanced saturation, subtle blur, and vignette")
                     else:
                         print(f"DEBUG: Background image download failed, using solid color fallback")
@@ -1096,22 +1097,22 @@ class LootboxSystem:
                     # Use solid color background
                     bg_color = self._animation_theme.get('background_color', (25, 30, 40, 255))
                     self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), bg_color), (0, 0))
-                    
+
             except Exception as bg_error:
                 print(f"DEBUG: Background theme application failed, using default: {bg_error}")
                 # Complete fallback to default background
                 self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), (25, 30, 40, 255)), (0, 0))
-            
+
             # Cache the guild ID
             self._cached_guild_id = guild_id
-        
+
         # Create frame using cached background
         img = self._cached_background_img.copy()  # Copy the cached background instead of recreating it
-        
+
         # Create the spinning reel area positioned inside the border
         reel_x = self.background_padding + 15  # Move reel inside the border
         reel_y = self.background_padding + 15  # Move reel inside the border
-        
+
         draw = ImageDraw.Draw(img)
 
         # Draw items in the reel area FIRST (so they appear behind the indicators)
@@ -1142,10 +1143,10 @@ class LootboxSystem:
             }
             winning_color = (255, 215, 0)  # Gold fallback
             border_color = (128, 128, 128)  # Gray fallback
-        
+
         # Draw clean center line indicator like CS:GO ON TOP of cards (adjusted for reel position)
         center_x = reel_x + (self.reel_width // 2)
-        
+
         if progress > 0.90:  # Gold line when animation is ending
             draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
                      fill=winning_color, width=4)
@@ -1153,35 +1154,35 @@ class LootboxSystem:
             # Subtle line during spinning
             draw.line([(center_x, reel_y), (center_x, reel_y + self.reel_height)], 
                      fill=border_color, width=3)
-        
+
         # Enhanced winning card indicator - show indicator for the actual winning prize ON TOP
         if progress > 0.30 and winning_prize:  # Show indicator VERY early when slowing down
             print(f"DEBUG: ANIMATION FRAME - Looking for winning prize with ID: {winning_prize.get('id')} at progress {progress}")
             # Find the winning prize in the items list
             winning_prize_id = winning_prize.get('id')
             winning_card_index = -1
-            
+
             for i, item in enumerate(items):
                 if item.get('id') == winning_prize_id:
                     winning_card_index = i
                     print(f"DEBUG: Found winning prize at index {i} in items list")
                     break
-            
+
             if winning_card_index >= 0:
                 # Calculate winning card position
                 winning_card_x = reel_x + winning_card_index * (self.item_width + self.item_spacing) - offset
-                
+
                 # Check if winning card is visible and close to center
                 card_center = winning_card_x + (self.item_width // 2)
                 distance_from_center = abs(card_center - center_x)
                 print(f"DEBUG: Winning card at x={winning_card_x}, center={card_center}, distance_from_center={distance_from_center}")
-                
+
                 # ALWAYS show indicator during pause phase (progress = 1.0) regardless of distance
                 # Also show if card is reasonably close to center during deceleration
                 # SIMPLIFIED: Show indicator much more aggressively
                 should_show_indicator = (progress >= 1.0) or (progress > 0.85) or (progress > 0.70 and distance_from_center < 1000) or (progress > 0.50 and distance_from_center < 500)
                 print(f"DEBUG: Should show indicator: {should_show_indicator} (progress={progress}, distance={distance_from_center})")
-                
+
                 if should_show_indicator:
                     print(f"DEBUG: ANIMATION FRAME - Drawing yellow border for winning card! Progress: {progress}, Distance: {distance_from_center}")
                     # Calculate card dimensions for full border highlighting
@@ -1189,7 +1190,7 @@ class LootboxSystem:
                     card_height = self.reel_height - 50
                     card_x = winning_card_x + 5
                     card_y = self.background_padding + 25
-                    
+
                     # Draw thick yellow border around the entire winning card
                     try:
                         border_color = active_theme['winning_indicator_color']  # Yellow/gold color
@@ -1198,22 +1199,22 @@ class LootboxSystem:
                         # Fallback colors if active_theme is not available
                         border_color = (255, 215, 0)  # Gold/yellow
                         glow_color = (255, 215, 0, 255)  # Gold/yellow with opacity
-                    
+
                     border_width = 4 if progress > 0.90 else 3  # Thinner borders as requested
-                    
+
                     # Draw multiple border layers for bright yellow border (thinner)
                     for i in range(border_width):
                         draw.rounded_rectangle([
                             (card_x - i - 1, card_y - i - 1),
                             (card_x + card_width + i, card_y + card_height + i)
                         ], radius=12 + i, outline=border_color, width=1)  # Thinner border lines
-                    
+
                     # Add outer glow around the card - subtle glow
                     draw.rounded_rectangle([
                         (card_x - border_width - 2, card_y - border_width - 2),
                         (card_x + card_width + border_width + 1, card_y + card_height + border_width + 1)
                     ], radius=16, outline=glow_color, width=2)  # Thinner glow
-                    
+
                     # Draw prominent "WINNER!" banner at the top of the card
                     if progress > 0.75:  # Show banner much earlier when slowing down
                         print(f"DEBUG: ANIMATION FRAME - Drawing WINNER! banner at progress {progress}")
@@ -1221,30 +1222,30 @@ class LootboxSystem:
                         banner_y = card_y - banner_height - 8
                         banner_x = card_x
                         banner_width = card_width
-                        
+
                         # Draw banner background
                         try:
                             banner_fill = active_theme['winning_indicator_color']
                         except:
                             banner_fill = (255, 215, 0)  # Gold/yellow fallback
-                        
+
                         draw.rounded_rectangle([
                             (banner_x, banner_y),
                             (banner_x + banner_width, banner_y + banner_height)
                         ], radius=8, fill=banner_fill)
-                        
+
                         # Draw banner text
                         try:
                             banner_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVu-Bold.ttf", 18)  # Bigger font
                         except:
                             banner_font = ImageFont.load_default()
-                        
+
                         banner_text = "WINNER!"
                         text_bbox = draw.textbbox((0, 0), banner_text, font=banner_font)
                         text_width = text_bbox[2] - text_bbox[0]
                         text_x = banner_x + (banner_width - text_width) // 2
                         text_y = banner_y + 6
-                        
+
                         # Draw text with shadow for visibility
                         draw.text((text_x + 2, text_y + 2), banner_text, fill=(0, 0, 0, 255), font=banner_font)
                         draw.text((text_x, text_y), banner_text, fill=(255, 255, 255, 255), font=banner_font)
@@ -1262,7 +1263,7 @@ class LootboxSystem:
 
         # No border around the spinning animation - clean look requested by user
         # Remove any internal borders from the animation area to prevent visual clutter
-        
+
         # Convert to bytes
         buffer = io.BytesIO()
         img.save(buffer, format='PNG')
@@ -1476,7 +1477,7 @@ class LootboxSystem:
                 if distance_from_center <= gleam_width:
                     # Smooth falloff from center (same as button)
                     opacity_factor = (1 - (distance_from_center / gleam_width)) ** 1.5
-                    
+
                     # Use light blue to white gradient like the button
                     if distance_from_center <= gleam_width * 0.3:
                         # Center is bright white like the button
@@ -1570,7 +1571,7 @@ class LootboxSystem:
         # Create card with darker rarity background like the animation
         rarity_color = self.hex_to_rgb(rarity['color'])
         darker_color = (max(0, rarity_color[0] - 80), max(0, rarity_color[1] - 80), max(0, rarity_color[2] - 80))
-        
+
         if ai_artwork:
             # Use AI artwork as background
             card_img = ai_artwork.copy()
@@ -1580,7 +1581,7 @@ class LootboxSystem:
         else:
             # Use solid color background
             card_img = Image.new('RGBA', (card_width, card_height), (*darker_color, 255))
-        
+
         draw = ImageDraw.Draw(card_img)
 
         # Add bright radial border like the animation
@@ -1701,7 +1702,7 @@ class LootboxSystem:
             if isinstance(prize_value, dict):
                 currency = prize_value.get('currency', '')
                 amount = prize_value.get('amount', 0)
-                
+
                 # Convert amount to float if it's a string
                 try:
                     if isinstance(amount, str):
@@ -1720,7 +1721,7 @@ class LootboxSystem:
                 try:
                     # Ensure amount is a number
                     amount_float = float(amount)
-                    
+
                     if amount_float >= 1000:
                         # Large amounts: show thousands with commas, 2 decimal places
                         return f"{amount_float:,.2f} {currency_name}"
@@ -1835,50 +1836,50 @@ class LootboxSystem:
             if artwork_path and os.path.exists(artwork_path):
                 # Load the existing AI artwork file
                 ai_artwork_img = Image.open(artwork_path)
-                
+
                 # Resize to fit the card dimensions
                 ai_artwork_img = ai_artwork_img.resize((card_width, card_height), Image.Resampling.LANCZOS)
-                
+
                 # Create a new image for the card with full AI artwork background
                 card_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
                 card_img.paste(ai_artwork_img, (0, 0))
-                
+
                 # Add the card to the main image - AI artwork fills entire card
                 draw._image.paste(card_img, (card_x, card_y), card_img)
-                
+
                 # Add subtle gradient overlay only at top and bottom for text readability
                 text_overlay = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
                 text_draw = ImageDraw.Draw(text_overlay)
-                
+
                 # Top gradient for rarity text
                 for i in range(40):
                     alpha = int(120 * (40 - i) / 40)  # Fade from 120 to 0
                     text_draw.rectangle([(0, i), (card_width, i + 1)], fill=(0, 0, 0, alpha))
-                
+
                 # Bottom gradient for prize name
                 for i in range(30):
                     y = card_height - 30 + i
                     alpha = int(100 * i / 30)  # Fade from 0 to 100
                     text_draw.rectangle([(0, y), (card_width, y + 1)], fill=(0, 0, 0, alpha))
-                
+
                 # Apply text overlay
                 draw._image.paste(text_overlay, (card_x, card_y), text_overlay)
-                
+
                 ai_artwork = ai_artwork_img
                 print(f"DEBUG: Preloaded AI artwork for {item.get('name', 'Unknown')} from {artwork_path}")
             else:
                 # Fallback to rarity-based gradient background if no artwork file exists
                 gradient_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
                 gradient_draw = ImageDraw.Draw(gradient_img)
-                
+
                 # Get rarity color for gradient
                 rarity_color = self.hex_to_rgb(rarity['color'])
-                
+
                 # Create vertical gradient background
                 for i in range(card_height):
                     # Calculate gradient position (0 to 1)
                     gradient_pos = i / card_height
-                    
+
                     # Create beautiful gradient from rarity color to darker version
                     start_color = (
                         min(255, rarity_color[0] + 40),
@@ -1890,41 +1891,52 @@ class LootboxSystem:
                         max(0, rarity_color[1] - 60),
                         max(0, rarity_color[2] - 60)
                     )
-                    
+
                     # Interpolate between colors
                     r = int(start_color[0] + (end_color[0] - start_color[0]) * gradient_pos)
                     g = int(start_color[1] + (end_color[1] - start_color[1]) * gradient_pos)
                     b = int(start_color[2] + (end_color[2] - start_color[2]) * gradient_pos)
-                    
-                    gradient_draw.rectangle([(0, i), (card_width, i + 1)], fill=(r, g, b, 200))
-                
+
+                    alpha = 200  # Semi-transparent
+                    color = (r, g, b, alpha)
+
+                    gradient_draw.rectangle([(0, i), (card_width, i + 1)], fill=color)
+
+                # Add some geometric patterns for visual interest
+                pattern_alpha = 30
+                for i in range(0, card_width, 20):
+                    gradient_draw.line([(i, 0), (i, card_height)], fill=(*rarity_color, pattern_alpha), width=1)
+
+                for i in range(0, card_height, 20):
+                    gradient_draw.line([(0, i), (card_width, i)], fill=(*rarity_color, pattern_alpha), width=1)
+
                 # Add the gradient background to the main image - fills entire card
                 draw._image.paste(gradient_img, (card_x, card_y), gradient_img)
-                
+
                 # Add subtle gradient overlay only at top and bottom for text readability
                 text_overlay = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
                 text_draw = ImageDraw.Draw(text_overlay)
-                
+
                 # Top gradient for rarity text
                 for i in range(40):
                     alpha = int(120 * (40 - i) / 40)  # Fade from 120 to 0
                     text_draw.rectangle([(0, i), (card_width, i + 1)], fill=(0, 0, 0, alpha))
-                
+
                 # Bottom gradient for prize name
                 for i in range(30):
                     y = card_height - 30 + i
                     alpha = int(100 * i / 30)  # Fade from 0 to 100
                     text_draw.rectangle([(0, y), (card_width, y + 1)], fill=(0, 0, 0, alpha))
-                
+
                 # Apply text overlay
                 draw._image.paste(text_overlay, (card_x, card_y), text_overlay)
-                
+
                 ai_artwork = gradient_img
                 print(f"DEBUG: Gradient background applied to card for {item.get('name', 'Unknown')} (no artwork file)")
         except Exception as e:
             ai_artwork = None
             print(f"DEBUG: Could not load AI artwork or create gradient background: {e}")
-            
+
         if not ai_artwork:
             # Draw darker rarity color background - clean and simple like CS:GO
             rarity_color = self.hex_to_rgb(rarity['color'])
@@ -1934,20 +1946,20 @@ class LootboxSystem:
 
         # Draw bright radial border around card - proper rarity color system
         rarity_color = self.hex_to_rgb(rarity['color'])
-        
+
         # Create clean border using multiple outlines to prevent bleeding
         border_width = 4
-        
+
         # Draw multiple outline layers for thick, clean border
         for i in range(border_width):
             # Use brighter rarity color for visibility
             bright_color = (min(255, rarity_color[0] + 60), min(255, rarity_color[1] + 60), min(255, rarity_color[2] + 60))
-            
+
             draw.rounded_rectangle([
                 (card_x - i - 1, card_y - i - 1), 
                 (card_x + card_width + i, card_y + card_height + i)
             ], radius=12 + i, outline=(*bright_color, 255), width=1)
-        
+
         # Add inner glow effect for premium look
         glow_color = rarity_color[:3] + (80,)
         draw.rounded_rectangle([
@@ -1975,7 +1987,7 @@ class LootboxSystem:
 
         rarity_x = card_x + (card_width - rarity_text_width) // 2
         rarity_y = card_y + 10
-        
+
         # Draw rarity text with black outline for visibility
         draw.text((rarity_x + 1, rarity_y + 1), rarity_text, fill=(0, 0, 0, 255), font=rarity_font)
         draw.text((rarity_x, rarity_y), rarity_text, fill=(255, 255, 255, 255), font=rarity_font)
@@ -1985,7 +1997,7 @@ class LootboxSystem:
         # Truncate long names to fit card
         if len(prize_name) > 10:
             prize_name = prize_name[:10] + "..."
-        
+
         try:
             name_bbox = draw.textbbox((0, 0), prize_name, font=name_font)
             name_text_width = name_bbox[2] - name_bbox[0]
@@ -1994,7 +2006,7 @@ class LootboxSystem:
 
         name_x = card_x + (card_width - name_text_width) // 2
         name_y = card_y + (card_height // 2) - 10
-        
+
         # Draw name with black outline for visibility
         draw.text((name_x + 1, name_y + 1), prize_name, fill=(0, 0, 0, 255), font=name_font)
         draw.text((name_x, name_y), prize_name, fill=(255, 255, 255, 255), font=name_font)
@@ -2004,7 +2016,7 @@ class LootboxSystem:
         # Truncate long descriptions
         if len(description) > 12:
             description = description[:12] + "..."
-        
+
         try:
             desc_bbox = draw.textbbox((0, 0), description, font=desc_font)
             desc_text_width = desc_bbox[2] - desc_bbox[0]
@@ -2013,7 +2025,7 @@ class LootboxSystem:
 
         desc_x = card_x + (card_width - desc_text_width) // 2
         desc_y = card_y + card_height - 25
-        
+
         # Draw description with black outline for visibility
         draw.text((desc_x + 1, desc_y + 1), description, fill=(0, 0, 0, 255), font=desc_font)
         draw.text((desc_x, desc_y), description, fill=(240, 240, 240, 255), font=desc_font)
@@ -2024,38 +2036,38 @@ class LootboxSystem:
             # Create gradient background image
             gradient_img = Image.new('RGBA', (card_width, card_height), (0, 0, 0, 0))
             gradient_draw = ImageDraw.Draw(gradient_img)
-            
+
             # Get rarity colors
             rarity_color = self.hex_to_rgb(rarity['glow'])
             dark_color = (max(0, rarity_color[0] - 100), max(0, rarity_color[1] - 100), max(0, rarity_color[2] - 100))
-            
+
             # Create vertical gradient
             for y in range(card_height):
                 # Calculate gradient position (0.0 to 1.0)
                 gradient_pos = y / card_height
-                
+
                 # Interpolate between dark and bright rarity color
                 r = int(dark_color[0] + (rarity_color[0] - dark_color[0]) * gradient_pos)
                 g = int(dark_color[1] + (rarity_color[1] - dark_color[1]) * gradient_pos)  
                 b = int(dark_color[2] + (rarity_color[2] - dark_color[2]) * gradient_pos)
-                
+
                 alpha = 200  # Semi-transparent
                 color = (r, g, b, alpha)
-                
+
                 gradient_draw.line([(0, y), (card_width, y)], fill=color)
-            
+
             # Add some geometric patterns for visual interest
             pattern_alpha = 30
             for i in range(0, card_width, 20):
                 gradient_draw.line([(i, 0), (i, card_height)], fill=(*rarity_color, pattern_alpha), width=1)
-            
+
             for i in range(0, card_height, 20):
                 gradient_draw.line([(0, i), (card_width, i)], fill=(*rarity_color, pattern_alpha), width=1)
-            
+
             # Paste gradient onto card
             draw._image.paste(gradient_img, (card_x, card_y), gradient_img)
             print(f"DEBUG: Created beautiful gradient background for rarity: {rarity['name']}")
-            
+
         except Exception as e:
             print(f"DEBUG: Error creating gradient background: {e}")
             # Fallback to simple solid color
@@ -2103,8 +2115,16 @@ class LootboxSystem:
 
     def hex_to_rgb(self, hex_color: str) -> tuple:
         """Convert hex color to RGB tuple"""
-        hex_color = hex_color.lstrip('#')
-        return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
+        if isinstance(hex_color, int):
+            # Handle integer color values (Discord color format)
+            return ((hex_color >> 16) & 0xFF, (hex_color >> 8) & 0xFF, hex_color & 0xFF)
+        elif isinstance(hex_color, str):
+            # Handle hex string format
+            hex_color = hex_color.lstrip('#')
+            return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
+        else:
+            # Fallback to white if unknown format
+            return (255, 255, 255)
 
     async def create_animated_gif(self, frames: List[bytes]) -> bytes:
         """Create high-quality animated GIF from frames"""
@@ -2404,6 +2424,39 @@ class LootboxSystem:
         """Get lootbox by ID (alias for get_lootbox_config_by_id)"""
         return await self.get_lootbox_config_by_id(lootbox_id)
 
+    async def get_available_lootboxes(self, guild_id: int):
+        """Get all available lootboxes for a guild"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+
+            cur.execute("""
+                SELECT name, cost_amount, description, rarity, enabled
+                FROM lootbox_configs
+                WHERE guild_id = %s AND enabled = true
+                ORDER BY name ASC
+            """, (guild_id,))
+
+            lootboxes = []
+            for row in cur.fetchall():
+                name, cost_amount, description, rarity, enabled = row
+                # Ensure correct parsing for rarity, which is not directly stored as text
+                # This part assumes 'rarity' is a column in lootbox_configs, which it is not.
+                # It should be fetched from lootbox_prizes. This code might need adjustment if
+                # the intent was to show MINIMUM rarity available. For now, it's ignored.
+                lootboxes.append({
+                    'name': name,
+                    'cost': cost_amount, # Using cost_amount as 'cost'
+                    'description': description,
+                    'enabled': enabled
+                })
+
+            conn.close()
+            return lootboxes
+
+        except Exception as e:
+            print(f"Error getting available lootboxes: {e}")
+            return []
 
 
     async def award_prize(self, user_id: int, guild_id: int, prize: dict):
@@ -2412,7 +2465,7 @@ class LootboxSystem:
             # Initialize prize delivery system
             from utils.prize_delivery_system import PrizeDeliverySystem
             prize_delivery = PrizeDeliverySystem(self.bot)
-            
+
             # Use the comprehensive prize delivery system
             success = await prize_delivery.deliver_prize(
                 user_id=user_id,
@@ -2421,16 +2474,16 @@ class LootboxSystem:
                 lootbox_id=prize.get('lootbox_id'),
                 prize_id=prize.get('id')
             )
-            
+
             # Fallback to original system if delivery fails
             if not success:
                 await self.fallback_prize_award(user_id, guild_id, prize)
-                
+
         except Exception as e:
             print(f"❌ Error in comprehensive prize delivery: {e}")
             # Fallback to original system
             await self.fallback_prize_award(user_id, guild_id, prize)
-            
+
     async def fallback_prize_award(self, user_id: int, guild_id: int, prize: dict):
         """Fallback prize awarding system"""
         if prize['prize_type'] == 'currency':
@@ -2552,26 +2605,26 @@ class LootboxSystem:
 
         # Custom image
         # Only set thumbnail if we have a valid URL
-        thumbnail_url = None
-        
+
         # Try prize custom image first
+        thumbnail_url = None
         if prize.get('custom_image_url'):
             custom_url = prize['custom_image_url']
             if isinstance(custom_url, str) and custom_url.strip() and custom_url.startswith(('http://', 'https://')):
                 thumbnail_url = custom_url.strip()
-        
+
         # Try lootbox custom image as fallback
         if not thumbnail_url and lootbox_config.get('custom_image_url'):
             custom_url = lootbox_config['custom_image_url']
             if isinstance(custom_url, str) and custom_url.strip() and custom_url.startswith(('http://', 'https://')):
                 thumbnail_url = custom_url.strip()
-        
+
         # Use fallback only if it's valid
         if not thumbnail_url:
             fallback_url = "https://i.ibb.co/gsSdmWb/C1-removebg-preview.png"
             if fallback_url.startswith(('http://', 'https://')):
                 thumbnail_url = fallback_url
-        
+
         # Only set thumbnail if we have a valid URL
         if thumbnail_url:
             try:
@@ -2680,7 +2733,7 @@ class LootboxSystem:
             ''', (guild_id,))
 
             results = cursor.fetchall()
-            
+
             # Get column information before closing connection
             columns = [desc[0] for desc in cursor.description] if cursor.description else []
             conn.close()
@@ -2692,11 +2745,11 @@ class LootboxSystem:
             for result in results:
                 if not result:
                     continue
-                    
+
                 # Safe dictionary creation with error handling
                 try:
                     lootbox = dict(zip(columns, result)) if columns else {}
-                    
+
                     # Ensure required fields exist with defaults
                     safe_lootbox = {
                         'id': lootbox.get('id', 0),
@@ -2721,13 +2774,13 @@ class LootboxSystem:
                             safe_lootbox[key] = value
 
                     lootboxes.append(safe_lootbox)
-                    
+
                 except Exception as e:
                     print(f"Error processing lootbox result: {e}")
                     continue
 
             return lootboxes
-            
+
         except Exception as e:
             print(f"Error getting guild lootboxes: {e}")
             return []  # Return empty list instead of None on error

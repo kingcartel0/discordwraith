@@ -10,12 +10,16 @@ from typing import Optional
 from .lootbox_system import LootboxSystem
 from .lootbox_views import LootboxOpenView, LootboxManagementView, LootboxHistoryView
 
+# Basic logger for demonstration purposes
+import logging
+logger = logging.getLogger(__name__)
+
 class LootboxCommands:
     def __init__(self, bot):
         self.bot = bot
         self.lootbox_system = LootboxSystem(bot)
 
-    async def lootbox(self, interaction: discord.Interaction, action: str, lootbox_name: Optional[str] = None):
+    async def lootbox(self, interaction: discord.Interaction, action: str, lootbox_name: Optional[str]):
         """Main lootbox command"""
         # IMMEDIATE response to prevent Discord timeout
         try:
@@ -62,10 +66,12 @@ class LootboxCommands:
                 await self.handle_prize_cards(interaction)
             elif action == "delivery":
                 await self.handle_prize_delivery(interaction)
+            elif action == "view_available": # Added action for viewing available lootboxes
+                await self.handle_view_available(interaction)
             else:
                 # Unknown action
                 try:
-                    await interaction.followup.send(f"❌ Unknown action: {action}. Available actions: open, manage, history, list, cards, delivery", ephemeral=True)
+                    await interaction.followup.send(f"❌ Unknown action: {action}. Available actions: open, manage, history, list, cards, delivery, view_available", ephemeral=True)
                 except:
                     pass
         except Exception as e:
@@ -153,7 +159,7 @@ class LootboxCommands:
             except (ValueError, TypeError):
                 cost_currency = str(lootbox_config['cost_currency']).upper()
                 cost_display = f"{str(lootbox_config['cost_amount'])} {cost_currency}"
-            
+
             embed.add_field(
                 name="💰 Cost",
                 value=cost_display,
@@ -334,7 +340,7 @@ class LootboxCommands:
                 cost_display = f"{cost_amount:.8f}"
             except (ValueError, TypeError):
                 cost_display = str(lootbox['cost_amount'])
-            
+
             currency_str = str(lootbox['cost_currency']).upper()
             embed.add_field(
                 name=f"{lootbox['name']}",
@@ -461,6 +467,56 @@ class LootboxCommands:
                 ephemeral=True
             )
 
+    async def handle_view_available(self, interaction: discord.Interaction):
+        """Handle viewing available lootboxes"""
+        try:
+            await interaction.response.defer(ephemeral=True)
+
+            # Get available lootboxes for this guild
+            guild_id = interaction.guild_id
+            available_boxes = await self.lootbox_system.get_available_lootboxes(guild_id)
+
+            if not available_boxes:
+                embed = discord.Embed(
+                    title="📦 No Lootboxes Available",
+                    description="There are currently no lootboxes available in this server.",
+                    color=0xff6b6b
+                )
+                await interaction.followup.send(embed=embed, ephemeral=True)
+                return
+
+            # Create embed showing available lootboxes
+            embed = discord.Embed(
+                title="📦 Available Lootboxes",
+                description="Here are the lootboxes you can open:",
+                color=0x4ecdc4
+            )
+
+            for box in available_boxes:
+                box_name = box.get('name', 'Unknown Box')
+                box_cost = box.get('cost', 0)
+                box_description = box.get('description', 'No description available')
+
+                embed.add_field(
+                    name=f"📦 {box_name}",
+                    value=f"**Cost:** {box_cost} coins\n**Description:** {box_description}",
+                    inline=False
+                )
+
+            await interaction.followup.send(embed=embed, ephemeral=True)
+
+        except Exception as e:
+            logger.error(f"Error viewing available lootboxes: {e}")
+            await interaction.followup.send("❌ An error occurred while viewing lootboxes.", ephemeral=True)
+
+    async def lootbox_admin(self, interaction: discord.Interaction):
+        """Placeholder for potential future admin commands or a main admin panel"""
+        # This function might be used for a more comprehensive admin panel
+        # For now, it's a placeholder. The 'manage' action in /lootbox handles
+        # the main management tasks for bot managers.
+        await interaction.response.send_message("This is the lootbox admin panel. Management options are available via `/lootbox manage`.", ephemeral=True)
+
+
     async def lootbox_prizes(self, interaction: discord.Interaction, lootbox_name: str, action: str,
                            prize_name: Optional[str] = None, rarity: Optional[str] = None,
                            prize_type: Optional[str] = None, prize_data: Optional[str] = None):
@@ -525,11 +581,11 @@ class LootboxCommands:
         try:
             # Add the prize
             prize_id = await self.lootbox_system.add_prize(
-                lootbox_config['id'], 
-                prize_name, 
-                f"A {rarity} prize from {lootbox_config['name']}", 
-                rarity, 
-                prize_type, 
+                lootbox_config['id'],
+                prize_name,
+                f"A {rarity} prize from {lootbox_config['name']}",
+                rarity,
+                prize_type,
                 prize_value
             )
 
@@ -666,11 +722,14 @@ class LootboxCommands:
     async def is_bot_manager(self, user_id: int, guild_id: int) -> bool:
         """Check if user is a bot manager"""
         # Use the main bot manager function for consistency
-        from bot import is_bot_manager as main_is_bot_manager
-
-        # Check main bot manager function first
-        if main_is_bot_manager(user_id):
-            return True
+        # Assuming 'bot' here refers to the main bot instance accessible globally or passed in
+        # If 'bot' is not accessible here, you might need to pass it to the class or use a different mechanism
+        try:
+            from bot import is_bot_manager as main_is_bot_manager
+            if main_is_bot_manager(user_id):
+                return True
+        except ImportError:
+            logger.warning("Could not import 'is_bot_manager' from 'bot'. Checking roles directly.")
 
         # Check for bot manager role
         guild = self.bot.get_guild(guild_id)
@@ -691,9 +750,9 @@ async def setup(bot):
 async def setup_lootbox_commands(bot):
     """Register sophisticated lootbox commands with all subcategories"""
     from .lootbox_system import LootboxSystem
-    
+
     lootbox_system = LootboxSystem(bot)
-    
+
     @bot.tree.command(name="lootbox", description="🎁 Advanced lootbox system with AI artwork, 6 rarity tiers, and quantum probability")
     @app_commands.describe(
         action="Choose what to do with lootboxes",
@@ -708,7 +767,8 @@ async def setup_lootbox_commands(bot):
         app_commands.Choice(name="🎨 Prize Gallery", value="gallery"),
         app_commands.Choice(name="🎴 Prize Cards", value="cards"),
         app_commands.Choice(name="📬 Prize Delivery", value="delivery"),
-        app_commands.Choice(name="🎯 Manage", value="manage")
+        app_commands.Choice(name="🎯 Manage", value="manage"),
+        app_commands.Choice(name="✨ View All Available", value="view_available") # Added choice for the new command
     ])
     async def lootbox_command(interaction: discord.Interaction, action: app_commands.Choice[str], lootbox_name: str = None, amount: int = 1):
         """Advanced lootbox system with sophisticated features"""
