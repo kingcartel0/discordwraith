@@ -11,7 +11,7 @@ import io
 from PIL import Image, ImageDraw, ImageFont
 import random
 import math
-from typing import List
+from typing import List, Optional, Dict
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -186,13 +186,13 @@ class MainCityMonitor:
             return
         self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30))
 
-    async def fetch_weather_data(self, city: dict):
-        """Fetch real weather data from OpenWeatherMap API"""
+    async def fetch_weather_data(self, city: dict) -> Optional[Dict]:
+        """Fetch weather data from API with proper error handling"""
         try:
             if not self.weather_api_key or len(self.weather_api_key) < 10:
+                logger.warning(f"Weather API key not configured for {city['name']}")
                 return None
 
-            await self.create_session()
             coords = city['coords']
             url = "https://api.openweathermap.org/data/2.5/weather"
             params = {
@@ -207,14 +207,15 @@ class MainCityMonitor:
                 async with self.session.get(url, params=params) as response:
                     if response.status == 200:
                         data = await response.json()
-                        return {
-                            'temp': round(data['main']['temp']),
-                            'humidity': data['main']['humidity'],
-                            'description': data['weather'][0]['description'].title(),
-                            'icon': data['weather'][0]['icon']
-                        }
+                        logger.info(f"✅ Fetched weather for {city['name']}: {data.get('weather', [{}])[0].get('description', 'Unknown')}, {data.get('main', {}).get('temp', 0)}°C")
+                        return data
+                    else:
+                        logger.error(f"❌ Weather API returned {response.status} for {city['name']}")
+                        return None
+
         except Exception as e:
-            logger.error(f"Weather API error: {e}")
+            logger.error(f"❌ Weather fetch error for {city['name']}: {e}")
+
         return None
 
     def get_day_period(self, hour):
@@ -403,23 +404,32 @@ class MainCityMonitor:
                 time_str = local_time.strftime("%I:%M %p")
                 date_str = local_time.strftime("%a %b %d")
                 hour = local_time.hour
+                is_day = 6 <= hour < 18
             except Exception as e:
                 logger.error(f"Time calculation error: {e}")
                 time_str = "Unknown"
                 date_str = "Unknown Date"
-                hour = 12
+                is_day = True
 
             # Get weather data
             weather_data = await self.fetch_weather_data(city)
+
+            # Weather info with proper fallbacks
             if weather_data:
-                temp = weather_data['temp']
-                desc = weather_data['description']
-                humidity = weather_data['humidity']
+                main_data = weather_data.get('main', {})
+                weather_list = weather_data.get('weather', [{}])
+                weather_info = weather_list[0] if weather_list else {}
+
+                temp = int(main_data.get('temp', 20))
+                desc = weather_info.get('description', 'Clear').title()
+                humidity = main_data.get('humidity', 50)
+
+                logger.info(f"🌤️ Weather data for {city['name']}: {temp}°C, {desc}, {humidity}% humidity")
             else:
-                # Realistic fallback data based on city and season
-                temp = 15 if city['name'] == 'São Paulo' else 20
-                desc = "Broken Clouds"
-                humidity = 93 if city['name'] == 'São Paulo' else 65
+                temp = 20
+                desc = "Data Unavailable"
+                humidity = 50
+                logger.warning(f"⚠️ No weather data available for {city['name']}, using defaults")
 
             # Create embed exactly like the image
             embed = discord.Embed(
@@ -428,7 +438,7 @@ class MainCityMonitor:
                 timestamp=datetime.now(timezone.utc)
             )
 
-            # Left column with all the info  
+            # Left column with all the info
             time_emoji = self.get_day_period(hour)
             embed.add_field(
                 name=f"{time_emoji} Local Time",
@@ -436,9 +446,11 @@ class MainCityMonitor:
                 inline=True
             )
 
+            # Weather field with proper formatting
+            weather_emoji = "☀️" if is_day else "🌙"
             embed.add_field(
-                name="☀️ Weather",
-                value=f"**{temp}°C • {desc}**\n💧 **{humidity}%**",
+                name="",
+                value=f"{weather_emoji} **Weather**\n**{temp}°C • {desc}**\n💧 **{humidity}%**",
                 inline=True
             )
 
@@ -632,7 +644,7 @@ class MainCityMonitor:
         while True:
             try:
                 current_time = datetime.now(timezone.utc)
-                
+
                 # Check if it's time to rotate city (every 4 minutes)
                 if (current_time - last_rotation_time).total_seconds() >= self.rotation_interval:
                     await self.rotate_city()
@@ -640,10 +652,10 @@ class MainCityMonitor:
                 else:
                     # Just update weather/time data without rotating
                     await self.update_main_embed()
-                
+
                 # Sleep for 2 minutes before next update
                 await asyncio.sleep(self.update_interval)
-                
+
             except Exception as e:
                 logger.error(f"Monitoring error: {e}")
                 await asyncio.sleep(60)  # Wait 1 minute on error
