@@ -24,7 +24,7 @@ async def update_scbot_panel():
 
         # Get the constellation check channel and message
         channel_id = 1383191739010908270
-        message_id = 1403107794302795907
+        message_id = 1403124604498608303  # Current SCBot panel message
 
         channel = bot.get_channel(channel_id)
 
@@ -44,14 +44,14 @@ async def update_scbot_panel():
             embed = discord.Embed(color=0x1e40af)
             embed.add_field(
                 name="CARTEL",
-                value="<:000000:1396940729879756850> **Requirements:**\n\n<:Legatus:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> MUST BE VERIFIED VIA https://discord.com/channels/872042429472178208/1383191739010908270\n> Abide [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+                value="<:000000:1396940729879756850> **Requirements:**\n\n<:Legatus:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> MUST BE VERIFIED VIA https://discord.com/channels/872042429472178208/1383191739010908270\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
                 inline=False
             )
 
             # Create the verification view for the panel
             from utils.sc_verification_views import SCBotVerificationView
             view = SCBotVerificationView()
-            
+
             # Update message with corrected embed and functional view
             await message.edit(embed=embed, view=view)
 
