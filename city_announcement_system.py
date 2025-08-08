@@ -285,8 +285,15 @@ class VerificationAnnouncementSystem:
         """Start the 12-hour verification announcement system with Discord native timestamps"""
         logger.info("🔒 Starting 12-Hour Verification Announcement System")
 
-        # Check if we should send an announcement on startup
-        should_send = await self.should_send_announcement()
+        # Force send announcement immediately on startup
+        logger.info("🚀 Force sending verification announcement on startup")
+        message = await self.send_verification_announcement()
+        if message:
+            await self.store_announcement(message.id)
+            logger.info("✅ Force sent verification announcement with countdown")
+
+        # Check if we should send an announcement on startup (disabled for force send)
+        should_send = False  # Always skip this check since we force send above
         if not should_send:
             # Calculate time remaining until next announcement
             try:
@@ -333,20 +340,13 @@ class VerificationAnnouncementSystem:
                     # Store the announcement in database
                     await self.store_announcement(message.id)
 
-                    # Calculate time until next verification
-                    current_unix = int(time.time())
-                    next_verification_unix = self.get_next_verification_unix()
-                    time_remaining = next_verification_unix - current_unix
+                    # Wait exactly 12 hours (43200 seconds) before next announcement
+                    logger.info("⏰ Waiting exactly 12 hours before next announcement...")
+                    await asyncio.sleep(43200)  # Always wait exactly 12 hours
 
-                    logger.info(f"⏰ Next verification in {time_remaining} seconds")
-
-                    # Wait until verification time
-                    if time_remaining > 0:
-                        await asyncio.sleep(time_remaining)
-
-                    # After countdown ends, force send new announcement immediately
-                    logger.info("🎯 Verification time reached! Sending new announcement...")
-                    # Continue loop to send next announcement (skip should_send check)
+                    # After 12 hours, send new announcement immediately
+                    logger.info("🎯 12 hours reached! Sending new announcement...")
+                    # Continue loop to send next announcement
 
                 else:
                     # If message sending failed, wait and retry
