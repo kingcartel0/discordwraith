@@ -1,10 +1,10 @@
 import discord
-from discord.ext import commands
-from discord import app_commands
-import os
 import asyncio
+import os
 import random
 import string
+import time
+from datetime import datetime, timezone
 from typing import Optional
 from dotenv import load_dotenv
 
@@ -116,38 +116,36 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 if not display_name or display_name.strip() == '':
                     display_name = handle
 
-                enlisted_date = profile_to_use.get('enlisted_date', 'Unknown')
+                enlisted_date_str = profile_to_use.get('enlisted_date', 'Unknown')
                 avatar_url = profile_to_use.get('avatar_url', '')
 
                 print(f"🖼️ Clean display name: {display_name}")
                 print(f"🖼️ Avatar URL: {avatar_url}")
-                print(f"🖼️ Enlisted date: {enlisted_date}")
+                print(f"🖼️ Enlisted date string: {enlisted_date_str}")
 
                 # Convert enlisted date to unix timestamp if available
-                if enlisted_date and enlisted_date != 'Unknown':
+                enlisted_unix = 0
+                if enlisted_date_str and enlisted_date_str != 'Unknown':
                     try:
-                        from datetime import datetime
-                        import re
                         # Try to parse different date formats
-                        if re.match(r'\d{4}-\d{2}-\d{2}', str(enlisted_date)):
-                            dt = datetime.strptime(str(enlisted_date), '%Y-%m-%d')
-                            enlisted_timestamp = int(dt.timestamp())
-                            enlisted_display = f"<t:{enlisted_timestamp}:d>"
-                        elif 'T' in str(enlisted_date):  # ISO format
-                            dt = datetime.fromisoformat(str(enlisted_date).replace('Z', '+00:00'))
-                            enlisted_timestamp = int(dt.timestamp())
-                            enlisted_display = f"<t:{enlisted_timestamp}:d>"
+                        if re.match(r'\d{4}-\d{2}-\d{2}', str(enlisted_date_str)):
+                            dt = datetime.strptime(str(enlisted_date_str), '%Y-%m-%d')
+                            enlisted_unix = int(dt.timestamp())
+                        elif 'T' in str(enlisted_date_str):  # ISO format
+                            dt = datetime.fromisoformat(str(enlisted_date_str).replace('Z', '+00:00'))
+                            enlisted_unix = int(dt.timestamp())
                         else:
-                            enlisted_display = str(enlisted_date)
+                            # Fallback if format is unexpected, use a default timestamp
+                            enlisted_unix = int(datetime(2021, 11, 14).timestamp())
                     except Exception as e:
                         print(f"❌ Date parsing error: {e}")
-                        enlisted_display = "2021-11-14"
+                        enlisted_unix = int(datetime(2021, 11, 14).timestamp())
                 else:
-                    enlisted_display = "2021-11-14"
+                    enlisted_unix = int(datetime(2021, 11, 14).timestamp())
             else:
                 # Fallback if no profile data
                 display_name = handle
-                enlisted_display = "2021-11-14"
+                enlisted_unix = int(datetime(2021, 11, 14).timestamp())
                 avatar_url = ''
                 print(f"❌ Using fallback profile info")
 
@@ -158,8 +156,8 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
             # Create profile confirmation embed with updated structure
             print(f"📋 Creating profile confirmation embed...")
-            
-            # Create title with display name that links to RSI profile  
+
+            # Create title with display name that links to RSI profile
             profile_url = f"https://robertsspaceindustries.com/citizens/{handle}"
             embed = discord.Embed(
                 title=display_name,
@@ -170,15 +168,15 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
             # Add RSI Handle field (inline)
             embed.add_field(
-                name="RSI Handle", 
+                name="RSI Handle",
                 value=handle,
                 inline=True
             )
 
-            # Add Enlisted field (inline)
+            # Add Enlisted field (inline) using Unix timestamp
             embed.add_field(
                 name="Enlisted",
-                value=enlisted_display,
+                value=f"<t:{enlisted_unix}:F>",
                 inline=True
             )
 
@@ -273,7 +271,7 @@ class SCBotVerifyView(discord.ui.View):
             # Step 1: Check for verification code in profile bio
             print(f"🔍 Checking verification code in bio for {self.rsi_handle}...")
             code_found = await sc_verifier.check_profile_biography(self.rsi_handle, self.verification_code)
-            
+
             if not code_found:
                 print(f"❌ Verification code not found in {self.rsi_handle}'s bio")
                 embed = discord.Embed(
@@ -282,13 +280,13 @@ class SCBotVerifyView(discord.ui.View):
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
                 return
-            
+
             print(f"✅ Verification code found in {self.rsi_handle}'s bio")
-            
+
             # Step 2: Get fresh profile data to check organization membership
             print(f"🔍 Getting fresh profile data for organization check...")
             profile_data = await sc_verifier.get_profile_data(self.rsi_handle)
-            
+
             if not profile_data:
                 print(f"❌ Could not fetch profile data for {self.rsi_handle}")
                 embed = discord.Embed(
@@ -297,18 +295,18 @@ class SCBotVerifyView(discord.ui.View):
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
                 return
-            
+
             # Step 3: Check organization membership if configured
             guild_org_settings = verification_db.get_guild_organization(interaction.guild.id)
             if guild_org_settings and guild_org_settings.get('organization'):
                 required_org = guild_org_settings['organization'].lower()
                 print(f"🏢 Required organization: {required_org}")
-                
+
                 user_org = None
                 if profile_data.get('organization'):
                     user_org = profile_data['organization'].get('name', '').lower()
                     print(f"🏢 User's organization: {user_org}")
-                
+
                 if not user_org or required_org not in user_org:
                     print(f"❌ Organization mismatch. Required: {required_org}, User: {user_org}")
                     embed = discord.Embed(
@@ -317,27 +315,27 @@ class SCBotVerifyView(discord.ui.View):
                     )
                     await interaction.followup.send(embed=embed, ephemeral=True)
                     return
-                
+
                 print(f"✅ Organization verification passed: {user_org}")
-            
+
             # Step 4: Apply verification role and set nickname
             guild = interaction.guild
             member = guild.get_member(interaction.user.id)
-            
+
             if member:
                 # Get configured verification role
                 verification_role_id = verification_db.get_guild_verification_role(guild.id)
                 verified_role = None
-                
+
                 if verification_role_id:
                     verified_role = guild.get_role(verification_role_id)
                     print(f"🎭 Using configured verification role: {verified_role.name if verified_role else 'Not found'}")
-                
+
                 # Fallback to default roles if no configured role
                 if not verified_role:
                     verified_role = discord.utils.get(guild.roles, name="Verified") or discord.utils.get(guild.roles, name="Member")
                     print(f"🎭 Using fallback role: {verified_role.name if verified_role else 'None found'}")
-                
+
                 # Add verification role
                 if verified_role:
                     try:
@@ -345,28 +343,28 @@ class SCBotVerifyView(discord.ui.View):
                         print(f"✅ Added {verified_role.name} role to {member}")
                     except Exception as e:
                         print(f"❌ Error adding role: {e}")
-                
+
                 # Set Discord nickname to RSI handle
                 try:
                     await member.edit(nick=self.rsi_handle)
                     print(f"✅ Set nickname to: {self.rsi_handle}")
                 except Exception as e:
                     print(f"❌ Error setting nickname: {e}")
-            
+
             # Step 5: Store successful verification
             verification_db.complete_verification(interaction.user.id, self.rsi_handle)
             print(f"✅ Stored verification completion in database")
-            
+
             # Success embed
             embed = discord.Embed(
                 description="✅ **Verification successful!**\n\nYour Star Citizen account has been linked. You can now remove the verification code from your bio.",
                 color=0x57F287
             )
-            
+
             # Disable buttons
             for item in self.children:
                 item.disabled = True
-            
+
             await interaction.edit_original_response(embed=embed, view=self)
             print(f"✅ Verification completed for {self.rsi_handle} ({interaction.user})")
 
@@ -724,8 +722,26 @@ class SCBotVerifyView(discord.ui.View):
                 )
 
                 # Add profile info field exactly like SCBot with Discord timestamp formatting
-                enlisted_date = profile_data.get('enlisted', 'Unknown') if profile_data else 'Unknown'
-                profile_info = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{self.rsi_handle}     {enlisted_date}"
+                enlisted_date_str = profile_data.get('enlisted', 'Unknown') if profile_data else 'Unknown'
+                enlisted_unix = 0
+                if enlisted_date_str and enlisted_date_str != 'Unknown':
+                    try:
+                        if re.match(r'\d{4}-\d{2}-\d{2}', str(enlisted_date_str)):
+                            dt = datetime.strptime(str(enlisted_date_str), '%Y-%m-%d')
+                            enlisted_unix = int(dt.timestamp())
+                        elif 'T' in str(enlisted_date_str):
+                            dt = datetime.fromisoformat(str(enlisted_date_str).replace('Z', '+00:00'))
+                            enlisted_unix = int(dt.timestamp())
+                        else:
+                            enlisted_unix = int(datetime(2021, 11, 14).timestamp())
+                    except Exception as e:
+                        print(f"❌ Date parsing error: {e}")
+                        enlisted_unix = int(datetime(2021, 11, 14).timestamp())
+                else:
+                    enlisted_unix = int(datetime(2021, 11, 14).timestamp())
+
+
+                profile_info = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{self.rsi_handle}     <t:{enlisted_unix}:F>"
 
                 embed.add_field(name="", value=profile_info, inline=False)
 
