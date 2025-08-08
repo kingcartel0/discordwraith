@@ -312,7 +312,7 @@ class SCBotVerifyView(discord.ui.View):
             if not code_found:
                 print(f"❌ Verification code not found in {self.rsi_handle}'s bio")
                 embed = discord.Embed(
-                    description="The Star Citizen account could not verified.",
+                    description="The Star Citizen account could not be verified.",
                     color=0xff0000
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
@@ -327,7 +327,7 @@ class SCBotVerifyView(discord.ui.View):
             if not profile_data:
                 print(f"❌ Could not fetch profile data for {self.rsi_handle}")
                 embed = discord.Embed(
-                    description="The Star Citizen account could not verified.",
+                    description="The Star Citizen account could not be verified.",
                     color=0xff0000
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
@@ -410,7 +410,7 @@ class SCBotVerifyView(discord.ui.View):
             import traceback
             traceback.print_exc()
             embed = discord.Embed(
-                description="The Star Citizen account could not verified.",
+                description="The Star Citizen account could not be verified.",
                 color=0xff0000
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
@@ -812,7 +812,7 @@ class SCBotVerifyView(discord.ui.View):
             else:
                 # Code not found - SCBot style error
                 embed = discord.Embed(
-                    description="The Star Citizen account could not verified.",
+                    description="The Star Citizen account could not be verified.",
                     color=0xff0000
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
@@ -820,7 +820,7 @@ class SCBotVerifyView(discord.ui.View):
         except Exception as e:
             print(f"SCBot verification error: {e}")
             embed = discord.Embed(
-                description="The Star Citizen account could not verified.",
+                description="The Star Citizen account could not be verified.",
                 color=0xff0000
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
