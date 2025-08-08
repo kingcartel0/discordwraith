@@ -141,7 +141,7 @@ class MainCityMonitor:
         self.weather_api_key = os.getenv('WEATHER_API_KEY') or os.getenv('OPENWEATHER_API_KEY')
         self.database_url = os.getenv('DATABASE_URL')
         self.current_city_index = 18  # Start with Seoul (index 18)
-        self.rotation_interval = 120  # 2 minutes
+        self.rotation_interval = 240  # 4 minutes for city rotation
         self.update_interval = 120    # 2 minutes for weather/time updates
         self.main_message_id = None  # Will be loaded from database
         self.guild_id = 872042429472178208
@@ -568,7 +568,7 @@ class MainCityMonitor:
 
             embed.add_field(
                 name="🔄 Rotation Details",
-                value=f"**Interval:** Every 2 minutes\n**Next City:** {self.cities[(self.current_city_index + 1) % len(self.cities)]['name']}",
+                value=f"**Interval:** Every 4 minutes\n**Next City:** {self.cities[(self.current_city_index + 1) % len(self.cities)]['name']}",
                 inline=True
             )
 
