@@ -449,7 +449,7 @@ class SCBotConfirmView(EnhancedView):
             # Create verify view
             view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
 
-            await interaction.followup.send(embed=embed, view=view)
+            await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
         except Exception as e:
             print(f"SCBot verification error: {e}")
