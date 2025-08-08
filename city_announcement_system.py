@@ -91,29 +91,10 @@ class VerificationAnnouncementSystem:
         return None
 
     def get_next_verification_unix(self):
-        """Get the next verification time as Unix timestamp (every 12 hours at 00:00 and 12:00 UTC)"""
+        """Get the next verification time as Unix timestamp (exactly 12 hours from now)"""
         current_unix = int(time.time())
-
-        # Convert to datetime for calculation
-        current_dt = datetime.fromtimestamp(current_unix, timezone.utc)
-
-        # Define verification times: 00:00 and 12:00 UTC
-        verification_hours = [0, 12]
-
-        # Find the next verification time
-        next_verification_dt = None
-        for hour in verification_hours:
-            candidate = current_dt.replace(hour=hour, minute=0, second=0, microsecond=0)
-            if candidate.timestamp() > current_unix:
-                next_verification_dt = candidate
-                break
-
-        # If no verification today, get the first one tomorrow
-        if next_verification_dt is None:
-            next_verification_dt = current_dt.replace(hour=0, minute=0, second=0, microsecond=0)
-            next_verification_dt = next_verification_dt.replace(day=next_verification_dt.day + 1)
-
-        return int(next_verification_dt.timestamp())
+        # Always 12 hours (43200 seconds) from current time
+        return current_unix + 43200
 
     async def create_verification_announcement(self, message_to_edit=None):
         """Create verification announcement embed with Unix-based countdown"""
