@@ -32,10 +32,13 @@ class SCBotVerificationView(EnhancedView):
         super().__init__(timeout=None)  # Persistent view
 
     @discord.ui.button(label="Connect", style=discord.ButtonStyle.primary, emoji="<:0connect:1403284436996460614>", custom_id="scbot_connect")
-    @safe_button_interaction
     async def connect_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         print(f"🔗 SCBot Connect button clicked by {interaction.user} ({interaction.user.id})")
-        await interaction.response.send_modal(SCBotModal())
+        try:
+            await interaction.response.send_modal(SCBotModal())
+        except Exception as e:
+            print(f"❌ Error sending modal: {e}")
+            await interaction.response.send_message("Error opening verification form. Please try again.", ephemeral=True)
 
 class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
     def __init__(self):
