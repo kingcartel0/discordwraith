@@ -285,15 +285,17 @@ class VerificationAnnouncementSystem:
         """Start the 12-hour verification announcement system with Discord native timestamps"""
         logger.info("🔒 Starting 12-Hour Verification Announcement System")
 
-        # Force send announcement immediately on startup
-        logger.info("🚀 Force sending verification announcement on startup")
-        message = await self.send_verification_announcement()
-        if message:
-            await self.store_announcement(message.id)
-            logger.info("✅ Force sent verification announcement with countdown")
-
-        # Check if we should send an announcement on startup (disabled for force send)
-        should_send = False  # Always skip this check since we force send above
+        # Check if we should send an announcement on startup
+        should_send = await self.should_send_announcement()
+        
+        if should_send:
+            logger.info("🚀 Sending verification announcement (12+ hours since last)")
+            message = await self.send_verification_announcement()
+            if message:
+                await self.store_announcement(message.id)
+                logger.info("✅ Sent verification announcement with countdown")
+        else:
+            logger.info("⏸️ Skipping announcement - sent recently")
         if not should_send:
             # Calculate time remaining until next announcement
             try:
