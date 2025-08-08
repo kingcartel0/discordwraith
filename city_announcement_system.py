@@ -152,7 +152,7 @@ class GiveawayView(ui.View):
             # Discord Profile Nameplates embed
             discord_nameplate_embed = discord.Embed(
                 title="🎭 Discord Profile Nameplates",
-                description="**2x exclusive nameplates given away**\nBonsai + Starfall Tides Profile Nameplates",
+                description="**2x exclusive Discord nameplates given away**\nCustomizable name displays for your Discord profile",
                 color=0x5865f2
             )
             
@@ -164,7 +164,7 @@ class GiveawayView(ui.View):
                 
             discord_nameplate_embed.add_field(
                 name="Items Details",
-                value="• 1x Bonsai Profile Nameplate (Rare)\n• 1x Starfall Tides Profile Nameplate (Rare)\n• Exclusive cosmetic items for Discord profiles",
+                value="• 2x Discord Profile Nameplates\n• Customizable username displays\n• Premium Discord cosmetic items",
                 inline=False
             )
             discord_nameplate_embed.add_field(
