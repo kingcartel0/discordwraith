@@ -1,9 +1,12 @@
 import discord
+from discord.ext import commands
+from discord import app_commands
 import asyncio
 import os
 import random
 import string
 import time
+import re
 from datetime import datetime, timezone
 from typing import Optional
 from dotenv import load_dotenv
