@@ -866,6 +866,56 @@ async def send_verification(interaction: discord.Interaction, channel_id: str):
     except Exception as e:
         await interaction.followup.send(f"❌ Error: {str(e)}", ephemeral=True)
 
+# Edit existing SCBot-style verification message command
+@bot.tree.command(name="edit_verification", description="Edit existing SCBot-style verification message")
+@app_commands.describe(
+    channel_id="Channel ID containing the message",
+    message_id="Message ID to edit"
+)
+async def edit_verification(interaction: discord.Interaction, channel_id: str, message_id: str):
+    """Edit existing SCBot-style verification message"""
+    # Check permissions
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ You need administrator permissions to use this command.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+
+    try:
+        channel = bot.get_channel(int(channel_id))
+        if not channel:
+            await interaction.followup.send("❌ Channel not found.", ephemeral=True)
+            return
+
+        message = await channel.fetch_message(int(message_id))
+        if not message:
+            await interaction.followup.send("❌ Message not found.", ephemeral=True)
+            return
+
+        # Create updated SCBot-style verification embed with corrected text
+        embed = discord.Embed(color=0x5865F2)  # Discord blurple
+        embed.add_field(
+            name="CARTEL",
+            value="<:000000:1396940729879756850> ## Requirements:\n\n<:Legatus:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> MUST BE VERIFIED VIA https://discord.com/channels/872042429472178208/1383191739010908270\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+            inline=False
+        )
+        # Set the big image as specified
+        embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
+        # Set the thumbnail as specified
+        embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
+
+        # Edit with persistent verification button
+        view = SCBotVerificationView()
+        await message.edit(embed=embed, view=view)
+        
+        channel_name = getattr(channel, 'mention', f"#{getattr(channel, 'name', 'unknown')}")
+        await interaction.followup.send(f"✅ SCBot verification message updated in {channel_name}", ephemeral=True)
+
+    except ValueError:
+        await interaction.followup.send("❌ Invalid channel or message ID format.", ephemeral=True)
+    except Exception as e:
+        await interaction.followup.send(f"❌ Error: {str(e)}", ephemeral=True)
+
 # Lootbox system with all subcommands working
 @bot.tree.command(name="lootbox", description="🎁 Advanced lootbox system")
 @app_commands.describe(
