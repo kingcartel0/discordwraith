@@ -99,13 +99,21 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                         print(f"📋 API Response: {api_data}")
                         if api_data.get('success') and api_data.get('data'):
                             data = api_data['data']['profile']
+                            # Extract location and fluency from the API response
+                            location_data = data.get('location', {})
+                            fluency_data = data.get('fluency', [])
+                            
                             real_profile_data = {
                                 'display_name': data.get('display', handle),
                                 'handle': data.get('handle', handle),
                                 'avatar_url': data.get('image'),
                                 'enlisted_date': data.get('enlisted'),
-                                'verified': data.get('verified', False)
+                                'verified': data.get('verified', False),
+                                'location': location_data,
+                                'fluency': fluency_data
                             }
+                            print(f"🌍 Location data from API: {location_data}")
+                            print(f"🗣️ Fluency data from API: {fluency_data}")
                             print(f"✅ Got API data: {real_profile_data}")
                 except Exception as e:
                     print(f"❌ API error: {e}")
@@ -203,13 +211,13 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             )
 
             # Extract location and language info from the profile data
-            location_info = ""
-            language_info = ""
+            location_info = "N/A"
+            language_info = "N/A"
             
             if profile_to_use:
                 # Get location information
                 location = profile_to_use.get('location', {})
-                if location:
+                if location and isinstance(location, dict):
                     country = location.get('country', '')
                     region = location.get('region', '')
                     if country and region:
@@ -219,19 +227,19 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 
                 # Get language information
                 fluency = profile_to_use.get('fluency', [])
-                if fluency:
-                    language_info = ", ".join(fluency)
+                if fluency and isinstance(fluency, list) and len(fluency) > 0:
+                    # Filter out empty strings and join
+                    valid_languages = [lang for lang in fluency if lang and lang.strip()]
+                    if valid_languages:
+                        language_info = ", ".join(valid_languages)
             
             # Add enhanced profile info with @ symbol, location, and language
             profile_lines = [
                 f"**RSI Handle:** @{handle}",
-                f"**Enlisted:** <t:{enlisted_unix}:D>"
+                f"**Enlisted:** <t:{enlisted_unix}:D>",
+                f"**Location:** {location_info}",
+                f"**Language:** {language_info}"
             ]
-            
-            if location_info:
-                profile_lines.append(f"**Location:** {location_info}")
-            if language_info:
-                profile_lines.append(f"**Language:** {language_info}")
             
             embed.add_field(
                 name="Profile Information",
@@ -239,7 +247,10 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 inline=False
             )
 
-            # RSI profile pictures removed per user request
+            # Add RSI profile picture thumbnail for profile confirmation embed only
+            if avatar_url:
+                embed.set_thumbnail(url=avatar_url)
+                print(f"✅ Set profile thumbnail: {avatar_url}")
 
             print(f"✅ Profile confirmation embed created with display_name: {display_name}")
 
