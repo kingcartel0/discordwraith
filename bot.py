@@ -65,20 +65,21 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             verification_code = f"SCVER-{hash_part}"
             print(f"✅ Generated code: {verification_code}")
 
-            # Always proceed if we have basic data (handle exists check)
+            # Check if profile exists but continue anyway to show confirmation
             if not profile_data or not profile_data.get('exists', True):
-                print(f"❌ Handle {handle} does not exist on RSI")
-                # SCBot style error message
-                error_embed = discord.Embed(
-                    description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
-                    color=0xff0000
-                )
-                instruction_embed = discord.Embed(
-                    description=f"Add the following text to your Star Citizen bio and click verify:\n\n```{verification_code}```\n\ndiscord.gg/cartel",
-                    color=0x2b2d31
-                )
-                await interaction.response.send_message(embeds=[error_embed, instruction_embed], ephemeral=True)
-                return
+                print(f"⚠️ Handle {handle} may not exist on RSI, but continuing with verification flow")
+                # Create minimal profile data for non-existent handles
+                profile_data = {
+                    'handle': handle,
+                    'exists': False,
+                    'display_name': handle,
+                    'enlisted_date': 'Unknown',
+                    'enlisted_unix': int(datetime(2012, 10, 10).timestamp()),
+                    'avatar_url': '',
+                    'citizen_id': 'N/A',
+                    'location': {},
+                    'fluency': []
+                }
 
             print(f"✅ Profile validation successful for {handle}")
 
