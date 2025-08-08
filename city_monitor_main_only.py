@@ -138,7 +138,7 @@ class MainCityMonitor:
     def __init__(self, bot):
         self.bot = bot
         self.session = None
-        self.weather_api_key = os.getenv('WEATHER_API_KEY') or os.getenv('OPENWEATHER_API_KEY')
+        self.weather_api_key = os.getenv('OPENWEATHER_API_KEY') or os.getenv('WEATHER_API_KEY')
         self.database_url = os.getenv('DATABASE_URL')
         self.current_city_index = 18  # Start with Seoul (index 18)
         self.rotation_interval = 240  # 4 minutes for city rotation
