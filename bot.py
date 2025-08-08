@@ -810,20 +810,73 @@ class SCBotVerifyView(discord.ui.View):
                 await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 
             else:
-                # Code not found - SCBot style error
-                embed = discord.Embed(
+                # Code not found - Send red error embed first, then profile embed
+                error_embed = discord.Embed(
                     description="The Star Citizen account could not be verified.",
                     color=0xff0000
                 )
-                await interaction.followup.send(embed=embed, ephemeral=True)
+                
+                # Get profile data for the profile embed
+                profile_data = await sc_verifier.get_profile_data(self.rsi_handle)
+                
+                # Create profile embed exactly like successful verification
+                profile_embed = discord.Embed(
+                    description="Add the following text to your Star Citizen bio and click verify:",
+                    color=0x2b2d31
+                )
+                
+                # Add verification code field
+                profile_embed.add_field(
+                    name="",
+                    value=f"```{self.verification_code}```\n\ndiscord.gg/cartel",
+                    inline=False
+                )
+                
+                # Set profile image if available
+                if profile_data and 'avatar_url' in profile_data:
+                    profile_embed.set_thumbnail(url=profile_data['avatar_url'])
+                else:
+                    # Use a default Star Citizen avatar
+                    profile_embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/872042429472178208/1383191739010908270/star_citizen_avatar.png")
+                
+                # Create verify button view
+                view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
+                
+                # Send error embed first, then profile embed with view
+                await interaction.followup.send(embed=error_embed, ephemeral=True)
+                await interaction.followup.send(embed=profile_embed, view=view, ephemeral=True)
 
         except Exception as e:
             print(f"SCBot verification error: {e}")
-            embed = discord.Embed(
+            
+            # Send red error embed first, then profile embed with retry option
+            error_embed = discord.Embed(
                 description="The Star Citizen account could not be verified.",
                 color=0xff0000
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+            # Create profile embed for retry
+            profile_embed = discord.Embed(
+                description="Add the following text to your Star Citizen bio and click verify:",
+                color=0x2b2d31
+            )
+            
+            # Add verification code field
+            profile_embed.add_field(
+                name="",
+                value=f"```{self.verification_code}```\n\ndiscord.gg/cartel",
+                inline=False
+            )
+            
+            # Use default Star Citizen avatar for errors
+            profile_embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/872042429472178208/1383191739010908270/star_citizen_avatar.png")
+            
+            # Create verify button view for retry
+            view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
+            
+            # Send error embed first, then profile embed with view
+            await interaction.followup.send(embed=error_embed, ephemeral=True)
+            await interaction.followup.send(embed=profile_embed, view=view, ephemeral=True)
 
     async def on_timeout(self):
         for item in self.children:
