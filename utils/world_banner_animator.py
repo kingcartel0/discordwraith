@@ -55,18 +55,13 @@ class WorldBannerAnimator:
                         image_data = await response.read()
                         print(f"📥 Downloaded {len(image_data)} bytes")
                         image = Image.open(io.BytesIO(image_data))
+                        if image.mode != 'RGBA':
+                            image = image.convert('RGBA')
                         print(f"🖼️ Image size: {image.size}")
                         return image
                     else:
                         print(f"❌ Failed to download: HTTP {response.status}")
                         return None
-        except Exception as e:
-            print(f"❌ Error downloading base image: {e}")
-            return None)
-                        img = Image.open(io.BytesIO(image_data))
-                        if img.mode != 'RGBA':
-                            img = img.convert('RGBA')
-                        return img
         except Exception as e:
             print(f"❌ Error downloading base image: {e}")
             return None
