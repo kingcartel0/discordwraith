@@ -1,4 +1,3 @@
-
 #!/usr/bin/env python3
 """
 Force update existing SCBot panel with error handling and UEE Citizen Record display
@@ -68,7 +67,7 @@ class UpdatedSCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Get display name and UEE Citizen Record from profile data
             display_name = profile_data.get('display_name', handle)
             citizen_id = profile_data.get('citizen_id', 'N/A')
-            
+
             # Format display name with UEE Citizen Record in Mathematical Monospace
             if citizen_id and citizen_id != 'N/A':
                 # Convert regular numbers to Mathematical Monospace
@@ -79,7 +78,7 @@ class UpdatedSCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 formatted_display_name = f"{display_name} ({monospace_id})"
             else:
                 formatted_display_name = f"{display_name} (𝙽/𝙰)"
-            
+
             print(f"🖼️ Clean display name: {display_name}")
             print(f"🆔 UEE Citizen Record: {citizen_id}")
             print(f"🖼️ Formatted display name: {formatted_display_name}")
@@ -123,7 +122,7 @@ class UpdatedSCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             print(f"Error in SCBot modal submit: {e}")
             try:
                 error_embed = discord.Embed(
-                    title=f"<:0warning:1403284666831736842> Verification Error", 
+                    title=f"<:0warning:1403284666831736842> Verification Error",
                     description="An error occurred during verification. Please try again.",
                     color=0xff0000
                 )
@@ -145,11 +144,11 @@ class UpdatedSCBotVerifyView(discord.ui.View):
     @discord.ui.button(label='Yes', style=discord.ButtonStyle.success, custom_id='scbot_verify_yes', emoji='<:0check:1403284094175150092>')
     async def verify_yes(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.defer(ephemeral=True)
-        
+
         try:
             # Perform verification check
             is_verified = await sc_verifier.check_verification(self.handle, self.verification_code)
-            
+
             if is_verified:
                 success_embed = discord.Embed(
                     title="✅ Verification Successful",
@@ -164,7 +163,7 @@ class UpdatedSCBotVerifyView(discord.ui.View):
                     color=0xffaa00
                 )
                 await interaction.followup.send(embed=retry_embed, ephemeral=True)
-                
+
         except Exception as e:
             print(f"Error in verification: {e}")
             error_embed = discord.Embed(
@@ -198,25 +197,25 @@ class UpdatedSCBotVerificationView(discord.ui.View):
 
 async def force_update_scbot_panel():
     """Force update the existing SCBot panel with error handling"""
-    
+
     # Get bot token
     bot_token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
     if not bot_token:
         print("❌ No Discord token found")
         return
-    
+
     # Configure intents
     intents = discord.Intents.default()
     intents.message_content = True
     intents.guilds = True
-    
+
     # Initialize bot
     bot = discord.Client(intents=intents)
-    
+
     @bot.event
     async def on_ready():
         print(f"🤖 Connected as {bot.user}")
-        
+
         try:
             # Get guild
             guild = bot.get_guild(GUILD_ID)
@@ -224,14 +223,14 @@ async def force_update_scbot_panel():
                 print(f"❌ Guild {GUILD_ID} not found")
                 await bot.close()
                 return
-            
+
             # Get channel
             channel = guild.get_channel(CHANNEL_ID)
             if not channel:
                 print(f"❌ Channel {CHANNEL_ID} not found")
                 await bot.close()
                 return
-            
+
             # Get message
             try:
                 message = await channel.fetch_message(MESSAGE_ID)
@@ -240,7 +239,7 @@ async def force_update_scbot_panel():
                 print(f"❌ Message {MESSAGE_ID} not found")
                 await bot.close()
                 return
-            
+
             # Create updated SCBot-style verification embed
             embed = discord.Embed(color=0x1e40af)
             embed.add_field(
@@ -248,21 +247,21 @@ async def force_update_scbot_panel():
                 value="Exploration.",
                 inline=False
             )
-            
+
             # Update with new verification view that includes error handling
             view = UpdatedSCBotVerificationView()
             await message.edit(embed=embed, view=view)
-            
+
             print(f"✅ Successfully updated SCBot verification panel {MESSAGE_ID}")
             print(f"📝 Added error handling for invalid RSI profiles")
             print(f"📝 Added UEE Citizen Record display in Mathematical Monospace")
             print(f"🔗 Message link: https://discord.com/channels/{GUILD_ID}/{CHANNEL_ID}/{MESSAGE_ID}")
-            
+
         except Exception as e:
             print(f"❌ Error updating message: {e}")
-        
+
         await bot.close()
-    
+
     # Start bot
     try:
         await bot.start(bot_token)
