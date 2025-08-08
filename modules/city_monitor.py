@@ -287,10 +287,11 @@ class CityMonitorModule:
             desc = "Data Unavailable"
             humidity = 50
 
-        # Clean embed with just city data
+        # Clean embed with just city data - bright yellow for day, steel blue for night
+        embed_color = 0xFFD700 if is_day else 0x4F5D6B  # Bright yellow (#FFD700) for day, steel blue (#4F5D6B) for night
         embed = discord.Embed(
             title=f"{city['flag_emoji']} **{city['name']}**",
-            color=0xFFD700 if is_day else 0x4F5D6B
+            color=embed_color
         )
 
         # Set server icon as thumbnail and animated world banner as main image

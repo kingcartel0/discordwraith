@@ -442,10 +442,11 @@ class MainCityMonitor:
                 humidity = 50
                 logger.warning(f"⚠️ No weather data available for {city['name']}, using defaults")
 
-            # Create embed exactly like the image
+            # Create embed with dynamic color based on day/night
+            embed_color = 0xFFD700 if is_day else 0x4F5D6B  # Bright yellow for day, steel blue for night
             embed = discord.Embed(
                 title=f"{city['flag_emoji']} {city['name']}",
-                color=0x2f3136,  # Dark Discord color
+                color=embed_color,
                 timestamp=datetime.now(timezone.utc)
             )
 
