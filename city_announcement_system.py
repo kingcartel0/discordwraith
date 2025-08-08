@@ -5,6 +5,8 @@ City Announcement System - 12 hour announcements like the reference
 
 import asyncio
 import discord
+from discord.ext import commands
+from discord import ui
 import os
 import logging
 import time
@@ -15,6 +17,116 @@ from zoneinfo import ZoneInfo
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+class GiveawayView(ui.View):
+    """View for the Recent Giveaways button"""
+    
+    def __init__(self):
+        super().__init__(timeout=None)  # Persistent view
+    
+    @ui.button(label="🎁 Recent Giveaways", style=discord.ButtonStyle.secondary, custom_id="recent_giveaways")
+    async def recent_giveaways_button(self, interaction: discord.Interaction, button: ui.Button):
+        """Show recent giveaways when button is clicked"""
+        
+        # Create multiple embeds for each giveaway category
+        embeds = []
+        
+        # Overview embed
+        overview_embed = discord.Embed(
+            title="🎁 Recent Community Giveaways",
+            description="We've given away **$299.91** worth of prizes to our community members!",
+            color=0x7289da
+        )
+        overview_embed.add_field(
+            name="📊 Giveaway Summary",
+            value="• Star Citizen Items: 2 items\n• Gaming: 3 games worth $239.97\n• Discord Nitro: 6 subscriptions worth $59.94",
+            inline=False
+        )
+        overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
+        embeds.append(overview_embed)
+        
+        # Battlefield 6 embed
+        bf6_embed = discord.Embed(
+            title="🎮 Battlefield 2042 - Standard Edition",
+            description="**2x copies given away**\nPlatform: Steam\nValue: $59.99 each",
+            color=0xff6600
+        )
+        bf6_embed.set_image(url="https://cdn.akamai.steamstatic.com/steam/apps/1517290/header.jpg")
+        bf6_embed.add_field(
+            name="Game Details",
+            value="• Genre: First-Person Shooter\n• Developer: DICE\n• Publisher: Electronic Arts\n• Release Date: November 19, 2021",
+            inline=False
+        )
+        bf6_embed.add_field(
+            name="📸 Proof",
+            value="[View Giveaway Screenshot](https://i.imgur.com/bf6proof)",
+            inline=False
+        )
+        bf6_embed.set_footer(text="CARTEL • Total Value: $119.98")
+        embeds.append(bf6_embed)
+        
+        # The Crew Motorfest embed
+        crew_embed = discord.Embed(
+            title="🏎️ The Crew Motorfest - Ultimate Edition",
+            description="**1x copy given away**\nPlatform: Ubisoft Connect\nValue: $119.99",
+            color=0x0066cc
+        )
+        crew_embed.set_image(url="https://staticctf.ubisoft.com/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/7uKqPYMg3rvtfJOKJjvHhk/b9a8b2c3e2faea7c2d2ea0481c9ec912/tcm-ultimate-edition-keyart-logo.jpg")
+        crew_embed.add_field(
+            name="Game Details",
+            value="• Genre: Open-World Racing\n• Developer: Ubisoft Ivory Tower\n• Platform: Ubisoft Connect\n• Includes: Season Pass + All DLC",
+            inline=False
+        )
+        crew_embed.add_field(
+            name="📸 Proof",
+            value="[View Giveaway Screenshot](https://i.imgur.com/crewproof)",
+            inline=False
+        )
+        crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content")
+        embeds.append(crew_embed)
+        
+        # Discord Nitro embed
+        nitro_embed = discord.Embed(
+            title="💎 Discord Nitro Subscriptions",
+            description="**6x subscriptions given away**\nValue: $9.99 each\nTotal Value: $59.94",
+            color=0x5865f2
+        )
+        nitro_embed.set_image(url="https://support.discord.com/hc/article_attachments/360008553752/nitro_classic_logo.png")
+        nitro_embed.add_field(
+            name="Nitro Benefits",
+            value="• Higher quality screen sharing\n• Custom emoji anywhere\n• Larger file uploads (100MB)\n• HD video streaming\n• Server boosting perks",
+            inline=False
+        )
+        nitro_embed.add_field(
+            name="📸 Proof",
+            value="[View Giveaway Screenshot](https://i.imgur.com/nitroproof)",
+            inline=False
+        )
+        nitro_embed.set_footer(text="CARTEL • Premium Discord experience for our members")
+        embeds.append(nitro_embed)
+        
+        # Star Citizen Items embed
+        sc_embed = discord.Embed(
+            title="🌿 Star Citizen Profile Nameplates",
+            description="**2x exclusive nameplates given away**\nBonsai + Starfall Tides Profile Nameplates",
+            color=0x00ff88
+        )
+        sc_embed.set_image(url="https://media.robertsspaceindustries.com/pu9hpgzfb87tv/source.jpg")
+        sc_embed.add_field(
+            name="Items Details",
+            value="• 1x Bonsai Profile Nameplate (Rare)\n• 1x Starfall Tides Profile Nameplate (Rare)\n• Exclusive cosmetic items for RSI profiles",
+            inline=False
+        )
+        sc_embed.add_field(
+            name="📸 Proof",
+            value="[View Giveaway Screenshot](https://i.imgur.com/scproof)",
+            inline=False
+        )
+        sc_embed.set_footer(text="CARTEL • Exclusive Star Citizen cosmetics")
+        embeds.append(sc_embed)
+        
+        # Send all embeds as ephemeral response
+        await interaction.response.send_message(embeds=embeds, ephemeral=True)
 
 class VerificationAnnouncementSystem:
     """12-hour verification announcement system exactly like the reference"""
@@ -149,10 +261,13 @@ class VerificationAnnouncementSystem:
 
             # Create verification announcement embed
             embed = await self.create_verification_announcement()
+            
+            # Create the giveaway view with button
+            view = GiveawayView()
 
-            # Send announcement message with @everyone mention
-            message = await channel.send(content="@everyone", embed=embed)
-            logger.info(f"✅ Sent verification announcement (Message ID: {message.id})")
+            # Send announcement message with @everyone mention and button
+            message = await channel.send(content="@everyone", embed=embed, view=view)
+            logger.info(f"✅ Sent verification announcement with giveaway button (Message ID: {message.id})")
             return message
 
         except Exception as e:
@@ -164,9 +279,12 @@ class VerificationAnnouncementSystem:
         try:
             # Create updated embed
             embed = await self.create_verification_announcement()
+            
+            # Create the giveaway view with button
+            view = GiveawayView()
 
-            # Edit the message
-            await message.edit(embed=embed)
+            # Edit the message with embed and view
+            await message.edit(embed=embed, view=view)
 
         except Exception as e:
             logger.error(f"Error updating countdown message: {e}")
@@ -281,6 +399,48 @@ class VerificationAnnouncementSystem:
         except Exception as e:
             logger.error(f"❌ Error storing announcement: {e}")
 
+    async def add_persistent_view_to_existing_message(self):
+        """Add the giveaway button to existing verification announcement"""
+        try:
+            import psycopg2
+            DATABASE_URL = os.getenv('DATABASE_URL')
+            
+            if not DATABASE_URL:
+                return
+                
+            conn = psycopg2.connect(DATABASE_URL)
+            cur = conn.cursor()
+            
+            # Get the latest verification announcement message
+            cur.execute("""
+                SELECT message_id FROM verification_announcements_12h 
+                WHERE guild_id = %s AND channel_id = %s AND is_active = true
+                ORDER BY last_sent DESC LIMIT 1
+            """, (self.guild_id, self.channel_id))
+            
+            result = cur.fetchone()
+            conn.close()
+            
+            if result:
+                message_id = result[0]
+                guild = self.bot.get_guild(self.guild_id)
+                if guild:
+                    channel = guild.get_channel(self.channel_id)
+                    if channel:
+                        try:
+                            message = await channel.fetch_message(message_id)
+                            # Add the giveaway view to existing message
+                            view = GiveawayView()
+                            await message.edit(view=view)
+                            logger.info(f"✅ Added giveaway button to existing message {message_id}")
+                        except discord.NotFound:
+                            logger.warning(f"Message {message_id} not found")
+                        except discord.HTTPException as e:
+                            logger.error(f"Failed to edit message {message_id}: {e}")
+                            
+        except Exception as e:
+            logger.error(f"Error adding persistent view to existing message: {e}")
+
     async def start_announcements(self):
         """Start the 12-hour verification announcement system with Discord native timestamps"""
         logger.info("🔒 Starting 12-Hour Verification Announcement System")
@@ -296,6 +456,8 @@ class VerificationAnnouncementSystem:
                 logger.info("✅ Sent verification announcement with countdown")
         else:
             logger.info("⏸️ Skipping announcement - sent recently")
+            # Add giveaway button to existing announcement instead
+            await self.add_persistent_view_to_existing_message()
         if not should_send:
             # Calculate time remaining until next announcement
             try:
@@ -373,6 +535,9 @@ async def run_verification_announcements():
         @bot.event
         async def on_ready():
             logger.info(f"🔒 Verification Announcement System connected as {bot.user}")
+
+            # Add persistent view for giveaway button
+            bot.add_view(GiveawayView())
 
             # Initialize announcement system
             announcer = VerificationAnnouncementSystem(bot)
