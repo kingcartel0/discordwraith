@@ -291,8 +291,8 @@ class MainCityMonitor:
                 logger.warning("❌ No server icon found")
             
             # Set custom world image as the main banner
-            embed.set_image(url="https://i.ibb.co/LzLg3fYX/0worlddawgf.jpg")
-            logger.info("✅ Set custom world image as main banner: https://i.ibb.co/LzLg3fYX/0worlddawgf.jpg")
+            embed.set_image(url="https://i.ibb.co/KxrZHgV9/0worldmap.jpg")
+            logger.info("✅ Set custom world image as main banner: https://i.ibb.co/KxrZHgV9/0worldmap.jpg")
             
             # Footer exactly like the image
             city_number = self.current_city_index + 1
