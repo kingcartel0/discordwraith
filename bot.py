@@ -11,6 +11,9 @@ from datetime import datetime, timezone
 from typing import Optional
 from dotenv import load_dotenv
 
+# Import interaction fixes
+from utils.interaction_fixes import safe_button_interaction, safe_defer_interaction, safe_send_response, EnhancedView
+
 # Import all the working systems
 from utils.working_sc_verification import WorkingSCVerifier, VerificationDatabase
 from utils.lootbox_system import LootboxSystem
@@ -24,11 +27,12 @@ from utils.crypto_gifting_views import GiftConfirmationView
 from utils.crypto_gift_drop_views import GiftDropClaimView
 
 # SCBot verification system
-class SCBotVerificationView(discord.ui.View):
+class SCBotVerificationView(EnhancedView):
     def __init__(self):
         super().__init__(timeout=None)  # Persistent view
 
     @discord.ui.button(label="Connect", style=discord.ButtonStyle.primary, emoji="<:0connect:1403284436996460614>", custom_id="scbot_connect")
+    @safe_button_interaction
     async def connect_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         print(f"🔗 SCBot Connect button clicked by {interaction.user} ({interaction.user.id})")
         await interaction.response.send_modal(SCBotModal())
@@ -408,7 +412,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             await interaction.followup.send(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
 
 
-class SCBotConfirmView(discord.ui.View):
+class SCBotConfirmView(EnhancedView):
     def __init__(self, rsi_handle: str, verification_code: str, user_id: int):
         super().__init__(timeout=300)
         self.rsi_handle = rsi_handle
@@ -416,12 +420,11 @@ class SCBotConfirmView(discord.ui.View):
         self.user_id = user_id
 
     @discord.ui.button(label="Yes", style=discord.ButtonStyle.success, emoji="<:0check:1403284094175150092>")
+    @safe_button_interaction
     async def confirm_yes(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
-            await interaction.response.send_message("This verification is not for you.", ephemeral=True)
+            await safe_send_response(interaction, "This verification is not for you.", ephemeral=True)
             return
-
-        await interaction.response.defer(ephemeral=True)
 
         # Create verification instructions embed exactly like SCBot
         embed = discord.Embed(
@@ -435,12 +438,11 @@ class SCBotConfirmView(discord.ui.View):
         await interaction.edit_original_response(embed=embed, view=view)
 
     @discord.ui.button(label="No", style=discord.ButtonStyle.danger, emoji="<:0x:1403284159987974205>")
+    @safe_button_interaction
     async def confirm_no(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
-            await interaction.response.send_message("This verification is not for you.", ephemeral=True)
+            await safe_send_response(interaction, "This verification is not for you.", ephemeral=True)
             return
-
-        await interaction.response.defer(ephemeral=True)
 
         embed = discord.Embed(
             description="Verification cancelled.",
@@ -453,7 +455,7 @@ class SCBotConfirmView(discord.ui.View):
 
         await interaction.edit_original_response(embed=embed, view=self)
 
-class SCBotVerifyView(discord.ui.View):
+class SCBotVerifyView(EnhancedView):
     def __init__(self, rsi_handle: str, verification_code: str, user_id: int):
         super().__init__(timeout=600)  # 10 minute timeout
         self.rsi_handle = rsi_handle
@@ -461,12 +463,11 @@ class SCBotVerifyView(discord.ui.View):
         self.user_id = user_id
 
     @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary, emoji="<:0btn:1403283903648764001>")
+    @safe_button_interaction
     async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
-            await interaction.response.send_message("This verification is not for you.", ephemeral=True)
+            await safe_send_response(interaction, "This verification is not for you.", ephemeral=True)
             return
-
-        await interaction.response.defer(ephemeral=True)
 
         try:
             # Step 1: Check for verification code in profile bio
@@ -728,7 +729,7 @@ async def verify_sc(interaction: discord.Interaction, rsi_handle: str):
 # Remove duplicate theme command - using add-animation-theme below
 
 # Working Verification View with proper error handling
-class WorkingVerificationView(discord.ui.View):
+class WorkingVerificationView(EnhancedView):
     def __init__(self, rsi_handle: str, verification_code: str, user_id: int):
         super().__init__(timeout=600)  # 10 minute timeout
         self.rsi_handle = rsi_handle
@@ -736,13 +737,12 @@ class WorkingVerificationView(discord.ui.View):
         self.user_id = user_id
 
     @discord.ui.button(label="Complete Verification", style=discord.ButtonStyle.green, emoji="✅")
+    @safe_button_interaction
     async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         # Only allow the original user to verify
         if interaction.user.id != self.user_id:
-            await interaction.response.send_message("❌ This verification is not for you.", ephemeral=True)
+            await safe_send_response(interaction, "❌ This verification is not for you.", ephemeral=True)
             return
-
-        await interaction.response.defer()
 
         try:
             # Check if verification code is in RSI profile
@@ -802,7 +802,7 @@ class WorkingVerificationView(discord.ui.View):
                 item.disabled = True
 
 
-class VerificationStepView(discord.ui.View):
+class VerificationStepView(EnhancedView):
     def __init__(self, handle: str, verification_code: str, user_id: int):
         super().__init__(timeout=300)  # 5 minutes
         self.handle = handle
@@ -810,8 +810,8 @@ class VerificationStepView(discord.ui.View):
         self.user_id = user_id
 
     @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary)
+    @safe_button_interaction
     async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.defer(ephemeral=True)
 
         try:
             from utils.working_sc_verification import WorkingSCVerifier
@@ -863,7 +863,7 @@ class VerificationStepView(discord.ui.View):
             await interaction.followup.send(embed=embed, ephemeral=True)
             print(f"Verification error: {e}")
 
-class ProfileConfirmationView(discord.ui.View):
+class ProfileConfirmationView(EnhancedView):
     def __init__(self, handle: str, verification_code: str, user_id: int):
         super().__init__(timeout=300)
         self.handle = handle
@@ -871,9 +871,8 @@ class ProfileConfirmationView(discord.ui.View):
         self.user_id = user_id
 
     @discord.ui.button(label="Yes", style=discord.ButtonStyle.success)
+    @safe_button_interaction
     async def yes_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.defer(ephemeral=True)
-
         try:
             # Complete the verification process
             from utils.working_sc_verification import VerificationDatabase
@@ -926,13 +925,14 @@ class ProfileConfirmationView(discord.ui.View):
             print(f"Verification completion error: {e}")
 
     @discord.ui.button(label="No", style=discord.ButtonStyle.danger)
+    @safe_button_interaction
     async def no_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = discord.Embed(
             title="Verification Cancelled",
             description="Star Citizen verification has been cancelled.",
             color=0xff9900
         )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await safe_send_response(interaction, embed=embed, ephemeral=True)
 
 
 class SCBotVerifyView(discord.ui.View):
