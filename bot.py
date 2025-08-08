@@ -111,6 +111,11 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                             org_sid = org_data.get('sid', '')
                             org_rank = org_data.get('rank', '')
 
+                            # Extract citizen ID from 'id' field (format: '#103440')
+                            citizen_record = data.get('id', 'N/A')
+                            if citizen_record and citizen_record.startswith('#'):
+                                citizen_record = citizen_record[1:]  # Remove the # symbol
+                            
                             real_profile_data = {
                                 'display_name': data.get('display', handle),
                                 'handle': data.get('handle', handle),
@@ -119,7 +124,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                                 'verified': data.get('verified', False),
                                 'location': location_data,
                                 'fluency': fluency_data,
-                                'citizen_id': data.get('citizen_id', 'N/A'),
+                                'citizen_id': citizen_record,
                                 'organization': {
                                     'name': org_name,
                                     'image': org_image,
@@ -264,7 +269,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
             # Add enhanced profile info with @ symbol, location, and language
             profile_lines = [
-                f"**RSI Handle:** @{handle}",
+                f"**RSI Handle:** `@{handle.lower()}`",
                 f"**Enlisted:** <t:{enlisted_unix}:D>",
                 f"**Location:** {location_info}",
                 f"**Language:** {language_info}"
