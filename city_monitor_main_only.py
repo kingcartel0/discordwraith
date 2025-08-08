@@ -401,7 +401,7 @@ class MainCityMonitor:
                 tz = pytz.timezone(city['timezone'])
                 local_time = datetime.now(tz)
                 time_str = local_time.strftime("%I:%M %p")
-                date_str = local_time.strftime("%A, %B %d")
+                date_str = local_time.strftime("%a %b %d")
                 hour = local_time.hour
             except Exception as e:
                 logger.error(f"Time calculation error: {e}")
