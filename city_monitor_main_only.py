@@ -7,6 +7,10 @@ import logging
 from datetime import datetime, timezone
 import aiohttp
 import psycopg2
+import io
+from PIL import Image, ImageDraw, ImageFont
+import random
+from typing import List
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -145,6 +149,11 @@ class MainCityMonitor:
         self.daytime_emoji = "🌅"  # Default fallback
         self.nighttime_emoji = "🌙"  # Default fallback
         
+        # Animation settings for GIF creation
+        self.animation_frames = 20  # Number of frames in animation
+        self.animation_duration = 100  # Duration per frame in milliseconds
+        self.animation_cache = {}  # Cache for generated animations
+        
         # Cities list (21 cities total) with complete data
         self.cities = [
             {'name': 'São Paulo', 'country_code': 'BR', 'timezone': 'America/Sao_Paulo', 'flag_emoji': '🇧🇷', 'airport_code': 'GRU', 'coords': {'lat': -23.5505, 'lon': -46.6333}},
@@ -213,6 +222,131 @@ class MainCityMonitor:
             return self.daytime_emoji
         else:
             return self.nighttime_emoji
+    
+    async def create_animated_world_gif(self, city_name: str) -> bytes:
+        """Create an animated world map GIF with city highlight animation"""
+        try:
+            # Check cache first
+            cache_key = f"world_animation_{city_name}"
+            if cache_key in self.animation_cache:
+                return self.animation_cache[cache_key]
+            
+            # Download the base world map image
+            await self.create_session()
+            if not self.session:
+                logger.warning("No HTTP session available for GIF creation")
+                return b''
+                
+            async with self.session.get("https://i.ibb.co/KxrZHgV9/0worldmap.jpg") as response:
+                if response.status != 200:
+                    logger.warning(f"Failed to download world map image: {response.status}")
+                    return b''
+                base_image_data = await response.read()
+            
+            # Load base image
+            base_image = Image.open(io.BytesIO(base_image_data))
+            width, height = base_image.size
+            
+            # Create animation frames
+            frames = []
+            for frame_num in range(self.animation_frames):
+                # Create a copy of the base image
+                frame = base_image.copy().convert('RGBA')
+                
+                # Add animated effects (pulsing glow, rotating effects, etc.)
+                overlay = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+                draw = ImageDraw.Draw(overlay)
+                
+                # Calculate animation progress (0 to 1)
+                progress = frame_num / self.animation_frames
+                
+                # Add pulsing glow effect
+                pulse_intensity = int(50 + 30 * abs(0.5 - (progress % 1.0)) * 2)
+                
+                # Add subtle animated overlay effects
+                for i in range(5):
+                    circle_radius = int(20 + progress * 40 + i * 15)
+                    circle_alpha = max(0, int(pulse_intensity - i * 10))
+                    
+                    # Random positions for "active city" indicators
+                    x = int(width * 0.3 + (progress * 0.4 * width))
+                    y = int(height * 0.4 + (progress * 0.2 * height))
+                    
+                    if circle_alpha > 0:
+                        # Draw glowing circles
+                        circle_color = (0, 255, 100, circle_alpha)
+                        draw.ellipse([
+                            x - circle_radius, y - circle_radius,
+                            x + circle_radius, y + circle_radius
+                        ], fill=circle_color)
+                
+                # Add moving elements (data streams, connections)
+                for line_idx in range(3):
+                    line_progress = (progress + line_idx * 0.3) % 1.0
+                    start_x = int(width * 0.2)
+                    start_y = int(height * 0.3 + line_idx * 50)
+                    end_x = int(start_x + line_progress * width * 0.6)
+                    end_y = int(start_y + line_progress * 30)
+                    
+                    line_alpha = int(100 * (1 - line_progress))
+                    if line_alpha > 0:
+                        draw.line([start_x, start_y, end_x, end_y], 
+                                 fill=(0, 200, 255, line_alpha), width=2)
+                
+                # Composite the overlay onto the frame
+                frame = Image.alpha_composite(frame, overlay)
+                
+                # Convert back to RGB for GIF
+                frame = frame.convert('RGB')
+                
+                # Convert to bytes
+                frame_buffer = io.BytesIO()
+                frame.save(frame_buffer, format='PNG')
+                frames.append(frame_buffer.getvalue())
+            
+            # Create animated GIF
+            gif_data = await self.create_animated_gif(frames)
+            
+            # Cache the result
+            self.animation_cache[cache_key] = gif_data
+            
+            return gif_data
+            
+        except Exception as e:
+            logger.error(f"Error creating animated world GIF: {e}")
+            return b''
+    
+    async def create_animated_gif(self, frames: List[bytes]) -> bytes:
+        """Create an animated GIF from frame data (like lootbox system)"""
+        try:
+            # Convert frames to PIL Images
+            pil_frames = []
+            for frame_data in frames:
+                frame_img = Image.open(io.BytesIO(frame_data))
+                pil_frames.append(frame_img)
+
+            # Create animated GIF
+            gif_buffer = io.BytesIO()
+
+            # Save with proper timing for smooth animation
+            pil_frames[0].save(
+                gif_buffer,
+                format='GIF',
+                save_all=True,
+                append_images=pil_frames[1:],
+                duration=self.animation_duration,  # Duration per frame
+                loop=0,  # Loop forever
+                optimize=True,
+                colors=128  # Good quality for world map
+            )
+
+            gif_buffer.seek(0)
+            return gif_buffer.getvalue()
+
+        except Exception as e:
+            logger.error(f"Error creating animated GIF: {e}")
+            # Return the last frame if GIF creation fails
+            return frames[-1] if frames else b''
     
     async def update_main_embed(self):
         """Update ONLY the main city monitor embed with exact design from image"""
@@ -290,9 +424,19 @@ class MainCityMonitor:
             else:
                 logger.warning("❌ No server icon found")
             
-            # Set custom world image as the main banner
-            embed.set_image(url="https://i.ibb.co/KxrZHgV9/0worldmap.jpg")
-            logger.info("✅ Set custom world image as main banner: https://i.ibb.co/KxrZHgV9/0worldmap.jpg")
+            # Create and use animated world map GIF
+            animated_gif_data = await self.create_animated_world_gif(city['name'])
+            gif_file = None
+            
+            if animated_gif_data and len(animated_gif_data) > 0:
+                # Create Discord file for animated GIF
+                gif_file = discord.File(io.BytesIO(animated_gif_data), filename=f"world_animation_{city['name']}.gif")
+                embed.set_image(url=f"attachment://world_animation_{city['name']}.gif")
+                logger.info(f"✅ Set animated world GIF as main banner for {city['name']}")
+            else:
+                # Fallback to static image if animation creation fails
+                embed.set_image(url="https://i.ibb.co/KxrZHgV9/0worldmap.jpg")
+                logger.warning("⚠️ Failed to create animated GIF, using static fallback image")
             
             # Footer exactly like the image
             city_number = self.current_city_index + 1
@@ -310,7 +454,11 @@ class MainCityMonitor:
             if self.main_message_id:
                 try:
                     message = await channel.fetch_message(self.main_message_id)
-                    await message.edit(embed=embed, view=view)
+                    # Update message with or without file attachment
+                    if gif_file:
+                        await message.edit(embed=embed, view=view, attachments=[gif_file])
+                    else:
+                        await message.edit(embed=embed, view=view)
                     logger.info(f"✅ Updated city embed to {city['name']}")
                     await self.update_database_status()
                     return
