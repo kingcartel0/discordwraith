@@ -6,6 +6,10 @@ The CARTEL Discord bot is a comprehensive ecosystem for Star Citizen organizatio
 ## Recent Changes (August 2025)
 - **SCBot Verification System**: Complete rebuild with authentic RSI profile data, proper UEE citizen record formatting (#103440), markdown RSI handle display (@wraith), and comprehensive error handling for non-existent handles
 - **Verification Panel Updates**: Updated requirements formatting from "MUST BE/MUST HAVE A" to clean "—" dashes, "GAME PACKAGE" to "Game Package", and "VERIFIED" to "Reputable on Spectrum" with direct links
+- **Enhanced Verification UI**: Added custom emoji <:0btn:1403283903648764001> to Verify button (bio verification step) while preserving original <:0connect:1403284436996460614> emoji for Connect button
+- **Smart Verification Error Handling**: Implemented new code generation within same embed on verification failure - eliminates separate ephemeral messages and provides seamless retry experience
+- **RSI Handle Sync**: Automatic Discord nickname synchronization with RSI handle upon successful verification
+- **Panel Update Commands**: Added /update_scbot_panel command for quick updates to specific verification panels
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
