@@ -134,7 +134,7 @@ class VerificationAnnouncementSystem:
         embed.set_image(url="https://i.ibb.co/5gTFtxtg/0gang.png")
 
         # Set the thumbnail
-        embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+        embed.set_thumbnail(url="https://i.ibb.co/Zzbf4Zz8/000000.png")
 
         embed.set_footer(text="CARTEL")
 
