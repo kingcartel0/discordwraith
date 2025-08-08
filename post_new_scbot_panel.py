@@ -49,9 +49,13 @@ async def post_new_scbot_panel():
             embed = discord.Embed(color=0x1e40af)
             embed.add_field(
                 name="CARTEL",
-                value="<:daytime:1396940729879756850> **Requirements:**\n\n<:Legatus:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> MUST BE VERIFIED VIA <#1383191739010908270>\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+                value="<:daytime:1396940729879756850> **Requirements:**\n\n<:daytime:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:daytime:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:daytime:1396940729879756850> MUST BE VERIFIED VIA <#1383191739010908270>\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
                 inline=False
             )
+            
+            # Add big image and thumbnail
+            embed.set_image(url="https://media.discordapp.net/attachments/1383191739010908270/1402859062264184932/Screenshot_2025-02-01_at_12.59.17_PM.png?ex=67cf9fce&is=67ce4e4e&hm=c0b6654b09b8d6a38f01b20d85c8d4a02b55e54afe9c38ce49def8c7eeb3e61a&=&format=webp&quality=lossless&width=960&height=540")
+            embed.set_thumbnail(url="https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/71240/69ee8c96b4393004bac16ace63b22eef4b2bb15b.jpg")
 
             # Create the verification view
             view = SCBotVerificationView()
