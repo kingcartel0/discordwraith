@@ -65,24 +65,9 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             verification_code = f"SCVER-{hash_part}"
             print(f"✅ Generated code: {verification_code}")
 
-            # Check if profile exists but continue anyway to show confirmation
-            if not profile_data or not profile_data.get('exists', True):
-                print(f"⚠️ Handle {handle} may not exist on RSI, but continuing with verification flow")
-                # Create minimal profile data for non-existent handles
-                profile_data = {
-                    'handle': handle,
-                    'exists': False,
-                    'display_name': handle,
-                    'enlisted_date': 'Unknown',
-                    'enlisted_unix': int(datetime(2012, 10, 10).timestamp()),
-                    'avatar_url': '',
-                    'citizen_id': 'N/A',
-                    'location': {},
-                    'fluency': []
-                }
-
-            print(f"✅ Profile validation successful for {handle}")
-
+            # Check if profile exists - show error for non-existent handles
+            profile_exists = profile_data and profile_data.get('exists', True)
+            
             # Use starcitizen-api.com for better data first
             api_key = os.getenv('STARCITIZEN_API_KEY')
             print(f"🔑 Using StarCitizen API: {'Yes' if api_key else 'No'}")
@@ -98,8 +83,9 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                     if response.status_code == 200:
                         api_data = response.json()
                         print(f"📋 API Response: {api_data}")
-                        if api_data.get('success') and api_data.get('data'):
+                        if api_data.get('success') and api_data.get('data') and api_data['data'].get('profile'):
                             data = api_data['data']['profile']
+                            profile_exists = True  # API confirms profile exists
                             # Extract location, fluency, and organization from the API response
                             location_data = data.get('location', {})
                             fluency_data = data.get('fluency', [])
@@ -138,6 +124,23 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                             print(f"✅ Got API data: {real_profile_data}")
                 except Exception as e:
                     print(f"❌ API error: {e}")
+            
+            # Check if profile actually exists from both sources
+            if not profile_exists and not real_profile_data:
+                print(f"❌ Handle {handle} does not exist on RSI")
+                # SCBot style error message
+                error_embed = discord.Embed(
+                    description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
+                    color=0xff0000
+                )
+                instruction_embed = discord.Embed(
+                    description=f"**Handle `{handle}` does not exist.**\n\nPlease check your spelling and try again.\n\n**Need help?** Visit discord.gg/cartel",
+                    color=0x2b2d31
+                )
+                await interaction.response.send_message(embeds=[error_embed, instruction_embed], ephemeral=True)
+                return
+
+            print(f"✅ Profile validation successful for {handle}")
 
             # Use API data if available, otherwise fall back to scraped data
             profile_to_use = real_profile_data if real_profile_data else profile_data
