@@ -455,9 +455,7 @@ class MainCityMonitor:
             else:
                 logger.warning("❌ No server icon found")
             
-            # Use static world map image (Discord attachment editing is unreliable)
-            embed.set_image(url="https://i.ibb.co/KxrZHgV9/0worldmap.jpg")
-            logger.info(f"✅ Set world map image for {city['name']}")
+            # World map image removed per user request
             gif_file = None
             
             # Footer exactly like the image
