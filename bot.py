@@ -45,8 +45,8 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
     )
 
     async def on_submit(self, interaction: discord.Interaction):
-        # Modal submission creates a new interaction, no need to defer
-        # Just respond directly or use followup
+        # CRITICAL: Defer immediately to prevent 3-second timeout
+        await interaction.response.defer(ephemeral=True)
 
         try:
             handle = self.rsi_handle.value.strip()
@@ -137,7 +137,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                     description=f"**Handle `@{handle}` does not exist on RSI**.\n\nPlease check your spelling and try again.\n\n**Need help**? [open a ticket](https://discord.com/channels/872042429472178208/1361274301654761623).",
                     color=0x2b2d31
                 )
-                await interaction.response.send_message(embeds=[error_embed, instruction_embed], ephemeral=True)
+                await interaction.followup.send(embeds=[error_embed, instruction_embed], ephemeral=True)
                 return
 
             print(f"✅ Profile validation successful for {handle}")
@@ -382,7 +382,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Create Yes/No confirmation view - use local variables, not self attributes
             view = SCBotConfirmView(self.rsi_handle.value.strip(), verification_code, interaction.user.id)
 
-            await interaction.response.send_message(embeds=[confirmation_embed, embed], view=view, ephemeral=True)
+            await interaction.followup.send(embeds=[confirmation_embed, embed], view=view, ephemeral=True)
 
         except Exception as e:
             print(f"Modal submission error: {e}")
@@ -405,7 +405,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Create verify button view for retry
             view = SCBotVerifyView(self.rsi_handle.value.strip(), verification_code, interaction.user.id)
 
-            await interaction.response.send_message(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
+            await interaction.followup.send(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
 
 
 class SCBotConfirmView(discord.ui.View):
