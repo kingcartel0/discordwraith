@@ -118,6 +118,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                                 'verified': data.get('verified', False),
                                 'location': location_data,
                                 'fluency': fluency_data,
+                                'citizen_id': data.get('citizen_id', 'N/A'),
                                 'organization': {
                                     'name': org_name,
                                     'image': org_image,
@@ -144,18 +145,22 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
             # Extract and clean data with proper fallbacks
             if profile_to_use:
-                # Clean up display name - remove HTML tags
+                # Get display name and UEE Citizen Record from profile data
                 display_name = profile_to_use.get('display_name', handle)
-                if display_name and '<' in str(display_name) and '>' in str(display_name):
-                    import re
-                    display_name = re.sub(r'<[^>]+>', '', str(display_name)).strip()
-                if not display_name or display_name.strip() == '':
-                    display_name = handle
+                citizen_id = profile_to_use.get('citizen_id', 'N/A')
 
-                enlisted_date_str = profile_to_use.get('enlisted_date', 'Unknown')
-                avatar_url = profile_to_use.get('avatar_url', '')
+                # Format display name with UEE Citizen Record in Mathematical Monospace
+                if citizen_id and citizen_id != 'N/A':
+                    formatted_display_name = f"{display_name} (𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟺𝟿𝟶{citizen_id})"
+                else:
+                    formatted_display_name = f"{display_name} (𝙽/𝙰)"
 
                 print(f"🖼️ Clean display name: {display_name}")
+                print(f"🆔 UEE Citizen Record: {citizen_id}")
+                print(f"🖼️ Formatted display name: {formatted_display_name}")
+
+                # Format enlisted date
+                enlisted_date_str = profile_to_use.get('enlisted_date', '')
                 print(f"🖼️ Enlisted date string: {enlisted_date_str}")
 
                 # Convert enlisted date to unix timestamp if available
@@ -204,6 +209,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             else:
                 # Fallback if no profile data
                 display_name = handle
+                formatted_display_name = f"{handle} (𝙽/𝙰)"
                 enlisted_unix = int(datetime(2012, 10, 10).timestamp())
                 avatar_url = ''
                 print(f"❌ Using fallback profile info")
@@ -225,7 +231,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Create title with display name that links to RSI profile
             profile_url = f"https://robertsspaceindustries.com/citizens/{handle}"
             embed = discord.Embed(
-                title=display_name,
+                title=formatted_display_name,
                 url=profile_url,
                 color=0x2b2d31
             )
@@ -360,7 +366,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             embed.set_image(url=org_banner_url)
             print(f"✅ Set organization banner image: {org_banner_url}")
 
-            print(f"✅ Profile confirmation embed created with display_name: {display_name}")
+            print(f"✅ Profile confirmation embed created with display_name: {formatted_display_name}")
 
             # Create Yes/No confirmation view - use local variables, not self attributes
             view = SCBotConfirmView(self.rsi_handle.value.strip(), verification_code, interaction.user.id)
@@ -371,11 +377,25 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             print(f"Modal submission error: {e}")
             import traceback
             traceback.print_exc()
-            embed = discord.Embed(
+            error_embed = discord.Embed(
                 description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
                 color=0xff0000
             )
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            # Create a profile embed for retry instructions
+            profile_embed = discord.Embed(
+                description="Add the following text to your Star Citizen bio and click verify:",
+                color=0x2b2d31
+            )
+            profile_embed.add_field(
+                name="",
+                value=f"```{verification_code}```\n\ndiscord.gg/cartel",
+                inline=False
+            )
+            # Create verify button view for retry
+            view = SCBotVerifyView(self.rsi_handle.value.strip(), verification_code, interaction.user.id)
+
+            await interaction.response.send_message(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
+
 
 class SCBotConfirmView(discord.ui.View):
     def __init__(self, rsi_handle: str, verification_code: str, user_id: int):
@@ -936,7 +956,7 @@ class SCBotVerifyView(discord.ui.View):
                 )
 
                 # Add profile info field exactly like SCBot with Discord timestamp formatting
-                enlisted_date_str = profile_data.get('enlisted', 'Unknown') if profile_data else 'Unknown'
+                enlisted_date_str = profile_data.get('enlisted_date', 'Unknown') if profile_data else 'Unknown'
                 enlisted_unix = 0
 
                 # Try to get unix timestamp directly from profile data first
