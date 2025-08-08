@@ -46,11 +46,23 @@ class WorldBannerAnimator:
     async def download_base_image(self) -> Optional[Image.Image]:
         """Download the base world image"""
         try:
-            timeout = aiohttp.ClientTimeout(total=15)
+            print(f"🌍 Downloading base image from: {self.base_image_url}")
+            timeout = aiohttp.ClientTimeout(total=30)
             async with aiohttp.ClientSession(timeout=timeout) as session:
                 async with session.get(self.base_image_url) as response:
+                    print(f"📡 Response status: {response.status}")
                     if response.status == 200:
                         image_data = await response.read()
+                        print(f"📥 Downloaded {len(image_data)} bytes")
+                        image = Image.open(io.BytesIO(image_data))
+                        print(f"🖼️ Image size: {image.size}")
+                        return image
+                    else:
+                        print(f"❌ Failed to download: HTTP {response.status}")
+                        return None
+        except Exception as e:
+            print(f"❌ Error downloading base image: {e}")
+            return None)
                         img = Image.open(io.BytesIO(image_data))
                         if img.mode != 'RGBA':
                             img = img.convert('RGBA')
