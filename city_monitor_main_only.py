@@ -253,45 +253,75 @@ class MainCityMonitor:
                 # Create a copy of the base image
                 frame = base_image.copy().convert('RGBA')
                 
-                # Add animated effects (pulsing glow, rotating effects, etc.)
+                # Add animated effects (fading yellow dots and particles)
                 overlay = Image.new('RGBA', (width, height), (0, 0, 0, 0))
                 draw = ImageDraw.Draw(overlay)
                 
                 # Calculate animation progress (0 to 1)
                 progress = frame_num / self.animation_frames
                 
-                # Add pulsing glow effect
-                pulse_intensity = int(50 + 30 * abs(0.5 - (progress % 1.0)) * 2)
+                # Add fading yellow dots at strategic city locations
+                city_positions = [
+                    (int(width * 0.2), int(height * 0.3)),  # Americas
+                    (int(width * 0.5), int(height * 0.25)), # Europe
+                    (int(width * 0.75), int(height * 0.4)), # Asia
+                    (int(width * 0.8), int(height * 0.7)),  # Australia
+                    (int(width * 0.25), int(height * 0.6)), # South America
+                ]
                 
-                # Add subtle animated overlay effects
-                for i in range(5):
-                    circle_radius = int(20 + progress * 40 + i * 15)
-                    circle_alpha = max(0, int(pulse_intensity - i * 10))
+                for pos_idx, (dot_x, dot_y) in enumerate(city_positions):
+                    # Each dot fades at different phases
+                    dot_phase = (progress + pos_idx * 0.2) % 1.0
                     
-                    # Random positions for "active city" indicators
-                    x = int(width * 0.3 + (progress * 0.4 * width))
-                    y = int(height * 0.4 + (progress * 0.2 * height))
+                    # Fade from bright yellow (255, 255, 0) to dark grey (64, 64, 64)
+                    if dot_phase <= 0.7:  # Fade period
+                        fade_progress = dot_phase / 0.7
+                        red = int(255 * (1 - fade_progress) + 64 * fade_progress)
+                        green = int(255 * (1 - fade_progress) + 64 * fade_progress)
+                        blue = int(0 * (1 - fade_progress) + 64 * fade_progress)
+                        alpha = int(255 * (1 - fade_progress * 0.7))  # Fade alpha too
+                    else:  # Dark phase
+                        red = green = blue = 64
+                        alpha = 80
                     
-                    if circle_alpha > 0:
-                        # Draw glowing circles
-                        circle_color = (0, 255, 100, circle_alpha)
+                    dot_color = (red, green, blue, alpha)
+                    dot_radius = 8
+                    
+                    # Draw the fading dot
+                    draw.ellipse([
+                        dot_x - dot_radius, dot_y - dot_radius,
+                        dot_x + dot_radius, dot_y + dot_radius
+                    ], fill=dot_color)
+                
+                # Add particle effects
+                particle_count = 15
+                for particle_idx in range(particle_count):
+                    # Each particle has its own movement pattern
+                    particle_progress = (progress + particle_idx * 0.1) % 1.0
+                    
+                    # Particle starting position (random but consistent)
+                    start_x = int(width * 0.1 + (particle_idx * 123) % (width * 0.8))
+                    start_y = int(height * 0.2 + (particle_idx * 456) % (height * 0.6))
+                    
+                    # Particle movement
+                    particle_x = int(start_x + particle_progress * 100)
+                    particle_y = int(start_y + particle_progress * 50 * (-1 if particle_idx % 2 else 1))
+                    
+                    # Keep particles in bounds
+                    particle_x = max(0, min(width, particle_x))
+                    particle_y = max(0, min(height, particle_y))
+                    
+                    # Particle fades over its lifecycle
+                    particle_alpha = int(150 * (1 - particle_progress))
+                    
+                    if particle_alpha > 20:  # Only draw visible particles
+                        particle_color = (255, 255, 200, particle_alpha)  # Light yellow particles
+                        particle_size = 2
+                        
                         draw.ellipse([
-                            x - circle_radius, y - circle_radius,
-                            x + circle_radius, y + circle_radius
-                        ], fill=circle_color)
-                
-                # Add moving elements (data streams, connections)
-                for line_idx in range(3):
-                    line_progress = (progress + line_idx * 0.3) % 1.0
-                    start_x = int(width * 0.2)
-                    start_y = int(height * 0.3 + line_idx * 50)
-                    end_x = int(start_x + line_progress * width * 0.6)
-                    end_y = int(start_y + line_progress * 30)
-                    
-                    line_alpha = int(100 * (1 - line_progress))
-                    if line_alpha > 0:
-                        draw.line([start_x, start_y, end_x, end_y], 
-                                 fill=(0, 200, 255, line_alpha), width=2)
+                            particle_x - particle_size, particle_y - particle_size,
+                            particle_x + particle_size, particle_y + particle_size
+                        ], fill=particle_color)
                 
                 # Composite the overlay onto the frame
                 frame = Image.alpha_composite(frame, overlay)
