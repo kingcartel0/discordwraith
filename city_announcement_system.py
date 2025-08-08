@@ -414,19 +414,33 @@ class VerificationAnnouncementSystem:
             """, (self.guild_id, self.channel_id))
 
             result = cur.fetchone()
-            conn.close()
+            
+            # If we have a result, check if 12 hours have passed
+            if result:
+                from datetime import timezone
+                last_sent = result[0]
+                if last_sent.tzinfo is None:
+                    last_sent = last_sent.replace(tzinfo=timezone.utc)
 
-            if not result:
+                # Check if 12 hours have passed
+                time_since = (datetime.fromtimestamp(int(time.time()), timezone.utc) - last_sent).total_seconds()
+                should_send = time_since >= 43200  # 12 hours = 43200 seconds
+                
+                # Force reset if announcement is stuck (more than 24 hours old)
+                if time_since >= 86400:  # 24 hours
+                    logger.warning(f"🔄 Forcing verification announcement reset - {time_since/3600:.1f} hours since last")
+                    # Clear the stuck record
+                    cur.execute("DELETE FROM verification_announcements_12h WHERE guild_id = %s AND channel_id = %s", 
+                              (self.guild_id, self.channel_id))
+                    conn.commit()
+                    conn.close()
+                    return True
+                    
+                conn.close()
+                return should_send
+            else:
+                conn.close()
                 return True  # No previous announcement, send first one
-
-            from datetime import timezone
-            last_sent = result[0]
-            if last_sent.tzinfo is None:
-                last_sent = last_sent.replace(tzinfo=timezone.utc)
-
-            # Check if 12 hours have passed
-            time_since = (datetime.fromtimestamp(int(time.time()), timezone.utc) - last_sent).total_seconds()
-            return time_since >= 43200  # 12 hours = 43200 seconds
 
         except Exception as e:
             logger.error(f"❌ Error checking announcement timing: {e}")
