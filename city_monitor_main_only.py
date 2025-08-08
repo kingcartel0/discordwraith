@@ -150,9 +150,9 @@ class MainCityMonitor:
         self.daytime_emoji = "🌅"  # Default fallback
         self.nighttime_emoji = "🌙"  # Default fallback
         
-        # Animation settings for GIF creation
-        self.animation_frames = 30  # More frames for smoother animation
-        self.animation_duration = 80   # Faster frame rate for more dynamic feel
+        # Animation settings for GIF creation - simplified
+        self.animation_frames = 15  # Reduced frames for simpler animation
+        self.animation_duration = 200  # Slower for smooth fade effect
         self.animation_cache = {}  # Cache for generated animations
         
         # Cities list (21 cities total) with complete data
@@ -261,159 +261,45 @@ class MainCityMonitor:
                 # Calculate animation progress (0 to 1)
                 progress = frame_num / self.animation_frames
                 
-                # Enhanced strategic city locations with realistic positioning
-                city_positions = [
-                    (int(width * 0.15), int(height * 0.35)),  # North America
-                    (int(width * 0.15), int(height * 0.65)),  # South America  
-                    (int(width * 0.52), int(height * 0.28)),  # Europe
-                    (int(width * 0.55), int(height * 0.55)),  # Africa
-                    (int(width * 0.75), int(height * 0.25)),  # Asia
-                    (int(width * 0.82), int(height * 0.75)),  # Australia
-                    (int(width * 0.68), int(height * 0.40)),  # Middle East
-                    (int(width * 0.45), int(height * 0.15)),  # Russia/Arctic
-                ]
+                # Simple overlay to animate existing yellow dots on the base image
+                # Find existing yellow/bright pixels and apply fade animation to them
                 
-                for pos_idx, (dot_x, dot_y) in enumerate(city_positions):
-                    # Each dot pulses and fades at different phases for wave effect
-                    dot_phase = (progress + pos_idx * 0.15) % 1.0
-                    
-                    # Advanced pulsing with multiple color stages
-                    if dot_phase <= 0.3:  # Bright pulse phase
-                        pulse_progress = dot_phase / 0.3
-                        # Bright yellow to orange pulse
-                        red = int(255 * (1 + 0.2 * math.sin(pulse_progress * math.pi * 4)))
-                        green = int(255 * (0.8 + 0.2 * math.sin(pulse_progress * math.pi * 4)))
-                        blue = int(30 * pulse_progress)
-                        alpha = int(255 * (0.9 + 0.1 * math.sin(pulse_progress * math.pi * 2)))
-                        dot_radius = int(12 + 4 * math.sin(pulse_progress * math.pi * 3))
-                    elif dot_phase <= 0.7:  # Fade to amber phase  
-                        fade_progress = (dot_phase - 0.3) / 0.4
-                        red = int(255 * (1 - fade_progress * 0.4))
-                        green = int(200 * (1 - fade_progress * 0.3))
-                        blue = int(0 + fade_progress * 40)
-                        alpha = int(255 * (1 - fade_progress * 0.6))
-                        dot_radius = int(10 + 2 * (1 - fade_progress))
-                    else:  # Dark grey dormant phase
-                        dormant_progress = (dot_phase - 0.7) / 0.3
-                        red = green = blue = int(64 + 20 * (1 - dormant_progress))
-                        alpha = int(120 * (1 - dormant_progress * 0.5))
-                        dot_radius = 8
-                    
-                    # Ensure values are within valid range
-                    red = max(0, min(255, red))
-                    green = max(0, min(255, green))
-                    blue = max(0, min(255, blue))
-                    alpha = max(0, min(255, alpha))
+                # Convert base image to pixel array for analysis
+                base_pixels = base_image.load()
+                
+                # Scan for existing yellow dots (bright yellow pixels)
+                yellow_positions = []
+                for y in range(0, height, 4):  # Sample every 4 pixels for performance
+                    for x in range(0, width, 4):
+                        try:
+                            pixel = base_pixels[x, y]
+                            r, g, b = pixel[:3] if len(pixel) >= 3 else (0, 0, 0)
+                            # Detect bright yellow/golden pixels (existing dots)
+                            if r > 200 and g > 180 and b < 100:  # Yellow-ish pixels
+                                yellow_positions.append((x, y))
+                        except:
+                            continue
+                
+                # Apply fade animation only to detected yellow areas
+                fade_progress = abs(math.sin(progress * math.pi))
+                
+                for dot_x, dot_y in yellow_positions:
+                    # Simple fade from bright yellow to dark grey
+                    red = int(255 * fade_progress + 64 * (1 - fade_progress))
+                    green = int(255 * fade_progress + 64 * (1 - fade_progress))  
+                    blue = int(0 * fade_progress + 64 * (1 - fade_progress))
+                    alpha = int(120 * fade_progress + 60 * (1 - fade_progress))
                     
                     dot_color = (red, green, blue, alpha)
                     
-                    # Draw outer glow effect for brighter phases
-                    if dot_phase <= 0.5:
-                        glow_radius = dot_radius + 6
-                        glow_alpha = int(alpha * 0.3)
-                        glow_color = (red, green, blue, glow_alpha)
-                        draw.ellipse([
-                            dot_x - glow_radius, dot_y - glow_radius,
-                            dot_x + glow_radius, dot_y + glow_radius
-                        ], fill=glow_color)
-                    
-                    # Draw main dot
+                    # Draw small overlay on existing dot (keep original size)
+                    dot_radius = 3  # Small overlay to match existing dots
                     draw.ellipse([
                         dot_x - dot_radius, dot_y - dot_radius,
                         dot_x + dot_radius, dot_y + dot_radius
                     ], fill=dot_color)
                 
-                # Enhanced particle system with multiple types and behaviors
-                total_particles = 25
-                
-                # Data stream particles (connection lines between cities)
-                for stream_idx in range(8):
-                    stream_progress = (progress + stream_idx * 0.2) % 1.0
-                    
-                    # Connect major city positions with data streams
-                    start_pos = city_positions[stream_idx % len(city_positions)]
-                    end_pos = city_positions[(stream_idx + 1) % len(city_positions)]
-                    
-                    # Interpolate along connection line
-                    stream_x = int(start_pos[0] + (end_pos[0] - start_pos[0]) * stream_progress)
-                    stream_y = int(start_pos[1] + (end_pos[1] - start_pos[1]) * stream_progress)
-                    
-                    # Stream particle properties
-                    stream_alpha = int(180 * (1 - stream_progress) * (0.5 + 0.5 * math.sin(stream_progress * math.pi * 3)))
-                    
-                    if stream_alpha > 30:
-                        stream_color = (0, 255, 200, stream_alpha)  # Cyan data streams
-                        stream_size = 3
-                        
-                        # Draw stream particle with motion blur effect
-                        for trail_offset in range(3):
-                            trail_alpha = int(stream_alpha * (0.3 - trail_offset * 0.1))
-                            if trail_alpha > 0:
-                                trail_x = int(stream_x - (end_pos[0] - start_pos[0]) * 0.02 * trail_offset)
-                                trail_y = int(stream_y - (end_pos[1] - start_pos[1]) * 0.02 * trail_offset)
-                                trail_color = (0, 255, 200, trail_alpha)
-                                
-                                draw.ellipse([
-                                    trail_x - stream_size, trail_y - stream_size,
-                                    trail_x + stream_size, trail_y + stream_size
-                                ], fill=trail_color)
-                
-                # Floating ambient particles
-                for particle_idx in range(total_particles - 8):
-                    particle_progress = (progress + particle_idx * 0.08) % 1.0
-                    
-                    # Orbital movement around invisible centers
-                    orbit_center_x = width * 0.3 + (particle_idx * 67) % int(width * 0.4)
-                    orbit_center_y = height * 0.3 + (particle_idx * 149) % int(height * 0.4)
-                    orbit_radius = 40 + (particle_idx * 23) % 60
-                    
-                    # Orbital position with some chaos
-                    angle = particle_progress * 2 * math.pi + particle_idx * 0.5
-                    chaos_factor = 0.3 * math.sin(particle_progress * math.pi * 4)
-                    
-                    particle_x = int(orbit_center_x + orbit_radius * math.cos(angle) * (1 + chaos_factor))
-                    particle_y = int(orbit_center_y + orbit_radius * math.sin(angle) * (1 + chaos_factor))
-                    
-                    # Keep particles in bounds with wrapping
-                    particle_x = max(10, min(width - 10, particle_x))
-                    particle_y = max(10, min(height - 10, particle_y))
-                    
-                    # Particle lifecycle with pulsing
-                    base_alpha = 120 * (1 - particle_progress) 
-                    pulse_alpha = base_alpha * (0.7 + 0.3 * math.sin(particle_progress * math.pi * 6))
-                    particle_alpha = int(max(0, min(255, pulse_alpha)))
-                    
-                    if particle_alpha > 15:
-                        # Different particle types
-                        if particle_idx % 3 == 0:
-                            particle_color = (255, 255, 150, particle_alpha)  # Warm yellow
-                            particle_size = 2
-                        elif particle_idx % 3 == 1: 
-                            particle_color = (150, 255, 255, particle_alpha)  # Cool cyan
-                            particle_size = 1
-                        else:
-                            particle_color = (255, 200, 100, particle_alpha)  # Orange
-                            particle_size = 2
-                            
-                        draw.ellipse([
-                            particle_x - particle_size, particle_y - particle_size,
-                            particle_x + particle_size, particle_y + particle_size
-                        ], fill=particle_color)
-                
-                # Add subtle grid overlay effect
-                grid_alpha = int(40 * (0.5 + 0.5 * math.sin(progress * math.pi * 2)))
-                if grid_alpha > 20:
-                    grid_color = (100, 200, 255, grid_alpha)
-                    
-                    # Vertical grid lines
-                    for x in range(int(width * 0.2), int(width * 0.8), 80):
-                        draw.line([x, int(height * 0.1), x, int(height * 0.9)], 
-                                 fill=grid_color, width=1)
-                    
-                    # Horizontal grid lines  
-                    for y in range(int(height * 0.2), int(height * 0.8), 60):
-                        draw.line([int(width * 0.1), y, int(width * 0.9), y], 
-                                 fill=grid_color, width=1)
+                # Removed all particle effects as requested
                 
                 # Composite the overlay onto the frame
                 frame = Image.alpha_composite(frame, overlay)
