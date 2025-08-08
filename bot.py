@@ -102,14 +102,14 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                             # Extract location, fluency, and organization from the API response
                             location_data = data.get('location', {})
                             fluency_data = data.get('fluency', [])
-                            
+
                             # Get organization data from the API response
                             org_data = api_data['data'].get('organization', {})
                             org_image = org_data.get('image', '')
                             org_name = org_data.get('name', '')
                             org_sid = org_data.get('sid', '')
                             org_rank = org_data.get('rank', '')
-                            
+
                             real_profile_data = {
                                 'display_name': data.get('display', handle),
                                 'handle': data.get('handle', handle),
@@ -134,12 +134,12 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
             # Use API data if available, otherwise fall back to scraped data
             profile_to_use = real_profile_data if real_profile_data else profile_data
-            
+
             # If no organization from API, check scraped data for org info
             if profile_to_use and not profile_to_use.get('organization', {}).get('name'):
                 if profile_data and profile_data.get('organization'):
                     profile_to_use['organization'] = profile_data['organization']
-            
+
             print(f"📋 Using profile data: {profile_to_use}")
 
             # Extract and clean data with proper fallbacks
@@ -204,7 +204,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             else:
                 # Fallback if no profile data
                 display_name = handle
-                enlisted_unix = int(datetime(2021, 11, 14).timestamp())
+                enlisted_unix = int(datetime(2012, 10, 10).timestamp())
                 avatar_url = ''
                 print(f"❌ Using fallback profile info")
 
@@ -233,7 +233,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Extract location and language info from the profile data
             location_info = "N/A"
             language_info = "N/A"
-            
+
             if profile_to_use:
                 # Get location information
                 location = profile_to_use.get('location', {})
@@ -244,7 +244,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                         location_info = f"{region}, {country}"
                     elif country:
                         location_info = country
-                
+
                 # Get language information
                 fluency = profile_to_use.get('fluency', [])
                 if fluency and isinstance(fluency, list) and len(fluency) > 0:
@@ -252,7 +252,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                     valid_languages = [lang for lang in fluency if lang and lang.strip()]
                     if valid_languages:
                         language_info = ", ".join(valid_languages)
-            
+
             # Add enhanced profile info with @ symbol, location, and language
             profile_lines = [
                 f"**RSI Handle:** @{handle}",
@@ -260,7 +260,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 f"**Location:** {location_info}",
                 f"**Language:** {language_info}"
             ]
-            
+
             embed.add_field(
                 name="Profile Information",
                 value="\n".join(profile_lines),
@@ -271,37 +271,37 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             if avatar_url:
                 embed.set_thumbnail(url=avatar_url)
                 print(f"✅ Set profile thumbnail: {avatar_url}")
-            
+
             # Get organization banner image from RSI org page
             org_banner_url = "https://i.ibb.co/ZRSrt0Ph/0coc-1.jpg"  # Default banner
-            
+
             if profile_to_use and profile_to_use.get('organization', {}).get('name'):
                 org_data = profile_to_use['organization']
                 org_sid = org_data.get('sid', '')
                 org_name = org_data.get('name', '')
-                
+
                 if org_sid:
                     print(f"🏢 Fetching banner for organization: {org_name} ({org_sid})")
                     try:
                         import requests
                         from bs4 import BeautifulSoup
-                        
+
                         # Construct RSI org page URL
                         org_url = f"https://robertsspaceindustries.com/orgs/{org_sid}"
                         print(f"🌐 Fetching org page: {org_url}")
-                        
+
                         # Fetch the organization page
                         headers = {
                             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
                         }
                         response = requests.get(org_url, headers=headers, timeout=10)
-                        
+
                         if response.status_code == 200:
                             soup = BeautifulSoup(response.content, 'html.parser')
-                            
+
                             # Look for the banner image in various possible locations
                             banner_img = None
-                            
+
                             # Check for main banner image
                             banner_selectors = [
                                 'img.organization-banner',
@@ -311,12 +311,12 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                                 'img[src*="banner"]',
                                 'img[src*="cover"]'
                             ]
-                            
+
                             for selector in banner_selectors:
                                 banner_img = soup.select_one(selector)
                                 if banner_img:
                                     break
-                            
+
                             # If no specific banner, look for large images that might be banners
                             if not banner_img:
                                 all_images = soup.find_all('img')
@@ -327,7 +327,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                                         if 'heap_infobox' not in src:  # Exclude small logos
                                             banner_img = img
                                             break
-                            
+
                             if banner_img:
                                 banner_src = banner_img.get('src', '')
                                 if banner_src:
@@ -336,7 +336,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                                         banner_src = 'https:' + banner_src
                                     elif banner_src.startswith('/'):
                                         banner_src = 'https://robertsspaceindustries.com' + banner_src
-                                    
+
                                     if banner_src.startswith('http'):
                                         org_banner_url = banner_src
                                         print(f"✅ Found organization banner: {org_banner_url}")
@@ -348,14 +348,14 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                                 print(f"❌ No banner image found on org page")
                         else:
                             print(f"❌ Failed to fetch org page: {response.status_code}")
-                            
+
                     except Exception as e:
                         print(f"❌ Error fetching org banner: {e}")
                 else:
                     print(f"❌ No organization SID found")
             else:
                 print(f"❌ No organization data found")
-            
+
             # Set the organization banner image
             embed.set_image(url=org_banner_url)
             print(f"✅ Set organization banner image: {org_banner_url}")
@@ -363,7 +363,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             print(f"✅ Profile confirmation embed created with display_name: {display_name}")
 
             # Create Yes/No confirmation view
-            view = SCBotConfirmView(handle, verification_code, interaction.user.id)
+            view = SCBotConfirmView(self.rsi_handle, self.verification_code, self.user_id)
 
             await interaction.response.send_message(embeds=[confirmation_embed, embed], view=view, ephemeral=True)
 
@@ -384,7 +384,7 @@ class SCBotConfirmView(discord.ui.View):
         self.verification_code = verification_code
         self.user_id = user_id
 
-    @discord.ui.button(label="Yes", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Yes", style=discord.ButtonStyle.success, emoji="<:v_icon:1403259398452678768>")
     async def confirm_yes(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("This verification is not for you.", ephemeral=True)
@@ -403,7 +403,7 @@ class SCBotConfirmView(discord.ui.View):
 
         await interaction.edit_original_response(embed=embed, view=view)
 
-    @discord.ui.button(label="No", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="No", style=discord.ButtonStyle.danger, emoji="<:x_icon:1403259622755799203>")
     async def confirm_no(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("This verification is not for you.", ephemeral=True)
@@ -429,7 +429,7 @@ class SCBotVerifyView(discord.ui.View):
         self.verification_code = verification_code
         self.user_id = user_id
 
-    @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary, emoji="<:rsi_icon:1403260604554154035>")
     async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("This verification is not for you.", ephemeral=True)
@@ -469,7 +469,7 @@ class SCBotVerifyView(discord.ui.View):
             # Step 3: Check organization membership if configured
             guild_org_settings = verification_db.get_guild_organization(interaction.guild.id)
             print(f"🏢 Guild org settings: {guild_org_settings}")
-            
+
             if guild_org_settings and guild_org_settings.get('organization'):
                 required_org = guild_org_settings['organization'].lower()
                 print(f"🏢 Required organization: {required_org}")
@@ -511,7 +511,7 @@ class SCBotVerifyView(discord.ui.View):
                 # Get configured verification role
                 verification_role_id = verification_db.get_guild_verification_role(guild.id)
                 print(f"🎭 Configured verification role ID: {verification_role_id}")
-                
+
                 verified_role = None
 
                 if verification_role_id:
@@ -541,7 +541,7 @@ class SCBotVerifyView(discord.ui.View):
                 # Set Discord nickname to RSI handle (check for forced nickname settings)
                 nickname_settings = verification_db.get_forced_nickname_settings(guild.id)
                 print(f"🏷️ Nickname settings: {nickname_settings}")
-                
+
                 try:
                     if nickname_settings and nickname_settings.get('enabled'):
                         # Use format from settings
@@ -553,13 +553,13 @@ class SCBotVerifyView(discord.ui.View):
                     else:
                         # Default to just RSI handle
                         new_nickname = self.rsi_handle
-                    
+
                     if member.nick != new_nickname:
                         await member.edit(nick=new_nickname, reason=f"Star Citizen verification: {self.rsi_handle}")
                         print(f"✅ Set nickname to: {new_nickname}")
                     else:
                         print(f"ℹ️ Nickname already set to: {new_nickname}")
-                        
+
                 except discord.Forbidden:
                     print(f"❌ No permission to change nickname for {member}")
                 except Exception as e:
@@ -938,7 +938,7 @@ class SCBotVerifyView(discord.ui.View):
                 # Add profile info field exactly like SCBot with Discord timestamp formatting
                 enlisted_date_str = profile_data.get('enlisted', 'Unknown') if profile_data else 'Unknown'
                 enlisted_unix = 0
-                
+
                 # Try to get unix timestamp directly from profile data first
                 if profile_data and 'enlisted_unix' in profile_data:
                     enlisted_unix = profile_data['enlisted_unix']
@@ -973,7 +973,7 @@ class SCBotVerifyView(discord.ui.View):
                 # Extract location and language info
                 location_info = ""
                 language_info = ""
-                
+
                 if profile_data:
                     # Get location information
                     location = profile_data.get('location', {})
@@ -984,12 +984,12 @@ class SCBotVerifyView(discord.ui.View):
                             location_info = f"{region}, {country}"
                         elif country:
                             location_info = country
-                    
+
                     # Get language information
                     fluency = profile_data.get('fluency', [])
                     if fluency:
                         language_info = ", ".join(fluency)
-                
+
                 # Format profile info with @ symbol, location, and language
                 profile_lines = [
                     "**join discord.gg/cartel**",
@@ -997,12 +997,12 @@ class SCBotVerifyView(discord.ui.View):
                     "**Handle name** **Enlisted**",
                     f"@{self.rsi_handle}     <t:{enlisted_unix}:D>"
                 ]
-                
+
                 if location_info:
                     profile_lines.append(f"**Location:** {location_info}")
                 if language_info:
                     profile_lines.append(f"**Language:** {language_info}")
-                
+
                 profile_info = "\n".join(profile_lines)
 
                 embed.add_field(name="", value=profile_info, inline=False)
@@ -1020,58 +1020,55 @@ class SCBotVerifyView(discord.ui.View):
                     description="The Star Citizen account could not be verified.",
                     color=0xff0000
                 )
-                
-                # Get profile data for the profile embed
-                profile_data = await sc_verifier.get_profile_data(self.rsi_handle)
-                
-                # Create profile embed exactly like successful verification
+
+                # Create profile embed for retry
                 profile_embed = discord.Embed(
                     description="Add the following text to your Star Citizen bio and click verify:",
                     color=0x2b2d31
                 )
-                
+
                 # Add verification code field
                 profile_embed.add_field(
                     name="",
                     value=f"```{self.verification_code}```\n\ndiscord.gg/cartel",
                     inline=False
                 )
-                
+
                 # RSI profile pictures removed per user request
-                
-                # Create verify button view
+
+                # Create verify button view for retry
                 view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
-                
+
                 # Send both embeds in same message (error embed above profile embed)
                 await interaction.followup.send(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
 
         except Exception as e:
             print(f"SCBot verification error: {e}")
-            
+
             # Send both embeds in same message
             error_embed = discord.Embed(
                 description="The Star Citizen account could not be verified.",
                 color=0xff0000
             )
-            
+
             # Create profile embed for retry
             profile_embed = discord.Embed(
                 description="Add the following text to your Star Citizen bio and click verify:",
                 color=0x2b2d31
             )
-            
+
             # Add verification code field
             profile_embed.add_field(
                 name="",
                 value=f"```{self.verification_code}```\n\ndiscord.gg/cartel",
                 inline=False
             )
-            
+
             # RSI profile pictures removed per user request
-            
+
             # Create verify button view for retry
             view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
-            
+
             # Send both embeds in same message (error embed above profile embed)
             await interaction.followup.send(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
 
@@ -1167,7 +1164,7 @@ async def edit_verification(interaction: discord.Interaction, channel_id: str, m
         # Edit with persistent verification button
         view = SCBotVerificationView()
         await message.edit(embed=embed, view=view)
-        
+
         channel_name = getattr(channel, 'mention', f"#{getattr(channel, 'name', 'unknown')}")
         await interaction.followup.send(f"✅ SCBot verification message updated in {channel_name}", ephemeral=True)
 
