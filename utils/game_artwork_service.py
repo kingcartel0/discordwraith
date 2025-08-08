@@ -82,8 +82,47 @@ class GameArtworkService:
         # Special handling for non-Steam games
         if game_name_lower in ['discord nitro', 'nitro']:
             artwork.update(await self._get_discord_nitro_artwork())
+        elif game_name_lower in ['discord nameplate', 'nameplate', 'discord nameplates']:
+            artwork.update(await self.get_discord_nameplate_artwork())
+        
+        # Add fallback images if no artwork found
+        if not any(artwork.values()):
+            fallback_artwork = await self._get_fallback_artwork(game_name)
+            artwork.update(fallback_artwork)
         
         return artwork
+
+    async def _get_fallback_artwork(self, game_name: str) -> Dict[str, Optional[str]]:
+        """Get fallback artwork when no other sources work"""
+        game_name_lower = game_name.lower()
+        
+        # Battlefield 6/2042 fallback
+        if 'battlefield' in game_name_lower:
+            return {
+                'header': 'https://images.igdb.com/igdb/image/upload/t_1080p/co3c2u.jpg',
+                'capsule': 'https://cdn.akamai.steamstatic.com/steam/apps/1517290/header.jpg',
+                'hero': 'https://cdn.akamai.steamstatic.com/steam/apps/1517290/hero_capsule.jpg',
+                'icon': 'https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/1517290/69b7c8d67b35e49a5528e7e3c4b5e768ccbb47b5.jpg'
+            }
+        
+        # The Crew Motorfest fallback
+        elif 'crew' in game_name_lower and 'motorfest' in game_name_lower:
+            return {
+                'header': 'https://staticctf.akamaized.net/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/7uKqPYMg3rvtfJOKJjvHhk/b9a8b2c3e2faea7c2d2ea0481c9ec912/tcm-ultimate-edition-keyart-logo.jpg',
+                'capsule': 'https://staticctf.akamaized.net/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/1GqEP4IqGmrGzZiJhKyVEX/aa3c82df0b0b46ed39e35cd0a5fae96a/tcm-game-thumbnail.png',
+                'hero': 'https://staticctf.akamaized.net/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/3ZrKXpP7aaGCW6XlGQWmZ6/4fd1b5a5e5ec2de0b0b53c8b6fae96a/tcm-hero-image.jpg',
+                'icon': 'https://staticctf.akamaized.net/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/1GqEP4IqGmrGzZiJhKyVEX/aa3c82df0b0b46ed39e35cd0a5fae96a/tcm-game-thumbnail.png'
+            }
+        
+        # Discord Nitro fallback
+        elif 'nitro' in game_name_lower:
+            return await self._get_discord_nitro_artwork()
+        
+        # Discord nameplate fallback
+        elif 'nameplate' in game_name_lower:
+            return await self.get_discord_nameplate_artwork()
+        
+        return {}
     
     async def _get_steamgriddb_artwork(self, game_name: str, app_id: Optional[int] = None) -> Dict[str, Optional[str]]:
         """Fetch artwork from SteamGridDB API"""
@@ -184,9 +223,10 @@ class GameArtworkService:
     async def _get_discord_nitro_artwork(self) -> Dict[str, Optional[str]]:
         """Get Discord Nitro artwork (static URLs)"""
         return {
-            'header': 'https://support.discord.com/hc/article_attachments/360008553752/nitro_classic_logo.png',
-            'icon': 'https://cdn.discordapp.com/emojis/1044354113962504242.png',
-            'logo': 'https://assets-global.website-files.com/6257adef93867e50d84d30e2/636e0a6918e57475a843f59f_icon_clyde_black_RGB.svg'
+            'header': 'https://cdn.discordapp.com/attachments/1234567890/nitro_header.png',
+            'icon': 'https://logoeps.com/wp-content/uploads/2013/03/discord-vector-logo.png',
+            'logo': 'https://logoeps.com/wp-content/uploads/2013/03/discord-vector-logo.png',
+            'capsule': 'https://store-images.s-microsoft.com/image/apps.31965.13510798886427929.08d24133-ea4e-4435-b0de-ac98bcbf3dc8.0567ae9d-d16c-468b-8e1c-0abb5b5a7707'
         }
     
     async def get_battlefield_6_artwork(self) -> Dict[str, str]:
@@ -219,6 +259,15 @@ class GameArtworkService:
             logger.warning(f"❌ Game search error for {game_name}: {e}")
         
         return None
+
+    async def get_discord_nameplate_artwork(self) -> Dict[str, Optional[str]]:
+        """Get Discord nameplate artwork (static URLs)"""
+        return {
+            'header': 'https://support.discord.com/hc/article_attachments/11665116807831',
+            'icon': 'https://support.discord.com/hc/article_attachments/11665116807831',
+            'logo': 'https://support.discord.com/hc/article_attachments/11665116807831',
+            'capsule': 'https://support.discord.com/hc/article_attachments/11665116807831'
+        }
 
 # Global instance
 game_artwork_service = GameArtworkService()
