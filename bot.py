@@ -217,15 +217,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 inline=True
             )
 
-            # Set avatar if available
-            if avatar_url and avatar_url.startswith('http'):
-                try:
-                    embed.set_thumbnail(url=avatar_url)
-                    print(f"✅ Set profile avatar: {avatar_url}")
-                except Exception as e:
-                    print(f"❌ Avatar error: {e}")
-            else:
-                print(f"❌ No valid avatar URL found: {avatar_url}")
+            # RSI profile pictures removed per user request
 
             print(f"✅ Profile confirmation embed created with display_name: {display_name}")
 
@@ -793,16 +785,44 @@ class SCBotVerifyView(discord.ui.View):
                     enlisted_unix = int(datetime(2012, 10, 10).timestamp())
 
 
-                profile_info = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{self.rsi_handle}     <t:{enlisted_unix}:F>"
+                # Extract location and language info
+                location_info = ""
+                language_info = ""
+                
+                if profile_data:
+                    # Get location information
+                    location = profile_data.get('location', {})
+                    if location:
+                        country = location.get('country', '')
+                        region = location.get('region', '')
+                        if country and region:
+                            location_info = f"{region}, {country}"
+                        elif country:
+                            location_info = country
+                    
+                    # Get language information
+                    fluency = profile_data.get('fluency', [])
+                    if fluency:
+                        language_info = ", ".join(fluency)
+                
+                # Format profile info with @ symbol, location, and language
+                profile_lines = [
+                    "**join discord.gg/cartel**",
+                    "",
+                    "**Handle name** **Enlisted**",
+                    f"@{self.rsi_handle}     <t:{enlisted_unix}:D>"
+                ]
+                
+                if location_info:
+                    profile_lines.append(f"**Location:** {location_info}")
+                if language_info:
+                    profile_lines.append(f"**Language:** {language_info}")
+                
+                profile_info = "\n".join(profile_lines)
 
                 embed.add_field(name="", value=profile_info, inline=False)
 
-                # Set profile image if available
-                if profile_data and 'avatar_url' in profile_data:
-                    embed.set_thumbnail(url=profile_data['avatar_url'])
-                else:
-                    # Use a default Star Citizen avatar
-                    embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/872042429472178208/1383191739010908270/star_citizen_avatar.png")
+                # RSI profile pictures removed per user request
 
                 # Create Yes/No view
                 view = SCBotConfirmView(self.rsi_handle, self.user_id)
