@@ -8,6 +8,7 @@ import asyncio
 import logging
 import os
 from typing import Optional, Dict, Any, List
+from utils.authentic_discord_collectibles import AuthenticDiscordCollectibles
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +17,7 @@ class GameArtworkService:
         self.steam_api_key = os.getenv('STEAM_API_KEY')
         self.steamgriddb_api_key = os.getenv('STEAMGRIDDB_API_KEY')
         self.session = None
+        self.discord_collectibles = AuthenticDiscordCollectibles()
         
         # Steam App IDs for common games in giveaways
         self.game_app_ids = {
@@ -23,7 +25,9 @@ class GameArtworkService:
             'battlefield 2042': 1517290,  # Legacy reference
             'the crew motorfest': 2698940,  # Updated to correct TCM App ID
             'crew motorfest': 2698940,
-            'discord nitro': None,  # Not a Steam game
+            'discord nitro': None,  # Not a Steam game - uses authentic Discord assets
+            'discord nameplate': None,  # Discord collectible
+            'discord decoration': None,  # Discord collectible
         }
     
     async def get_session(self):
@@ -96,31 +100,33 @@ class GameArtworkService:
         """Get fallback artwork when no other sources work"""
         game_name_lower = game_name.lower()
         
-        # Battlefield 6 authentic Steam CDN images
-        if 'battlefield 6' in game_name_lower or 'battlefield6' in game_name_lower:
+        # Battlefield 6 with high-quality local image for giveaways
+        if 'battlefield 6' in game_name_lower or 'battlefield6' in game_name_lower or ('battlefield' in game_name_lower and '6' in game_name_lower):
             return {
-                'header': 'https://cdn.cloudflare.steamstatic.com/steam/apps/2807960/header.jpg',
-                'capsule': 'https://cdn.cloudflare.steamstatic.com/steam/apps/2807960/capsule_616x353.jpg',
-                'hero': 'https://cdn.cloudflare.steamstatic.com/steam/apps/2807960/hero_capsule.jpg',
+                'header': 'attached_assets/image_1754690103037.png',  # High-quality Steam Community Hub image
+                'capsule': 'attached_assets/image_1754690103037.png',  # Premium Battlefield 6 artwork
+                'hero': 'attached_assets/image_1754690103037.png',     # Enhanced local asset
                 'icon': 'https://cdn.cloudflare.steamstatic.com/steam/apps/2807960/icon.jpg'
             }
-        # Battlefield 2042 fallback (legacy)
+        # Battlefield 2042/legacy fallback - also use high-quality image
         elif 'battlefield' in game_name_lower:
             return {
-                'header': 'https://cdn.akamai.steamstatic.com/steam/apps/1517290/header.jpg',
-                'capsule': 'https://cdn.akamai.steamstatic.com/steam/apps/1517290/capsule_616x353.jpg',
-                'hero': 'https://cdn.akamai.steamstatic.com/steam/apps/1517290/hero_capsule.jpg',
+                'header': 'attached_assets/image_1754690103037.png',  # Use high-quality Battlefield 6 image for all Battlefield games
+                'capsule': 'attached_assets/image_1754690103037.png',
+                'hero': 'attached_assets/image_1754690103037.png',
                 'icon': 'https://cdn.akamai.steamstatic.com/steam/apps/1517290/icon.jpg'
             }
         
-        # The Crew Motorfest authentic SteamGridDB hero images
+        # The Crew Motorfest with authentic SteamGridDB banner images
         elif 'crew' in game_name_lower and 'motorfest' in game_name_lower:
             return {
-                'header': 'https://cdn2.steamgriddb.com/hero/700159ef5999cee2f8d6e5f1f102a7fa.jpg',
-                'capsule': 'https://cdn.cloudflare.steamstatic.com/steam/apps/2698940/capsule_616x353.jpg',
-                'hero': 'https://cdn2.steamgriddb.com/hero/ac89ea93bfec090d618216258e387752.jpg',
+                'header': 'https://cdn2.steamgriddb.com/grid/4151b0def97af7eda1d467bb8faafbc0.png',  # Steam store banner style
+                'capsule': 'https://cdn2.steamgriddb.com/grid/4151b0def97af7eda1d467bb8faafbc0.png',  # Same high-quality banner
+                'hero': 'https://cdn2.steamgriddb.com/hero/700159ef5999cee2f8d6e5f1f102a7fa.png',    # Hero background
                 'icon': 'https://cdn2.steamgriddb.com/icon/0a7c563b1e75f1d3555ac12218da520e.png'
             }
+        
+
         
         # Discord Nitro fallback
         elif 'nitro' in game_name_lower:
@@ -148,22 +154,24 @@ class GameArtworkService:
                     if search_data.get('success') and search_data.get('data'):
                         game_id = search_data['data'][0]['id']
                         
-                        # Get different types of artwork
+                        # Get Steam store-style banner artwork - prioritize grids (headers)
                         artwork_types = {
-                            'grids': 'header',  # Header images
-                            'heroes': 'hero',   # Hero images
-                            'logos': 'logo',    # Logo images
-                            'icons': 'icon'     # Icon images
+                            'grids': ['header', 'capsule'],  # Steam store banner images
+                            'heroes': ['hero'],               # Hero/background images  
+                            'logos': ['logo'],                # Logo images
+                            'icons': ['icon']                 # Icon images
                         }
                         
-                        for sgdb_type, our_type in artwork_types.items():
+                        for sgdb_type, our_types in artwork_types.items():
                             artwork_url = f"https://www.steamgriddb.com/api/v2/{sgdb_type}/game/{game_id}"
                             async with session.get(artwork_url, headers=headers) as art_response:
                                 if art_response.status == 200:
                                     art_data = await art_response.json()
                                     if art_data.get('success') and art_data.get('data'):
-                                        # Get the first (most popular) image
-                                        artwork[our_type] = art_data['data'][0]['url']
+                                        # Get the best Steam store-style banner image
+                                        best_image = art_data['data'][0]['url']
+                                        for our_type in our_types:
+                                            artwork[our_type] = best_image
                         
                         logger.info(f"✅ SteamGridDB: Found artwork for {game_name}")
                         
@@ -229,12 +237,13 @@ class GameArtworkService:
         return artwork
     
     async def _get_discord_nitro_artwork(self) -> Dict[str, Optional[str]]:
-        """Get Discord Nitro artwork from authentic sources"""
+        """Get Discord Nitro artwork from high-quality banner sources"""
         return {
-            'header': 'https://images.seeklogo.com/logo-png/48/1/discord-nitro-logo-png_seeklogo-480637.png',
+            'header': 'https://i.ibb.co/392yqDXL/0dnitro.jpg',  # High-quality Discord Nitro banner
+            'capsule': 'https://i.ibb.co/392yqDXL/0dnitro.jpg',  # Same high-quality banner
+            'hero': 'https://i.ibb.co/392yqDXL/0dnitro.jpg',     # Premium Discord Nitro artwork
             'icon': 'https://images.seeklogo.com/logo-png/48/1/discord-nitro-logo-png_seeklogo-480637.png',
-            'logo': 'https://images.seeklogo.com/logo-png/48/1/discord-nitro-logo-png_seeklogo-480637.png',
-            'capsule': 'https://images.seeklogo.com/logo-png/48/1/discord-nitro-logo-png_seeklogo-480637.png'
+            'logo': 'https://images.seeklogo.com/logo-png/48/1/discord-nitro-logo-png_seeklogo-480637.png'
         }
     
     async def get_battlefield_6_artwork(self) -> Dict[str, str]:
@@ -269,13 +278,16 @@ class GameArtworkService:
         return None
 
     async def get_discord_nameplate_artwork(self) -> Dict[str, Optional[str]]:
-        """Get Discord nameplate artwork from official brand assets"""
-        return {
-            'header': 'https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/66e3d718355f9c89eb0fd350_Logo.svg',
-            'icon': 'https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/66e3d7f4ef6498ac018f2c55_Symbol.svg',
-            'logo': 'https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/66e3d718355f9c89eb0fd350_Logo.svg',
-            'capsule': 'https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/66e3d718355f9c89eb0fd350_Logo.svg'
-        }
+        """Get authentic Discord nameplate artwork from official sources"""
+        return await self.discord_collectibles.get_enhanced_nameplate_artwork()
+
+    async def get_discord_decoration_artwork(self) -> Dict[str, Optional[str]]:
+        """Get authentic Discord avatar decoration artwork from official sources"""
+        return await self.discord_collectibles.get_enhanced_decoration_artwork()
+
+    async def get_authentic_discord_collectibles(self):
+        """Get all authentic Discord collectible assets for giveaway displays"""
+        return self.discord_collectibles.get_giveaway_display_assets()
 
 # Global instance
 game_artwork_service = GameArtworkService()
