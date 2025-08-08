@@ -99,9 +99,14 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                         print(f"📋 API Response: {api_data}")
                         if api_data.get('success') and api_data.get('data'):
                             data = api_data['data']['profile']
-                            # Extract location and fluency from the API response
+                            # Extract location, fluency, and organization from the API response
                             location_data = data.get('location', {})
                             fluency_data = data.get('fluency', [])
+                            
+                            # Get organization data from the API response
+                            org_data = api_data['data'].get('organization', {})
+                            org_image = org_data.get('image', '')
+                            org_name = org_data.get('name', '')
                             
                             real_profile_data = {
                                 'display_name': data.get('display', handle),
@@ -110,10 +115,15 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                                 'enlisted_date': data.get('enlisted'),
                                 'verified': data.get('verified', False),
                                 'location': location_data,
-                                'fluency': fluency_data
+                                'fluency': fluency_data,
+                                'organization': {
+                                    'name': org_name,
+                                    'image': org_image
+                                }
                             }
                             print(f"🌍 Location data from API: {location_data}")
                             print(f"🗣️ Fluency data from API: {fluency_data}")
+                            print(f"🏢 Organization data from API: {org_name} - {org_image}")
                             print(f"✅ Got API data: {real_profile_data}")
                 except Exception as e:
                     print(f"❌ API error: {e}")
@@ -251,6 +261,12 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             if avatar_url:
                 embed.set_thumbnail(url=avatar_url)
                 print(f"✅ Set profile thumbnail: {avatar_url}")
+            
+            # Add organization banner image as the main embed image if available
+            if profile_to_use and profile_to_use.get('organization', {}).get('image'):
+                org_image_url = profile_to_use['organization']['image']
+                embed.set_image(url=org_image_url)
+                print(f"✅ Set organization banner image: {org_image_url}")
 
             print(f"✅ Profile confirmation embed created with display_name: {display_name}")
 
