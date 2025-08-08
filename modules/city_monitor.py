@@ -294,6 +294,7 @@ class CityMonitorModule:
         )
 
         # Set server icon as thumbnail and animated world banner as main image
+        guild = self.bot.get_guild(self.guild_id) # This line was missing in the original provided code, adding it here for context.
         if guild:
             if guild.icon:
                 embed.set_thumbnail(url=guild.icon.url)
@@ -314,10 +315,9 @@ class CityMonitorModule:
             embed.set_image(url="https://i.ibb.co/LzLg3fYX/0worlddawgf.jpg")
 
         # Time field
-        unix_timestamp = int(current_time.timestamp())
         embed.add_field(
             name="",
-            value=f"{time_emoji} **Local Time**\n**{current_time.strftime('%I:%M %p')}**\n**{current_time.strftime('%A, %B %d')}**\n`Unix: {unix_timestamp}`",
+            value=f"{time_emoji} **Local Time**\n**{current_time.strftime('%I:%M %p')}**\n**{current_time.strftime('%A, %B %d')}**",
             inline=True
         )
 

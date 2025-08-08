@@ -279,13 +279,13 @@ class CityMonitor:
         old_city = self.cities[self.current_city_index]['name']
         self.current_city_index = (self.current_city_index + 1) % len(self.cities)
         new_city = self.cities[self.current_city_index]['name']
-        
+
         await self.update_city_data()
         await self.send_city_updates()
-        
+
         # Send rotation notification
         await self.send_city_rotation_notification(old_city, new_city)
-        
+
         logger.info(f"Rotated to city: {new_city}")
 
     def create_city_embed(self, guild=None) -> Optional[discord.Embed]:
@@ -319,13 +319,10 @@ class CityMonitor:
 
         # Left column - Local Time (matching São Paulo format)
         if time_info:
-            # Use custom day/night emojis
             time_emoji = "<:daytime:1396940729879756850>" if is_daytime else "<:nighttime:1396940719658369104>"
-            unix_timestamp = int(time_info.get('timestamp', 0))
             time_field = f"{time_emoji} **Local Time**\n"
             time_field += f"**{time_info.get('time_12h', 'N/A')}**\n"
-            time_field += f"**{time_info.get('day', 'N/A')}, {time_info.get('date', 'N/A')}**\n"
-            time_field += f"`Unix: {unix_timestamp}`"
+            time_field += f"**{time_info.get('day', 'N/A')}, {time_info.get('date', 'N/A')}**"
 
             embed.add_field(
                 name="",
@@ -417,7 +414,7 @@ class CityMonitor:
 
                     # Create view with community interest dropdown and buttons
                     view = CityMonitoringView()
-                    
+
                     # Try to edit existing message, or send new one
                     try:
                         # Check if we have a stored message for this guild
@@ -530,25 +527,25 @@ class CityMonitor:
                         color=0x3498db,
                         timestamp=datetime.now()
                     )
-                    
+
                     embed.add_field(
                         name="🏙️ Location Change",
                         value=f"**Previous:** {old_city_info['flag']} {old_city}\n**Current:** {new_city_info['flag']} {new_city}",
                         inline=False
                     )
-                    
+
                     embed.add_field(
                         name="🔄 Rotation Details",
                         value=f"**Interval:** Every 10 minutes\n**Next City:** {self.cities[(self.current_city_index + 1) % len(self.cities)]['name']}",
                         inline=True
                     )
-                    
+
                     embed.add_field(
                         name="📊 Monitoring",
                         value=f"**Cities:** {len(self.cities)} total\n**Updates:** Live weather & time",
                         inline=True
                     )
-                    
+
                     embed.set_footer(text="🌍 Global City Monitoring System")
 
                     await channel.send(embed=embed)
@@ -620,4 +617,4 @@ class CityMonitor:
             self.data_update_task.cancel()
 
         await self.close_session()
-        logger.info("City monitoring stopped") 
+        logger.info("City monitoring stopped")
