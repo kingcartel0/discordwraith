@@ -19,10 +19,10 @@ class GameArtworkService:
         
         # Steam App IDs for common games in giveaways
         self.game_app_ids = {
-            'battlefield 6': 1517290,
+            'battlefield 6': 2807960,  # Updated to correct BF6 App ID
             'battlefield 2042': 1517290,  # Legacy reference
-            'the crew motorfest': 1659040,
-            'crew motorfest': 1659040,
+            'the crew motorfest': 2698940,  # Updated to correct TCM App ID
+            'crew motorfest': 2698940,
             'discord nitro': None,  # Not a Steam game
         }
     
@@ -96,22 +96,30 @@ class GameArtworkService:
         """Get fallback artwork when no other sources work"""
         game_name_lower = game_name.lower()
         
-        # Battlefield 6/2042 fallback
-        if 'battlefield' in game_name_lower:
+        # Battlefield 6 authentic Steam CDN images
+        if 'battlefield 6' in game_name_lower or 'battlefield6' in game_name_lower:
             return {
-                'header': 'https://images.igdb.com/igdb/image/upload/t_1080p/co3c2u.jpg',
-                'capsule': 'https://cdn.akamai.steamstatic.com/steam/apps/1517290/header.jpg',
+                'header': 'https://cdn.cloudflare.steamstatic.com/steam/apps/2807960/header.jpg',
+                'capsule': 'https://cdn.cloudflare.steamstatic.com/steam/apps/2807960/capsule_616x353.jpg',
+                'hero': 'https://cdn.cloudflare.steamstatic.com/steam/apps/2807960/hero_capsule.jpg',
+                'icon': 'https://cdn.cloudflare.steamstatic.com/steam/apps/2807960/icon.jpg'
+            }
+        # Battlefield 2042 fallback (legacy)
+        elif 'battlefield' in game_name_lower:
+            return {
+                'header': 'https://cdn.akamai.steamstatic.com/steam/apps/1517290/header.jpg',
+                'capsule': 'https://cdn.akamai.steamstatic.com/steam/apps/1517290/capsule_616x353.jpg',
                 'hero': 'https://cdn.akamai.steamstatic.com/steam/apps/1517290/hero_capsule.jpg',
-                'icon': 'https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/1517290/69b7c8d67b35e49a5528e7e3c4b5e768ccbb47b5.jpg'
+                'icon': 'https://cdn.akamai.steamstatic.com/steam/apps/1517290/icon.jpg'
             }
         
-        # The Crew Motorfest fallback
+        # The Crew Motorfest authentic SteamGridDB hero images
         elif 'crew' in game_name_lower and 'motorfest' in game_name_lower:
             return {
-                'header': 'https://staticctf.akamaized.net/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/7uKqPYMg3rvtfJOKJjvHhk/b9a8b2c3e2faea7c2d2ea0481c9ec912/tcm-ultimate-edition-keyart-logo.jpg',
-                'capsule': 'https://staticctf.akamaized.net/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/1GqEP4IqGmrGzZiJhKyVEX/aa3c82df0b0b46ed39e35cd0a5fae96a/tcm-game-thumbnail.png',
-                'hero': 'https://staticctf.akamaized.net/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/3ZrKXpP7aaGCW6XlGQWmZ6/4fd1b5a5e5ec2de0b0b53c8b6fae96a/tcm-hero-image.jpg',
-                'icon': 'https://staticctf.akamaized.net/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/1GqEP4IqGmrGzZiJhKyVEX/aa3c82df0b0b46ed39e35cd0a5fae96a/tcm-game-thumbnail.png'
+                'header': 'https://cdn2.steamgriddb.com/hero/700159ef5999cee2f8d6e5f1f102a7fa.jpg',
+                'capsule': 'https://cdn.cloudflare.steamstatic.com/steam/apps/2698940/capsule_616x353.jpg',
+                'hero': 'https://cdn2.steamgriddb.com/hero/ac89ea93bfec090d618216258e387752.jpg',
+                'icon': 'https://cdn2.steamgriddb.com/icon/0a7c563b1e75f1d3555ac12218da520e.png'
             }
         
         # Discord Nitro fallback
@@ -221,21 +229,21 @@ class GameArtworkService:
         return artwork
     
     async def _get_discord_nitro_artwork(self) -> Dict[str, Optional[str]]:
-        """Get Discord Nitro artwork (static URLs)"""
+        """Get Discord Nitro artwork from authentic sources"""
         return {
-            'header': 'https://cdn.discordapp.com/attachments/1234567890/nitro_header.png',
-            'icon': 'https://logoeps.com/wp-content/uploads/2013/03/discord-vector-logo.png',
-            'logo': 'https://logoeps.com/wp-content/uploads/2013/03/discord-vector-logo.png',
-            'capsule': 'https://store-images.s-microsoft.com/image/apps.31965.13510798886427929.08d24133-ea4e-4435-b0de-ac98bcbf3dc8.0567ae9d-d16c-468b-8e1c-0abb5b5a7707'
+            'header': 'https://images.seeklogo.com/logo-png/48/1/discord-nitro-logo-png_seeklogo-480637.png',
+            'icon': 'https://images.seeklogo.com/logo-png/48/1/discord-nitro-logo-png_seeklogo-480637.png',
+            'logo': 'https://images.seeklogo.com/logo-png/48/1/discord-nitro-logo-png_seeklogo-480637.png',
+            'capsule': 'https://images.seeklogo.com/logo-png/48/1/discord-nitro-logo-png_seeklogo-480637.png'
         }
     
     async def get_battlefield_6_artwork(self) -> Dict[str, str]:
         """Get specific Battlefield 6 artwork"""
-        return await self.get_game_artwork('Battlefield 6', 1517290)
+        return await self.get_game_artwork('Battlefield 6', 2807960)
     
     async def get_crew_motorfest_artwork(self) -> Dict[str, str]:
         """Get specific The Crew Motorfest artwork"""
-        return await self.get_game_artwork('The Crew Motorfest', 1659040)
+        return await self.get_game_artwork('The Crew Motorfest', 2698940)
     
     async def search_game_by_name(self, game_name: str) -> Optional[int]:
         """Search for Steam App ID by game name"""
@@ -261,12 +269,12 @@ class GameArtworkService:
         return None
 
     async def get_discord_nameplate_artwork(self) -> Dict[str, Optional[str]]:
-        """Get Discord nameplate artwork (static URLs)"""
+        """Get Discord nameplate artwork from official brand assets"""
         return {
-            'header': 'https://support.discord.com/hc/article_attachments/11665116807831',
-            'icon': 'https://support.discord.com/hc/article_attachments/11665116807831',
-            'logo': 'https://support.discord.com/hc/article_attachments/11665116807831',
-            'capsule': 'https://support.discord.com/hc/article_attachments/11665116807831'
+            'header': 'https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/66e3d718355f9c89eb0fd350_Logo.svg',
+            'icon': 'https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/66e3d7f4ef6498ac018f2c55_Symbol.svg',
+            'logo': 'https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/66e3d718355f9c89eb0fd350_Logo.svg',
+            'capsule': 'https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/66e3d718355f9c89eb0fd350_Logo.svg'
         }
 
 # Global instance
