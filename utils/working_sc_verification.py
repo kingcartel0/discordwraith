@@ -158,6 +158,8 @@ class WorkingSCVerifier:
                     location_match = re.search(pattern, html, re.IGNORECASE | re.DOTALL)
                     if location_match:
                         location = re.sub(r'<[^>]+>', '', location_match.group(1)).strip()
+                        # Clean up whitespace and newlines
+                        location = re.sub(r'\s+', ' ', location).strip()
                         if location and location != "Unknown" and location != "N/A" and len(location) > 2:
                             profile_data['location'] = location
                             break
@@ -185,11 +187,16 @@ class WorkingSCVerifier:
                 else:
                     profile_data['language'] = 'N/A'
 
-                # Extract Organization data
+                # Extract Organization data - improved patterns for RSI website
                 org_patterns = [
+                    r'<a[^>]*href="/orgs/([^"]*)"[^>]*>([^<]+)</a>',
+                    r'href="/orgs/([^"]*)"[^>]*>.*?<strong[^>]*class="value"[^>]*>([^<]+)</strong>',
+                    r'href="/orgs/([^"]*)"[^>]*>.*?<span[^>]*class="value"[^>]*>([^<]+)</span>',
                     r'<div[^>]*class="[^"]*organization[^"]*"[^>]*>.*?<a[^>]*href="[^"]*orgs/([^"]*)"[^>]*>([^<]+)',
                     r'Organization[:\s]*<[^>]*href="[^"]*orgs/([^"]*)"[^>]*>([^<]+)',
                     r'Member of[:\s]*<[^>]*href="[^"]*orgs/([^"]*)"[^>]*>([^<]+)',
+                    r'Primary[^>]*>.*?<a[^>]*href="/orgs/([^"]*)"[^>]*>([^<]+)</a>',
+                    r'Affiliation[^>]*>.*?<a[^>]*href="/orgs/([^"]*)"[^>]*>([^<]+)</a>',
                 ]
                 
                 for pattern in org_patterns:
@@ -198,10 +205,12 @@ class WorkingSCVerifier:
                         org_sid = org_match.group(1).strip()
                         org_name = re.sub(r'<[^>]+>', '', org_match.group(2)).strip()
                         if org_name and len(org_name) > 2:
+                            # Try to get the banner from the organization page
+                            banner_url = f"https://robertsspaceindustries.com/media/dwkdew3c7s4gbr/logo/{org_sid}.jpg"
                             profile_data['organization'] = {
                                 'name': org_name,
                                 'sid': org_sid,
-                                'banner_url': f"https://robertsspaceindustries.com/media/dwkdew3c7s4gbr/logo/{org_sid}.jpg"
+                                'banner_url': banner_url
                             }
                             break
                 else:

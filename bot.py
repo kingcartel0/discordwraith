@@ -383,7 +383,8 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
                 # Format display name with UEE Citizen Record
                 if citizen_id and citizen_id != 'N/A':
-                    formatted_display_name = f"{display_name} (#{citizen_id})"
+                    # citizen_id already includes # so don't add another
+                    formatted_display_name = f"{display_name} ({citizen_id})"
                 else:
                     formatted_display_name = f"{display_name} (N/A)"
 
@@ -474,20 +475,30 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             language_info = "N/A"
 
             if profile_to_use:
-                # Get location information
-                location = profile_to_use.get('location', {})
-                if location and isinstance(location, dict):
-                    country = location.get('country', '')
-                    region = location.get('region', '')
-                    if country and region:
-                        location_info = f"{region}, {country}"
-                    elif country:
-                        location_info = country
+                # Get location information - handle both string and dict formats
+                location = profile_to_use.get('location', 'N/A')
+                if location and location != 'N/A':
+                    if isinstance(location, dict):
+                        # Old API format
+                        country = location.get('country', '')
+                        region = location.get('region', '')
+                        if country and region:
+                            location_info = f"{region}, {country}"
+                        elif country:
+                            location_info = country
+                    elif isinstance(location, str):
+                        # New scraped format - already properly formatted
+                        location_info = location
 
-                # Get language information
+                # Get language information - handle both array and string formats
+                language = profile_to_use.get('language', 'N/A')
                 fluency = profile_to_use.get('fluency', [])
-                if fluency and isinstance(fluency, list) and len(fluency) > 0:
-                    # Filter out empty strings and join
+                
+                if language and language != 'N/A':
+                    # New scraped format - direct string
+                    language_info = language
+                elif fluency and isinstance(fluency, list) and len(fluency) > 0:
+                    # Old API format - array of languages
                     valid_languages = [lang for lang in fluency if lang and lang.strip()]
                     if valid_languages:
                         language_info = ", ".join(valid_languages)
