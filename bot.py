@@ -505,8 +505,8 @@ class SCBotConfirmView(EnhancedView):
             profile_lines = [
                 "**join discord.gg/cartel**",
                 "",
-                "**Handle name** **Enlisted**",
-                f"@{self.rsi_handle}     <t:{enlisted_unix}:D>"
+                f"**Handle name:** @{self.rsi_handle}",
+                f"**Enlisted:** <t:{enlisted_unix}:D>"
             ]
 
             if location_info:
