@@ -166,6 +166,15 @@ mode = "sequential"
 task = "shell.exec"
 args = "python3 bot.py"
 
+[[workflows.workflow]]
+name = "Discord Bot"
+author = 46168632
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 bot.py"
+
 [deployment]
 run = ["sh", "-c", "python bot.py"]
 deploymentTarget = "gce"
