@@ -615,7 +615,7 @@ class MainCityMonitor:
         await self.update_database_status() # Update database status after rotation
 
     async def start_monitoring(self):
-        """Start the city rotation monitoring"""
+        """Start the city rotation monitoring with weather updates"""
         logger.info("🌍 Starting Main City Monitor (update only, no new embeds)")
 
         # Ensure the message ID is set and stored initially if not already in DB
@@ -626,10 +626,24 @@ class MainCityMonitor:
         # Initial embed update
         await self.update_main_embed()
 
+        # Track last rotation time
+        last_rotation_time = datetime.now(timezone.utc)
+
         while True:
             try:
-                await self.rotate_city()
-                await asyncio.sleep(self.rotation_interval)
+                current_time = datetime.now(timezone.utc)
+                
+                # Check if it's time to rotate city (every 4 minutes)
+                if (current_time - last_rotation_time).total_seconds() >= self.rotation_interval:
+                    await self.rotate_city()
+                    last_rotation_time = current_time
+                else:
+                    # Just update weather/time data without rotating
+                    await self.update_main_embed()
+                
+                # Sleep for 2 minutes before next update
+                await asyncio.sleep(self.update_interval)
+                
             except Exception as e:
                 logger.error(f"Monitoring error: {e}")
                 await asyncio.sleep(60)  # Wait 1 minute on error
