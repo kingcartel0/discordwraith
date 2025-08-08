@@ -250,18 +250,20 @@ class LootboxSystem:
     def init_database(self):
         """Initialize the lootbox system database"""
         import psycopg2
+        import logging
+        logger = logging.getLogger(__name__)
 
         # Use PostgreSQL with proper error handling
         database_url = os.environ.get('DATABASE_URL')
         if not database_url:
-            print("DATABASE_URL not set, lootbox system will use fallback")
+            logger.warning("DATABASE_URL not set, lootbox system will use fallback")
             return
         self.database_url = database_url # Store for later use
 
         try:
             conn = psycopg2.connect(database_url)
         except Exception as e:
-            print(f"Database connection error: {e}")
+            logger.error(f"Database connection error: {e}")
             return
         cursor = conn.cursor()
 
@@ -351,8 +353,20 @@ class LootboxSystem:
             )
         ''')
 
+        # Add rarity column if it doesn't exist (migration)
+        try:
+            cursor.execute('''
+                ALTER TABLE lootboxes 
+                ADD COLUMN IF NOT EXISTS rarity VARCHAR(20) DEFAULT 'common'
+            ''')
+            logger.info("✅ Added rarity column to lootboxes table")
+        except Exception as e:
+            logger.info(f"ℹ️ Rarity column already exists or migration failed: {e}")
+
         conn.commit()
+        cursor.close()
         conn.close()
+        logger.info("✅ Lootbox system database initialized successfully")
 
     async def create_lootbox(self, guild_id: int, name: str, description: str, creator_id: int, 
                            cost_currency: str = None, cost_amount: float = 0.001,
@@ -2205,8 +2219,8 @@ class LootboxSystem:
 
             # Load animation frames
             animation_frames = []
-            for i, frame_data in enumerate(frames):
-                frame_image = Image.open(io.BytesIO(frame_data))
+            for i, frame_bytes in enumerate(frames):
+                frame_image = Image.open(io.BytesIO(frame_bytes))
                 # Convert to RGB for GIF compatibility
                 if frame_image.mode == 'RGBA':
                     bg = Image.new('RGB', frame_image.size, (20, 20, 20))
@@ -2793,7 +2807,7 @@ class LootboxSystem:
             try:
                 await message.edit(embed=discord.Embed(
                     title="Error",
-                    description=f"Failed to display result: {str(e)}",
+                    description=f"Failed to display result: {str(error)}",
                     color=0xFF0000
                 ))
             except Exception as e:

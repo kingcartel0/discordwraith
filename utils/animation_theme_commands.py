@@ -104,7 +104,7 @@ class AnimationThemeCommands:
             if not themes:
                 embed = discord.Embed(
                     title="🎨 No Animation Themes",
-                    description="No animation themes are currently available.",
+                    description="No animation themes are currently available.\n\nUse `/add-animation-theme` to create one!",
                     color=0xff6b6b
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
@@ -119,19 +119,23 @@ class AnimationThemeCommands:
             
             for theme in themes:
                 theme_name = theme.get('name', 'Unknown Theme')
-                theme_description = theme.get('description', 'No description available')
-                theme_colors = theme.get('colors', [])
+                status = "🟢 ACTIVE" if theme.get('is_active') else "⚫ Inactive"
                 
-                color_preview = " • ".join([f"🔸" for _ in theme_colors[:3]])  # Show first 3 colors
+                theme_info = f"**Status:** {status}\n"
+                if theme.get('background_image'):
+                    theme_info += f"**Background:** Custom Image\n"
+                else:
+                    theme_info += f"**Background:** Solid Color\n"
+                theme_info += f"**Opacity:** {theme.get('overlay_opacity', 0.7):.1f}"
                 
                 embed.add_field(
                     name=f"🎨 {theme_name}",
-                    value=f"**Description:** {theme_description}\n**Colors:** {color_preview}",
-                    inline=False
+                    value=theme_info,
+                    inline=True
                 )
             
             # Add instructions
-            embed.set_footer(text="Use /set_animation_theme to apply a theme")
+            embed.set_footer(text="Use /set-animation-theme to apply a theme")
             
             await interaction.followup.send(embed=embed, ephemeral=True)
             
