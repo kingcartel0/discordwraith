@@ -137,14 +137,35 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                         elif 'T' in str(enlisted_date_str):  # ISO format
                             dt = datetime.fromisoformat(str(enlisted_date_str).replace('Z', '+00:00'))
                             enlisted_unix = int(dt.timestamp())
+                        elif re.match(r'[A-Z][a-z]{2}\s+\d{1,2},\s+\d{4}', str(enlisted_date_str)):  # "Nov 14, 2021" format
+                            dt = datetime.strptime(str(enlisted_date_str), '%b %d, %Y')
+                            enlisted_unix = int(dt.timestamp())
+                        elif '<t:' in str(enlisted_date_str) and ':' in str(enlisted_date_str):  # Already formatted Discord timestamp
+                            # Extract unix timestamp from Discord format <t:1234567890:d>
+                            timestamp_match = re.search(r'<t:(\d+):', str(enlisted_date_str))
+                            if timestamp_match:
+                                enlisted_unix = int(timestamp_match.group(1))
+                            else:
+                                enlisted_unix = int(datetime(2012, 10, 10).timestamp())  # Star Citizen announcement date
                         else:
-                            # Fallback if format is unexpected, use a default timestamp
-                            enlisted_unix = int(datetime(2021, 11, 14).timestamp())
+                            # Try to extract raw enlisted_unix from profile_data if available
+                            if profile_to_use and 'enlisted_unix' in profile_to_use:
+                                enlisted_unix = profile_to_use['enlisted_unix']
+                            else:
+                                enlisted_unix = int(datetime(2012, 10, 10).timestamp())  # Star Citizen announcement date
                     except Exception as e:
-                        print(f"❌ Date parsing error: {e}")
-                        enlisted_unix = int(datetime(2021, 11, 14).timestamp())
+                        print(f"❌ Date parsing error for '{enlisted_date_str}': {e}")
+                        # Try to extract raw enlisted_unix from profile_data if available
+                        if profile_to_use and 'enlisted_unix' in profile_to_use:
+                            enlisted_unix = profile_to_use['enlisted_unix']
+                        else:
+                            enlisted_unix = int(datetime(2012, 10, 10).timestamp())  # Star Citizen announcement date
                 else:
-                    enlisted_unix = int(datetime(2021, 11, 14).timestamp())
+                    # Check if profile_data has enlisted_unix even if enlisted_date is Unknown
+                    if profile_to_use and 'enlisted_unix' in profile_to_use:
+                        enlisted_unix = profile_to_use['enlisted_unix']
+                    else:
+                        enlisted_unix = int(datetime(2012, 10, 10).timestamp())  # Star Citizen announcement date
             else:
                 # Fallback if no profile data
                 display_name = handle
@@ -727,21 +748,36 @@ class SCBotVerifyView(discord.ui.View):
                 # Add profile info field exactly like SCBot with Discord timestamp formatting
                 enlisted_date_str = profile_data.get('enlisted', 'Unknown') if profile_data else 'Unknown'
                 enlisted_unix = 0
-                if enlisted_date_str and enlisted_date_str != 'Unknown':
+                
+                # Try to get unix timestamp directly from profile data first
+                if profile_data and 'enlisted_unix' in profile_data:
+                    enlisted_unix = profile_data['enlisted_unix']
+                    print(f"✅ Using enlisted_unix from profile: {enlisted_unix}")
+                elif enlisted_date_str and enlisted_date_str != 'Unknown':
                     try:
-                        if re.match(r'\d{4}-\d{2}-\d{2}', str(enlisted_date_str)):
+                        if '<t:' in str(enlisted_date_str) and ':' in str(enlisted_date_str):  # Already formatted Discord timestamp
+                            # Extract unix timestamp from Discord format <t:1234567890:d>
+                            timestamp_match = re.search(r'<t:(\d+):', str(enlisted_date_str))
+                            if timestamp_match:
+                                enlisted_unix = int(timestamp_match.group(1))
+                            else:
+                                enlisted_unix = int(datetime(2012, 10, 10).timestamp())
+                        elif re.match(r'[A-Z][a-z]{2}\s+\d{1,2},\s+\d{4}', str(enlisted_date_str)):  # "Nov 14, 2021" format
+                            dt = datetime.strptime(str(enlisted_date_str), '%b %d, %Y')
+                            enlisted_unix = int(dt.timestamp())
+                        elif re.match(r'\d{4}-\d{2}-\d{2}', str(enlisted_date_str)):
                             dt = datetime.strptime(str(enlisted_date_str), '%Y-%m-%d')
                             enlisted_unix = int(dt.timestamp())
                         elif 'T' in str(enlisted_date_str):
                             dt = datetime.fromisoformat(str(enlisted_date_str).replace('Z', '+00:00'))
                             enlisted_unix = int(dt.timestamp())
                         else:
-                            enlisted_unix = int(datetime(2021, 11, 14).timestamp())
+                            enlisted_unix = int(datetime(2012, 10, 10).timestamp())
                     except Exception as e:
                         print(f"❌ Date parsing error: {e}")
-                        enlisted_unix = int(datetime(2021, 11, 14).timestamp())
+                        enlisted_unix = int(datetime(2012, 10, 10).timestamp())
                 else:
-                    enlisted_unix = int(datetime(2021, 11, 14).timestamp())
+                    enlisted_unix = int(datetime(2012, 10, 10).timestamp())
 
 
                 profile_info = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{self.rsi_handle}     <t:{enlisted_unix}:F>"

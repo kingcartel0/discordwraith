@@ -80,12 +80,23 @@ class WorkingSCVerifier:
                             unix_timestamp = int(dt.timestamp())
                             profile_data['enlisted'] = f"<t:{unix_timestamp}:d>"
                             profile_data['enlisted_raw'] = date_str
-                            profile_data['enlisted_unix'] = unix_timestamp # Add unix timestamp
-                        except Exception:
+                            profile_data['enlisted_unix'] = unix_timestamp
+                            profile_data['enlisted_date'] = date_str  # Also set enlisted_date for consistency
+                            print(f"✅ Parsed enlisted date: {date_str} → Unix: {unix_timestamp}")
+                        except Exception as e:
+                            print(f"❌ Date parsing error: {e}")
                             # Fallback to original date string if parsing fails
                             profile_data['enlisted'] = date_str
                             profile_data['enlisted_raw'] = date_str
-                            profile_data['enlisted_unix'] = int(time.time()) # Default to current time
+                            profile_data['enlisted_date'] = date_str
+                            # Use Star Citizen announcement date as fallback instead of current time
+                            profile_data['enlisted_unix'] = int(datetime(2012, 10, 10).timestamp())
+                    else:
+                        # No enlisted date found, set fallback
+                        profile_data['enlisted'] = 'Unknown'
+                        profile_data['enlisted_raw'] = 'Unknown'
+                        profile_data['enlisted_date'] = 'Unknown'
+                        profile_data['enlisted_unix'] = int(datetime(2012, 10, 10).timestamp())
 
                 # Check for display name
                 display_match = re.search(r'<div[^>]*class="info"[^>]*>.*?<p[^>]*class="entry"[^>]*>(.*?)</p>', html, re.DOTALL)
