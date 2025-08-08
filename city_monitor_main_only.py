@@ -19,14 +19,14 @@ logger = logging.getLogger(__name__)
 
 class CommunityInterestView(discord.ui.View):
     """View with dropdown for community interest"""
-    
+
     def __init__(self):
         super().__init__(timeout=None)
         self.add_item(CommunityInterestSelect())
 
 class CommunityInterestSelect(discord.ui.Select):
     """Dropdown for community interest on city embeds"""
-    
+
     def __init__(self):
         options = [
             discord.SelectOption(
@@ -48,7 +48,7 @@ class CommunityInterestSelect(discord.ui.Select):
                 emoji="❓"
             )
         ]
-        
+
         super().__init__(
             placeholder="Are you interested in joining our community?",
             min_values=1,
@@ -56,12 +56,12 @@ class CommunityInterestSelect(discord.ui.Select):
             options=options,
             custom_id="community_interest_select"
         )
-    
+
     async def callback(self, interaction: discord.Interaction):
         """Handle dropdown selection"""
         try:
             selected_value = self.values[0]
-            
+
             if selected_value == "interested":
                 embed = discord.Embed(
                     title="⭐ Welcome to CARTEL!",
@@ -83,7 +83,7 @@ class CommunityInterestSelect(discord.ui.Select):
                           "Discord: Use the [ticket system](https://discord.com/channels/872042429472178208/1361274301654761623) for any questions or contact.",
                     inline=False
                 )
-                
+
             elif selected_value == "business":
                 embed = discord.Embed(
                     title="💼 Business Partnership",
@@ -98,7 +98,7 @@ class CommunityInterestSelect(discord.ui.Select):
                           "• Resource sharing agreements",
                     inline=False
                 )
-                
+
             else:  # browsing
                 embed = discord.Embed(
                     title=":wave: Thanks for Visiting!",
@@ -122,9 +122,9 @@ class CommunityInterestSelect(discord.ui.Select):
                           "• Visit again anytime!",
                     inline=False
                 )
-            
+
             await interaction.response.send_message(embed=embed, ephemeral=True)
-            
+
         except Exception as e:
             logger.error(f"Error in community interest callback: {e}")
             await interaction.response.send_message(
@@ -134,14 +134,14 @@ class CommunityInterestSelect(discord.ui.Select):
 
 class MainCityMonitor:
     """City monitor that ONLY updates the main embed - no new embeds"""
-    
+
     def __init__(self, bot):
         self.bot = bot
         self.session = None
         self.weather_api_key = os.getenv('WEATHER_API_KEY') or os.getenv('OPENWEATHER_API_KEY')
         self.database_url = os.getenv('DATABASE_URL')
         self.current_city_index = 18  # Start with Seoul (index 18)
-        self.rotation_interval = 120  # 2 minutes
+        self.rotation_interval = 240  # 4 minutes for city rotation
         self.update_interval = 120    # 2 minutes for weather/time updates
         self.main_message_id = None  # Will be loaded from database
         self.guild_id = 872042429472178208
@@ -149,12 +149,12 @@ class MainCityMonitor:
         self.last_update = datetime.now(timezone.utc)
         self.daytime_emoji = "🌅"  # Default fallback
         self.nighttime_emoji = "🌙"  # Default fallback
-        
+
         # Animation settings for GIF creation - simplified
         self.animation_frames = 15  # Reduced frames for simpler animation
         self.animation_duration = 200  # Slower for smooth fade effect
         self.animation_cache = {}  # Cache for generated animations
-        
+
         # Cities list (21 cities total) with complete data
         self.cities = [
             {'name': 'São Paulo', 'country_code': 'BR', 'timezone': 'America/Sao_Paulo', 'flag_emoji': '🇧🇷', 'airport_code': 'GRU', 'coords': {'lat': -23.5505, 'lon': -46.6333}},
@@ -179,19 +179,19 @@ class MainCityMonitor:
             {'name': 'Lagos', 'country_code': 'NG', 'timezone': 'Africa/Lagos', 'flag_emoji': '🇳🇬', 'airport_code': 'LOS', 'coords': {'lat': 6.5244, 'lon': 3.3792}},
             {'name': 'Buenos Aires', 'country_code': 'AR', 'timezone': 'America/Argentina/Buenos_Aires', 'flag_emoji': '🇦🇷', 'airport_code': 'EZE', 'coords': {'lat': -34.6118, 'lon': -58.3960}}
         ]
-    
+
     async def create_session(self):
         """Create HTTP session"""
         if self.session and not self.session.closed:
             return
         self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30))
-    
+
     async def fetch_weather_data(self, city: dict):
         """Fetch real weather data from OpenWeatherMap API"""
         try:
             if not self.weather_api_key or len(self.weather_api_key) < 10:
                 return None
-            
+
             await self.create_session()
             coords = city['coords']
             url = "https://api.openweathermap.org/data/2.5/weather"
@@ -201,7 +201,7 @@ class MainCityMonitor:
                 'appid': self.weather_api_key,
                 'units': 'metric'
             }
-            
+
             await self.create_session()
             if self.session:
                 async with self.session.get(url, params=params) as response:
@@ -216,14 +216,14 @@ class MainCityMonitor:
         except Exception as e:
             logger.error(f"Weather API error: {e}")
         return None
-    
+
     def get_day_period(self, hour):
         """Get appropriate time emoji based on hour"""
         if 6 <= hour < 18:
             return self.daytime_emoji
         else:
             return self.nighttime_emoji
-    
+
     async def create_animated_world_gif(self, city_name: str) -> bytes:
         """Create an animated world map GIF with city highlight animation"""
         try:
@@ -231,42 +231,42 @@ class MainCityMonitor:
             cache_key = f"world_animation_{city_name}"
             if cache_key in self.animation_cache:
                 return self.animation_cache[cache_key]
-            
+
             # Download the base world map image
             await self.create_session()
             if not self.session:
                 logger.warning("No HTTP session available for GIF creation")
                 return b''
-                
+
             async with self.session.get("https://i.ibb.co/KxrZHgV9/0worldmap.jpg") as response:
                 if response.status != 200:
                     logger.warning(f"Failed to download world map image: {response.status}")
                     return b''
                 base_image_data = await response.read()
-            
+
             # Load base image
             base_image = Image.open(io.BytesIO(base_image_data))
             width, height = base_image.size
-            
+
             # Create animation frames
             frames = []
             for frame_num in range(self.animation_frames):
                 # Create a copy of the base image
                 frame = base_image.copy().convert('RGBA')
-                
+
                 # Add animated effects (fading yellow dots and particles)
                 overlay = Image.new('RGBA', (width, height), (0, 0, 0, 0))
                 draw = ImageDraw.Draw(overlay)
-                
+
                 # Calculate animation progress (0 to 1)
                 progress = frame_num / self.animation_frames
-                
+
                 # Simple overlay to animate existing yellow dots on the base image
                 # Find existing yellow/bright pixels and apply fade animation to them
-                
+
                 # Convert base image to pixel array for analysis
                 base_pixels = base_image.load()
-                
+
                 # Scan for existing yellow dots (bright yellow pixels)
                 yellow_positions = []
                 for y in range(0, height, 4):  # Sample every 4 pixels for performance
@@ -279,10 +279,10 @@ class MainCityMonitor:
                                 yellow_positions.append((x, y))
                         except:
                             continue
-                
+
                 # Apply glow animation to detected yellow areas
                 glow_progress = abs(math.sin(progress * math.pi * 2))  # Full pulse cycle
-                
+
                 for dot_x, dot_y in yellow_positions:
                     # Create glow effect from bright yellow to dark grey
                     if glow_progress > 0.5:
@@ -299,54 +299,54 @@ class MainCityMonitor:
                         green = int(200 * intensity + 80 * (1 - intensity))
                         blue = int(0 * intensity + 80 * (1 - intensity))
                         alpha = int(120 * intensity + 100 * (1 - intensity))
-                    
+
                     # Draw main dot
                     dot_color = (red, green, blue, alpha)
                     dot_radius = 4  # Slightly larger for better visibility
-                    
+
                     # Add outer glow for bright phases
                     if glow_progress > 0.3:
                         glow_alpha = int(60 * (glow_progress - 0.3) * 1.43)  # Scale to 0-60
                         glow_color = (red, green, blue, glow_alpha)
                         glow_radius = dot_radius + 2
-                        
+
                         # Draw glow
                         draw.ellipse([
                             dot_x - glow_radius, dot_y - glow_radius,
                             dot_x + glow_radius, dot_y + glow_radius
                         ], fill=glow_color)
-                    
+
                     # Draw main dot
                     draw.ellipse([
                         dot_x - dot_radius, dot_y - dot_radius,
                         dot_x + dot_radius, dot_y + dot_radius
                     ], fill=dot_color)
-                
+
                 # Removed all particle effects as requested
-                
+
                 # Composite the overlay onto the frame
                 frame = Image.alpha_composite(frame, overlay)
-                
+
                 # Convert back to RGB for GIF
                 frame = frame.convert('RGB')
-                
+
                 # Convert to bytes
                 frame_buffer = io.BytesIO()
                 frame.save(frame_buffer, format='PNG')
                 frames.append(frame_buffer.getvalue())
-            
+
             # Create animated GIF
             gif_data = await self.create_animated_gif(frames)
-            
+
             # Cache the result
             self.animation_cache[cache_key] = gif_data
-            
+
             return gif_data
-            
+
         except Exception as e:
             logger.error(f"Error creating animated world GIF: {e}")
             return b''
-    
+
     async def create_animated_gif(self, frames: List[bytes]) -> bytes:
         """Create an animated GIF from frame data (like lootbox system)"""
         try:
@@ -378,7 +378,7 @@ class MainCityMonitor:
             logger.error(f"Error creating animated GIF: {e}")
             # Return the last frame if GIF creation fails
             return frames[-1] if frames else b''
-    
+
     async def update_main_embed(self):
         """Update ONLY the main city monitor embed with exact design from image"""
         try:
@@ -386,15 +386,15 @@ class MainCityMonitor:
             if not guild:
                 logger.error("Guild not found")
                 return
-                
+
             channel = guild.get_channel(self.channel_id)
             if not channel:
                 logger.error("Channel not found")
                 return
-            
+
             # Get current city
             city = self.cities[self.current_city_index]
-            
+
             # Get current time for this city
             try:
                 import pytz
@@ -408,7 +408,7 @@ class MainCityMonitor:
                 time_str = "Unknown"
                 date_str = "Unknown Date"
                 hour = 12
-            
+
             # Get weather data
             weather_data = await self.fetch_weather_data(city)
             if weather_data:
@@ -420,14 +420,14 @@ class MainCityMonitor:
                 temp = 15 if city['name'] == 'São Paulo' else 20
                 desc = "Broken Clouds"
                 humidity = 93 if city['name'] == 'São Paulo' else 65
-            
+
             # Create embed exactly like the image
             embed = discord.Embed(
                 title=f"{city['flag_emoji']} {city['name']}",
                 color=0x2f3136,  # Dark Discord color
                 timestamp=datetime.now(timezone.utc)
             )
-            
+
             # Left column with all the info  
             time_emoji = self.get_day_period(hour)
             embed.add_field(
@@ -435,43 +435,43 @@ class MainCityMonitor:
                 value=f"**{time_str}**\n{date_str}",
                 inline=True
             )
-            
+
             embed.add_field(
-                name="☀️ Weather", 
+                name="☀️ Weather",
                 value=f"**{temp}°C • {desc}**\n💧 **{humidity}%**",
                 inline=True
             )
-            
+
             embed.add_field(
                 name="✅ Airport",
                 value=f"**({city['airport_code']})**\n**Operational**",
                 inline=True
             )
-            
+
             # Set server icon as thumbnail (right side)
             if guild and guild.icon:
                 embed.set_thumbnail(url=guild.icon.url)
                 logger.info(f"✅ Set server icon as thumbnail: {guild.icon.url}")
             else:
                 logger.warning("❌ No server icon found")
-            
+
             # Set animation image inside the embed (large image)
             embed.set_image(url="https://i.ibb.co/KxrZHgV9/0worldmap.jpg")
             logger.info(f"✅ Set animation image for {city['name']}")
             gif_file = None
-            
+
             # Footer exactly like the image
             city_number = self.current_city_index + 1
             utc_time = datetime.now(timezone.utc).strftime("%H:%M")
             embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {len(self.cities)} • Last updated: {utc_time} UTC")
-            
+
             # Create the dropdown view
             view = CommunityInterestView()
-            
+
             # Load message ID from database if not loaded
             if self.main_message_id is None:
                 await self.load_message_id()
-            
+
             # Try to edit existing message, or skip if not found
             if self.main_message_id:
                 try:
@@ -488,38 +488,38 @@ class MainCityMonitor:
                     return
             else:
                 logger.warning("No message ID stored - city monitor needs manual setup")
-            
+
         except Exception as e:
             logger.error(f"Error updating main embed: {e}")
-    
+
     async def load_message_id(self):
         """Load stored message ID from database"""
         try:
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor()
-            
+
             cur.execute("""
                 SELECT message_id, current_city_index FROM city_monitor_status
                 WHERE guild_id = %s AND channel_id = %s
             """, (self.guild_id, self.channel_id))
-            
+
             result = cur.fetchone()
             if result:
                 self.main_message_id = result[0]
                 self.current_city_index = result[1]
                 logger.info(f"📋 Loaded message ID: {self.main_message_id}, city index: {self.current_city_index}")
-            
+
             conn.close()
-            
+
         except Exception as e:
             logger.error(f"Database load error: {e}")
-    
+
     async def update_database_status(self):
         """Update database with current status"""
         try:
             conn = psycopg2.connect(self.database_url)
             cur = conn.cursor()
-            
+
             cur.execute("""
                 UPDATE city_monitor_status
                 SET current_city_index = %s,
@@ -527,31 +527,31 @@ class MainCityMonitor:
                     last_update = NOW()
                 WHERE guild_id = %s AND channel_id = %s
             """, (self.current_city_index, self.guild_id, self.channel_id))
-            
+
             conn.commit()
             conn.close()
-            
+
         except Exception as e:
             logger.error(f"Database update error: {e}")
-    
+
     async def send_city_rotation_notification(self, old_city_info, new_city_info):
         """Send city rotation notification to lifecycle channels"""
         try:
             guild = self.bot.get_guild(self.guild_id)
             if not guild:
                 return
-            
+
             # Find lifecycle channel (council-decrees)
             lifecycle_channel = None
             for channel in guild.text_channels:
                 if 'council-decrees' in channel.name.lower():
                     lifecycle_channel = channel
                     break
-            
+
             if not lifecycle_channel:
                 logger.warning("No lifecycle channel found for city rotation notification")
                 return
-            
+
             # Create rotation notification embed
             embed = discord.Embed(
                 title="🌍 City Monitor Rotation",
@@ -559,33 +559,33 @@ class MainCityMonitor:
                 color=0x3498db,
                 timestamp=datetime.now(timezone.utc)
             )
-            
+
             embed.add_field(
                 name="🏙️ Location Change",
                 value=f"**Previous:** {old_city_info['flag_emoji']} {old_city_info['name']}\n**Current:** {new_city_info['flag_emoji']} {new_city_info['name']}",
                 inline=False
             )
-            
+
             embed.add_field(
-                name="🔄 Rotation Details", 
-                value=f"**Interval:** Every 2 minutes\n**Next City:** {self.cities[(self.current_city_index + 1) % len(self.cities)]['name']}",
+                name="🔄 Rotation Details",
+                value=f"**Interval:** Every 4 minutes\n**Next City:** {self.cities[(self.current_city_index + 1) % len(self.cities)]['name']}",
                 inline=True
             )
-            
+
             embed.add_field(
                 name="📊 Monitoring",
                 value=f"**Cities:** {len(self.cities)} total\n**Updates:** Live weather & time",
                 inline=True
             )
-            
+
             embed.set_footer(text="🌍 Global City Monitor • Automatic Rotation")
-            
+
             await lifecycle_channel.send(embed=embed)
             logger.info(f"✅ Sent city rotation notification: {old_city_info['name']} → {new_city_info['name']}")
-            
+
         except Exception as e:
             logger.error(f"Error sending city rotation notification: {e}")
-    
+
     async def load_custom_emojis(self):
         """Load custom daytime and nighttime emojis from the server"""
         try:
@@ -600,7 +600,7 @@ class MainCityMonitor:
                         logger.info(f"🌙 Loaded nighttime emoji: {self.nighttime_emoji}")
         except Exception as e:
             logger.error(f"Error loading custom emojis: {e}")
-    
+
     async def rotate_city(self):
         """Rotate to next city"""
         old_city = self.cities[self.current_city_index]['name']
@@ -608,15 +608,24 @@ class MainCityMonitor:
         self.current_city_index = (self.current_city_index + 1) % len(self.cities)
         new_city = self.cities[self.current_city_index]['name']
         new_city_info = self.cities[self.current_city_index]
-        
+
         logger.info(f"🔄 Rotating: {old_city} → {new_city}")
         await self.update_main_embed()
         await self.send_city_rotation_notification(old_city_info, new_city_info)
-    
+        await self.update_database_status() # Update database status after rotation
+
     async def start_monitoring(self):
         """Start the city rotation monitoring"""
         logger.info("🌍 Starting Main City Monitor (update only, no new embeds)")
-        
+
+        # Ensure the message ID is set and stored initially if not already in DB
+        if self.main_message_id is None:
+            await self.store_message_id(1403206083245248648) # Set the existing message ID to the one you specified
+            await self.load_message_id() # Reload to ensure it's in self.main_message_id
+
+        # Initial embed update
+        await self.update_main_embed()
+
         while True:
             try:
                 await self.rotate_city()
@@ -625,39 +634,61 @@ class MainCityMonitor:
                 logger.error(f"Monitoring error: {e}")
                 await asyncio.sleep(60)  # Wait 1 minute on error
 
+    async def store_message_id(self, message_id: int):
+        """Store message ID in database"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cur = conn.cursor()
+
+            cur.execute("""
+                INSERT INTO city_monitor_status (guild_id, channel_id, message_id, current_city_index)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (guild_id, channel_id) DO UPDATE SET
+                    message_id = EXCLUDED.message_id,
+                    current_city_index = EXCLUDED.current_city_index,
+                    last_update = NOW()
+            """, (self.guild_id, self.channel_id, message_id, self.current_city_index))
+
+            conn.commit()
+            conn.close()
+            logger.info(f"✅ Stored message ID {message_id} in database")
+
+        except Exception as e:
+            logger.error(f"❌ Database write error: {e}")
+
 async def run_main_city_monitor():
     """Run the main city monitor"""
     logger.info("🚀 Starting Main City Monitor...")
-    
+
     try:
         # Set up Discord intents
         intents = discord.Intents.default()
         intents.message_content = True
         intents.guilds = True
-        
+
         bot = discord.Client(intents=intents)
-        
+
         @bot.event
         async def on_ready():
             logger.info(f"🌍 Main City Monitor connected as {bot.user}")
-            
+
             # Initialize monitor
             monitor = MainCityMonitor(bot)
-            
+
             # Load custom emojis and database info
             await monitor.load_custom_emojis()
             await monitor.load_message_id()
-            
+
             # Start monitoring loop
             await monitor.start_monitoring()
-        
+
         # Start the bot
         discord_token = os.getenv('DISCORD_TOKEN')
         if discord_token:
             await bot.start(discord_token)
         else:
             logger.error("❌ DISCORD_TOKEN not found")
-            
+
     except Exception as e:
         logger.error(f"Main city monitor error: {e}")
 
