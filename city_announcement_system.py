@@ -47,7 +47,7 @@ class GiveawayView(ui.View):
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 6 subscriptions worth $59.94\n• Star Citizen Nameplates: 2 exclusive items",
+                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 6 subscriptions worth $59.94\n• Discord Nameplates: 2 exclusive items",
                 inline=False
             )
             overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
