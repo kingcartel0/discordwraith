@@ -134,7 +134,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                     color=0xff0000
                 )
                 instruction_embed = discord.Embed(
-                    description=f"Handle `@{handle}` does not exist on RSI.\n\nPlease check your spelling and try again.\n\nNeed help? [open a ticket](https://discord.com/channels/872042429472178208/1361274301654761623).",
+                    description=f"**Handle `@{handle}` does not exist on RSI**.\n\nPlease check your spelling and try again.\n\n**Need help**? [open a ticket](https://discord.com/channels/872042429472178208/1361274301654761623).",
                     color=0x2b2d31
                 )
                 await interaction.response.send_message(embeds=[error_embed, instruction_embed], ephemeral=True)
