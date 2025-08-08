@@ -215,7 +215,7 @@ class CityMonitor:
             # Format time components
             time_12h = local_time.strftime("%I:%M %p")
             time_24h = local_time.strftime("%H:%M")
-            date_str = local_time.strftime("%B %d, %Y")
+            date_str = local_time.strftime("%B %d, %Y").replace(' 0', ' ')  # Remove leading zero from day
             day_of_week = local_time.strftime("%A")
 
             return {
@@ -322,7 +322,22 @@ class CityMonitor:
             time_emoji = "<:daytime:1396940729879756850>" if is_daytime else "<:nighttime:1396940719658369104>"
             time_field = f"{time_emoji} **Local Time**\n"
             time_field += f"**{time_info.get('time_12h', 'N/A')}**\n"
-            time_field += f"**{time_info.get('day', 'N/A')}, {time_info.get('date', 'N/A')}**"
+            # Format date to show single digit day and include year
+            date_str = time_info.get('date', 'N/A')
+            if date_str != 'N/A':
+                try:
+                    # Parse and reformat the date to remove leading zeros and add year
+                    from datetime import datetime
+                    import pytz
+                    city_info = self.current_city_data['city_info']
+                    tz = pytz.timezone(city_info['timezone'])
+                    local_time = datetime.now(tz)
+                    formatted_date = local_time.strftime("%B %d, %Y").replace(' 0', ' ')  # Remove leading zero
+                    time_field += f"**{time_info.get('day', 'N/A')}, {formatted_date}**"
+                except:
+                    time_field += f"**{time_info.get('day', 'N/A')}, {date_str}**"
+            else:
+                time_field += f"**{time_info.get('day', 'N/A')}, {date_str}**"
 
             embed.add_field(
                 name="",
