@@ -197,47 +197,38 @@ class WorldBannerAnimator:
             return None
     
     def upload_animated_banner(self, gif_content: bytes) -> Optional[str]:
-        """Upload animated banner to image host"""
+        """Upload animated banner to image host using existing system"""
         try:
             from utils.image_host import ImageHostManager
+            import asyncio
+            import time
+            
+            # Create event loop if one doesn't exist
+            try:
+                loop = asyncio.get_event_loop()
+            except RuntimeError:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
             
             image_host = ImageHostManager()
-            filename = f"animated_world_banner_{int(asyncio.get_event_loop().time())}.gif"
+            filename = f"animated_world_banner_{int(time.time())}.gif"
             
-            # Use sync upload method since we're not in async context
-            import requests
+            # Use the async upload method
+            upload_url = loop.run_until_complete(
+                image_host.upload_image(gif_content, filename)
+            )
             
-            # Upload to imgbb
-            api_key = os.getenv('IMGBB_API_KEY')
-            if not api_key:
-                print("❌ No IMGBB_API_KEY found")
+            if upload_url:
+                print(f"🎬 Uploaded animated banner: {upload_url}")
+                return upload_url
+            else:
+                print("❌ Failed to upload to any image hosting service")
                 return None
-                
-            url = "https://api.imgbb.com/1/upload"
-            
-            import base64
-            encoded_gif = base64.b64encode(gif_content).decode('utf-8')
-            
-            payload = {
-                'key': api_key,
-                'image': encoded_gif,
-                'name': filename
-            }
-            
-            response = requests.post(url, data=payload, timeout=30)
-            
-            if response.status_code == 200:
-                result = response.json()
-                if result.get('success'):
-                    upload_url = result['data']['url']
-                    print(f"🎬 Uploaded animated banner: {upload_url}")
-                    return upload_url
-                    
-            print(f"❌ Upload failed: {response.status_code}")
-            return None
                 
         except Exception as e:
             print(f"❌ Error uploading animated banner: {e}")
+            import traceback
+            traceback.print_exc()
             return None
 
 # Global instance
@@ -252,4 +243,6 @@ def get_animated_world_banner() -> Optional[str]:
         return None
     except Exception as e:
         print(f"❌ Error getting animated world banner: {e}")
+        import traceback
+        traceback.print_exc()
         return None
