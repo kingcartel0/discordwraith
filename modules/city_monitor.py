@@ -337,7 +337,8 @@ class CityMonitorModule:
         city_number = self.current_city_index + 1
         total_cities = len(self.cities)
         utc_now = datetime.now(timezone.utc)
-        embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {total_cities} • Last updated: {utc_now.strftime('%H:%M UTC')}")
+        unix_timestamp = int(utc_now.timestamp())
+        embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {total_cities} • Last updated: {utc_now.strftime('%H:%M UTC')} • Unix: {unix_timestamp}")
 
         return embed
 

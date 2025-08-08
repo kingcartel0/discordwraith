@@ -483,10 +483,12 @@ class MainCityMonitor:
             logger.info(f"✅ Set animation image for {city['name']}")
             gif_file = None
 
-            # Footer exactly like the image
+            # Footer with Unix timestamp
             city_number = self.current_city_index + 1
-            utc_time = datetime.now(timezone.utc).strftime("%H:%M")
-            embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {len(self.cities)} • Last updated: {utc_time} UTC")
+            utc_now = datetime.now(timezone.utc)
+            utc_time = utc_now.strftime("%H:%M")
+            unix_timestamp = int(utc_now.timestamp())
+            embed.set_footer(text=f"{city['flag_emoji']} City {city_number} of {len(self.cities)} • Last updated: {utc_time} UTC • Unix: {unix_timestamp}")
 
             # Create the dropdown view
             view = CommunityInterestView()
