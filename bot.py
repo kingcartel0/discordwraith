@@ -168,7 +168,11 @@ class GiveawayView(EnhancedView):
             if not interaction.response.is_done():
                 await interaction.response.send_message("❌ Error loading giveaway information. Please try again later.", ephemeral=True)
             else:
-                await interaction.followup.send("❌ Error loading giveaway information. Please try again later.", ephemeral=True)ield 6', 1517290)
+                await interaction.followup.send("❌ Error loading giveaway information. Please try again later.", ephemeral=True)
+        
+        # Get Battlefield 6 artwork
+        try:
+            bf6_artwork = await game_artwork_service.get_game_artwork('Battlefield 6', 1517290)
             bf6_image = bf6_artwork.get('header') or bf6_artwork.get('capsule') or "https://cdn.akamai.steamstatic.com/steam/apps/1517290/header.jpg"
             
             # Battlefield 6 embed  
