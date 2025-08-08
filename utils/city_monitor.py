@@ -321,9 +321,11 @@ class CityMonitor:
         if time_info:
             # Use custom day/night emojis
             time_emoji = "<:daytime:1396940729879756850>" if is_daytime else "<:nighttime:1396940719658369104>"
+            unix_timestamp = int(time_info.get('timestamp', 0))
             time_field = f"{time_emoji} **Local Time**\n"
             time_field += f"**{time_info.get('time_12h', 'N/A')}**\n"
-            time_field += f"**{time_info.get('day', 'N/A')}, {time_info.get('date', 'N/A')}**"
+            time_field += f"**{time_info.get('day', 'N/A')}, {time_info.get('date', 'N/A')}**\n"
+            time_field += f"`Unix: {unix_timestamp}`"
 
             embed.add_field(
                 name="",
