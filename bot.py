@@ -1017,7 +1017,7 @@ class SCBotVerifyView(discord.ui.View):
         self.verification_code = verification_code
         self.user_id = user_id
 
-    @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary, emoji="<:0btn:1403283903648764001>")
     async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("This verification is not for you.", ephemeral=True)
