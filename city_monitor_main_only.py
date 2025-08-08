@@ -455,7 +455,9 @@ class MainCityMonitor:
             else:
                 logger.warning("❌ No server icon found")
             
-            # World map image removed per user request
+            # Set animation image inside the embed (large image)
+            embed.set_image(url="https://i.ibb.co/KxrZHgV9/0worldmap.jpg")
+            logger.info(f"✅ Set animation image for {city['name']}")
             gif_file = None
             
             # Footer exactly like the image
