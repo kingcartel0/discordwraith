@@ -28,106 +28,161 @@ class GiveawayView(ui.View):
     async def recent_giveaways_button(self, interaction: discord.Interaction, button: ui.Button):
         """Show recent giveaways when button is clicked"""
         
-        # Create multiple embeds for each giveaway category
-        embeds = []
-        
-        # Overview embed
-        overview_embed = discord.Embed(
-            title="🎁 Recent Community Giveaways",
-            description="We've given away **$319.91** worth of prizes to our community members!",
-            color=0x7289da
-        )
-        overview_embed.add_field(
-            name="📊 Giveaway Summary",
-            value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 6 subscriptions worth $59.94\n• Star Citizen Nameplates: 2 exclusive items",
-            inline=False
-        )
-        overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
-        embeds.append(overview_embed)
-        
-        # Battlefield 6 embed
-        bf6_embed = discord.Embed(
-            title="🎮 Battlefield 6 - Standard Edition (Preorder)",
-            description="**2x copies given away**\nPlatform: Steam\nValue: $69.99 each",
-            color=0xff6600
-        )
-        bf6_embed.set_image(url="https://cdn.akamai.steamstatic.com/steam/apps/2042/header.jpg")
-        bf6_embed.add_field(
-            name="Game Details",
-            value="• Genre: First-Person Shooter\n• Developer: DICE\n• Publisher: Electronic Arts\n• Status: Preorder Available\n• Expected Release: 2025",
-            inline=False
-        )
-        bf6_embed.add_field(
-            name="📸 Proof",
-            value="[View Giveaway Screenshot](https://i.imgur.com/bf6proof)",
-            inline=False
-        )
-        bf6_embed.set_footer(text="CARTEL • Total Value: $139.98")
-        embeds.append(bf6_embed)
-        
-        # The Crew Motorfest embed
-        crew_embed = discord.Embed(
-            title="🏎️ The Crew Motorfest - Ultimate Edition",
-            description="**1x copy given away**\nPlatform: Ubisoft Connect\nValue: $119.99",
-            color=0x0066cc
-        )
-        crew_embed.set_image(url="https://staticctf.ubisoft.com/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/7uKqPYMg3rvtfJOKJjvHhk/b9a8b2c3e2faea7c2d2ea0481c9ec912/tcm-ultimate-edition-keyart-logo.jpg")
-        crew_embed.add_field(
-            name="Game Details",
-            value="• Genre: Open-World Racing\n• Developer: Ubisoft Ivory Tower\n• Platform: Ubisoft Connect\n• Includes: Season Pass + All DLC",
-            inline=False
-        )
-        crew_embed.add_field(
-            name="📸 Proof",
-            value="[View Giveaway Screenshot](https://i.imgur.com/crewproof)",
-            inline=False
-        )
-        crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content")
-        embeds.append(crew_embed)
-        
-        # Discord Nitro embed
-        nitro_embed = discord.Embed(
-            title="💎 Discord Nitro Subscriptions",
-            description="**6x subscriptions given away**\nValue: $9.99 each\nTotal Value: $59.94",
-            color=0x5865f2
-        )
-        nitro_embed.set_image(url="https://www.kindpng.com/picc/m/646-6466322_discord-nitro-boost-logo-hd-png-download.png")
-        nitro_embed.add_field(
-            name="Nitro Benefits",
-            value="• Higher quality screen sharing\n• Custom emoji anywhere\n• Larger file uploads (100MB)\n• HD video streaming\n• Server boosting perks",
-            inline=False
-        )
-        nitro_embed.add_field(
-            name="📸 Proof",
-            value="[View Giveaway Screenshot](https://i.imgur.com/nitroproof)",
-            inline=False
-        )
-        nitro_embed.set_footer(text="CARTEL • Premium Discord experience for our members")
-        embeds.append(nitro_embed)
-        
-        # Discord Profile Nameplates embed
-        discord_nameplate_embed = discord.Embed(
-            title="🎭 Discord Profile Nameplates",
-            description="**2x exclusive nameplates given away**\nBonsai + Starfall Tides Profile Nameplates",
-            color=0x5865f2
-        )
-        # Use Discord Wiki image for nameplate artwork
-        discord_nameplate_embed.set_image(url="https://static.wikia.nocookie.net/discord/images/8/81/ES.png")
-        discord_nameplate_embed.add_field(
-            name="Items Details",
-            value="• 1x Bonsai Profile Nameplate (Rare)\n• 1x Starfall Tides Profile Nameplate (Rare)\n• Exclusive cosmetic items for Discord profiles",
-            inline=False
-        )
-        discord_nameplate_embed.add_field(
-            name="📸 Proof",
-            value="[View Giveaway Screenshot](https://i.imgur.com/discordproof)",
-            inline=False
-        )
-        discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
-        embeds.append(discord_nameplate_embed)
-        
-        # Send all embeds as ephemeral response
-        await interaction.response.send_message(embeds=embeds, ephemeral=True)
+        try:
+            # Defer response immediately to prevent timeout
+            await interaction.response.defer(ephemeral=True)
+            
+            # Import the game artwork service
+            from utils.game_artwork_service import game_artwork_service
+            
+            # Create multiple embeds for each giveaway category
+            embeds = []
+            
+            # Overview embed
+            overview_embed = discord.Embed(
+                title="🎁 Recent Community Giveaways",
+                description="We've given away **$319.91** worth of prizes to our community members!",
+                color=0x7289da
+            )
+            overview_embed.add_field(
+                name="📊 Giveaway Summary",
+                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 6 subscriptions worth $59.94\n• Star Citizen Nameplates: 2 exclusive items",
+                inline=False
+            )
+            overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
+            embeds.append(overview_embed)
+            
+            # Get Battlefield 6 artwork
+            bf6_artwork = await game_artwork_service.get_game_artwork('Battlefield 6', 2807960)
+            
+            # Battlefield 6 embed
+            bf6_embed = discord.Embed(
+                title="🎮 Battlefield 6 - Standard Edition (Preorder)",
+                description="**2x copies given away**\nPlatform: Steam\nValue: $69.99 each",
+                color=0xff6600
+            )
+            
+            # Use artwork if available, otherwise use fallback
+            if bf6_artwork and bf6_artwork.get('header'):
+                bf6_embed.set_image(url=bf6_artwork['header'])
+            elif bf6_artwork and bf6_artwork.get('capsule'):
+                bf6_embed.set_image(url=bf6_artwork['capsule'])
+            else:
+                bf6_embed.set_image(url="https://cdn2.steamgriddb.com/grid/45713287ba01bb2c9dfa4a9c486e4cc9.png")
+                
+            bf6_embed.add_field(
+                name="Game Details",
+                value="• Genre: First-Person Shooter\n• Developer: DICE\n• Publisher: Electronic Arts\n• Status: Preorder Available\n• Expected Release: 2025",
+                inline=False
+            )
+            bf6_embed.add_field(
+                name="📸 Proof",
+                value="[View Giveaway Screenshot](https://i.imgur.com/bf6proof)",
+                inline=False
+            )
+            bf6_embed.set_footer(text="CARTEL • Total Value: $139.98")
+            embeds.append(bf6_embed)
+            
+            # Get The Crew Motorfest artwork
+            crew_artwork = await game_artwork_service.get_game_artwork('The Crew Motorfest', 2698940)
+            
+            # The Crew Motorfest embed
+            crew_embed = discord.Embed(
+                title="🏎️ The Crew Motorfest - Ultimate Edition",
+                description="**1x copy given away**\nPlatform: Ubisoft Connect\nValue: $119.99",
+                color=0x0066cc
+            )
+            
+            # Use artwork if available, otherwise use fallback
+            if crew_artwork and crew_artwork.get('header'):
+                crew_embed.set_image(url=crew_artwork['header'])
+            elif crew_artwork and crew_artwork.get('capsule'):
+                crew_embed.set_image(url=crew_artwork['capsule'])
+            else:
+                crew_embed.set_image(url="https://cdn2.steamgriddb.com/grid/66152740e66fc1ba650a4242c8ee59ce.jpg")
+                
+            crew_embed.add_field(
+                name="Game Details",
+                value="• Genre: Open-World Racing\n• Developer: Ubisoft Ivory Tower\n• Platform: Ubisoft Connect\n• Includes: Season Pass + All DLC",
+                inline=False
+            )
+            crew_embed.add_field(
+                name="📸 Proof",
+                value="[View Giveaway Screenshot](https://i.imgur.com/crewproof)",
+                inline=False
+            )
+            crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content")
+            embeds.append(crew_embed)
+            
+            # Get Discord Nitro artwork
+            nitro_artwork = await game_artwork_service.get_game_artwork('Discord Nitro')
+            
+            # Discord Nitro embed
+            nitro_embed = discord.Embed(
+                title="💎 Discord Nitro Subscriptions",
+                description="**6x subscriptions given away**\nValue: $9.99 each\nTotal Value: $59.94",
+                color=0x5865f2
+            )
+            
+            # Use artwork if available, otherwise use fallback
+            if nitro_artwork and nitro_artwork.get('header'):
+                nitro_embed.set_image(url=nitro_artwork['header'])
+            elif nitro_artwork and nitro_artwork.get('capsule'):
+                nitro_embed.set_image(url=nitro_artwork['capsule'])
+            else:
+                nitro_embed.set_image(url="https://i.ibb.co/392yqDXL/0dnitro.jpg")
+                
+            nitro_embed.add_field(
+                name="Nitro Benefits",
+                value="• Higher quality screen sharing\n• Custom emoji anywhere\n• Larger file uploads (100MB)\n• HD video streaming\n• Server boosting perks",
+                inline=False
+            )
+            nitro_embed.add_field(
+                name="📸 Proof",
+                value="[View Giveaway Screenshot](https://i.imgur.com/nitroproof)",
+                inline=False
+            )
+            nitro_embed.set_footer(text="CARTEL • Premium Discord experience for our members")
+            embeds.append(nitro_embed)
+            
+            # Get Discord nameplate artwork
+            nameplate_artwork = await game_artwork_service.get_discord_nameplate_artwork()
+            
+            # Discord Profile Nameplates embed
+            discord_nameplate_embed = discord.Embed(
+                title="🎭 Discord Profile Nameplates",
+                description="**2x exclusive nameplates given away**\nBonsai + Starfall Tides Profile Nameplates",
+                color=0x5865f2
+            )
+            
+            # Use artwork if available, otherwise use fallback
+            if nameplate_artwork and nameplate_artwork.get('header'):
+                discord_nameplate_embed.set_image(url=nameplate_artwork['header'])
+            else:
+                discord_nameplate_embed.set_image(url="https://cdn.prod.website-files.com/5f9072399b2640f14d6a2bf4/6801703e88ed1f8cb5d6e459_(DMKT05-NP)Nameplates_BlogBanner_AB_FINAL_V1.png")
+                
+            discord_nameplate_embed.add_field(
+                name="Items Details",
+                value="• 1x Bonsai Profile Nameplate (Rare)\n• 1x Starfall Tides Profile Nameplate (Rare)\n• Exclusive cosmetic items for Discord profiles",
+                inline=False
+            )
+            discord_nameplate_embed.add_field(
+                name="📸 Proof",
+                value="[View Giveaway Screenshot](https://i.imgur.com/discordproof)",
+                inline=False
+            )
+            discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
+            embeds.append(discord_nameplate_embed)
+            
+            # Send all embeds as follow-up (since we already deferred)
+            await interaction.followup.send(embeds=embeds, ephemeral=True)
+            
+        except Exception as e:
+            # Only try to respond if we haven't already
+            if not interaction.response.is_done():
+                await interaction.response.send_message("❌ Error loading giveaway information. Please try again later.", ephemeral=True)
+            else:
+                await interaction.followup.send("❌ Error loading giveaway information. Please try again later.", ephemeral=True)
 
 class VerificationAnnouncementSystem:
     """12-hour verification announcement system exactly like the reference"""
