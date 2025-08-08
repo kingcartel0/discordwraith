@@ -67,7 +67,7 @@ class GiveawayView(EnhancedView):
             
             # Get Battlefield 6 artwork
             print("🎮 Fetching Battlefield 6 artwork...")
-            bf6_artwork = await game_artwork_service.get_game_artwork('Battlefield 6', 1517290)
+            bf6_artwork = await game_artwork_service.get_game_artwork('Battlefield 6', 2807960)
             print(f"✅ BF6 artwork: {bf6_artwork}")
             
             # Battlefield 6 embed
@@ -85,7 +85,7 @@ class GiveawayView(EnhancedView):
                 bf6_embed.set_image(url=bf6_artwork['capsule'])
                 print(f"✅ Using BF6 capsule: {bf6_artwork['capsule']}")
             else:
-                fallback_url = "https://cdn.akamai.steamstatic.com/steam/apps/1517290/header.jpg"
+                fallback_url = "https://cdn.cloudflare.steamstatic.com/steam/apps/2807960/header.jpg"
                 bf6_embed.set_image(url=fallback_url)
                 print(f"⚠️ Using BF6 fallback: {fallback_url}")
                 
@@ -104,7 +104,7 @@ class GiveawayView(EnhancedView):
             
             # Get The Crew Motorfest artwork
             print("🏎️ Fetching The Crew Motorfest artwork...")
-            crew_artwork = await game_artwork_service.get_game_artwork('The Crew Motorfest', 1659040)
+            crew_artwork = await game_artwork_service.get_game_artwork('The Crew Motorfest', 2698940)
             print(f"✅ Crew artwork: {crew_artwork}")
             
             # The Crew Motorfest embed
@@ -122,7 +122,7 @@ class GiveawayView(EnhancedView):
                 crew_embed.set_image(url=crew_artwork['capsule'])
                 print(f"✅ Using Crew capsule: {crew_artwork['capsule']}")
             else:
-                fallback_url = "https://staticctf.akamaized.net/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/7uKqPYMg3rvtfJOKJjvHhk/b9a8b2c3e2faea7c2d2ea0481c9ec912/tcm-ultimate-edition-keyart-logo.jpg"
+                fallback_url = "https://cdn2.steamgriddb.com/hero/700159ef5999cee2f8d6e5f1f102a7fa.jpg"
                 crew_embed.set_image(url=fallback_url)
                 print(f"⚠️ Using Crew fallback: {fallback_url}")
                 
@@ -159,7 +159,7 @@ class GiveawayView(EnhancedView):
                 nitro_embed.set_image(url=nitro_artwork['capsule'])
                 print(f"✅ Using Nitro capsule: {nitro_artwork['capsule']}")
             else:
-                fallback_url = "https://www.kindpng.com/picc/m/646-6466322_discord-nitro-boost-logo-hd-png-download.png"
+                fallback_url = "https://images.seeklogo.com/logo-png/48/1/discord-nitro-logo-png_seeklogo-480637.png"
                 nitro_embed.set_image(url=fallback_url)
                 print(f"⚠️ Using Nitro fallback: {fallback_url}")
                 
