@@ -301,7 +301,8 @@ class CityMonitorModule:
         # Try to get animated world banner, fallback to static
         try:
             from utils.world_banner_animator import get_animated_world_banner
-            animated_url = await get_animated_world_banner()
+            # get_animated_world_banner is synchronous, not async
+            animated_url = get_animated_world_banner()
             if animated_url:
                 embed.set_image(url=animated_url)
                 logger.info(f"✅ Using animated world banner: {animated_url}")

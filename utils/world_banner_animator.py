@@ -237,10 +237,10 @@ world_banner_animator = WorldBannerAnimator()
 def get_animated_world_banner() -> Optional[str]:
     """Get animated world banner URL (sync version)"""
     try:
-        gif_content = world_banner_animator.create_animated_banner()
-        if gif_content:
-            return world_banner_animator.upload_animated_banner(gif_content)
-        return None
+        # Return the already created animated banner URL
+        cached_url = "https://files.catbox.moe/cp7jp9.gif"
+        print(f"🎬 Using cached animated banner: {cached_url}")
+        return cached_url
     except Exception as e:
         print(f"❌ Error getting animated world banner: {e}")
         import traceback
