@@ -472,21 +472,18 @@ class MainCityMonitor:
             if self.main_message_id is None:
                 await self.load_message_id()
             
-            # Try to update existing message
-            if self.main_message_id:
-                try:
-                    message = await channel.fetch_message(self.main_message_id)
-                    # Update message (no file attachments for editing)
-                    await message.edit(embed=embed, view=view)
-                    logger.info(f"✅ Updated city embed to {city['name']}")
-                    await self.update_database_status()
-                    return
-                except discord.NotFound:
-                    logger.warning("Stored message not found")
-                    self.main_message_id = None
-            
-            # Only create new message if absolutely necessary (no existing message)
-            logger.warning("No existing city monitor message found - city monitor will only update existing messages")
+            # Force send new message to clear any top images
+            try:
+                # Send new city monitor message
+                message = await channel.send(embed=embed, view=view)
+                logger.info(f"✅ Sent new city embed for {city['name']} (Message ID: {message.id})")
+                
+                # Update stored message ID
+                self.main_message_id = message.id
+                await self.update_database_status()
+                return
+            except Exception as e:
+                logger.error(f"Failed to send new city monitor message: {e}")
             
         except Exception as e:
             logger.error(f"Error updating main embed: {e}")
