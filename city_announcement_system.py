@@ -39,7 +39,7 @@ class GiveawayView(ui.View):
         )
         overview_embed.add_field(
             name="📊 Giveaway Summary",
-            value="• Star Citizen Items: 2 items\n• Gaming: 3 games worth $239.97\n• Discord Nitro: 6 subscriptions worth $59.94",
+            value="• Discord Store Items: 2 nameplates\n• Gaming: 3 games worth $239.97\n• Discord Nitro: 6 subscriptions worth $59.94",
             inline=False
         )
         overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
@@ -47,7 +47,7 @@ class GiveawayView(ui.View):
         
         # Battlefield 6 embed
         bf6_embed = discord.Embed(
-            title="🎮 Battlefield 2042 - Standard Edition",
+            title="🎮 Battlefield 6 - Standard Edition",
             description="**2x copies given away**\nPlatform: Steam\nValue: $59.99 each",
             color=0xff6600
         )

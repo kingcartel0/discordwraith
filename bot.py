@@ -51,20 +51,20 @@ class GiveawayView(EnhancedView):
         )
         overview_embed.add_field(
             name="📊 Giveaway Summary",
-            value="• Star Citizen Items: 2 items\n• Gaming: 3 games worth $239.97\n• Discord Nitro: 6 subscriptions worth $59.94",
+            value="• Discord Store Items: 2 nameplates\n• Gaming: 3 games worth $239.97\n• Discord Nitro: 6 subscriptions worth $59.94",
             inline=False
         )
         overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
         embeds.append(overview_embed)
         
         try:
-            # Get Battlefield 2042 artwork
-            bf6_artwork = await game_artwork_service.get_game_artwork('Battlefield 2042', 1517290)
+            # Get Battlefield 6 artwork
+            bf6_artwork = await game_artwork_service.get_game_artwork('Battlefield 6', 1517290)
             bf6_image = bf6_artwork.get('header') or bf6_artwork.get('capsule') or "https://cdn.akamai.steamstatic.com/steam/apps/1517290/header.jpg"
             
             # Battlefield 6 embed
             bf6_embed = discord.Embed(
-                title="🎮 Battlefield 2042 - Standard Edition",
+                title="🎮 Battlefield 6 - Standard Edition",
                 description="**2x copies given away**\nPlatform: Steam\nValue: $59.99 each",
                 color=0xff6600
             )

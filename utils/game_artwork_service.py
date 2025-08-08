@@ -19,8 +19,8 @@ class GameArtworkService:
         
         # Steam App IDs for common games in giveaways
         self.game_app_ids = {
-            'battlefield 2042': 1517290,
-            'battlefield 6': 1517290,  # Same as 2042
+            'battlefield 6': 1517290,
+            'battlefield 2042': 1517290,  # Legacy reference
             'the crew motorfest': 1659040,
             'crew motorfest': 1659040,
             'discord nitro': None,  # Not a Steam game
@@ -189,9 +189,9 @@ class GameArtworkService:
             'logo': 'https://assets-global.website-files.com/6257adef93867e50d84d30e2/636e0a6918e57475a843f59f_icon_clyde_black_RGB.svg'
         }
     
-    async def get_battlefield_2042_artwork(self) -> Dict[str, str]:
-        """Get specific Battlefield 2042 artwork"""
-        return await self.get_game_artwork('Battlefield 2042', 1517290)
+    async def get_battlefield_6_artwork(self) -> Dict[str, str]:
+        """Get specific Battlefield 6 artwork"""
+        return await self.get_game_artwork('Battlefield 6', 1517290)
     
     async def get_crew_motorfest_artwork(self) -> Dict[str, str]:
         """Get specific The Crew Motorfest artwork"""
