@@ -40,17 +40,20 @@ async def update_scbot_panel():
             message = await channel.fetch_message(message_id)
             print(f"📝 Found existing message: {message.id}")
 
-            # Create SCBot-style verification embed  
+            # Create SCBot-style verification embed with proper markdown
             embed = discord.Embed(color=0x1e40af)
             embed.add_field(
                 name="CARTEL",
-                value="<:000000:1396940729879756850> ## Requirements:\n\n<:Legatus:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> MUST BE VERIFIED VIA https://discord.com/channels/872042429472178208/1383191739010908270\n> Abide [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+                value="<:000000:1396940729879756850> **Requirements:**\n\n<:Legatus:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> MUST BE VERIFIED VIA https://discord.com/channels/872042429472178208/1383191739010908270\n> Abide [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
                 inline=False
             )
 
-            # Update message to remove the view (make it just an embed)
-            # The main bot will handle the persistent view
-            await message.edit(embed=embed, view=None)
+            # Create the verification view for the panel
+            from utils.sc_verification_views import SCBotVerificationView
+            view = SCBotVerificationView()
+            
+            # Update message with corrected embed and functional view
+            await message.edit(embed=embed, view=view)
 
             print(f"✅ Successfully updated SCBot verification panel")
             print(f"📝 Removed old view - main bot handles verification now")
