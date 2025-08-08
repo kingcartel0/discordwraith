@@ -852,12 +852,7 @@ class SCBotVerifyView(discord.ui.View):
                     inline=False
                 )
                 
-                # Set profile image if available
-                if profile_data and 'avatar_url' in profile_data:
-                    profile_embed.set_thumbnail(url=profile_data['avatar_url'])
-                else:
-                    # Use a default Star Citizen avatar
-                    profile_embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/872042429472178208/1383191739010908270/star_citizen_avatar.png")
+                # RSI profile pictures removed per user request
                 
                 # Create verify button view
                 view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
@@ -887,8 +882,7 @@ class SCBotVerifyView(discord.ui.View):
                 inline=False
             )
             
-            # Use default Star Citizen avatar for errors
-            profile_embed.set_thumbnail(url="https://cdn.discordapp.com/attachments/872042429472178208/1383191739010908270/star_citizen_avatar.png")
+            # RSI profile pictures removed per user request
             
             # Create verify button view for retry
             view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
