@@ -292,7 +292,7 @@ class ServerDescriptionRotator:
             
             embed.add_field(
                 name="🔄 Rotation Details",
-                value=f"**Interval:** Every 30 seconds (testing)\n**Next Language:** {next_translation['language']} ({next_translation['code']})",
+                value=f"**Interval:** Every 10 minutes\n**Next Language:** {next_translation['language']} ({next_translation['code']})",
                 inline=True
             )
             
