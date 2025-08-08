@@ -49,7 +49,7 @@ async def post_new_scbot_panel():
             embed = discord.Embed(color=0x1e40af)
             embed.add_field(
                 name="CARTEL",
-                value="<:daytime:1396940729879756850> **Requirements:**\n\n<:daytime:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:daytime:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:daytime:1396940729879756850> MUST BE VERIFIED VIA <#1383191739010908270>\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+                value="**Requirements:**\n\n<:Legatus:1403128248841273417> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> MUST BE VERIFIED\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
                 inline=False
             )
             
