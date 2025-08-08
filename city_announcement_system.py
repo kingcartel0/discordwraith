@@ -129,28 +129,27 @@ class VerificationAnnouncementSystem:
         # Format: <t:UNIX_TIMESTAMP:R> shows "in X hours" with live updates
         countdown_text = f"Countdown: <t:{next_verification_unix}:R>"
 
-        # Create verification announcement embed
+        # Create verification announcement embed with countdown
         embed = discord.Embed(
-            title="CARTEL",
-            description="<:000000:1396940729879756850> ## Requirements:\n\n<:Legatus:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> MUST BE VERIFIED VIA https://discord.com/channels/872042429472178208/1383191739010908270\n> Abide by [Terms](https://discord.com/terms/) and [Guidelines](https://discord.com/guidelines/)",
-            color=0x5865F2
+            title="<:hidden:1048844842517676073> NEXT ROUND OF VERIFICATIONS",
+            description=countdown_text,
+            color=0x000000,  # Black color
+            timestamp=datetime.fromtimestamp(current_unix, timezone.utc)
         )
 
-        # Add field for rewards
         embed.add_field(
-                    name="🎁 **REWARDS FOR VERIFICATION**",
-                    value="**Exclusive server access and special roles!**",
-                    inline=False
-                )
+            name="Perks of joining",
+            value="<:nitro:1403197614320779334> 1× Discord Nitro\n<:auec:1403196790819258478> [50M AUEC](https://support.robertsspaceindustries.com/hc/en-us/articles/360006492734-Currencies-of-Star-Citizen-UEC-aUEC-REC-Store-Credit)\n> Abide by [Terms](https://discord.com/terms/) and [Guidelines](https://discord.com/guidelines/)",
+            inline=False
+        )
 
-        # Set the big image and thumbnail
-        embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
-        embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
+        # Add the large image
+        embed.set_image(url="https://i.ibb.co/5gTFtxtg/0gang.png")
 
-        # Set footer with current time
-        current_dt = datetime.fromtimestamp(current_unix, timezone.utc)
-        local_time = current_dt.strftime('%I:%M %p')
-        embed.set_footer(text=f"CARTEL • Today at {local_time}")
+        # Set the thumbnail
+        embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
+
+        embed.set_footer(text="CARTEL")
 
         return embed
 
