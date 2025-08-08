@@ -3,6 +3,10 @@
 ## Overview
 The CARTEL Discord bot is a comprehensive ecosystem for Star Citizen organizations, providing advanced verification, licensing, cryptocurrency mechanics, status monitoring, sticky messages, and a web dashboard. Its purpose is to offer a complete guild management solution, enhancing community engagement and operational efficiency within Star Citizen. The project aims to deliver a robust, scalable, and user-friendly platform with high market potential in the gaming community.
 
+## Recent Changes (August 2025)
+- **SCBot Verification System**: Complete rebuild with authentic RSI profile data, proper UEE citizen record formatting (#103440), markdown RSI handle display (@wraith), and comprehensive error handling for non-existent handles
+- **Verification Panel Updates**: Updated requirements formatting from "MUST BE/MUST HAVE A" to clean "—" dashes, "GAME PACKAGE" to "Game Package", and "VERIFIED" to "Reputable on Spectrum" with direct links
+
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 
