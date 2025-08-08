@@ -401,8 +401,10 @@ class MainCityMonitor:
                 import pytz
                 tz = pytz.timezone(city['timezone'])
                 local_time = datetime.now(tz)
-                time_str = local_time.strftime("%I:%M %p")
-                date_str = local_time.strftime("%a %b %d")
+                # Use Unix timestamp instead of ugly "04:30 PM" format
+                unix_timestamp = int(local_time.timestamp())
+                time_str = f"<t:{unix_timestamp}:t>"  # Discord timestamp format for time
+                date_str = f"<t:{unix_timestamp}:D>"  # Discord timestamp format for date
                 hour = local_time.hour
                 is_day = 6 <= hour < 18
             except Exception as e:
