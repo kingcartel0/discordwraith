@@ -451,9 +451,10 @@ class MainCityMonitor:
 
             # Left column with all the info
             time_emoji = self.get_day_period(hour)
+            unix_timestamp = int(local_time.timestamp())
             embed.add_field(
                 name=f"{time_emoji} Local Time",
-                value=f"**{time_str}**\n{date_str}",
+                value=f"**{time_str}**\n{date_str}\n`Unix: {unix_timestamp}`",
                 inline=True
             )
 

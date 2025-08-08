@@ -314,9 +314,10 @@ class CityMonitorModule:
             embed.set_image(url="https://i.ibb.co/LzLg3fYX/0worlddawgf.jpg")
 
         # Time field
+        unix_timestamp = int(current_time.timestamp())
         embed.add_field(
             name="",
-            value=f"{time_emoji} **Local Time**\n**{current_time.strftime('%I:%M %p')}**\n**{current_time.strftime('%A, %B %d')}**",
+            value=f"{time_emoji} **Local Time**\n**{current_time.strftime('%I:%M %p')}**\n**{current_time.strftime('%A, %B %d')}**\n`Unix: {unix_timestamp}`",
             inline=True
         )
 
