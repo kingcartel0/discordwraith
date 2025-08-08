@@ -92,15 +92,14 @@ class AnimationThemeCommands:
                 ephemeral=True
             )
     
-    @app_commands.command(name="set-animation-theme", description="Set the active animation theme for lootbox spinning")
-    @app_commands.describe(theme_name="Name of the theme to activate")
+    @app_commands.command(name="view-animation-themes", description="View all available animation themes")
     async def view_animation_themes(self, interaction: discord.Interaction):
         """View all available animation themes"""
         try:
             await interaction.response.defer(ephemeral=True)
             
             # Get all available themes
-            themes = await self.animation_system.get_all_themes()
+            themes = await self.theme_manager.get_guild_themes(interaction.guild_id)
             
             if not themes:
                 embed = discord.Embed(
@@ -137,9 +136,11 @@ class AnimationThemeCommands:
             await interaction.followup.send(embed=embed, ephemeral=True)
             
         except Exception as e:
-            logger.error(f"Error viewing animation themes: {e}")
+            print(f"Error viewing animation themes: {e}")
             await interaction.followup.send("❌ An error occurred while viewing themes.", ephemeral=True)
 
+    @app_commands.command(name="set-animation-theme", description="Set the active animation theme for lootbox spinning")
+    @app_commands.describe(theme_name="Name of the theme to activate")
     async def set_animation_theme(self, interaction: discord.Interaction, theme_name: str):
         """Set the active animation theme for lootbox spinning"""
         
