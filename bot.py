@@ -43,14 +43,18 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
     rsi_handle = discord.ui.TextInput(
         label="Star Citizen Handle",
-        placeholder="dreadxvii",
+        placeholder="dreadxviii",
         required=True,
         max_length=50
     )
 
     async def on_submit(self, interaction: discord.Interaction):
         # CRITICAL: Defer immediately to prevent 3-second timeout
-        await interaction.response.defer(ephemeral=True)
+        try:
+            await interaction.response.defer(ephemeral=True)
+        except discord.InteractionResponse:
+            # Already deferred, continue
+            pass
 
         try:
             handle = self.rsi_handle.value.strip()
@@ -71,7 +75,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
             # Check if profile exists - show error for non-existent handles
             profile_exists = profile_data and profile_data.get('exists', True)
-            
+
             # Use starcitizen-api.com for better data first
             api_key = os.getenv('STARCITIZEN_API_KEY')
             print(f"🔑 Using StarCitizen API: {'Yes' if api_key else 'No'}")
@@ -105,7 +109,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                             citizen_record = data.get('id', 'N/A')
                             if citizen_record and citizen_record.startswith('#'):
                                 citizen_record = citizen_record[1:]  # Remove the # symbol
-                            
+
                             real_profile_data = {
                                 'display_name': data.get('display', handle),
                                 'handle': data.get('handle', handle),
@@ -128,7 +132,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                             print(f"✅ Got API data: {real_profile_data}")
                 except Exception as e:
                     print(f"❌ API error: {e}")
-            
+
             # Check if profile actually exists from both sources
             if not profile_exists and not real_profile_data:
                 print(f"❌ Handle {handle} does not exist on RSI")
@@ -384,7 +388,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             print(f"✅ Profile confirmation embed created with display_name: {formatted_display_name}")
 
             # Create Yes/No confirmation view - use local variables, not self attributes
-            view = SCBotConfirmView(self.rsi_handle.value.strip(), verification_code, interaction.user.id)
+            view = SCBotConfirmView(self.rsi_handle, verification_code, interaction.user.id)
 
             await interaction.followup.send(embeds=[confirmation_embed, embed], view=view, ephemeral=True)
 
@@ -407,39 +411,66 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 inline=False
             )
             # Create verify button view for retry
-            view = SCBotVerifyView(self.rsi_handle.value.strip(), verification_code, interaction.user.id)
+            view = SCBotVerifyView(self.rsi_handle, self.verification_code, interaction.user.id)
 
             await interaction.followup.send(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
 
 
 class SCBotConfirmView(EnhancedView):
     def __init__(self, rsi_handle: str, verification_code: str, user_id: int):
-        super().__init__(timeout=300)
+        super().__init__(timeout=300)  # 5 minute timeout
         self.rsi_handle = rsi_handle
         self.verification_code = verification_code
         self.user_id = user_id
 
     @discord.ui.button(label="Yes", style=discord.ButtonStyle.success, emoji="<:0check:1403284094175150092>")
-    @safe_button_interaction
-    async def confirm_yes(self, interaction: discord.Interaction, button: discord.ui.Button):
+    async def yes_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        try:
+            await interaction.response.defer(ephemeral=True)
+        except discord.InteractionResponse:
+            pass
+
         if interaction.user.id != self.user_id:
             await safe_send_response(interaction, "This verification is not for you.", ephemeral=True)
             return
 
-        # Create verification instructions embed exactly like SCBot
-        embed = discord.Embed(
-            description=f"Add the following text to your Star Citizen bio and click verify:\n\n```{self.verification_code}```\n\ndiscord.gg/cartel",
-            color=0x2b2d31
-        )
+        print(f"✅ Yes button clicked by {interaction.user} for {self.rsi_handle}")
 
-        # Create verify view
-        view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
+        try:
+            # Create verification instructions embed exactly like SCBot
+            embed = discord.Embed(
+                description=f"Add the following text to your Star Citizen bio and click verify:\n\n```{self.verification_code}```\n\ndiscord.gg/cartel",
+                color=0x2b2d31
+            )
 
-        await interaction.edit_original_response(embed=embed, view=view)
+            # Create verify view
+            view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
+
+            await interaction.followup.send(embed=embed, view=view)
+
+        except Exception as e:
+            print(f"SCBot verification error: {e}")
+            error_embed = discord.Embed(
+                title="<:0warning:1403284666831736842> Verification Error",
+                description="An error occurred during verification. Please try again.",
+                color=0xff6b6b
+            )
+            try:
+                await interaction.followup.send(embed=error_embed, ephemeral=True)
+            except:
+                try:
+                    await interaction.response.send_message(embed=error_embed, ephemeral=True)
+                except:
+                    pass
+
 
     @discord.ui.button(label="No", style=discord.ButtonStyle.danger, emoji="<:0x:1403284159987974205>")
-    @safe_button_interaction
-    async def confirm_no(self, interaction: discord.Interaction, button: discord.ui.Button):
+    async def no_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        try:
+            await interaction.response.defer(ephemeral=True)
+        except discord.InteractionResponse:
+            pass
+
         if interaction.user.id != self.user_id:
             await safe_send_response(interaction, "This verification is not for you.", ephemeral=True)
             return
@@ -462,12 +493,17 @@ class SCBotVerifyView(EnhancedView):
         self.verification_code = verification_code
         self.user_id = user_id
 
-    @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary, emoji="<:0btn:1403283903648764001>")
-    @safe_button_interaction
+    @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary)
     async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        try:
+            await interaction.response.defer(ephemeral=True)
+        except discord.InteractionResponse:
+            pass
+
         if interaction.user.id != self.user_id:
             await safe_send_response(interaction, "This verification is not for you.", ephemeral=True)
             return
+        print(f"🔍 Verify button clicked by {interaction.user} for handle: {self.rsi_handle}")
 
         try:
             # Step 1: Check for verification code in profile bio
