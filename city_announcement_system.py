@@ -132,9 +132,16 @@ class VerificationAnnouncementSystem:
         # Create verification announcement embed
         embed = discord.Embed(
             title="CARTEL",
-            description="<:000000:1396940729879756850> ## Requirements:\n\n<:Legatus:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> MUST BE VERIFIED VIA https://discord.com/channels/872042429472178208/1383191739010908270\n<:nitro:1403197614320779334> 1× Discord Nitro\n<:auec:1403196790819258478> [50M AUEC](https://support.robertsspaceindustries.com/hc/en-us/articles/360006492734-Currencies-of-Star-Citizen-UEC-aUEC-REC-Store-Credit)\n> Abide by [Terms](https://discord.com/terms/) and [Guidelines](https://discord.com/guidelines/)",
+            description="<:000000:1396940729879756850> ## Requirements:\n\n<:Legatus:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> MUST BE VERIFIED VIA https://discord.com/channels/872042429472178208/1383191739010908270\n> Abide by [Terms](https://discord.com/terms/) and [Guidelines](https://discord.com/guidelines/)",
             color=0x5865F2
         )
+
+        # Add field for rewards
+        embed.add_field(
+                    name="🎁 **REWARDS FOR VERIFICATION**",
+                    value="**Exclusive server access and special roles!**",
+                    inline=False
+                )
 
         # Set the big image and thumbnail
         embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
@@ -332,7 +339,7 @@ class VerificationAnnouncementSystem:
 
         while True:
             try:
-                # Check if it's time to send announcement
+                # Check if it's time to send an announcement
                 should_send = await self.should_send_announcement()
                 if not should_send:
                     # Wait 5 minutes before checking again (reduced from 1 hour)
