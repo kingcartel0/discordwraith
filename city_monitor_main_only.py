@@ -280,20 +280,43 @@ class MainCityMonitor:
                         except:
                             continue
                 
-                # Apply fade animation only to detected yellow areas
-                fade_progress = abs(math.sin(progress * math.pi))
+                # Apply glow animation to detected yellow areas
+                glow_progress = abs(math.sin(progress * math.pi * 2))  # Full pulse cycle
                 
                 for dot_x, dot_y in yellow_positions:
-                    # Simple fade from bright yellow to dark grey
-                    red = int(255 * fade_progress + 64 * (1 - fade_progress))
-                    green = int(255 * fade_progress + 64 * (1 - fade_progress))  
-                    blue = int(0 * fade_progress + 64 * (1 - fade_progress))
-                    alpha = int(120 * fade_progress + 60 * (1 - fade_progress))
+                    # Create glow effect from bright yellow to dark grey
+                    if glow_progress > 0.5:
+                        # Bright yellow phase
+                        intensity = (glow_progress - 0.5) * 2  # 0 to 1
+                        red = int(255 * intensity + 200 * (1 - intensity))
+                        green = int(255 * intensity + 200 * (1 - intensity))
+                        blue = int(50 * intensity + 0 * (1 - intensity))
+                        alpha = int(180 * intensity + 120 * (1 - intensity))
+                    else:
+                        # Dark grey phase
+                        intensity = glow_progress * 2  # 0 to 1
+                        red = int(200 * intensity + 80 * (1 - intensity))
+                        green = int(200 * intensity + 80 * (1 - intensity))
+                        blue = int(0 * intensity + 80 * (1 - intensity))
+                        alpha = int(120 * intensity + 100 * (1 - intensity))
                     
+                    # Draw main dot
                     dot_color = (red, green, blue, alpha)
+                    dot_radius = 4  # Slightly larger for better visibility
                     
-                    # Draw small overlay on existing dot (keep original size)
-                    dot_radius = 3  # Small overlay to match existing dots
+                    # Add outer glow for bright phases
+                    if glow_progress > 0.3:
+                        glow_alpha = int(60 * (glow_progress - 0.3) * 1.43)  # Scale to 0-60
+                        glow_color = (red, green, blue, glow_alpha)
+                        glow_radius = dot_radius + 2
+                        
+                        # Draw glow
+                        draw.ellipse([
+                            dot_x - glow_radius, dot_y - glow_radius,
+                            dot_x + glow_radius, dot_y + glow_radius
+                        ], fill=glow_color)
+                    
+                    # Draw main dot
                     draw.ellipse([
                         dot_x - dot_radius, dot_y - dot_radius,
                         dot_x + dot_radius, dot_y + dot_radius
