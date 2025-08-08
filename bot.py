@@ -723,8 +723,9 @@ class SCBotVerifyView(discord.ui.View):
                     color=0x2b2d31
                 )
 
-                # Add profile info field exactly like SCBot
-                profile_info = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{self.rsi_handle}     2021-11-14"
+                # Add profile info field exactly like SCBot with Discord timestamp formatting
+                enlisted_date = profile_data.get('enlisted', 'Unknown') if profile_data else 'Unknown'
+                profile_info = f"**join discord.gg/cartel**\n\n**Handle name** **Enlisted**\n{self.rsi_handle}     {enlisted_date}"
 
                 embed.add_field(name="", value=profile_info, inline=False)
 
