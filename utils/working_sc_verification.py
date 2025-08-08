@@ -30,7 +30,8 @@ class WorkingSCVerifier:
     async def get_session(self):
         """Get or create aiohttp session"""
         if not self.session or self.session.closed:
-            self.session = aiohttp.ClientSession(headers=self.headers)
+            timeout = aiohttp.ClientTimeout(total=30)
+            self.session = aiohttp.ClientSession(headers=self.headers, timeout=timeout)
         return self.session
 
     async def validate_rsi_handle(self, handle: str) -> bool:
@@ -39,7 +40,7 @@ class WorkingSCVerifier:
             session = await self.get_session()
             url = f"https://robertsspaceindustries.com/citizens/{handle}"
 
-            async with session.get(url, timeout=10) as response:
+            async with session.get(url) as response:
                 if response.status == 200:
                     text = await response.text()
                     # Check if profile exists (not a 404 page)
@@ -55,7 +56,7 @@ class WorkingSCVerifier:
             session = await self.get_session()
             url = f"https://robertsspaceindustries.com/citizens/{handle}"
 
-            async with session.get(url, timeout=15) as response:
+            async with session.get(url) as response:
                 if response.status != 200:
                     return None
 
@@ -74,7 +75,6 @@ class WorkingSCVerifier:
                     if enlisted_match:
                         date_str = enlisted_match.group(1)
                         try:
-                            from datetime import datetime
                             # Parse the date and convert to Unix timestamp for Discord
                             dt = datetime.strptime(date_str, '%b %d, %Y')
                             unix_timestamp = int(dt.timestamp())
@@ -137,7 +137,7 @@ class WorkingSCVerifier:
             session = await self.get_session()
             url = f"https://robertsspaceindustries.com/citizens/{handle}"
 
-            async with session.get(url, timeout=15) as response:
+            async with session.get(url) as response:
                 if response.status != 200:
                     return False
 
