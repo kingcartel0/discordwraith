@@ -496,7 +496,7 @@ class SCBotVerifyView(EnhancedView):
         self.verification_code = verification_code
         self.user_id = user_id
 
-    @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary, emoji="<:0btn:1403283903648764001>")
     async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             await interaction.response.defer(ephemeral=True)
@@ -515,11 +515,41 @@ class SCBotVerifyView(EnhancedView):
 
             if not code_found:
                 print(f"❌ Verification code not found in {self.rsi_handle}'s bio")
-                embed = discord.Embed(
+                
+                # Generate a new verification code
+                import string
+                import random
+                new_verification_code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=8))
+                self.verification_code = new_verification_code
+                
+                # Update the verification attempt in database with new code
+                verification_db.store_verification(interaction.user.id, self.rsi_handle, new_verification_code)
+                print(f"🔐 Generated new verification code: {new_verification_code}")
+                
+                # Create error embed
+                error_embed = discord.Embed(
                     description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
                     color=0xff0000
                 )
-                await interaction.followup.send(embed=embed, ephemeral=True)
+                
+                # Create profile embed with NEW code
+                profile_embed = discord.Embed(
+                    description="Add the following text to your Star Citizen bio and click verify:",
+                    color=0x2b2d31
+                )
+                
+                # Add NEW verification code field
+                profile_embed.add_field(
+                    name="",
+                    value=f"```{new_verification_code}```\n\ndiscord.gg/cartel",
+                    inline=False
+                )
+                
+                # Create verify button view with NEW code
+                new_view = SCBotVerifyView(self.rsi_handle, new_verification_code, self.user_id)
+                
+                # Edit the ORIGINAL message with both embeds and new code
+                await interaction.edit_original_response(embeds=[error_embed, profile_embed], view=new_view)
                 return
 
             print(f"✅ Verification code found in {self.rsi_handle}'s bio")
@@ -1242,6 +1272,51 @@ async def edit_verification(interaction: discord.Interaction, channel_id: str, m
         await interaction.followup.send("❌ Invalid channel or message ID format.", ephemeral=True)
     except Exception as e:
         await interaction.followup.send(f"❌ Error: {str(e)}", ephemeral=True)
+
+# Quick update specific SCBot panel command
+@bot.tree.command(name="update_scbot_panel", description="Update the specific SCBot panel from Discord message URL")
+async def update_scbot_panel(interaction: discord.Interaction):
+    """Update the specific SCBot verification panel"""
+    # Check permissions
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ You need administrator permissions to use this command.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+
+    try:
+        # Specific message: https://discord.com/channels/872042429472178208/1383191739010908270/1403336034288144424
+        channel_id = 1383191739010908270
+        message_id = 1403336034288144424
+
+        channel = bot.get_channel(channel_id)
+        if not channel:
+            await interaction.followup.send("❌ Channel not found.", ephemeral=True)
+            return
+
+        message = await channel.fetch_message(message_id)
+        if not message:
+            await interaction.followup.send("❌ Message not found.", ephemeral=True)
+            return
+
+        # Create updated SCBot-style verification embed
+        embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")
+        embed.add_field(
+            name="**ORG Requirements:**",
+            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+            inline=False
+        )
+        embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
+        embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
+
+        # Edit with persistent verification button
+        view = SCBotVerificationView()
+        await message.edit(embed=embed, view=view)
+
+        await interaction.followup.send("✅ SCBot verification panel updated successfully!", ephemeral=True)
+
+    except Exception as e:
+        await interaction.followup.send(f"❌ Error updating panel: {str(e)}", ephemeral=True)
 
 # Lootbox system with all subcommands working
 @bot.tree.command(name="lootbox", description="🎁 Advanced lootbox system")
