@@ -583,9 +583,8 @@ class VerificationAnnouncementSystem:
                     logger.info("⏰ Waiting exactly 12 hours before next announcement...")
                     await asyncio.sleep(43200)  # Always wait exactly 12 hours
 
-                    # After 12 hours, send new announcement immediately
-                    logger.info("🎯 12 hours reached! Sending new announcement...")
-                    # Continue loop to send next announcement
+                    # After 12 hours, loop will restart and send new announcement immediately
+                    logger.info("🎯 12 hours reached! Ready for next announcement...")
 
                 else:
                     # If message sending failed, wait and retry
