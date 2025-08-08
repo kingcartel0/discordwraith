@@ -468,6 +468,8 @@ class SCBotVerifyView(discord.ui.View):
 
             # Step 3: Check organization membership if configured
             guild_org_settings = verification_db.get_guild_organization(interaction.guild.id)
+            print(f"🏢 Guild org settings: {guild_org_settings}")
+            
             if guild_org_settings and guild_org_settings.get('organization'):
                 required_org = guild_org_settings['organization'].lower()
                 print(f"🏢 Required organization: {required_org}")
@@ -476,11 +478,23 @@ class SCBotVerifyView(discord.ui.View):
                 if profile_data.get('organization'):
                     user_org = profile_data['organization'].get('name', '').lower()
                     print(f"🏢 User's organization: {user_org}")
+                    print(f"🏢 Full org data: {profile_data['organization']}")
 
-                if not user_org or required_org not in user_org:
+                # More flexible organization matching
+                org_match = False
+                if user_org:
+                    # Check if required org is contained in user's org name or vice versa
+                    if required_org in user_org or user_org in required_org:
+                        org_match = True
+                    # Also check organization SID if available
+                    user_org_sid = profile_data['organization'].get('sid', '').lower()
+                    if user_org_sid and (required_org in user_org_sid or user_org_sid in required_org):
+                        org_match = True
+
+                if not org_match:
                     print(f"❌ Organization mismatch. Required: {required_org}, User: {user_org}")
                     embed = discord.Embed(
-                        description=f"You must be a member of **{guild_org_settings['organization']}** to verify in this server.",
+                        description=f"You must be a member of **{guild_org_settings['organization']}** to verify in this server.\n\nYour current organization: **{profile_data['organization'].get('name', 'None')}**",
                         color=0xff0000
                     )
                     await interaction.followup.send(embed=embed, ephemeral=True)
@@ -491,33 +505,63 @@ class SCBotVerifyView(discord.ui.View):
             # Step 4: Apply verification role and set nickname
             guild = interaction.guild
             member = guild.get_member(interaction.user.id)
+            print(f"🎭 Processing role assignment for {member}")
 
             if member:
                 # Get configured verification role
                 verification_role_id = verification_db.get_guild_verification_role(guild.id)
+                print(f"🎭 Configured verification role ID: {verification_role_id}")
+                
                 verified_role = None
 
                 if verification_role_id:
                     verified_role = guild.get_role(verification_role_id)
-                    print(f"🎭 Using configured verification role: {verified_role.name if verified_role else 'Not found'}")
+                    print(f"🎭 Using configured verification role: {verified_role.name if verified_role else 'Role not found with that ID'}")
 
                 # Fallback to default roles if no configured role
                 if not verified_role:
-                    verified_role = discord.utils.get(guild.roles, name="Verified") or discord.utils.get(guild.roles, name="Member")
-                    print(f"🎭 Using fallback role: {verified_role.name if verified_role else 'None found'}")
+                    verified_role = discord.utils.get(guild.roles, name="Verified") or discord.utils.get(guild.roles, name="Member") or discord.utils.get(guild.roles, name="Citizens")
+                    print(f"🎭 Using fallback role: {verified_role.name if verified_role else 'No suitable role found'}")
 
                 # Add verification role
                 if verified_role:
                     try:
-                        await member.add_roles(verified_role)
-                        print(f"✅ Added {verified_role.name} role to {member}")
+                        if verified_role not in member.roles:
+                            await member.add_roles(verified_role, reason=f"Star Citizen verification completed for {self.rsi_handle}")
+                            print(f"✅ Added {verified_role.name} role to {member}")
+                        else:
+                            print(f"ℹ️ {member} already has {verified_role.name} role")
+                    except discord.Forbidden:
+                        print(f"❌ No permission to add {verified_role.name} role")
                     except Exception as e:
                         print(f"❌ Error adding role: {e}")
+                else:
+                    print(f"⚠️ No verification role found to assign")
 
-                # Set Discord nickname to RSI handle
+                # Set Discord nickname to RSI handle (check for forced nickname settings)
+                nickname_settings = verification_db.get_forced_nickname_settings(guild.id)
+                print(f"🏷️ Nickname settings: {nickname_settings}")
+                
                 try:
-                    await member.edit(nick=self.rsi_handle)
-                    print(f"✅ Set nickname to: {self.rsi_handle}")
+                    if nickname_settings and nickname_settings.get('enabled'):
+                        # Use format from settings
+                        nickname_format = nickname_settings.get('format', '{rsi_handle}')
+                        new_nickname = nickname_format.format(
+                            username=member.display_name,
+                            rsi_handle=self.rsi_handle
+                        )
+                    else:
+                        # Default to just RSI handle
+                        new_nickname = self.rsi_handle
+                    
+                    if member.nick != new_nickname:
+                        await member.edit(nick=new_nickname, reason=f"Star Citizen verification: {self.rsi_handle}")
+                        print(f"✅ Set nickname to: {new_nickname}")
+                    else:
+                        print(f"ℹ️ Nickname already set to: {new_nickname}")
+                        
+                except discord.Forbidden:
+                    print(f"❌ No permission to change nickname for {member}")
                 except Exception as e:
                     print(f"❌ Error setting nickname: {e}")
 
@@ -966,7 +1010,7 @@ class SCBotVerifyView(discord.ui.View):
                 # RSI profile pictures removed per user request
 
                 # Create Yes/No view
-                view = SCBotConfirmView(self.rsi_handle, self.user_id)
+                view = SCBotConfirmView(self.rsi_handle, self.verification_code, self.user_id)
 
                 await interaction.followup.send(embed=embed, view=view, ephemeral=True)
 

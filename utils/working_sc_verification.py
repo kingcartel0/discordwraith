@@ -159,15 +159,24 @@ class VerificationDatabase:
 
     def __init__(self):
         self.db_url = os.getenv('DATABASE_URL')
+        self.conn = None
+        self.cursor = None
+        self._connect()
+        self._create_tables()
 
-    def store_verification(self, user_id: int, handle: str, verification_code: str) -> bool:
-        """Store verification attempt in database"""
+    def _connect(self):
+        """Establish database connection"""
         try:
-            conn = psycopg2.connect(self.db_url)
-            cur = conn.cursor()
+            self.conn = psycopg2.connect(self.db_url)
+            self.cursor = self.conn.cursor()
+        except Exception as e:
+            logger.error(f"Error connecting to database: {e}")
 
-            # Create table if not exists
-            cur.execute("""
+    def _create_tables(self):
+        """Create necessary database tables if they don't exist"""
+        try:
+            # Create verification attempts table
+            self.cursor.execute('''
                 CREATE TABLE IF NOT EXISTS sc_verifications (
                     user_id BIGINT PRIMARY KEY,
                     rsi_handle TEXT NOT NULL,
@@ -176,10 +185,29 @@ class VerificationDatabase:
                     verified BOOLEAN DEFAULT FALSE,
                     verified_at TIMESTAMP NULL
                 )
-            """)
+            ''')
 
+            # Create verified users table
+            self.cursor.execute('''
+                CREATE TABLE IF NOT EXISTS guild_config (
+                    guild_id BIGINT PRIMARY KEY,
+                    organization TEXT,
+                    verification_role_id BIGINT,
+                    force_nicknames BOOLEAN DEFAULT FALSE,
+                    nickname_format TEXT DEFAULT '{username} [{rsi_handle}]',
+                    created_at TIMESTAMP DEFAULT NOW(),
+                    updated_at TIMESTAMP DEFAULT NOW()
+                )
+            ''')
+            self.conn.commit()
+        except Exception as e:
+            logger.error(f"Error creating tables: {e}")
+
+    def store_verification(self, user_id: int, handle: str, verification_code: str) -> bool:
+        """Store verification attempt in database"""
+        try:
             # Store verification attempt
-            cur.execute("""
+            self.cursor.execute("""
                 INSERT INTO sc_verifications (user_id, rsi_handle, verification_code)
                 VALUES (%s, %s, %s)
                 ON CONFLICT (user_id)
@@ -191,8 +219,7 @@ class VerificationDatabase:
                     verified_at = NULL
             """, (user_id, handle, verification_code))
 
-            conn.commit()
-            conn.close()
+            self.conn.commit()
             return True
 
         except Exception as e:
@@ -202,9 +229,6 @@ class VerificationDatabase:
     def complete_verification(self, user_id: int, handle: Optional[str] = None) -> bool: # Added optional handle parameter
         """Mark verification as completed"""
         try:
-            conn = psycopg2.connect(self.db_url)
-            cur = conn.cursor()
-
             query = "UPDATE sc_verifications SET verified = TRUE, verified_at = NOW() WHERE user_id = %s"
             params = [user_id]
 
@@ -212,9 +236,8 @@ class VerificationDatabase:
                 query += " AND rsi_handle = %s"
                 params.append(handle)
 
-            cur.execute(query, tuple(params))
-            conn.commit()
-            conn.close()
+            self.cursor.execute(query, tuple(params))
+            self.conn.commit()
             return True
 
         except Exception as e:
@@ -224,17 +247,13 @@ class VerificationDatabase:
     def get_guild_verification_role(self, guild_id: int) -> Optional[int]:
         """Get verification role ID for guild"""
         try:
-            conn = psycopg2.connect(self.db_url)
-            cur = conn.cursor()
-
-            cur.execute("""
+            self.cursor.execute("""
                 SELECT verification_role_id 
                 FROM guild_config 
                 WHERE guild_id = %s
             """, (guild_id,))
 
-            result = cur.fetchone()
-            conn.close()
+            result = self.cursor.fetchone()
 
             return result[0] if result and result[0] else None
 
@@ -245,17 +264,13 @@ class VerificationDatabase:
     def get_verification(self, user_id: int) -> Optional[Dict[str, Any]]:
         """Get verification data for user"""
         try:
-            conn = psycopg2.connect(self.db_url)
-            cur = conn.cursor()
-
-            cur.execute("""
+            self.cursor.execute("""
                 SELECT rsi_handle, verification_code, created_at, verified, verified_at
                 FROM sc_verifications 
                 WHERE user_id = %s
             """, (user_id,))
 
-            result = cur.fetchone()
-            conn.close()
+            result = self.cursor.fetchone()
 
             if result:
                 return {
@@ -274,24 +289,8 @@ class VerificationDatabase:
     def set_guild_organization(self, guild_id: int, organization: str, role_id: Optional[int] = None) -> bool:
         """Set organization for guild"""
         try:
-            conn = psycopg2.connect(self.db_url)
-            cur = conn.cursor()
-
-            # Create guild config table if not exists
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS guild_config (
-                    guild_id BIGINT PRIMARY KEY,
-                    organization TEXT,
-                    verification_role_id BIGINT,
-                    force_nicknames BOOLEAN DEFAULT FALSE,
-                    nickname_format TEXT DEFAULT '{username} [{rsi_handle}]',
-                    created_at TIMESTAMP DEFAULT NOW(),
-                    updated_at TIMESTAMP DEFAULT NOW()
-                )
-            """)
-
             # Store guild organization settings
-            cur.execute("""
+            self.cursor.execute("""
                 INSERT INTO guild_config (guild_id, organization, verification_role_id)
                 VALUES (%s, %s, %s)
                 ON CONFLICT (guild_id)
@@ -301,8 +300,7 @@ class VerificationDatabase:
                     updated_at = NOW()
             """, (guild_id, organization, role_id))
 
-            conn.commit()
-            conn.close()
+            self.conn.commit()
             return True
 
         except Exception as e:
@@ -312,17 +310,13 @@ class VerificationDatabase:
     def get_guild_organization(self, guild_id: int) -> Optional[Dict[str, Any]]:
         """Get organization settings for guild"""
         try:
-            conn = psycopg2.connect(self.db_url)
-            cur = conn.cursor()
-
-            cur.execute("""
+            self.cursor.execute("""
                 SELECT organization, verification_role_id
                 FROM guild_config 
                 WHERE guild_id = %s
             """, (guild_id,))
 
-            result = cur.fetchone()
-            conn.close()
+            result = self.cursor.fetchone()
 
             if result:
                 return {
@@ -338,24 +332,8 @@ class VerificationDatabase:
     def set_guild_verification_role(self, guild_id: int, role_id: int) -> bool:
         """Set verification role for guild"""
         try:
-            conn = psycopg2.connect(self.db_url)
-            cur = conn.cursor()
-
-            # Create table if needed
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS guild_config (
-                    guild_id BIGINT PRIMARY KEY,
-                    organization TEXT,
-                    verification_role_id BIGINT,
-                    force_nicknames BOOLEAN DEFAULT FALSE,
-                    nickname_format TEXT DEFAULT '{username} [{rsi_handle}]',
-                    created_at TIMESTAMP DEFAULT NOW(),
-                    updated_at TIMESTAMP DEFAULT NOW()
-                )
-            """)
-
             # Update verification role
-            cur.execute("""
+            self.cursor.execute("""
                 INSERT INTO guild_config (guild_id, verification_role_id)
                 VALUES (%s, %s)
                 ON CONFLICT (guild_id)
@@ -364,8 +342,7 @@ class VerificationDatabase:
                     updated_at = NOW()
             """, (guild_id, role_id))
 
-            conn.commit()
-            conn.close()
+            self.conn.commit()
             return True
 
         except Exception as e:
@@ -375,24 +352,8 @@ class VerificationDatabase:
     def set_forced_nickname_settings(self, guild_id: int, enabled: bool, format_string: str) -> bool:
         """Set forced nickname settings for guild"""
         try:
-            conn = psycopg2.connect(self.db_url)
-            cur = conn.cursor()
-
-            # Create table if needed
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS guild_config (
-                    guild_id BIGINT PRIMARY KEY,
-                    organization TEXT,
-                    verification_role_id BIGINT,
-                    force_nicknames BOOLEAN DEFAULT FALSE,
-                    nickname_format TEXT DEFAULT '{username} [{rsi_handle}]',
-                    created_at TIMESTAMP DEFAULT NOW(),
-                    updated_at TIMESTAMP DEFAULT NOW()
-                )
-            """)
-
             # Update nickname settings
-            cur.execute("""
+            self.cursor.execute("""
                 INSERT INTO guild_config (guild_id, force_nicknames, nickname_format)
                 VALUES (%s, %s, %s)
                 ON CONFLICT (guild_id)
@@ -402,13 +363,17 @@ class VerificationDatabase:
                     updated_at = NOW()
             """, (guild_id, enabled, format_string))
 
-            conn.commit()
-            conn.close()
+            self.conn.commit()
             return True
 
         except Exception as e:
             logger.error(f"Error setting forced nickname settings: {e}")
             return False
+            
+    def close(self):
+        """Close database connection"""
+        if self.conn:
+            self.conn.close()
 
 class SCVerificationView(discord.ui.View):
     """Main verification view with start button"""
@@ -507,6 +472,7 @@ class SCVerificationModal(discord.ui.Modal):
             await interaction.followup.send("❌ Verification error. Please try again.", ephemeral=True)
         finally:
             await verifier.close()
+            db.close()
 
 class SCVerificationCompleteView(discord.ui.View):
     """View for completing verification"""
@@ -572,6 +538,7 @@ class SCVerificationCompleteView(discord.ui.View):
             await interaction.followup.send("❌ Verification error. Please try again.", ephemeral=True)
         finally:
             await verifier.close()
+            db.close()
 
 def setup_sc_verification_commands(bot):
     """Setup Star Citizen verification commands"""
@@ -616,7 +583,8 @@ def setup_sc_verification_commands(bot):
                 description="❌ Not verified. Use `/sc-verify` to start verification.",
                 color=0xff4444
             )
-
+        
+        db.close()
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
     return True
