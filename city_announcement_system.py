@@ -364,7 +364,12 @@ class VerificationAnnouncementSystem:
                     logger.info(f"⏰ Next verification in {time_remaining} seconds")
                     
                     # Wait until verification time
-                    await asyncio.sleep(time_remaining)
+                    if time_remaining > 0:
+                        await asyncio.sleep(time_remaining)
+                    
+                    # After countdown ends, force send new announcement immediately
+                    logger.info("🎯 Verification time reached! Sending new announcement...")
+                    # Continue loop to send next announcement (skip should_send check)
                     
                 else:
                     # If message sending failed, wait and retry
