@@ -4,7 +4,7 @@ import asyncio
 import discord
 import os
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 import aiohttp
 import psycopg2
 import io
@@ -630,14 +630,25 @@ class MainCityMonitor:
         """Rotate to next city"""
         old_city = self.cities[self.current_city_index]['name']
         old_city_info = self.cities[self.current_city_index]
+        old_index = self.current_city_index
+        
+        # Force rotation to next city
         self.current_city_index = (self.current_city_index + 1) % len(self.cities)
         new_city = self.cities[self.current_city_index]['name']
         new_city_info = self.cities[self.current_city_index]
 
-        logger.info(f"🔄 Rotating: {old_city} → {new_city}")
+        logger.info(f"🔄 ROTATING: {old_city} (index {old_index}) → {new_city} (index {self.current_city_index})")
+        
+        # Update database status first to persist the new city
+        await self.update_database_status()
+        
+        # Update the embed with new city
         await self.update_main_embed()
+        
+        # Send rotation notification
         await self.send_city_rotation_notification(old_city_info, new_city_info)
-        await self.update_database_status() # Update database status after rotation
+        
+        logger.info(f"✅ City rotation completed: {old_city} → {new_city}")
 
     async def start_monitoring(self):
         """Start the city rotation monitoring with weather updates"""
@@ -651,19 +662,24 @@ class MainCityMonitor:
         # Initial embed update
         await self.update_main_embed()
 
-        # Track last rotation time
-        last_rotation_time = datetime.now(timezone.utc)
+        # Track last rotation time - initialize to force immediate rotation after update interval
+        last_rotation_time = datetime.now(timezone.utc) - timedelta(seconds=self.rotation_interval - self.update_interval)
 
         while True:
             try:
                 current_time = datetime.now(timezone.utc)
+                time_since_rotation = (current_time - last_rotation_time).total_seconds()
 
-                # Check if it's time to rotate city (every 4 minutes)
-                if (current_time - last_rotation_time).total_seconds() >= self.rotation_interval:
+                logger.info(f"🕐 Time since last rotation: {time_since_rotation:.0f}s (rotation interval: {self.rotation_interval}s)")
+
+                # Check if it's time to rotate city (every 4 minutes = 240 seconds)
+                if time_since_rotation >= self.rotation_interval:
+                    logger.info(f"🔄 Time to rotate! ({time_since_rotation:.0f}s >= {self.rotation_interval}s)")
                     await self.rotate_city()
                     last_rotation_time = current_time
                 else:
                     # Just update weather/time data without rotating
+                    logger.info(f"📊 Updating data only (next rotation in {self.rotation_interval - time_since_rotation:.0f}s)")
                     await self.update_main_embed()
 
                 # Sleep for 2 minutes before next update
