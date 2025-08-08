@@ -64,10 +64,15 @@ class GameArtworkService:
             'logo': None
         }
         
-        # Try SteamGridDB first (best quality)
-        if self.steamgriddb_api_key:
-            steamgrid_artwork = await self._get_steamgriddb_artwork(game_name, app_id)
-            artwork.update({k: v for k, v in steamgrid_artwork.items() if v})
+        # Check for specific edition overrides first
+        specific_artwork = await self._get_specific_edition_artwork(game_name)
+        if specific_artwork:
+            artwork.update(specific_artwork)
+        else:
+            # Try SteamGridDB for general games (best quality)
+            if self.steamgriddb_api_key:
+                steamgrid_artwork = await self._get_steamgriddb_artwork(game_name, app_id)
+                artwork.update({k: v for k, v in steamgrid_artwork.items() if v})
         
         # Try Steam Web API for missing images
         if app_id and self.steam_api_key:
@@ -96,16 +101,42 @@ class GameArtworkService:
         
         return artwork
 
+    async def _get_specific_edition_artwork(self, game_name: str) -> Dict[str, Optional[str]]:
+        """Get specific edition artwork for giveaway games"""
+        game_name_lower = game_name.lower()
+        
+        # Battlefield 6 Standard Edition with SteamGridDB banner
+        if 'battlefield 6' in game_name_lower or 'battlefield6' in game_name_lower or ('battlefield' in game_name_lower and '6' in game_name_lower):
+            return {
+                'header': 'https://cdn2.steamgriddb.com/grid/45713287ba01bb2c9dfa4a9c486e4cc9.png',  # SteamGridDB Standard Edition banner
+                'capsule': 'https://cdn2.steamgriddb.com/grid/45713287ba01bb2c9dfa4a9c486e4cc9.png',  # Large banner format
+                'hero': 'https://cdn2.steamgriddb.com/grid/45713287ba01bb2c9dfa4a9c486e4cc9.png',     # Steam store style
+                'icon': 'https://cdn2.steamgriddb.com/icon/f0da727195d739747a412a4153447b6f.png',
+                'logo': 'https://cdn2.steamgriddb.com/logo/5e932e162654dd96ff5876214dbee53a.png'
+            }
+        
+        # The Crew Motorfest Ultimate Edition with SteamGridDB banner
+        elif 'crew' in game_name_lower and 'motorfest' in game_name_lower:
+            return {
+                'header': 'https://cdn2.steamgriddb.com/grid/66152740e66fc1ba650a4242c8ee59ce.jpg',  # Ultimate Edition banner from SteamGridDB
+                'capsule': 'https://cdn2.steamgriddb.com/grid/66152740e66fc1ba650a4242c8ee59ce.jpg',  # Large banner format
+                'hero': 'https://cdn2.steamgriddb.com/grid/66152740e66fc1ba650a4242c8ee59ce.jpg',    # Steam store style
+                'icon': 'https://cdn2.steamgriddb.com/icon/0a7c563b1e75f1d3555ac12218da520e.png',
+                'logo': 'https://cdn2.steamgriddb.com/logo/f468de140c422d1e9905385a45ace640.png'
+            }
+        
+        return {}
+
     async def _get_fallback_artwork(self, game_name: str) -> Dict[str, Optional[str]]:
         """Get fallback artwork when no other sources work"""
         game_name_lower = game_name.lower()
         
-        # Battlefield 6 with high-quality local image for giveaways
+        # Battlefield 6 Standard Edition with SteamGridDB banner
         if 'battlefield 6' in game_name_lower or 'battlefield6' in game_name_lower or ('battlefield' in game_name_lower and '6' in game_name_lower):
             return {
-                'header': 'attached_assets/image_1754690103037.png',  # High-quality Steam Community Hub image
-                'capsule': 'attached_assets/image_1754690103037.png',  # Premium Battlefield 6 artwork
-                'hero': 'attached_assets/image_1754690103037.png',     # Enhanced local asset
+                'header': 'https://cdn2.steamgriddb.com/grid/45713287ba01bb2c9dfa4a9c486e4cc9.png',  # SteamGridDB Standard Edition banner
+                'capsule': 'https://cdn2.steamgriddb.com/grid/45713287ba01bb2c9dfa4a9c486e4cc9.png',  # Large banner format
+                'hero': 'https://cdn2.steamgriddb.com/grid/45713287ba01bb2c9dfa4a9c486e4cc9.png',     # Steam store style
                 'icon': 'https://cdn.cloudflare.steamstatic.com/steam/apps/2807960/icon.jpg'
             }
         # Battlefield 2042/legacy fallback - also use high-quality image
@@ -117,12 +148,12 @@ class GameArtworkService:
                 'icon': 'https://cdn.akamai.steamstatic.com/steam/apps/1517290/icon.jpg'
             }
         
-        # The Crew Motorfest with authentic SteamGridDB banner images
+        # The Crew Motorfest Ultimate Edition with SteamGridDB banner
         elif 'crew' in game_name_lower and 'motorfest' in game_name_lower:
             return {
-                'header': 'https://cdn2.steamgriddb.com/grid/4151b0def97af7eda1d467bb8faafbc0.png',  # Steam store banner style
-                'capsule': 'https://cdn2.steamgriddb.com/grid/4151b0def97af7eda1d467bb8faafbc0.png',  # Same high-quality banner
-                'hero': 'https://cdn2.steamgriddb.com/hero/700159ef5999cee2f8d6e5f1f102a7fa.png',    # Hero background
+                'header': 'https://cdn2.steamgriddb.com/grid/66152740e66fc1ba650a4242c8ee59ce.jpg',  # Ultimate Edition banner from SteamGridDB
+                'capsule': 'https://cdn2.steamgriddb.com/grid/66152740e66fc1ba650a4242c8ee59ce.jpg',  # Large banner format
+                'hero': 'https://cdn2.steamgriddb.com/grid/66152740e66fc1ba650a4242c8ee59ce.jpg',    # Steam store style
                 'icon': 'https://cdn2.steamgriddb.com/icon/0a7c563b1e75f1d3555ac12218da520e.png'
             }
         
