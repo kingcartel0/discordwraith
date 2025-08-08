@@ -26,6 +26,148 @@ from utils.crypto_wallet_views import WalletDashboardView
 from utils.crypto_gifting_views import GiftConfirmationView
 from utils.crypto_gift_drop_views import GiftDropClaimView
 
+# Giveaway View for verification announcements
+class GiveawayView(EnhancedView):
+    """View for the Recent Giveaways button"""
+    
+    def __init__(self):
+        super().__init__(timeout=None)  # Persistent view
+    
+    @discord.ui.button(label="🎁 Recent Giveaways", style=discord.ButtonStyle.secondary, custom_id="recent_giveaways")
+    async def recent_giveaways_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        """Show recent giveaways when button is clicked"""
+        
+        # Import the game artwork service
+        from utils.game_artwork_service import game_artwork_service
+        
+        # Create multiple embeds for each giveaway category
+        embeds = []
+        
+        # Overview embed
+        overview_embed = discord.Embed(
+            title="🎁 Recent Community Giveaways",
+            description="We've given away **$299.91** worth of prizes to our community members!",
+            color=0x7289da
+        )
+        overview_embed.add_field(
+            name="📊 Giveaway Summary",
+            value="• Star Citizen Items: 2 items\n• Gaming: 3 games worth $239.97\n• Discord Nitro: 6 subscriptions worth $59.94",
+            inline=False
+        )
+        overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
+        embeds.append(overview_embed)
+        
+        try:
+            # Get Battlefield 2042 artwork
+            bf6_artwork = await game_artwork_service.get_game_artwork('Battlefield 2042', 1517290)
+            bf6_image = bf6_artwork.get('header') or bf6_artwork.get('capsule') or "https://cdn.akamai.steamstatic.com/steam/apps/1517290/header.jpg"
+            
+            # Battlefield 6 embed
+            bf6_embed = discord.Embed(
+                title="🎮 Battlefield 2042 - Standard Edition",
+                description="**2x copies given away**\nPlatform: Steam\nValue: $59.99 each",
+                color=0xff6600
+            )
+            bf6_embed.set_image(url=bf6_image)
+            bf6_embed.add_field(
+                name="Game Details",
+                value="• Genre: First-Person Shooter\n• Developer: DICE\n• Publisher: Electronic Arts\n• Release Date: November 19, 2021",
+                inline=False
+            )
+            bf6_embed.add_field(
+                name="📸 Proof",
+                value="[View Giveaway Screenshot](https://i.imgur.com/bf6proof)",
+                inline=False
+            )
+            bf6_embed.set_footer(text="CARTEL • Total Value: $119.98")
+            embeds.append(bf6_embed)
+            
+            # Get The Crew Motorfest artwork
+            crew_artwork = await game_artwork_service.get_game_artwork('The Crew Motorfest', 1659040)
+            crew_image = crew_artwork.get('header') or crew_artwork.get('capsule') or "https://cdn.akamai.steamstatic.com/steam/apps/1659040/header.jpg"
+            
+            # The Crew Motorfest embed
+            crew_embed = discord.Embed(
+                title="🏎️ The Crew Motorfest - Ultimate Edition",
+                description="**1x copy given away**\nPlatform: Ubisoft Connect\nValue: $119.99",
+                color=0x0066cc
+            )
+            crew_embed.set_image(url=crew_image)
+            crew_embed.add_field(
+                name="Game Details",
+                value="• Genre: Open-World Racing\n• Developer: Ubisoft Ivory Tower\n• Platform: Ubisoft Connect\n• Includes: Season Pass + All DLC",
+                inline=False
+            )
+            crew_embed.add_field(
+                name="📸 Proof",
+                value="[View Giveaway Screenshot](https://i.imgur.com/crewproof)",
+                inline=False
+            )
+            crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content")
+            embeds.append(crew_embed)
+            
+            # Get Discord Nitro artwork
+            nitro_artwork = await game_artwork_service.get_game_artwork('Discord Nitro')
+            nitro_image = nitro_artwork.get('header') or "https://support.discord.com/hc/article_attachments/360008553752/nitro_classic_logo.png"
+            
+            # Discord Nitro embed
+            nitro_embed = discord.Embed(
+                title="💎 Discord Nitro Subscriptions",
+                description="**6x subscriptions given away**\nValue: $9.99 each\nTotal Value: $59.94",
+                color=0x5865f2
+            )
+            nitro_embed.set_image(url=nitro_image)
+            nitro_embed.add_field(
+                name="Nitro Benefits",
+                value="• Higher quality screen sharing\n• Custom emoji anywhere\n• Larger file uploads (100MB)\n• HD video streaming\n• Server boosting perks",
+                inline=False
+            )
+            nitro_embed.add_field(
+                name="📸 Proof",
+                value="[View Giveaway Screenshot](https://i.imgur.com/nitroproof)",
+                inline=False
+            )
+            nitro_embed.set_footer(text="CARTEL • Premium Discord experience for our members")
+            embeds.append(nitro_embed)
+            
+        except Exception as e:
+            print(f"Error fetching game artwork: {e}")
+            # Fallback to static images if artwork service fails
+            bf6_embed = discord.Embed(title="🎮 Battlefield 2042 - Standard Edition", description="**2x copies given away**\nPlatform: Steam\nValue: $59.99 each", color=0xff6600)
+            bf6_embed.set_image(url="https://cdn.akamai.steamstatic.com/steam/apps/1517290/header.jpg")
+            embeds.append(bf6_embed)
+            
+            crew_embed = discord.Embed(title="🏎️ The Crew Motorfest - Ultimate Edition", description="**1x copy given away**\nPlatform: Ubisoft Connect\nValue: $119.99", color=0x0066cc)
+            crew_embed.set_image(url="https://cdn.akamai.steamstatic.com/steam/apps/1659040/header.jpg")
+            embeds.append(crew_embed)
+            
+            nitro_embed = discord.Embed(title="💎 Discord Nitro Subscriptions", description="**6x subscriptions given away**\nValue: $9.99 each\nTotal Value: $59.94", color=0x5865f2)
+            nitro_embed.set_image(url="https://support.discord.com/hc/article_attachments/360008553752/nitro_classic_logo.png")
+            embeds.append(nitro_embed)
+        
+        # Star Citizen Items embed
+        sc_embed = discord.Embed(
+            title="🌿 Star Citizen Profile Nameplates",
+            description="**2x exclusive nameplates given away**\nBonsai + Starfall Tides Profile Nameplates",
+            color=0x00ff88
+        )
+        sc_embed.set_image(url="https://media.robertsspaceindustries.com/pu9hpgzfb87tv/source.jpg")
+        sc_embed.add_field(
+            name="Items Details",
+            value="• 1x Bonsai Profile Nameplate (Rare)\n• 1x Starfall Tides Profile Nameplate (Rare)\n• Exclusive cosmetic items for RSI profiles",
+            inline=False
+        )
+        sc_embed.add_field(
+            name="📸 Proof",
+            value="[View Giveaway Screenshot](https://i.imgur.com/scproof)",
+            inline=False
+        )
+        sc_embed.set_footer(text="CARTEL • Exclusive Star Citizen cosmetics")
+        embeds.append(sc_embed)
+        
+        # Send all embeds as ephemeral response
+        await interaction.response.send_message(embeds=embeds, ephemeral=True)
+
 # SCBot verification system
 class SCBotVerificationView(EnhancedView):
     def __init__(self):
@@ -736,7 +878,9 @@ async def on_ready():
 
     # Add persistent views for buttons
     bot.add_view(SCBotVerificationView())
+    bot.add_view(GiveawayView())
     print("✅ Added persistent SCBot verification view")
+    print("✅ Added persistent giveaway view")
 
     # Sync commands
     try:
