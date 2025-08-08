@@ -46,12 +46,12 @@ class GiveawayView(EnhancedView):
         # Overview embed
         overview_embed = discord.Embed(
             title="🎁 Recent Community Giveaways",
-            description="We've given away **$299.91** worth of prizes to our community members!",
+            description="We've given away **$319.91** worth of prizes to our community members!",
             color=0x7289da
         )
         overview_embed.add_field(
             name="📊 Giveaway Summary",
-            value="• Discord Store Items: 2 nameplates\n• Gaming: 3 games worth $239.97\n• Discord Nitro: 6 subscriptions worth $59.94",
+            value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 6 subscriptions worth $59.94\n• Star Citizen Nameplates: 2 exclusive items",
             inline=False
         )
         overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
@@ -62,16 +62,18 @@ class GiveawayView(EnhancedView):
             bf6_artwork = await game_artwork_service.get_game_artwork('Battlefield 6', 1517290)
             bf6_image = bf6_artwork.get('header') or bf6_artwork.get('capsule') or "https://cdn.akamai.steamstatic.com/steam/apps/1517290/header.jpg"
             
-            # Battlefield 6 embed
+            # Battlefield 6 embed  
             bf6_embed = discord.Embed(
-                title="🎮 Battlefield 6 - Standard Edition",
-                description="**2x copies given away**\nPlatform: Steam\nValue: $59.99 each",
+                title="🎮 Battlefield 6 - Standard Edition (Preorder)",
+                description="**2x copies given away**\nPlatform: Steam\nValue: $69.99 each",
                 color=0xff6600
             )
-            bf6_embed.set_image(url=bf6_image)
+            # Use preorder artwork URL
+            preorder_image = "https://cdn.akamai.steamstatic.com/steam/apps/2042/header.jpg"
+            bf6_embed.set_image(url=preorder_image)
             bf6_embed.add_field(
                 name="Game Details",
-                value="• Genre: First-Person Shooter\n• Developer: DICE\n• Publisher: Electronic Arts\n• Release Date: November 19, 2021",
+                value="• Genre: First-Person Shooter\n• Developer: DICE\n• Publisher: Electronic Arts\n• Status: Preorder Available\n• Expected Release: 2025",
                 inline=False
             )
             bf6_embed.add_field(
@@ -79,12 +81,12 @@ class GiveawayView(EnhancedView):
                 value="[View Giveaway Screenshot](https://i.imgur.com/bf6proof)",
                 inline=False
             )
-            bf6_embed.set_footer(text="CARTEL • Total Value: $119.98")
+            bf6_embed.set_footer(text="CARTEL • Total Value: $139.98")
             embeds.append(bf6_embed)
             
-            # Get The Crew Motorfest artwork
+            # Get The Crew Motorfest artwork with better fallback
             crew_artwork = await game_artwork_service.get_game_artwork('The Crew Motorfest', 1659040)
-            crew_image = crew_artwork.get('header') or crew_artwork.get('capsule') or "https://cdn.akamai.steamstatic.com/steam/apps/1659040/header.jpg"
+            crew_image = crew_artwork.get('header') or crew_artwork.get('capsule') or "https://staticctf.ubisoft.com/J3yJr34U2pZ2Ieem48Dwy9uqj5PNUQTn/7uKqPYMg3rvtfJOKJjvHhk/b9a8b2c3e2faea7c2d2ea0481c9ec912/tcm-ultimate-edition-keyart-logo.jpg"
             
             # The Crew Motorfest embed
             crew_embed = discord.Embed(
@@ -106,9 +108,9 @@ class GiveawayView(EnhancedView):
             crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content")
             embeds.append(crew_embed)
             
-            # Get Discord Nitro artwork
+            # Get Discord Nitro artwork from reliable source
             nitro_artwork = await game_artwork_service.get_game_artwork('Discord Nitro')
-            nitro_image = nitro_artwork.get('header') or "https://support.discord.com/hc/article_attachments/360008553752/nitro_classic_logo.png"
+            nitro_image = "https://www.kindpng.com/picc/m/646-6466322_discord-nitro-boost-logo-hd-png-download.png"
             
             # Discord Nitro embed
             nitro_embed = discord.Embed(
@@ -145,25 +147,26 @@ class GiveawayView(EnhancedView):
             nitro_embed.set_image(url="https://support.discord.com/hc/article_attachments/360008553752/nitro_classic_logo.png")
             embeds.append(nitro_embed)
         
-        # Star Citizen Items embed
-        sc_embed = discord.Embed(
-            title="🌿 Star Citizen Profile Nameplates",
+        # Discord Profile Nameplates embed
+        discord_nameplate_embed = discord.Embed(
+            title="🎭 Discord Profile Nameplates",
             description="**2x exclusive nameplates given away**\nBonsai + Starfall Tides Profile Nameplates",
-            color=0x00ff88
+            color=0x5865f2
         )
-        sc_embed.set_image(url="https://media.robertsspaceindustries.com/pu9hpgzfb87tv/source.jpg")
-        sc_embed.add_field(
+        # Use Discord Wiki image for nameplate artwork
+        discord_nameplate_embed.set_image(url="https://static.wikia.nocookie.net/discord/images/8/81/ES.png")
+        discord_nameplate_embed.add_field(
             name="Items Details",
-            value="• 1x Bonsai Profile Nameplate (Rare)\n• 1x Starfall Tides Profile Nameplate (Rare)\n• Exclusive cosmetic items for RSI profiles",
+            value="• 1x Bonsai Profile Nameplate (Rare)\n• 1x Starfall Tides Profile Nameplate (Rare)\n• Exclusive cosmetic items for Discord profiles",
             inline=False
         )
-        sc_embed.add_field(
+        discord_nameplate_embed.add_field(
             name="📸 Proof",
-            value="[View Giveaway Screenshot](https://i.imgur.com/scproof)",
+            value="[View Giveaway Screenshot](https://i.imgur.com/discordproof)",
             inline=False
         )
-        sc_embed.set_footer(text="CARTEL • Exclusive Star Citizen cosmetics")
-        embeds.append(sc_embed)
+        discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
+        embeds.append(discord_nameplate_embed)
         
         # Send all embeds as ephemeral response
         await interaction.response.send_message(embeds=embeds, ephemeral=True)
