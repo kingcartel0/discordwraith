@@ -1129,10 +1129,10 @@ async def send_verification(interaction: discord.Interaction, channel_id: str):
             return
 
         # Create SCBot-style verification embed with specified images
-        embed = discord.Embed(color=0x5865F2)  # Discord blurple
+        embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")  # Discord blurple
         embed.add_field(
-            name="CARTEL",
-            value="<:000000:1396940729879756850> ## Requirements:\n\n<:Legatus:1396940729879756850> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC) VIA https://discord.com/channels/872042429472178208/1383191739010908270\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+            name="**ORG Requirements:**",
+            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
             inline=False
         )
         # Set the big image as specified
@@ -1181,10 +1181,10 @@ async def edit_verification(interaction: discord.Interaction, channel_id: str, m
             return
 
         # Create updated SCBot-style verification embed with corrected text
-        embed = discord.Embed(color=0x5865F2)  # Discord blurple
+        embed = discord.Embed(color=0x5865F2, title="CARTEL", url="https://robertsspaceindustries.com/en/orgs/CARTELPMC")  # Discord blurple
         embed.add_field(
-            name="CARTEL",
-            value="<:000000:1396940729879756850> ## Requirements:\n\n<:Legatus:1396940729879756850> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC) VIA https://discord.com/channels/872042429472178208/1383191739010908270\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
+            name="**ORG Requirements:**",
+            value="<:Legatus:1403128248841273417> — [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1273819882168778762> — [Game Package](https://robertsspaceindustries.com/pledge)\n<:recruit:1396441402719600650> — [Reputable on Spectrum](https://robertsspaceindustries.com/spectrum/community/SC)\n> Abide by [Terms](https://dis.gd/terms) and [Guidelines](https://dis.gd/guidelines)",
             inline=False
         )
         # Set the big image as specified
