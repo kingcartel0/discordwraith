@@ -128,7 +128,6 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 avatar_url = profile_to_use.get('avatar_url', '')
 
                 print(f"🖼️ Clean display name: {display_name}")
-                print(f"🖼️ Avatar URL: {avatar_url}")
                 print(f"🖼️ Enlisted date string: {enlisted_date_str}")
 
                 # Convert enlisted date to unix timestamp if available
@@ -203,18 +202,41 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 color=0x2b2d31
             )
 
-            # Add RSI Handle field (inline)
+            # Extract location and language info from the profile data
+            location_info = ""
+            language_info = ""
+            
+            if profile_to_use:
+                # Get location information
+                location = profile_to_use.get('location', {})
+                if location:
+                    country = location.get('country', '')
+                    region = location.get('region', '')
+                    if country and region:
+                        location_info = f"{region}, {country}"
+                    elif country:
+                        location_info = country
+                
+                # Get language information
+                fluency = profile_to_use.get('fluency', [])
+                if fluency:
+                    language_info = ", ".join(fluency)
+            
+            # Add enhanced profile info with @ symbol, location, and language
+            profile_lines = [
+                f"**RSI Handle:** @{handle}",
+                f"**Enlisted:** <t:{enlisted_unix}:D>"
+            ]
+            
+            if location_info:
+                profile_lines.append(f"**Location:** {location_info}")
+            if language_info:
+                profile_lines.append(f"**Language:** {language_info}")
+            
             embed.add_field(
-                name="RSI Handle",
-                value=handle,
-                inline=True
-            )
-
-            # Add Enlisted field (inline) using Unix timestamp (date only format)
-            embed.add_field(
-                name="Enlisted",
-                value=f"<t:{enlisted_unix}:D>",
-                inline=True
+                name="Profile Information",
+                value="\n".join(profile_lines),
+                inline=False
             )
 
             # RSI profile pictures removed per user request
