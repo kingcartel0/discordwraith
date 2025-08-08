@@ -518,9 +518,10 @@ class SCBotVerifyView(EnhancedView):
                 print(f"❌ Verification code not found in {self.rsi_handle}'s bio")
 
                 # Generate a new verification code
-                import string
-                import random
-                new_verification_code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=8))
+                import hashlib
+                unique_string = f"{interaction.user.id}{self.rsi_handle}{random.randint(1000, 9999)}"
+                hash_part = hashlib.md5(unique_string.encode()).hexdigest()
+                new_verification_code = f"SCVER-{hash_part}"
                 self.verification_code = new_verification_code
 
                 # Update the verification attempt in database with new code
@@ -883,7 +884,7 @@ class VerificationStepView(EnhancedView):
         self.verification_code = verification_code
         self.user_id = user_id
 
-    @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary, emoji="<:0btn:1403283903648764001>")
     @safe_button_interaction
     async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
 
