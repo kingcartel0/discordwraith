@@ -101,7 +101,11 @@ class WorkingSCVerifier:
                 # Check for display name
                 display_match = re.search(r'<div[^>]*class="info"[^>]*>.*?<p[^>]*class="entry"[^>]*>(.*?)</p>', html, re.DOTALL)
                 if display_match:
-                    profile_data['display_name'] = display_match.group(1).strip()
+                    # Clean HTML tags from display name
+                    raw_display_name = display_match.group(1).strip()
+                    # Remove HTML tags like <strong class="value">Tim</strong>
+                    clean_display_name = re.sub(r'<[^>]+>', '', raw_display_name)
+                    profile_data['display_name'] = clean_display_name.strip()
                 else:
                     profile_data['display_name'] = "Unknown" # Default if not found
 
