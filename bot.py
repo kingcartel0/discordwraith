@@ -1688,7 +1688,7 @@ async def force_nickname_command(interaction: discord.Interaction, enabled: bool
     background_image="URL to background image",
     overlay_opacity="Overlay opacity (0.0-1.0)"
 )
-async def add_animation_theme(interaction: discord.Interaction, theme_name: str, background_image: str, overlay_opacity: float = 0.7):
+async def add_animation_theme_cmd(interaction: discord.Interaction, theme_name: str, background_image: str, overlay_opacity: float = 0.7):
     """Add custom animation theme"""
     try:
         await theme_commands.add_animation_theme(interaction, theme_name, background_image, overlay_opacity)
@@ -1701,9 +1701,10 @@ async def add_animation_theme(interaction: discord.Interaction, theme_name: str,
 
 # View animation themes command
 @bot.tree.command(name="view-animation-themes", description="🎨 View available animation themes")
-async def view_animation_themes(interaction: discord.Interaction):
+async def view_animation_themes_cmd(interaction: discord.Interaction):
     """View available animation themes"""
     try:
+        # Call the method from the AnimationThemeCommands class
         await theme_commands.view_animation_themes(interaction)
     except Exception as e:
         print(f"View theme error: {e}")
