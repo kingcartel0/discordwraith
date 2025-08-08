@@ -1,4 +1,3 @@
-
 #!/usr/bin/env python3
 """
 City Announcement System - 12 hour announcements like the reference
@@ -19,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 class VerificationAnnouncementSystem:
     """12-hour verification announcement system exactly like the reference"""
-    
+
     def __init__(self, bot):
         self.bot = bot
         self.session = None
@@ -28,7 +27,7 @@ class VerificationAnnouncementSystem:
         self.announcement_interval = 43200  # 12 hours
         self.guild_id = 872042429472178208
         self.channel_id = 1373451738379583529
-        
+
         # Cities list (21 cities total)
         self.cities = [
             {'name': 'São Paulo', 'country_code': 'BR', 'timezone': 'America/Sao_Paulo', 'flag_emoji': '🇧🇷', 'airport_code': 'GRU', 'coords': {'lat': -23.5505, 'lon': -46.6333}},
@@ -53,19 +52,19 @@ class VerificationAnnouncementSystem:
             {'name': 'Lagos', 'country_code': 'NG', 'timezone': 'Africa/Lagos', 'flag_emoji': '🇳🇬', 'airport_code': 'LOS', 'coords': {'lat': 6.5244, 'lon': 3.3792}},
             {'name': 'Buenos Aires', 'country_code': 'AR', 'timezone': 'America/Argentina/Buenos_Aires', 'flag_emoji': '🇦🇷', 'airport_code': 'EZE', 'coords': {'lat': -34.6118, 'lon': -58.3960}}
         ]
-    
+
     async def create_session(self):
         """Create HTTP session"""
         if self.session and not self.session.closed:
             return
         self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30))
-    
+
     async def fetch_weather_data(self, city: dict):
         """Fetch real weather data from OpenWeatherMap API"""
         try:
             if not self.weather_api_key or len(self.weather_api_key) < 10:
                 return None
-            
+
             await self.create_session()
             coords = city['coords']
             url = "https://api.openweathermap.org/data/2.5/weather"
@@ -75,7 +74,7 @@ class VerificationAnnouncementSystem:
                 'appid': self.weather_api_key,
                 'units': 'metric'
             }
-            
+
             if not self.session:
                 await self.create_session()
             async with self.session.get(url, params=params) as response:
@@ -90,17 +89,17 @@ class VerificationAnnouncementSystem:
         except Exception as e:
             logger.error(f"Weather API error: {e}")
         return None
-    
+
     def get_next_verification_unix(self):
         """Get the next verification time as Unix timestamp (every 12 hours at 00:00 and 12:00 UTC)"""
         current_unix = int(time.time())
-        
+
         # Convert to datetime for calculation
         current_dt = datetime.fromtimestamp(current_unix, timezone.utc)
-        
+
         # Define verification times: 00:00 and 12:00 UTC
         verification_hours = [0, 12]
-        
+
         # Find the next verification time
         next_verification_dt = None
         for hour in verification_hours:
@@ -108,55 +107,46 @@ class VerificationAnnouncementSystem:
             if candidate.timestamp() > current_unix:
                 next_verification_dt = candidate
                 break
-        
+
         # If no verification today, get the first one tomorrow
         if next_verification_dt is None:
             next_verification_dt = current_dt.replace(hour=0, minute=0, second=0, microsecond=0)
             next_verification_dt = next_verification_dt.replace(day=next_verification_dt.day + 1)
-        
+
         return int(next_verification_dt.timestamp())
 
     async def create_verification_announcement(self, message_to_edit=None):
         """Create verification announcement embed with Unix-based countdown"""
-        
+
         current_unix = int(time.time())
         next_verification_unix = self.get_next_verification_unix()
-        
+
         time_remaining = next_verification_unix - current_unix
         hours_remaining = time_remaining // 3600
         minutes_remaining = (time_remaining % 3600) // 60
-        
+
         # Create Discord timestamp format for live countdown
         # Format: <t:UNIX_TIMESTAMP:R> shows "in X hours" with live updates
         countdown_text = f"Countdown: <t:{next_verification_unix}:R>"
-        
+
         # Create verification announcement embed
         embed = discord.Embed(
-            title="<:hidden:1048844842517676073> NEXT ROUND OF VERIFICATIONS",
-            description=countdown_text,
-            color=0x2f3136  # Dark Discord color
+            title="CARTEL",
+            description="<:000000:1396940729879756850> ## Requirements:\n\n<:Legatus:1396940729879756850> MUST BE [Legatus Navium](https://support.robertsspaceindustries.com/hc/en-us/articles/360002542733-Concierge-Levels-and-Rewards)\n<:StarCitizen:1396940729879756850> MUST HAVE A [GAME PACKAGE](https://robertsspaceindustries.com/pledge)\n<:recruit:1396940729879756850> MUST BE VERIFIED VIA https://discord.com/channels/872042429472178208/1383191739010908270\n<:nitro:1403197614320779334> 1× Discord Nitro\n<:auec:1403196790819258478> [50M AUEC](https://support.robertsspaceindustries.com/hc/en-us/articles/360006492734-Currencies-of-Star-Citizen-UEC-aUEC-REC-Store-Credit)\n> Abide by [Terms](https://discord.com/terms/) and [Guidelines](https://discord.com/guidelines/)",
+            color=0x5865F2
         )
-        
-        # Add perks section
-        embed.add_field(
-            name="Perks of joining",
-            value="🎁 1x Discord Nitro for all new initiates",
-            inline=False
-        )
-        
-        # Set the specified thumbnail
-        embed.set_thumbnail(url="https://i.ibb.co/jkpkXfjt/000000.png")
-        
-        # Add the main embed image
-        embed.set_image(url="https://i.ibb.co/B2VgKnZb/0bigimage.png")
-        
-        # Footer with current time
+
+        # Set the big image and thumbnail
+        embed.set_image(url="https://i.ibb.co/qL4kYG9V/0bigimage.png")
+        embed.set_thumbnail(url="https://i.ibb.co/Lz53FW16/0CIGLOL.jpg")
+
+        # Set footer with current time
         current_dt = datetime.fromtimestamp(current_unix, timezone.utc)
         local_time = current_dt.strftime('%I:%M %p')
         embed.set_footer(text=f"CARTEL • Today at {local_time}")
-        
+
         return embed
-    
+
     async def send_verification_announcement(self):
         """Send verification announcement to the channel"""
         try:
@@ -164,20 +154,20 @@ class VerificationAnnouncementSystem:
             if not guild:
                 logger.error("Guild not found")
                 return None
-                
+
             channel = guild.get_channel(self.channel_id)
             if not channel:
                 logger.error("Channel not found")
                 return None
-            
+
             # Create verification announcement embed
             embed = await self.create_verification_announcement()
-            
+
             # Send announcement message with @everyone mention
             message = await channel.send(content="@everyone", embed=embed)
             logger.info(f"✅ Sent verification announcement (Message ID: {message.id})")
             return message
-            
+
         except Exception as e:
             logger.error(f"Error sending verification announcement: {e}")
             return None
@@ -187,10 +177,10 @@ class VerificationAnnouncementSystem:
         try:
             # Create updated embed
             embed = await self.create_verification_announcement()
-            
+
             # Edit the message
             await message.edit(embed=embed)
-            
+
         except Exception as e:
             logger.error(f"Error updating countdown message: {e}")
 
@@ -204,40 +194,40 @@ class VerificationAnnouncementSystem:
                 time_remaining = next_verification_unix - current_unix
                 hours_remaining = time_remaining // 3600
                 minutes_remaining = (time_remaining % 3600) // 60
-                
+
                 logger.info(f"⏰ Countdown update: {hours_remaining}h {minutes_remaining}m remaining")
-                
+
                 # If less than 1 minute remaining, stop updating
                 if time_remaining < 60:
                     logger.info("🎯 Verification time reached!")
                     break
-                
+
                 # Update the message
                 await self.update_countdown_message(message)
                 logger.info(f"✅ Updated countdown message {message.id}")
-                
+
                 # Wait 1 minute before next update
                 await asyncio.sleep(60)
-                
+
         except Exception as e:
             logger.error(f"Countdown updater error: {e}")
-    
+
     async def prepare_next_announcement(self):
         """Prepare for next verification announcement"""
         logger.info("🔄 Preparing for next verification round")
-    
+
     async def should_send_announcement(self):
         """Check if it's time to send a new announcement"""
         try:
             import psycopg2
             DATABASE_URL = os.getenv('DATABASE_URL')
-            
+
             if not DATABASE_URL:
                 return True  # If no database, send announcement
-            
+
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
-            
+
             # Create table if it doesn't exist
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS verification_announcements_12h (
@@ -250,19 +240,19 @@ class VerificationAnnouncementSystem:
                     UNIQUE(guild_id, channel_id)
                 )
             """)
-            
+
             # Check last announcement time
             cur.execute("""
                 SELECT last_sent FROM verification_announcements_12h 
                 WHERE guild_id = %s AND channel_id = %s AND is_active = true
             """, (self.guild_id, self.channel_id))
-            
+
             result = cur.fetchone()
             conn.close()
-            
+
             if not result:
                 return True  # No previous announcement, send first one
-                
+
             from datetime import timezone
             last_sent = result[0]
             if last_sent.tzinfo is None:
@@ -281,13 +271,13 @@ class VerificationAnnouncementSystem:
         try:
             import psycopg2
             DATABASE_URL = os.getenv('DATABASE_URL')
-            
+
             if not DATABASE_URL:
                 return
-            
+
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
-            
+
             # Insert or update announcement record
             cur.execute("""
                 INSERT INTO verification_announcements_12h (guild_id, channel_id, last_sent, message_id, is_active)
@@ -296,18 +286,18 @@ class VerificationAnnouncementSystem:
                 DO UPDATE SET last_sent = %s, message_id = %s, is_active = true
             """, (self.guild_id, self.channel_id, datetime.fromtimestamp(int(time.time()), timezone.utc), message_id, 
                   datetime.fromtimestamp(int(time.time()), timezone.utc), message_id))
-            
+
             conn.commit()
             conn.close()
             logger.info(f"✅ Stored verification announcement record (Message ID: {message_id})")
-            
+
         except Exception as e:
             logger.error(f"❌ Error storing announcement: {e}")
 
     async def start_announcements(self):
         """Start the 12-hour verification announcement system with Discord native timestamps"""
         logger.info("🔒 Starting 12-Hour Verification Announcement System")
-        
+
         # Check if we should send an announcement on startup
         should_send = await self.should_send_announcement()
         if not should_send:
@@ -334,12 +324,12 @@ class VerificationAnnouncementSystem:
                     hours_remaining = int(time_remaining / 3600)
                     minutes_remaining = int((time_remaining % 3600) / 60)
                     logger.info(f"⏳ Bot restarted - Next verification announcement in {hours_remaining}h {minutes_remaining}m")
-                    
+
                     # Wait until it's time to send the next announcement
                     await asyncio.sleep(max(time_remaining, 60))  # At least 1 minute
             except Exception as e:
                 logger.error(f"Error calculating wait time: {e}")
-        
+
         while True:
             try:
                 # Check if it's time to send announcement
@@ -348,33 +338,33 @@ class VerificationAnnouncementSystem:
                     # Wait 5 minutes before checking again (reduced from 1 hour)
                     await asyncio.sleep(300)
                     continue
-                
+
                 # Send new verification announcement
                 message = await self.send_verification_announcement()
-                
+
                 if message:
                     # Store the announcement in database
                     await self.store_announcement(message.id)
-                    
+
                     # Calculate time until next verification
                     current_unix = int(time.time())
                     next_verification_unix = self.get_next_verification_unix()
                     time_remaining = next_verification_unix - current_unix
-                    
+
                     logger.info(f"⏰ Next verification in {time_remaining} seconds")
-                    
+
                     # Wait until verification time
                     if time_remaining > 0:
                         await asyncio.sleep(time_remaining)
-                    
+
                     # After countdown ends, force send new announcement immediately
                     logger.info("🎯 Verification time reached! Sending new announcement...")
                     # Continue loop to send next announcement (skip should_send check)
-                    
+
                 else:
                     # If message sending failed, wait and retry
                     await asyncio.sleep(300)
-                
+
             except Exception as e:
                 logger.error(f"Verification announcement error: {e}")
                 await asyncio.sleep(300)  # Wait 5 minutes on error
@@ -382,32 +372,32 @@ class VerificationAnnouncementSystem:
 async def run_verification_announcements():
     """Run the verification announcement system"""
     logger.info("🚀 Starting Verification Announcement System...")
-    
+
     try:
         # Set up Discord intents
         intents = discord.Intents.default()
         intents.message_content = True
         intents.guilds = True
-        
+
         bot = discord.Client(intents=intents)
-        
+
         @bot.event
         async def on_ready():
             logger.info(f"🔒 Verification Announcement System connected as {bot.user}")
-            
+
             # Initialize announcement system
             announcer = VerificationAnnouncementSystem(bot)
-            
+
             # Start announcement loop
             await announcer.start_announcements()
-        
+
         # Start the bot
         discord_token = os.getenv('DISCORD_TOKEN')
         if discord_token:
             await bot.start(discord_token)
         else:
             logger.error("❌ DISCORD_TOKEN not found")
-            
+
     except Exception as e:
         logger.error(f"Verification announcement system error: {e}")
 
