@@ -28,7 +28,7 @@ class SCBotVerificationView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)  # Persistent view
 
-    @discord.ui.button(label="Connect", style=discord.ButtonStyle.primary, emoji="🔗", custom_id="scbot_connect")
+    @discord.ui.button(label="Connect", style=discord.ButtonStyle.primary, emoji="<:0connect:1403284436996460614>", custom_id="scbot_connect")
     async def connect_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         print(f"🔗 SCBot Connect button clicked by {interaction.user} ({interaction.user.id})")
         await interaction.response.send_modal(SCBotModal())
@@ -70,7 +70,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 print(f"❌ Handle {handle} does not exist on RSI")
                 # SCBot style error message
                 error_embed = discord.Embed(
-                    description="The Star Citizen account could not be verified.",
+                    description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
                     color=0xff0000
                 )
                 instruction_embed = discord.Embed(
@@ -292,7 +292,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
                         # Fetch the organization page
                         headers = {
-                            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+                            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/53.36'
                         }
                         response = requests.get(org_url, headers=headers, timeout=10)
 
@@ -372,7 +372,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             import traceback
             traceback.print_exc()
             embed = discord.Embed(
-                description="The Star Citizen account could not be verified.",
+                description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
                 color=0xff0000
             )
             await interaction.response.send_message(embed=embed, ephemeral=True)
@@ -384,7 +384,7 @@ class SCBotConfirmView(discord.ui.View):
         self.verification_code = verification_code
         self.user_id = user_id
 
-    @discord.ui.button(label="Yes", style=discord.ButtonStyle.success, emoji="<:v_icon:1403259398452678768>")
+    @discord.ui.button(label="Yes", style=discord.ButtonStyle.success, emoji="<:0check:1403284094175150092>")
     async def confirm_yes(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("This verification is not for you.", ephemeral=True)
@@ -403,7 +403,7 @@ class SCBotConfirmView(discord.ui.View):
 
         await interaction.edit_original_response(embed=embed, view=view)
 
-    @discord.ui.button(label="No", style=discord.ButtonStyle.danger, emoji="<:x_icon:1403259622755799203>")
+    @discord.ui.button(label="No", style=discord.ButtonStyle.danger, emoji="<:0x:1403284159987974205>")
     async def confirm_no(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("This verification is not for you.", ephemeral=True)
@@ -429,7 +429,7 @@ class SCBotVerifyView(discord.ui.View):
         self.verification_code = verification_code
         self.user_id = user_id
 
-    @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary, emoji="<:rsi_icon:1403260604554154035>")
+    @discord.ui.button(label="Verify", style=discord.ButtonStyle.primary, emoji="<:0btn:1403283903648764001>")
     async def verify_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("This verification is not for you.", ephemeral=True)
@@ -445,7 +445,7 @@ class SCBotVerifyView(discord.ui.View):
             if not code_found:
                 print(f"❌ Verification code not found in {self.rsi_handle}'s bio")
                 embed = discord.Embed(
-                    description="The Star Citizen account could not be verified.",
+                    description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
                     color=0xff0000
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
@@ -460,7 +460,7 @@ class SCBotVerifyView(discord.ui.View):
             if not profile_data:
                 print(f"❌ Could not fetch profile data for {self.rsi_handle}")
                 embed = discord.Embed(
-                    description="The Star Citizen account could not be verified.",
+                    description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
                     color=0xff0000
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
@@ -587,7 +587,7 @@ class SCBotVerifyView(discord.ui.View):
             import traceback
             traceback.print_exc()
             embed = discord.Embed(
-                description="The Star Citizen account could not be verified.",
+                description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
                 color=0xff0000
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
@@ -1017,7 +1017,7 @@ class SCBotVerifyView(discord.ui.View):
             else:
                 # Code not found - Send both embeds in same message
                 error_embed = discord.Embed(
-                    description="The Star Citizen account could not be verified.",
+                    description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
                     color=0xff0000
                 )
 
@@ -1047,7 +1047,7 @@ class SCBotVerifyView(discord.ui.View):
 
             # Send both embeds in same message
             error_embed = discord.Embed(
-                description="The Star Citizen account could not be verified.",
+                description="<:0warning:1403284666831736842> The Star Citizen account could not be verified.",
                 color=0xff0000
             )
 
