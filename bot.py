@@ -354,9 +354,21 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
             # Use API data if available, otherwise fall back to scraped data
             profile_to_use = real_profile_data if real_profile_data else profile_data
+            
+            # Ensure we have a profile_to_use, create basic one if needed
+            if not profile_to_use:
+                profile_to_use = {
+                    'display_name': handle,
+                    'citizen_id': 'N/A',
+                    'avatar_url': '',
+                    'enlisted_date': 'Unknown',
+                    'organization': None,
+                    'location': 'N/A',
+                    'language': 'N/A'
+                }
 
             # If no organization from API, check scraped data for org info
-            if profile_to_use and not profile_to_use.get('organization', {}).get('name'):
+            if profile_to_use and profile_to_use.get('organization') is None:
                 if profile_data and profile_data.get('organization'):
                     profile_to_use['organization'] = profile_data['organization']
 
@@ -502,7 +514,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             # Get organization banner image from RSI org page
             org_banner_url = "https://i.ibb.co/ZRSrt0Ph/0coc-1.jpg"  # Default banner
 
-            if profile_to_use and profile_to_use.get('organization', {}).get('name'):
+            if profile_to_use and profile_to_use.get('organization') and profile_to_use.get('organization').get('name'):
                 org_data = profile_to_use['organization']
                 org_sid = org_data.get('sid', '')
                 org_name = org_data.get('name', '')
@@ -613,7 +625,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 inline=False
             )
             # Create verify button view for retry
-            view = SCBotVerifyView(self.rsi_handle, self.verification_code, interaction.user.id)
+            view = SCBotVerifyView(self.rsi_handle, verification_code, interaction.user.id)
 
             await interaction.followup.send(embeds=[error_embed, profile_embed], view=view, ephemeral=True)
 
