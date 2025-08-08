@@ -119,12 +119,6 @@ class VerificationAnnouncementSystem:
         )
 
         embed.add_field(
-            name=":daytime: Requirements:",
-            value=":daytime: MUST BE Legatus Navium\n:daytime: MUST HAVE A GAME PACKAGE\n:daytime: MUST BE VERIFIED VIA 🛰️︱constellation-check",
-            inline=False
-        )
-
-        embed.add_field(
             name="Perks of joining",
             value="<:nitro:1403197614320779334> 1× Discord Nitro\n<:auec:1403196790819258478> [50M AUEC](https://support.robertsspaceindustries.com/hc/en-us/articles/360006492734-Currencies-of-Star-Citizen-UEC-aUEC-REC-Store-Credit)\n> Abide by [Terms](https://discord.com/terms/) and [Guidelines](https://discord.com/guidelines/)",
             inline=False
