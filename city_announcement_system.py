@@ -29,8 +29,9 @@ class GiveawayView(ui.View):
         """Show recent giveaways when button is clicked"""
         
         try:
-            # Defer response immediately to prevent timeout
-            await interaction.response.defer(ephemeral=True)
+            # Check if interaction is already responded to
+            if not interaction.response.is_done():
+                await interaction.response.defer(ephemeral=True)
             
             # Import the game artwork service
             from utils.game_artwork_service import game_artwork_service
@@ -178,11 +179,15 @@ class GiveawayView(ui.View):
             await interaction.followup.send(embeds=embeds, ephemeral=True)
             
         except Exception as e:
+            logger.error(f"Giveaway button error: {e}")
             # Only try to respond if we haven't already
-            if not interaction.response.is_done():
-                await interaction.response.send_message("❌ Error loading giveaway information. Please try again later.", ephemeral=True)
-            else:
-                await interaction.followup.send("❌ Error loading giveaway information. Please try again later.", ephemeral=True)
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("❌ Theme system error. Please try again.", ephemeral=True)
+                else:
+                    await interaction.followup.send("❌ Theme system error. Please try again.", ephemeral=True)
+            except:
+                pass  # Ignore if we can't send error message
 
 class VerificationAnnouncementSystem:
     """12-hour verification announcement system exactly like the reference"""
