@@ -67,59 +67,64 @@ class ServerBackgroundRotator:
             logger.error(f"❌ Error initializing background rotation database: {e}")
 
     async def fetch_imgur_gallery_images(self) -> List[Dict]:
-        """Use direct image URLs instead of Imgur API"""
+        """Use direct ibb.co image URLs instead of Imgur API"""
         try:
-            # Direct image URLs from your Imgur gallery
+            # Direct image URLs from ibb.co
             direct_images = [
                 {
-                    'url': 'https://i.imgur.com/Fu2sh7O.jpeg',
-                    'title': 'Splash Background 1',
-                    'description': 'First background image'
+                    'url': 'https://i.ibb.co/F8JF0Tt/0crabrawq.jpg',
+                    'title': 'Crab Raw Background 1',
+                    'description': 'First crab raw background image'
                 },
                 {
-                    'url': 'https://i.imgur.com/SKrpVue.jpeg',
-                    'title': 'Splash Background 2',
-                    'description': 'Second background image'
+                    'url': 'https://i.ibb.co/n6FxzjN/1crabrawq.jpg',
+                    'title': 'Crab Raw Background 2',
+                    'description': 'Second crab raw background image'
                 },
                 {
-                    'url': 'https://i.imgur.com/9SRI5fP.jpeg',
-                    'title': 'Splash Background 3',
-                    'description': 'Third background image'
+                    'url': 'https://i.ibb.co/QDYvBVG/2crabrawq.jpg',
+                    'title': 'Crab Raw Background 3',
+                    'description': 'Third crab raw background image'
                 },
                 {
-                    'url': 'https://i.imgur.com/pR5hpwY.jpeg',
-                    'title': 'Splash Background 4',
-                    'description': 'Fourth background image'
+                    'url': 'https://i.ibb.co/4TyH7Qt/3crabrawq.jpg',
+                    'title': 'Crab Raw Background 4',
+                    'description': 'Fourth crab raw background image'
                 },
                 {
-                    'url': 'https://i.imgur.com/DHaLIyL.jpeg',
-                    'title': 'Splash Background 5',
-                    'description': 'Fifth background image'
+                    'url': 'https://i.ibb.co/ssSCYhz/4crabrawq.jpg',
+                    'title': 'Crab Raw Background 5',
+                    'description': 'Fifth crab raw background image'
                 },
                 {
-                    'url': 'https://i.imgur.com/z0i3lb1.jpeg',
-                    'title': 'Splash Background 6',
-                    'description': 'Sixth background image'
+                    'url': 'https://i.ibb.co/dLYjW4Z/5crabrawq.jpg',
+                    'title': 'Crab Raw Background 6',
+                    'description': 'Sixth crab raw background image'
                 },
                 {
-                    'url': 'https://i.imgur.com/eBSN7yd.jpeg',
-                    'title': 'Splash Background 7',
-                    'description': 'Seventh background image'
+                    'url': 'https://i.ibb.co/x5Q0vNX/6crabrawq.jpg',
+                    'title': 'Crab Raw Background 7',
+                    'description': 'Seventh crab raw background image'
                 },
                 {
-                    'url': 'https://i.imgur.com/nMZwNAu.jpeg',
-                    'title': 'Splash Background 8',
-                    'description': 'Eighth background image'
+                    'url': 'https://i.ibb.co/FsDdmjH/7crabrawq.jpg',
+                    'title': 'Crab Raw Background 8',
+                    'description': 'Eighth crab raw background image'
                 },
                 {
-                    'url': 'https://i.imgur.com/P6HoGrZ.jpeg',
-                    'title': 'Splash Background 9',
-                    'description': 'Ninth background image'
+                    'url': 'https://i.ibb.co/cXVZPKZ/8crabrawq.jpg',
+                    'title': 'Crab Raw Background 9',
+                    'description': 'Ninth crab raw background image'
                 },
                 {
-                    'url': 'https://i.imgur.com/2S74gdo.jpeg',
-                    'title': 'Splash Background 10',
-                    'description': 'Tenth background image'
+                    'url': 'https://i.ibb.co/W6v05sJ/9crabrawq.jpg',
+                    'title': 'Crab Raw Background 10',
+                    'description': 'Tenth crab raw background image'
+                },
+                {
+                    'url': 'https://i.ibb.co/vVmMzjV/10crabrawq.jpg',
+                    'title': 'Crab Raw Background 11',
+                    'description': 'Eleventh crab raw background image'
                 }
             ]
 
