@@ -67,91 +67,100 @@ class ServerBackgroundRotator:
             logger.error(f"❌ Error initializing background rotation database: {e}")
 
     async def fetch_imgur_gallery_images(self) -> List[Dict]:
-        """Use direct ibb.co image URLs instead of Imgur API"""
+        """Use local crab raw background images"""
         try:
-            # Direct image URLs from ibb.co
-            direct_images = [
+            # Local image file paths
+            local_images = [
                 {
-                    'url': 'https://i.ibb.co/F8JF0Tt/0crabrawq.jpg',
+                    'local_path': 'attached_assets/0crabrawq_1754750926693.jpg',
                     'title': 'Crab Raw Background 1',
                     'description': 'First crab raw background image'
                 },
                 {
-                    'url': 'https://i.ibb.co/n6FxzjN/1crabrawq.jpg',
+                    'local_path': 'attached_assets/0crabrawq2_1754750926695.jpg',
                     'title': 'Crab Raw Background 2',
                     'description': 'Second crab raw background image'
                 },
                 {
-                    'url': 'https://i.ibb.co/QDYvBVG/2crabrawq.jpg',
+                    'local_path': 'attached_assets/0crabrawq3_1754750926695.jpg',
                     'title': 'Crab Raw Background 3',
                     'description': 'Third crab raw background image'
                 },
                 {
-                    'url': 'https://i.ibb.co/4TyH7Qt/3crabrawq.jpg',
+                    'local_path': 'attached_assets/0crabrawq4_1754750926695.jpg',
                     'title': 'Crab Raw Background 4',
                     'description': 'Fourth crab raw background image'
                 },
                 {
-                    'url': 'https://i.ibb.co/ssSCYhz/4crabrawq.jpg',
+                    'local_path': 'attached_assets/0crabrawq5_1754750926695.jpg',
                     'title': 'Crab Raw Background 5',
                     'description': 'Fifth crab raw background image'
                 },
                 {
-                    'url': 'https://i.ibb.co/dLYjW4Z/5crabrawq.jpg',
+                    'local_path': 'attached_assets/0crabrawq6_1754750926695.jpg',
                     'title': 'Crab Raw Background 6',
                     'description': 'Sixth crab raw background image'
                 },
                 {
-                    'url': 'https://i.ibb.co/x5Q0vNX/6crabrawq.jpg',
+                    'local_path': 'attached_assets/0crabrawq7_1754750926695.jpg',
                     'title': 'Crab Raw Background 7',
                     'description': 'Seventh crab raw background image'
                 },
                 {
-                    'url': 'https://i.ibb.co/FsDdmjH/7crabrawq.jpg',
+                    'local_path': 'attached_assets/0crabrawq8_1754750926695.jpg',
                     'title': 'Crab Raw Background 8',
                     'description': 'Eighth crab raw background image'
                 },
                 {
-                    'url': 'https://i.ibb.co/cXVZPKZ/8crabrawq.jpg',
+                    'local_path': 'attached_assets/0crabrawq9_1754750926695.jpg',
                     'title': 'Crab Raw Background 9',
                     'description': 'Ninth crab raw background image'
                 },
                 {
-                    'url': 'https://i.ibb.co/W6v05sJ/9crabrawq.jpg',
+                    'local_path': 'attached_assets/0crabrawq10_1754750926695.jpg',
                     'title': 'Crab Raw Background 10',
                     'description': 'Tenth crab raw background image'
-                },
-                {
-                    'url': 'https://i.ibb.co/vVmMzjV/10crabrawq.jpg',
-                    'title': 'Crab Raw Background 11',
-                    'description': 'Eleventh crab raw background image'
                 }
             ]
 
-            logger.info(f"📸 Loaded {len(direct_images)} direct image URLs")
-            return direct_images
+            logger.info(f"📸 Loaded {len(local_images)} local splash images")
+            return local_images
 
         except Exception as e:
-            logger.error(f"❌ Error fetching direct image URLs: {e}")
+            logger.error(f"❌ Error loading local images: {e}")
 
         return []
 
-    async def download_image(self, image_url: str) -> Optional[bytes]:
-        """Download image content from URL"""
+    async def download_image(self, image_path: str) -> Optional[bytes]:
+        """Load image content from local file"""
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(image_url) as response:
-                    if response.status == 200:
-                        content = await response.read()
-                        # Discord has a 10MB limit for background images
-                        if len(content) > 10 * 1024 * 1024:
-                            logger.warning(f"⚠️ Image too large: {len(content)} bytes")
-                            return None
-                        return content
-                    else:
-                        logger.error(f"❌ Failed to download image: HTTP {response.status}")
+            # Check if it's a local path or URL
+            if image_path.startswith('http'):
+                # Fallback to URL download for backwards compatibility
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(image_path) as response:
+                        if response.status == 200:
+                            content = await response.read()
+                            # Discord has a 10MB limit for background images
+                            if len(content) > 10 * 1024 * 1024:
+                                logger.warning(f"⚠️ Image too large: {len(content)} bytes")
+                                return None
+                            return content
+                        else:
+                            logger.error(f"❌ Failed to download image: HTTP {response.status}")
+            else:
+                # Load from local file
+                with open(image_path, 'rb') as f:
+                    content = f.read()
+                    # Discord has a 10MB limit for background images
+                    if len(content) > 10 * 1024 * 1024:
+                        logger.warning(f"⚠️ Image too large: {len(content)} bytes")
+                        return None
+                    logger.info(f"✅ Loaded local image: {len(content)} bytes")
+                    return content
+                    
         except Exception as e:
-            logger.error(f"❌ Error downloading image: {e}")
+            logger.error(f"❌ Error loading image: {e}")
 
         return None
 
@@ -297,10 +306,10 @@ class ServerBackgroundRotator:
 
             logger.info(f"🔄 Rotating background: {old_image} → {next_image['title']}")
 
-            # Download and set new background
-            image_data = await self.download_image(next_image['url'])
+            # Load and set new background
+            image_data = await self.download_image(next_image['local_path'])
             if not image_data:
-                logger.error(f"❌ Failed to download image: {next_image['url']}")
+                logger.error(f"❌ Failed to load image: {next_image['local_path']}")
                 return
 
             # Update server background

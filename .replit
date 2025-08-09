@@ -48,6 +48,10 @@ args = "12 Hour Verification Announcements"
 task = "workflow.run"
 args = "Military Aircraft Tracker"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Server Background Rotator"
+
 [[workflows.workflow]]
 name = "Website"
 author = "agent"
@@ -317,12 +321,15 @@ args = "\""
 
 [[workflows.workflow]]
 name = "Server Background Rotator"
-author = 46181862
+author = "agent"
 mode = "sequential"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 server_background_rotator.py"
+
+[workflows.workflow.metadata]
+outputType = "console"
 
 [[workflows.workflow]]
 name = "Test Server Background Rotation"

@@ -4,6 +4,7 @@
 The CARTEL Discord bot is a comprehensive ecosystem for Star Citizen organizations, providing advanced verification, licensing, cryptocurrency mechanics, status monitoring, sticky messages, and a web dashboard. Its purpose is to offer a complete guild management solution, enhancing community engagement and operational efficiency within Star Citizen. The project aims to deliver a robust, scalable, and user-friendly platform with high market potential in the gaming community.
 
 ## Recent Changes (August 2025)
+- **Server Background Rotation System Fix (Aug 9)**: Fixed server splash rotation by migrating from broken ibb.co URLs to local crab raw background images. System now automatically rotates between 10 high-quality crab backgrounds every 20 minutes with lifecycle notifications to Discord channels. Successfully tested with proper image loading, Discord API integration, and database tracking.
 - **SCBot Verification System Fix (Aug 9)**: Fixed critical verification completion bug where users received verification code confirmation but no success message. Added missing database insertion logic to properly save verified users and complete the verification process.
 - **Unicode Server Name Styling Fix (Aug 9)**: Updated price refresh templates to use proper Unicode math bold characters (𝗹𝘁𝗰, 𝘀𝗼𝗹, etc.) instead of regular text for cryptocurrency symbols in server names.
 - **Lootbox System Fix (Aug 9)**: Fixed "An error occurred while viewing lootboxes" error by properly handling null guild IDs and adding missing prize management methods
