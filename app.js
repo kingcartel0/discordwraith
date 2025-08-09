@@ -3,6 +3,7 @@ const express = require('express');
 const compression = require('compression');
 const helmet = require('helmet');
 const path = require('path');
+const fetch = require('node-fetch'); // Import node-fetch
 
 const app = express();
 
@@ -173,14 +174,14 @@ app.get('/api/status', (req, res) => {
       response_time: 156
     }
   };
-  
+
   res.json(mockStatus);
 });
 
 app.get('/api/status/history', (req, res) => {
   const history = [];
   const now = Date.now();
-  
+
   for (let i = 23; i >= 0; i--) {
     const time = new Date(now - i * 60 * 60 * 1000);
     history.push({
@@ -191,8 +192,58 @@ app.get('/api/status/history', (req, res) => {
       database: Math.random() * 3 + 97
     });
   }
-  
+
   res.json(history);
+});
+
+// Health check endpoint
+app.get('/health', (req, res) => {
+    res.json({ status: 'ok', message: 'Bot dashboard is running' });
+});
+
+// StarCitizen API proxy endpoint to flatten nested JSON
+app.get('/api/sc-profile/:handle', async (req, res) => {
+    try {
+        const handle = req.params.handle;
+        const apiKey = process.env.STARCITIZEN_API_KEY;
+
+        if (!apiKey) {
+            return res.status(500).json({ error: 'StarCitizen API key not configured' });
+        }
+
+        // Query the starcitizen-api.com
+        const response = await fetch(`https://api.starcitizen-api.com/${apiKey}/v1/live/user/${handle}`, {
+            headers: {
+                'User-Agent': 'Replit-Proxy/1.0'
+            }
+        });
+
+        if (!response.ok) {
+            return res.status(response.status).json({ error: 'Failed to fetch from StarCitizen API' });
+        }
+
+        const data = await response.json();
+
+        // Extract and flatten the data
+        const flatData = {
+            handle: data.data?.profile?.handle || handle,
+            display: data.data?.profile?.display || data.data?.profile?.handle || handle,
+            citizen_id: data.data?.profile?.id || null,
+            enlisted: data.data?.profile?.enlisted || null,
+            avatar: data.data?.profile?.image || null,
+            organization: data.data?.organization?.name || null,
+            org_sid: data.data?.organization?.sid || null,
+            org_rank: data.data?.organization?.rank || null,
+            verified: data.data?.profile?.verified || false,
+            success: data.success === 1
+        };
+
+        res.json(flatData);
+
+    } catch (error) {
+        console.error('StarCitizen API proxy error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
 });
 
 // Error handling
