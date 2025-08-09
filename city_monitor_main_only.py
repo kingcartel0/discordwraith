@@ -500,9 +500,29 @@ class MainCityMonitor:
             else:
                 logger.warning("❌ No server icon found")
 
-            # Remove large image from embed - no longer setting any image
-            logger.info(f"✅ City embed created for {city['name']} (no large image)")
+            # Generate and attach world map if available
             gif_file = None
+            if self.world_map_generator:
+                try:
+                    # Determine if it's daytime based on local hour
+                    is_daytime = 6 <= hour < 18
+                    
+                    # Generate world map
+                    map_data = self.world_map_generator.create_world_map(city['name'], is_daytime)
+                    if map_data:
+                        # Create file for Discord attachment
+                        map_file = io.BytesIO(map_data)
+                        map_file.seek(0)
+                        gif_file = discord.File(map_file, filename=f"world_map_{city['name'].lower().replace(' ', '_')}.png")
+                        embed.set_image(url=f"attachment://world_map_{city['name'].lower().replace(' ', '_')}.png")
+                        logger.info(f"✅ Generated world map for {city['name']} ({'day' if is_daytime else 'night'})")
+                    else:
+                        logger.warning(f"❌ Failed to generate world map for {city['name']}")
+                except Exception as e:
+                    logger.error(f"❌ Error generating world map: {e}")
+            
+            if not gif_file:
+                logger.info(f"✅ City embed created for {city['name']} (no world map)")
 
             # Footer without Unix timestamp
             city_number = self.current_city_index + 1
