@@ -67,7 +67,7 @@ class GiveawayView(ui.View):
             bf6_embed.set_image(url="https://i.ibb.co/k2hb1tvL/0bf610best.jpg")
                 
             # Set specific Battlefield 6 thumbnail
-            bf6_embed.set_thumbnail(url="https://www.steamgriddb.com/icon/84639")
+            bf6_embed.set_thumbnail(url="https://cdn2.steamgriddb.com/icon/f0da727195d739747a412a4153447b6f.png")
                 
             bf6_embed.add_field(
                 name="Game Details",
