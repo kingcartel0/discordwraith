@@ -13,6 +13,16 @@ import random
 import math
 from typing import List, Optional, Dict
 from dotenv import load_dotenv
+import sys
+import os
+
+# Import world map generator from utils
+try:
+    sys.path.append(os.path.dirname(__file__))
+    from utils.world_map_generator import WorldMapGenerator
+except ImportError:
+    # Fallback if import fails
+    WorldMapGenerator = None
 
 # Load environment variables
 load_dotenv()
@@ -158,6 +168,9 @@ class MainCityMonitor:
         self.animation_frames = 15  # Reduced frames for simpler animation
         self.animation_duration = 200  # Slower for smooth fade effect
         self.animation_cache = {}  # Cache for generated animations
+        
+        # Initialize world map generator
+        self.world_map_generator = WorldMapGenerator() if WorldMapGenerator else None
 
         # Cities list (21 cities total) with complete data
         self.cities = [
@@ -487,9 +500,8 @@ class MainCityMonitor:
             else:
                 logger.warning("❌ No server icon found")
 
-            # Set animation image inside the embed (large image)
-            embed.set_image(url="https://i.ibb.co/KxrZHgV9/0worldmap.jpg")
-            logger.info(f"✅ Set animation image for {city['name']}")
+            # Remove large image from embed - no longer setting any image
+            logger.info(f"✅ City embed created for {city['name']} (no large image)")
             gif_file = None
 
             # Footer without Unix timestamp
