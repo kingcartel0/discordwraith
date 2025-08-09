@@ -284,6 +284,36 @@ class WorkingSCVerifier:
             logger.error(f"Error checking verification code for {handle}: {e}")
             return False
 
+    def store_verification(self, user_id: int, handle: str, verification_code: str) -> bool:
+        """Store verification attempt in database"""
+        try:
+            # Connect to database
+            db_url = os.getenv('DATABASE_URL')
+            conn = psycopg2.connect(db_url)
+            cursor = conn.cursor()
+            
+            # Store verification attempt
+            cursor.execute("""
+                INSERT INTO sc_verifications (user_id, rsi_handle, verification_code)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (user_id)
+                DO UPDATE SET 
+                    rsi_handle = EXCLUDED.rsi_handle,
+                    verification_code = EXCLUDED.verification_code,
+                    created_at = NOW(),
+                    verified = FALSE,
+                    verified_at = NULL
+            """, (user_id, handle, verification_code))
+
+            conn.commit()
+            cursor.close()
+            conn.close()
+            return True
+
+        except Exception as e:
+            logger.error(f"Error storing verification: {e}")
+            return False
+
     async def close(self):
         """Close aiohttp session"""
         if self.session and not self.session.closed:
