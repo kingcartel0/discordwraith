@@ -356,17 +356,27 @@ class WorldMapGenerator:
     def create_world_map(self, current_city: str, is_daytime: bool, weather_data: Optional[Dict] = None) -> bytes:
         """Create world map - synchronous interface"""
         try:
-            loop = asyncio.get_event_loop()
-            return loop.run_until_complete(
-                self.crystal_generator.create_world_map(current_city, is_daytime, weather_data)
-            )
-        except RuntimeError:
-            # Create new event loop if none exists
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
+            # Try to get existing event loop
             try:
-                return loop.run_until_complete(
+                loop = asyncio.get_running_loop()
+                # If we're in an async context, we need to use asyncio.create_task
+                import asyncio
+                future = asyncio.ensure_future(
                     self.crystal_generator.create_world_map(current_city, is_daytime, weather_data)
                 )
-            finally:
-                loop.close()
+                return asyncio.run_coroutine_threadsafe(
+                    self.crystal_generator.create_world_map(current_city, is_daytime, weather_data),
+                    loop
+                ).result(timeout=30)
+            except RuntimeError:
+                # No running loop, create a new one
+                return asyncio.run(
+                    self.crystal_generator.create_world_map(current_city, is_daytime, weather_data)
+                )
+        except Exception as e:
+            logger.error(f"❌ Sync wrapper failed: {e}")
+            return b''
+    
+    async def create_world_map_async(self, current_city: str, is_daytime: bool, weather_data: Optional[Dict] = None) -> bytes:
+        """Create world map - async interface"""
+        return await self.crystal_generator.create_world_map(current_city, is_daytime, weather_data)
