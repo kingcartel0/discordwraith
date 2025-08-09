@@ -132,21 +132,33 @@ class ServerSplashRotator:
             logger.error(f"❌ Error initializing splash rotation database: {e}")
 
     async def download_image(self, image_url: str) -> Optional[bytes]:
-        """Download image content from URL"""
-        try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(image_url) as response:
-                    if response.status == 200:
-                        content = await response.read()
-                        # Discord has a 10MB limit for splash images
-                        if len(content) > 10 * 1024 * 1024:
-                            logger.warning(f"⚠️ Image too large: {len(content)} bytes")
-                            return None
-                        return content
-                    else:
-                        logger.error(f"❌ Failed to download image: HTTP {response.status}")
-        except Exception as e:
-            logger.error(f"❌ Error downloading image: {e}")
+        """Download image content from URL with retry logic"""
+        max_retries = 3
+        retry_delay = 5  # seconds
+        
+        for attempt in range(max_retries):
+            try:
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(image_url, timeout=aiohttp.ClientTimeout(total=30)) as response:
+                        if response.status == 200:
+                            content = await response.read()
+                            # Discord has a 10MB limit for splash images
+                            if len(content) > 10 * 1024 * 1024:
+                                logger.warning(f"⚠️ Image too large: {len(content)} bytes")
+                                return None
+                            logger.info(f"✅ Downloaded image: {len(content)} bytes")
+                            return content
+                        elif response.status == 429:
+                            logger.warning(f"⚠️ Rate limited, retrying in {retry_delay}s (attempt {attempt + 1}/{max_retries})")
+                            if attempt < max_retries - 1:
+                                await asyncio.sleep(retry_delay)
+                                continue
+                        else:
+                            logger.error(f"❌ Failed to download image: HTTP {response.status}")
+            except Exception as e:
+                logger.error(f"❌ Error downloading image (attempt {attempt + 1}): {e}")
+                if attempt < max_retries - 1:
+                    await asyncio.sleep(retry_delay)
 
         return None
 
@@ -1401,6 +1413,26 @@ async def on_ready():
 @bot.tree.command(name="ping", description="Check if the bot is responsive")
 async def ping(interaction: discord.Interaction):
     await interaction.response.send_message("Pong! Bot is working.")
+
+# Force splash rotation command (admin only)
+@bot.tree.command(name="force_splash", description="Force a server splash rotation immediately (Admin only)")
+async def force_splash_rotation(interaction: discord.Interaction):
+    # Check if user has administrator permissions
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ This command requires administrator permissions.", ephemeral=True)
+        return
+    
+    await interaction.response.defer()
+    
+    try:
+        if hasattr(bot, 'splash_rotator'):
+            await bot.splash_rotator.perform_rotation()
+            await interaction.followup.send("✅ Splash rotation completed successfully!")
+        else:
+            await interaction.followup.send("❌ Splash rotator not initialized.")
+    except Exception as e:
+        logger.error(f"❌ Error in force splash rotation: {e}")
+        await interaction.followup.send(f"❌ Error during rotation: {str(e)}")
 
 # Star Citizen verification command
 @bot.tree.command(name="verify", description="Verify your Star Citizen account")
