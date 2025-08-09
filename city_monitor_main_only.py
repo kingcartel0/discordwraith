@@ -19,8 +19,7 @@ import os
 # Import military world map generator from utils
 try:
     sys.path.append(os.path.dirname(__file__))
-    from utils.military_world_map import MilitaryWorldMapGenerator
-    WorldMapGenerator = MilitaryWorldMapGenerator
+    from utils.base_map_overlay_generator import BaseMapOverlayGenerator
 except ImportError:
     # Fallback to AI realistic implementation
     try:
@@ -184,8 +183,8 @@ class MainCityMonitor:
         self.animation_duration = 200  # Slower for smooth fade effect
         self.animation_cache = {}  # Cache for generated animations
         
-        # Initialize world map generator
-        self.world_map_generator = WorldMapGenerator() if WorldMapGenerator else None
+        # Initialize base map overlay generator  
+        self.world_map_generator = BaseMapOverlayGenerator()
 
         # Cities list (21 cities total) with complete data
         self.cities = [
@@ -523,9 +522,10 @@ class MainCityMonitor:
                     
                     # Generate world map with async support
                     if hasattr(self.world_map_generator, 'create_world_map'):
-                        # Check if it's the new async military/AI/crystal generator
-                        if hasattr(self.world_map_generator.__class__, '__name__') and ('Military' in self.world_map_generator.__class__.__name__ or 'AI' in self.world_map_generator.__class__.__name__ or 'Crystal' in self.world_map_generator.__class__.__name__):
-                            # Use async method for military, AI realistic or crystal clear generator
+                        # Check if it's the new async generator (BaseMapOverlay, Military, AI, Crystal)
+                        class_name = self.world_map_generator.__class__.__name__
+                        if any(keyword in class_name for keyword in ['BaseMapOverlay', 'Military', 'AI', 'Crystal']):
+                            # Use async method for advanced generators
                             map_data = await self.world_map_generator.create_world_map(city['name'], is_daytime, weather_data)
                         else:
                             # Use sync method for basic generator
