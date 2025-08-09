@@ -511,8 +511,17 @@ class MainCityMonitor:
                     # Determine if it's daytime based on local hour
                     is_daytime = 6 <= hour < 18
                     
-                    # Generate world map
-                    map_data = self.world_map_generator.create_world_map(city['name'], is_daytime)
+                    # Generate world map with async support
+                    if hasattr(self.world_map_generator, 'create_world_map'):
+                        # Check if it's the new async crystal clear generator
+                        if hasattr(self.world_map_generator.__class__, '__name__') and 'Crystal' in self.world_map_generator.__class__.__name__:
+                            # Use async method for crystal clear generator
+                            map_data = await self.world_map_generator.create_world_map(city['name'], is_daytime, weather_data)
+                        else:
+                            # Use sync method for basic generator
+                            map_data = self.world_map_generator.create_world_map(city['name'], is_daytime)
+                    else:
+                        map_data = None
                     if map_data:
                         # Save world map to public directory for web serving
                         import os
