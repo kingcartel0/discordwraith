@@ -275,7 +275,7 @@ class LootboxSystem:
                 name TEXT NOT NULL,
                 description TEXT,
                 cost_currency TEXT DEFAULT 'currency',
-                cost_amount REAL DEFAULT 0.001,
+                cost_amount DECIMAL(15,8) DEFAULT 0.1,
                 max_daily_opens INTEGER DEFAULT 10,
                 enabled BOOLEAN DEFAULT TRUE,
                 custom_image_url TEXT,
@@ -332,7 +332,7 @@ class LootboxSystem:
                 lootbox_id INTEGER NOT NULL,
                 prize_id INTEGER,
                 opened_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                cost_paid REAL,
+                cost_paid DECIMAL(15,8),
                 result_data TEXT,  -- JSON data about what they won
                 FOREIGN KEY (lootbox_id) REFERENCES lootbox_configs (id),
                 FOREIGN KEY (prize_id) REFERENCES lootbox_prizes (id)
