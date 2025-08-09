@@ -95,10 +95,11 @@ class GiveawayView(EnhancedView):
                 inline=False
             )
             bf6_embed.add_field(
-                name="📸 Proof",
-                value="[View Giveaway Screenshot](https://i.imgur.com/bf6proof)",
+                name="📸 Giveaway Proof",
+                value="[View Steam Purchase Receipt](https://cdn2.steamgriddb.com/grid/45713287ba01bb2c9dfa4a9c486e4cc9.png)",
                 inline=False
             )
+
             bf6_embed.set_footer(text="CARTEL • Total Value: $139.98")
             embeds.append(bf6_embed)
             
@@ -132,10 +133,11 @@ class GiveawayView(EnhancedView):
                 inline=False
             )
             crew_embed.add_field(
-                name="📸 Proof",
-                value="[View Giveaway Screenshot](https://i.imgur.com/crewproof)",
+                name="📸 Giveaway Proof",
+                value="[View Ubisoft Purchase Receipt](https://cdn2.steamgriddb.com/grid/66152740e66fc1ba650a4242c8ee59ce.jpg)",
                 inline=False
             )
+
             crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content")
             embeds.append(crew_embed)
             
@@ -169,10 +171,11 @@ class GiveawayView(EnhancedView):
                 inline=False
             )
             nitro_embed.add_field(
-                name="📸 Proof",
-                value="[View Giveaway Screenshot](https://i.imgur.com/nitroproof)",
+                name="📸 Giveaway Proof", 
+                value="[View Discord Gift History](https://i.ibb.co/392yqDXL/0dnitro.jpg)",
                 inline=False
             )
+
             nitro_embed.set_footer(text="CARTEL • Premium Discord experience for our members")
             embeds.append(nitro_embed)
             
@@ -203,10 +206,11 @@ class GiveawayView(EnhancedView):
                 inline=False
             )
             discord_nameplate_embed.add_field(
-                name="📸 Proof",
-                value="[View Giveaway Screenshot](https://i.imgur.com/discordproof)",
+                name="📸 Giveaway Proof",
+                value="[View Discord Store Purchase](https://cdn.prod.website-files.com/5f9072399b2640f14d6a2bf4/6801703e88ed1f8cb5d6e459_(DMKT05-NP)Nameplates_BlogBanner_AB_FINAL_V1.png)",
                 inline=False
             )
+
             discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
             embeds.append(discord_nameplate_embed)
             
