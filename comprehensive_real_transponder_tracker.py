@@ -723,7 +723,7 @@ async def main():
     bot = ComprehensiveTransponderBot()
     
     try:
-        token = os.getenv('DISCORD_BOT_TOKEN')
+        token = os.getenv('DISCORD_TOKEN') or os.getenv('DISCORD_BOT_TOKEN')
         if not token:
             logger.error("❌ No Discord token found")
             return
