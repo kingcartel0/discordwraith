@@ -1018,6 +1018,8 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
                 description="Add the following text to your Star Citizen bio and click verify:",
                 color=0x2b2d31
             )
+            profile_embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
+            profile_embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
             profile_embed.add_field(
                 name="",
                 value=f"```{verification_code}```",
@@ -1067,6 +1069,8 @@ class SCBotConfirmView(EnhancedView):
                 description="Add the following text to your Star Citizen bio and click verify:",
                 color=0x2b2d31
             )
+            embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
+            embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
             
             # Add verification code field
             embed.add_field(
@@ -1166,6 +1170,8 @@ class SCBotVerifyView(EnhancedView):
                     description="Add the following text to your Star Citizen bio and click verify:",
                     color=0x2b2d31
                 )
+                profile_embed.set_thumbnail(url="https://i.ibb.co/60WFJZpv/0rsibrick.png")
+                profile_embed.set_image(url="https://i.ibb.co/gbymyR6Y/0abar.gif")
 
                 # Add NEW verification code field
                 profile_embed.add_field(
