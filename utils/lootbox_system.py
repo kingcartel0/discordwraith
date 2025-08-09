@@ -2447,7 +2447,7 @@ class LootboxSystem:
             cur = conn.cursor()
 
             cur.execute("""
-                SELECT name, cost_amount, description, rarity, enabled
+                SELECT name, cost_amount, description, box_type, enabled
                 FROM lootbox_configs
                 WHERE guild_id = %s AND enabled = true
                 ORDER BY name ASC
@@ -2455,15 +2455,12 @@ class LootboxSystem:
 
             lootboxes = []
             for row in cur.fetchall():
-                name, cost_amount, description, rarity, enabled = row
-                # Ensure correct parsing for rarity, which is not directly stored as text
-                # This part assumes 'rarity' is a column in lootbox_configs, which it is not.
-                # It should be fetched from lootbox_prizes. This code might need adjustment if
-                # the intent was to show MINIMUM rarity available. For now, it's ignored.
+                name, cost_amount, description, box_type, enabled = row
                 lootboxes.append({
                     'name': name,
-                    'cost': cost_amount, # Using cost_amount as 'cost'
+                    'cost_amount': cost_amount,
                     'description': description,
+                    'box_type': box_type,
                     'enabled': enabled
                 })
 
