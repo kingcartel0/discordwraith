@@ -263,6 +263,30 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
             pass
 
         try:
+            # Check if user is already verified
+            import psycopg2
+            conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+            cursor = conn.cursor()
+            
+            cursor.execute("""
+                SELECT sc_handle FROM verified_users 
+                WHERE discord_id = %s AND is_active = true
+            """, (interaction.user.id,))
+            
+            existing_verification = cursor.fetchone()
+            cursor.close()
+            conn.close()
+            
+            if existing_verification:
+                existing_handle = existing_verification[0]
+                error_embed = discord.Embed(
+                    title="❌ Already Verified",
+                    description=f"You are already verified with RSI handle: **@{existing_handle}**\n\nIf you need to change your verification, please contact an administrator.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=error_embed, ephemeral=True)
+                return
+
             handle = self.rsi_handle.value.strip()
             print(f"📝 Modal submitted with handle: {handle} by {interaction.user}")
 
@@ -736,10 +760,10 @@ class SCBotConfirmView(EnhancedView):
                             inline=False
                         )
                 
-                # Add setrole command instructions
+                # Show role assignment success
                 success_embed.add_field(
-                    name="Next Steps",
-                    value="Use `/setrole` to select your preferred roles and customize your experience!",
+                    name="Role Assignment",
+                    value="Your roles have been automatically configured based on your verification status.",
                     inline=False
                 )
                 
@@ -1810,6 +1834,167 @@ async def view_animation_themes_cmd(interaction: discord.Interaction):
             await interaction.response.send_message("❌ Theme system error. Please try again.", ephemeral=True)
         else:
             await interaction.followup.send("❌ Theme system error. Please try again.", ephemeral=True)
+
+# Verification viewing commands
+@bot.tree.command(name="verified-users", description="📋 View all verified users")
+@app_commands.describe(
+    limit="Number of users to show (default: 20, max: 50)"
+)
+async def verified_users_cmd(interaction: discord.Interaction, limit: int = 20):
+    """View all verified users"""
+    try:
+        if limit > 50:
+            limit = 50
+        elif limit < 1:
+            limit = 1
+            
+        import psycopg2
+        
+        # Get database connection
+        conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+        cursor = conn.cursor()
+        
+        # Query verified users
+        cursor.execute("""
+            SELECT discord_id, sc_handle, organization, verified_at 
+            FROM verified_users 
+            WHERE is_active = true 
+            ORDER BY verified_at DESC 
+            LIMIT %s
+        """, (limit,))
+        
+        users = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        
+        if not users:
+            embed = discord.Embed(
+                title="📋 Verified Users",
+                description="No verified users found.",
+                color=0x5865F2
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        embed = discord.Embed(
+            title="📋 Verified Users",
+            description=f"Showing {len(users)} verified users:",
+            color=0x5865F2
+        )
+        
+        for discord_id, sc_handle, organization, verified_at in users:
+            try:
+                user = bot.get_user(discord_id)
+                username = user.display_name if user else f"Unknown User ({discord_id})"
+            except:
+                username = f"Unknown User ({discord_id})"
+            
+            verified_date = verified_at.strftime("%m/%d/%Y") if verified_at else "Unknown"
+            org_text = f" • {organization}" if organization else ""
+            
+            embed.add_field(
+                name=f"@{sc_handle}",
+                value=f"**Discord:** {username}\n**ID:** {discord_id}\n**Verified:** {verified_date}{org_text}",
+                inline=True
+            )
+        
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        print(f"Verified users command error: {e}")
+        await interaction.response.send_message("❌ Error retrieving verified users.", ephemeral=True)
+
+@bot.tree.command(name="find-verification", description="🔍 Find verification by RSI handle or Discord user")
+@app_commands.describe(
+    rsi_handle="RSI handle to search for",
+    discord_user="Discord user to search for"
+)
+async def find_verification_cmd(interaction: discord.Interaction, rsi_handle: str = None, discord_user: discord.Member = None):
+    """Find verification by RSI handle or Discord user"""
+    try:
+        if not rsi_handle and not discord_user:
+            await interaction.response.send_message("❌ Please provide either an RSI handle or Discord user.", ephemeral=True)
+            return
+        
+        import psycopg2
+        
+        # Get database connection
+        conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+        cursor = conn.cursor()
+        
+        if rsi_handle:
+            # Search by RSI handle
+            cursor.execute("""
+                SELECT discord_id, sc_handle, organization, verified_at 
+                FROM verified_users 
+                WHERE sc_handle ILIKE %s AND is_active = true
+            """, (f"%{rsi_handle}%",))
+        else:
+            # Search by Discord user
+            cursor.execute("""
+                SELECT discord_id, sc_handle, organization, verified_at 
+                FROM verified_users 
+                WHERE discord_id = %s AND is_active = true
+            """, (discord_user.id,))
+        
+        result = cursor.fetchone()
+        cursor.close()
+        conn.close()
+        
+        if not result:
+            search_term = rsi_handle if rsi_handle else discord_user.display_name
+            embed = discord.Embed(
+                title="🔍 Verification Search",
+                description=f"No verification found for: **{search_term}**",
+                color=0xff6b6b
+            )
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+        
+        discord_id, sc_handle, organization, verified_at = result
+        
+        try:
+            user = bot.get_user(discord_id)
+            username = user.display_name if user else f"Unknown User"
+        except:
+            username = "Unknown User"
+        
+        verified_date = verified_at.strftime("%B %d, %Y at %I:%M %p") if verified_at else "Unknown"
+        
+        embed = discord.Embed(
+            title="🔍 Verification Found",
+            color=0x00ff00
+        )
+        
+        embed.add_field(
+            name="RSI Handle",
+            value=f"@{sc_handle}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Discord User", 
+            value=f"{username}\nID: {discord_id}",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Organization",
+            value=organization if organization else "None",
+            inline=True
+        )
+        
+        embed.add_field(
+            name="Verified Date",
+            value=verified_date,
+            inline=False
+        )
+        
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+        
+    except Exception as e:
+        print(f"Find verification command error: {e}")
+        await interaction.response.send_message("❌ Error searching for verification.", ephemeral=True)
 
 # Run the bot
 if __name__ == "__main__":
