@@ -383,7 +383,9 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
                 # Format display name with UEE Citizen Record
                 if citizen_id and citizen_id != 'N/A':
-                    # citizen_id already includes # so don't add another
+                    # Ensure citizen_id has # prefix
+                    if not str(citizen_id).startswith('#'):
+                        citizen_id = f"#{citizen_id}"
                     formatted_display_name = f"{display_name} ({citizen_id})"
                 else:
                     formatted_display_name = f"{display_name} (N/A)"
