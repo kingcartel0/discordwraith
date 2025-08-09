@@ -1312,7 +1312,7 @@ class SCBotVerifyView(discord.ui.View):
                 if profile_data:
                     # Get location information
                     location = profile_data.get('location', {})
-                    if location:
+                    if location and isinstance(location, dict):
                         country = location.get('country', '')
                         region = location.get('region', '')
                         if country and region:
