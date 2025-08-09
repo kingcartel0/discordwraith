@@ -75,7 +75,8 @@ class GiveawayView(ui.View):
             if bf6_artwork and bf6_artwork.get('icon'):
                 bf6_embed.set_thumbnail(url=bf6_artwork['icon'])
             else:
-                bf6_embed.set_thumbnail(url="https://cdn2.steamgriddb.com/icon/45713287ba01bb2c9dfa4a9c486e4cc9.png")
+                # Use Steam Store icon for Battlefield 6
+                bf6_embed.set_thumbnail(url="https://cdn.akamai.steamstatic.com/steam/apps/2807960/library_600x900.jpg")
                 
             bf6_embed.add_field(
                 name="Game Details",
@@ -112,7 +113,8 @@ class GiveawayView(ui.View):
             if crew_artwork and crew_artwork.get('icon'):
                 crew_embed.set_thumbnail(url=crew_artwork['icon'])
             else:
-                crew_embed.set_thumbnail(url="https://cdn2.steamgriddb.com/icon/66152740e66fc1ba650a4242c8ee59ce.png")
+                # Use Steam Store icon for The Crew Motorfest
+                crew_embed.set_thumbnail(url="https://cdn.akamai.steamstatic.com/steam/apps/2698940/library_600x900.jpg")
                 
             crew_embed.add_field(
                 name="Game Details",
