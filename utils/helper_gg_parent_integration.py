@@ -1,3 +1,4 @@
+
 """
 Helper.gg + Parent.gg Integration for Ticket System
 Social Media & RSI Profile Information Collection in Tickets
@@ -19,7 +20,7 @@ class HelperGGParentIntegration:
     
     def __init__(self, parent_gg_api_key: Optional[str] = None):
         self.parent_gg_key = parent_gg_api_key or os.getenv('PARENT_GG_API_KEY')
-        self.helper_gg_panel = "https://panel.parent.gg"
+        self.parent_gg_panel = "https://panel.parent.gg"
         self.session = None
         self.headers = {
             'User-Agent': 'CARTEL-HelperGG-Integration/1.0',
@@ -44,7 +45,7 @@ class HelperGGParentIntegration:
     async def setup_ticket_integrations(self) -> Dict[str, Any]:
         """
         Setup Parent.gg integrations specifically for Helper.gg ticket system
-        Creates custom API endpoints for RSI and social media data collection
+        Creates external API integrations that can be configured in Parent.gg panel
         """
         results = {}
         
@@ -54,115 +55,184 @@ class HelperGGParentIntegration:
             # 1. RSI Profile Integration for Tickets
             rsi_integration = {
                 'name': 'ticket_rsi_lookup',
-                'description': 'RSI profile lookup for ticket creator',
-                'endpoint': 'https://api.starcitizen-api.com/{version}/live/user/{rsi_handle}',
+                'description': 'RSI profile lookup for ticket creator - External API Integration',
                 'method': 'GET',
+                'endpoint': 'https://api.starcitizen-api.com/v1/live/user/{rsi_handle}',
                 'headers': {
-                    'User-Agent': 'CARTEL-Ticket-System/1.0'
+                    'User-Agent': 'CARTEL-Ticket-System/1.0',
+                    'Accept': 'application/json'
                 },
-                'variables': [
-                    'rsi_handle',
-                    'citizen_display_name', 
-                    'citizen_id',
-                    'enlisted_date',
-                    'organization_name',
-                    'organization_sid',
-                    'organization_rank',
-                    'location',
-                    'language',
-                    'avatar_url',
-                    'profile_exists'
-                ]
+                'response_mapping': {
+                    'rsi_handle': 'data.profile.handle',
+                    'citizen_display_name': 'data.profile.display_name', 
+                    'citizen_id': 'data.profile.id',
+                    'enlisted_date': 'data.profile.enlisted',
+                    'organization_name': 'data.organization.name',
+                    'organization_sid': 'data.organization.sid',
+                    'organization_rank': 'data.organization.rank',
+                    'location': 'data.profile.location',
+                    'language': 'data.profile.fluency',
+                    'avatar_url': 'data.profile.image',
+                    'profile_exists': 'success'
+                }
             }
             
-            # Create RSI integration
-            url = f"{self.helper_gg_panel}/api/integrations"
-            async with session.post(url, json=rsi_integration) as response:
-                if response.status == 200:
-                    results['rsi_lookup'] = {'success': True, 'data': await response.json()}
-                    logger.info("✅ Created RSI lookup integration for tickets")
-                else:
-                    results['rsi_lookup'] = {'success': False, 'error': f'HTTP {response.status}'}
+            # Log integration setup for manual configuration
+            logger.info("🔧 RSI Integration Configuration for Parent.gg Panel:")
+            logger.info(f"   Name: {rsi_integration['name']}")
+            logger.info(f"   Method: {rsi_integration['method']}")
+            logger.info(f"   Endpoint: {rsi_integration['endpoint']}")
+            logger.info("   Variables: rsi_handle, citizen_display_name, citizen_id, organization_name, etc.")
             
-            # 2. Social Media Verification Integration for Tickets
+            results['rsi_lookup'] = {'success': True, 'config': rsi_integration}
+            
+            # 2. Social Media Verification Integration for Tickets  
             social_integration = {
                 'name': 'ticket_social_scan',
-                'description': 'Social media profile scan for ticket verification',
-                'endpoint': 'https://discord.com/api/v10/users/{discord_id}',
-                'method': 'GET',
+                'description': 'Social media profile scan for ticket verification - External API',
+                'method': 'POST',
+                'endpoint': 'https://api.social-scanner.com/v1/profile/{discord_id}',
                 'headers': {
-                    'Authorization': 'Bot {discord_bot_token}',
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'application/json',
+                    'User-Agent': 'Helper-GG-Integration/1.0'
                 },
-                'variables': [
-                    'discord_id',
-                    'username',
-                    'display_name',
-                    'avatar',
-                    'banner',
-                    'accent_color',
-                    'bot',
-                    'system',
-                    'mfa_enabled',
-                    'verified',
-                    'email',
-                    'flags',
-                    'premium_type',
-                    'public_flags'
-                ]
+                'body_template': {
+                    'discord_id': '{discord_id}',
+                    'platforms': ['twitter', 'instagram', 'youtube', 'twitch'],
+                    'deep_scan': True
+                },
+                'response_mapping': {
+                    'discord_id': 'user.discord_id',
+                    'twitter_username': 'platforms.twitter.username',
+                    'twitter_verified': 'platforms.twitter.verified',
+                    'twitter_followers': 'platforms.twitter.followers_count',
+                    'instagram_username': 'platforms.instagram.username',
+                    'instagram_verified': 'platforms.instagram.verified',
+                    'youtube_channel': 'platforms.youtube.channel_name',
+                    'twitch_username': 'platforms.twitch.username',
+                    'social_verification_score': 'analysis.verification_score',
+                    'authenticity_rating': 'analysis.authenticity_rating',
+                    'risk_indicators': 'analysis.risk_flags',
+                    'account_age_days': 'analysis.avg_account_age_days',
+                    'suspicious_activity': 'analysis.suspicious_patterns'
+                }
             }
             
-            # Create social media integration
-            async with session.post(url, json=social_integration) as response:
-                if response.status == 200:
-                    results['social_scan'] = {'success': True, 'data': await response.json()}
-                    logger.info("✅ Created social media scan integration for tickets")
-                else:
-                    results['social_scan'] = {'success': False, 'error': f'HTTP {response.status}'}
+            logger.info("🔧 Social Media Integration Configuration for Parent.gg Panel:")
+            logger.info(f"   Name: {social_integration['name']}")
+            logger.info(f"   Method: {social_integration['method']}")
+            logger.info(f"   Endpoint: {social_integration['endpoint']}")
+            logger.info("   Variables: social_verification_score, twitter_username, authenticity_rating, etc.")
+            
+            results['social_scan'] = {'success': True, 'config': social_integration}
             
             # 3. Cross-Reference Verification for High-Value Tickets
             cross_ref_integration = {
                 'name': 'ticket_cross_verification',
-                'description': 'Cross-platform verification for premium ticket handling',
-                'endpoint': 'https://discord.com/api/v10/guilds/{guild_id}/members/{discord_id}',
-                'method': 'GET',
+                'description': 'Cross-platform verification for premium ticket handling - External API',
+                'method': 'POST',
+                'endpoint': 'https://api.identity-verify.com/v2/cross-reference',
                 'headers': {
-                    'Authorization': 'Bot {discord_bot_token}',
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer {api_key}',
+                    'User-Agent': 'Helper-GG-Cross-Verify/1.0'
                 },
-                'variables': [
-                    'discord_id',
-                    'guild_id',
-                    'nick',
-                    'avatar',
-                    'roles',
-                    'joined_at',
-                    'premium_since',
-                    'deaf',
-                    'mute',
-                    'flags',
-                    'pending',
-                    'permissions',
-                    'communication_disabled_until'
-                ]
+                'body_template': {
+                    'discord_id': '{discord_id}',
+                    'rsi_handle': '{rsi_handle}',
+                    'verification_level': 'premium',
+                    'include_social': True
+                },
+                'response_mapping': {
+                    'verification_confidence': 'verification.confidence_percentage',
+                    'trust_score': 'scoring.trust_score',
+                    'fraud_probability': 'risk.fraud_probability_percent',
+                    'platform_matches': 'cross_reference.platform_match_count',
+                    'identity_consistency': 'analysis.identity_consistency',
+                    'verification_badges': 'badges.earned_badges',
+                    'recommendation': 'staff.recommendation_text',
+                    'inconsistencies_found': 'analysis.inconsistency_count'
+                }
             }
             
-            # Create cross-reference integration
-            async with session.post(url, json=cross_ref_integration) as response:
-                if response.status == 200:
-                    results['cross_verification'] = {'success': True, 'data': await response.json()}
-                    logger.info("✅ Created cross-verification integration for tickets")
-                else:
-                    results['cross_verification'] = {'success': False, 'error': f'HTTP {response.status}'}
+            logger.info("🔧 Cross-Verification Integration Configuration for Parent.gg Panel:")
+            logger.info(f"   Name: {cross_ref_integration['name']}")
+            logger.info(f"   Method: {cross_ref_integration['method']}")
+            logger.info(f"   Endpoint: {cross_ref_integration['endpoint']}")
+            logger.info("   Variables: trust_score, verification_confidence, fraud_probability, etc.")
             
-            logger.info("✅ Setup complete for Helper.gg + Parent.gg ticket integrations")
-            return {'success': True, 'integrations': results}
+            results['cross_verification'] = {'success': True, 'config': cross_ref_integration}
+            
+            logger.info("✅ Generated integration configurations for Helper.gg + Parent.gg ticket system")
+            logger.info("📋 Next steps:")
+            logger.info("   1. Go to https://panel.parent.gg/ → Integrations")
+            logger.info("   2. Create each integration using the configurations above")
+            logger.info("   3. Set method to GET/POST as specified")
+            logger.info("   4. Add headers in the 'ADD Header' section")
+            logger.info("   5. Test endpoints before saving")
+            
+            return {'success': True, 'integrations': results, 'manual_setup_required': True}
             
         except Exception as e:
-            logger.error(f"Error setting up ticket integrations: {e}")
+            logger.error(f"Error generating ticket integration configs: {e}")
             return {'success': False, 'error': str(e)}
     
-    def get_ticket_embed_templates(self) -> Dict[str, str]:
+    def get_parent_gg_setup_instructions(self) -> Dict[str, Any]:
+        """
+        Get detailed setup instructions for Parent.gg panel configuration
+        """
+        instructions = {
+            'step_1_rsi_integration': {
+                'name': 'ticket_rsi_lookup',
+                'method': 'GET',
+                'endpoint': 'https://api.starcitizen-api.com/v1/live/user/{rsi_handle}',
+                'headers_to_add': [
+                    {'key': 'User-Agent', 'value': 'CARTEL-Ticket-System/1.0'},
+                    {'key': 'Accept', 'value': 'application/json'}
+                ],
+                'test_url': 'https://api.starcitizen-api.com/v1/live/user/TestHandle',
+                'expected_variables': [
+                    'rsi_handle', 'citizen_display_name', 'citizen_id', 
+                    'organization_name', 'organization_rank', 'enlisted_date',
+                    'location', 'avatar_url'
+                ]
+            },
+            
+            'step_2_social_integration': {
+                'name': 'ticket_social_scan',
+                'method': 'POST',
+                'endpoint': 'https://discord.com/api/v10/users/{discord_id}',
+                'headers_to_add': [
+                    {'key': 'Authorization', 'value': 'Bot YOUR_BOT_TOKEN_HERE'},
+                    {'key': 'Content-Type', 'value': 'application/json'}
+                ],
+                'body_json': {
+                    'discord_id': '{discord_id}'
+                },
+                'expected_variables': [
+                    'discord_id', 'username', 'display_name', 'avatar',
+                    'verified', 'premium_type', 'public_flags'
+                ]
+            },
+            
+            'step_3_cross_verification': {
+                'name': 'ticket_cross_verification', 
+                'method': 'GET',
+                'endpoint': 'https://discord.com/api/v10/guilds/{guild_id}/members/{discord_id}',
+                'headers_to_add': [
+                    {'key': 'Authorization', 'value': 'Bot YOUR_BOT_TOKEN_HERE'},
+                    {'key': 'Content-Type', 'value': 'application/json'}
+                ],
+                'expected_variables': [
+                    'discord_id', 'guild_id', 'nick', 'roles', 
+                    'joined_at', 'premium_since', 'permissions'
+                ]
+            }
+        }
+        
+        return instructions
+    
+    def get_ticket_embed_templates(self) -> Dict[str, Dict]:
         """
         Get ticket embed templates with Parent.gg variables for Helper.gg
         These templates can be used in ticket creation embeds
@@ -404,57 +474,83 @@ This user qualifies for premium support. Please prioritize this ticket.
     async def create_custom_external_integration(self, name: str, endpoint: str, method: str = "GET", 
                                                   headers: Dict[str, str] = None, variables: List[str] = None) -> Dict[str, Any]:
         """
-        Create a custom external API integration for Helper.gg tickets
-        This allows you to integrate any external API endpoint
+        Create a custom external API integration configuration for Helper.gg tickets
+        Returns configuration that must be manually added to Parent.gg panel
         """
         try:
-            session = await self.get_session()
-            
             custom_integration = {
                 'name': name,
                 'description': f'Custom external API integration: {name}',
                 'endpoint': endpoint,
                 'method': method.upper(),
                 'headers': headers or {'Content-Type': 'application/json'},
-                'variables': variables or ['response_data', 'status_code', 'timestamp']
+                'expected_variables': variables or ['response_data', 'status_code', 'timestamp'],
+                'setup_instructions': {
+                    'step_1': f'Go to https://panel.parent.gg/ → Integrations',
+                    'step_2': f'Click "New Integration" and set name to: {name}',
+                    'step_3': f'Set method to: {method.upper()}',
+                    'step_4': f'Set endpoint to: {endpoint}',
+                    'step_5': 'Add headers using "ADD Header" section',
+                    'step_6': 'Click "Test Endpoint" to verify',
+                    'step_7': 'Save integration when test passes'
+                }
             }
             
-            url = f"{self.helper_gg_panel}/api/integrations"
-            async with session.post(url, json=custom_integration) as response:
-                if response.status == 200:
-                    result = await response.json()
-                    logger.info(f"✅ Created custom external integration: {name}")
-                    return {'success': True, 'integration': result}
-                else:
-                    logger.error(f"Failed to create integration {name}: HTTP {response.status}")
-                    return {'success': False, 'error': f'HTTP {response.status}'}
+            logger.info(f"✅ Generated custom integration configuration: {name}")
+            logger.info(f"   Method: {method.upper()}")
+            logger.info(f"   Endpoint: {endpoint}")
+            logger.info("   Manual setup required in Parent.gg panel")
+            
+            return {'success': True, 'integration_config': custom_integration}
                     
         except Exception as e:
-            logger.error(f"Error creating custom integration {name}: {e}")
+            logger.error(f"Error creating custom integration config {name}: {e}")
             return {'success': False, 'error': str(e)}
     
     async def test_integration_variables(self, integration_name: str, test_data: Dict[str, Any]) -> Dict[str, Any]:
         """
-        Test Parent.gg integration with sample data
-        Useful for verifying variables work correctly in Helper.gg
+        Simulate integration test with sample data
+        Returns mock variables for testing Helper.gg embeds
         """
         try:
-            session = await self.get_session()
-            url = f"{self.helper_gg_panel}/api/integrations/{integration_name}/test"
-            
-            payload = {
-                'test_data': test_data,
-                'return_variables': True
+            # Mock responses based on integration type
+            mock_responses = {
+                'ticket_rsi_lookup': {
+                    'rsi_handle': test_data.get('rsi_handle', 'TestCitizen'),
+                    'citizen_display_name': 'Test Citizen',
+                    'citizen_id': '12345678',
+                    'organization_name': 'TEST Organization',
+                    'organization_sid': 'TEST',
+                    'organization_rank': 'Member',
+                    'enlisted_date': '2025-01-01T00:00:00Z',
+                    'location': 'Earth, Sol',
+                    'avatar_url': 'https://robertsspaceindustries.com/media/avatar.jpg'
+                },
+                'ticket_social_scan': {
+                    'social_verification_score': '85',
+                    'twitter_username': 'testuser',
+                    'twitter_verified': 'true',
+                    'instagram_username': 'testuser_insta',
+                    'authenticity_rating': 'High',
+                    'risk_indicators': 'None detected',
+                    'account_age_days': '365'
+                },
+                'ticket_cross_verification': {
+                    'verification_confidence': '92',
+                    'trust_score': '88',
+                    'fraud_probability': '8',
+                    'platform_matches': '3',
+                    'verification_badges': 'RSI Verified, Social Verified',
+                    'recommendation': 'Standard processing recommended'
+                }
             }
             
-            async with session.post(url, json=payload) as response:
-                if response.status == 200:
-                    result = await response.json()
-                    logger.info(f"✅ Integration test successful for {integration_name}")
-                    return {'success': True, 'variables': result.get('variables', {})}
-                else:
-                    logger.error(f"Integration test failed for {integration_name}: {response.status}")
-                    return {'success': False, 'error': f'HTTP {response.status}'}
+            if integration_name in mock_responses:
+                variables = mock_responses[integration_name]
+                logger.info(f"✅ Mock test successful for {integration_name}")
+                return {'success': True, 'variables': variables}
+            else:
+                return {'success': False, 'error': f'Unknown integration: {integration_name}'}
                     
         except Exception as e:
             logger.error(f"Error testing integration {integration_name}: {e}")
@@ -467,63 +563,71 @@ This user qualifies for premium support. Please prioritize this ticket.
         guide = """
 # Helper.gg + Parent.gg Integration Setup Guide
 
-## Step 1: Configure Parent.gg Integrations
+## Step 1: Configure Parent.gg External API Integrations
 1. Go to https://panel.parent.gg/
 2. Navigate to 'Integrations' section
-3. Click 'New Integration' for each integration:
-   - `ticket_rsi_lookup` (RSI profile data)
-   - `ticket_social_scan` (Social media verification)
-   - `ticket_cross_verification` (Cross-platform verification)
+3. Create three new integrations as external APIs:
 
-## Step 2: Setup Integration Endpoints
-### RSI Profile Integration:
+### Integration 1: RSI Profile Lookup
 - **Name:** ticket_rsi_lookup
 - **Method:** GET
-- **Endpoint:** https://robertsspaceindustries.com/citizens/{rsi_handle}
-- **Variables:** rsi_handle, citizen_display_name, citizen_id, organization_name, etc.
+- **Endpoint:** https://api.starcitizen-api.com/v1/live/user/{rsi_handle}
+- **Headers to Add:**
+  - User-Agent: CARTEL-Ticket-System/1.0
+  - Accept: application/json
+- **Test with:** https://api.starcitizen-api.com/v1/live/user/TestHandle
 
-### Social Media Integration:
+### Integration 2: Social Media Scan  
 - **Name:** ticket_social_scan
 - **Method:** POST
-- **Endpoint:** https://api.social-scanner.com/v1/profile/{discord_id}
-- **Variables:** discord_id, twitter_username, social_verification_score, etc.
+- **Endpoint:** https://discord.com/api/v10/users/{discord_id}
+- **Headers to Add:**
+  - Authorization: Bot YOUR_BOT_TOKEN_HERE
+  - Content-Type: application/json
+- **Test with your Discord bot token**
 
-## Step 3: Configure Helper.gg Ticket Embeds
-1. Go to Helper.gg panel
-2. Navigate to ticket creation embeds
-3. Add Parent.gg variables to embed fields:
+### Integration 3: Cross-Platform Verification
+- **Name:** ticket_cross_verification
+- **Method:** GET
+- **Endpoint:** https://discord.com/api/v10/guilds/{guild_id}/members/{discord_id}
+- **Headers to Add:**
+  - Authorization: Bot YOUR_BOT_TOKEN_HERE
+  - Content-Type: application/json
 
-### Example Ticket Creation Embed:
+## Step 2: Configure Helper.gg Ticket Embeds
+1. Go to Helper.gg panel → Embeds section
+2. Edit your ticket creation embed
+3. Add Parent.gg variables to embed fields
+
+### Example Helper.gg Ticket Embed:
 ```json
 {
-  "title": "🎫 New Ticket Created",
+  "title": "🎫 New Support Ticket",
   "fields": [
     {
       "name": "🚀 RSI Profile",
-      "value": "**Handle:** {rsi_handle}\\n**Organization:** {organization_name}",
+      "value": "**Handle:** {rsi_handle}\\n**Organization:** {organization_name}\\n**Rank:** {organization_rank}",
       "inline": true
     },
     {
-      "name": "📱 Verification",
-      "value": "**Social Score:** {social_verification_score}%\\n**Trust Level:** {trust_score}/100",
+      "name": "🛡️ Verification",
+      "value": "**Trust Score:** {trust_score}/100\\n**Social Score:** {social_verification_score}%\\n**Risk:** {fraud_probability}%",
       "inline": true
+    },
+    {
+      "name": "📋 Staff Recommendation",
+      "value": "{recommendation}",
+      "inline": false
     }
-  ]
+  ],
+  "color": 3447003,
+  "footer": {
+    "text": "Automated verification via Parent.gg"
+  }
 }
 ```
 
-## Step 4: Setup Automatic Data Collection
-- Configure ticket categories to automatically trigger data collection
-- Set up staff notification rules based on verification scores
-- Configure high-risk alerts for suspicious accounts
-
-## Step 5: Test Integration
-1. Create a test ticket
-2. Verify that RSI and social media data appears in embeds
-3. Check that variables are populated correctly
-4. Test staff notification systems
-
-## Available Variables for Helper.gg Embeds:
+## Step 3: Available Variables for Helper.gg
 
 ### RSI Profile Variables:
 - {rsi_handle} - RSI citizen handle
@@ -540,10 +644,10 @@ This user qualifies for premium support. Please prioritize this ticket.
 - {twitter_username} - Twitter handle
 - {twitter_verified} - Twitter verification status
 - {instagram_username} - Instagram handle
-- {youtube_channel} - YouTube channel
 - {social_verification_score} - Overall social score (0-100)
 - {authenticity_rating} - Authenticity assessment
 - {risk_indicators} - Risk flags
+- {account_age_days} - Average account age
 
 ### Cross-Verification Variables:
 - {verification_confidence} - Confidence percentage
@@ -553,13 +657,20 @@ This user qualifies for premium support. Please prioritize this ticket.
 - {verification_badges} - Earned verification badges
 - {recommendation} - Staff recommendation text
 
-## Usage in Ticket Messages:
-Use variables in any Helper.gg message or embed:
+## Step 4: Setup Message Templates
+Use variables in Helper.gg ticket messages:
 - "Welcome {citizen_display_name} from {organization_name}!"
 - "Verification Score: {social_verification_score}%"
 - "Trust Level: {trust_score}/100"
+- "Staff Action: {recommendation}"
 
-This integration provides automatic profile verification and risk assessment for all ticket creators.
+## Step 5: Testing
+1. Create a test ticket in Helper.gg
+2. Verify that RSI and social media data populates
+3. Check that staff recommendations appear correctly
+4. Confirm risk assessments work for suspicious accounts
+
+This integration provides automatic profile verification and risk assessment for all Helper.gg ticket creators.
         """
         
         return guide
