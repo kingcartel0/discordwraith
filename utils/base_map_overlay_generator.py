@@ -55,7 +55,7 @@ class BaseMapOverlayGenerator:
             'Toronto': (43.6532, -79.3832),
             'Mexico City': (19.4326, -99.1332),
             'Mumbai': (19.0760, 72.8777),
-            'Istanbul': (41.0082, 28.9784),
+            'Istanbul': (41.0082, 28.9784),  # Verified: Bosphorus strait position
             'Bangkok': (13.7563, 100.5018),
             'Cape Town': (-33.9249, 18.4241),
             'Seoul': (37.5665, 126.9780),
@@ -68,14 +68,14 @@ class BaseMapOverlayGenerator:
             'Shanghai': (31.2304, 121.4737)
         }
         
-        # Military colors for overlays
+        # Military colors for overlays - enhanced brightness
         self.colors = {
-            'day_primary': (255, 215, 0),       # Gold sun
-            'day_glow': (255, 235, 100),        # Sun glow
-            'day_ring': (255, 200, 50),         # Outer ring
-            'night_primary': (100, 180, 255),   # Blue moon
-            'night_glow': (150, 200, 255),      # Moon glow  
-            'night_ring': (80, 150, 220),       # Outer ring
+            'day_primary': (255, 240, 0),       # Brighter gold sun
+            'day_glow': (255, 250, 120),        # Brighter sun glow
+            'day_ring': (255, 220, 80),         # Brighter outer ring
+            'night_primary': (120, 200, 255),   # Brighter blue moon
+            'night_glow': (180, 220, 255),      # Brighter moon glow  
+            'night_ring': (100, 170, 240),      # Brighter outer ring
             'text': (255, 255, 255),            # White text
         }
         
@@ -185,86 +185,100 @@ class BaseMapOverlayGenerator:
         return x, y
     
     def create_sharp_day_icon(self, draw: ImageDraw.Draw, x: int, y: int, scale: float = 1.0):
-        """Create sharp, modern daytime icon with military precision"""
+        """Create sharp, modern daytime icon with enhanced visibility"""
         
         primary_color = self.colors['day_primary']
         glow_color = self.colors['day_glow']
         ring_color = self.colors['day_ring']
         
-        base_size = int(12 * scale)
+        base_size = int(14 * scale)  # Slightly larger for better visibility
         
-        # Outer glow rings for visibility
-        for radius, alpha in [(int(35 * scale), 0.08), (int(28 * scale), 0.15), (int(20 * scale), 0.3)]:
+        # Enhanced outer glow rings for better visibility
+        for radius, alpha in [(int(40 * scale), 0.12), (int(32 * scale), 0.25), (int(24 * scale), 0.45)]:
             ring_alpha_color = tuple(int(c * alpha) for c in glow_color)
-            draw.ellipse([x - radius, y - radius, x + radius, y + radius], outline=ring_alpha_color, width=2)
+            draw.ellipse([x - radius, y - radius, x + radius, y + radius], outline=ring_alpha_color, width=3)
         
-        # Sharp sun rays (12 rays for precision)
+        # Sharp sun rays (12 rays for precision) - enhanced visibility
         for i in range(12):
             angle = i * 30  # 12 rays = 360/12 = 30 degrees apart
-            inner_dist = int(15 * scale)
-            outer_dist = int(25 * scale)
+            inner_dist = int(16 * scale)  # Slightly longer
+            outer_dist = int(28 * scale)  # Extended reach
             
             inner_x = x + int(inner_dist * math.cos(math.radians(angle)))
             inner_y = y + int(inner_dist * math.sin(math.radians(angle)))
             outer_x = x + int(outer_dist * math.cos(math.radians(angle)))
             outer_y = y + int(outer_dist * math.sin(math.radians(angle)))
             
-            # Thick rays for visibility
-            draw.line([inner_x, inner_y, outer_x, outer_y], fill=primary_color, width=int(4 * scale))
+            # Thicker rays for better visibility
+            draw.line([inner_x, inner_y, outer_x, outer_y], fill=primary_color, width=int(5 * scale))
         
-        # Central sun with gradient effect
+        # Central sun with enhanced gradient effect
         for r in range(base_size, 0, -1):
-            alpha = 0.3 + (0.7 * (base_size - r) / base_size)
+            alpha = 0.4 + (0.6 * (base_size - r) / base_size)  # Brighter gradient
             sun_color = tuple(int(c * alpha) for c in primary_color)
             draw.ellipse([x - r, y - r, x + r, y + r], fill=sun_color)
         
-        # Bright center
-        center_size = int(base_size * 0.6)
+        # Bright center with enhanced visibility
+        center_size = int(base_size * 0.7)  # Larger center
         draw.ellipse([x - center_size, y - center_size, x + center_size, y + center_size], fill=primary_color)
+        
+        # Add ultra-bright core for maximum visibility
+        ultra_center = int(base_size * 0.4)
+        ultra_bright = tuple(min(255, int(c * 1.1)) for c in primary_color)
+        draw.ellipse([x - ultra_center, y - ultra_center, x + ultra_center, y + ultra_center], fill=ultra_bright)
     
     def create_sharp_night_icon(self, draw: ImageDraw.Draw, x: int, y: int, scale: float = 1.0):
-        """Create sharp, modern nighttime icon with military precision"""
+        """Create sharp, modern nighttime icon with enhanced visibility"""
         
         primary_color = self.colors['night_primary']
         glow_color = self.colors['night_glow']
         ring_color = self.colors['night_ring']
         
-        base_size = int(10 * scale)
+        base_size = int(12 * scale)  # Larger for better visibility
         
-        # Outer glow rings
-        for radius, alpha in [(int(30 * scale), 0.1), (int(22 * scale), 0.2), (int(16 * scale), 0.4)]:
+        # Enhanced outer glow rings for better visibility
+        for radius, alpha in [(int(35 * scale), 0.15), (int(26 * scale), 0.3), (int(18 * scale), 0.5)]:
             ring_alpha_color = tuple(int(c * alpha) for c in glow_color)
-            draw.ellipse([x - radius, y - radius, x + radius, y + radius], outline=ring_alpha_color, width=2)
+            draw.ellipse([x - radius, y - radius, x + radius, y + radius], outline=ring_alpha_color, width=3)
         
-        # Crescent moon with precision
+        # Crescent moon with enhanced precision and brightness
         moon_radius = base_size
         
-        # Full moon circle
-        draw.ellipse([x - moon_radius, y - moon_radius, x + moon_radius, y + moon_radius], fill=primary_color)
+        # Full moon circle with brighter color
+        enhanced_moon_color = tuple(min(255, int(c * 1.1)) for c in primary_color)
+        draw.ellipse([x - moon_radius, y - moon_radius, x + moon_radius, y + moon_radius], fill=enhanced_moon_color)
         
         # Create crescent by drawing shadow circle
-        shadow_offset = int(moon_radius * 0.4)
-        shadow_size = int(moon_radius * 0.8)
+        shadow_offset = int(moon_radius * 0.35)  # Adjusted for better crescent shape
+        shadow_size = int(moon_radius * 0.75)
         draw.ellipse([
             x - shadow_size + shadow_offset, y - shadow_size,
             x + shadow_size + shadow_offset, y + shadow_size
         ], fill=(0, 0, 0))  # Black shadow to create crescent
         
-        # Tactical stars around moon
+        # Enhanced tactical stars around moon - brighter and more visible
         star_positions = [
-            (x - int(20 * scale), y - int(15 * scale)),
-            (x + int(18 * scale), y - int(12 * scale)),
-            (x - int(16 * scale), y + int(18 * scale)),
-            (x + int(22 * scale), y + int(14 * scale)),
-            (x - int(25 * scale), y + int(8 * scale)),
-            (x + int(15 * scale), y + int(22 * scale))
+            (x - int(22 * scale), y - int(16 * scale)),
+            (x + int(20 * scale), y - int(14 * scale)),
+            (x - int(18 * scale), y + int(20 * scale)),
+            (x + int(24 * scale), y + int(16 * scale)),
+            (x - int(28 * scale), y + int(10 * scale)),
+            (x + int(17 * scale), y + int(24 * scale))
         ]
         
         for star_x, star_y in star_positions:
-            # Sharp 4-point military stars
-            star_size = int(3 * scale)
-            draw.line([star_x - star_size, star_y, star_x + star_size, star_y], fill=primary_color, width=int(3 * scale))
-            draw.line([star_x, star_y - star_size, star_x, star_y + star_size], fill=primary_color, width=int(3 * scale))
+            # Enhanced 4-point military stars with better visibility
+            star_size = int(4 * scale)  # Larger stars
+            enhanced_star_color = tuple(min(255, int(c * 1.15)) for c in primary_color)
+            
+            # Thicker star lines for better visibility
+            draw.line([star_x - star_size, star_y, star_x + star_size, star_y], fill=enhanced_star_color, width=int(4 * scale))
+            draw.line([star_x, star_y - star_size, star_x, star_y + star_size], fill=enhanced_star_color, width=int(4 * scale))
+            
+            # Add small glow around stars for extra visibility
+            mini_glow = int(2 * scale)
+            star_glow_color = tuple(int(c * 0.3) for c in enhanced_star_color)
+            draw.ellipse([star_x - mini_glow, star_y - mini_glow, star_x + mini_glow, star_y + mini_glow], fill=star_glow_color)
     
     async def generate_tactical_description(self, city: str, weather_data: Optional[Dict] = None) -> Dict:
         """Generate tactical descriptions using AI APIs"""
