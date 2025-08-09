@@ -115,9 +115,6 @@ class GiveawayView(ui.View):
             crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content")
             embeds.append(crew_embed)
             
-            # Get Discord Nitro artwork
-            nitro_artwork = await game_artwork_service.get_game_artwork('Discord Nitro')
-            
             # Discord Nitro embed
             nitro_embed = discord.Embed(
                 title="💎 Discord Nitro Subscriptions",
@@ -125,16 +122,11 @@ class GiveawayView(ui.View):
                 color=0x5865f2
             )
             
-            # Use artwork if available, otherwise use fallback
-            if nitro_artwork and nitro_artwork.get('header'):
-                nitro_embed.set_image(url=nitro_artwork['header'])
-            elif nitro_artwork and nitro_artwork.get('capsule'):
-                nitro_embed.set_image(url=nitro_artwork['capsule'])
-            else:
-                nitro_embed.set_image(url="https://i.ibb.co/392yqDXL/0dnitro.jpg")
+            # Set specific Discord Nitro image
+            nitro_embed.set_image(url="https://i.ibb.co/392yqDXL/0dnitro.jpg")
                 
             # Set specific Discord Nitro thumbnail
-            nitro_embed.set_thumbnail(url="https://i.ibb.co/jvMGGy5n/0nitroicon.png")
+            nitro_embed.set_thumbnail(url="https://i.ibb.co/tPwzKjJp/0nitroicon.png")
                 
             nitro_embed.add_field(
                 name="Nitro Benefits",
@@ -143,14 +135,11 @@ class GiveawayView(ui.View):
             )
             nitro_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/a/Sum0r4c)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/3PzV2nM)",
                 inline=False
             )
             nitro_embed.set_footer(text="CARTEL • Premium Discord experience for our members")
             embeds.append(nitro_embed)
-            
-            # Get Discord nameplate artwork
-            nameplate_artwork = await game_artwork_service.get_discord_nameplate_artwork()
             
             # Discord Profile Nameplates embed
             discord_nameplate_embed = discord.Embed(
@@ -159,14 +148,11 @@ class GiveawayView(ui.View):
                 color=0x5865f2
             )
             
-            # Use artwork if available, otherwise use fallback
-            if nameplate_artwork and nameplate_artwork.get('header'):
-                discord_nameplate_embed.set_image(url=nameplate_artwork['header'])
-            else:
-                discord_nameplate_embed.set_image(url="https://cdn.prod.website-files.com/5f9072399b2640f14d6a2bf4/6801703e88ed1f8cb5d6e459_(DMKT05-NP)Nameplates_BlogBanner_AB_FINAL_V1.png")
+            # Set specific Discord nameplate image
+            discord_nameplate_embed.set_image(url="https://i.ibb.co/ThYSfY3/0nameplates.jpg")
                 
             # Set specific Discord nameplate thumbnail
-            discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/5x2Nh8pb/0featureicon.webp")
+            discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/chLj56d0/0featureicon.webp")
                 
             discord_nameplate_embed.add_field(
                 name="Items Details",
@@ -175,7 +161,7 @@ class GiveawayView(ui.View):
             )
             discord_nameplate_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/a/Sum0r4c)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/7Xq2Q8Z)",
                 inline=False
             )
             discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
