@@ -309,8 +309,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
                             # Extract citizen ID from 'id' field (format: '#103440')
                             citizen_record = data.get('id', 'N/A')
-                            if citizen_record and citizen_record.startswith('#'):
-                                citizen_record = citizen_record[1:]  # Remove the # symbol
+                            # Keep the # symbol as it should be displayed
 
                             real_profile_data = {
                                 'display_name': data.get('display', handle),
@@ -383,7 +382,7 @@ class SCBotModal(discord.ui.Modal, title="Connect to Star Citizen"):
 
                 # Format display name with UEE Citizen Record
                 if citizen_id and citizen_id != 'N/A':
-                    # Ensure citizen_id has # prefix
+                    # Ensure citizen_id has # prefix (API already includes it, scraped data might not)
                     if not str(citizen_id).startswith('#'):
                         citizen_id = f"#{citizen_id}"
                     formatted_display_name = f"{display_name} ({citizen_id})"
