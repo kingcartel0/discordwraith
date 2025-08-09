@@ -63,16 +63,11 @@ class GiveawayView(ui.View):
                 color=0xff6600
             )
             
-            # Use artwork if available, otherwise use fallback
-            if bf6_artwork and bf6_artwork.get('header'):
-                bf6_embed.set_image(url=bf6_artwork['header'])
-            elif bf6_artwork and bf6_artwork.get('capsule'):
-                bf6_embed.set_image(url=bf6_artwork['capsule'])
-            else:
-                bf6_embed.set_image(url="https://cdn2.steamgriddb.com/grid/45713287ba01bb2c9dfa4a9c486e4cc9.png")
+            # Set specific Battlefield 6 image
+            bf6_embed.set_image(url="https://i.ibb.co/k2hb1tvL/0bf610best.jpg")
                 
-            # Set game icon as thumbnail - always set it
-            bf6_embed.set_thumbnail(url=bf6_artwork.get('icon', 'https://cdn.akamai.steamstatic.com/steam/apps/2807960/library_600x900.jpg') if bf6_artwork else 'https://cdn.akamai.steamstatic.com/steam/apps/2807960/library_600x900.jpg')
+            # Set specific Battlefield 6 thumbnail
+            bf6_embed.set_thumbnail(url="https://www.steamgriddb.com/icon/84639")
                 
             bf6_embed.add_field(
                 name="Game Details",
@@ -97,16 +92,11 @@ class GiveawayView(ui.View):
                 color=0x0066cc
             )
             
-            # Use artwork if available, otherwise use fallback
-            if crew_artwork and crew_artwork.get('header'):
-                crew_embed.set_image(url=crew_artwork['header'])
-            elif crew_artwork and crew_artwork.get('capsule'):
-                crew_embed.set_image(url=crew_artwork['capsule'])
-            else:
-                crew_embed.set_image(url="https://cdn2.steamgriddb.com/grid/66152740e66fc1ba650a4242c8ee59ce.jpg")
+            # Set specific Crew Motorfest image
+            crew_embed.set_image(url="https://i.ibb.co/XfkHtNkq/0-EDbanner.jpg")
                 
-            # Set game icon as thumbnail - always set it
-            crew_embed.set_thumbnail(url=crew_artwork.get('icon', 'https://cdn.akamai.steamstatic.com/steam/apps/2698940/library_600x900.jpg') if crew_artwork else 'https://cdn.akamai.steamstatic.com/steam/apps/2698940/library_600x900.jpg')
+            # Set specific Crew Motorfest thumbnail
+            crew_embed.set_thumbnail(url="https://i.ibb.co/d4RBn35P/0mficon.png")
                 
             crew_embed.add_field(
                 name="Game Details",
