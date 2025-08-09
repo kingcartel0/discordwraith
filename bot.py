@@ -96,7 +96,7 @@ class GiveawayView(EnhancedView):
             )
             bf6_embed.add_field(
                 name="📸 Giveaway Proof",
-                value="[View Steam Purchase Receipt](https://cdn2.steamgriddb.com/grid/45713287ba01bb2c9dfa4a9c486e4cc9.png)",
+                value="[View Steam Purchase Receipt](https://i.ibb.co/BfKqR4z/bf6-purchase-proof.png)",
                 inline=False
             )
 
@@ -134,7 +134,7 @@ class GiveawayView(EnhancedView):
             )
             crew_embed.add_field(
                 name="📸 Giveaway Proof",
-                value="[View Ubisoft Purchase Receipt](https://cdn2.steamgriddb.com/grid/66152740e66fc1ba650a4242c8ee59ce.jpg)",
+                value="[View Ubisoft Purchase Receipt](https://i.ibb.co/ZLq3VRs/crew-motorfest-purchase-proof.png)",
                 inline=False
             )
 
@@ -172,7 +172,7 @@ class GiveawayView(EnhancedView):
             )
             nitro_embed.add_field(
                 name="📸 Giveaway Proof", 
-                value="[View Discord Gift History](https://i.ibb.co/392yqDXL/0dnitro.jpg)",
+                value="[View Discord Gift History](https://i.ibb.co/VYp8Qq3/nitro-giveaway-proof.png)",
                 inline=False
             )
 
@@ -207,7 +207,7 @@ class GiveawayView(EnhancedView):
             )
             discord_nameplate_embed.add_field(
                 name="📸 Giveaway Proof",
-                value="[View Discord Store Purchase](https://cdn.prod.website-files.com/5f9072399b2640f14d6a2bf4/6801703e88ed1f8cb5d6e459_(DMKT05-NP)Nameplates_BlogBanner_AB_FINAL_V1.png)",
+                value="[View Discord Store Purchase](https://i.ibb.co/k2R9DtV/nameplate-purchase-proof.png)",
                 inline=False
             )
 
