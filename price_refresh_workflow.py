@@ -232,7 +232,7 @@ class PriceRefreshWorkflow:
         return symbols
     
     async def fetch_crypto_prices(self, symbols):
-        """Fetch cryptocurrency prices from CoinGecko API"""
+        """Fetch cryptocurrency prices from CoinGecko API with Binance fallback"""
         try:
             if not symbols:
                 return {}
@@ -265,12 +265,64 @@ class PriceRefreshWorkflow:
                     logger.info(f"✅ Fetched prices: {prices}")
                     return prices
                 else:
-                    logger.error(f"❌ API request failed with status {response.status}")
+                    logger.error(f"❌ CoinGecko API failed with status {response.status}, trying Binance fallback")
+                    return await self.fetch_crypto_prices_binance(symbols)
                     
         except Exception as e:
-            logger.error(f"❌ Price fetch error: {e}")
+            logger.error(f"❌ CoinGecko error: {e}, trying Binance fallback")
+            return await self.fetch_crypto_prices_binance(symbols)
         
         return {}
+    
+    async def fetch_crypto_prices_binance(self, symbols):
+        """Fetch cryptocurrency prices from Binance API as fallback"""
+        try:
+            if not symbols:
+                return {}
+            
+            # Binance symbol mapping
+            binance_symbols = {
+                'btc': 'BTCUSDT',
+                'eth': 'ETHUSDT',
+                'ltc': 'LTCUSDT',
+                'xmr': 'XMRUSDT',
+                'sol': 'SOLUSDT',
+                'ada': 'ADAUSDT',
+                'dot': 'DOTUSDT'
+            }
+            
+            prices = {}
+            await self.create_session()
+            
+            for symbol in symbols:
+                binance_symbol = binance_symbols.get(symbol.lower())
+                if not binance_symbol:
+                    continue
+                
+                url = f"https://api.binance.com/api/v3/ticker/24hr?symbol={binance_symbol}"
+                
+                try:
+                    async with self.session.get(url, timeout=aiohttp.ClientTimeout(total=5)) as response:
+                        if response.status == 200:
+                            data = await response.json()
+                            price = float(data['lastPrice'])
+                            prices[symbol] = price
+                            logger.info(f"✅ Binance price for {symbol}: ${price}")
+                        else:
+                            logger.warning(f"Binance API failed for {symbol}: {response.status}")
+                except Exception as e:
+                    logger.warning(f"Binance request failed for {symbol}: {e}")
+            
+            if prices:
+                logger.info(f"✅ Binance fallback successful: {prices}")
+            else:
+                logger.error(f"❌ Binance fallback failed for all symbols")
+            
+            return prices
+            
+        except Exception as e:
+            logger.error(f"❌ Binance fallback error: {e}")
+            return {}
     
     async def update_server_name(self, client, guild_id, template, prices):
         """Update Discord server name with current prices"""
