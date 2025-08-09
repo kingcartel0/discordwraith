@@ -49,54 +49,59 @@ class ServerSplashRotator:
         # Splash background images provided
         self.splash_images = [
             {
-                'url': 'https://i.imgur.com/Fu2sh7O.jpeg',
-                'title': 'Splash Background 1',
-                'description': 'First splash background image'
+                'url': 'https://i.ibb.co/pV54pLW/0crabrawq.jpg',
+                'title': 'Crab Raw Background 1',
+                'description': 'First crab raw splash background'
             },
             {
-                'url': 'https://i.imgur.com/SKrpVue.jpeg',
-                'title': 'Splash Background 2',
-                'description': 'Second splash background image'
+                'url': 'https://i.ibb.co/93wY5qMk/0crabrawq2.jpg',
+                'title': 'Crab Raw Background 2',
+                'description': 'Second crab raw splash background'
             },
             {
-                'url': 'https://i.imgur.com/9SRI5fP.jpeg',
-                'title': 'Splash Background 3',
-                'description': 'Third splash background image'
+                'url': 'https://i.ibb.co/LDK3Wf6w/0crabrawq3.jpg',
+                'title': 'Crab Raw Background 3',
+                'description': 'Third crab raw splash background'
             },
             {
-                'url': 'https://i.imgur.com/pR5hpwY.jpeg',
-                'title': 'Splash Background 4',
-                'description': 'Fourth splash background image'
+                'url': 'https://i.ibb.co/ZpDnJCqJ/0crabrawq4.jpg',
+                'title': 'Crab Raw Background 4',
+                'description': 'Fourth crab raw splash background'
             },
             {
-                'url': 'https://i.imgur.com/DHaLIyL.jpeg',
-                'title': 'Splash Background 5',
-                'description': 'Fifth splash background image'
+                'url': 'https://i.ibb.co/0RbgX3HX/0crabrawq4.jpg',
+                'title': 'Crab Raw Background 5',
+                'description': 'Fifth crab raw splash background'
             },
             {
-                'url': 'https://i.imgur.com/z0i3lb1.jpeg',
-                'title': 'Splash Background 6',
-                'description': 'Sixth splash background image'
+                'url': 'https://i.ibb.co/VYk2LSHJ/0crabrawq5.jpg',
+                'title': 'Crab Raw Background 6',
+                'description': 'Sixth crab raw splash background'
             },
             {
-                'url': 'https://i.imgur.com/eBSN7yd.jpeg',
-                'title': 'Splash Background 7',
-                'description': 'Seventh splash background image'
+                'url': 'https://i.ibb.co/PsTjmjwY/0crabrawq6.jpg',
+                'title': 'Crab Raw Background 7',
+                'description': 'Seventh crab raw splash background'
             },
             {
-                'url': 'https://i.imgur.com/nMZwNAu.jpeg',
-                'title': 'Splash Background 8',
-                'description': 'Eighth splash background image'
+                'url': 'https://i.ibb.co/kpXPT2J/0crabrawq7.jpg',
+                'title': 'Crab Raw Background 8',
+                'description': 'Eighth crab raw splash background'
             },
             {
-                'url': 'https://i.imgur.com/P6HoGrZ.jpeg',
-                'title': 'Splash Background 9',
-                'description': 'Ninth splash background image'
+                'url': 'https://i.ibb.co/1fCh003C/0crabrawq8.jpg',
+                'title': 'Crab Raw Background 9',
+                'description': 'Ninth crab raw splash background'
             },
             {
-                'url': 'https://i.imgur.com/2S74gdo.jpeg',
-                'title': 'Splash Background 10',
-                'description': 'Tenth splash background image'
+                'url': 'https://i.ibb.co/MyWZCqL5/0crabrawq9.jpg',
+                'title': 'Crab Raw Background 10',
+                'description': 'Tenth crab raw splash background'
+            },
+            {
+                'url': 'https://i.ibb.co/KcrN20L3/0crabrawq10.jpg',
+                'title': 'Crab Raw Background 11',
+                'description': 'Eleventh crab raw splash background'
             }
         ]
         
