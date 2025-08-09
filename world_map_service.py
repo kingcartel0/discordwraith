@@ -7,7 +7,7 @@ import logging
 from datetime import datetime, timezone
 import aiohttp
 import psycopg2
-from utils.world_map_generator import WorldMapGenerator
+from utils.crystal_clear_world_map import CrystalClearWorldMapGenerator
 from dotenv import load_dotenv
 import base64
 
@@ -26,7 +26,7 @@ class WorldMapService:
         self.database_url = os.getenv('DATABASE_URL')
         self.guild_id = 872042429472178208
         self.channel_id = 1373451738379583529  # City monitor channel
-        self.world_map_generator = WorldMapGenerator()
+        self.world_map_generator = CrystalClearWorldMapGenerator()
         self.cache = {}  # Cache generated maps
         
         # Cities list - matches city monitor
@@ -103,9 +103,18 @@ class WorldMapService:
                 logger.info(f"📸 Using cached world map for {city_name} ({'day' if is_daytime else 'night'})")
                 return self.cache[cache_key]
             
-            # Generate new map
-            logger.info(f"🗺️ Generating world map for {city_name} ({'day' if is_daytime else 'night'})")
-            map_data = self.world_map_generator.create_world_map(city_name, is_daytime)
+            # Generate new map with AI enhancement
+            logger.info(f"🗺️ Generating crystal-clear AI-enhanced world map for {city_name} ({'day' if is_daytime else 'night'})")
+            import asyncio
+            try:
+                loop = asyncio.get_event_loop()
+            except RuntimeError:
+                loop = asyncio.new_event_loop()
+                asyncio.set_event_loop(loop)
+            
+            map_data = loop.run_until_complete(
+                self.world_map_generator.create_world_map(city_name, is_daytime, None)
+            )
             
             if map_data:
                 # Cache the result (limit cache size)

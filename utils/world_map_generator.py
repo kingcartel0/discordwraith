@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 
+# Import the new crystal-clear implementation
+from .crystal_clear_world_map import WorldMapGenerator
+
+# Keep the old implementation as backup
 import io
 import math
 from PIL import Image, ImageDraw
@@ -8,7 +12,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-class WorldMapGenerator:
+class BasicWorldMapGenerator:
     """Generate clean minimalist world maps with city highlighting based on day/night"""
     
     def __init__(self):
@@ -60,7 +64,7 @@ class WorldMapGenerator:
         
         return x, y
     
-    def draw_simple_continents(self, draw: ImageDraw.Draw):
+    def draw_simple_continents(self, draw):
         """Draw simplified continent shapes instead of complex country borders"""
         # Use simple ellipses and rectangles to represent continents
         
