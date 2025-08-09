@@ -55,7 +55,7 @@ class HelperGGParentIntegration:
             rsi_integration = {
                 'name': 'ticket_rsi_lookup',
                 'description': 'RSI profile lookup for ticket creator',
-                'endpoint': 'https://robertsspaceindustries.com/citizens/{rsi_handle}',
+                'endpoint': 'https://api.starcitizen-api.com/{version}/live/user/{rsi_handle}',
                 'method': 'GET',
                 'headers': {
                     'User-Agent': 'CARTEL-Ticket-System/1.0'
@@ -88,26 +88,27 @@ class HelperGGParentIntegration:
             social_integration = {
                 'name': 'ticket_social_scan',
                 'description': 'Social media profile scan for ticket verification',
-                'endpoint': 'https://api.social-scanner.com/v1/profile/{discord_id}',
-                'method': 'POST',
+                'endpoint': 'https://discord.com/api/v10/users/{discord_id}',
+                'method': 'GET',
                 'headers': {
-                    'Content-Type': 'application/json',
-                    'Authorization': 'Bearer {api_token}'
+                    'Authorization': 'Bot {discord_bot_token}',
+                    'Content-Type': 'application/json'
                 },
                 'variables': [
                     'discord_id',
-                    'twitter_username',
-                    'twitter_verified',
-                    'twitter_followers',
-                    'instagram_username',
-                    'instagram_verified',
-                    'youtube_channel',
-                    'twitch_username',
-                    'social_verification_score',
-                    'risk_indicators',
-                    'authenticity_rating',
-                    'account_age_days',
-                    'suspicious_activity'
+                    'username',
+                    'display_name',
+                    'avatar',
+                    'banner',
+                    'accent_color',
+                    'bot',
+                    'system',
+                    'mfa_enabled',
+                    'verified',
+                    'email',
+                    'flags',
+                    'premium_type',
+                    'public_flags'
                 ]
             }
             
@@ -123,22 +124,26 @@ class HelperGGParentIntegration:
             cross_ref_integration = {
                 'name': 'ticket_cross_verification',
                 'description': 'Cross-platform verification for premium ticket handling',
-                'endpoint': 'https://api.verification-service.com/v1/cross-check',
-                'method': 'POST',
+                'endpoint': 'https://discord.com/api/v10/guilds/{guild_id}/members/{discord_id}',
+                'method': 'GET',
                 'headers': {
+                    'Authorization': 'Bot {discord_bot_token}',
                     'Content-Type': 'application/json'
                 },
                 'variables': [
                     'discord_id',
-                    'rsi_handle',
-                    'verification_confidence',
-                    'identity_consistency',
-                    'fraud_probability',
-                    'trust_score',
-                    'verification_badges',
-                    'platform_matches',
-                    'inconsistencies_found',
-                    'recommendation'
+                    'guild_id',
+                    'nick',
+                    'avatar',
+                    'roles',
+                    'joined_at',
+                    'premium_since',
+                    'deaf',
+                    'mute',
+                    'flags',
+                    'pending',
+                    'permissions',
+                    'communication_disabled_until'
                 ]
             }
             
@@ -395,6 +400,38 @@ This user qualifies for premium support. Please prioritize this ticket.
         }
         
         return templates
+    
+    async def create_custom_external_integration(self, name: str, endpoint: str, method: str = "GET", 
+                                                  headers: Dict[str, str] = None, variables: List[str] = None) -> Dict[str, Any]:
+        """
+        Create a custom external API integration for Helper.gg tickets
+        This allows you to integrate any external API endpoint
+        """
+        try:
+            session = await self.get_session()
+            
+            custom_integration = {
+                'name': name,
+                'description': f'Custom external API integration: {name}',
+                'endpoint': endpoint,
+                'method': method.upper(),
+                'headers': headers or {'Content-Type': 'application/json'},
+                'variables': variables or ['response_data', 'status_code', 'timestamp']
+            }
+            
+            url = f"{self.helper_gg_panel}/api/integrations"
+            async with session.post(url, json=custom_integration) as response:
+                if response.status == 200:
+                    result = await response.json()
+                    logger.info(f"✅ Created custom external integration: {name}")
+                    return {'success': True, 'integration': result}
+                else:
+                    logger.error(f"Failed to create integration {name}: HTTP {response.status}")
+                    return {'success': False, 'error': f'HTTP {response.status}'}
+                    
+        except Exception as e:
+            logger.error(f"Error creating custom integration {name}: {e}")
+            return {'success': False, 'error': str(e)}
     
     async def test_integration_variables(self, integration_name: str, test_data: Dict[str, Any]) -> Dict[str, Any]:
         """
