@@ -11,6 +11,10 @@ import aiohttp
 import logging
 from datetime import datetime, timezone
 import json
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

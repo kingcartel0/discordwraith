@@ -15,6 +15,10 @@ from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Set, Optional
 import logging
 import base64
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

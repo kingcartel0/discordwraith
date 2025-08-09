@@ -16,6 +16,10 @@ from datetime import datetime, timezone
 from bs4 import BeautifulSoup
 from typing import List, Dict, Optional
 import re
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
