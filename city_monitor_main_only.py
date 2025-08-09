@@ -16,13 +16,18 @@ from dotenv import load_dotenv
 import sys
 import os
 
-# Import world map generator from utils
+# Import crystal-clear world map generator from utils
 try:
     sys.path.append(os.path.dirname(__file__))
-    from utils.world_map_generator import WorldMapGenerator
+    from utils.crystal_clear_world_map import CrystalClearWorldMapGenerator
+    WorldMapGenerator = CrystalClearWorldMapGenerator
 except ImportError:
-    # Fallback if import fails
-    WorldMapGenerator = None
+    # Fallback to basic implementation
+    try:
+        from utils.world_map_generator import BasicWorldMapGenerator
+        WorldMapGenerator = BasicWorldMapGenerator
+    except ImportError:
+        WorldMapGenerator = None
 
 # Load environment variables
 load_dotenv()

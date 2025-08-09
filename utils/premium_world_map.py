@@ -17,6 +17,18 @@ try:
 except ImportError:
     GEMINI_AVAILABLE = False
 
+try:
+    import anthropic
+    ANTHROPIC_AVAILABLE = True
+except ImportError:
+    ANTHROPIC_AVAILABLE = False
+
+try:
+    import together
+    TOGETHER_AVAILABLE = True
+except ImportError:
+    TOGETHER_AVAILABLE = False
+
 logger = logging.getLogger(__name__)
 
 class PremiumWorldMapGenerator:
@@ -92,6 +104,27 @@ class PremiumWorldMapGenerator:
                     logger.info("✨ Gemini client ready")
         except Exception as e:
             logger.debug(f"Gemini unavailable: {e}")
+        
+        # Anthropic
+        try:
+            if ANTHROPIC_AVAILABLE:
+                api_key = os.getenv('ANTHROPIC_API_KEY')
+                if api_key:
+                    self.ai_clients['anthropic'] = anthropic.Anthropic(api_key=api_key)
+                    logger.info("✨ Anthropic client ready")
+        except Exception as e:
+            logger.debug(f"Anthropic unavailable: {e}")
+        
+        # Together AI
+        try:
+            if TOGETHER_AVAILABLE:
+                api_key = os.getenv('TOGETHER_API_KEY')
+                if api_key:
+                    together.api_key = api_key
+                    self.ai_clients['together'] = together
+                    logger.info("✨ Together AI client ready")
+        except Exception as e:
+            logger.debug(f"Together AI unavailable: {e}")
     
     def _define_premium_continents(self) -> Dict:
         """Define beautifully shaped continents with smooth, realistic outlines"""
@@ -201,32 +234,67 @@ class PremiumWorldMapGenerator:
                 ], fill=dot_color)
     
     async def generate_ai_insights(self, city: str, weather_data: Optional[Dict] = None) -> Dict:
-        """Generate beautiful AI insights without any text rendering issues"""
+        """Generate beautiful AI insights using all available AI APIs for maximum quality"""
         
         insights = {
             'description': f"Monitoring {city}",
             'recommendation': "Continue global observation",
-            'mood': "serene" if weather_data and weather_data.get('temperature', 20) > 15 else "cool"
+            'mood': "serene" if weather_data and weather_data.get('temperature', 20) > 15 else "cool",
+            'ai_sources': []
         }
         
-        # Only use AI if available and reliable
-        if 'openai' in self.ai_clients and weather_data:
+        if not weather_data:
+            return insights
+            
+        base_prompt = f"Describe {city}'s current atmosphere in exactly 2-3 poetic words. Weather: {weather_data.get('description', 'clear')}, {weather_data.get('temperature', 20)}°C"
+        
+        # Try OpenAI first (most reliable)
+        if 'openai' in self.ai_clients:
             try:
-                prompt = f"Describe {city}'s atmosphere in exactly 3 words. Weather: {weather_data.get('description', 'clear')}"
-                
                 response = self.ai_clients['openai'].chat.completions.create(
                     model="gpt-4o",
-                    messages=[{"role": "user", "content": prompt}],
-                    max_tokens=10,
-                    temperature=0.3
+                    messages=[{"role": "user", "content": base_prompt}],
+                    max_tokens=15,
+                    temperature=0.4
                 )
-                
                 ai_desc = response.choices[0].message.content.strip()
-                if len(ai_desc.split()) <= 3:  # Ensure it's clean
+                if len(ai_desc.split()) <= 3:
                     insights['description'] = ai_desc
-                    
+                    insights['ai_sources'].append('OpenAI')
+                    logger.info(f"🎨 OpenAI enhanced: {ai_desc}")
             except Exception as e:
-                logger.debug(f"AI insight generation skipped: {e}")
+                logger.debug(f"OpenAI insight failed: {e}")
+        
+        # Try Anthropic for additional enhancement
+        if 'anthropic' in self.ai_clients and len(insights['ai_sources']) == 0:
+            try:
+                response = self.ai_clients['anthropic'].messages.create(
+                    model="claude-3-sonnet-20240229",
+                    max_tokens=15,
+                    messages=[{"role": "user", "content": base_prompt}]
+                )
+                ai_desc = response.content[0].text.strip()
+                if len(ai_desc.split()) <= 3:
+                    insights['description'] = ai_desc
+                    insights['ai_sources'].append('Anthropic')
+                    logger.info(f"🎨 Anthropic enhanced: {ai_desc}")
+            except Exception as e:
+                logger.debug(f"Anthropic insight failed: {e}")
+        
+        # Try Gemini as backup
+        if 'gemini' in self.ai_clients and len(insights['ai_sources']) == 0:
+            try:
+                response = self.ai_clients['gemini'].models.generate_content(
+                    model='models/gemini-pro',
+                    contents=base_prompt
+                )
+                ai_desc = response.text.strip()
+                if len(ai_desc.split()) <= 3:
+                    insights['description'] = ai_desc
+                    insights['ai_sources'].append('Gemini')
+                    logger.info(f"🎨 Gemini enhanced: {ai_desc}")
+            except Exception as e:
+                logger.debug(f"Gemini insight failed: {e}")
         
         return insights
     
