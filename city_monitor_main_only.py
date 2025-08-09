@@ -500,8 +500,7 @@ class MainCityMonitor:
             else:
                 logger.warning("❌ No server icon found")
 
-            # Generate and attach world map if available
-            gif_file = None
+            # Generate and save world map if available
             if self.world_map_generator:
                 try:
                     # Determine if it's daytime based on local hour
@@ -510,19 +509,35 @@ class MainCityMonitor:
                     # Generate world map
                     map_data = self.world_map_generator.create_world_map(city['name'], is_daytime)
                     if map_data:
-                        # Create file for Discord attachment
-                        map_file = io.BytesIO(map_data)
-                        map_file.seek(0)
-                        gif_file = discord.File(map_file, filename=f"world_map_{city['name'].lower().replace(' ', '_')}.png")
-                        embed.set_image(url=f"attachment://world_map_{city['name'].lower().replace(' ', '_')}.png")
-                        logger.info(f"✅ Generated world map for {city['name']} ({'day' if is_daytime else 'night'})")
+                        # Save world map to public directory for web serving
+                        import os
+                        os.makedirs('public/maps', exist_ok=True)
+                        map_filename = f"current_world_map.png"
+                        map_path = f"public/maps/{map_filename}"
+                        
+                        with open(map_path, 'wb') as f:
+                            f.write(map_data)
+                        
+                        # Use web server URL for the image
+                        base_url = os.getenv('REPLIT_URL', 'https://your-repl-url.replit.app')
+                        if base_url == 'https://your-repl-url.replit.app':
+                            # Try to construct from environment
+                            repl_id = os.getenv('REPL_ID', '')
+                            repl_owner = os.getenv('REPL_OWNER', '')
+                            if repl_id and repl_owner:
+                                base_url = f"https://{repl_id}.{repl_owner}.repl.co"
+                            else:
+                                base_url = "http://localhost:5000"  # Fallback for local development
+                        
+                        map_url = f"{base_url}/maps/{map_filename}?t={int(datetime.now().timestamp())}"
+                        embed.set_image(url=map_url)
+                        logger.info(f"✅ Generated world map for {city['name']} ({'day' if is_daytime else 'night'}) at {map_url}")
                     else:
                         logger.warning(f"❌ Failed to generate world map for {city['name']}")
                 except Exception as e:
                     logger.error(f"❌ Error generating world map: {e}")
-            
-            if not gif_file:
-                logger.info(f"✅ City embed created for {city['name']} (no world map)")
+            else:
+                logger.info(f"✅ City embed created for {city['name']} (no world map generator)")
 
             # Footer without Unix timestamp
             city_number = self.current_city_index + 1

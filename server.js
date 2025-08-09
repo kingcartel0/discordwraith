@@ -8,6 +8,14 @@ const port = process.env.PORT || 5000;
 app.use(express.json());
 app.use(express.static('public'));
 
+// Serve world maps with proper headers
+app.use('/maps', express.static('public/maps', {
+    setHeaders: (res, path) => {
+        res.set('Cache-Control', 'public, max-age=60'); // Cache for 1 minute
+        res.set('Access-Control-Allow-Origin', '*');
+    }
+}));
+
 // Basic route
 app.get('/', (req, res) => {
     res.send('Discord Bot Server Running');
