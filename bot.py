@@ -54,12 +54,12 @@ class GiveawayView(EnhancedView):
             # Overview embed
             overview_embed = discord.Embed(
                 title="🎁 Recent Community Giveaways",
-                description="We've given away **$319.91** worth of prizes to our community members!",
+                description="We've given away **$329.89** worth of prizes to our community members!",
                 color=0x7289da
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 6 subscriptions worth $59.94\n• Discord Nameplates: 2 exclusive items",
+                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 6 subscriptions worth $59.94\n• Discord Nameplates: 2 exclusive items worth $9.98",
                 inline=False
             )
             overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
@@ -187,7 +187,7 @@ class GiveawayView(EnhancedView):
             # Discord Profile Nameplates embed
             discord_nameplate_embed = discord.Embed(
                 title="🎭 Discord Profile Nameplates",
-                description="**2x exclusive Discord nameplates given away**\nCustomizable name displays for your Discord profile",
+                description="**2x exclusive Discord nameplates given away ($9.98 total value)**\nCustomizable name displays for your Discord profile",
                 color=0x5865f2
             )
             
@@ -202,7 +202,7 @@ class GiveawayView(EnhancedView):
                 
             discord_nameplate_embed.add_field(
                 name="Items Details",
-                value="• 2x Discord Profile Nameplates\n• Customizable username displays\n• Premium Discord cosmetic items",
+                value="• 1x Bonsai Nameplate ($4.99)\n• 1x Starfall Tides Nameplate ($4.99)\n• Premium Discord cosmetic items",
                 inline=False
             )
             discord_nameplate_embed.add_field(
