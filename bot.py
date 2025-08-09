@@ -469,7 +469,7 @@ class GiveawayView(EnhancedView):
             nitro_embed.set_image(url="https://i.ibb.co/392yqDXL/0dnitro.jpg")
                 
             # Set specific Discord Nitro thumbnail  
-            nitro_embed.set_thumbnail(url="https://images.seeklogo.com/logo-png/48/1/discord-nitro-logo-png_seeklogo-480637.png")
+            nitro_embed.set_thumbnail(url="https://i.ibb.co/tPwzKjJp/0nitroicon.png")
                 
             nitro_embed.add_field(
                 name="Nitro Benefits",
@@ -495,7 +495,7 @@ class GiveawayView(EnhancedView):
             discord_nameplate_embed.set_image(url="https://i.ibb.co/ThYSfY3/0nameplates.jpg")
                 
             # Set specific Discord nameplate thumbnail
-            discord_nameplate_embed.set_thumbnail(url="https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/67ac9b4644222140ae614b06_Wordmark.svg")
+            discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/chLj56d0/0featureicon.webp")
                 
             discord_nameplate_embed.add_field(
                 name="Items Details",
