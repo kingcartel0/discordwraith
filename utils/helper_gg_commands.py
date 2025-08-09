@@ -342,6 +342,91 @@ class HelperGGCommands:
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
     
+    @app_commands.command(name="create_external_integration", description="Create custom external API integration for Helper.gg")
+    @app_commands.describe(
+        name="Name for the integration",
+        endpoint="External API endpoint URL (use {variable_name} for dynamic values)",
+        method="HTTP method (GET or POST)",
+        api_key="Optional API key for authentication"
+    )
+    @app_commands.choices(method=[
+        app_commands.Choice(name="GET", value="GET"),
+        app_commands.Choice(name="POST", value="POST")
+    ])
+    async def create_external_integration(self, interaction: discord.Interaction, name: str, 
+                                        endpoint: str, method: str = "GET", api_key: str = None):
+        """Create a custom external API integration for Helper.gg tickets"""
+        try:
+            await interaction.response.defer(ephemeral=True)
+            
+            # Setup headers
+            headers = {'Content-Type': 'application/json'}
+            if api_key:
+                headers['Authorization'] = f'Bearer {api_key}'
+            
+            # Create the integration
+            result = await self.helper_gg.create_custom_external_integration(
+                name=name,
+                endpoint=endpoint,
+                method=method,
+                headers=headers,
+                variables=['api_response', 'status_code', 'data', 'timestamp']
+            )
+            
+            if result.get('success'):
+                embed = discord.Embed(
+                    title="✅ External Integration Created",
+                    description=f"Successfully created external API integration: **{name}**",
+                    color=0x00ff00
+                )
+                
+                embed.add_field(
+                    name="🔗 Integration Details",
+                    value=f"**Name:** {name}\n"
+                          f"**Endpoint:** {endpoint}\n"
+                          f"**Method:** {method}\n"
+                          f"**Authentication:** {'✅ API Key Set' if api_key else '❌ No Auth'}",
+                    inline=False
+                )
+                
+                embed.add_field(
+                    name="📝 Next Steps",
+                    value="1. Go to Helper.gg panel → Integrations\n"
+                          "2. Configure your ticket embeds to use this integration\n"
+                          "3. Use variables like `{api_response}` in your embeds\n"
+                          "4. Test with a ticket to verify data collection",
+                    inline=False
+                )
+                
+                embed.add_field(
+                    name="💡 Usage Example",
+                    value=f"In Helper.gg embed field:\n"
+                          f"```json\n"
+                          f'{{\n'
+                          f'  "name": "API Data",\n'
+                          f'  "value": "Response: {{api_response}}\\nStatus: {{status_code}}"\n'
+                          f'}}\n```',
+                    inline=False
+                )
+                
+            else:
+                embed = discord.Embed(
+                    title="❌ Integration Creation Failed",
+                    description=f"Error: {result.get('error', 'Unknown error')}",
+                    color=0xff0000
+                )
+            
+            await interaction.followup.send(embed=embed, ephemeral=True)
+            
+        except Exception as e:
+            logger.error(f"Error creating external integration: {e}")
+            embed = discord.Embed(
+                title="❌ Creation Error",
+                description=f"Failed to create external integration: {str(e)}",
+                color=0xff0000
+            )
+            await interaction.followup.send(embed=embed, ephemeral=True)
+    
     @app_commands.command(name="integration_guide", description="Get complete Helper.gg + Parent.gg setup guide")
     async def get_integration_guide(self, interaction: discord.Interaction):
         """Get comprehensive setup guide for Helper.gg + Parent.gg integration"""
@@ -460,6 +545,7 @@ async def setup_helper_gg_commands(bot):
     bot.tree.add_command(commands_instance.get_ticket_templates)
     bot.tree.add_command(commands_instance.get_ticket_messages)
     bot.tree.add_command(commands_instance.test_ticket_data)
+    bot.tree.add_command(commands_instance.create_external_integration)
     bot.tree.add_command(commands_instance.get_integration_guide)
     
     logger.info("✅ Added Helper.gg + Parent.gg integration commands to bot")
