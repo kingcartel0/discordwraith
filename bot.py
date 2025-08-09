@@ -492,7 +492,7 @@ class GiveawayView(EnhancedView):
             )
             
             # Set specific Discord nameplate image
-            discord_nameplate_embed.set_image(url="https://i.ibb.co/ThYSfY3/0nameplates.jpg")
+            discord_nameplate_embed.set_image(url="https://i.ibb.co/5gTFtxtg/0gang.png")
                 
             # Set specific Discord nameplate thumbnail
             discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/chLj56d0/0featureicon.webp")
