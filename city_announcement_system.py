@@ -129,6 +129,9 @@ class GiveawayView(ui.View):
             else:
                 nitro_embed.set_image(url="https://i.ibb.co/392yqDXL/0dnitro.jpg")
                 
+            # Set specific Discord Nitro thumbnail
+            nitro_embed.set_thumbnail(url="https://i.ibb.co/jvMGGy5n/0nitroicon.png")
+                
             nitro_embed.add_field(
                 name="Nitro Benefits",
                 value="• Higher quality screen sharing\n• Custom emoji anywhere\n• Larger file uploads (100MB)\n• HD video streaming\n• Server boosting perks",
@@ -157,6 +160,9 @@ class GiveawayView(ui.View):
                 discord_nameplate_embed.set_image(url=nameplate_artwork['header'])
             else:
                 discord_nameplate_embed.set_image(url="https://cdn.prod.website-files.com/5f9072399b2640f14d6a2bf4/6801703e88ed1f8cb5d6e459_(DMKT05-NP)Nameplates_BlogBanner_AB_FINAL_V1.png")
+                
+            # Set specific Discord nameplate thumbnail
+            discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/5x2Nh8pb/0featureicon.webp")
                 
             discord_nameplate_embed.add_field(
                 name="Items Details",
