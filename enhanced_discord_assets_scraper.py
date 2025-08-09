@@ -1,3 +1,4 @@
+
 import requests
 import aiohttp
 import asyncio
@@ -25,6 +26,7 @@ class EnhancedDiscordAssetsScraper:
             'decorations': [],
             'profile_effects': [],
             'badges': [],
+            'themes': [],
             'example_images': []
         }
 
@@ -37,34 +39,60 @@ class EnhancedDiscordAssetsScraper:
         if self.session:
             await self.session.close()
 
-    async def scrape_discord_media_sources(self):
-        """Scrape Discord's official media and documentation for authentic assets"""
+    async def scrape_comprehensive_discord_sources(self):
+        """Scrape comprehensive Discord sources for all collectibles"""
         
         sources = [
-            # Discord branding and press kit
+            # Official Discord sources
             {
                 'url': 'https://discord.com/branding',
                 'type': 'branding'
             },
-            # Discord blog posts about features
             {
                 'url': 'https://discord.com/blog',
                 'type': 'blog'
             },
-            # Discord newsroom
             {
-                'url': 'https://discord.com/company',
-                'type': 'company'
+                'url': 'https://discord.com/nitro',
+                'type': 'nitro'
             },
-            # Discord developer documentation
+            {
+                'url': 'https://support.discord.com/hc/en-us/categories/200404378-Server-Setup',
+                'type': 'support_setup'
+            },
+            {
+                'url': 'https://support.discord.com/hc/en-us/articles/13410113109911-Avatar-Decorations',
+                'type': 'avatar_decorations_help'
+            },
+            {
+                'url': 'https://support.discord.com/hc/en-us/articles/4403205878423-Nitro-Subscriptions',
+                'type': 'nitro_help'
+            },
+            # Specific nameplate and effect searches
+            {
+                'url': 'https://discord.com/blog/server-shop',
+                'type': 'server_shop'
+            },
+            {
+                'url': 'https://discord.com/blog/avatar-decorations-disxcore',
+                'type': 'avatar_decorations'
+            },
+            {
+                'url': 'https://discord.com/blog/profile-themes-remixes',
+                'type': 'profile_themes'
+            },
+            {
+                'url': 'https://discord.com/blog/worthy-of-a-plaque-nameplates-land-in-the-shop',
+                'type': 'nameplates_blog'
+            },
+            # Discord developer and community resources
             {
                 'url': 'https://discord.com/developers/docs',
                 'type': 'developer_docs'
             },
-            # Discord help center
             {
-                'url': 'https://support.discord.com',
-                'type': 'support'
+                'url': 'https://discord.com/developers/docs/resources/user',
+                'type': 'user_resources'
             }
         ]
 
@@ -91,7 +119,7 @@ class EnhancedDiscordAssetsScraper:
                     soup = BeautifulSoup(html_content, 'html.parser')
                     
                     # Extract clean text
-                    clean_text = trafilatura.extract(html_content)
+                    clean_text = trafilatura.extract(html_content) or ""
                     
                     # Find all images
                     images = self.extract_discord_images(soup, url)
@@ -123,11 +151,14 @@ class EnhancedDiscordAssetsScraper:
             }
 
     def extract_discord_images(self, soup, base_url):
-        """Extract Discord-related images"""
+        """Extract Discord-related images with enhanced categorization"""
         images = []
         
-        # Find all img tags
+        # Find all img tags and background images
         img_tags = soup.find_all('img')
+        
+        # Also search for CSS background images
+        style_tags = soup.find_all(['div', 'span', 'section'], style=True)
         
         for img in img_tags:
             src = img.get('src', '')
@@ -138,19 +169,13 @@ class EnhancedDiscordAssetsScraper:
             if src and not src.startswith('http'):
                 src = urljoin(base_url, src)
             
-            # Check if image might be relevant
-            relevant_keywords = [
-                'nameplate', 'decoration', 'avatar', 'profile', 'badge', 
-                'collectible', 'nitro', 'premium', 'effect', 'frame',
-                'discord', 'user', 'customization'
-            ]
-            
-            if src and any(keyword in (src + alt + title).lower() for keyword in relevant_keywords):
+            if src and self.is_relevant_discord_asset(src, alt, title):
                 image_info = {
                     'url': src,
                     'alt': alt,
                     'title': title,
-                    'type': self.categorize_image(src, alt, title)
+                    'type': self.categorize_image(src, alt, title),
+                    'source': base_url
                 }
                 images.append(image_info)
                 
@@ -159,20 +184,80 @@ class EnhancedDiscordAssetsScraper:
                 if img_type in self.found_assets:
                     self.found_assets[img_type].append(image_info)
         
+        # Check for background images in style attributes
+        for element in style_tags:
+            style = element.get('style', '')
+            bg_matches = re.findall(r'background(?:-image)?:\s*url\([\'"]?([^\'")]+)[\'"]?\)', style)
+            for bg_url in bg_matches:
+                if not bg_url.startswith('http'):
+                    bg_url = urljoin(base_url, bg_url)
+                
+                if self.is_relevant_discord_asset(bg_url, '', ''):
+                    image_info = {
+                        'url': bg_url,
+                        'alt': '',
+                        'title': '',
+                        'type': self.categorize_image(bg_url, '', ''),
+                        'source': base_url
+                    }
+                    images.append(image_info)
+                    
+                    img_type = image_info['type']
+                    if img_type in self.found_assets:
+                        self.found_assets[img_type].append(image_info)
+        
         return images
 
-    def categorize_image(self, src, alt, title):
-        """Categorize image based on URL and description"""
+    def is_relevant_discord_asset(self, src, alt, title):
+        """Enhanced relevance checking for Discord assets"""
         combined_text = (src + alt + title).lower()
         
-        if any(word in combined_text for word in ['nameplate', 'name-plate']):
+        # Key Discord asset indicators
+        discord_indicators = [
+            'nameplate', 'name-plate', 'decoration', 'avatar-decoration',
+            'profile-effect', 'profile_effect', 'badge', 'nitro', 'premium',
+            'collectible', 'customization', 'theme', 'shop', 'discord',
+            'effect', 'frame', 'border', 'glow', 'sparkle', 'animated'
+        ]
+        
+        # Discord CDN URLs are always relevant
+        discord_domains = [
+            'cdn.discordapp.com', 'media.discordapp.net', 
+            'cdn.prod.website-files.com'
+        ]
+        
+        # Check for Discord domains
+        if any(domain in src for domain in discord_domains):
+            return True
+            
+        # Check for relevant keywords
+        return any(indicator in combined_text for indicator in discord_indicators)
+
+    def categorize_image(self, src, alt, title):
+        """Enhanced categorization of Discord images"""
+        combined_text = (src + alt + title).lower()
+        
+        # Nameplate indicators
+        if any(word in combined_text for word in ['nameplate', 'name-plate', 'plaque']):
             return 'nameplates'
-        elif any(word in combined_text for word in ['decoration', 'decor', 'avatar-decoration']):
+            
+        # Avatar decoration indicators
+        elif any(word in combined_text for word in ['decoration', 'decor', 'avatar-decoration', 'frame', 'border']):
             return 'decorations'
-        elif any(word in combined_text for word in ['profile-effect', 'effect']):
+            
+        # Profile effect indicators
+        elif any(word in combined_text for word in ['profile-effect', 'effect', 'glow', 'sparkle', 'animated', 'particle']):
             return 'profile_effects'
-        elif any(word in combined_text for word in ['badge', 'achievement']):
+            
+        # Badge indicators
+        elif any(word in combined_text for word in ['badge', 'achievement', 'trophy', 'medal']):
             return 'badges'
+            
+        # Theme indicators
+        elif any(word in combined_text for word in ['theme', 'background', 'wallpaper', 'banner']):
+            return 'themes'
+            
+        # Default to example images
         else:
             return 'example_images'
 
@@ -180,160 +265,163 @@ class EnhancedDiscordAssetsScraper:
         """Extract relevant content about Discord customization features"""
         content = []
         
-        # Look for paragraphs or divs mentioning customization features
+        # Enhanced keyword search
         relevant_keywords = [
             'nameplate', 'decoration', 'avatar', 'profile', 'customization',
-            'collectible', 'premium', 'nitro', 'shop', 'purchase'
+            'collectible', 'premium', 'nitro', 'shop', 'purchase', 'effect',
+            'theme', 'badge', 'frame', 'border', 'glow', 'animated'
         ]
         
-        # Search in paragraphs
-        paragraphs = soup.find_all(['p', 'div', 'span', 'h1', 'h2', 'h3'])
+        # Search in various HTML elements
+        elements = soup.find_all([
+            'p', 'div', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+            'article', 'section', 'li', 'td', 'th'
+        ])
         
-        for element in paragraphs:
+        for element in elements:
             text = element.get_text().strip()
             if any(keyword in text.lower() for keyword in relevant_keywords) and len(text) > 20:
                 content.append({
                     'type': 'description',
                     'text': text[:500],  # Limit length
-                    'tag': element.name
+                    'tag': element.name,
+                    'has_images': len(element.find_all('img')) > 0
                 })
         
         return content
 
-    async def search_discord_asset_examples(self):
-        """Search for specific Discord asset examples"""
+    async def search_specific_discord_features(self):
+        """Search for specific Discord feature pages"""
         
-        # Known Discord CDN patterns for different asset types
-        cdn_patterns = [
-            'https://cdn.discordapp.com/app-assets/',
-            'https://cdn.discordapp.com/store-assets/',
-            'https://cdn.discordapp.com/attachments/',
-            'https://media.discordapp.net/',
+        feature_urls = [
+            # Specific feature pages that might exist
+            'https://discord.com/shop',
+            'https://discord.com/collectibles',
+            'https://discord.com/customization',
+            'https://discord.com/blog/tags/product-features',
+            'https://discord.com/blog/tags/nitro',
+            'https://support.discord.com/hc/en-us/search?query=nameplate',
+            'https://support.discord.com/hc/en-us/search?query=avatar+decoration',
+            'https://support.discord.com/hc/en-us/search?query=profile+effect',
         ]
         
-        # Search for blog posts about new features
-        feature_searches = [
-            'discord nameplate announcement',
-            'discord avatar decoration launch',
-            'discord profile customization',
-            'discord nitro collectibles',
-            'discord shop items'
-        ]
+        results = []
         
-        print("🔍 Searching for Discord feature announcements...")
-        
-        search_results = []
-        
-        for search_term in feature_searches:
+        for url in feature_urls:
+            print(f"🔍 Checking feature URL: {url}")
             try:
-                # This would typically use a web search API
-                # For now, let's simulate finding relevant URLs
-                print(f"  Searching: {search_term}")
-                
-                # Common Discord blog post URLs about features
-                potential_urls = [
-                    f"https://discord.com/blog/{search_term.replace(' ', '-').replace('discord-', '')}",
-                    f"https://support.discord.com/hc/en-us/search?query={search_term.replace(' ', '%20')}"
-                ]
-                
-                for url in potential_urls:
-                    try:
-                        result = await self.scrape_source(url, 'feature_search')
-                        search_results.append(result)
-                        await asyncio.sleep(1)
-                    except Exception as e:
-                        print(f"    Failed to scrape {url}: {e}")
-                        
+                result = await self.scrape_source(url, 'feature_page')
+                results.append(result)
+                await asyncio.sleep(1)
             except Exception as e:
-                print(f"❌ Search error for '{search_term}': {e}")
-        
-        return search_results
-
-    async def find_authentic_discord_examples(self):
-        """Find authentic examples from Discord's own sources"""
-        
-        # Known authentic Discord sources
-        authentic_sources = [
-            {
-                'url': 'https://discord.com/nitro',
-                'description': 'Discord Nitro page with feature examples'
-            },
-            {
-                'url': 'https://discord.com/blog/server-shop',
-                'description': 'Server Shop announcement'
-            },
-            {
-                'url': 'https://discord.com/blog/avatar-decorations-disxcore',
-                'description': 'Avatar decorations announcement'
-            },
-            {
-                'url': 'https://discord.com/blog/profile-themes-remixes',
-                'description': 'Profile themes and customization'
-            }
-        ]
-        
-        authentic_results = []
-        
-        for source in authentic_sources:
-            print(f"📱 Checking authentic source: {source['description']}")
-            try:
-                result = await self.scrape_source(source['url'], 'authentic')
-                authentic_results.append(result)
-                await asyncio.sleep(2)
-            except Exception as e:
-                print(f"❌ Error with authentic source {source['url']}: {e}")
-                authentic_results.append({
-                    'url': source['url'],
+                print(f"❌ Error with feature URL {url}: {e}")
+                results.append({
+                    'url': url,
                     'status': 'error',
-                    'error': str(e),
-                    'description': source['description']
+                    'error': str(e)
                 })
         
-        return authentic_results
+        return results
+
+    async def extract_cdn_assets(self):
+        """Try to extract more assets from Discord CDN patterns"""
+        
+        print("🔍 Analyzing found CDN URLs for patterns...")
+        
+        cdn_assets = []
+        
+        # Analyze existing URLs for patterns
+        for category, assets in self.found_assets.items():
+            for asset in assets:
+                url = asset['url']
+                if 'cdn.discordapp.com' in url or 'media.discordapp.net' in url:
+                    # Extract potential asset IDs and patterns
+                    cdn_assets.append({
+                        'url': url,
+                        'category': category,
+                        'pattern_analysis': self.analyze_cdn_pattern(url)
+                    })
+        
+        return cdn_assets
+
+    def analyze_cdn_pattern(self, url):
+        """Analyze CDN URL patterns to potentially find more assets"""
+        
+        # Extract asset ID patterns
+        asset_id_match = re.search(r'/([0-9a-f]{18,32})', url)
+        file_extension = url.split('.')[-1] if '.' in url else None
+        
+        return {
+            'asset_id': asset_id_match.group(1) if asset_id_match else None,
+            'extension': file_extension,
+            'path_segments': url.split('/')[3:] if len(url.split('/')) > 3 else []
+        }
 
 async def main():
     scraper = EnhancedDiscordAssetsScraper()
     await scraper.init_session()
     
     try:
-        print("🚀 Starting Enhanced Discord Assets Scraping...")
+        print("🚀 Starting Comprehensive Discord Assets Scraping...")
         
-        # Scrape multiple sources
-        media_results = await scraper.scrape_discord_media_sources()
-        search_results = await scraper.search_discord_asset_examples()
-        authentic_results = await scraper.find_authentic_discord_examples()
+        # Scrape comprehensive sources
+        comprehensive_results = await scraper.scrape_comprehensive_discord_sources()
+        
+        # Search specific feature pages
+        feature_results = await scraper.search_specific_discord_features()
+        
+        # Extract CDN asset patterns
+        cdn_analysis = await scraper.extract_cdn_assets()
         
         # Combine all results
         all_results = {
             'timestamp': time.time(),
             'summary': {
-                'total_sources': len(media_results) + len(search_results) + len(authentic_results),
-                'successful_scrapes': len([r for r in media_results + search_results + authentic_results if r.get('status') == 'success']),
-                'total_images_found': sum(r.get('image_count', 0) for r in media_results + search_results + authentic_results if r.get('image_count')),
+                'total_sources': len(comprehensive_results) + len(feature_results),
+                'successful_scrapes': len([r for r in comprehensive_results + feature_results if r.get('status') == 'success']),
+                'total_images_found': sum(r.get('image_count', 0) for r in comprehensive_results + feature_results if r.get('image_count')),
                 'assets_by_category': {k: len(v) for k, v in scraper.found_assets.items()}
             },
-            'media_sources': media_results,
-            'search_results': search_results,
-            'authentic_sources': authentic_results,
-            'categorized_assets': scraper.found_assets
+            'comprehensive_sources': comprehensive_results,
+            'feature_sources': feature_results,
+            'cdn_analysis': cdn_analysis,
+            'categorized_assets': scraper.found_assets,
+            'asset_statistics': {
+                'nameplates': len(scraper.found_assets['nameplates']),
+                'decorations': len(scraper.found_assets['decorations']),
+                'profile_effects': len(scraper.found_assets['profile_effects']),
+                'badges': len(scraper.found_assets['badges']),
+                'themes': len(scraper.found_assets['themes']),
+                'example_images': len(scraper.found_assets['example_images'])
+            }
         }
         
         # Save comprehensive results
-        with open('enhanced_discord_assets.json', 'w') as f:
+        with open('comprehensive_discord_assets.json', 'w') as f:
             json.dump(all_results, f, indent=2)
         
-        print("✅ Enhanced Discord assets scraping completed!")
-        print("📁 Results saved to enhanced_discord_assets.json")
+        print("✅ Comprehensive Discord assets scraping completed!")
+        print("📁 Results saved to comprehensive_discord_assets.json")
         
         # Print detailed summary
-        print("\n📊 Detailed Summary:")
+        print("\n📊 Comprehensive Asset Summary:")
         print(f"  Total sources scraped: {all_results['summary']['total_sources']}")
         print(f"  Successful scrapes: {all_results['summary']['successful_scrapes']}")
         print(f"  Total images found: {all_results['summary']['total_images_found']}")
-        print("\n📂 Assets by category:")
-        for category, items in all_results['summary']['assets_by_category'].items():
-            if items > 0:
-                print(f"  {category}: {items} items")
+        print("\n🎭 Assets by category:")
+        for category, count in all_results['asset_statistics'].items():
+            if count > 0:
+                print(f"  {category}: {count} items")
+                
+        # Show some example URLs for each category
+        print("\n🔗 Example URLs found:")
+        for category, assets in scraper.found_assets.items():
+            if assets and category in ['nameplates', 'decorations', 'profile_effects']:
+                print(f"\n{category.upper()}:")
+                for asset in assets[:3]:  # Show first 3 examples
+                    print(f"  • {asset['url']}")
+                    if asset['alt']:
+                        print(f"    Alt: {asset['alt']}")
         
         return all_results
         

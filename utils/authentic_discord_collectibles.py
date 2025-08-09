@@ -12,6 +12,38 @@ class AuthenticDiscordCollectibles:
                     'description': 'Official Discord Nameplates announcement banner showing stylized nameplates bursting from Discord client',
                     'source': 'Discord Official Blog',
                     'type': 'promotional_banner'
+                },
+                'nameplate_showcase_1': {
+                    'url': 'https://cdn.prod.website-files.com/5f9072399b2640f14d6a2bf4/680170a1b2994cd00027ea36_image8.png',
+                    'description': 'Discord nameplate customization showcase',
+                    'source': 'Discord Official Blog',
+                    'type': 'showcase'
+                },
+                'nameplate_demo': {
+                    'url': 'https://cdn.prod.website-files.com/5f9072399b2640f14d6a2bf4/680170a1fe550b60bc8abf5e_image7.png',
+                    'description': 'Discord nameplate demonstration in chat',
+                    'source': 'Discord Official Blog',
+                    'type': 'demonstration'
+                }
+            },
+            'profile_effects': {
+                'effect_showcase': {
+                    'url': 'https://cdn.prod.website-files.com/5f9072399b2640f14d6a2bf4/67f597ab8965032c232c7d4a_image4.png',
+                    'description': 'Discord profile effects and customization features',
+                    'source': 'Discord Official Blog',
+                    'type': 'showcase'
+                },
+                'premium_effects': {
+                    'url': 'https://cdn.prod.website-files.com/5f9072399b2640f14d6a2bf4/666cbcfd14d3f28b5309dd93_image5.png',
+                    'description': 'Premium Discord profile effects with Nitro features',
+                    'source': 'Discord Official Blog',
+                    'type': 'premium_showcase'
+                },
+                'animated_effects': {
+                    'url': 'https://cdn.prod.website-files.com/5f9072399b2640f14d6a2bf4/67abb67639ff24df28c02d0d_discord_bhm25_2%20CROPPED.png',
+                    'description': 'Animated Discord profile effects celebration',
+                    'source': 'Discord Official Blog',
+                    'type': 'animated_showcase'
                 }
             },
             'avatar_decorations': {
@@ -52,11 +84,36 @@ class AuthenticDiscordCollectibles:
 
     def get_nameplate_examples(self):
         """Get authentic Discord nameplate examples"""
+        nameplate_assets = self.authentic_assets['nameplates']
         return {
-            'promotional_images': [self.authentic_assets['nameplates']['official_banner']],
+            'promotional_images': list(nameplate_assets.values()),
             'description': 'Official Discord Nameplates are customizable name displays that appear next to your username in chat',
             'availability': 'Available through Discord Shop with Nitro benefits',
-            'example_image': self.authentic_assets['nameplates']['official_banner']['url']
+            'example_image': nameplate_assets['official_banner']['url'],
+            'showcase_images': [asset['url'] for asset in nameplate_assets.values()],
+            'total_assets': len(nameplate_assets)
+        }
+
+    def get_profile_effects_examples(self):
+        """Get authentic Discord profile effects examples"""
+        if 'profile_effects' not in self.authentic_assets:
+            return {
+                'promotional_images': [],
+                'description': 'Discord Profile Effects add visual flair to your profile',
+                'availability': 'Available through Discord Shop and special events',
+                'example_image': None,
+                'total_assets': 0
+            }
+        
+        effects_assets = self.authentic_assets['profile_effects']
+        return {
+            'promotional_images': list(effects_assets.values()),
+            'description': 'Discord Profile Effects add animated visual elements and special effects to your profile',
+            'availability': 'Available through Discord Shop, special events, and Nitro perks',
+            'example_image': effects_assets['effect_showcase']['url'],
+            'showcase_images': [asset['url'] for asset in effects_assets.values()],
+            'animated_effects': [asset['url'] for asset in effects_assets.values() if 'animated' in asset.get('type', '')],
+            'total_assets': len(effects_assets)
         }
 
     def get_decoration_examples(self):
