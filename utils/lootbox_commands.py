@@ -504,26 +504,36 @@ class LootboxCommands:
             )
 
             for lootbox in lootboxes:
+                # Skip if lootbox is None or doesn't have required fields
+                if not lootbox or not isinstance(lootbox, dict):
+                    continue
+                if not all(key in lootbox for key in ['id', 'name', 'cost_amount', 'cost_currency']):
+                    continue
+                    
                 # Check user's daily limit
-                opens_today, max_opens = await self.lootbox_system.check_daily_limit(
-                    interaction.user.id, guild_id, lootbox['id']
-                )
-
-                remaining = max_opens - opens_today
-                status = f"{remaining} left" if remaining > 0 else "❌ Daily limit reached"
+                try:
+                    opens_today, max_opens = await self.lootbox_system.check_daily_limit(
+                        interaction.user.id, guild_id, lootbox['id']
+                    )
+                    remaining = max_opens - opens_today
+                    status = f"{remaining} left" if remaining > 0 else "❌ Daily limit reached"
+                except Exception:
+                    status = "Unknown"
 
                 try:
                     cost_amount = float(lootbox['cost_amount'])
                     cost_display = f"{cost_amount:.8f}"
                 except (ValueError, TypeError):
-                    cost_display = str(lootbox['cost_amount'])
+                    cost_display = str(lootbox.get('cost_amount', '0'))
 
-                currency_str = str(lootbox['cost_currency']).upper()
+                currency_str = str(lootbox.get('cost_currency', 'UNKNOWN')).upper()
+                lootbox_name = lootbox.get('name', 'Unknown Lootbox')
+                description = lootbox.get('description', 'No description')
                 
                 embed.add_field(
-                    name=f"📦 {lootbox['name']}",
+                    name=f"📦 {lootbox_name}",
                     value=f"**Cost:** {cost_display} {currency_str}\n"
-                          f"**Description:** {lootbox.get('description', 'No description')[:50]}{'...' if len(lootbox.get('description', '')) > 50 else ''}\n"
+                          f"**Description:** {description[:50]}{'...' if len(description) > 50 else ''}\n"
                           f"**Today:** {status}",
                     inline=False
                 )
