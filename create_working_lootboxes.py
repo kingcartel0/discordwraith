@@ -47,36 +47,62 @@ def create_working_lootboxes():
         
         for box_config in lootboxes:
             try:
-                # Insert lootbox
+                # First, check if lootbox already exists
                 cursor.execute('''
-                    INSERT INTO lootbox_configs 
-                    (guild_id, name, description, cost_currency, cost_amount, max_daily_opens, 
-                     enabled, created_by)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s) 
-                    ON CONFLICT(guild_id, name) DO UPDATE SET
-                    cost_amount = EXCLUDED.cost_amount,
-                    max_daily_opens = EXCLUDED.max_daily_opens,
-                    description = EXCLUDED.description
-                    RETURNING id
-                ''', (
-                    guild_id,
-                    box_config['name'],
-                    box_config['description'],
-                    'currency',
-                    box_config['cost'],
-                    box_config['max_opens'],
-                    True,
-                    creator_id
-                ))
+                    SELECT id FROM lootbox_configs 
+                    WHERE guild_id = %s AND name = %s
+                ''', (guild_id, box_config['name']))
                 
-                result = cursor.fetchone()
-                if result:
-                    lootbox_id = result[0]
-                    created_lootboxes.append((lootbox_id, box_config['name']))
-                    print(f"✅ Created/Updated lootbox: {box_config['name']} (ID: {lootbox_id})")
+                existing = cursor.fetchone()
+                
+                if existing:
+                    lootbox_id = existing[0]
+                    print(f"✅ Found existing lootbox: {box_config['name']} (ID: {lootbox_id})")
+                    
+                    # Update existing lootbox
+                    cursor.execute('''
+                        UPDATE lootbox_configs SET
+                        cost_amount = %s,
+                        max_daily_opens = %s,
+                        description = %s
+                        WHERE id = %s
+                    ''', (
+                        box_config['cost'],
+                        box_config['max_opens'],
+                        box_config['description'],
+                        lootbox_id
+                    ))
+                    print(f"✅ Updated existing lootbox: {box_config['name']}")
+                else:
+                    # Insert new lootbox
+                    cursor.execute('''
+                        INSERT INTO lootbox_configs 
+                        (guild_id, name, description, cost_currency, cost_amount, max_daily_opens, 
+                         enabled, created_by)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s) 
+                        RETURNING id
+                    ''', (
+                        guild_id,
+                        box_config['name'],
+                        box_config['description'],
+                        'currency',
+                        box_config['cost'],
+                        box_config['max_opens'],
+                        True,
+                        creator_id
+                    ))
+                    
+                    result = cursor.fetchone()
+                    if result:
+                        lootbox_id = result[0]
+                        print(f"✅ Created new lootbox: {box_config['name']} (ID: {lootbox_id})")
+                
+                created_lootboxes.append((lootbox_id, box_config['name']))
                 
             except Exception as e:
                 print(f"❌ Error creating lootbox {box_config['name']}: {e}")
+                # Rollback this transaction and continue
+                conn.rollback()
                 continue
         
         # Create prizes for each lootbox
@@ -137,25 +163,37 @@ def create_working_lootboxes():
             
             for prize in prize_templates:
                 try:
+                    # Check if prize already exists
                     cursor.execute('''
-                        INSERT INTO lootbox_prizes 
-                        (lootbox_id, name, description, rarity, prize_type, prize_value, weight, enabled)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                        ON CONFLICT DO NOTHING
-                    ''', (
-                        lootbox_id,
-                        prize['name'],
-                        prize['description'],
-                        prize['rarity'],
-                        prize['prize_type'],
-                        json.dumps(prize['prize_value']),
-                        prize['weight'],
-                        True
-                    ))
-                    print(f"  ✅ Added {prize['rarity']} prize: {prize['name']}")
+                        SELECT id FROM lootbox_prizes 
+                        WHERE lootbox_id = %s AND name = %s
+                    ''', (lootbox_id, prize['name']))
+                    
+                    existing_prize = cursor.fetchone()
+                    
+                    if not existing_prize:
+                        cursor.execute('''
+                            INSERT INTO lootbox_prizes 
+                            (lootbox_id, name, description, rarity, prize_type, prize_value, weight, enabled)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        ''', (
+                            lootbox_id,
+                            prize['name'],
+                            prize['description'],
+                            prize['rarity'],
+                            prize['prize_type'],
+                            json.dumps(prize['prize_value']),
+                            prize['weight'],
+                            True
+                        ))
+                        print(f"  ✅ Added {prize['rarity']} prize: {prize['name']}")
+                    else:
+                        print(f"  ℹ️ Prize already exists: {prize['name']}")
                     
                 except Exception as e:
                     print(f"  ❌ Error adding prize {prize['name']}: {e}")
+                    # Rollback and continue
+                    conn.rollback()
                     continue
         
         # Commit all changes
