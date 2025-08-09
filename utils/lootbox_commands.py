@@ -24,26 +24,9 @@ class LootboxCommands:
         # IMMEDIATE response to prevent Discord timeout
         try:
             if not interaction.response.is_done():
-                if action == "cards":
-                    # For cards, use ephemeral=True to prevent issues
-                    await interaction.response.defer(ephemeral=True)
-                else:
-                    await interaction.response.defer(ephemeral=False)
-        except discord.InteractionResponded:
-            # Already responded, continue with followup
-            pass
-        except discord.NotFound:
-            # Interaction expired
-            print(f"Interaction expired for lootbox command")
-            return
+                await interaction.response.defer(ephemeral=False)
         except Exception as e:
             print(f"Error deferring interaction: {e}")
-            # Try to send an immediate response instead
-            try:
-                if not interaction.response.is_done():
-                    await interaction.response.send_message("❌ Command Error: Please try again", ephemeral=True)
-            except:
-                pass
             return
 
         # Ensure cache cleaning is started if not already
