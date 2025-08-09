@@ -867,7 +867,7 @@ class SCBotVerifyView(EnhancedView):
         try:
             # Step 1: Check for verification code in profile bio
             print(f"🔍 Checking verification code in bio for {self.rsi_handle}...")
-            code_found = await sc_verifier.check_profile_biography(self.rsi_handle, self.verification_code)
+            code_found = await sc_verifier.check_verification_code(self.rsi_handle, self.verification_code)
 
             if not code_found:
                 print(f"❌ Verification code not found in {self.rsi_handle}'s bio")
@@ -880,7 +880,7 @@ class SCBotVerifyView(EnhancedView):
                 self.verification_code = new_verification_code
 
                 # Update the verification attempt in database with new code
-                verification_db.store_verification(interaction.user.id, self.rsi_handle, new_verification_code)
+                await sc_verifier.store_verification(interaction.user.id, self.rsi_handle, new_verification_code)
                 print(f"🔐 Generated new verification code: {new_verification_code}")
 
                 # Create error embed
