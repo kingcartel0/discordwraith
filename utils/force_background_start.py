@@ -29,6 +29,9 @@ class BackgroundTaskForcer:
         # Start city monitoring system  
         await self.start_city_monitoring_system()
         
+        # Start background image rotation system
+        await self.start_background_rotation_system()
+        
         self.started = True
         logger.info("✅ ALL BACKGROUND SYSTEMS FORCE STARTED SUCCESSFULLY")
         
@@ -74,6 +77,22 @@ class BackgroundTaskForcer:
             
         except Exception as e:
             logger.error(f"❌ Error force starting city monitoring: {e}")
+            import traceback
+            traceback.print_exc()
+            
+    async def start_background_rotation_system(self):
+        """Force start server background image rotation system"""
+        try:
+            logger.info("🖼️ Force starting background image rotation system...")
+            from utils.server_background_rotator import ServerBackgroundRotator
+            
+            background_rotator = ServerBackgroundRotator(self.bot, guild_config_db=self.guild_config_db)
+            await background_rotator.start_rotation_system()
+            
+            logger.info("✅ Background image rotation system force started successfully")
+            
+        except Exception as e:
+            logger.error(f"❌ Error force starting background rotation: {e}")
             import traceback
             traceback.print_exc()
 
