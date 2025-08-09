@@ -42,6 +42,11 @@ class GiveawayView(EnhancedView):
         """Show recent giveaways when button is clicked"""
         
         try:
+            # Check if interaction is still valid before responding
+            if interaction.response.is_done():
+                print("❌ Interaction already responded to, skipping")
+                return
+            
             # Defer response immediately to prevent timeout
             await interaction.response.defer(ephemeral=True)
             
@@ -218,16 +223,27 @@ class GiveawayView(EnhancedView):
             await interaction.followup.send(embeds=embeds, ephemeral=True)
             print("✅ Sent giveaway embeds with artwork")
             
+        except discord.NotFound as e:
+            if "Unknown interaction" in str(e):
+                print(f"❌ Interaction expired: {e}")
+                return
+            print(f"❌ Discord NotFound error in GiveawayView: {e}")
+        except discord.InteractionResponded as e:
+            print(f"❌ Interaction already responded: {e}")
+            return
         except Exception as e:
             print(f"❌ Error in GiveawayView: {e}")
             import traceback
             traceback.print_exc()
             
-            # Only try to respond if we haven't already
-            if not interaction.response.is_done():
-                await interaction.response.send_message("❌ Error loading giveaway information. Please try again later.", ephemeral=True)
-            else:
-                await interaction.followup.send("❌ Error loading giveaway information. Please try again later.", ephemeral=True)
+            # Only try to respond if we haven't already and interaction is still valid
+            try:
+                if not interaction.response.is_done():
+                    await interaction.response.send_message("❌ Error loading giveaway information. Please try again later.", ephemeral=True)
+                else:
+                    await interaction.followup.send("❌ Error loading giveaway information. Please try again later.", ephemeral=True)
+            except (discord.NotFound, discord.InteractionResponded):
+                print("❌ Could not send error message - interaction invalid")
 
 # SCBot verification system
 class SCBotVerificationView(EnhancedView):
