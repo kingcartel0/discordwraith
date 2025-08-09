@@ -1367,6 +1367,58 @@ class SCBotVerifyView(discord.ui.View):
                 if profile_data and 'enlisted_unix' in profile_data:
                     enlisted_unix = profile_data['enlisted_unix']
                     print(f"✅ Using enlisted_unix from profile: {enlisted_unix}")
+                    
+                    # Complete verification by saving to database
+                    try:
+                        guild_id = interaction.guild.id if interaction.guild else 872042429472178208
+                        
+                        # Insert verification record into database
+                        import psycopg2
+                        import os
+                        from dotenv import load_dotenv
+                        load_dotenv()
+                        
+                        conn = psycopg2.connect(os.getenv('DATABASE_URL'))
+                        cursor = conn.cursor()
+                        
+                        # Check if user already verified
+                        cursor.execute("SELECT id FROM verified_users WHERE discord_id = %s", (interaction.user.id,))
+                        existing = cursor.fetchone()
+                        
+                        if existing:
+                            # Update existing record
+                            cursor.execute("""
+                                UPDATE verified_users 
+                                SET sc_handle = %s, verification_code = %s, verified_at = NOW(), is_active = TRUE
+                                WHERE discord_id = %s
+                            """, (self.rsi_handle, self.verification_code, interaction.user.id))
+                        else:
+                            # Insert new record
+                            org_data = profile_data.get('organization', {})
+                            org_name = org_data.get('name', 'Unknown') if org_data else 'Unknown'
+                            
+                            cursor.execute("""
+                                INSERT INTO verified_users (discord_id, guild_id, sc_handle, organization, verification_code, verified_at, is_active)
+                                VALUES (%s, %s, %s, %s, %s, NOW(), TRUE)
+                            """, (interaction.user.id, guild_id, self.rsi_handle, org_name, self.verification_code))
+                        
+                        conn.commit()
+                        cursor.close()
+                        conn.close()
+                        
+                        # Send success message
+                        success_embed = discord.Embed(
+                            description="✅ **Verification Complete!**\n\nYou have been successfully verified with Star Citizen handle: **@{}**\n\nYou can now remove the verification code from your RSI profile bio.".format(self.rsi_handle),
+                            color=0x00ff00
+                        )
+                        await interaction.followup.send(embed=success_embed, ephemeral=True)
+                        print(f"✅ Verification completed successfully for {self.rsi_handle}")
+                        return
+                        
+                    except Exception as db_error:
+                        print(f"❌ Database error during verification: {db_error}")
+                        # Continue with normal flow if database fails
+                        
                 elif enlisted_date_str and enlisted_date_str != 'Unknown':
                     try:
                         if '<t:' in str(enlisted_date_str) and ':' in str(enlisted_date_str):  # Already formatted Discord timestamp
