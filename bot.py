@@ -667,22 +667,110 @@ class SCBotConfirmView(EnhancedView):
         print(f"✅ Yes button clicked by {interaction.user} for {self.rsi_handle}")
 
         try:
-            # Create verification instructions embed exactly like SCBot (NO profile info)
-            instructions_embed = discord.Embed(
-                description=f"Add the following text to your Star Citizen bio and click verify:\n\n```{self.verification_code}```",
-                color=0x2b2d31
-            )
-
-            # Create verify view
-            view = SCBotVerifyView(self.rsi_handle, self.verification_code, self.user_id)
-
-            await interaction.followup.send(embeds=[instructions_embed], view=view, ephemeral=True)
+            # Complete verification process
+            from utils.working_sc_verification import WorkingSCVerifier
+            
+            verifier = WorkingSCVerifier()
+            
+            # Get profile data for final verification
+            profile_data = await verifier.get_profile_data(self.rsi_handle)
+            
+            # Store verification in database
+            if await verifier.store_verification(interaction.user.id, self.rsi_handle, profile_data):
+                # Create success embed with validation details
+                success_embed = discord.Embed(
+                    title="✅ Star Citizen Verification Complete!",
+                    description=f"Successfully linked your Discord account to RSI handle **@{self.rsi_handle}**",
+                    color=0x00ff00
+                )
+                
+                # Show validation details
+                validation_details = []
+                validation_details.append("✅ Verification code found in RSI profile bio")
+                
+                if profile_data and profile_data.get('organization'):
+                    org_name = profile_data['organization'].get('name', 'Unknown')
+                    org_rank = profile_data['organization'].get('rank', 'Member')
+                    validation_details.append(f"✅ Organization: {org_name} ({org_rank})")
+                else:
+                    validation_details.append("ℹ️ No organization affiliation found")
+                
+                if profile_data and profile_data.get('enlisted_date'):
+                    validation_details.append(f"✅ Account enlisted: {profile_data['enlisted_date']}")
+                
+                success_embed.add_field(
+                    name="Verification Details",
+                    value="\n".join(validation_details),
+                    inline=False
+                )
+                
+                # Sync RSI handle as Discord nickname
+                try:
+                    await interaction.user.edit(nick=self.rsi_handle)
+                    success_embed.add_field(
+                        name="Nickname Updated",
+                        value=f"Your Discord nickname has been set to **{self.rsi_handle}**",
+                        inline=False
+                    )
+                except discord.Forbidden:
+                    success_embed.add_field(
+                        name="Note",
+                        value="Could not update nickname (insufficient permissions)",
+                        inline=False
+                    )
+                
+                # Add verification role
+                verification_role = discord.utils.get(interaction.guild.roles, name="Verified")
+                if verification_role:
+                    try:
+                        await interaction.user.add_roles(verification_role)
+                        success_embed.add_field(
+                            name="Role Added",
+                            value=f"You have been given the {verification_role.mention} role!",
+                            inline=False
+                        )
+                    except discord.Forbidden:
+                        success_embed.add_field(
+                            name="Note",
+                            value="Could not assign verification role (insufficient permissions)",
+                            inline=False
+                        )
+                
+                # Add setrole command instructions
+                success_embed.add_field(
+                    name="Next Steps",
+                    value="Use `/setrole` to select your preferred roles and customize your experience!",
+                    inline=False
+                )
+                
+                success_embed.add_field(
+                    name="Cleanup",
+                    value="You can now remove the verification code from your RSI profile bio.",
+                    inline=False
+                )
+                
+                # Disable buttons
+                for item in self.children:
+                    item.disabled = True
+                
+                await interaction.followup.send(embed=success_embed, ephemeral=False)
+                await interaction.edit_original_response(view=self)
+                
+            else:
+                error_embed = discord.Embed(
+                    title="❌ Verification Storage Failed",
+                    description="Could not store verification data. Please try again.",
+                    color=0xff0000
+                )
+                await interaction.followup.send(embed=error_embed, ephemeral=True)
+            
+            await verifier.close()
 
         except Exception as e:
-            print(f"SCBot verification error: {e}")
+            print(f"SCBot verification completion error: {e}")
             error_embed = discord.Embed(
                 title="<:0warning:1403284666831736842> Verification Error",
-                description="An error occurred during verification. Please try again.",
+                description="An error occurred completing verification. Please try again.",
                 color=0xff6b6b
             )
             try:
