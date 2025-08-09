@@ -32,8 +32,8 @@ class GiveawayView(ui.View):
         
         # Add giveaway items
         embed.add_field(
-            name="🌿 Star Citizen Items",
-            value="• 1x Bonsai Profile Nameplate\n• 1x Starfall Tides Profile Nameplate",
+            name="🎭 Discord Profile Nameplates",
+            value="• 1x Bonsai Nameplate ($4.99)\n• 1x Starfall Tides Nameplate ($4.99)",
             inline=False
         )
         
@@ -51,7 +51,7 @@ class GiveawayView(ui.View):
         
         embed.add_field(
             name="💰 Total Value",
-            value="**$299.91** in prizes given away!",
+            value="**$329.89** in prizes given away!",
             inline=False
         )
         
