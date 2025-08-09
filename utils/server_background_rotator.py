@@ -39,6 +39,8 @@ class ServerBackgroundRotator:
         """Initialize background rotation tracking table"""
         try:
             if self.database_url:
+                # Use asyncpg-style connection string parsing for psycopg2
+                import psycopg2
                 with psycopg2.connect(self.database_url) as conn:
                     with conn.cursor() as cursor:
                         cursor.execute('''
@@ -63,8 +65,11 @@ class ServerBackgroundRotator:
 
                         conn.commit()
                         logger.info("✅ Server background rotation database initialized")
+            else:
+                logger.warning("⚠️ DATABASE_URL not set, using fallback defaults")
         except Exception as e:
             logger.error(f"❌ Error initializing background rotation database: {e}")
+            logger.info("🔄 Continuing without database - using fallback defaults")
 
     async def fetch_imgur_gallery_images(self) -> List[Dict]:
         """Use local crab raw background images"""
@@ -239,6 +244,7 @@ class ServerBackgroundRotator:
         """Update rotation status in database"""
         try:
             if self.database_url:
+                import psycopg2
                 with psycopg2.connect(self.database_url) as conn:
                     with conn.cursor() as cursor:
                         cursor.execute('''
@@ -252,13 +258,17 @@ class ServerBackgroundRotator:
 
                         conn.commit()
                         logger.info(f"📊 Updated database: index={image_index}, rotations={total_rotations}")
+            else:
+                logger.info(f"📊 Database not available, tracking locally: index={image_index}, rotations={total_rotations}")
         except Exception as e:
             logger.error(f"❌ Error updating database: {e}")
+            logger.info(f"📊 Continuing without database: index={image_index}, rotations={total_rotations}")
 
     async def load_database_status(self) -> Dict:
         """Load current rotation status from database"""
         try:
             if self.database_url:
+                import psycopg2
                 with psycopg2.connect(self.database_url) as conn:
                     with conn.cursor() as cursor:
                         cursor.execute('''
@@ -277,6 +287,7 @@ class ServerBackgroundRotator:
                             }
         except Exception as e:
             logger.error(f"❌ Error loading database status: {e}")
+            logger.info("🔄 Using fallback defaults")
 
         return {'current_index': 0, 'total_rotations': 0, 'last_rotation': None, 'enabled': True}
 
@@ -347,6 +358,10 @@ class ServerBackgroundRotator:
         # Fetch initial image cache
         self.image_cache = await self.fetch_imgur_gallery_images()
         logger.info(f"📸 Loaded {len(self.image_cache)} images for rotation")
+
+        # Perform immediate rotation to start the system
+        logger.info("🚀 Performing immediate rotation to initialize system...")
+        await self.perform_rotation()
 
         # Start rotation loop
         self.rotation_task = asyncio.create_task(self.rotation_loop())
