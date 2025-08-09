@@ -1566,6 +1566,9 @@ async def update_scbot_panel(interaction: discord.Interaction):
 ])
 async def lootbox_command(interaction: discord.Interaction, action: app_commands.Choice[str], lootbox_name: str = None, amount: int = 1):
     """Advanced lootbox system with all features working"""
+    # Defer immediately to prevent timeout
+    await interaction.response.defer()
+    
     try:
         if action.value == "open":
             await lootbox_commands.handle_lootbox_open(interaction, lootbox_name, amount)
@@ -1574,7 +1577,7 @@ async def lootbox_command(interaction: discord.Interaction, action: app_commands
         elif action.value == "prize_management":
             member = interaction.guild.get_member(interaction.user.id) if interaction.guild else None
             if not member or not member.guild_permissions.administrator:
-                await interaction.response.send_message("❌ Administrator permissions required.", ephemeral=True)
+                await interaction.followup.send("❌ Administrator permissions required.", ephemeral=True)
                 return
             await lootbox_commands.handle_prize_management(interaction)
         elif action.value == "history":
@@ -1586,13 +1589,13 @@ async def lootbox_command(interaction: discord.Interaction, action: app_commands
         elif action.value == "delivery":
             await lootbox_commands.handle_prize_delivery(interaction)
         else:
-            await interaction.response.send_message("❌ Invalid action selected.", ephemeral=True)
+            await interaction.followup.send("❌ Invalid action selected.", ephemeral=True)
     except Exception as e:
         print(f"Lootbox command error: {e}")
-        if not interaction.response.is_done():
-            await interaction.response.send_message("❌ Lootbox system error. Please try again.", ephemeral=True)
-        else:
+        try:
             await interaction.followup.send("❌ Lootbox system error. Please try again.", ephemeral=True)
+        except:
+            pass
 
 # Complete SCBot verification command suite
 @bot.tree.command(name="setorg", description="Set organization role for verification system")
