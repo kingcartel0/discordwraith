@@ -518,20 +518,31 @@ class MainCityMonitor:
                         with open(map_path, 'wb') as f:
                             f.write(map_data)
                         
-                        # Use web server URL for the image
-                        base_url = os.getenv('REPLIT_URL', 'https://your-repl-url.replit.app')
-                        if base_url == 'https://your-repl-url.replit.app':
-                            # Try to construct from environment
-                            repl_id = os.getenv('REPL_ID', '')
-                            repl_owner = os.getenv('REPL_OWNER', '')
-                            if repl_id and repl_owner:
-                                base_url = f"https://{repl_id}.{repl_owner}.repl.co"
-                            else:
-                                base_url = "http://localhost:5000"  # Fallback for local development
+                        # Use data URL approach for Discord compatibility
+                        import base64
                         
-                        map_url = f"{base_url}/maps/{map_filename}?t={int(datetime.now().timestamp())}"
-                        embed.set_image(url=map_url)
-                        logger.info(f"✅ Generated world map for {city['name']} ({'day' if is_daytime else 'night'}) at {map_url}")
+                        # Convert image to base64 data URL
+                        b64_data = base64.b64encode(map_data).decode('utf-8')
+                        data_url = f"data:image/png;base64,{b64_data}"
+                        
+                        # Discord has a limit on data URLs, so let's try the web URL first
+                        replit_domain = os.getenv('REPLIT_DOMAINS') or os.getenv('REPLIT_DEV_DOMAIN') or os.getenv('REPLIT_URL')
+                        if replit_domain:
+                            # Remove any protocol and ensure https
+                            if replit_domain.startswith(('http://', 'https://')):
+                                domain = replit_domain.split('://', 1)[1]
+                            else:
+                                domain = replit_domain
+                            map_url = f"https://{domain}/maps/{map_filename}?t={int(datetime.now().timestamp())}"
+                            embed.set_image(url=map_url)
+                            logger.info(f"✅ Generated world map for {city['name']} ({'day' if is_daytime else 'night'}) at {map_url}")
+                        else:
+                            # Fallback: Use data URL if size is reasonable (Discord limit ~8MB for embeds)
+                            if len(map_data) < 1000000:  # 1MB limit for safety
+                                embed.set_image(url=data_url)
+                                logger.info(f"✅ Generated world map for {city['name']} ({'day' if is_daytime else 'night'}) using data URL ({len(map_data)} bytes)")
+                            else:
+                                logger.warning(f"❌ World map too large for data URL: {len(map_data)} bytes")
                     else:
                         logger.warning(f"❌ Failed to generate world map for {city['name']}")
                 except Exception as e:
