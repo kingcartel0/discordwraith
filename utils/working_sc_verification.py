@@ -284,7 +284,7 @@ class WorkingSCVerifier:
             logger.error(f"Error checking verification code for {handle}: {e}")
             return False
 
-    def store_verification(self, user_id: int, handle: str, verification_code: str) -> bool:
+    async def store_verification(self, user_id: int, handle: str, verification_code: str) -> bool:
         """Store verification attempt in database"""
         try:
             # Connect to database
@@ -292,7 +292,7 @@ class WorkingSCVerifier:
             conn = psycopg2.connect(db_url)
             cursor = conn.cursor()
             
-            # Store verification attempt
+            # Store verification attempt - handle user_id as int, handle and verification_code as strings
             cursor.execute("""
                 INSERT INTO sc_verifications (user_id, rsi_handle, verification_code)
                 VALUES (%s, %s, %s)
@@ -303,7 +303,7 @@ class WorkingSCVerifier:
                     created_at = NOW(),
                     verified = FALSE,
                     verified_at = NULL
-            """, (user_id, handle, verification_code))
+            """, (int(user_id), str(handle), str(verification_code)))
 
             conn.commit()
             cursor.close()
