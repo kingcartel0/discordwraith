@@ -50,7 +50,7 @@ class LootboxCommands:
             elif action == "delivery":
                 await self.handle_prize_delivery(interaction)
             elif action == "view_available": # Added action for viewing available lootboxes
-                await self.handle_view_available(interaction)
+                await self.handle_list_lootboxes(interaction)  # Use existing method
             else:
                 # Unknown action
                 try:
@@ -308,6 +308,9 @@ class LootboxCommands:
 
     async def handle_list_lootboxes(self, interaction: discord.Interaction):
         """Handle listing available lootboxes"""
+        if not interaction.guild or not interaction.guild_id:
+            await interaction.followup.send("❌ This command can only be used in a server!", ephemeral=True)
+            return
         lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
 
         if not lootboxes:
@@ -355,6 +358,9 @@ class LootboxCommands:
     async def handle_prize_delivery(self, interaction: discord.Interaction):
         """Handle prize delivery management"""
         try:
+            if not interaction.guild or not interaction.guild_id:
+                await interaction.followup.send("❌ This command can only be used in a server!", ephemeral=True)
+                return
             # Check if user is a bot manager
             if not await self.is_bot_manager(interaction.user.id, interaction.guild_id):
                 await interaction.followup.send(
@@ -401,6 +407,9 @@ class LootboxCommands:
     async def handle_prize_cards(self, interaction: discord.Interaction):
         """Handle prize card visualization"""
         try:
+            if not interaction.guild or not interaction.guild_id:
+                await interaction.followup.send("❌ This command can only be used in a server!", ephemeral=True)
+                return
             # Check if user is a bot manager
             if not await self.is_bot_manager(interaction.user.id, interaction.guild_id):
                 await interaction.followup.send(
@@ -538,6 +547,9 @@ class LootboxCommands:
                            prize_name: Optional[str] = None, rarity: Optional[str] = None,
                            prize_type: Optional[str] = None, prize_data: Optional[str] = None):
         """Manage prizes in lootboxes"""
+        if not interaction.guild or not interaction.guild_id:
+            await interaction.response.send_message("❌ This command can only be used in a server!", ephemeral=True)
+            return
         # Check if user is a bot manager
         if not await self.is_bot_manager(interaction.user.id, interaction.guild_id):
             await interaction.response.send_message(
