@@ -8,6 +8,10 @@ import asyncio
 import logging
 import os
 import sys
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 # Add utils to path
 sys.path.append('.')
