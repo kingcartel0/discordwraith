@@ -55,7 +55,7 @@ class LootboxCommands:
 
         try:
             if action == "open":
-                await self.handle_open_lootbox(interaction, lootbox_name)
+                await self.handle_lootbox_open(interaction, lootbox_name)
             elif action == "manage":
                 await self.handle_manage_lootboxes(interaction)
             elif action == "history":
@@ -88,7 +88,7 @@ class LootboxCommands:
                 print(f"Failed to send error message: {followup_error}")
                 pass
 
-    async def handle_open_lootbox(self, interaction: discord.Interaction, lootbox_name: Optional[str]):
+    async def handle_lootbox_open(self, interaction: discord.Interaction, lootbox_name: Optional[str], amount: int = 1):
         """Handle opening a lootbox"""
         try:
             if not lootbox_name:
