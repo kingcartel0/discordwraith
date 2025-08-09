@@ -464,38 +464,54 @@ class LootboxSystem:
             cursor = conn.cursor()
 
             cursor.execute('''
-                SELECT * FROM lootbox_configs 
-                WHERE guild_id = %s AND enabled = TRUE
-                ORDER BY name
+                SELECT l.*, COUNT(p.id) as prize_count
+                FROM lootbox_configs l
+                LEFT JOIN lootbox_prizes p ON l.id = p.lootbox_id AND p.enabled = true
+                WHERE l.guild_id = %s AND l.enabled = true
+                GROUP BY l.id
+                ORDER BY l.name
             ''', (guild_id,))
 
             rows = cursor.fetchall()
+
+            # Get column information before closing connection
+            columns = [desc[0] for desc in cursor.description] if cursor.description else []
             conn.close()
 
             if not rows:
-                # Return empty list instead of None
-                return []
+                return []  # Return empty list instead of None
 
             lootboxes = []
             for row in rows:
-                if not row:  # Skip None rows
+                if not row:
                     continue
 
-                lootboxes.append({
-                    'id': row[0] if row[0] is not None else 0,
-                    'guild_id': row[1] if row[1] is not None else guild_id,
-                    'name': row[2] if row[2] is not None else 'Unknown Lootbox',
-                    'description': row[3] if row[3] is not None else 'No description available',
-                    'cost_currency': row[4] if row[4] is not None else 'currency',
-                    'cost_amount': row[5] if row[5] is not None else 0.001,
-                    'max_daily_opens': row[6] if row[6] is not None else 10,
-                    'enabled': row[7] if row[7] is not None else True,
-                    'custom_image_url': row[8] if row[8] is not None else None,
-                    'animation_style': row[9] if row[9] is not None else 'horizontal_spin',
-                    'created_at': row[10].isoformat() if row[10] and hasattr(row[10], 'isoformat') else str(row[10]) if row[10] else None,
-                    'created_by': row[11] if row[11] is not None else 0,
-                    'prize_count': 0  # Default, will be calculated later
-                })
+                # Safe dictionary creation with error handling
+                try:
+                    lootbox = dict(zip(columns, row)) if columns else {}
+
+                    # Ensure required fields exist with defaults
+                    safe_lootbox = {
+                        'id': lootbox.get('id', 0),
+                        'guild_id': lootbox.get('guild_id', guild_id),
+                        'name': lootbox.get('name', 'Unknown Lootbox'),
+                        'description': lootbox.get('description', 'No description available'),
+                        'cost_currency': lootbox.get('cost_currency', 'currency'),
+                        'cost_amount': lootbox.get('cost_amount', 0.001),
+                        'max_daily_opens': lootbox.get('max_daily_opens', 10),
+                        'enabled': lootbox.get('enabled', True),
+                        'custom_image_url': lootbox.get('custom_image_url'),
+                        'animation_style': lootbox.get('animation_style', 'horizontal_spin'),
+                        'created_at': lootbox.get('created_at').isoformat() if lootbox.get('created_at') and hasattr(lootbox.get('created_at'), 'isoformat') else str(lootbox.get('created_at')) if lootbox.get('created_at') else None,
+                        'created_by': lootbox.get('created_by', 0),
+                        'prize_count': lootbox.get('prize_count', 0)
+                    }
+
+                    lootboxes.append(safe_lootbox)
+
+                except Exception as row_error:
+                    print(f"Error processing lootbox row: {row_error}")
+                    continue
 
             return lootboxes
 

@@ -78,7 +78,7 @@ class LootboxCommands:
             if interaction.guild_id is None:
                 await interaction.followup.send("❌ This command can only be used in a server.", ephemeral=True)
                 return
-                
+
             if not lootbox_name:
                 # Show available lootboxes
                 lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
@@ -221,7 +221,7 @@ class LootboxCommands:
         if interaction.guild_id is None:
             await interaction.followup.send("❌ This command can only be used in a server.", ephemeral=True)
             return
-            
+
         # Check if user is a bot manager
         if not await self.is_bot_manager(interaction.user.id, interaction.guild_id):
             await interaction.followup.send(
@@ -265,7 +265,7 @@ class LootboxCommands:
         if interaction.guild_id is None:
             await interaction.followup.send("❌ This command can only be used in a server.", ephemeral=True)
             return
-            
+
         view = LootboxHistoryView(self.lootbox_system, interaction.user.id, interaction.guild_id)
 
         # Get recent history for preview
@@ -311,9 +311,12 @@ class LootboxCommands:
         if not interaction.guild or not interaction.guild_id:
             await interaction.followup.send("❌ This command can only be used in a server!", ephemeral=True)
             return
-        lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
+        guild_id = interaction.guild_id
+        lootboxes = await self.lootbox_system.get_guild_lootboxes(guild_id)
+        print(f"DEBUG: Got lootboxes for guild {guild_id}: {type(lootboxes)}, length: {len(lootboxes) if lootboxes else 'None'}")
 
-        if not lootboxes:
+        # Ensure lootboxes is a list (never None)
+        if not lootboxes or not isinstance(lootboxes, list):
             await interaction.followup.send(
                 "No lootboxes are available in this server!\n"
                 "Ask a bot manager to create some lootboxes first.",
@@ -328,6 +331,12 @@ class LootboxCommands:
         )
 
         for lootbox in lootboxes:
+            # Skip if lootbox is None or doesn't have required fields
+            if not lootbox or not isinstance(lootbox, dict):
+                continue
+            if not all(key in lootbox for key in ['id', 'name', 'cost_amount', 'cost_currency']):
+                continue
+
             # Check user's daily limit
             opens_today, max_opens = await self.lootbox_system.check_daily_limit(
                 interaction.user.id, interaction.guild_id, lootbox['id']
@@ -478,16 +487,18 @@ class LootboxCommands:
         """Handle viewing available lootboxes"""
         try:
             # Don't defer here - it's already been deferred in the main lootbox method
-            
+
             # Get available lootboxes for this guild using the correct method
             guild_id = interaction.guild_id
             if guild_id is None:
                 await interaction.followup.send("❌ This command can only be used in a server.", ephemeral=True)
                 return
-                
-            lootboxes = await self.lootbox_system.get_guild_lootboxes(guild_id)
 
-            if not lootboxes:
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(guild_id)
+            print(f"DEBUG: Got lootboxes for guild {guild_id}: {type(lootboxes)}, length: {len(lootboxes) if lootboxes else 'None'}")
+
+            # Ensure lootboxes is a list (never None)
+            if not lootboxes or not isinstance(lootboxes, list):
                 embed = discord.Embed(
                     title="📦 No Lootboxes Available",
                     description="There are currently no lootboxes available in this server.\nAsk a bot manager to create some lootboxes first.",
@@ -509,7 +520,7 @@ class LootboxCommands:
                     continue
                 if not all(key in lootbox for key in ['id', 'name', 'cost_amount', 'cost_currency']):
                     continue
-                    
+
                 # Check user's daily limit
                 try:
                     opens_today, max_opens = await self.lootbox_system.check_daily_limit(
@@ -529,7 +540,7 @@ class LootboxCommands:
                 currency_str = str(lootbox.get('cost_currency', 'UNKNOWN')).upper()
                 lootbox_name = lootbox.get('name', 'Unknown Lootbox')
                 description = lootbox.get('description', 'No description')
-                
+
                 embed.add_field(
                     name=f"📦 {lootbox_name}",
                     value=f"**Cost:** {cost_display} {currency_str}\n"
@@ -791,7 +802,7 @@ class LootboxCommands:
             if interaction.guild_id is None:
                 await interaction.followup.send("❌ This command can only be used in a server.", ephemeral=True)
                 return
-                
+
             # Check if user is a bot manager
             if not await self.is_bot_manager(interaction.user.id, interaction.guild_id):
                 await interaction.followup.send("❌ Only bot managers can manage prizes.", ephemeral=True)
@@ -799,7 +810,7 @@ class LootboxCommands:
 
             # Get all lootboxes for this guild
             lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
-            
+
             if not lootboxes:
                 await interaction.followup.send("❌ No lootboxes found. Create a lootbox first.", ephemeral=True)
                 return
@@ -814,7 +825,7 @@ class LootboxCommands:
             for lootbox in lootboxes:
                 prizes = await self.lootbox_system.get_lootbox_prizes(lootbox['id'])
                 total_prizes += len(prizes)
-                
+
                 embed.add_field(
                     name=f"📦 {lootbox['name']}",
                     value=f"Prizes: {len(prizes)}\nCost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}",
@@ -843,7 +854,7 @@ class LootboxCommands:
 
             # Get all lootboxes for this guild
             lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
-            
+
             if not lootboxes:
                 await interaction.followup.send("❌ No lootboxes found in this server.", ephemeral=True)
                 return
@@ -876,10 +887,10 @@ class LootboxCommands:
                     prizes_text = []
                     for prize in rarity_groups[rarity][:3]:  # Show max 3 per rarity
                         prizes_text.append(f"• {prize['name']} ({prize['lootbox_name']})")
-                    
+
                     if len(rarity_groups[rarity]) > 3:
                         prizes_text.append(f"• ... and {len(rarity_groups[rarity]) - 3} more")
-                    
+
                     embed.add_field(
                         name=f"{rarity_info['name']} ({rarity_info['chance']}%)",
                         value="\n".join(prizes_text) if prizes_text else "No prizes",
