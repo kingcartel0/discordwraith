@@ -78,7 +78,7 @@ class GiveawayView(ui.View):
             )
             bf6_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://i.ibb.co/BfKqR4z/bf6-purchase-proof.png)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/kAtRsRM)",
                 inline=False
             )
             bf6_embed.set_footer(text="CARTEL • Total Value: $139.98")
@@ -109,7 +109,7 @@ class GiveawayView(ui.View):
             )
             crew_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://i.ibb.co/ZLq3VRs/crew-motorfest-purchase-proof.png)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/UYxVNIL)",
                 inline=False
             )
             crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content")
@@ -140,7 +140,7 @@ class GiveawayView(ui.View):
             )
             nitro_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://i.ibb.co/VYp8Qq3/nitro-giveaway-proof.png)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/Sum0r4c)",
                 inline=False
             )
             nitro_embed.set_footer(text="CARTEL • Premium Discord experience for our members")
@@ -169,7 +169,7 @@ class GiveawayView(ui.View):
             )
             discord_nameplate_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://i.ibb.co/k2R9DtV/nameplate-purchase-proof.png)",
+                value="[View Giveaway Screenshot](https://imgur.com/a/Sum0r4c)",
                 inline=False
             )
             discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
