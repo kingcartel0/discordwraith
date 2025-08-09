@@ -453,16 +453,16 @@ class LootboxCommands:
     async def handle_view_available(self, interaction: discord.Interaction):
         """Handle viewing available lootboxes"""
         try:
-            await interaction.response.defer(ephemeral=True)
-
-            # Get available lootboxes for this guild
+            # Don't defer here - it's already been deferred in the main lootbox method
+            
+            # Get available lootboxes for this guild using the correct method
             guild_id = interaction.guild_id
-            available_boxes = await self.lootbox_system.get_available_lootboxes(guild_id)
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(guild_id)
 
-            if not available_boxes:
+            if not lootboxes:
                 embed = discord.Embed(
                     title="📦 No Lootboxes Available",
-                    description="There are currently no lootboxes available in this server.",
+                    description="There are currently no lootboxes available in this server.\nAsk a bot manager to create some lootboxes first.",
                     color=0xff6b6b
                 )
                 await interaction.followup.send(embed=embed, ephemeral=True)
@@ -475,21 +475,36 @@ class LootboxCommands:
                 color=0x4ecdc4
             )
 
-            for box in available_boxes:
-                box_name = box.get('name', 'Unknown Box')
-                box_cost = box.get('cost', 0)
-                box_description = box.get('description', 'No description available')
+            for lootbox in lootboxes:
+                # Check user's daily limit
+                opens_today, max_opens = await self.lootbox_system.check_daily_limit(
+                    interaction.user.id, interaction.guild_id, lootbox['id']
+                )
 
+                remaining = max_opens - opens_today
+                status = f"{remaining} left" if remaining > 0 else "❌ Daily limit reached"
+
+                try:
+                    cost_amount = float(lootbox['cost_amount'])
+                    cost_display = f"{cost_amount:.8f}"
+                except (ValueError, TypeError):
+                    cost_display = str(lootbox['cost_amount'])
+
+                currency_str = str(lootbox['cost_currency']).upper()
+                
                 embed.add_field(
-                    name=f"📦 {box_name}",
-                    value=f"**Cost:** {box_cost} coins\n**Description:** {box_description}",
+                    name=f"📦 {lootbox['name']}",
+                    value=f"**Cost:** {cost_display} {currency_str}\n"
+                          f"**Description:** {lootbox.get('description', 'No description')[:50]}{'...' if len(lootbox.get('description', '')) > 50 else ''}\n"
+                          f"**Today:** {status}",
                     inline=False
                 )
 
+            embed.set_footer(text="Use: /lootbox open <name> to open a specific lootbox")
             await interaction.followup.send(embed=embed, ephemeral=True)
 
         except Exception as e:
-            logger.error(f"Error viewing available lootboxes: {e}")
+            print(f"Error viewing available lootboxes: {e}")
             await interaction.followup.send("❌ An error occurred while viewing lootboxes.", ephemeral=True)
 
     async def lootbox_admin(self, interaction: discord.Interaction):
