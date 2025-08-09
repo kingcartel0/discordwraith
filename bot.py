@@ -385,16 +385,9 @@ class GiveawayView(EnhancedView):
         """Show recent giveaways when button is clicked"""
         
         try:
-            # Check if interaction is still valid before responding
-            if interaction.response.is_done():
-                print("❌ Interaction already responded to, skipping")
-                return
-            
-            # Defer response immediately to prevent timeout
-            await interaction.response.defer(ephemeral=True)
-            
-            # Import the game artwork service
-            from utils.game_artwork_service import game_artwork_service
+            # Check if interaction is already responded to
+            if not interaction.response.is_done():
+                await interaction.response.defer(ephemeral=True)
             
             # Create multiple embeds for each giveaway category
             embeds = []
@@ -413,11 +406,6 @@ class GiveawayView(EnhancedView):
             overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
             embeds.append(overview_embed)
             
-            # Get Battlefield 6 artwork
-            print("🎮 Fetching Battlefield 6 artwork...")
-            bf6_artwork = await game_artwork_service.get_game_artwork('Battlefield 6', 2807960)
-            print(f"✅ BF6 artwork: {bf6_artwork}")
-            
             # Battlefield 6 embed
             bf6_embed = discord.Embed(
                 title="🎮 Battlefield 6 - Standard Edition (Preorder)",
@@ -425,17 +413,11 @@ class GiveawayView(EnhancedView):
                 color=0xff6600
             )
             
-            # Use artwork if available, otherwise use fallback
-            if bf6_artwork and bf6_artwork.get('header'):
-                bf6_embed.set_image(url=bf6_artwork['header'])
-                print(f"✅ Using BF6 header: {bf6_artwork['header']}")
-            elif bf6_artwork and bf6_artwork.get('capsule'):
-                bf6_embed.set_image(url=bf6_artwork['capsule'])
-                print(f"✅ Using BF6 capsule: {bf6_artwork['capsule']}")
-            else:
-                fallback_url = "https://cdn.cloudflare.steamstatic.com/steam/apps/2807960/header.jpg"
-                bf6_embed.set_image(url=fallback_url)
-                print(f"⚠️ Using BF6 fallback: {fallback_url}")
+            # Set specific Battlefield 6 image
+            bf6_embed.set_image(url="https://i.ibb.co/k2hb1tvL/0bf610best.jpg")
+                
+            # Set specific Battlefield 6 thumbnail
+            bf6_embed.set_thumbnail(url="https://cdn2.steamgriddb.com/icon/328252d059cf8a2279ee8d6043a18802/32/256x256.png")
                 
             bf6_embed.add_field(
                 name="Game Details",
@@ -443,18 +425,12 @@ class GiveawayView(EnhancedView):
                 inline=False
             )
             bf6_embed.add_field(
-                name="📸 Giveaway Proof",
-                value="[View Steam Purchase Receipt](https://i.ibb.co/BfKqR4z/bf6-purchase-proof.png)",
+                name="📸 Proof",
+                value="[View Giveaway Screenshot](https://imgur.com/a/kAtRsRM)",
                 inline=False
             )
-
             bf6_embed.set_footer(text="CARTEL • Total Value: $139.98")
             embeds.append(bf6_embed)
-            
-            # Get The Crew Motorfest artwork
-            print("🏎️ Fetching The Crew Motorfest artwork...")
-            crew_artwork = await game_artwork_service.get_game_artwork('The Crew Motorfest', 2698940)
-            print(f"✅ Crew artwork: {crew_artwork}")
             
             # The Crew Motorfest embed
             crew_embed = discord.Embed(
@@ -463,17 +439,11 @@ class GiveawayView(EnhancedView):
                 color=0x0066cc
             )
             
-            # Use artwork if available, otherwise use fallback
-            if crew_artwork and crew_artwork.get('header'):
-                crew_embed.set_image(url=crew_artwork['header'])
-                print(f"✅ Using Crew header: {crew_artwork['header']}")
-            elif crew_artwork and crew_artwork.get('capsule'):
-                crew_embed.set_image(url=crew_artwork['capsule'])
-                print(f"✅ Using Crew capsule: {crew_artwork['capsule']}")
-            else:
-                fallback_url = "https://cdn2.steamgriddb.com/hero/700159ef5999cee2f8d6e5f1f102a7fa.jpg"
-                crew_embed.set_image(url=fallback_url)
-                print(f"⚠️ Using Crew fallback: {fallback_url}")
+            # Set specific Crew Motorfest image
+            crew_embed.set_image(url="https://i.ibb.co/XfkHtNkq/0-EDbanner.jpg")
+                
+            # Set specific Crew Motorfest thumbnail
+            crew_embed.set_thumbnail(url="https://i.ibb.co/d4RBn35P/0mficon.png")
                 
             crew_embed.add_field(
                 name="Game Details",
@@ -481,18 +451,12 @@ class GiveawayView(EnhancedView):
                 inline=False
             )
             crew_embed.add_field(
-                name="📸 Giveaway Proof",
-                value="[View Ubisoft Purchase Receipt](https://i.ibb.co/ZLq3VRs/crew-motorfest-purchase-proof.png)",
+                name="📸 Proof",
+                value="[View Giveaway Screenshot](https://imgur.com/a/UYxVNIL)",
                 inline=False
             )
-
             crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content")
             embeds.append(crew_embed)
-            
-            # Get Discord Nitro artwork
-            print("💎 Fetching Discord Nitro artwork...")
-            nitro_artwork = await game_artwork_service.get_game_artwork('Discord Nitro')
-            print(f"✅ Nitro artwork: {nitro_artwork}")
             
             # Discord Nitro embed
             nitro_embed = discord.Embed(
@@ -501,17 +465,11 @@ class GiveawayView(EnhancedView):
                 color=0x5865f2
             )
             
-            # Use artwork if available, otherwise use fallback
-            if nitro_artwork and nitro_artwork.get('header'):
-                nitro_embed.set_image(url=nitro_artwork['header'])
-                print(f"✅ Using Nitro header: {nitro_artwork['header']}")
-            elif nitro_artwork and nitro_artwork.get('capsule'):
-                nitro_embed.set_image(url=nitro_artwork['capsule'])
-                print(f"✅ Using Nitro capsule: {nitro_artwork['capsule']}")
-            else:
-                fallback_url = "https://images.seeklogo.com/logo-png/48/1/discord-nitro-logo-png_seeklogo-480637.png"
-                nitro_embed.set_image(url=fallback_url)
-                print(f"⚠️ Using Nitro fallback: {fallback_url}")
+            # Set specific Discord Nitro image
+            nitro_embed.set_image(url="https://i.ibb.co/392yqDXL/0dnitro.jpg")
+                
+            # Set specific Discord Nitro thumbnail  
+            nitro_embed.set_thumbnail(url="https://images.seeklogo.com/logo-png/48/1/discord-nitro-logo-png_seeklogo-480637.png")
                 
             nitro_embed.add_field(
                 name="Nitro Benefits",
@@ -519,18 +477,12 @@ class GiveawayView(EnhancedView):
                 inline=False
             )
             nitro_embed.add_field(
-                name="📸 Giveaway Proof", 
-                value="[View Discord Gift History](https://i.ibb.co/VYp8Qq3/nitro-giveaway-proof.png)",
+                name="📸 Proof",
+                value="[View Giveaway Screenshot](https://imgur.com/a/3PzV2nM)",
                 inline=False
             )
-
             nitro_embed.set_footer(text="CARTEL • Premium Discord experience for our members")
             embeds.append(nitro_embed)
-            
-            # Get Discord nameplate artwork
-            print("🎭 Fetching Discord nameplate artwork...")
-            nameplate_artwork = await game_artwork_service.get_discord_nameplate_artwork()
-            print(f"✅ Nameplate artwork: {nameplate_artwork}")
             
             # Discord Profile Nameplates embed
             discord_nameplate_embed = discord.Embed(
@@ -539,14 +491,11 @@ class GiveawayView(EnhancedView):
                 color=0x5865f2
             )
             
-            # Use artwork if available, otherwise use fallback
-            if nameplate_artwork and nameplate_artwork.get('header'):
-                discord_nameplate_embed.set_image(url=nameplate_artwork['header'])
-                print(f"✅ Using nameplate header: {nameplate_artwork['header']}")
-            else:
-                fallback_url = "https://static.wikia.nocookie.net/discord/images/8/81/ES.png"
-                discord_nameplate_embed.set_image(url=fallback_url)
-                print(f"⚠️ Using nameplate fallback: {fallback_url}")
+            # Set specific Discord nameplate image
+            discord_nameplate_embed.set_image(url="https://i.ibb.co/ThYSfY3/0nameplates.jpg")
+                
+            # Set specific Discord nameplate thumbnail
+            discord_nameplate_embed.set_thumbnail(url="https://cdn.prod.website-files.com/6257adef93867e50d84d30e2/67ac9b4644222140ae614b06_Wordmark.svg")
                 
             discord_nameplate_embed.add_field(
                 name="Items Details",
@@ -554,17 +503,15 @@ class GiveawayView(EnhancedView):
                 inline=False
             )
             discord_nameplate_embed.add_field(
-                name="📸 Giveaway Proof",
-                value="[View Discord Store Purchase](https://i.ibb.co/k2R9DtV/nameplate-purchase-proof.png)",
+                name="📸 Proof",
+                value="[View Giveaway Screenshot](https://imgur.com/a/7Xq2Q8Z)",
                 inline=False
             )
-
             discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
             embeds.append(discord_nameplate_embed)
             
             # Send all embeds as follow-up (since we already deferred)
             await interaction.followup.send(embeds=embeds, ephemeral=True)
-            print("✅ Sent giveaway embeds with artwork")
             
         except discord.NotFound as e:
             if "Unknown interaction" in str(e):
