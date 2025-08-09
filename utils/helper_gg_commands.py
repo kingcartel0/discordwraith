@@ -20,10 +20,10 @@ class HelperGGCommands:
         self.bot = bot
         self.helper_gg = helper_gg_parent
     
-    @app_commands.command(name="setup_ticket_integrations", description="Setup Parent.gg integrations for Helper.gg ticket system")
-    @app_commands.describe(parent_gg_key="Parent.gg API key from panel.parent.gg")
+    @app_commands.command(name="setup_ticket_integrations", description="Get Parent.gg panel configuration for Helper.gg ticket integrations")
+    @app_commands.describe(parent_gg_key="Optional: Parent.gg API key for reference")
     async def setup_ticket_integrations(self, interaction: discord.Interaction, parent_gg_key: str = None):
-        """Setup Parent.gg integrations for Helper.gg ticket data collection"""
+        """Get Parent.gg panel configuration instructions for Helper.gg ticket data collection"""
         try:
             await interaction.response.defer(ephemeral=True)
             
@@ -31,45 +31,73 @@ class HelperGGCommands:
                 self.helper_gg.parent_gg_key = parent_gg_key
                 self.helper_gg.headers['Authorization'] = f'Bearer {parent_gg_key}'
             
-            # Setup ticket-specific integrations
+            # Get setup instructions
             setup_result = await self.helper_gg.setup_ticket_integrations()
+            instructions = self.helper_gg.get_parent_gg_setup_instructions()
             
             if setup_result.get('success'):
                 embed = discord.Embed(
                     title="🎫 Helper.gg + Parent.gg Integration Setup",
-                    description="Successfully configured Parent.gg integrations for Helper.gg ticket system",
-                    color=0x00ff00
+                    description="**Manual setup required in Parent.gg panel**\n\n"
+                                "Follow these steps to configure external API integrations:",
+                    color=0x00bfff
                 )
                 
-                integrations = setup_result.get('integrations', {})
-                for name, result in integrations.items():
-                    status = "✅ Success" if result.get('success') else "❌ Failed"
-                    embed.add_field(
-                        name=f"{name.replace('_', ' ').title()}",
-                        value=status,
-                        inline=True
-                    )
-                
+                # RSI Integration Instructions
+                rsi_config = instructions['step_1_rsi_integration']
                 embed.add_field(
-                    name="📋 Next Steps",
-                    value="1. Configure Helper.gg ticket embeds with Parent.gg variables\n"
-                          "2. Test ticket creation with data collection\n"
-                          "3. Setup staff notification rules\n"
-                          "4. Use `/ticket_templates` to see embed examples",
+                    name="1️⃣ RSI Profile Integration",
+                    value=f"**Name:** `{rsi_config['name']}`\n"
+                          f"**Method:** {rsi_config['method']}\n"
+                          f"**Endpoint:** `{rsi_config['endpoint']}`\n"
+                          f"**Headers:** User-Agent, Accept",
+                    inline=False
+                )
+                
+                # Social Media Integration Instructions  
+                social_config = instructions['step_2_social_integration']
+                embed.add_field(
+                    name="2️⃣ Social Media Integration",
+                    value=f"**Name:** `{social_config['name']}`\n"
+                          f"**Method:** {social_config['method']}\n"
+                          f"**Endpoint:** `{social_config['endpoint']}`\n"
+                          f"**Headers:** Authorization (Bot Token), Content-Type",
+                    inline=False
+                )
+                
+                # Cross-Verification Integration Instructions
+                cross_config = instructions['step_3_cross_verification']
+                embed.add_field(
+                    name="3️⃣ Cross-Platform Verification",
+                    value=f"**Name:** `{cross_config['name']}`\n"
+                          f"**Method:** {cross_config['method']}\n"
+                          f"**Endpoint:** `{cross_config['endpoint']}`\n"
+                          f"**Headers:** Authorization (Bot Token), Content-Type",
                     inline=False
                 )
                 
                 embed.add_field(
-                    name="🔧 Available Commands",
-                    value="`/ticket_templates` - Get embed templates\n"
-                          "`/test_ticket_data` - Test data collection\n"
-                          "`/integration_guide` - Full setup guide",
+                    name="📋 Setup Steps",
+                    value="1. Go to https://panel.parent.gg/ → Integrations\n"
+                          "2. Click 'New Integration' for each integration above\n"
+                          "3. Set Method to GET/POST as specified\n"
+                          "4. Add headers in 'ADD Header' section\n"
+                          "5. Click 'Test Endpoint' before saving\n"
+                          "6. Use `/integration_guide` for full instructions",
+                    inline=False
+                )
+                
+                embed.add_field(
+                    name="🔧 Next Commands",
+                    value="`/ticket_templates` - Get Helper.gg embed templates\n"
+                          "`/test_ticket_data` - Test with mock data\n"
+                          "`/integration_guide` - Complete setup guide",
                     inline=False
                 )
                 
             else:
                 embed = discord.Embed(
-                    title="❌ Integration Setup Failed",
+                    title="❌ Configuration Generation Failed",
                     description=f"Error: {setup_result.get('error', 'Unknown error')}",
                     color=0xff0000
                 )
@@ -77,10 +105,10 @@ class HelperGGCommands:
             await interaction.followup.send(embed=embed, ephemeral=True)
             
         except Exception as e:
-            logger.error(f"Error in ticket integration setup: {e}")
+            logger.error(f"Error generating integration setup: {e}")
             embed = discord.Embed(
                 title="❌ Setup Error",
-                description=f"Failed to setup ticket integrations: {str(e)}",
+                description=f"Failed to generate integration setup: {str(e)}",
                 color=0xff0000
             )
             await interaction.followup.send(embed=embed, ephemeral=True)
