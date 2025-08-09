@@ -331,27 +331,7 @@ mode = "sequential"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python3 -c \""
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "import asyncio"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "import sys"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "import os"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "import logging"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = ""
+args = "python3 -c 'import asyncio; import sys; import os; import logging; sys.path.append(\"utils\"); logging.basicConfig(level=logging.INFO, format=\"%(asctime)s - %(levelname)s - %(message)s\"); exec(\"\"\"async def test_rotation(): \n    try: \n        from server_background_rotator import ServerBackgroundRotator \n        import discord \n        from discord.ext import commands \n        intents = discord.Intents.default() \n        intents.message_content = True \n        bot = commands.Bot(command_prefix=\"!\", intents=intents) \n        @bot.event \n        async def on_ready(): \n            print(f\"🖼️ Testing Background Rotator as {bot.user}\") \n            rotator = ServerBackgroundRotator(bot) \n            await rotator.perform_rotation() \n            print(\"✅ Background rotation test completed - check lifecycle channel!\") \n            await bot.close() \n        token = os.environ.get(\"DISCORD_TOKEN\") \n        if token: \n            await bot.start(token) \n        else: \n            print(\"❌ No Discord token found\") \n    except Exception as e: \n        print(f\"❌ Test failed: {e}\") \n        import traceback \n        traceback.print_exc() \nprint(\"Starting background rotation test...\") \nasyncio.run(test_rotation())\"\"\")')"gs = ""
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
