@@ -12,6 +12,10 @@ from PIL import Image, ImageDraw, ImageFont
 import random
 import math
 from typing import List, Optional, Dict
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)

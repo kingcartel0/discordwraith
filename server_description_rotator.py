@@ -13,6 +13,10 @@ import os
 from datetime import datetime, timezone
 from typing import List, Dict
 import random
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 # Configure logging
 logging.basicConfig(

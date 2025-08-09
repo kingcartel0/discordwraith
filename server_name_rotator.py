@@ -13,6 +13,10 @@ import logging
 import random
 from datetime import datetime, timezone
 import time
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
