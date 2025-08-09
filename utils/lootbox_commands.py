@@ -74,6 +74,11 @@ class LootboxCommands:
     async def handle_lootbox_open(self, interaction: discord.Interaction, lootbox_name: Optional[str], amount: int = 1):
         """Handle opening a lootbox"""
         try:
+            # Check if we're in a guild
+            if interaction.guild_id is None:
+                await interaction.followup.send("❌ This command can only be used in a server.", ephemeral=True)
+                return
+                
             if not lootbox_name:
                 # Show available lootboxes
                 lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
@@ -212,6 +217,11 @@ class LootboxCommands:
 
     async def handle_manage_lootboxes(self, interaction: discord.Interaction):
         """Handle lootbox management (bot managers only)"""
+        # Check if we're in a guild
+        if interaction.guild_id is None:
+            await interaction.followup.send("❌ This command can only be used in a server.", ephemeral=True)
+            return
+            
         # Check if user is a bot manager
         if not await self.is_bot_manager(interaction.user.id, interaction.guild_id):
             await interaction.followup.send(
@@ -251,6 +261,11 @@ class LootboxCommands:
 
     async def handle_view_history(self, interaction: discord.Interaction):
         """Handle viewing lootbox history"""
+        # Check if we're in a guild
+        if interaction.guild_id is None:
+            await interaction.followup.send("❌ This command can only be used in a server.", ephemeral=True)
+            return
+            
         view = LootboxHistoryView(self.lootbox_system, interaction.user.id, interaction.guild_id)
 
         # Get recent history for preview
@@ -457,6 +472,10 @@ class LootboxCommands:
             
             # Get available lootboxes for this guild using the correct method
             guild_id = interaction.guild_id
+            if guild_id is None:
+                await interaction.followup.send("❌ This command can only be used in a server.", ephemeral=True)
+                return
+                
             lootboxes = await self.lootbox_system.get_guild_lootboxes(guild_id)
 
             if not lootboxes:
@@ -478,7 +497,7 @@ class LootboxCommands:
             for lootbox in lootboxes:
                 # Check user's daily limit
                 opens_today, max_opens = await self.lootbox_system.check_daily_limit(
-                    interaction.user.id, interaction.guild_id, lootbox['id']
+                    interaction.user.id, guild_id, lootbox['id']
                 )
 
                 remaining = max_opens - opens_today
@@ -742,6 +761,114 @@ class LootboxCommands:
                     if role.name.lower() in ['bot manager', 'bot-manager', 'manager']:
                         return True
         return False
+
+    async def handle_prize_management(self, interaction: discord.Interaction):
+        """Handle prize management for administrators"""
+        try:
+            # Check if we're in a guild
+            if interaction.guild_id is None:
+                await interaction.followup.send("❌ This command can only be used in a server.", ephemeral=True)
+                return
+                
+            # Check if user is a bot manager
+            if not await self.is_bot_manager(interaction.user.id, interaction.guild_id):
+                await interaction.followup.send("❌ Only bot managers can manage prizes.", ephemeral=True)
+                return
+
+            # Get all lootboxes for this guild
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
+            
+            if not lootboxes:
+                await interaction.followup.send("❌ No lootboxes found. Create a lootbox first.", ephemeral=True)
+                return
+
+            embed = discord.Embed(
+                title="🎁 Prize Management",
+                description="Manage prizes across all your lootboxes:",
+                color=0x00ff00
+            )
+
+            total_prizes = 0
+            for lootbox in lootboxes:
+                prizes = await self.lootbox_system.get_lootbox_prizes(lootbox['id'])
+                total_prizes += len(prizes)
+                
+                embed.add_field(
+                    name=f"📦 {lootbox['name']}",
+                    value=f"Prizes: {len(prizes)}\nCost: {lootbox['cost_amount']:.8f} {lootbox['cost_currency'].upper()}",
+                    inline=True
+                )
+
+            embed.add_field(
+                name="📊 Summary",
+                value=f"Total Lootboxes: {len(lootboxes)}\nTotal Prizes: {total_prizes}",
+                inline=False
+            )
+
+            embed.set_footer(text="Use /lootbox manage to access the full management interface")
+            await interaction.followup.send(embed=embed, ephemeral=True)
+
+        except Exception as e:
+            await interaction.followup.send(f"❌ Error managing prizes: {str(e)}", ephemeral=True)
+
+    async def handle_prize_gallery(self, interaction: discord.Interaction):
+        """Handle viewing prize gallery"""
+        try:
+            # Check if we're in a guild
+            if interaction.guild_id is None:
+                await interaction.followup.send("❌ This command can only be used in a server.", ephemeral=True)
+                return
+
+            # Get all lootboxes for this guild
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
+            
+            if not lootboxes:
+                await interaction.followup.send("❌ No lootboxes found in this server.", ephemeral=True)
+                return
+
+            embed = discord.Embed(
+                title="🎨 Prize Gallery",
+                description="Browse all available prizes in this server:",
+                color=0x7289da
+            )
+
+            all_prizes = []
+            for lootbox in lootboxes:
+                prizes = await self.lootbox_system.get_lootbox_prizes(lootbox['id'])
+                for prize in prizes:
+                    prize['lootbox_name'] = lootbox['name']
+                    all_prizes.append(prize)
+
+            # Group prizes by rarity
+            rarity_groups = {}
+            for prize in all_prizes:
+                rarity = prize['rarity']
+                if rarity not in rarity_groups:
+                    rarity_groups[rarity] = []
+                rarity_groups[rarity].append(prize)
+
+            # Display prizes by rarity
+            for rarity in ['mythic', 'legendary', 'epic', 'rare', 'uncommon', 'common']:
+                if rarity in rarity_groups:
+                    rarity_info = self.lootbox_system.rarities[rarity]
+                    prizes_text = []
+                    for prize in rarity_groups[rarity][:3]:  # Show max 3 per rarity
+                        prizes_text.append(f"• {prize['name']} ({prize['lootbox_name']})")
+                    
+                    if len(rarity_groups[rarity]) > 3:
+                        prizes_text.append(f"• ... and {len(rarity_groups[rarity]) - 3} more")
+                    
+                    embed.add_field(
+                        name=f"{rarity_info['name']} ({rarity_info['chance']}%)",
+                        value="\n".join(prizes_text) if prizes_text else "No prizes",
+                        inline=False
+                    )
+
+            embed.set_footer(text=f"Total prizes available: {len(all_prizes)}")
+            await interaction.followup.send(embed=embed, ephemeral=True)
+
+        except Exception as e:
+            await interaction.followup.send(f"❌ Error displaying gallery: {str(e)}", ephemeral=True)
 
 async def setup(bot):
     await bot.add_cog(LootboxCommands(bot))
