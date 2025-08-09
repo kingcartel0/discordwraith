@@ -315,6 +315,192 @@ args = "asyncio.run(test_background())"
 task = "shell.exec"
 args = "\""
 
+[[workflows.workflow]]
+name = "Server Background Rotator"
+author = 46181862
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 server_background_rotator.py"
+
+[[workflows.workflow]]
+name = "Test Server Background Rotation"
+author = 46181862
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 -c \""
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "import asyncio"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "import sys"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "import os"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "import logging"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = ""
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "sys.path.append('utils')"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = ""
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = ""
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "async def test_rotation():"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "    try:"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        from server_background_rotator import ServerBackgroundRotator"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        import discord"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        from discord.ext import commands"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        "
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        intents = discord.Intents.default()"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        intents.message_content = True"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        bot = commands.Bot(command_prefix='!', intents=intents)"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        "
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        @bot.event"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        async def on_ready():"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "            print(f'🖼️ Testing Background Rotator as {bot.user}')"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "            rotator = ServerBackgroundRotator(bot)"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "            "
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "            # Perform immediate rotation test"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "            await rotator.perform_rotation()"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "            print('✅ Background rotation test completed - check lifecycle channel!')"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "            await bot.close()"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        "
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        token = os.environ.get('DISCORD_TOKEN')"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        if token:"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "            await bot.start(token)"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        else:"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "            print('❌ No Discord token found')"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "            "
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "    except Exception as e:"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        print(f'❌ Test failed: {e}')"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        import traceback"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "        traceback.print_exc()"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = ""
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "asyncio.run(test_rotation())"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "\""
+
 [deployment]
 run = ["sh", "-c", "python bot.py"]
 deploymentTarget = "gce"
