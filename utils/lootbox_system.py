@@ -603,51 +603,59 @@ class LootboxSystem:
     async def check_daily_limit(self, user_id: int, guild_id: int, lootbox_id: int) -> Tuple[int, int]:
         """Check user's daily opens for a lootbox. Returns (opens_today, max_opens)"""
         from datetime import datetime, date
+        import psycopg2
 
-        conn = self.get_db_connection()
-        if not conn:
-            return 0, 0
-        cursor = conn.cursor()
+        try:
+            conn = self.get_db_connection()
+            if not conn:
+                print(f"DEBUG: No database connection for check_daily_limit")
+                return 0, 10  # Default values
+            cursor = conn.cursor()
 
-        # Get max opens from lootbox config
-        cursor.execute('SELECT max_daily_opens FROM lootbox_configs WHERE id = %s', (lootbox_id,))
-        result = cursor.fetchone()
-        if not result or result[0] is None:
+            # Get max opens from lootbox config
+            cursor.execute('SELECT max_daily_opens FROM lootbox_configs WHERE id = %s', (lootbox_id,))
+            result = cursor.fetchone()
+            if not result or result[0] is None:
+                print(f"DEBUG: No lootbox config found for ID {lootbox_id}")
+                conn.close()
+                return 0, 10  # Default values
+            max_opens = result[0]
+
+            # Check today's opens
+            cursor.execute('''
+                SELECT opens_today FROM lootbox_daily_limits 
+                WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s 
+                AND last_reset_date = CURRENT_DATE
+            ''', (user_id, guild_id, lootbox_id))
+
+            result = cursor.fetchone()
+            if result and result[0] is not None:
+                opens_today = result[0]
+            else:
+                opens_today = 0
+                # Insert new record or update existing one with different date
+                try:
+                    cursor.execute('''
+                        INSERT INTO lootbox_daily_limits 
+                        (user_id, guild_id, lootbox_id, opens_today, last_reset_date)
+                        VALUES (%s, %s, %s, %s, CURRENT_DATE)
+                    ''', (user_id, guild_id, lootbox_id, opens_today))
+                except psycopg2.IntegrityError:
+                    # Record exists but with different date, update it
+                    cursor.execute('''
+                        UPDATE lootbox_daily_limits 
+                        SET opens_today = 0, last_reset_date = CURRENT_DATE
+                        WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
+                    ''', (user_id, guild_id, lootbox_id))
+
+            conn.commit()
             conn.close()
-            return 0, 0
-        max_opens = result[0]
 
-        # Check today's opens
-        cursor.execute('''
-            SELECT opens_today FROM lootbox_daily_limits 
-            WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s 
-            AND last_reset_date = CURRENT_DATE
-        ''', (user_id, guild_id, lootbox_id))
+            return opens_today if opens_today is not None else 0, max_opens if max_opens is not None else 10
 
-        result = cursor.fetchone()
-        if result:
-            opens_today = result[0]
-        else:
-            opens_today = 0
-            # Insert new record or update existing one with different date
-            try:
-                cursor.execute('''
-                    INSERT INTO lootbox_daily_limits 
-                    (user_id, guild_id, lootbox_id, opens_today, last_reset_date)
-                    VALUES (%s, %s, %s, %s, CURRENT_DATE)
-                ''', (user_id, guild_id, lootbox_id, opens_today))
-            except psycopg2.IntegrityError:
-                # Record exists but with different date, update it
-                cursor.execute('''
-                    UPDATE lootbox_daily_limits 
-                    SET opens_today = 0, last_reset_date = CURRENT_DATE
-                    WHERE user_id = %s AND guild_id = %s AND lootbox_id = %s
-                ''', (user_id, guild_id, lootbox_id))
-
-        conn.commit()
-        conn.close()
-
-        return opens_today, max_opens
+        except Exception as e:
+            print(f"Error in check_daily_limit: {e}")
+            return 0, 10  # Safe default values
 
     async def reset_daily_limit(self, user_id: int, guild_id: int, lootbox_id: int = None) -> bool:
         """Reset user's daily lootbox limit(s). If lootbox_id is None, resets all lootboxes."""

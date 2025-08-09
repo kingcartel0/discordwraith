@@ -338,12 +338,18 @@ class LootboxCommands:
                 continue
 
             # Check user's daily limit
-            opens_today, max_opens = await self.lootbox_system.check_daily_limit(
-                interaction.user.id, interaction.guild_id, lootbox['id']
-            )
-
-            remaining = max_opens - opens_today
-            status = f"{remaining} left" if remaining > 0 else "❌ Daily limit reached"
+            try:
+                opens_today, max_opens = await self.lootbox_system.check_daily_limit(
+                    interaction.user.id, interaction.guild_id, lootbox['id']
+                )
+                if opens_today is not None and max_opens is not None:
+                    remaining = max_opens - opens_today
+                    status = f"{remaining} left" if remaining > 0 else "❌ Daily limit reached"
+                else:
+                    status = "Daily limit: Unknown"
+            except Exception as e:
+                print(f"Error checking daily limit: {e}")
+                status = "Daily limit: Unknown"
 
             try:
                 cost_amount = float(lootbox['cost_amount'])
@@ -526,10 +532,14 @@ class LootboxCommands:
                     opens_today, max_opens = await self.lootbox_system.check_daily_limit(
                         interaction.user.id, guild_id, lootbox['id']
                     )
-                    remaining = max_opens - opens_today
-                    status = f"{remaining} left" if remaining > 0 else "❌ Daily limit reached"
-                except Exception:
-                    status = "Unknown"
+                    if opens_today is not None and max_opens is not None:
+                        remaining = max_opens - opens_today
+                        status = f"{remaining} left" if remaining > 0 else "❌ Daily limit reached"
+                    else:
+                        status = "Daily limit: Unknown"
+                except Exception as e:
+                    print(f"Error checking daily limit: {e}")
+                    status = "Daily limit: Unknown"
 
                 try:
                     cost_amount = float(lootbox['cost_amount'])
