@@ -28,6 +28,9 @@ from star_citizen_wiki_api import StarCitizenWikiAPI
 # Import Enhanced Star Citizen Tracker
 from enhanced_star_citizen_tracker import EnhancedStarCitizenTracker
 
+# Initialize Enhanced Star Citizen Tracker
+enhanced_sc_tracker = EnhancedStarCitizenTracker()
+
 # Import crypto views
 from utils.crypto_wallet_views import WalletDashboardView
 from utils.crypto_gifting_views import GiftConfirmationView
@@ -1382,9 +1385,23 @@ async def on_ready():
     
     # Connect Enhanced Star Citizen Tracker to main bot
     try:
-        star_citizen_tracker.set_bot(bot)
+        enhanced_sc_tracker.set_bot(bot)
         print("✅ Connected Enhanced Star Citizen Tracker to main bot")
         print("🚀 Star Citizen Wiki API integration enabled for ship/CCU/version tracking")
+        
+        # Start Star Citizen monitoring tasks
+        async def start_sc_monitoring():
+            """Start all Star Citizen monitoring tasks"""
+            await asyncio.sleep(10)  # Wait for bot to fully start
+            print("🚀 Starting Star Citizen monitoring tasks...")
+            
+            # Start monitoring loops
+            asyncio.create_task(enhanced_sc_tracker.monitor_loop())
+            print("✅ Star Citizen ship/CCU/version monitoring active")
+        
+        # Schedule monitoring to start after bot connects
+        asyncio.create_task(start_sc_monitoring())
+        
     except Exception as e:
         print(f"❌ Failed to connect Star Citizen tracker: {e}")
 
