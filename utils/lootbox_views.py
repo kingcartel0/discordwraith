@@ -119,12 +119,25 @@ class LootboxOpenView(discord.ui.View):
                 thumbnail_url = thumbnail_url.strip()
                 print(f"DEBUG: Using custom thumbnail URL: {thumbnail_url}")
             
-            try:
-                opening_embed.set_thumbnail(url=thumbnail_url)
-                print(f"DEBUG: Successfully set thumbnail URL: {thumbnail_url}")
-            except Exception as e:
-                print(f"DEBUG: Failed to set opening thumbnail URL {thumbnail_url}: {e}")
-                # Don't set any thumbnail if it fails
+            # Validate URL format before setting thumbnail
+            import re
+            url_pattern = re.compile(
+                r'^https?://'  # http:// or https://
+                r'(?:(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,6}\.?|'  # domain...
+                r'localhost|'  # localhost...
+                r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})'  # ...or ip
+                r'(?::\d+)?'  # optional port
+                r'(?:/?|[/?]\S+)$', re.IGNORECASE)
+            
+            if url_pattern.match(thumbnail_url):
+                try:
+                    opening_embed.set_thumbnail(url=thumbnail_url)
+                    print(f"DEBUG: Successfully set thumbnail URL: {thumbnail_url}")
+                except Exception as e:
+                    print(f"DEBUG: Failed to set opening thumbnail URL {thumbnail_url}: {e}")
+                    # Don't set any thumbnail if it fails
+            else:
+                print(f"DEBUG: Invalid URL format, skipping thumbnail: {thumbnail_url}")
 
             print(f"DEBUG: Sending opening message...")
             opening_message = await interaction.followup.send(embed=opening_embed, ephemeral=False)
@@ -295,12 +308,25 @@ class LootboxOpenView(discord.ui.View):
                     except Exception as cdn_error:
                         print(f"DEBUG: CDN upload failed: {cdn_error}")
 
-                    if cdn_url:
-                        # Use CDN URL
-                        spinning_embed.set_image(url=cdn_url)
-                        await message.edit(embed=spinning_embed)
-                        print(f"DEBUG: Spinning animation displayed via CDN")
-                        animation_displayed = True
+                    if cdn_url and cdn_url.startswith(('http://', 'https://')):
+                        # Use CDN URL - validate it first
+                        import re
+                        url_pattern = re.compile(
+                            r'^https?://'  # http:// or https://
+                            r'(?:(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,6}\.?|'  # domain...
+                            r'localhost|'  # localhost...
+                            r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})'  # ...or ip
+                            r'(?::\d+)?'  # optional port
+                            r'(?:/?|[/?]\S+)$', re.IGNORECASE)
+                        
+                        if url_pattern.match(cdn_url):
+                            spinning_embed.set_image(url=cdn_url)
+                            await message.edit(embed=spinning_embed)
+                            print(f"DEBUG: Spinning animation displayed via CDN")
+                            animation_displayed = True
+                        else:
+                            print(f"DEBUG: Invalid CDN URL format: {cdn_url}")
+                            raise Exception("Invalid CDN URL format")
                     elif gif_size <= 20 * 1024 * 1024:  # 20MB Discord limit
                         # Use Discord attachment
                         try:

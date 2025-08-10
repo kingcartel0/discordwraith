@@ -26,6 +26,7 @@ class AIArtGenerator:
             
         self.client = None
         self.current_key = None
+        self.is_available = False
         self._initialize_client()
     
     def _initialize_client(self):
@@ -34,10 +35,12 @@ class AIArtGenerator:
             if self.primary_key:
                 self.client = genai.Client(api_key=self.primary_key)
                 self.current_key = "primary"
+                self.is_available = True
                 logger.info("✅ Initialized Gemini client with primary API key")
             elif self.backup_key:
                 self.client = genai.Client(api_key=self.backup_key)
                 self.current_key = "backup"
+                self.is_available = True
                 logger.info("✅ Initialized Gemini client with backup API key")
         except Exception as e:
             logger.error(f"❌ Failed to initialize Gemini client: {e}")
