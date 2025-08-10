@@ -47,6 +47,8 @@ class LootboxCommands:
                 await self.handle_list_lootboxes(interaction)
             elif action == "cards":
                 await self.handle_prize_cards(interaction)
+            elif action == "generate_art":
+                await self.handle_generate_card_art(interaction)
             elif action == "delivery":
                 await self.handle_prize_delivery(interaction)
             elif action == "view_available": # Added action for viewing available lootboxes
@@ -486,6 +488,76 @@ class LootboxCommands:
             await interaction.followup.send(
                 f"❌ Error loading prize cards: {str(e)}\n"
                 f"Please make sure you have bot manager permissions and lootboxes are created.",
+                ephemeral=True
+            )
+
+    async def handle_generate_card_art(self, interaction: discord.Interaction):
+        """Handle batch AI card art generation for all prizes"""
+        try:
+            if interaction.guild_id is None:
+                await interaction.followup.send("❌ This command can only be used in a server.", ephemeral=True)
+                return
+
+            # Get all lootboxes for this guild
+            lootboxes = await self.lootbox_system.get_guild_lootboxes(interaction.guild_id)
+            
+            if not lootboxes:
+                await interaction.followup.send(
+                    "❌ No lootboxes found in this server. Create some lootboxes first!",
+                    ephemeral=True
+                )
+                return
+
+            # Start generating artwork for all prizes
+            embed = discord.Embed(
+                title="🎨 Generating AI Card Artwork",
+                description="Starting batch AI artwork generation for all prize cards...",
+                color=discord.Color.blue()
+            )
+            
+            total_prizes = 0
+            for lootbox in lootboxes:
+                prizes = await self.lootbox_system.get_lootbox_prizes(lootbox['id'])
+                total_prizes += len(prizes) if prizes else 0
+            
+            embed.add_field(
+                name="📊 Generation Stats",
+                value=f"• **{len(lootboxes)}** lootboxes\n• **{total_prizes}** total prizes\n• Using **5 AI models** for variety",
+                inline=False
+            )
+            
+            embed.set_footer(text="This may take a few minutes for large collections...")
+            await interaction.followup.send(embed=embed)
+
+            # Generate artwork for each lootbox
+            generated_count = 0
+            for lootbox in lootboxes:
+                prizes = await self.lootbox_system.get_lootbox_prizes(lootbox['id'])
+                if prizes:
+                    artwork_paths = await self.lootbox_system.ai_artwork.generate_artwork_for_all_prizes(
+                        interaction.guild_id, lootbox['id'], prizes
+                    )
+                    generated_count += len(artwork_paths)
+
+            # Send completion message
+            completion_embed = discord.Embed(
+                title="✅ AI Artwork Generation Complete",
+                description=f"Successfully generated **{generated_count}** prize card artworks!",
+                color=discord.Color.green()
+            )
+            
+            completion_embed.add_field(
+                name="🎨 Features Generated",
+                value="• Rarity-based color schemes\n• AI-powered artwork\n• Discord theme integration\n• High-quality card designs",
+                inline=False
+            )
+            
+            await interaction.followup.send(embed=completion_embed)
+
+        except Exception as e:
+            logger.error(f"❌ Error in handle_generate_card_art: {e}")
+            await interaction.followup.send(
+                f"❌ Error generating card artwork: {str(e)}",
                 ephemeral=True
             )
 

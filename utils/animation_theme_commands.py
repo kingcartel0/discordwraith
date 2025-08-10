@@ -33,14 +33,7 @@ class AnimationThemeCommands:
         
         return False
     
-    @app_commands.command(name="add-animation-theme", description="Add a new background theme for lootbox spinning animations")
-    @app_commands.describe(
-        theme_name="Name for the new theme",
-        background_image="URL to the background image",
-        overlay_opacity="Opacity of the dark overlay (0.0-1.0, default 0.7)",
-        background_color="Background color as RGB values (default: 40,40,50,255)"
-    )
-    async def add_animation_theme(self, interaction: discord.Interaction, 
+    async def add_animation_theme_command(self, interaction: discord.Interaction, 
                                 theme_name: str, 
                                 background_image: str,
                                 overlay_opacity: Optional[float] = 0.7,
@@ -73,6 +66,43 @@ class AnimationThemeCommands:
             background_color=background_color,
             overlay_opacity=overlay_opacity
         )
+        
+        if success:
+            await interaction.followup.send(f"✅ Successfully added animation theme '{theme_name}'!")
+        else:
+            await interaction.followup.send(f"❌ Failed to add theme '{theme_name}'. Theme may already exist.")
+    
+    async def view_animation_themes(self, interaction: discord.Interaction):
+        """View all animation themes for the guild"""
+        if not await self.check_bot_manager_permissions(interaction):
+            await interaction.response.send_message(
+                "❌ You need Bot Manager permissions to use this command!", 
+                ephemeral=True
+            )
+            return
+        
+        await interaction.response.defer()
+        
+        themes = await self.theme_manager.get_all_themes(interaction.guild_id)
+        
+        if not themes:
+            await interaction.followup.send("📋 No animation themes found for this server.")
+            return
+        
+        embed = discord.Embed(
+            title="🎨 Animation Themes",
+            description=f"Found {len(themes)} themes for this server",
+            color=0x9933ff
+        )
+        
+        for theme in themes[:10]:  # Limit to 10 themes
+            embed.add_field(
+                name=f"🎨 {theme['name']}",
+                value=f"**Background:** {theme.get('background_image_url', 'Default')[:50]}...\n**Color:** {theme.get('background_color', 'Default')}\n**Opacity:** {theme.get('overlay_opacity', 0.7)}",
+                inline=True
+            )
+        
+        await interaction.followup.send(embed=embed)
         
         if success:
             embed = discord.Embed(

@@ -119,6 +119,7 @@ bot = LootboxBot()
     app_commands.Choice(name="🔧 Manage", value="manage"),
     app_commands.Choice(name="📜 History", value="history"),
     app_commands.Choice(name="🎴 Prize Cards", value="cards"),
+    app_commands.Choice(name="🎨 Generate Art", value="generate_art"),
     app_commands.Choice(name="📦 Delivery", value="delivery")
 ])
 async def lootbox_command(interaction: discord.Interaction, action: str, lootbox_name: Optional[str] = None, amount: Optional[int] = 1):
@@ -149,14 +150,21 @@ async def lootbox_command(interaction: discord.Interaction, action: str, lootbox
 )
 async def add_animation_theme_command(interaction: discord.Interaction, theme_name: str, background_image: str, 
                                     overlay_opacity: Optional[float] = 0.7, background_color: Optional[str] = "40,40,50,255"):
-    """Add a new animation theme"""
+    """Add animation theme command wrapper"""
     try:
         if hasattr(bot, 'animation_theme_commands') and bot.animation_theme_commands:
-            await bot.animation_theme_commands.add_animation_theme(interaction, theme_name, background_image, overlay_opacity, background_color)
+            await bot.animation_theme_commands.add_animation_theme_command(interaction, theme_name, background_image, overlay_opacity, background_color)
         else:
-            await interaction.response.send_message("❌ Animation theme system not initialized", ephemeral=True)
+            await interaction.response.send_message("❌ Animation theme system not available", ephemeral=True)
     except Exception as e:
         logger.error(f"❌ Error in add animation theme command: {e}")
+        try:
+            if not interaction.response.is_done():
+                await interaction.response.send_message(f"❌ Error: {str(e)}", ephemeral=True)
+            else:
+                await interaction.followup.send(f"❌ Error: {str(e)}", ephemeral=True)
+        except:
+            pass
 
 @bot.tree.command(name="view-animation-themes", description="🎨 View all available animation themes")
 async def view_animation_themes_command(interaction: discord.Interaction):

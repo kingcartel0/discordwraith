@@ -274,8 +274,8 @@ class LootboxSystem:
                 guild_id BIGINT NOT NULL,
                 name TEXT NOT NULL,
                 description TEXT,
-                cost_currency TEXT DEFAULT 'currency',
-                cost_amount DECIMAL(15,8) DEFAULT 0.1,
+                cost_currency TEXT DEFAULT 'free',
+                cost_amount DECIMAL(15,8) DEFAULT 0.0,
                 max_daily_opens INTEGER DEFAULT 10,
                 enabled BOOLEAN DEFAULT TRUE,
                 custom_image_url TEXT,
@@ -369,7 +369,7 @@ class LootboxSystem:
         logger.info("✅ Lootbox system database initialized successfully")
 
     async def create_lootbox(self, guild_id: int, name: str, description: str, creator_id: int, 
-                           cost_currency: str = None, cost_amount: float = 0.001,
+                           cost_currency: str = "free", cost_amount: float = 0.0,
                            max_daily_opens: int = 10, custom_image_url: str = None) -> int:
         """Create a new lootbox configuration"""
         import psycopg2
@@ -2422,24 +2422,11 @@ class LootboxSystem:
         if opens_today >= max_opens:
             raise ValueError(f"Daily limit reached ({opens_today}/{max_opens})")
 
-        # Get user's balance
-        from utils.fake_currency_system import FakeCurrencySystem
-        fake_currency = FakeCurrencySystem()
-
-        wallet = fake_currency.get_fake_wallet(user_id, guild_id)
-        cost = lootbox_config['cost_amount']
-
-        # Unified currency system - use 'currency' for all transactions
-        cost_currency = 'currency'  # Force unified currency
-        user_balance = wallet.get('currency', 0)
-
-        # Check balance
-        if user_balance < cost:
-            currency_name = str(self.currency_config.get_currency_name(guild_id))
-            raise ValueError(f"Insufficient balance! Need {cost:.8f} {currency_name}, have {user_balance:.8f}")
-
-        # Deduct cost from unified currency
-        fake_currency.subtract_balance(user_id, guild_id, 'currency', cost)
+        # ALL LOOTBOXES ARE FREE - NO COST DEDUCTION
+        cost = 0.0  # Force all lootboxes to be FREE
+        cost_currency = 'free'  # Mark as free
+        
+        # Skip balance checks since all lootboxes are FREE
 
         # Select prize
         prizes = await self.get_lootbox_prizes(lootbox_id)
