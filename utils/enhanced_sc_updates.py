@@ -38,7 +38,8 @@ import time
 
 logger = logging.getLogger(__name__)
 
-@dataclass class SCShip:
+@dataclass
+class SCShip:
     """Star Citizen ship data structure"""
     name: str
     manufacturer: str
@@ -53,7 +54,8 @@ logger = logging.getLogger(__name__)
     ccu_eligible: bool = True
     last_updated: datetime = None
 
-@dataclass class SCVersion:
+@dataclass
+class SCVersion:
     """Star Citizen version information"""
     environment: str  # LIVE, PTU, EPTU
     version: str
@@ -63,7 +65,8 @@ logger = logging.getLogger(__name__)
     patch_notes: str = None
     download_size: float = None
 
-@dataclass class SCCommLink:
+@dataclass
+class SCCommLink:
     """Star Citizen comm-link post"""
     title: str
     content: str
@@ -73,7 +76,8 @@ logger = logging.getLogger(__name__)
     image_url: str = None
     url: str = None
 
-@dataclass class SCDeveloperPost:
+@dataclass
+class SCDeveloperPost:
     """Star Citizen developer forum/spectrum post"""
     author_handle: str
     author_name: str
@@ -130,7 +134,12 @@ class EnhancedSCUpdates:
             'uexcorp_locations': 'https://uexcorp.space/api/2.0/locations',
             'uexcorp_ships': 'https://uexcorp.space/api/2.0/ships',
             'uexcorp_prices': 'https://uexcorp.space/api/2.0/prices',
-            'uexcorp_news': 'https://uexcorp.space/api/2.0/news'
+            'uexcorp_news': 'https://uexcorp.space/api/2.0/news',
+            
+            # Missing API endpoints that are referenced in the code
+            'sc_api_versions': 'https://api.starcitizen-api.com/v1/version/live',
+            'sc_api_ships': 'https://api.starcitizen-api.com/v1/ships',
+            'wiki_comm_links': 'https://api.star-citizen.wiki/api/v2/comm-links'
         }
 
         # High-quality image sources
@@ -1297,6 +1306,16 @@ class EnhancedSCUpdates:
             # Force an immediate update on startup
             asyncio.create_task(self._startup_update())
             logger.info("🚀 Started Star Citizen monitoring (5-minute intervals)")
+    
+    async def _startup_update(self):
+        """Send initial updates when the tracker starts"""
+        try:
+            await asyncio.sleep(5)  # Wait for bot to be fully ready
+            logger.info("🚀 Sending startup Star Citizen updates...")
+            await self.send_comprehensive_updates()
+            logger.info("✅ Startup updates sent successfully")
+        except Exception as e:
+            logger.error(f"❌ Error sending startup updates: {e}")
 
     async def _monitoring_loop(self):
         """Continuous monitoring loop"""
