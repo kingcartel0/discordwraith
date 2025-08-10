@@ -44,7 +44,7 @@ class BaseMapOverlayGenerator:
             'New York': (40.7128, -74.0060),
             'London': (51.5074, -0.1278),
             'Tokyo': (35.6762, 139.6503),
-            'Paris': (48.8566, 2.3522),
+            'Paris': (48.8566, 2.3522),  # Verified: Central Paris coordinates
             'Sydney': (-33.8688, 151.2093),
             'Dubai': (25.2048, 55.2708),
             'Singapore': (1.3521, 103.8198),
@@ -171,16 +171,20 @@ class BaseMapOverlayGenerator:
     def lat_lon_to_pixel(self, lat: float, lon: float, img_width: int, img_height: int) -> Tuple[int, int]:
         """Convert geographic coordinates to pixel coordinates with precision"""
         
-        # Standard Mercator projection
+        # Standard Mercator projection with higher precision
         # Longitude: -180 to 180 maps to 0 to width
-        x = int((lon + 180) * img_width / 360)
+        x = int(round((lon + 180) * img_width / 360))
         
-        # Latitude: 90 to -90 maps to 0 to height
-        y = int((90 - lat) * img_height / 180)
+        # Latitude: 90 to -90 maps to 0 to height (simple equirectangular)
+        y = int(round((90 - lat) * img_height / 180))
         
         # Ensure coordinates are within image bounds
         x = max(0, min(img_width - 1, x))
         y = max(0, min(img_height - 1, y))
+        
+        # Debug log for Paris specifically
+        if abs(lat - 48.8566) < 0.001 and abs(lon - 2.3522) < 0.001:
+            logger.info(f"🗼 Paris coordinate conversion: ({lat}, {lon}) -> ({x}, {y}) on {img_width}x{img_height}")
         
         return x, y
     
@@ -358,6 +362,14 @@ class BaseMapOverlayGenerator:
                     self.create_sharp_day_icon(draw, x, y, scale)
                 else:
                     self.create_sharp_night_icon(draw, x, y, scale)
+                
+                # Special debugging for Paris positioning
+                if current_city == "Paris":
+                    logger.info(f"🗼 PARIS DEBUG: Coordinates ({lat}, {lon}) -> Pixel ({x}, {y}) on {img_width}x{img_height} map")
+                    # Paris should be in western Europe, roughly 25-30% from left edge, 25-30% from top
+                    expected_x_percent = (x / img_width) * 100
+                    expected_y_percent = (y / img_height) * 100
+                    logger.info(f"🗼 PARIS POSITION: {expected_x_percent:.1f}% from left, {expected_y_percent:.1f}% from top")
                 
                 logger.info(f"📍 City positioned: {current_city} at ({lat}, {lon}) -> pixel ({x}, {y}) scale {scale:.1f}")
             
