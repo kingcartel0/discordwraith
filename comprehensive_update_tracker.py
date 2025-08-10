@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Comprehensive Update Tracker for Star Citizen and Lunar Client
-Monitors all authentic sources for real updates including pledges, prices, versions, comm-links
+Enhanced Star Citizen Updates Tracker
+Comprehensive monitoring of CCUs, ships, prices, versions, and LIVE/PTU status
 """
 
 import asyncio

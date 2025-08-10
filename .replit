@@ -30,10 +30,6 @@ args = "Server Description Rotator"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Star Citizen Updates Tracker"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "City Monitor System"
 
 [[workflows.workflow.tasks]]
@@ -84,14 +80,6 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 server_description_rotator.py"
-
-[[workflows.workflow]]
-name = "Star Citizen Updates Tracker"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 comprehensive_update_tracker.py"
 
 [[workflows.workflow]]
 name = "City Monitor System"
