@@ -100,6 +100,7 @@ class EnhancedSCUpdates:
         
         # API Endpoints - Working Star Citizen APIs
         starcitizen_api_key = os.getenv("STARCITIZEN_API_KEY", "")
+        uexcorp_api_key = os.getenv("UEXCORP_API_KEY", "")
         
         self.apis = {
             # Working APIs based on your research
@@ -128,8 +129,12 @@ class EnhancedSCUpdates:
             'fleetyards_manufacturers': 'https://api.fleetyards.net/v1/manufacturers',
             'fleetyards_components': 'https://api.fleetyards.net/v1/components',
             
-            # Backup endpoints
-            'uex_corp_api': 'https://uexcorp.space/api/2.0/commodities'
+            # UEXCorp API endpoints
+            'uexcorp_commodities': 'https://uexcorp.space/api/2.0/commodities',
+            'uexcorp_locations': 'https://uexcorp.space/api/2.0/locations',
+            'uexcorp_ships': 'https://uexcorp.space/api/2.0/ships',
+            'uexcorp_prices': 'https://uexcorp.space/api/2.0/prices',
+            'uexcorp_news': 'https://uexcorp.space/api/2.0/news'
         }
         
         # High-quality image sources
@@ -429,6 +434,19 @@ class EnhancedSCUpdates:
             logger.error(f"Error fetching {url}: {e}")
         return None
     
+    async def fetch_uexcorp_data(self, endpoint: str) -> Optional[dict]:
+        """Fetch data from UEXCorp API with authentication"""
+        if not hasattr(self, 'uexcorp_api_key') or not self.uexcorp_api_key:
+            logger.warning("UEXCorp API key not configured")
+            return None
+        
+        headers = {
+            'Authorization': f'Bearer {self.uexcorp_api_key}',
+            'Content-Type': 'application/json'
+        }
+        
+        return await self.fetch_data(self.apis[endpoint], headers)
+    
     async def get_ship_image(self, ship_name: str, manufacturer: str = None) -> str:
         """Get high-quality ship image URL"""
         # Try multiple sources for ship images
@@ -591,6 +609,28 @@ class EnhancedSCUpdates:
         
         return versions
     
+    async def fetch_uexcorp_commodities(self) -> List[dict]:
+        """Fetch commodity data from UEXCorp"""
+        try:
+            data = await self.fetch_uexcorp_data('uexcorp_commodities')
+            if data and 'data' in data:
+                return data['data']
+            return []
+        except Exception as e:
+            logger.error(f"Error fetching UEXCorp commodities: {e}")
+            return []
+    
+    async def fetch_uexcorp_trade_routes(self) -> List[dict]:
+        """Fetch profitable trade routes from UEXCorp"""
+        try:
+            data = await self.fetch_uexcorp_data('uexcorp_prices')
+            if data and 'data' in data:
+                return data['data'][:10]  # Top 10 trade routes
+            return []
+        except Exception as e:
+            logger.error(f"Error fetching UEXCorp trade routes: {e}")
+            return []
+    
     async def fetch_ship_updates(self) -> Dict[str, List[SCShip]]:
         """Fetch ship additions, removals, and changes from working APIs"""
         ship_updates = {'new': [], 'removed': [], 'changed': []}
@@ -600,6 +640,7 @@ class EnhancedSCUpdates:
             (self.apis['sc_api_ships'], 'starcitizen-api'),
             (self.apis['fleetyards_ships'], 'fleetyards'),
             (self.apis['dobro_ships'], 'dobro'),
+            (self.apis['uexcorp_ships'], 'uexcorp'),
         ]
         
         all_ships = {}
@@ -1050,6 +1091,45 @@ class EnhancedSCUpdates:
         
         return embed
     
+    def create_trade_route_embed(self, route_data: dict) -> discord.Embed:
+        """Create embed for profitable trade routes"""
+        embed = discord.Embed(
+            title="💰 Profitable Trade Route",
+            color=0x00ff88,
+            timestamp=datetime.now(timezone.utc)
+        )
+        
+        if 'commodity' in route_data:
+            embed.add_field(
+                name="📦 Commodity",
+                value=route_data['commodity'].get('name', 'Unknown'),
+                inline=True
+            )
+        
+        if 'buy_location' in route_data:
+            embed.add_field(
+                name="🛒 Buy Location",
+                value=route_data['buy_location'].get('name', 'Unknown'),
+                inline=True
+            )
+        
+        if 'sell_location' in route_data:
+            embed.add_field(
+                name="💸 Sell Location", 
+                value=route_data['sell_location'].get('name', 'Unknown'),
+                inline=True
+            )
+        
+        if 'profit' in route_data:
+            embed.add_field(
+                name="💵 Profit per Unit",
+                value=f"{route_data['profit']:,.0f} aUEC",
+                inline=True
+            )
+        
+        embed.set_footer(text="UEXCorp Trade Data", icon_url="https://uexcorp.space/favicon.ico")
+        return embed
+    
     def create_developer_post_embed(self, dev_post: SCDeveloperPost) -> discord.Embed:
         """Create detailed embed for developer posts"""
         embed = discord.Embed(
@@ -1277,6 +1357,9 @@ class EnhancedSCUpdates:
             # Get developer posts
             dev_posts = await self.fetch_developer_posts(3)
             
+            # Get UEXCorp trade routes
+            trade_routes = await self.fetch_uexcorp_trade_routes()
+            
             # Send version updates
             for version in versions:
                 embed = self.create_version_embed(version)
@@ -1299,6 +1382,12 @@ class EnhancedSCUpdates:
             # Send developer posts
             for dev_post in dev_posts:
                 embed = self.create_developer_post_embed(dev_post)
+                await channel.send(embed=embed)
+                await asyncio.sleep(0.5)
+            
+            # Send trade route updates
+            for route in trade_routes[:3]:  # Top 3 routes
+                embed = self.create_trade_route_embed(route)
                 await channel.send(embed=embed)
                 await asyncio.sleep(0.5)
             
