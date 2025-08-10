@@ -187,7 +187,7 @@ async def remove_animation_theme_command(interaction: discord.Interaction, theme
     """Remove an animation theme"""
     try:
         if hasattr(bot, 'animation_theme_commands') and bot.animation_theme_commands:
-            await bot.animation_theme_commands.remove_animation_theme(interaction, theme_name)
+            await bot.animation_theme_commands.delete_animation_theme(interaction, theme_name)
         else:
             await interaction.response.send_message("❌ Animation theme system not initialized", ephemeral=True)
     except Exception as e:
@@ -248,7 +248,9 @@ async def daily_free_lootbox_command(interaction: discord.Interaction):
         user_id = interaction.user.id
         guild_id = interaction.guild_id
         
-        # Always grant 10 free opens daily, no payment required
+        # Grant unlimited free opens daily
+        daily_opens_granted = await bot.lootbox_system.grant_daily_free_opens(user_id, guild_id, 10)
+        
         embed = discord.Embed(
             title="🎉 Daily Free Lootboxes Granted!",
             description="You now have **10 completely FREE lootbox opens** for today!",
@@ -367,12 +369,12 @@ async def lootbox_admin_command(interaction: discord.Interaction, action: str, l
 # ==================== RUN THE BOT ====================
 
 if __name__ == "__main__":
-    # Get the lootbox bot token
-    token = os.environ.get('LOOTBOX_BOT_TOKEN')
+    # Get the lootbox bot token - use main bot token if lootbox-specific token not found
+    token = os.environ.get('LOOTBOX_BOT_TOKEN') or os.environ.get('DISCORD_BOT_TOKEN')
     
     if not token:
-        logger.error("❌ LOOTBOX_BOT_TOKEN not found in environment variables!")
-        logger.error("Please add your lootbox bot token to the Replit secrets")
+        logger.error("❌ Bot token not found in environment variables!")
+        logger.error("Please add your bot token to the Replit secrets")
         exit(1)
     
     try:

@@ -38,10 +38,6 @@ args = "Server Background Rotator"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Military Aircraft Tracker"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "12 Hour Verification Announcements"
 
 [[workflows.workflow.tasks]]
@@ -51,6 +47,10 @@ args = "Price Refresh Workflow"
 [[workflows.workflow.tasks]]
 task = "workflow.run"
 args = "Isolated Lootbox Bot"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Star Citizen Update Tracker"
 
 [[workflows.workflow]]
 name = "Website"
@@ -305,17 +305,6 @@ args = "python3 server_background_rotator.py"
 outputType = "console"
 
 [[workflows.workflow]]
-name = "Military Aircraft Tracker"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 comprehensive_real_transponder_tracker.py"
-
-[workflows.workflow.metadata]
-outputType = "console"
-
-[[workflows.workflow]]
 name = "12 Hour Verification Announcements"
 author = "agent"
 
@@ -344,6 +333,17 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 lootbox_bot.py"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "Star Citizen Update Tracker"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 star_citizen_update_tracker.py"
 
 [workflows.workflow.metadata]
 outputType = "console"
