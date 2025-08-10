@@ -54,8 +54,7 @@ class SCShip:
     ccu_eligible: bool = True
     last_updated: datetime = None
 
-@dataclass
-class SCVersion:
+@dataclass class SCVersion:
     """Star Citizen version information"""
     environment: str  # LIVE, PTU, EPTU
     version: str
@@ -65,8 +64,7 @@ class SCVersion:
     patch_notes: str = None
     download_size: float = None
 
-@dataclass
-class SCCommLink:
+@dataclass class SCCommLink:
     """Star Citizen comm-link post"""
     title: str
     content: str
@@ -76,8 +74,7 @@ class SCCommLink:
     image_url: str = None
     url: str = None
 
-@dataclass
-class SCDeveloperPost:
+@dataclass class SCDeveloperPost:
     """Star Citizen developer forum/spectrum post"""
     author_handle: str
     author_name: str
@@ -135,7 +132,7 @@ class EnhancedSCUpdates:
             'uexcorp_ships': 'https://uexcorp.space/api/2.0/ships',
             'uexcorp_prices': 'https://uexcorp.space/api/2.0/prices',
             'uexcorp_news': 'https://uexcorp.space/api/2.0/news',
-            
+
             # Missing API endpoints that are referenced in the code
             'sc_api_versions': 'https://api.starcitizen-api.com/v1/version/live',
             'sc_api_ships': 'https://api.starcitizen-api.com/v1/ships',
@@ -1306,7 +1303,7 @@ class EnhancedSCUpdates:
             # Force an immediate update on startup
             asyncio.create_task(self._startup_update())
             logger.info("🚀 Started Star Citizen monitoring (5-minute intervals)")
-    
+
     async def _startup_update(self):
         """Send initial updates when the tracker starts"""
         try:
