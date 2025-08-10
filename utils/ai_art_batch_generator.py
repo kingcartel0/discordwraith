@@ -11,7 +11,7 @@ from typing import Dict, List, Optional
 from PIL import Image
 import io
 import base64
-from .ai_art_generator import ai_art_generator
+from .ai_art_generator import AIArtGenerator, get_art_generator
 from .lootbox_system import LootboxSystem
 
 logger = logging.getLogger(__name__)
@@ -28,9 +28,15 @@ class AIArtBatchGenerator:
     async def generate_artwork_for_all_prizes(self, guild_id: int, progress_callback=None) -> Dict:
         """Generate AI artwork for all prizes in all lootboxes for a guild"""
         
-        if not ai_art_generator.is_available():
+        art_generator = get_art_generator()
+        if not art_generator or not hasattr(art_generator, 'validate_api_keys'):
             logger.warning("AI art generation not available - skipping batch generation")
             return {"success": False, "message": "AI art generation not available"}
+        
+        api_status = art_generator.validate_api_keys()
+        if not api_status.get('any_key_working', False):
+            logger.warning("No valid AI art API keys - skipping batch generation")
+            return {"success": False, "message": "No valid AI art API keys configured"}
         
         logger.info(f"Starting batch AI artwork generation for guild {guild_id}")
         

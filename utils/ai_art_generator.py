@@ -295,3 +295,10 @@ def get_art_generator() -> AIArtGenerator:
     if _art_generator_instance is None:
         _art_generator_instance = AIArtGenerator()
     return _art_generator_instance
+
+# Create global instance for direct import
+try:
+    ai_art_generator = AIArtGenerator()
+except Exception as e:
+    logger.warning(f"Failed to initialize global ai_art_generator: {e}")
+    ai_art_generator = None
