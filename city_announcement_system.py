@@ -24,25 +24,25 @@ logger = logging.getLogger(__name__)
 
 class GiveawayView(ui.View):
     """View for the Recent Giveaways button"""
-    
+
     def __init__(self):
         super().__init__(timeout=None)  # Persistent view
-    
+
     @ui.button(label="🎁 Recent Giveaways", style=discord.ButtonStyle.secondary, custom_id="recent_giveaways")
     async def recent_giveaways_button(self, interaction: discord.Interaction, button: ui.Button):
         """Show recent giveaways when button is clicked"""
-        
+
         try:
             # Check if interaction is already responded to
             if not interaction.response.is_done():
                 await interaction.response.defer(ephemeral=True)
-            
+
             # Import the game artwork service
             from utils.game_artwork_service import game_artwork_service
-            
+
             # Create multiple embeds for each giveaway category
             embeds = []
-            
+
             # Overview embed
             overview_embed = discord.Embed(
                 title="🎁 Recent Community Giveaways",
@@ -51,28 +51,28 @@ class GiveawayView(ui.View):
             )
             overview_embed.add_field(
                 name="📊 Giveaway Summary",
-                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 6 subscriptions worth $59.94\n• Discord Nameplates: 2 exclusive items worth $9.98",
+                value="• Gaming: 3 games worth $259.97\n• Discord Nitro: 7 subscriptions worth $69.93\n• Discord Nameplates: 2 exclusive items worth $9.98",
                 inline=False
             )
             overview_embed.set_footer(text="CARTEL • Swipe through to see individual items")
             embeds.append(overview_embed)
-            
+
             # Get Battlefield 6 artwork
             bf6_artwork = await game_artwork_service.get_game_artwork('Battlefield 6', 2807960)
-            
+
             # Battlefield 6 embed
             bf6_embed = discord.Embed(
                 title="🎮 Battlefield 6 - Standard Edition (Preorder)",
                 description="**2x copies given away**\nPlatform: Steam\nValue: $69.99 each",
                 color=0xff6600
             )
-            
+
             # Set specific Battlefield 6 image
             bf6_embed.set_image(url="https://i.ibb.co/k2hb1tvL/0bf610best.jpg")
-                
+
             # Set specific Battlefield 6 thumbnail
             bf6_embed.set_thumbnail(url="https://cdn2.steamgriddb.com/icon/328252d059cf8a2279ee8d6043a18802/32/256x256.png")
-                
+
             bf6_embed.add_field(
                 name="Game Details",
                 value="• Genre: First-Person Shooter\n• Developer: DICE\n• Publisher: Electronic Arts\n• Status: Preorder Available\n• Expected Release: 2025",
@@ -80,28 +80,28 @@ class GiveawayView(ui.View):
             )
             bf6_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/a/kAtRsRM)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-kAtRsRM)",
                 inline=False
             )
             bf6_embed.set_footer(text="CARTEL • Total Value: $139.98")
             embeds.append(bf6_embed)
-            
+
             # Get The Crew Motorfest artwork
             crew_artwork = await game_artwork_service.get_game_artwork('The Crew Motorfest', 2698940)
-            
+
             # The Crew Motorfest embed
             crew_embed = discord.Embed(
                 title="🏎️ The Crew Motorfest - Ultimate Edition",
                 description="**1x copy given away**\nPlatform: Ubisoft Connect\nValue: $119.99",
                 color=0x0066cc
             )
-            
+
             # Set specific Crew Motorfest image
             crew_embed.set_image(url="https://i.ibb.co/XfkHtNkq/0-EDbanner.jpg")
-                
+
             # Set specific Crew Motorfest thumbnail
             crew_embed.set_thumbnail(url="https://i.ibb.co/d4RBn35P/0mficon.png")
-                
+
             crew_embed.add_field(
                 name="Game Details",
                 value="• Genre: Open-World Racing\n• Developer: Ubisoft Ivory Tower\n• Platform: Ubisoft Connect\n• Includes: Season Pass + All DLC",
@@ -109,25 +109,25 @@ class GiveawayView(ui.View):
             )
             crew_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/a/UYxVNIL)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-UYxVNIL)",
                 inline=False
             )
             crew_embed.set_footer(text="CARTEL • Ultimate Edition includes all premium content")
             embeds.append(crew_embed)
-            
+
             # Discord Nitro embed
             nitro_embed = discord.Embed(
                 title="💎 Discord Nitro Subscriptions",
-                description="**6x subscriptions given away**\nValue: $9.99 each\nTotal Value: $59.94",
+                description="**7x subscriptions given away**\nValue: $9.99 each\nTotal Value: $69.93",
                 color=0x5865f2
             )
-            
+
             # Set specific Discord Nitro image
             nitro_embed.set_image(url="https://i.ibb.co/392yqDXL/0dnitro.jpg")
-                
+
             # Set specific Discord Nitro thumbnail
             nitro_embed.set_thumbnail(url="https://i.ibb.co/tPwzKjJp/0nitroicon.png")
-                
+
             nitro_embed.add_field(
                 name="Nitro Benefits",
                 value="• Higher quality screen sharing\n• Custom emoji anywhere\n• Larger file uploads (100MB)\n• HD video streaming\n• Server boosting perks",
@@ -135,25 +135,25 @@ class GiveawayView(ui.View):
             )
             nitro_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/a/3PzV2nM)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-sBE147Z)",
                 inline=False
             )
             nitro_embed.set_footer(text="CARTEL • Premium Discord experience for our members")
             embeds.append(nitro_embed)
-            
+
             # Discord Profile Nameplates embed
             discord_nameplate_embed = discord.Embed(
                 title="🎭 Discord Profile Nameplates",
                 description="**2x exclusive Discord nameplates given away ($9.98 total value)**\nCustomizable name displays for your Discord profile",
                 color=0x5865f2
             )
-            
+
             # Set specific Discord nameplate image
             discord_nameplate_embed.set_image(url="https://i.ibb.co/ThYSfY3/0nameplates.jpg")
-                
+
             # Set specific Discord nameplate thumbnail
             discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/chLj56d0/0featureicon.webp")
-                
+
             discord_nameplate_embed.add_field(
                 name="Items Details",
                 value="• 1x Bonsai Nameplate ($4.99)\n• 1x Starfall Tides Nameplate ($4.99)\n• Premium Discord cosmetic items",
@@ -161,15 +161,15 @@ class GiveawayView(ui.View):
             )
             discord_nameplate_embed.add_field(
                 name="📸 Proof",
-                value="[View Giveaway Screenshot](https://imgur.com/a/7Xq2Q8Z)",
+                value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-sBE147Z)",
                 inline=False
             )
             discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
             embeds.append(discord_nameplate_embed)
-            
+
             # Send all embeds as follow-up (since we already deferred)
             await interaction.followup.send(embeds=embeds, ephemeral=True)
-            
+
         except Exception as e:
             logger.error(f"Giveaway button error: {e}")
             # Only try to respond if we haven't already
@@ -314,7 +314,7 @@ class VerificationAnnouncementSystem:
 
             # Create verification announcement embed
             embed = await self.create_verification_announcement()
-            
+
             # Create the giveaway view with button
             view = GiveawayView()
 
@@ -332,7 +332,7 @@ class VerificationAnnouncementSystem:
         try:
             # Create updated embed
             embed = await self.create_verification_announcement()
-            
+
             # Create the giveaway view with button
             view = GiveawayView()
 
@@ -406,7 +406,7 @@ class VerificationAnnouncementSystem:
             """, (self.guild_id, self.channel_id))
 
             result = cur.fetchone()
-            
+
             # If we have a result, check if 12 hours have passed
             if result:
                 from datetime import timezone
@@ -417,7 +417,7 @@ class VerificationAnnouncementSystem:
                 # Check if 12 hours have passed
                 time_since = (datetime.fromtimestamp(int(time.time()), timezone.utc) - last_sent).total_seconds()
                 should_send = time_since >= 43200  # 12 hours = 43200 seconds
-                
+
                 # Force reset if announcement is stuck (more than 24 hours old)
                 if time_since >= 86400:  # 24 hours
                     logger.warning(f"🔄 Forcing verification announcement reset - {time_since/3600:.1f} hours since last")
@@ -427,7 +427,7 @@ class VerificationAnnouncementSystem:
                     conn.commit()
                     conn.close()
                     return True
-                    
+
                 conn.close()
                 return should_send
             else:
@@ -471,23 +471,23 @@ class VerificationAnnouncementSystem:
         try:
             import psycopg2
             DATABASE_URL = os.getenv('DATABASE_URL')
-            
+
             if not DATABASE_URL:
                 return
-                
+
             conn = psycopg2.connect(DATABASE_URL)
             cur = conn.cursor()
-            
+
             # Get the latest verification announcement message
             cur.execute("""
                 SELECT message_id FROM verification_announcements_12h 
                 WHERE guild_id = %s AND channel_id = %s AND is_active = true
                 ORDER BY last_sent DESC LIMIT 1
             """, (self.guild_id, self.channel_id))
-            
+
             result = cur.fetchone()
             conn.close()
-            
+
             if result:
                 message_id = result[0]
                 guild = self.bot.get_guild(self.guild_id)
@@ -504,7 +504,7 @@ class VerificationAnnouncementSystem:
                             logger.warning(f"Message {message_id} not found")
                         except discord.HTTPException as e:
                             logger.error(f"Failed to edit message {message_id}: {e}")
-                            
+
         except Exception as e:
             logger.error(f"Error adding persistent view to existing message: {e}")
 
@@ -514,7 +514,7 @@ class VerificationAnnouncementSystem:
 
         # Check if we should send an announcement on startup
         should_send = await self.should_send_announcement()
-        
+
         if should_send:
             logger.info("🚀 Sending verification announcement (12+ hours since last)")
             message = await self.send_verification_announcement()
