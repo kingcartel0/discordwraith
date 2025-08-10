@@ -123,6 +123,132 @@ class AnimationThemeManager:
             logger.error(f"❌ Error adding animation theme: {e}")
             return False
 
+    async def get_guild_themes(self, guild_id: int) -> List[Dict]:
+        """Get all themes for a guild"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+
+            cursor.execute('''
+                SELECT theme_name, background_image_url, background_color, 
+                       overlay_opacity, border_color, winning_indicator_color, 
+                       is_active, enabled
+                FROM animation_themes 
+                WHERE guild_id = %s AND enabled = TRUE
+                ORDER BY created_at DESC
+            ''', (guild_id,))
+
+            themes = []
+            for row in cursor.fetchall():
+                themes.append({
+                    'name': row[0],
+                    'background_image': row[1],
+                    'background_color': row[2],
+                    'overlay_opacity': row[3],
+                    'border_color': row[4],
+                    'winning_indicator_color': row[5],
+                    'is_active': row[6],
+                    'enabled': row[7]
+                })
+
+            cursor.close()
+            conn.close()
+            return themes
+
+        except Exception as e:
+            logger.error(f"❌ Error getting guild themes: {e}")
+            return []
+
+    async def set_active_theme(self, guild_id: int, theme_name: str) -> bool:
+        """Set a theme as active"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+
+            # First, deactivate all themes for this guild
+            cursor.execute('''
+                UPDATE animation_themes 
+                SET is_active = FALSE 
+                WHERE guild_id = %s
+            ''', (guild_id,))
+
+            # Then activate the selected theme
+            cursor.execute('''
+                UPDATE animation_themes 
+                SET is_active = TRUE 
+                WHERE guild_id = %s AND theme_name = %s
+            ''', (guild_id, theme_name))
+
+            # Check if any rows were affected
+            if cursor.rowcount == 0:
+                cursor.close()
+                conn.close()
+                return False
+
+            conn.commit()
+            cursor.close()
+            conn.close()
+
+            # Clear cache for this guild
+            self.clear_guild_cache(guild_id)
+            
+            logger.info(f"✅ Set active theme '{theme_name}' for guild {guild_id}")
+            return True
+
+        except Exception as e:
+            logger.error(f"❌ Error setting active theme: {e}")
+            return False
+
+    async def delete_theme(self, guild_id: int, theme_name: str) -> bool:
+        """Delete a theme"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+
+            cursor.execute('''
+                DELETE FROM animation_themes 
+                WHERE guild_id = %s AND theme_name = %s
+            ''', (guild_id, theme_name))
+
+            # Check if any rows were affected
+            if cursor.rowcount == 0:
+                cursor.close()
+                conn.close()
+                return False
+
+            conn.commit()
+            cursor.close()
+            conn.close()
+
+            # Clear cache for this guild
+            self.clear_guild_cache(guild_id)
+            
+            logger.info(f"✅ Deleted theme '{theme_name}' for guild {guild_id}")
+            return True
+
+        except Exception as e:
+            logger.error(f"❌ Error deleting theme: {e}")
+            return False
+
+    def clear_guild_cache(self, guild_id: int):
+        """Clear cache for a specific guild"""
+        cache_key = f"themes_{guild_id}"
+        if cache_key in self.themes_cache:
+            del self.themes_cache[cache_key]
+
+    async def validate_image_url(self, url: str) -> bool:
+        """Validate that an image URL is accessible and is an image"""
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.head(url) as response:
+                    if response.status == 200:
+                        content_type = response.headers.get('content-type', '').lower()
+                        return any(img_type in content_type for img_type in ['image/', 'png', 'jpg', 'jpeg', 'gif', 'webp'])
+            return False
+        except Exception as e:
+            logger.error(f"❌ Error validating image URL: {e}")
+            return False
+
     async def set_active_theme(self, guild_id: int, theme_name: str) -> bool:
         """Set the active theme for a guild"""
         try:
@@ -383,6 +509,92 @@ class AnimationThemeManager:
     def clear_all_cache(self):
         """Clear all cached themes"""
         self.themes_cache.clear()
+
+    async def get_theme_by_name(self, guild_id: int, theme_name: str) -> Optional[Dict]:
+        """Get a specific theme by name"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+
+            cursor.execute('''
+                SELECT theme_name, background_image_url, background_color, 
+                       overlay_opacity, border_color, winning_indicator_color, is_active
+                FROM animation_themes 
+                WHERE guild_id = %s AND theme_name = %s
+            ''', (guild_id, theme_name))
+
+            result = cursor.fetchone()
+            cursor.close()
+            conn.close()
+
+            if result:
+                return {
+                    'name': result[0],
+                    'background_image_url': result[1],
+                    'background_color': result[2],
+                    'overlay_opacity': result[3],
+                    'border_color': result[4],
+                    'winning_indicator_color': result[5],
+                    'is_active': result[6]
+                }
+            return None
+
+        except Exception as e:
+            logger.error(f"❌ Error getting theme by name: {e}")
+            return None
+
+    async def update_theme(self, guild_id: int, theme_name: str, 
+                          background_image_url: Optional[str] = None,
+                          overlay_opacity: Optional[float] = None) -> bool:
+        """Update an existing theme"""
+        try:
+            conn = psycopg2.connect(self.database_url)
+            cursor = conn.cursor()
+
+            # Build update query dynamically based on provided parameters
+            update_fields = []
+            params = []
+            
+            if background_image_url is not None:
+                update_fields.append("background_image_url = %s")
+                params.append(background_image_url)
+            
+            if overlay_opacity is not None:
+                update_fields.append("overlay_opacity = %s")
+                params.append(overlay_opacity)
+            
+            if not update_fields:
+                return True  # Nothing to update
+            
+            update_fields.append("updated_at = CURRENT_TIMESTAMP")
+            params.extend([guild_id, theme_name])
+            
+            query = f"""
+                UPDATE animation_themes 
+                SET {', '.join(update_fields)}
+                WHERE guild_id = %s AND theme_name = %s
+            """
+            
+            cursor.execute(query, params)
+            
+            if cursor.rowcount == 0:
+                cursor.close()
+                conn.close()
+                return False
+
+            conn.commit()
+            cursor.close()
+            conn.close()
+
+            # Clear cache for this guild
+            self.clear_guild_cache(guild_id)
+            
+            logger.info(f"✅ Updated theme '{theme_name}' for guild {guild_id}")
+            return True
+
+        except Exception as e:
+            logger.error(f"❌ Error updating theme: {e}")
+            return False
 
     async def get_theme_by_name(self, guild_id: int, theme_name: str) -> Optional[Dict]:
         """Get a specific theme by name"""

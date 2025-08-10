@@ -421,6 +421,98 @@ class LootboxSystem:
 
         return prize_id
 
+    async def create_lootbox_simple(self, guild_id: int, name: str, cost_amount: float = 0.0, 
+                                  cost_currency: str = "free", daily_limit: int = 10) -> bool:
+        """Create a simple lootbox for admin commands - ALL LOOTBOXES ARE FREE"""
+        try:
+            # Force all lootboxes to be FREE as requested
+            cost_amount = 0.0
+            cost_currency = "free"
+            
+            lootbox_id = await self.create_lootbox(
+                guild_id=guild_id,
+                name=name,
+                description=f"Free lootbox: {name}",
+                creator_id=0,  # System created
+                cost_currency=cost_currency,
+                cost_amount=cost_amount,
+                max_daily_opens=daily_limit
+            )
+            
+            logger.info(f"✅ Created FREE lootbox '{name}' for guild {guild_id}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"❌ Error creating simple lootbox: {e}")
+            return False
+
+    async def delete_lootbox_simple(self, guild_id: int, name: str) -> bool:
+        """Delete a lootbox by name"""
+        try:
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+            cursor = conn.cursor()
+
+            cursor.execute('''
+                DELETE FROM lootbox_configs 
+                WHERE guild_id = %s AND LOWER(TRIM(name)) = LOWER(%s)
+            ''', (guild_id, name.strip()))
+
+            if cursor.rowcount == 0:
+                cursor.close()
+                conn.close()
+                return False  # Lootbox doesn't exist
+
+            conn.commit()
+            cursor.close()
+            conn.close()
+
+            logger.info(f"✅ Deleted lootbox '{name}' for guild {guild_id}")
+            return True
+
+        except Exception as e:
+            logger.error(f"❌ Error deleting lootbox: {e}")
+            return False
+
+    async def grant_daily_free_opens(self, user_id: int, guild_id: int, amount: int = 10) -> bool:
+        """Grant daily free lootbox opens to a user"""
+        try:
+            conn = psycopg2.connect(os.environ.get('DATABASE_URL'))
+            cursor = conn.cursor()
+
+            # Create table if it doesn't exist
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS user_daily_opens (
+                    id SERIAL PRIMARY KEY,
+                    user_id BIGINT NOT NULL,
+                    guild_id BIGINT NOT NULL,
+                    free_opens_remaining INTEGER DEFAULT 0,
+                    date_granted DATE DEFAULT CURRENT_DATE,
+                    UNIQUE(user_id, guild_id, date_granted)
+                )
+            ''')
+
+            # Check if user already has free opens for today
+            from datetime import date
+            today = date.today()
+            
+            cursor.execute('''
+                INSERT INTO user_daily_opens (user_id, guild_id, free_opens_remaining, date_granted)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (user_id, guild_id, date_granted)
+                DO UPDATE SET free_opens_remaining = %s
+            ''', (user_id, guild_id, amount, today, amount))
+
+            conn.commit()
+            cursor.close()
+            conn.close()
+
+            logger.info(f"✅ Granted {amount} free opens to user {user_id} in guild {guild_id}")
+            return True
+
+        except Exception as e:
+            logger.error(f"❌ Error granting daily free opens: {e}")
+            return False
+
     async def get_lootbox_config(self, guild_id: int, name: str) -> Optional[dict]:
         """Get lootbox configuration with case-insensitive search"""
         import psycopg2

@@ -317,6 +317,76 @@ class AnimationThemeCommands:
         embed.set_footer(text="This theme will be used as the background for spinning animations")
         
         await interaction.followup.send(embed=embed)
+
+    async def edit_animation_theme(self, interaction: discord.Interaction, theme_name: str, 
+                                 new_background_image: Optional[str] = None, 
+                                 new_overlay_opacity: Optional[float] = None):
+        """Edit an existing animation theme"""
+        
+        # Check permissions
+        if not await self.check_bot_manager_permissions(interaction):
+            await interaction.response.send_message(
+                "❌ You need Bot Manager permissions to use this command!", 
+                ephemeral=True
+            )
+            return
+        
+        await interaction.response.defer()
+        
+        # Get the existing theme
+        theme = await self.theme_manager.get_theme_by_name(
+            guild_id=interaction.guild_id,
+            theme_name=theme_name
+        )
+        
+        if not theme:
+            await interaction.followup.send(
+                f"❌ Theme '{theme_name}' not found!",
+                ephemeral=True
+            )
+            return
+        
+        # Validate new values if provided
+        if new_overlay_opacity is not None and (new_overlay_opacity < 0.0 or new_overlay_opacity > 1.0):
+            await interaction.followup.send(
+                "❌ Overlay opacity must be between 0.0 and 1.0!",
+                ephemeral=True
+            )
+            return
+        
+        if new_background_image and not await self.theme_manager.validate_image_url(new_background_image):
+            await interaction.followup.send(
+                "❌ Invalid image URL provided!",
+                ephemeral=True
+            )
+            return
+        
+        # Update the theme
+        success = await self.theme_manager.update_theme(
+            guild_id=interaction.guild_id,
+            theme_name=theme_name,
+            background_image_url=new_background_image,
+            overlay_opacity=new_overlay_opacity
+        )
+        
+        if success:
+            embed = discord.Embed(
+                title="✅ Animation Theme Updated",
+                description=f"Successfully updated theme **{theme_name}**",
+                color=0x00ff00
+            )
+            
+            if new_background_image:
+                embed.add_field(name="New Background Image", value=new_background_image, inline=False)
+            if new_overlay_opacity is not None:
+                embed.add_field(name="New Overlay Opacity", value=f"{new_overlay_opacity:.1f}", inline=True)
+            
+            await interaction.followup.send(embed=embed)
+        else:
+            await interaction.followup.send(
+                "❌ Failed to update animation theme.",
+                ephemeral=True
+            )
     
     @app_commands.command(name="random-theme-cycling", description="Enable/disable random theme cycling for lootbox animations")
     @app_commands.describe(

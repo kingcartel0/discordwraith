@@ -489,6 +489,81 @@ class LootboxCommands:
                 ephemeral=True
             )
 
+    async def handle_create_lootbox(self, interaction: discord.Interaction, lootbox_name: str, 
+                                  cost: float = 0.0, currency: str = "free", daily_limit: int = 10):
+        """Handle creating a new lootbox - ALL LOOTBOXES ARE FREE"""
+        try:
+            await interaction.response.defer()
+            
+            # Force all lootboxes to be FREE as requested
+            cost = 0.0
+            currency = "free"
+            
+            # Create the lootbox using simple method
+            success = await self.lootbox_system.create_lootbox_simple(
+                guild_id=interaction.guild_id,
+                name=lootbox_name,
+                cost_amount=cost,
+                cost_currency=currency,
+                daily_limit=daily_limit
+            )
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Lootbox Created",
+                    description=f"Successfully created lootbox **{lootbox_name}**",
+                    color=0x00ff00
+                )
+                embed.add_field(name="💰 Cost", value="**FREE**", inline=True)
+                embed.add_field(name="📅 Daily Limit", value=f"{daily_limit} opens per user", inline=True)
+                embed.add_field(name="🎁 Note", value="All lootboxes are completely free!", inline=False)
+                
+                await interaction.followup.send(embed=embed)
+            else:
+                await interaction.followup.send(
+                    f"❌ Failed to create lootbox '{lootbox_name}'. It may already exist.",
+                    ephemeral=True
+                )
+                
+        except Exception as e:
+            logger.error(f"❌ Error in handle_create_lootbox: {e}")
+            await interaction.followup.send(
+                "❌ An error occurred while creating the lootbox.",
+                ephemeral=True
+            )
+
+    async def handle_delete_lootbox(self, interaction: discord.Interaction, lootbox_name: str):
+        """Handle deleting a lootbox"""
+        try:
+            await interaction.response.defer()
+            
+            # Delete the lootbox using simple method
+            success = await self.lootbox_system.delete_lootbox_simple(
+                guild_id=interaction.guild_id,
+                name=lootbox_name
+            )
+            
+            if success:
+                embed = discord.Embed(
+                    title="✅ Lootbox Deleted",
+                    description=f"Successfully deleted lootbox **{lootbox_name}**",
+                    color=0xff0000
+                )
+                
+                await interaction.followup.send(embed=embed)
+            else:
+                await interaction.followup.send(
+                    f"❌ Failed to delete lootbox '{lootbox_name}'. It may not exist.",
+                    ephemeral=True
+                )
+                
+        except Exception as e:
+            logger.error(f"❌ Error in handle_delete_lootbox: {e}")
+            await interaction.followup.send(
+                "❌ An error occurred while deleting the lootbox.",
+                ephemeral=True
+            )
+
     async def handle_view_available(self, interaction: discord.Interaction):
         """Handle viewing available lootboxes"""
         try:
