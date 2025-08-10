@@ -348,6 +348,15 @@ args = "python3 star_citizen_comprehensive_tracker.py"
 [workflows.workflow.metadata]
 outputType = "console"
 
+[[workflows.workflow]]
+name = "Test Star Citizen Tracker"
+author = 46251435
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 star_citizen_comprehensive_tracker.py"
+
 [deployment]
 run = ["sh", "-c", "python bot.py"]
 deploymentTarget = "gce"
