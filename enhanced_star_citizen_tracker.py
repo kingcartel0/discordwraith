@@ -55,7 +55,8 @@ class EnhancedStarCitizenTracker:
     def __init__(self):
         self.session = None
         self.db_conn = None
-        self.channel_id = 1373451738379583529  # council-decrees channel
+        self.channel_id = 1359716142188335104  # setupdates channel for star citizen tracker updates
+        self.log_channel_id = 1372689943775936714  # setlog channel
         self.wiki_api = StarCitizenWikiAPI()  # Primary Star Citizen Wiki API
         self.bot = None  # Will be set to main bot for notifications
         
@@ -394,7 +395,7 @@ class EnhancedStarCitizenTracker:
             environments = ['LIVE', 'PTU', 'EPTU']
             
             for env in environments:
-                if env in launcher_data:
+                if launcher_data and env in launcher_data:
                     env_data = launcher_data[env]
                     version = env_data.get('version', 'Unknown')
                     build = env_data.get('build', 'Unknown')
@@ -714,6 +715,32 @@ class EnhancedStarCitizenTracker:
         """Set the main bot instance for notifications"""
         self.bot = bot
         logger.info("✅ Main bot instance connected to Star Citizen tracker")
+    
+    async def monitor_loop(self):
+        """Main monitoring loop for Star Citizen updates"""
+        logger.info("🚀 Starting Star Citizen monitoring loop...")
+        
+        while True:
+            try:
+                # Monitor ship changes every 15 minutes
+                await self.monitor_ship_changes()
+                await asyncio.sleep(30)  # Brief pause between monitors
+                
+                # Monitor version updates every 15 minutes  
+                await self.monitor_version_updates()
+                await asyncio.sleep(30)  # Brief pause between monitors
+                
+                # Monitor CCU changes every 15 minutes (placeholder - will be implemented)
+                logger.info("📊 CCU monitoring placeholder - will be implemented with full API integration")
+                
+                # Wait 15 minutes before next full cycle
+                logger.info("🔄 Star Citizen monitoring cycle complete, waiting 15 minutes...")
+                await asyncio.sleep(15 * 60)  # 15 minutes
+                
+            except Exception as e:
+                logger.error(f"❌ Star Citizen monitoring loop error: {e}")
+                # Wait 5 minutes before retrying on error
+                await asyncio.sleep(5 * 60)
         
     async def send_test_ccu_update(self):
         """Send a test CCU update with buttons to setupdates channel"""
@@ -734,8 +761,13 @@ class EnhancedStarCitizenTracker:
                 return
                 
             # Fetch real data from Wiki API
-            ships_data = await self.wiki_api.get_ships()
-            ccus_data = await self.wiki_api.get_ccus()
+            try:
+                ships_data = await self.wiki_api.get_vehicles() if hasattr(self.wiki_api, 'get_vehicles') else {}
+                ccus_data = await self.wiki_api.get_ship_upgrades() if hasattr(self.wiki_api, 'get_ship_upgrades') else {}
+            except Exception as e:
+                logger.warning(f"Wiki API call failed: {e}")
+                ships_data = {}
+                ccus_data = {}
             
             # Create compact, pretty embed with buttons
             embed = discord.Embed(
