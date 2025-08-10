@@ -34,11 +34,11 @@ args = "City Monitor System"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "12 Hour Verification Announcements"
+args = "Star Citizen Wiki API"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Military Aircraft Tracker"
+args = "Enhanced Star Citizen Tracker"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
@@ -46,7 +46,11 @@ args = "Server Background Rotator"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Star Citizen Wiki API"
+args = "Military Aircraft Tracker"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "12 Hour Verification Announcements"
 
 [[workflows.workflow]]
 name = "Website"
@@ -108,14 +112,6 @@ task = "shell.exec"
 args = "python3 verification_announcement_12h_system.py"
 
 [[workflows.workflow]]
-name = "12 Hour Verification Announcements"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 city_announcement_system.py"
-
-[[workflows.workflow]]
 name = "Fixed Main Discord Bot"
 author = 46123155
 mode = "sequential"
@@ -150,17 +146,6 @@ mode = "sequential"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 bot.py"
-
-[[workflows.workflow]]
-name = "Military Aircraft Tracker"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 comprehensive_real_transponder_tracker.py"
-
-[workflows.workflow.metadata]
-outputType = "console"
 
 [[workflows.workflow]]
 name = "Test Background Rotation"
@@ -300,18 +285,6 @@ task = "shell.exec"
 args = "\""
 
 [[workflows.workflow]]
-name = "Server Background Rotator"
-author = "agent"
-mode = "sequential"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 server_background_rotator.py"
-
-[workflows.workflow.metadata]
-outputType = "console"
-
-[[workflows.workflow]]
 name = "Test Server Background Rotation"
 author = 46181862
 mode = "sequential"
@@ -327,6 +300,50 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 star_citizen_wiki_api.py"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "Enhanced Star Citizen Tracker"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 enhanced_star_citizen_tracker.py"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "Server Background Rotator"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 server_background_rotator.py"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "Military Aircraft Tracker"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 comprehensive_real_transponder_tracker.py"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "12 Hour Verification Announcements"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 city_announcement_system.py"
 
 [workflows.workflow.metadata]
 outputType = "console"
