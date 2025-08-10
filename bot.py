@@ -460,25 +460,21 @@ class GiveawayView(EnhancedView):
             embeds.append(crew_embed)
 
             # Discord Nitro embed
-            # This section is duplicated, only the first instance will be used.
-            # Discord Nitro embed
             discord_nitro_embed = discord.Embed(
                 title="💎 Discord Nitro Subscriptions",
-                description="Premium Discord subscriptions for enhanced server experience",
+                description="**7x subscriptions given away**\nValue: $9.99 each\nTotal Value: $69.93",
                 color=0x5865f2
             )
 
-            # Get Discord Nitro artwork
-            nitro_artwork = await game_artwork_service.get_game_artwork('Discord Nitro')
-            if nitro_artwork.get('header'):
-                discord_nitro_embed.set_image(url=nitro_artwork['header'])
+            # Set specific Discord Nitro image
+            discord_nitro_embed.set_image(url="https://i.ibb.co/392yqDXL/0dnitro.jpg")
 
-            # Set Discord logo as thumbnail
-            discord_nitro_embed.set_thumbnail(url="https://assets-global.website-files.com/6257adef93867e50d84d30e2/636e0a6918e57475a843f59f_icon_clyde_black_RGB.svg")
+            # Set specific Discord Nitro thumbnail
+            discord_nitro_embed.set_thumbnail(url="https://i.ibb.co/tPwzKjJp/0nitroicon.png")
 
             discord_nitro_embed.add_field(
-                name="Items Details",
-                value="• 7x Discord Nitro ($9.99 each)\n• Premium server features and benefits\n• Enhanced streaming and upload limits",
+                name="Nitro Benefits",
+                value="• Higher quality screen sharing\n• Custom emoji anywhere\n• Larger file uploads (100MB)\n• HD video streaming\n• Server boosting perks",
                 inline=False
             )
             discord_nitro_embed.add_field(
@@ -486,7 +482,7 @@ class GiveawayView(EnhancedView):
                 value="[View Giveaway Screenshot](https://imgur.com/gallery/giveaway-proof-discord-gg-cartel-sBE147Z)",
                 inline=False
             )
-            discord_nitro_embed.set_footer(text="CARTEL • Premium Discord benefits")
+            discord_nitro_embed.set_footer(text="CARTEL • Premium Discord experience for our members")
             embeds.append(discord_nitro_embed)
 
 
@@ -497,8 +493,8 @@ class GiveawayView(EnhancedView):
                 color=0x5865f2
             )
 
-            # Set specific Discord nameplate image (local file - will be attached)
-            discord_nameplate_embed.set_image(url="attachment://discord_nameplates.png")
+            # Set specific Discord nameplate image
+            discord_nameplate_embed.set_image(url="https://i.ibb.co/ThYSfY3/0nameplates.jpg")
 
             # Set specific Discord nameplate thumbnail
             discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/chLj56d0/0featureicon.webp")
@@ -516,11 +512,8 @@ class GiveawayView(EnhancedView):
             discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
             embeds.append(discord_nameplate_embed)
 
-            # Create file attachment for local nameplate image
-            nameplate_file = discord.File('attached_assets/0dnameplates_1754778535265.png', filename='discord_nameplates.png')
-
-            # Send all embeds as follow-up (since we already deferred) with the file attachment
-            await interaction.followup.send(embeds=embeds, file=nameplate_file, ephemeral=True)
+            # Send all embeds as follow-up (since we already deferred)
+            await interaction.followup.send(embeds=embeds, ephemeral=True)
 
         except discord.NotFound as e:
             if "Unknown interaction" in str(e):
