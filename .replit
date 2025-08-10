@@ -343,7 +343,7 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "python3 star_citizen_update_tracker.py"
+args = "python3 star_citizen_comprehensive_tracker.py"
 
 [workflows.workflow.metadata]
 outputType = "console"

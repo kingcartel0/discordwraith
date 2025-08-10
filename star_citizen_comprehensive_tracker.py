@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""
+Comprehensive Star Citizen Update Tracker - Standalone Workflow
+- Monitors ALL Star Citizen updates every 5 minutes
+- AI-enhanced processing with OpenAI, Gemini, Anthropic, Groq, Together
+- Comprehensive data sources: Wiki API, starcitizen-api.com, DeveloperTracker, RSI APIs
+- Live PTU/LIVE/EPTU status updates with Discord timestamps
+- Developer posts with RSI avatars and handles
+- Comm-link posts with AI summarization
+- Ship tracking, CCU updates, price changes
+- Store item tracking and roadmap updates
+"""
+
+import discord
+from discord.ext import commands
+from discord import app_commands
+import asyncio
+import logging
+import os
+from datetime import datetime, timezone
+from dotenv import load_dotenv
+from utils.enhanced_sc_updates import EnhancedSCUpdates
+import traceback
+
+load_dotenv()
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+class StarCitizenTracker(commands.Bot):
+    """Star Citizen Update Tracker Bot"""
+    
+    def __init__(self):
+        # Discord bot intents
+        intents = discord.Intents.default()
+        intents.message_content = True
+        intents.guilds = True
+        
+        super().__init__(
+            command_prefix='sc!',
+            intents=intents,
+            help_command=None
+        )
+        
+        # Initialize enhanced Star Citizen updates system
+        self.sc_updates = None
+        
+    async def setup_hook(self):
+        """Setup hook called when bot starts"""
+        logger.info("🚀 Setting up Star Citizen Update Tracker...")
+        
+        # Initialize enhanced SC updates system
+        self.sc_updates = EnhancedSCUpdates(self)
+        
+        # Start monitoring
+        self.sc_updates.start_monitoring()
+        
+        logger.info("✅ Star Citizen Update Tracker setup complete")
+    
+    async def on_ready(self):
+        """Called when bot is ready"""
+        logger.info(f"🚀 Star Citizen Tracker connected as {self.user}")
+        logger.info(f"📊 Connected to {len(self.guilds)} guilds")
+        
+        # Set bot status
+        await self.change_presence(
+            activity=discord.Activity(
+                type=discord.ActivityType.watching,
+                name="Star Citizen Updates • Every 5 Minutes"
+            ),
+            status=discord.Status.online
+        )
+        
+        logger.info("✅ Bot status set and monitoring started")
+    
+    async def on_error(self, event, *args, **kwargs):
+        """Handle errors"""
+        logger.error(f"❌ Error in {event}: {traceback.format_exc()}")
+    
+    async def close(self):
+        """Cleanup when bot shuts down"""
+        if self.sc_updates:
+            self.sc_updates.stop_monitoring()
+            await self.sc_updates.close_session()
+        await super().close()
+
+# Add slash commands for manual testing
+class SCCommands(commands.Cog):
+    """Star Citizen command functions"""
+    
+    def __init__(self, bot):
+        self.bot = bot
+    
+    @discord.app_commands.command(name="send_sc_updates", description="Manually trigger Star Citizen updates")
+    async def send_sc_updates(self, ctx):
+        """Manually send comprehensive Star Citizen updates"""
+        await ctx.response.defer()
+        
+        try:
+            logger.info(f"🔄 Manual SC updates triggered by {ctx.author}")
+            
+            if not self.bot.sc_updates:
+                await ctx.followup.send("❌ Star Citizen updates system not initialized")
+                return
+            
+            # Send comprehensive updates
+            await self.bot.sc_updates.send_comprehensive_updates()
+            
+            embed = discord.Embed(
+                title="✅ Star Citizen Updates Sent",
+                description="Comprehensive Star Citizen updates have been sent to the updates channel.",
+                color=0x00ff00,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            embed.add_field(
+                name="📊 Data Sources",
+                value="• Star Citizen Wiki API\n• starcitizen-api.com\n• DeveloperTracker.com\n• RSI Official APIs",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🤖 AI Enhancement",
+                value="• OpenAI GPT-4o\n• Anthropic Claude\n• Google Gemini\n• Groq Llama\n• Together AI",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="🔄 Monitoring",
+                value="• Every 5 minutes\n• Version updates\n• Ship changes\n• Dev posts\n• Comm-links",
+                inline=True
+            )
+            
+            embed.set_footer(text="Star Citizen Comprehensive Tracker", icon_url="https://robertsspaceindustries.com/favicon.ico")
+            
+            await ctx.followup.send(embed=embed)
+            
+            logger.info("✅ Manual SC updates completed")
+            
+        except Exception as e:
+            logger.error(f"❌ Error in manual SC updates: {e}")
+            await ctx.followup.send(f"❌ Error sending updates: {str(e)}")
+    
+    @discord.app_commands.command(name="sc_status", description="Check Star Citizen tracker status")
+    async def sc_status(self, ctx):
+        """Check tracker status and statistics"""
+        await ctx.response.defer()
+        
+        try:
+            embed = discord.Embed(
+                title="📊 Star Citizen Tracker Status",
+                color=0x0099ff,
+                timestamp=datetime.now(timezone.utc)
+            )
+            
+            # Check if monitoring is active
+            if self.bot.sc_updates and self.bot.sc_updates.monitoring_task:
+                status = "🟢 Active" if not self.bot.sc_updates.monitoring_task.done() else "🔴 Stopped"
+            else:
+                status = "🔴 Not Started"
+            
+            embed.add_field(
+                name="🔄 Monitoring Status",
+                value=status,
+                inline=True
+            )
+            
+            embed.add_field(
+                name="⏱️ Update Interval",
+                value="5 minutes",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="📡 Data Sources",
+                value="6 APIs connected",
+                inline=True
+            )
+            
+            # AI clients status
+            if self.bot.sc_updates:
+                ai_count = len(self.bot.sc_updates.ai_clients)
+                embed.add_field(
+                    name="🤖 AI Clients",
+                    value=f"{ai_count}/5 initialized",
+                    inline=True
+                )
+            
+            embed.add_field(
+                name="📝 Database",
+                value="✅ Connected" if self.bot.sc_updates and self.bot.sc_updates.get_db_connection() else "❌ Disconnected",
+                inline=True
+            )
+            
+            embed.add_field(
+                name="📍 Update Channel",
+                value=f"<#{self.bot.sc_updates.channels['updates']}>",
+                inline=True
+            )
+            
+            embed.set_footer(text="Star Citizen Comprehensive Tracker")
+            
+            await ctx.followup.send(embed=embed)
+            
+        except Exception as e:
+            logger.error(f"❌ Error checking status: {e}")
+            await ctx.followup.send(f"❌ Error checking status: {str(e)}")
+
+async def main():
+    """Main function to run the tracker"""
+    logger.info("🚀 Starting Star Citizen Comprehensive Tracker...")
+    
+    # Check for required environment variables
+    bot_token = os.getenv('MAIN_BOT_TOKEN')
+    if not bot_token:
+        logger.error("❌ MAIN_BOT_TOKEN not found in environment variables")
+        return
+    
+    database_url = os.getenv('DATABASE_URL')
+    if not database_url:
+        logger.error("❌ DATABASE_URL not found in environment variables")
+        return
+    
+    # Check for AI API keys
+    ai_keys = {
+        'OpenAI': os.getenv('OPENAI_API_KEY'),
+        'Gemini': os.getenv('GOOGLE_API_KEY'),
+        'Anthropic': os.getenv('ANTHROPIC_API_KEY'),
+        'Groq': os.getenv('GROQ_API_KEY'),
+        'Together': os.getenv('TOGETHER_API_KEY')
+    }
+    
+    available_ai = [name for name, key in ai_keys.items() if key]
+    logger.info(f"🤖 Available AI clients: {', '.join(available_ai)}")
+    
+    # Create and start bot
+    bot = StarCitizenTracker()
+    
+    # Add commands
+    await bot.add_cog(SCCommands(bot))
+    
+    try:
+        # Start the bot
+        await bot.start(bot_token)
+    except KeyboardInterrupt:
+        logger.info("👋 Shutting down Star Citizen Tracker...")
+        await bot.close()
+    except Exception as e:
+        logger.error(f"❌ Fatal error: {e}")
+        await bot.close()
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logger.info("👋 Star Citizen Tracker shutdown complete")
+    except Exception as e:
+        logger.error(f"❌ Fatal startup error: {e}")

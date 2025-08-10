@@ -1655,31 +1655,7 @@ class LootboxSystem:
             title_font = ImageFont.load_default()
             subtitle_font = ImageFont.load_default()
 
-        # Winner text positioning with maximum size font
-        winner_text = "🏆 WINNER! 🏆"
-        winner_bbox = draw.textbbox((0, 0), winner_text, font=title_font)
-        winner_width = winner_bbox[2] - winner_bbox[0]
-        winner_x = (screenshot_width - winner_width) // 2
-        winner_y = 5  # Adjusted for maximum size text
-
-        # Draw winner text with golden glow
-        for offset in [(5, 5), (4, 4), (3, 3), (2, 2), (1, 1), (0, 0)]:  # More glow layers for bigger text
-            color = (255, 215, 0) if offset == (0, 0) else (139, 117, 0)
-            draw.text((winner_x + offset[0], winner_y + offset[1]), winner_text, 
-                     fill=color, font=title_font)
-
-        # Congratulations text with maximum size font
-        congrats_text = "CONGRATULATIONS!"
-        congrats_bbox = draw.textbbox((0, 0), congrats_text, font=subtitle_font)
-        congrats_width = congrats_bbox[2] - congrats_bbox[0]
-        congrats_x = (screenshot_width - congrats_width) // 2
-        congrats_y = card_y + card_height + 30  # Adjusted spacing for larger text
-
-        # Draw congratulations text with enhanced glow
-        for offset in [(4, 4), (3, 3), (2, 2), (1, 1), (0, 0)]:  # More glow for bigger text
-            color = (255, 255, 255) if offset == (0, 0) else (100, 100, 100)
-            draw.text((congrats_x + offset[0], congrats_y + offset[1]), congrats_text, 
-                     fill=color, font=subtitle_font)
+        # Text removed per user request - keeping winner display clean
 
         print(f"DEBUG: Finished creating perfect winner card screenshot")
 
