@@ -190,6 +190,10 @@ class ChannelCrawlerCommands:
         self.bot = bot
         self.crawler = ChannelCommandCrawler(bot)
     
+    async def crawl_channel(self, interaction: discord.Interaction):
+        """Alias for crawl_and_apply_themes to maintain compatibility"""
+        await self.crawl_and_apply_themes(interaction)
+    
     async def crawl_and_apply_themes(self, interaction: discord.Interaction):
         """Crawl specified channels and apply found animation theme commands"""
         
