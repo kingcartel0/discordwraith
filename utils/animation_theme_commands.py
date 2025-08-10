@@ -72,8 +72,14 @@ class AnimationThemeCommands:
         else:
             await interaction.followup.send(f"❌ Failed to add theme '{theme_name}'. Theme may already exist.")
     
-    async def view_animation_themes(self, interaction: discord.Interaction):
-        """View all animation themes for the guild"""
+    async def add_animation_theme_command(self, interaction: discord.Interaction, 
+                                theme_name: str, 
+                                background_image: str,
+                                overlay_opacity: Optional[float] = 0.7,
+                                background_color: Optional[str] = "40,40,50,255"):
+        """Add a new animation theme for lootbox spinning animations"""
+        
+        # Check permissions
         if not await self.check_bot_manager_permissions(interaction):
             await interaction.response.send_message(
                 "❌ You need Bot Manager permissions to use this command!", 
@@ -83,26 +89,22 @@ class AnimationThemeCommands:
         
         await interaction.response.defer()
         
-        themes = await self.theme_manager.get_all_themes(interaction.guild_id)
-        
-        if not themes:
-            await interaction.followup.send("📋 No animation themes found for this server.")
+        # Validate opacity
+        if overlay_opacity and (overlay_opacity < 0.0 or overlay_opacity > 1.0):
+            await interaction.followup.send(
+                "❌ Overlay opacity must be between 0.0 and 1.0!",
+                ephemeral=True
+            )
             return
         
-        embed = discord.Embed(
-            title="🎨 Animation Themes",
-            description=f"Found {len(themes)} themes for this server",
-            color=0x9933ff
+        # Add the theme
+        success = await self.theme_manager.add_theme(
+            guild_id=interaction.guild_id or 0,
+            theme_name=theme_name,
+            background_image_url=background_image,
+            background_color=background_color or "40,40,50,255",
+            overlay_opacity=overlay_opacity or 0.7
         )
-        
-        for theme in themes[:10]:  # Limit to 10 themes
-            embed.add_field(
-                name=f"🎨 {theme['name']}",
-                value=f"**Background:** {theme.get('background_image_url', 'Default')[:50]}...\n**Color:** {theme.get('background_color', 'Default')}\n**Opacity:** {theme.get('overlay_opacity', 0.7)}",
-                inline=True
-            )
-        
-        await interaction.followup.send(embed=embed)
         
         if success:
             embed = discord.Embed(
@@ -111,8 +113,8 @@ class AnimationThemeCommands:
                 color=0x00ff00
             )
             embed.add_field(name="Background Image", value=background_image, inline=False)
-            embed.add_field(name="Overlay Opacity", value=f"{overlay_opacity:.1f}", inline=True)
-            embed.add_field(name="Background Color", value=background_color, inline=True)
+            embed.add_field(name="Overlay Opacity", value=f"{overlay_opacity or 0.7:.1f}", inline=True)
+            embed.add_field(name="Background Color", value=background_color or "40,40,50,255", inline=True)
             embed.set_footer(text="Use /set-animation-theme to activate this theme")
             
             await interaction.followup.send(embed=embed)
@@ -122,7 +124,6 @@ class AnimationThemeCommands:
                 ephemeral=True
             )
     
-    @app_commands.command(name="view-animation-themes", description="View all available animation themes")
     async def view_animation_themes(self, interaction: discord.Interaction):
         """View all available animation themes"""
         try:
@@ -173,8 +174,6 @@ class AnimationThemeCommands:
             print(f"Error viewing animation themes: {e}")
             await interaction.followup.send("❌ An error occurred while viewing themes.", ephemeral=True)
 
-    @app_commands.command(name="set-animation-theme", description="Set the active animation theme for lootbox spinning")
-    @app_commands.describe(theme_name="Name of the theme to activate")
     async def set_animation_theme(self, interaction: discord.Interaction, theme_name: str):
         """Set the active animation theme for lootbox spinning"""
         
@@ -209,7 +208,6 @@ class AnimationThemeCommands:
                 ephemeral=True
             )
     
-    @app_commands.command(name="list-animation-themes", description="List all animation themes for this server")
     async def list_animation_themes(self, interaction: discord.Interaction):
         """List all animation themes for this server"""
         
@@ -260,8 +258,6 @@ class AnimationThemeCommands:
         embed.set_footer(text="Use /set-animation-theme to change the active theme")
         await interaction.followup.send(embed=embed)
     
-    @app_commands.command(name="delete-animation-theme", description="Delete an animation theme from this server")
-    @app_commands.describe(theme_name="Name of the theme to delete")
     async def delete_animation_theme(self, interaction: discord.Interaction, theme_name: str):
         """Delete an animation theme from this server"""
         
@@ -295,8 +291,6 @@ class AnimationThemeCommands:
                 ephemeral=True
             )
     
-    @app_commands.command(name="preview-animation-theme", description="Preview what an animation theme will look like")
-    @app_commands.describe(theme_name="Name of the theme to preview")
     async def preview_animation_theme(self, interaction: discord.Interaction, theme_name: str):
         """Preview an animation theme"""
         
@@ -418,10 +412,6 @@ class AnimationThemeCommands:
                 ephemeral=True
             )
     
-    @app_commands.command(name="random-theme-cycling", description="Enable/disable random theme cycling for lootbox animations")
-    @app_commands.describe(
-        enabled="Enable or disable random theme cycling"
-    )
     async def random_theme_cycling(self, interaction: discord.Interaction, enabled: bool):
         """Enable or disable random theme cycling for lootbox animations"""
         
@@ -466,7 +456,6 @@ class AnimationThemeCommands:
                 ephemeral=True
             )
     
-    @app_commands.command(name="theme-cycling-status", description="Check the current random theme cycling status")
     async def theme_cycling_status(self, interaction: discord.Interaction):
         """Check the current random theme cycling status"""
         
