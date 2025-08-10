@@ -45,14 +45,14 @@ class LootboxSystem:
         self.last_cache_clean = datetime.now()
         self.cache_clean_interval = 60  # 60 seconds as requested
 
-        # Rarity configuration with colors and chances (Generous odds for exciting gameplay)
+        # Rarity configuration with colors and chances (Balanced odds for exciting gameplay)
         self.rarities = {
-            'common': {'color': 0x808080, 'chance': 40.0, 'name': 'Common', 'glow': '#808080'},
+            'common': {'color': 0x808080, 'chance': 50.0, 'name': 'Common', 'glow': '#808080'},
             'uncommon': {'color': 0x00ff00, 'chance': 30.0, 'name': 'Uncommon', 'glow': '#00ff00'},
-            'rare': {'color': 0x0099ff, 'chance': 18.0, 'name': 'Rare', 'glow': '#0099ff'},
-            'epic': {'color': 0x9933ff, 'chance': 7.0, 'name': 'Epic', 'glow': '#9933ff'},
-            'legendary': {'color': 0xff9900, 'chance': 4.0, 'name': 'Legendary', 'glow': '#ff9900'},
-            'mythic': {'color': 0xff0066, 'chance': 1.0, 'name': 'Mythic', 'glow': '#ff0066'}
+            'rare': {'color': 0x0099ff, 'chance': 15.0, 'name': 'Rare', 'glow': '#0099ff'},
+            'epic': {'color': 0x9933ff, 'chance': 3.5, 'name': 'Epic', 'glow': '#9933ff'},
+            'legendary': {'color': 0xff9900, 'chance': 1.0, 'name': 'Legendary', 'glow': '#ff9900'},
+            'mythic': {'color': 0xff0066, 'chance': 0.5, 'name': 'Mythic', 'glow': '#ff0066'}
         }
 
         # High-quality animation settings for crisp visuals and smooth animation

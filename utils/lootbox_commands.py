@@ -844,7 +844,7 @@ class LootboxCommands:
                 rarity_groups[rarity] = []
             rarity_groups[rarity].append(prize)
 
-        # Display prizes by rarity
+        # Display prizes by rarity (highest to lowest)
         for rarity in ['mythic', 'legendary', 'epic', 'rare', 'uncommon', 'common']:
             if rarity in rarity_groups:
                 rarity_info = self.lootbox_system.rarities[rarity]
@@ -853,18 +853,29 @@ class LootboxCommands:
                 for prize in rarity_groups[rarity]:
                     prize_value = prize['prize_value']
                     if prize['prize_type'] == 'currency':
-                        value_text = f"{prize_value['amount']:.8f} {prize_value['currency'].upper()}"
+                        if isinstance(prize_value, dict):
+                            amount = prize_value.get('amount', 0)
+                            currency = prize_value.get('currency', 'currency')
+                            value_text = f"{amount:.2f} {currency.upper()}"
+                        else:
+                            value_text = str(prize_value)
                     elif prize['prize_type'] == 'role':
-                        value_text = f"Role ID: {prize_value['role_id']}"
+                        if isinstance(prize_value, dict):
+                            value_text = f"Role: {prize_value.get('role_name', 'Unknown Role')}"
+                        else:
+                            value_text = "Role Assignment"
                     elif prize['prize_type'] == 'item':
-                        value_text = prize_value.get('description', 'Special item')
+                        if isinstance(prize_value, dict):
+                            value_text = prize_value.get('description', 'Special item')
+                        else:
+                            value_text = "Special Item"
                     else:
                         value_text = "Nothing"
 
                     prize_list.append(f"• **{prize['name']}** - {value_text}")
 
                 embed.add_field(
-                    name=f"{rarity_info['name']} ({rarity_info['chance']}%)",
+                    name=f"{rarity_info['name']} ({rarity_info['chance']}% chance)",
                     value="\n".join(prize_list),
                     inline=False
                 )
@@ -1037,7 +1048,7 @@ class LootboxCommands:
                     rarity_groups[rarity] = []
                 rarity_groups[rarity].append(prize)
 
-            # Display prizes by rarity
+            # Display prizes by rarity (highest to lowest)
             for rarity in ['mythic', 'legendary', 'epic', 'rare', 'uncommon', 'common']:
                 if rarity in rarity_groups:
                     rarity_info = self.lootbox_system.rarities[rarity]
