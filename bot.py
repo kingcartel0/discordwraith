@@ -493,8 +493,8 @@ class GiveawayView(EnhancedView):
                 color=0x5865f2
             )
 
-            # Set specific Discord nameplate image
-            discord_nameplate_embed.set_image(url="https://i.ibb.co/ThYSfY3/0nameplates.jpg")
+            # Set specific Discord nameplate image (local file - will be attached)
+            discord_nameplate_embed.set_image(url="attachment://discord_nameplates.png")
 
             # Set specific Discord nameplate thumbnail
             discord_nameplate_embed.set_thumbnail(url="https://i.ibb.co/chLj56d0/0featureicon.webp")
@@ -512,8 +512,11 @@ class GiveawayView(EnhancedView):
             discord_nameplate_embed.set_footer(text="CARTEL • Exclusive Discord cosmetics")
             embeds.append(discord_nameplate_embed)
 
-            # Send all embeds as follow-up (since we already deferred)
-            await interaction.followup.send(embeds=embeds, ephemeral=True)
+            # Create file attachment for local nameplate image
+            nameplate_file = discord.File('attached_assets/0dnameplates_1754778535265.png', filename='discord_nameplates.png')
+
+            # Send all embeds as follow-up (since we already deferred) with the file attachment
+            await interaction.followup.send(embeds=embeds, file=nameplate_file, ephemeral=True)
 
         except discord.NotFound as e:
             if "Unknown interaction" in str(e):
