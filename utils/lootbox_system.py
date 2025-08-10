@@ -428,7 +428,7 @@ class LootboxSystem:
             # Force all lootboxes to be FREE as requested
             cost_amount = 0.0
             cost_currency = "free"
-            
+
             lootbox_id = await self.create_lootbox(
                 guild_id=guild_id,
                 name=name,
@@ -438,10 +438,10 @@ class LootboxSystem:
                 cost_amount=cost_amount,
                 max_daily_opens=daily_limit
             )
-            
+
             logger.info(f"✅ Created FREE lootbox '{name}' for guild {guild_id}")
             return True
-            
+
         except Exception as e:
             logger.error(f"❌ Error creating simple lootbox: {e}")
             return False
@@ -494,7 +494,7 @@ class LootboxSystem:
             # Check if user already has free opens for today
             from datetime import date
             today = date.today()
-            
+
             cursor.execute('''
                 INSERT INTO user_daily_opens (user_id, guild_id, free_opens_remaining, date_granted)
                 VALUES (%s, %s, %s, %s)
@@ -1181,7 +1181,7 @@ class LootboxSystem:
         cache_key = f"bg_{guild_id}_{self._animation_theme.get('name', 'default')}"
         if not hasattr(self, '_cached_backgrounds'):
             self._cached_backgrounds = {}
-        
+
         if cache_key not in self._cached_backgrounds:
             # Create and cache the background image
             self._cached_backgrounds[cache_key] = Image.new('RGBA', (self.total_width, self.total_height), (0, 0, 0, 0))
@@ -2282,7 +2282,7 @@ class LootboxSystem:
                 frame_img = bg
             pil_frames.append(frame_img)
 
-        # Create high-quality animated GIF with variable frame duration
+        # Create animated GIF with variable frame duration
         output = io.BytesIO()
         if pil_frames:
             # Variable frame durations for seamless animation feel with proper pause on winning card
@@ -2432,7 +2432,7 @@ class LootboxSystem:
         # ALL LOOTBOXES ARE FREE - NO COST DEDUCTION
         cost = 0.0  # Force all lootboxes to be FREE
         cost_currency = 'free'  # Mark as free
-        
+
         # Skip balance checks since all lootboxes are FREE
 
         # Select prize
@@ -2461,6 +2461,7 @@ class LootboxSystem:
                 self._selected_theme = {
                     'name': 'Default',
                     'background_image': None,
+                    'background_image_url': None,
                     'background_color': (25, 30, 40, 255)
                 }
         except Exception as e:
@@ -2470,6 +2471,7 @@ class LootboxSystem:
             self._selected_theme = {
                 'name': 'Default',
                 'background_image': None,
+                'background_image_url': None,
                 'background_color': (25, 30, 40, 255)
             }
 
@@ -2521,18 +2523,7 @@ class LootboxSystem:
         # Make result_data JSON serializable
         result_data = self._make_json_serializable(result_data)
 
-        await self.record_opening(user_id, guild_id, lootbox_config['id'], selected_prize['id'], cost_amount, result_data)
-
-        # Return comprehensive result with both animation and screenshot
-        return {
-            'lootbox_name': lootbox_config['name'],
-            'prize': selected_prize,
-            'animation_gif': winner_gif,
-            'final_screenshot': final_screenshot,
-            'cost_paid': cost_amount,
-            'currency': lootbox_config['cost_currency'],
-            'remaining_opens': remaining_opens
-        }id, selected_prize['id'], cost, result_data)
+        await self.record_opening(user_id, guild_id, lootbox_config['id'], selected_prize['id'], cost, result_data)
 
         # Update daily limit
         await self.increment_daily_opens(user_id, guild_id, lootbox_id)
