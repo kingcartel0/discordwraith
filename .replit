@@ -34,10 +34,6 @@ args = "City Monitor System"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Enhanced Star Citizen Tracker"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
 args = "Server Background Rotator"
 
 [[workflows.workflow.tasks]]
@@ -51,6 +47,10 @@ args = "12 Hour Verification Announcements"
 [[workflows.workflow.tasks]]
 task = "workflow.run"
 args = "Price Refresh Workflow"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Isolated Lootbox Bot"
 
 [[workflows.workflow]]
 name = "Website"
@@ -294,17 +294,6 @@ task = "shell.exec"
 args = "python3 test_background_rotation.py"
 
 [[workflows.workflow]]
-name = "Enhanced Star Citizen Tracker"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "python3 enhanced_star_citizen_tracker.py"
-
-[workflows.workflow.metadata]
-outputType = "console"
-
-[[workflows.workflow]]
 name = "Server Background Rotator"
 author = "agent"
 
@@ -344,6 +333,17 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python3 price_refresh_workflow.py"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "Isolated Lootbox Bot"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python3 lootbox_bot.py"
 
 [workflows.workflow.metadata]
 outputType = "console"
