@@ -878,16 +878,16 @@ class LootboxSystem:
         # Store guild ID for banner access
         self.current_guild_id = guild_id
 
-        # USE THE THEME SELECTED AT LOOTBOX OPENING - PREVENT DOUBLE SELECTION
-        print(f"DEBUG: Using theme selected at lootbox opening")
-        if hasattr(self, '_selected_theme'):
-            self._animation_theme = self._selected_theme
-            print(f"DEBUG: Using pre-selected theme: {self._animation_theme['name']}")
-        else:
-            print(f"DEBUG: No pre-selected theme found, using default")
-            self._animation_theme = {
+        # Get the active animation theme for this guild - this ensures themes work properly
+        try:
+            self._selected_theme = await self.theme_manager.get_random_theme_for_lootbox(guild_id)
+            print(f"DEBUG: Selected animation theme: {self._selected_theme['name']}")
+        except Exception as theme_error:
+            print(f"DEBUG: Error selecting theme: {theme_error}")
+            self._selected_theme = {
                 'name': 'Default',
                 'background_image': None,
+                'background_image_url': None,
                 'background_color': (25, 30, 40, 255)
             }
 
@@ -1156,38 +1156,42 @@ class LootboxSystem:
 
     async def create_reel_frame(self, items: List[dict], offset: float, progress: float, guild_id: int = 0, lootbox_id: int = 0, winning_prize: dict = None) -> bytes:
         """Create a single frame of the spinning reel with enhanced background display"""
-        # VERY SIMPLE DEBUG - SHOULD ALWAYS APPEAR
-        print(f">>>>>>> create_reel_frame CALLED - progress: {progress}")
         # DEBUG: Check winning_prize parameter
         print(f"DEBUG: create_reel_frame called with winning_prize: {winning_prize is not None}, progress: {progress}")
         if winning_prize:
             print(f"DEBUG: winning_prize details: {winning_prize.get('name', 'Unknown')} (ID: {winning_prize.get('id', 'None')})")
 
-        # Use the pre-selected theme for this animation (set in open_lootbox)
-        if hasattr(self, '_selected_theme') and self._selected_theme:
-            self._animation_theme = self._selected_theme
-            print(f"DEBUG: Using selected theme: {self._animation_theme['name']}")
-        elif not hasattr(self, '_animation_theme') or not self._animation_theme:
+        # Get the active animation theme for this guild
+        try:
+            active_theme = await self.theme_manager.get_active_theme(guild_id)
+            self._animation_theme = active_theme
+            print(f"DEBUG: Using active theme: {self._animation_theme['name']}")
+        except Exception as theme_error:
+            print(f"DEBUG: Error getting active theme: {theme_error}")
             # Fallback if no theme is set
             self._animation_theme = {
                 'name': 'Default',
                 'background_image': None,
+                'background_image_url': None,
                 'background_color': (25, 30, 40, 255)
             }
             print(f"DEBUG: Using fallback theme: {self._animation_theme['name']}")
 
         # Use cached background to avoid repeated downloads during the same animation
-        if not hasattr(self, '_cached_background_img') or not hasattr(self, '_cached_guild_id') or self._cached_guild_id != guild_id:
+        cache_key = f"bg_{guild_id}_{self._animation_theme.get('name', 'default')}"
+        if not hasattr(self, '_cached_backgrounds'):
+            self._cached_backgrounds = {}
+        
+        if cache_key not in self._cached_backgrounds:
             # Create and cache the background image
-            self._cached_background_img = Image.new('RGBA', (self.total_width, self.total_height), (0, 0, 0, 0))
-            self._cached_guild_id = guild_id
+            self._cached_backgrounds[cache_key] = Image.new('RGBA', (self.total_width, self.total_height), (0, 0, 0, 0))
 
             # Apply background theme with fallback handling
             try:
                 # Check for background image using multiple possible keys
                 background_url = self._animation_theme.get('background_image_url') or self._animation_theme.get('background_image')
 
-                if background_url:
+                if background_url and background_url.strip():
                     print(f"DEBUG: Downloading and caching background image: {background_url}")
                     # Download and apply background image to full canvas
                     background_img = await self.theme_manager.download_background_image(
@@ -1206,40 +1210,43 @@ class LootboxSystem:
                         from PIL import ImageFilter
                         background_img = background_img.filter(ImageFilter.GaussianBlur(radius=0.8))
 
-                        self._cached_background_img.paste(background_img, (0, 0))
+                        self._cached_backgrounds[cache_key].paste(background_img, (0, 0))
 
                         # Apply lighter overlay for better readability while showing more background
                         overlay_color = self._animation_theme.get('background_color', (25, 30, 40, 255))
+                        if isinstance(overlay_color, str):
+                            overlay_color = self.theme_manager.parse_color(overlay_color)
                         overlay = Image.new('RGBA', (self.total_width, self.total_height), 
                                           overlay_color[:3] + (int(255 * 0.3),))  # Reduced opacity
-                        self._cached_background_img = Image.alpha_composite(self._cached_background_img, overlay)
+                        self._cached_backgrounds[cache_key] = Image.alpha_composite(self._cached_backgrounds[cache_key], overlay)
 
                         # Add subtle vignette effect around the edges
                         vignette = self.create_vignette_overlay(self.total_width, self.total_height)
-                        self._cached_background_img = Image.alpha_composite(self._cached_background_img, vignette)
+                        self._cached_backgrounds[cache_key] = Image.alpha_composite(self._cached_backgrounds[cache_key], vignette)
 
                         print(f"DEBUG: Background image cached with enhanced saturation, subtle blur, and vignette")
                     else:
                         print(f"DEBUG: Background image download failed, using solid color fallback")
                         # Fallback to solid color
                         bg_color = self._animation_theme.get('background_color', (25, 30, 40, 255))
-                        self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), bg_color), (0, 0))
+                        if isinstance(bg_color, str):
+                            bg_color = self.theme_manager.parse_color(bg_color)
+                        self._cached_backgrounds[cache_key].paste(Image.new('RGBA', (self.total_width, self.total_height), bg_color), (0, 0))
                 else:
                     print(f"DEBUG: No background image configured, using solid color")
                     # Use solid color background
                     bg_color = self._animation_theme.get('background_color', (25, 30, 40, 255))
-                    self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), bg_color), (0, 0))
+                    if isinstance(bg_color, str):
+                        bg_color = self.theme_manager.parse_color(bg_color)
+                    self._cached_backgrounds[cache_key].paste(Image.new('RGBA', (self.total_width, self.total_height), bg_color), (0, 0))
 
             except Exception as bg_error:
                 print(f"DEBUG: Background theme application failed, using default: {bg_error}")
                 # Complete fallback to default background
-                self._cached_background_img.paste(Image.new('RGBA', (self.total_width, self.total_height), (25, 30, 40, 255)), (0, 0))
-
-            # Cache the guild ID
-            self._cached_guild_id = guild_id
+                self._cached_backgrounds[cache_key].paste(Image.new('RGBA', (self.total_width, self.total_height), (25, 30, 40, 255)), (0, 0))
 
         # Create frame using cached background
-        img = self._cached_background_img.copy()  # Copy the cached background instead of recreating it
+        img = self._cached_backgrounds[cache_key].copy()  # Copy the cached background instead of recreating it
 
         # Create the spinning reel area positioned inside the border
         reel_x = self.background_padding + 15  # Move reel inside the border
