@@ -513,10 +513,19 @@ class GiveawayView(EnhancedView):
             embeds.append(discord_nameplate_embed)
 
             # Create file attachment for local nameplate image
-            nameplate_file = discord.File('attached_assets/0dnameplates_1754778535265.png', filename='discord_nameplates.png')
-
-            # Send all embeds as follow-up (since we already deferred) with the file attachment
-            await interaction.followup.send(embeds=embeds, file=nameplate_file, ephemeral=True)
+            import os
+            nameplate_path = 'attached_assets/0dnameplates_1754778535265.png'
+            
+            # Check if file exists and create attachment
+            if os.path.exists(nameplate_path):
+                nameplate_file = discord.File(nameplate_path, filename='discord_nameplates.png')
+                # Send all embeds as follow-up (since we already deferred) with the file attachment
+                await interaction.followup.send(embeds=embeds, file=nameplate_file, ephemeral=True)
+            else:
+                # Fallback to external URL if local file not found
+                discord_nameplate_embed.set_image(url="https://i.ibb.co/ThYSfY3/0nameplates.jpg")
+                # Send all embeds without file attachment
+                await interaction.followup.send(embeds=embeds, ephemeral=True)
 
         except discord.NotFound as e:
             if "Unknown interaction" in str(e):
