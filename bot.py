@@ -1402,6 +1402,9 @@ async def on_ready():
         # Schedule monitoring to start after bot connects
         asyncio.create_task(start_sc_monitoring())
         
+        # Send latest Star Citizen updates immediately
+        asyncio.create_task(enhanced_sc_tracker.send_latest_sc_updates())
+        
     except Exception as e:
         print(f"❌ Failed to connect Star Citizen tracker: {e}")
 
@@ -1429,6 +1432,24 @@ async def force_splash_rotation(interaction: discord.Interaction):
     except Exception as e:
         logger.error(f"❌ Error in force splash rotation: {e}")
         await interaction.followup.send(f"❌ Error during rotation: {str(e)}")
+
+# Star Citizen updates command (admin only)
+@bot.tree.command(name="send_sc_updates", description="Send latest Star Citizen updates from Wiki API (Admin only)")
+async def send_sc_updates(interaction: discord.Interaction):
+    """Send latest Star Citizen updates from Wiki API"""
+    # Check if user has administrator permissions
+    if not interaction.user.guild_permissions.administrator:
+        await interaction.response.send_message("❌ This command requires administrator permissions.", ephemeral=True)
+        return
+
+    await interaction.response.defer()
+
+    try:
+        await enhanced_sc_tracker.send_latest_sc_updates()
+        await interaction.followup.send("✅ Latest Star Citizen updates sent to setupdates channel!")
+    except Exception as e:
+        logger.error(f"❌ Error sending SC updates: {e}")
+        await interaction.followup.send(f"❌ Error sending updates: {str(e)}")
 
 # Star Citizen verification command
 @bot.tree.command(name="verify", description="Verify your Star Citizen account")
