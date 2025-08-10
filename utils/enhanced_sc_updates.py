@@ -100,7 +100,7 @@ class EnhancedSCUpdates:
         
         # API Endpoints - Working Star Citizen APIs
         starcitizen_api_key = os.getenv("STARCITIZEN_API_KEY", "")
-        uexcorp_api_key = os.getenv("UEXCORP_API_KEY", "")
+        self.uexcorp_api_key = os.getenv("UEXCORP_API_KEY", "")
         
         self.apis = {
             # Working APIs based on your research
@@ -436,15 +436,17 @@ class EnhancedSCUpdates:
     
     async def fetch_uexcorp_data(self, endpoint: str) -> Optional[dict]:
         """Fetch data from UEXCorp API with authentication"""
-        if not hasattr(self, 'uexcorp_api_key') or not self.uexcorp_api_key:
+        if not self.uexcorp_api_key:
             logger.warning("UEXCorp API key not configured")
             return None
         
         headers = {
             'Authorization': f'Bearer {self.uexcorp_api_key}',
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
+            'User-Agent': 'Discord-Bot-SC-Tracker/1.0'
         }
         
+        logger.info(f"🔗 Attempting UEXCorp API call to {endpoint}")
         return await self.fetch_data(self.apis[endpoint], headers)
     
     async def get_ship_image(self, ship_name: str, manufacturer: str = None) -> str:
