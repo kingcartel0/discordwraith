@@ -56,18 +56,24 @@ class EnhancedStarCitizenTracker:
         self.db_conn = None
         self.channel_id = 1373451738379583529  # council-decrees channel
         
-        # Star Citizen API endpoints with IP workaround support
+        # Star Citizen API endpoints - Star Citizen Wiki API is primary, starcitizen-api.com is fallback
         self.api_endpoints = {
-            'launcher': 'https://robertsspaceindustries.com/api/launcher/v3/games/SC/channels',
-            'ships': 'https://robertsspaceindustries.com/api/store/getStoreNavigation',
-            'pledges': 'https://robertsspaceindustries.com/pledge/ships',
-            'ccus': 'https://robertsspaceindustries.com/pledge/ship-upgrades',
-            'status': 'https://status.robertsspaceindustries.com/api/v2/status.json',
-            'comm_links': 'https://robertsspaceindustries.com/api/hub/getCommLinks',
-            'releases': 'https://robertsspaceindustries.com/api/stats/getCommunityStats',
+            # Primary Star Citizen Wiki API endpoints
             'wiki_vehicles': 'https://api.star-citizen.wiki/api/v3/vehicles',
             'wiki_ships': 'https://api.star-citizen.wiki/api/v3/ships-complete',
-            'wiki_manufacturers': 'https://api.star-citizen.wiki/api/v3/manufacturers'
+            'wiki_manufacturers': 'https://api.star-citizen.wiki/api/v3/manufacturers',
+            'wiki_comm_links': 'https://api.star-citizen.wiki/api/v2/comm-links',
+            'wiki_versions': 'https://api.star-citizen.wiki/api/v2/version/live',
+            'wiki_ptu_versions': 'https://api.star-citizen.wiki/api/v2/version/ptu',
+            
+            # RSI Official endpoints (primary for launcher/status)
+            'launcher': 'https://robertsspaceindustries.com/api/launcher/v3/games/SC/channels',
+            'status': 'https://status.robertsspaceindustries.com/api/v2/status.json',
+            
+            # Fallback endpoints (starcitizen-api.com as backup only)
+            'fallback_ships': f'https://api.starcitizen-api.com/{os.getenv("STARCITIZEN_API_KEY", "")}/v1/cache/ships',
+            'fallback_versions': f'https://api.starcitizen-api.com/{os.getenv("STARCITIZEN_API_KEY", "")}/v1/live/stats',
+            'fallback_status': f'https://api.starcitizen-api.com/{os.getenv("STARCITIZEN_API_KEY", "")}/v1/cache/stats/latest'
         }
         
         # User agents for IP workaround
@@ -238,17 +244,22 @@ class EnhancedStarCitizenTracker:
             return None
     
     async def monitor_ship_changes(self):
-        """Monitor ship additions, removals, and price changes"""
-        logger.info("🚀 Monitoring ship changes...")
+        """Monitor ship additions, removals, and price changes using Star Citizen Wiki API primarily"""
+        logger.info("🚀 Monitoring ship changes using Star Citizen Wiki API...")
         
-        # Fetch current ship data from Wiki API (works with our IP workaround)
+        # Primary: Fetch current ship data from Star Citizen Wiki API
         wiki_ships = await self.fetch_with_fallback(
             f"{self.api_endpoints['wiki_vehicles']}?limit=500", 
             use_wiki_api=True
         )
         
+        # Fallback: If Wiki API fails, try starcitizen-api.com
         if not wiki_ships or 'data' not in wiki_ships:
-            logger.warning("⚠️ Failed to fetch ship data")
+            logger.warning("⚠️ Star Citizen Wiki API failed, trying fallback...")
+            wiki_ships = await self.fetch_with_fallback(self.api_endpoints['fallback_ships'])
+            
+        if not wiki_ships or 'data' not in wiki_ships:
+            logger.error("❌ Both primary and fallback ship APIs failed")
             return
         
         db_conn = self.get_db_connection()
@@ -347,15 +358,26 @@ class EnhancedStarCitizenTracker:
             cursor.close()
     
     async def monitor_version_changes(self):
-        """Monitor Star Citizen LIVE and PTU version changes"""
-        logger.info("🔄 Monitoring version changes...")
+        """Monitor Star Citizen LIVE and PTU version changes using Star Citizen Wiki API primarily"""
+        logger.info("🔄 Monitoring version changes using Star Citizen Wiki API...")
         
-        # Fetch launcher data for LIVE and PTU
-        launcher_data = await self.fetch_with_fallback(self.api_endpoints['launcher'])
+        # Primary: Fetch version data from Star Citizen Wiki API
+        live_version = await self.fetch_with_fallback(self.api_endpoints['wiki_versions'], use_wiki_api=True)
+        ptu_version = await self.fetch_with_fallback(self.api_endpoints['wiki_ptu_versions'], use_wiki_api=True)
         
-        if not launcher_data:
-            logger.warning("⚠️ Failed to fetch launcher data")
-            return
+        # Fallback: If Wiki API fails, try RSI launcher API
+        if not live_version and not ptu_version:
+            logger.warning("⚠️ Star Citizen Wiki API failed, trying RSI launcher API...")
+            launcher_data = await self.fetch_with_fallback(self.api_endpoints['launcher'])
+        else:
+            launcher_data = None
+        
+        # Further fallback: starcitizen-api.com
+        if not live_version and not ptu_version and not launcher_data:
+            logger.warning("⚠️ RSI API failed, trying starcitizen-api.com fallback...")
+            fallback_data = await self.fetch_with_fallback(self.api_endpoints['fallback_versions'])
+        else:
+            fallback_data = None
         
         db_conn = self.get_db_connection()
         if not db_conn:
@@ -418,18 +440,22 @@ class EnhancedStarCitizenTracker:
             cursor.close()
     
     async def monitor_ccu_changes(self):
-        """Monitor CCU availability and price changes"""
-        logger.info("🔄 Monitoring CCU changes...")
+        """Monitor CCU availability and price changes using Star Citizen Wiki API primarily"""
+        logger.info("🔄 Monitoring CCU changes using Star Citizen Wiki API...")
         
-        # This would typically scrape the CCU page or use an API
-        # For now, we'll use the Wiki API to get ship data and calculate potential CCUs
+        # Primary: Use Star Citizen Wiki API to get ship data and calculate potential CCUs
         ships_data = await self.fetch_with_fallback(
             f"{self.api_endpoints['wiki_vehicles']}?limit=200", 
             use_wiki_api=True
         )
         
+        # Fallback: If Wiki API fails, try starcitizen-api.com
         if not ships_data or 'data' not in ships_data:
-            logger.warning("⚠️ Failed to fetch CCU data")
+            logger.warning("⚠️ Star Citizen Wiki API failed, trying fallback for CCU data...")
+            ships_data = await self.fetch_with_fallback(self.api_endpoints['fallback_ships'])
+            
+        if not ships_data or 'data' not in ships_data:
+            logger.error("❌ Both primary and fallback CCU APIs failed")
             return
         
         db_conn = self.get_db_connection()
